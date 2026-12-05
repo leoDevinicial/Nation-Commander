@@ -2,15 +2,25 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
     version: '1.7.0',
+    date: '24/11/2026',
+    items: [
+      'Salvar e sair: no menu de pausa, guarde a partida e continue outro dia pelo menu, em "Partidas salvas". Vale por 30 dias, até 5 partidas por jogador.',
+      'Contra a IA, salva na hora. No multijogador, todos os comandantes aceitam; ao reabrir, a partida espera todo mundo entrar e ninguém perde por ausência.',
+      'Quem reabre uma partida salva avisa os outros comandantes que estão no menu.',
+    ],
+  },
+  {
+    version: '1.6.4',
     date: '23/11/2026',
     items: [
-      'Espião: infiltra-se em qualquer país, só é visto de perto, revela a produção do inimigo e sabota usinas.',
-      'Visão da rede elétrica (tecla E): veja onde falta luz e o saldo de cada rede. E um alerta de apagão que diz quanto falta, onde e o que fazer.',
-      'Eventos globais: crise do petróleo, inverno rigoroso e alta das commodities mudam o mundo para todos. O anfitrião liga ou desliga na sala.',
-      'Ranking da temporada: cada mês os três comandantes com mais vitórias ganham um título.',
-      'Convite por link: copie o link da sala e quem abrir entra direto.',
-      'A IA ficou mais esperta: usa drones, abre túneis, faz estradas na diagonal e manda dinheiro aos aliados em guerra.',
-      'O relatório de fim de partida agora mostra também o caixa, a energia gerada e os abates.',
+      'Espião (quartel, era 3): o inimigo só o vê bem de perto. Parado perto das construções dele, mostra o que está sendo produzido; em guerra, sabota uma usina por um minuto.',
+      'Veja a sua rede elétrica (tecla E ou na roda de ferramentas): estradas que levam energia, prédios com e sem luz e quanto cada rede gera e consome.',
+      'Alerta de apagão: diz quanto falta de energia, onde, e oferece construir a usina certa ou subir o nível da eólica e da solar.',
+      'Eventos globais: crise do petróleo, inverno rigoroso e alta das commodities mudam a economia de todos no meio da partida (o anfitrião pode desligar na sala).',
+      'Ranking da temporada: todo mês, quem tem conta disputa o topo; os três primeiros do mês passado ganham título de Marechal, General e Coronel.',
+      'Convide amigos por link: no lobby, "Copiar convite" gera um endereço que leva direto para a sala.',
+      'IA mais esperta: usa drones de ataque, faz estradas na diagonal e em túnel e manda dinheiro a aliados em guerra.',
+      'Relatório de fim de partida com caixa, energia gerada e abates nos gráficos.',
     ],
   },
   {

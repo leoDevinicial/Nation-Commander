@@ -43,6 +43,9 @@ git push origin <branch-de-trabalho>:claude/serene-bell-7cjnhp
 ```
 
 Se o `merge-base` falhar (alguém publicou algo que não está na sua branch), **pare e avise o usuário**; não force.
+**Antes de publicar novidade para o jogador:** subir `GAME_VERSION` (`shared/version.ts`) e pôr a entrada no topo de
+`src/ui/changelog.ts` (com en/es). É a versão nova no changelog que dispara o popup de novidades; o lote de 23/11 saiu
+sem isso e o jogo seguiu dizendo 1.6.3 até a 1.6.4.
 Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, sem pedido; publicar, não.
 
 ## 0.1 Contas e branches (histórico)
@@ -134,6 +137,11 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
   ("Pular por agora" → "Pular mesmo assim").
 
 ## 0.4 O que mudou desde 31/10 (mais recente primeiro; detalhes no `git log` e nas docs citadas)
+
+**24/11 — 1.7.0, "Salvar e sair":** pedido dos jogadores no feedback. Menu de pausa → salvar (contra a IA na hora;
+entre humanos, votação com todos), lista "Partidas salvas" no menu, reaberta pausada até todos voltarem. Chave
+`~CÓDIGO` na mesma loja das partidas em andamento (sem migração no Supabase). Detalhes em `docs/PARTIDAS_SALVAS.md`.
+Também: painel de números com coleta, construções e tropas de cada jogador nas partidas do banco.
 
 **22/11 — 1.5.4 a 1.6.0:** reconexão que tirava da conta (o `view` antes do `hello`), tela preta (seletores do zustand com
 `?? []`), trajetórias de mísseis e aviões no navegador (`docs/knps/KNPS_TRAJETORIAS.md`), separação das unidades 28% mais
