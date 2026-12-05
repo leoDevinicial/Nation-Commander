@@ -1,6 +1,19 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.7.0',
+    date: '23/11/2026',
+    items: [
+      'Espião: infiltra-se em qualquer país, só é visto de perto, revela a produção do inimigo e sabota usinas.',
+      'Visão da rede elétrica (tecla E): veja onde falta luz e o saldo de cada rede. E um alerta de apagão que diz quanto falta, onde e o que fazer.',
+      'Eventos globais: crise do petróleo, inverno rigoroso e alta das commodities mudam o mundo para todos. O anfitrião liga ou desliga na sala.',
+      'Ranking da temporada: cada mês os três comandantes com mais vitórias ganham um título.',
+      'Convite por link: copie o link da sala e quem abrir entra direto.',
+      'A IA ficou mais esperta: usa drones, abre túneis, faz estradas na diagonal e manda dinheiro aos aliados em guerra.',
+      'O relatório de fim de partida agora mostra também o caixa, a energia gerada e os abates.',
+    ],
+  },
+  {
     version: '1.6.3',
     date: '23/11/2026',
     items: [

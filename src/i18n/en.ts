@@ -3768,4 +3768,11 @@ export const EN: Dict = {
   "General da Temporada": "Season General",
   "Coronel da Temporada": "Season Colonel",
   "Energia gerada": "Power generated",
+  "Espião: infiltra-se em qualquer país, só é visto de perto, revela a produção do inimigo e sabota usinas.": "Spy: infiltrates any country, is only seen up close, reveals enemy production and sabotages power plants.",
+  "Visão da rede elétrica (tecla E): veja onde falta luz e o saldo de cada rede. E um alerta de apagão que diz quanto falta, onde e o que fazer.": "Power grid view (E key): see where power is missing and the balance of each grid. Plus a blackout alert that tells you how much is missing, where and what to do.",
+  "Eventos globais: crise do petróleo, inverno rigoroso e alta das commodities mudam o mundo para todos. O anfitrião liga ou desliga na sala.": "Global events: oil crisis, harsh winter and commodity boom change the world for everyone. The host turns them on or off in the room.",
+  "Ranking da temporada: cada mês os três comandantes com mais vitórias ganham um título.": "Season ranking: every month the three commanders with the most wins earn a title.",
+  "Convite por link: copie o link da sala e quem abrir entra direto.": "Invite by link: copy the room link and whoever opens it goes straight in.",
+  "A IA ficou mais esperta: usa drones, abre túneis, faz estradas na diagonal e manda dinheiro aos aliados em guerra.": "The AI got smarter: it uses drones, digs tunnels, builds diagonal roads and sends money to allies at war.",
+  "O relatório de fim de partida agora mostra também o caixa, a energia gerada e os abates.": "The end-of-match report now also shows the treasury, power generated and kills.",
 };

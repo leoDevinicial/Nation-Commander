@@ -3511,4 +3511,11 @@ export const ES: Dict = {
   "General da Temporada": "General de la Temporada",
   "Coronel da Temporada": "Coronel de la Temporada",
   "Energia gerada": "Energía generada",
+  "Espião: infiltra-se em qualquer país, só é visto de perto, revela a produção do inimigo e sabota usinas.": "Espía: se infiltra en cualquier país, solo se le ve de cerca, revela la producción enemiga y sabotea centrales.",
+  "Visão da rede elétrica (tecla E): veja onde falta luz e o saldo de cada rede. E um alerta de apagão que diz quanto falta, onde e o que fazer.": "Vista de la red eléctrica (tecla E): mira dónde falta luz y el saldo de cada red. Y una alerta de apagón que dice cuánto falta, dónde y qué hacer.",
+  "Eventos globais: crise do petróleo, inverno rigoroso e alta das commodities mudam o mundo para todos. O anfitrião liga ou desliga na sala.": "Eventos globales: crisis del petróleo, invierno riguroso y auge de las materias primas cambian el mundo para todos. El anfitrión los activa o desactiva en la sala.",
+  "Ranking da temporada: cada mês os três comandantes com mais vitórias ganham um título.": "Ranking de la temporada: cada mes los tres comandantes con más victorias ganan un título.",
+  "Convite por link: copie o link da sala e quem abrir entra direto.": "Invitación por enlace: copia el enlace de la sala y quien lo abra entra directo.",
+  "A IA ficou mais esperta: usa drones, abre túneis, faz estradas na diagonal e manda dinheiro aos aliados em guerra.": "La IA es más lista: usa drones, abre túneles, hace carreteras en diagonal y envía dinero a los aliados en guerra.",
+  "O relatório de fim de partida agora mostra também o caixa, a energia gerada e os abates.": "El informe de fin de partida ahora también muestra la caja, la energía generada y las bajas.",
 };
