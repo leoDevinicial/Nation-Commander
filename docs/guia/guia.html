@@ -130,7 +130,7 @@
   <h2>Como vencer</h2>
   <table>
     <tr><th style="width:30%">Vitória</th><th>Como conseguir</th></tr>
-    <tr><td><b>🏆 Militar</b></td><td>Destruir o <b>Centro de Comando</b> (o QG) de todos os inimigos. É o jeito mais comum.</td></tr>
+    <tr><td><b>🏆 Militar</b></td><td>Destruir o <b>Centro de Comando</b> (o QG) de todos os inimigos. É o jeito mais comum. Se o inimigo ainda tem tropas ou cidades, a capital fica <b>ocupada</b> e ele tem <b>3 minutos</b> para retomá-la.</td></tr>
     <tr><td><b>🗺 Territorial</b></td><td>Controlar <b>70% de todo o território</b> do mapa por 4 minutos seguidos. O anfitrião escolhe na sala se essa vitória vale ("Eliminação ou território") ou não ("Só eliminação").</td></tr>
     <tr><td><b>⚖ Política</b></td><td>Fazer o governo inimigo cair: se a estabilidade dele ficar abaixo de 10 por 60 dias seguidos, ele é derrotado.</td></tr>
   </table>
@@ -516,6 +516,14 @@
     <li><b>Recue tropas feridas</b>; um <b>Hospital</b> cura quem está na área dele.</li>
     <li><b>Grupos</b> com <span class="kbd">Ctrl</span>+número: um para o exército, outro para a artilharia.</li>
   </ul>
+  <h2>Domínio terrestre e capital ocupada</h2>
+  <ul>
+    <li><b>Sem infantaria não se toma nada.</b> Bomba nuclear, míssil, ataque aéreo e artilharia deixam o QG e as prefeituras com 1 de vida, mas não os derrubam. Para tomar, é preciso <b>infantaria armada</b> (fuzileiros, antitanque, forças especiais, engenheiros) a até 6 células do prédio.</li>
+    <li><b>Capital ocupada.</b> Quando o QG cai com infantaria inimiga por perto e o país ainda tem tropas ou cidades, ele não é eliminado na hora: o QG fica ocupado, não produz nada, e começa um prazo de <b>3 minutos</b>. Um contador no topo da tela mostra o prazo ao dono e a quem está em guerra com ele.</li>
+    <li><b>Retomar:</b> leve tropas suas até o QG e expulse toda a infantaria inimiga de perto dele. A capital volta a funcionar com um quarto da vida.</li>
+    <li>Prazo esgotado, ou o país sem nenhuma tropa nem cidade, e ele é eliminado.</li>
+  </ul>
+  <div class="box tip"><span class="t">💡 Bombardeie e depois ocupe</span>O bombardeio amolece a defesa; a infantaria é quem crava a bandeira. Mantenha-a junto ao QG inimigo até o fim do prazo.</div>
 </section>
 
 <!-- ============================== 11 -->

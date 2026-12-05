@@ -245,6 +245,14 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
       if (e.aggressor === mySlot) return { text: `Incidente de fronteira provocado: troca de tiros por ${secs} s, sem guerra declarada.`, tone: 'warn' };
       return null;
     }
+    case 'capital': {
+      const mins = Math.max(0, Math.round((e.deadline - e.tick) / TICK_RATE));
+      const left = `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`;
+      if (e.phase === 'needs_ground') return { text: `Sem infantaria por perto, o inimigo não cai: bombardeio, míssil e ataque aéreo não tomam QG nem prefeitura`, tone: 'warn' };
+      if (e.phase === 'retaken') return e.owner === mySlot ? { text: 'Capital retomada! O QG voltou a funcionar', tone: 'good' } : { text: 'O inimigo retomou a capital', tone: 'bad' };
+      if (e.owner === mySlot) return { text: `Nossa capital foi ocupada! Retome o QG com tropas em ${left} ou seremos eliminados`, tone: 'bad' };
+      return { text: `Capital inimiga ocupada! Mantenha a infantaria no QG por ${left} para eliminar o país`, tone: 'good' };
+    }
     case 'player_defeated':
       return { text: e.slot === mySlot ? 'Nosso QG caiu.' : 'Forças inimigas derrotadas!', tone: e.slot === mySlot ? 'bad' : 'good' };
     default:

@@ -553,6 +553,8 @@ export class Room {
         }
     if (this.mode === 'tutorial') {
       sim.tutorial = { slot: 0, timeDiv: 3 };
+      // o tutorial termina ao destruir o QG inimigo com qualquer tropa (sem a regra do domínio terrestre)
+      sim.groundRule = false;
       this.tutorial = new TutorialDirector(sim, national, 0, 1, 2, (view) => this.playerBySlot(0)?.conn?.send({ t: 'tutorial', view }));
       this.tutorial.setup();
     }

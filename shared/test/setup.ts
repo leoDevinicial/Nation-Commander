@@ -8,3 +8,6 @@ Simulation.powerByDefault = false;
 Simulation.buildersByDefault = false;
 // Idem para o combustível dos veículos (03/11): `fuel.test.ts` passa `fuel: true`.
 Simulation.fuelByDefault = false;
+// Idem para o domínio terrestre (05/12): os testes antigos destroem QG e prefeitura sem infantaria;
+// `capital.test.ts` passa `groundRule: true`.
+Simulation.groundRuleByDefault = false;

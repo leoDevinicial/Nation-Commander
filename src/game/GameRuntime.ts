@@ -1224,6 +1224,10 @@ export class GameRuntime {
         if (e.victim === me) this.threat.massive(now);
         else if (e.owner === me) this.threat.combat(now);
         break;
+      case 'capital':
+        if (e.phase === 'fallen' && e.owner === me) this.threat.massive(now);
+        else if (e.phase === 'fallen' && e.by === me) this.threat.combat(now);
+        break;
       case 'world':
         if (e.kind === 'nuclear') this.threat.massive(now, THREAT.nuclearHold);
         break;
@@ -3524,6 +3528,16 @@ export class GameRuntime {
     return null;
   }
 
+  /** Centraliza a câmera no QG (visível) de um jogador: atalho do contador da capital ocupada. */
+  focusHq(slot: number): void {
+    for (const t of this.buildings.values()) {
+      if (t.snap.type !== 'hq' || t.snap.owner !== slot) continue;
+      const p = this.positionOf(t.snap.id);
+      if (p) this.cameraCtl.lookAt(p.x, p.y);
+      return;
+    }
+  }
+
   /** Seleciona um edifício próprio e centraliza a câmera nele (atalho do resumo de produção). */
   focusBuilding(id: number): void {
     const p = this.positionOf(id);
@@ -3835,6 +3849,11 @@ export class GameRuntime {
       case 'city_captured':
         if (mine(e.owner)) audio.ui('success');
         else if (mine(e.victim)) audio.ui('alert');
+        break;
+      case 'capital':
+        if (e.phase === 'needs_ground') break;
+        if (mine(e.owner)) audio.ui(e.phase === 'fallen' ? 'alert' : 'success');
+        else if (e.phase === 'fallen') audio.ui('success');
         break;
       case 'aircraft_lost':
         audio.playAt('flak', e.pos.x, e.pos.y);

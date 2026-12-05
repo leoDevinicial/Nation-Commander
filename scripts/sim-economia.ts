@@ -210,6 +210,15 @@ function run(seed: number, difficulty: Difficulty): Result {
     const events = sim.drainEvents();
     // encontro no mapa (06/11), como no servidor: só depois dele há diplomacia (e guerra) entre as nações
     for (const e of events) if (e.type === 'nations_met') national.meetInTheater(e.a, e.b);
+    if (process.env.CAPITAL_LOG) for (const e of events) if (e.type === 'capital') console.log(`  ${fmt(t)} capital P${e.owner} ${e.phase} por ${e.by}`);
+    if (process.env.CAPITAL_LOG && t % (60 * TICK_RATE) === 0 && t > 25 * MIN) {
+      for (const s of [0, 1]) {
+        const hq = sim.hqOf(s);
+        if (!hq) continue;
+        const near = sim.units.filter((u) => u.owner !== s && sim.distanceToEdge(u.pos, hq) < 12 * sim.map.cellSize).map((u) => u.type);
+        console.log(`  ${fmt(t)} P${s} hq ${Math.round(hq.hp)} perto: ${near.join(',')}`);
+      }
+    }
     if (process.env.NAVAL_LOG) {
       for (const e of events) if (e.type === 'unloaded') console.log(`  ${fmt(t)} desembarque IA ${e.owner}: ${e.count} tropas`);
       if (t % (5 * MIN) === 0)
@@ -293,6 +302,16 @@ function run(seed: number, difficulty: Difficulty): Result {
     war,
     winner: sim.ended ? (sim.winner ?? null) : null,
     end: t,
+    ...(process.env.CAPITAL_LOG && !sim.ended ? (() => {
+      for (const s of [0, 1]) {
+        const hq = sim.hqOf(s);
+        const foes = sim.units.filter((u) => u.owner !== s);
+        const near = hq ? foes.filter((u) => sim.distanceToEdge(u.pos, hq) < 12 * sim.map.cellSize).map((u) => u.type) : [];
+        const types = foes.reduce((m: Record<string, number>, u) => ((m[u.type] = (m[u.type] ?? 0) + 1), m), {});
+        console.log(`P${s} hq hp ${hq?.hp}/${hq?.maxHp} fallen ${hq?.fallenUntil} halls ${sim.buildings.filter((b) => b.owner === s && b.type === 'city_hall').length} perto: ${near.join(',')} | inimigo: ${JSON.stringify(types)}`);
+      }
+      return {};
+    })() : {}),
     armies: [0, 1].map((s) => sim.units.filter((u) => u.owner === s).length),
   };
 }

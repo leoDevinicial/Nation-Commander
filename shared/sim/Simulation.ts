@@ -26,6 +26,7 @@ import {
   ROAD,
   TUNNEL_TERRAIN,
   SPY,
+  CAPITAL,
   HIGHWAY,
   NAVAL,
   SPACE,
@@ -117,6 +118,8 @@ export interface SimulationInit {
   builders?: boolean;
   /** Veículos e navios gastam combustível ao andar (`FUEL`). Padrão: ligado, exceto nas batalhas locais. */
   fuel?: boolean;
+  /** QG e prefeitura só caem com infantaria por perto e a capital tem 3 min para ser retomada (`CAPITAL`). Padrão: ligado. */
+  groundRule?: boolean;
   /** KAC-06: permutação secreta dos ids (só o servidor passa; ver `ids.ts`). */
   idCipher?: IdCipher | null;
 }
@@ -203,6 +206,8 @@ export interface SimulationSave {
   power?: boolean;
   /** Combustível dos veículos ligado (ausente nos salvamentos de antes dele: andam de graça). */
   fuel?: boolean;
+  /** Regra do domínio terrestre (ausente nos salvamentos antigos: ligada). */
+  groundRule?: boolean;
   powerState?: { powered: number[]; load: [number, number][]; coalDebt: number[]; info: PlayerPower[]; homes: { homes: number; lit: number }[] };
   roads?: { i: number; owner: Slot; hw?: true; prev?: Terrain }[];
   /** Vida das células de estrada já atingidas (02/11). */
@@ -436,6 +441,10 @@ export class Simulation {
   fuel = false;
   /** Padrão de `SimulationInit.fuel` (os testes de regra antigos o desligam em `shared/test/setup.ts`). */
   static fuelByDefault = true;
+  /** Domínio terrestre e capital caída (`CAPITAL`, 05/12). */
+  groundRule = false;
+  /** Padrão de `SimulationInit.groundRule` (os testes de regra antigos o desligam em `shared/test/setup.ts`). */
+  static groundRuleByDefault = true;
   /** Rede elétrica ligada nesta partida (ver `power.ts`). */
   power = false;
   /** Padrão de `SimulationInit.power` (os testes de regra antigos o desligam em `shared/test/setup.ts`). */
@@ -540,6 +549,7 @@ export class Simulation {
     this.power = init.power ?? (Simulation.powerByDefault && !init.battle);
     this.builders = init.builders ?? (Simulation.buildersByDefault && !init.battle);
     this.fuel = init.fuel ?? (Simulation.fuelByDefault && !init.battle);
+    this.groundRule = init.groundRule ?? Simulation.groundRuleByDefault;
     this.players = [];
     this.lastAlertTick = [];
     this.deposits = findDeposits(init.map);
@@ -671,6 +681,7 @@ export class Simulation {
       ...(this.eras ? { eras: true } : {}),
       ...(this.builders ? { builders: true } : {}),
       ...(this.fuel ? { fuel: true } : {}),
+      ...(this.groundRule ? {} : { groundRule: false }),
       ...(this.power ? { power: true, powerState: { powered: [...this.powered], load: [...this.powerLoad], coalDebt: [...this.coalDebt], info: this.powerInfo.map((p) => ({ ...p })), homes: this.litHomes.map((h) => ({ ...h })) } } : {}),
       ...(this.roads.length ? { roads: this.roads.map((r) => ({ ...r })) } : {}),
       ...(this.roadHp.size ? { roadHp: [...this.roadHp] } : {}),
@@ -798,6 +809,7 @@ export class Simulation {
     sim.power = !!data.power;
     sim.builders = !!data.builders;
     sim.fuel = !!data.fuel;
+    sim.groundRule = data.groundRule ?? true;
     if (data.powerState) {
       sim.powered = new Set(data.powerState.powered);
       sim.powerLoad = new Map(data.powerState.load);
@@ -1593,6 +1605,7 @@ export class Simulation {
       case 'produce': {
         const b = this.entities.get(cmd.buildingId);
         if (!b || b.kind !== 'building' || b.owner !== slot) return 'Edifício inválido';
+        if (b.fallenUntil !== undefined) return 'Capital ocupada pelo inimigo: retome-a antes de produzir';
         const pop = this.population(slot);
         // mesma regra que o HUD usa para mostrar o motivo de um botão bloqueado
         const check = checkProduce(cmd.unitType, {
@@ -2024,6 +2037,65 @@ export class Simulation {
   }
 
   /** Avança as modernizações; a unidade fica parada até terminar. Instalação perdida cancela a obra. */
+  /** Infantaria (com arma) de quem está em guerra com o dono a até `CAPITAL.holdCells` da construção. */
+  groundHold(b: Building, by?: Slot): boolean {
+    const reach = CAPITAL.holdCells * this.map.cellSize;
+    return this.units.some((u) => {
+      const d = UNITS[u.type];
+      return u.hp > 0 && d.armor === 'infantry' && !d.naval && !d.stealth && d.weapon.damage > 0 && (by === undefined ? this.hostile(u.owner, b.owner) : u.owner === by) && this.distanceToEdge(u.pos, b) <= reach;
+    });
+  }
+
+  /** Último aviso de "falta infantaria" por construção (só para não repetir a mensagem; não entra no salvamento). */
+  private groundHints = new Map<EntityId, number>();
+
+  /** Avisa quem derrubou QG/prefeitura sem infantaria por perto (no máximo a cada 20 s por construção). */
+  private hintGround(b: Building, by: Slot): void {
+    const last = this.groundHints.get(b.id);
+    if (last !== undefined && this.tick - last < 20 * TICK_RATE) return;
+    this.groundHints.set(b.id, this.tick);
+    this.emit({ type: 'capital', tick: this.tick, owner: b.owner, by, phase: 'needs_ground', deadline: 0, pos: { ...b.pos } });
+  }
+
+  /** Tropa de terra do dono (qualquer, com arma) perto da capital: para retomá-la. */
+  private ownGroundNear(b: Building): boolean {
+    const reach = CAPITAL.holdCells * this.map.cellSize;
+    return this.units.some((u) => u.hp > 0 && u.owner === b.owner && !UNITS[u.type].naval && !UNITS[u.type].stealth && UNITS[u.type].weapon.damage > 0 && this.distanceToEdge(u.pos, b) <= reach);
+  }
+
+  /** O dono ainda tem algo para lutar: alguma tropa ou alguma prefeitura pronta. */
+  private stillFighting(slot: Slot): boolean {
+    return this.units.some((u) => u.owner === slot && u.hp > 0) || this.buildings.some((b) => b.owner === slot && b.type === 'city_hall' && b.hp > 0 && b.progress >= 1);
+  }
+
+  /**
+   * QG derrubado com infantaria inimiga por perto: com o dono ainda lutando, a capital fica ocupada (1 de vida, sem
+   * produção) e começa o prazo para retomar. Devolve false quando não há prazo (o dono é eliminado como antes).
+   */
+  private capitalFalls(hq: Building, by: Slot | null): boolean {
+    if (!this.stillFighting(hq.owner)) return false;
+    hq.hp = 1;
+    hq.fallenUntil = this.tick + CAPITAL.fallSeconds * TICK_RATE;
+    hq.queue = [];
+    hq.upgrade = null;
+    this.emit({ type: 'capital', tick: this.tick, owner: hq.owner, by, phase: 'fallen', deadline: hq.fallenUntil, pos: { ...hq.pos } });
+    return true;
+  }
+
+  /** A cada segundo: capital ocupada retomada (tropas do dono perto, sem infantaria inimiga) ou prazo vencido. */
+  private updateCapitals(): void {
+    for (const b of this.buildings) {
+      if (b.type !== 'hq' || b.fallenUntil === undefined) continue;
+      if (!this.groundHold(b) && this.ownGroundNear(b)) {
+        b.fallenUntil = undefined;
+        b.hp = Math.max(b.hp, Math.round(b.maxHp * CAPITAL.retakeHpFrac));
+        this.emit({ type: 'capital', tick: this.tick, owner: b.owner, by: null, phase: 'retaken', deadline: this.tick, pos: { ...b.pos } });
+      } else if (this.tick >= b.fallenUntil || !this.stillFighting(b.owner)) {
+        this.defeat(b.owner);
+      }
+    }
+  }
+
   /**
    * Sabotagem (23/11): o espião ao lado da usina inimiga (`SPY.sabotageCells`) por `sabotageSeconds` a desliga por
    * `outageSeconds` e é consumido. Longe dela, o espião segue a ordem de ir até lá; usina caída ou paz, cancela.
@@ -2526,6 +2598,7 @@ export class Simulation {
     this.updateSpace();
     this.updateRefits();
     this.updateSpies();
+    if (this.tick % TICK_RATE === 0) this.updateCapitals();
     for (const p of this.players) {
       if (p.marketPressure) marketRecover(p.marketPressure);
       if (p.marketDemand) marketRecover(p.marketDemand);
@@ -4923,6 +4996,15 @@ export class Simulation {
   }
 
   private markDestroyed(e: Entity, killerOwner: Slot | null): void {
+    // domínio terrestre (05/12): QG e prefeitura só caem com infantaria inimiga por perto; capital ocupada não cai
+    if (e.kind === 'building' && (e.type === 'hq' || e.type === 'city_hall') && e.progress >= 1 && !this.sandbox && this.groundRule) {
+      if (e.fallenUntil !== undefined || !this.groundHold(e)) {
+        e.hp = 1;
+        if (e.fallenUntil === undefined && killerOwner !== null) this.hintGround(e, killerOwner);
+        return;
+      }
+      if (e.type === 'hq' && this.capitalFalls(e, killerOwner)) return;
+    }
     // Sandbox: o QG não cai — volta com a vida cheia, sem aviso de destruição
     if (this.sandbox && e.kind === 'building' && e.type === 'hq') {
       e.hp = e.maxHp;

@@ -117,6 +117,8 @@ export interface PlayerSnapshot {
   eras?: boolean;
   /** Satélite em órbita (público). */
   satellite?: true;
+  /** Capital ocupada (05/12): segundos que faltam para retomar (só para o dono e quem está em guerra com ele). */
+  capitalLeft?: number;
   /** Bens industriais (só para o próprio jogador) e o teto do estoque. */
   goods?: { fuel: number; steel: number; cap: number };
   /** Pesqueiros (05/11, só para o dono): total do jogador (prontos e na fila) e quantos cada Porto tem, para o limite e o custo crescente no botão. */
@@ -420,6 +422,12 @@ export function makeSnapshot(sim: Simulation, events: SimEvent[], viewer?: Viewe
         ...(mine && p.eraAdvance ? { eraAdvance: { to: p.eraAdvance.to, progress: r2(1 - p.eraAdvance.remainingTicks / Math.max(1, p.eraAdvance.totalTicks)) } } : {}),
         ...(mine && sim.eras ? { eras: true } : {}),
         ...(p.satellite ? { satellite: true as const } : {}),
+        // capital ocupada (05/12): o prazo vai para o dono e para quem está em guerra com ele
+        ...(() => {
+          const hq = sim.hqOf(p.slot);
+          if (hq?.fallenUntil === undefined || !(mine || (viewer && sim.hostile(viewer.slot, p.slot)))) return {};
+          return { capitalLeft: Math.max(0, Math.ceil((hq.fallenUntil - sim.tick) / TICK_RATE)) };
+        })(),
         ...(mine && p.marketPressure && Object.keys(p.marketPressure).length ? { market: Object.fromEntries(Object.entries(p.marketPressure).map(([k, v]) => [k, Math.round(v)])) } : {}),
         ...(mine && p.marketDemand && Object.keys(p.marketDemand).length ? { marketDemand: Object.fromEntries(Object.entries(p.marketDemand).map(([k, v]) => [k, Math.round(v)])) } : {}),
         ...(mine ? fishingSnapshot(sim, p.slot) : {}),
@@ -779,6 +787,9 @@ function eventVisible(sim: Simulation, e: SimEvent, slot: Slot): boolean {
       return e.owner === slot || e.by === slot || sim.isVisibleTo(slot, e.pos);
     case 'dogfight':
       return e.owner === slot || e.victim === slot || sim.isVisibleTo(slot, e.from) || sim.isVisibleTo(slot, e.to);
+    case 'capital':
+      if (e.phase === 'needs_ground') return e.by === slot;
+      return e.owner === slot || e.by === slot || sim.hostile(slot, e.owner);
     case 'sabotage':
       return e.owner === slot || e.victim === slot;
     case 'drone':

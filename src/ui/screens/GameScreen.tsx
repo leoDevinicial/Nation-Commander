@@ -34,6 +34,7 @@ import { battleSnapshotBuffer, useOpsStore } from '../../state/useOpsStore.ts';
 import { OperationalMap } from '../geo/OperationalMap.tsx';
 import { ToolWheel } from '../hud/ToolWheel.tsx';
 import { PowerAlert } from '../hud/PowerAlert.tsx';
+import { CapitalAlert } from '../hud/CapitalAlert.tsx';
 import { SuspendVote } from '../hud/SuspendVote.tsx';
 import { setInMatch, useGfxHealth } from '../../lib/clientDiag.ts';
 import { BattleBar, BattleLoading, BattlePrompt, OperationChip, OutcomeDialog } from '../hud/BattleHud.tsx';
@@ -310,6 +311,7 @@ export function GameScreen() {
           )}
           {!globeOpen && !nationalOpen && !battleActive && <ToolWheel runtime={runtime} />}
           {!globeOpen && !nationalOpen && !battleActive && !fpv && <PowerAlert runtime={runtime} />}
+          {!globeOpen && !battleActive && <CapitalAlert runtime={runtime} />}
           {touchUi && !nationalOpen && !globeOpen && <TouchToolbar runtime={active} />}
           {!nationalOpen && !globeOpen && !battleActive && <RouteInspector />}
           {touchUi && !nationalOpen && !globeOpen && !menuOpen && <FullscreenPrompt />}

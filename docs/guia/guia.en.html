@@ -127,7 +127,7 @@
   <h2>How to win</h2>
   <table>
     <tr><th style="width:30%">Victory</th><th>How to get it</th></tr>
-    <tr><td><b>🏆 Military</b></td><td>Destroy the <b>Command Center</b> (the HQ) of every enemy. This is the most common way.</td></tr>
+    <tr><td><b>🏆 Military</b></td><td>Destroy the <b>Command Center</b> (the HQ) of every enemy. This is the most common way. If the enemy still has troops or cities, the capital is <b>occupied</b> and they have <b>3 minutes</b> to retake it.</td></tr>
     <tr><td><b>🗺 Territorial</b></td><td>Control <b>70% of all territory</b> on the map for 4 minutes in a row. The host chooses in the room whether this victory counts ("Elimination or territory") or not ("Elimination only").</td></tr>
     <tr><td><b>⚖ Political</b></td><td>Make the enemy government fall: if its stability stays below 10 for 60 days in a row, it is defeated.</td></tr>
   </table>
@@ -510,6 +510,14 @@
     <li><b>Pull back wounded troops</b>; a <b>Hospital</b> heals whoever is in its area.</li>
     <li><b>Groups</b> with <span class="kbd">Ctrl</span>+number: one for the army, another for the artillery.</li>
   </ul>
+  <h2>Ground control and occupied capital</h2>
+  <ul>
+    <li><b>No infantry, no capture.</b> Nukes, missiles, air strikes and artillery leave an HQ or city hall at 1 health but never bring it down. To take it you need <b>armed infantry</b> (riflemen, anti-tank, special forces, engineers) within 6 cells of the building.</li>
+    <li><b>Occupied capital.</b> When the HQ falls with enemy infantry nearby and the country still has troops or cities, it is not eliminated on the spot: the HQ is occupied, produces nothing, and a <b>3-minute</b> deadline starts. A countdown at the top of the screen shows it to the owner and to everyone at war with them.</li>
+    <li><b>Retaking:</b> bring your own troops to the HQ and drive every enemy infantry unit away from it. The capital comes back with a quarter of its health.</li>
+    <li>If the deadline runs out, or the country has no troops or cities left, it is eliminated.</li>
+  </ul>
+  <div class="box tip"><span class="t">💡 Bomb, then occupy</span>Bombing softens the defense; infantry plants the flag. Keep it next to the enemy HQ until the deadline ends.</div>
 </section>
 
 <!-- ============================== 11 -->

@@ -159,6 +159,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   "Partidas salvas" no menu, reaberta pausada até todos voltarem (`Room.awaitingAll`), 30 dias e 5 por jogador.
 - Chat e voz (`docs/CHAT_E_VOZ.md`, 05/12): abas Todos/Aliados (Time) com filtro no servidor (`Room.chat`); voz por WebRTC
   em malha com sinalização pelo servidor (`voice_*`, `Room.sameVoice`, `src/net/voice.ts`), só STUN (sem TURN).
+- Capital ocupada e domínio terrestre (`CAPITAL`, `docs/CAPITAL_E_DOMINIO_TERRESTRE.md`, 05/12): QG e prefeitura só caem
+  com infantaria inimiga a até 6 células (nuclear, míssil e avião deixam com 1 de vida); QG caído com o país ainda lutando
+  dá 3 min para retomar (`fallenUntil`, `capitalLeft` no snapshot, faixa `CapitalAlert`). Testes antigos rodam sem a regra.
 - Minas terrestres (`shared/sim/mines.ts`) não são entidades: o snapshot envia só as do dono e as já detectadas
   (`MineSystem.visibleTo`). O satélite do Programa Espacial revela o resto do mapa, mas nunca as minas.
 

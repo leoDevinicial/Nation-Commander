@@ -127,7 +127,7 @@
   <h2>Cómo ganar</h2>
   <table>
     <tr><th style="width:30%">Victoria</th><th>Cómo lograrla</th></tr>
-    <tr><td><b>🏆 Militar</b></td><td>Destruir el <b>Centro de Mando</b> (el CG) de todos los enemigos. Es la forma más común.</td></tr>
+    <tr><td><b>🏆 Militar</b></td><td>Destruir el <b>Centro de Mando</b> (el CG) de todos los enemigos. Es la forma más común. Si el enemigo aún tiene tropas o ciudades, la capital queda <b>ocupada</b> y tiene <b>3 minutos</b> para recuperarla.</td></tr>
     <tr><td><b>🗺 Territorial</b></td><td>Controlar el <b>70% de todo el territorio</b> del mapa durante 4 minutos seguidos. El anfitrión elige en la sala si esta victoria vale ("Eliminación o territorio") o no ("Solo eliminación").</td></tr>
     <tr><td><b>⚖ Política</b></td><td>Hacer caer al gobierno enemigo: si su estabilidad queda por debajo de 10 durante 60 días seguidos, es derrotado.</td></tr>
   </table>
@@ -509,6 +509,14 @@
     <li><b>Retira las tropas heridas</b>; un <b>Hospital</b> cura a quien esté en su área.</li>
     <li><b>Grupos</b> con <span class="kbd">Ctrl</span>+número: uno para el ejército, otro para la artillería.</li>
   </ul>
+  <h2>Dominio terrestre y capital ocupada</h2>
+  <ul>
+    <li><b>Sin infantería no se toma nada.</b> Bombas nucleares, misiles, ataques aéreos y artillería dejan el CG y los ayuntamientos con 1 de vida, pero no los derriban. Para tomarlos hace falta <b>infantería armada</b> (fusileros, antitanque, fuerzas especiales, ingenieros) a menos de 6 celdas del edificio.</li>
+    <li><b>Capital ocupada.</b> Cuando el CG cae con infantería enemiga cerca y el país aún tiene tropas o ciudades, no se elimina al instante: el CG queda ocupado, no produce nada y empieza un plazo de <b>3 minutos</b>. Un contador en la parte superior de la pantalla lo muestra al dueño y a quienes están en guerra con él.</li>
+    <li><b>Recuperar:</b> lleva tus tropas al CG y expulsa a toda la infantería enemiga de su alrededor. La capital vuelve con un cuarto de su vida.</li>
+    <li>Si el plazo se agota, o el país se queda sin tropas ni ciudades, es eliminado.</li>
+  </ul>
+  <div class="box tip"><span class="t">💡 Bombardea y luego ocupa</span>El bombardeo ablanda la defensa; la infantería es quien clava la bandera. Mantenla junto al CG enemigo hasta que termine el plazo.</div>
 </section>
 
 <!-- ============================== 11 -->

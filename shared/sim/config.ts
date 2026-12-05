@@ -1066,6 +1066,16 @@ export const SPACE = { countdownSeconds: 10, ascentSeconds: 9 };
  * Cidades (prefeituras, estilo Rise of Nations): distância mínima entre prefeituras e QGs, raio em
  * que os edifícios ficam vinculados à cidade e vida com que a prefeitura capturada passa ao novo dono.
  */
+/**
+ * Capital e domínio terrestre (05/12):
+ * - QG e prefeitura só caem com infantaria de quem está em guerra com o dono a até `holdCells` (míssil, nuke, avião,
+ *   drone e artilharia deixam com 1 de vida; para dominar é preciso pôr gente no chão).
+ * - QG caído com o dono ainda tendo tropas ou prefeituras: a capital fica ocupada por `fallSeconds`; se as tropas do
+ *   dono voltarem para perto e não houver infantaria inimiga em volta, ele a retoma (com `retakeHpFrac` da vida);
+ *   senão, ao fim do prazo, é eliminado.
+ */
+export const CAPITAL = { holdCells: 6, fallSeconds: 180, retakeHpFrac: 0.25 };
+
 export const CITY = {
   spacingCells: 10,
   radiusCells: 8,

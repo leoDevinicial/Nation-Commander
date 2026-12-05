@@ -166,6 +166,8 @@ export interface Building {
   status: BuildingStatus;
   /** Manutenção não paga: o edifício não fornece seus benefícios. */
   unpaid: boolean;
+  /** Capital ocupada (05/12): até este tick o dono pode retomá-la; depois, é eliminado. */
+  fallenUntil?: number;
   /** Usina sabotada por um espião até este tick (23/11): não gera. */
   sabotagedUntil?: number;
   /** Nível de melhoria (1 = como construído) e especialização (Fase 4). */
@@ -350,6 +352,8 @@ export type SimEvent =
    * Drone de ataque: lançado, ou o fim do voo (impacto no alvo ou no chão, derrubado pela antiaérea, bateria acabou,
    * detonado pelo piloto). `damage`/`kills`: o efeito da ogiva; `controlled`: estava sob controle do jogador.
    */
+  /** Capital (QG) ocupada ou retomada (05/12); `deadline` é o tick do fim do prazo. */
+  | { type: 'capital'; tick: number; owner: Slot; by: Slot | null; phase: 'fallen' | 'retaken' | 'needs_ground'; deadline: number; pos: Vec2 }
   | { type: 'sabotage'; tick: number; owner: Slot; victim: Slot; buildingType: BuildingType; pos: Vec2 }
   | { type: 'drone'; tick: number; owner: Slot; droneId: number; phase: 'launched' | 'impact' | 'shot_down' | 'battery' | 'detonated'; pos: Vec2; alt?: number; damage?: number; kills?: number; controlled?: boolean }
   /** Um disparo num combate aéreo entre esquadrilhas (`kill`: derrubou uma aeronave). */

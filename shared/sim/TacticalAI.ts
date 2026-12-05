@@ -1,4 +1,4 @@
-import { BUILDINGS, buildingCost, emptyStockpile, Terrain, ROAD, ROAD_STEPS, TUNNEL_TERRAIN, HIGHWAY, CITIZEN, GOODS_TYPES, MINE, OIL_TANK_RANGE, emptyGoods, RECRUIT, type ResourceType, POP_ABSOLUTE_CAP, RESOURCE_TYPES, TICK_RATE, UNITS, NAVAL, MILITARY_RESEARCH, militaryResearchBlocker, militaryResearchKnowledge, canAfford, type MilitaryResearchId, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
+import { BUILDINGS, buildingCost, emptyStockpile, Terrain, ROAD, ROAD_STEPS, TUNNEL_TERRAIN, HIGHWAY, CITIZEN, GOODS_TYPES, MINE, OIL_TANK_RANGE, emptyGoods, RECRUIT, type ResourceType, POP_ABSOLUTE_CAP, RESOURCE_TYPES, TICK_RATE, UNITS, CAPITAL, NAVAL, MILITARY_RESEARCH, militaryResearchBlocker, militaryResearchKnowledge, canAfford, type MilitaryResearchId, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
 import { claimableCells, claimedBy } from './gathering.ts';
 import { reachable } from './MapGen.ts';
 import { checkProduce } from './production.ts';
@@ -710,10 +710,16 @@ export class TacticalAI {
     // bens industriais reservados na própria avaliação (vários pedidos no mesmo turno)
     const goods = { ...(me.goods ?? emptyGoods()) };
     // o Porto primeiro; enquanto a tripulação do navio não fecha, o quartel e a fábrica guardam os recrutas
-    const order = port ? [port, ...mine.filter((b) => b !== port)] : mine;
+    // domínio terrestre (05/12): sem infantaria não se toma QG nem prefeitura; com pouca no exército, o quartel vem antes da fábrica
+    const foot = army.filter((u) => UNITS[u.type].armor === 'infantry' && UNITS[u.type].weapon.damage > 0).length;
+    const footShort = foot < army.length * 0.4;
+    const byNeed = footShort ? [...mine].sort((a, b) => Number(b.type === 'barracks') - Number(a.type === 'barracks')) : mine;
+    const order = port ? [port, ...byNeed.filter((b) => b !== port)] : byNeed;
     for (const b of order) {
       if (b.progress < 1 || b.queue.length > 0 || crew <= 0 || (b.workers === 0 && b.type !== 'port')) continue;
       if (shipCrew && b !== port && crew <= shipCrew) continue;
+      // exército grande com pouca infantaria: a fábrica espera e os recrutas e recursos vão para o quartel
+      if (footShort && b.type === 'factory' && army.length >= 8) continue;
       const fleet = ships.length + mine.reduce((a, x) => a + x.queue.filter((q) => q.unitType === 'transport_ship').length, 0);
       const mix =
         b.type === 'barracks'
@@ -809,6 +815,9 @@ export class TacticalAI {
     // --- explorador: percorre a vizinhança e o centro do mapa (acha depósitos e o inimigo); fora da onda
     this.planScout(sim, hq, army, committed, cmds);
 
+    // --- domínio terrestre (05/12): a infantaria ocupa QG e prefeituras inimigas em 1 de vida e fica até caírem
+    this.planHold(sim, army, committed, cmds);
+
     // --- ataque em ondas (unidades em modernização não contam: estão indisponíveis)
     const idle = army.filter((u) => u.order.kind === 'idle' && u.engageId === null && !u.refit && !committed.has(u.id));
     // primeira ofensiva na hora da dificuldade, com o que tiver (pelo menos minFirstWave); depois, ondas cheias
@@ -854,7 +863,7 @@ export class TacticalAI {
       }
     } else if (this.amphib) {
       this.stepAmphib(sim, hq, cmds);
-    } else if (this.attacking && army.every((u) => u.order.kind === 'idle')) {
+    } else if (this.attacking && army.every((u) => u.order.kind === 'idle' || committed.has(u.id))) {
       this.attacking = false;
     } else if (!this.attacking) {
       // reúne as tropas ociosas à frente do QG
@@ -1501,6 +1510,38 @@ export class TacticalAI {
       }
     }
     return best;
+  }
+
+  /**
+   * Domínio terrestre (05/12): QG ou prefeitura inimiga à vista que só cai com infantaria (1 de vida) ou capital ocupada.
+   * Até 4 infantes ficam junto dela (os que já estão perto ficam; faltando, vão os ociosos mais próximos, até 40 células).
+   */
+  /**
+   * Domínio terrestre (05/12): QG ou prefeitura inimiga à vista que só cai com infantaria (1 de vida) ou capital ocupada.
+   * Até 4 infantes ficam junto dela: os que já estão perto ou a caminho contam, e faltando vão os ociosos mais próximos.
+   * Quem segue atirando nela (artilharia, blindados) também fica de fora da conta da onda: o prédio não cai sem a
+   * infantaria e, antes, essas tropas prendiam a IA no "atacando" para sempre.
+   */
+  private planHold(sim: Simulation, army: Unit[], committed: Set<number>, cmds: Command[]): void {
+    if (!sim.groundRule) return;
+    const reach = CAPITAL.holdCells * sim.map.cellSize;
+    const foot = army.filter((u) => UNITS[u.type].armor === 'infantry' && UNITS[u.type].weapon.damage > 0 && !UNITS[u.type].stealth && !u.refit);
+    for (const b of sim.buildings) {
+      if ((b.type !== 'hq' && b.type !== 'city_hall') || b.progress < 1 || !sim.hostile(this.slot, b.owner)) continue;
+      if (b.fallenUntil === undefined && b.hp > Math.max(1, b.maxHp * 0.02)) continue;
+      if (!sim.canSee(this.slot, b)) continue;
+      for (const u of army) if (u.engageId === b.id || (u.order.kind === 'attack' && u.order.targetId === b.id)) committed.add(u.id);
+      const near = foot.filter((u) => sim.distanceToEdge(u.pos, b) <= reach || (u.order.kind === 'attackMove' && dist(u.order.target, b.pos) <= reach));
+      for (const u of near) committed.add(u.id);
+      if (near.length >= 2) continue;
+      const go = foot
+        .filter((u) => !committed.has(u.id) && u.order.kind === 'idle')
+        .sort((a, c) => dist(a.pos, b.pos) - dist(c.pos, b.pos))
+        .slice(0, 4 - near.length);
+      if (!go.length) continue;
+      for (const u of go) committed.add(u.id);
+      cmds.push({ type: 'attack_move', unitIds: go.map((u) => u.id), x: b.pos.x, y: b.pos.y });
+    }
   }
 
   private enemyObjective(sim: Simulation): { pos: Vec2; slot: Slot } | null {

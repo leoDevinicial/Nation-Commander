@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.1',
+    date: '05/12/2026',
+    items: [
+      'Capital ocupada: QG destruído não elimina mais na hora. Se o país ainda tem tropas ou cidades, tem 3 minutos para retomar o QG levando tropas até ele.',
+      'Um contador no topo da tela mostra o prazo para quem perdeu a capital e para quem está em guerra com ele.',
+      'Domínio terrestre: bomba nuclear, míssil e ataque aéreo não destroem QG nem prefeitura por completo. Para tomar, é preciso infantaria atacando junto.',
+      'Capital ocupada não produz nada até ser retomada; retomada, volta com um quarto da vida.',
+      'A IA segue a mesma regra: leva infantaria para ocupar a capital inimiga e a segura até o fim do prazo.',
+    ],
+  },
+  {
     version: '1.8.0',
     date: '05/12/2026',
     items: [
