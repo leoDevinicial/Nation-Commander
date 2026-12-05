@@ -157,6 +157,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Partidas salvas pelo jogador (24/11, `docs/PARTIDAS_SALVAS.md`, seção "Salvar e sair"): "Salvar e sair" no menu de
   pausa (entre humanos, todos aceitam), chave `~CÓDIGO` na mesma loja das partidas em andamento (sem migração), lista
   "Partidas salvas" no menu, reaberta pausada até todos voltarem (`Room.awaitingAll`), 30 dias e 5 por jogador.
+- Chat e voz (`docs/CHAT_E_VOZ.md`, 05/12): abas Todos/Aliados (Time) com filtro no servidor (`Room.chat`); voz por WebRTC
+  em malha com sinalização pelo servidor (`voice_*`, `Room.sameVoice`, `src/net/voice.ts`), só STUN (sem TURN).
 - Minas terrestres (`shared/sim/mines.ts`) não são entidades: o snapshot envia só as do dono e as já detectadas
   (`MineSystem.visibleTo`). O satélite do Programa Espacial revela o resto do mapa, mas nunca as minas.
 

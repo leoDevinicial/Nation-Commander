@@ -3,7 +3,7 @@ import { isDecreeId } from '../shared/strategic/policies.ts';
 import { isMapType } from '../shared/sim/matchMap.ts';
 import { isDifficulty } from '../shared/sim/difficulty.ts';
 import { isCountryId } from '../shared/data/countries.ts';
-import { CLIENT_DIAG_KINDS, type ClientDevice, type ClientDiagKind, MAX_COMMUNITY_LENGTH, REPORT_REASONS, type ReportReason, FEEDBACK_CATEGORIES, GAME_SPEEDS, MAX_CHAT_LENGTH, type ClientMessage, type FeedbackCategory, type GameSpeed } from '../shared/protocol.ts';
+import { CLIENT_DIAG_KINDS, type ClientDevice, type ClientDiagKind, MAX_COMMUNITY_LENGTH, REPORT_REASONS, type ReportReason, FEEDBACK_CATEGORIES, GAME_SPEEDS, MAX_CHAT_LENGTH, type ClientMessage, type FeedbackCategory, type GameSpeed, type VoiceSignal } from '../shared/protocol.ts';
 import { parseCommand } from '../shared/sim/commands.ts';
 import { BUDGET_KEYS, type Budget } from '../shared/strategic/NationalSimulation.ts';
 import { AREA_KEYS, type Areas } from '../shared/strategic/areas.ts';
@@ -199,7 +199,16 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (typeof data.text !== 'string') return null;
       // eslint-disable-next-line no-control-regex -- remove caracteres de controle do chat
       const text = data.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_CHAT_LENGTH);
-      return text ? { t: 'chat', text } : null;
+      if (!text) return null;
+      return data.channel === 'allies' ? { t: 'chat', text, channel: 'allies' } : { t: 'chat', text };
+    }
+    case 'voice_join':
+      return data.channel === 'all' || data.channel === 'allies' ? { t: 'voice_join', channel: data.channel } : null;
+    case 'voice_leave':
+      return { t: 'voice_leave' };
+    case 'voice_signal': {
+      const sig = parseVoiceSignal(data.data);
+      return Number.isInteger(data.to) && (data.to as number) >= 0 && (data.to as number) < 8 && sig ? { t: 'voice_signal', to: data.to as number, data: sig } : null;
     }
     case 'ping':
       return typeof data.n === 'number' ? { t: 'ping', n: data.n } : null;
@@ -292,4 +301,23 @@ function parseDevice(v: unknown): ClientDevice | undefined {
 export function sanitizeName(name: string): string {
   const clean = name.replace(/[^\p{L}\p{N}_ .-]/gu, '').trim().slice(0, 20);
   return clean.length >= 2 ? clean : 'Convidado';
+}
+
+/** Sinalização da voz (05/12): só a forma esperada, com tamanho limitado (o servidor não interpreta o conteúdo). */
+export function parseVoiceSignal(raw: unknown): VoiceSignal | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const sdp = r.sdp as Record<string, unknown> | undefined;
+  if (sdp && typeof sdp === 'object') {
+    if ((sdp.type !== 'offer' && sdp.type !== 'answer') || typeof sdp.sdp !== 'string' || sdp.sdp.length > 20_000) return null;
+    return { sdp: { type: sdp.type, sdp: sdp.sdp } };
+  }
+  const c = r.candidate as Record<string, unknown> | undefined;
+  if (c && typeof c === 'object') {
+    if (typeof c.candidate !== 'string' || c.candidate.length > 2_000) return null;
+    const mid = typeof c.sdpMid === 'string' && c.sdpMid.length <= 64 ? c.sdpMid : null;
+    const idx = Number.isInteger(c.sdpMLineIndex) && (c.sdpMLineIndex as number) >= 0 && (c.sdpMLineIndex as number) < 64 ? (c.sdpMLineIndex as number) : null;
+    return { candidate: { candidate: c.candidate, sdpMid: mid, sdpMLineIndex: idx } };
+  }
+  return null;
 }

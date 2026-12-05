@@ -10,6 +10,8 @@ export interface ChatLine {
   from: string;
   text: string;
   system: boolean;
+  /** Mensagem do canal dos aliados (05/12); sem o campo, canal de todos. */
+  channel?: 'allies';
 }
 
 export interface Toast {

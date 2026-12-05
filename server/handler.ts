@@ -353,7 +353,16 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
       room?.tutorialInput(conn, msg);
       return;
     case 'chat':
-      room?.chat(conn, msg.text);
+      room?.chat(conn, msg.text, msg.channel ?? 'all');
+      return;
+    case 'voice_join':
+      room?.voiceJoin(conn, msg.channel);
+      return;
+    case 'voice_leave':
+      room?.voiceLeave(conn);
+      return;
+    case 'voice_signal':
+      room?.voiceSignal(conn, msg.to, msg.data);
       return;
   }
 }

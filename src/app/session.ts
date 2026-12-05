@@ -1,3 +1,4 @@
+import { onVoiceSignal, onVoiceState } from '../net/voice.ts';
 import { DEFAULT_COUNTRY } from '../../shared/data/countries.ts';
 import { currentMatch, gameClient, isSameMatch } from '../net/client.ts';
 import '../net/localMode.ts'; // partida contra a IA no aparelho: ouvintes prontos antes da primeira mensagem (22/11)
@@ -80,7 +81,13 @@ export function wireGameClient(): void {
         useAppStore.setState({ matchEnd: msg.end });
         break;
       case 'chat':
-        app.pushChat({ from: msg.from, text: msg.text, system: Boolean(msg.system) });
+        app.pushChat({ from: msg.from, text: msg.text, system: Boolean(msg.system), ...(msg.channel === 'allies' ? { channel: 'allies' as const } : {}) });
+        break;
+      case 'voice_state':
+        onVoiceState(msg.members);
+        break;
+      case 'voice_signal':
+        void onVoiceSignal(msg.from, msg.data);
         break;
       case 'error':
         app.pushToast('error', msg.message);

@@ -830,3 +830,51 @@ describe('moderação justa', () => {
     expect(b!.last('community_notice')?.text).toMatch(/muitas denúncias/);
   });
 });
+
+describe('chat por canal e voz (05/12)', () => {
+  async function threeInLobby() {
+    const ctx = setup();
+    const [a, b, c] = [fakeConn(), fakeConn(), fakeConn()];
+    await ctx.send(a.conn, { t: 'hello', protocol: PROTOCOL_VERSION, token: 'ok-ana' });
+    await ctx.send(b.conn, { t: 'hello', protocol: PROTOCOL_VERSION, token: 'ok-beto' });
+    await ctx.send(c.conn, { t: 'hello', protocol: PROTOCOL_VERSION, token: 'ok-caio' });
+    await ctx.send(a.conn, { t: 'create_room', mode: 'pvp', countryId: COUNTRIES[0]!.id });
+    await ctx.send(a.conn, { t: 'set_room', maxPlayers: 3 });
+    const code = a.last('room')!.room!.code;
+    await ctx.send(b.conn, { t: 'join_room', code, countryId: COUNTRIES[1]!.id });
+    await ctx.send(c.conn, { t: 'join_room', code, countryId: COUNTRIES[2]!.id });
+    const slot = (name: string) => a.last('room')!.room!.players.find((p) => p.name === name)!.slot;
+    // Ana e Beto no time 1; Caio sozinho
+    await ctx.send(a.conn, { t: 'set_team', slot: slot('ana'), team: 1 });
+    await ctx.send(b.conn, { t: 'set_team', slot: slot('beto'), team: 1 });
+    return { ...ctx, a, b, c, slot };
+  }
+
+  it('mensagem aos aliados chega só ao time; a de todos chega a todos', async () => {
+    const { send, a, b, c } = await threeInLobby();
+    await send(a.conn, { t: 'chat', text: 'plano secreto', channel: 'allies' });
+    expect(b.last('chat')).toMatchObject({ text: 'plano secreto', channel: 'allies' });
+    expect(a.last('chat')?.text).toBe('plano secreto');
+    expect(c.sent.some((m) => m.t === 'chat' && m.text === 'plano secreto')).toBe(false);
+    await send(c.conn, { t: 'chat', text: 'oi a todos' });
+    expect(a.last('chat')?.text).toBe('oi a todos');
+  });
+
+  it('voz: cada um vê só o canal que pode; a sinalização só passa entre quem está no mesmo canal', async () => {
+    const { send, a, b, c, slot } = await threeInLobby();
+    await send(a.conn, { t: 'voice_join', channel: 'allies' });
+    await send(b.conn, { t: 'voice_join', channel: 'allies' });
+    await send(c.conn, { t: 'voice_join', channel: 'all' });
+    expect(b.last('voice_state')!.members.map((m) => m.slot).sort()).toEqual([slot('ana'), slot('beto'), slot('caio')].sort());
+    // Caio não vê o canal do time da Ana e do Beto
+    expect(c.last('voice_state')!.members.map((m) => m.slot)).toEqual([slot('caio')]);
+    const sdp = { sdp: { type: 'offer', sdp: 'v=0' } };
+    await send(a.conn, { t: 'voice_signal', to: slot('beto'), data: sdp });
+    expect(b.last('voice_signal')).toMatchObject({ from: slot('ana') });
+    // Caio está em outro canal: nada passa
+    await send(c.conn, { t: 'voice_signal', to: slot('ana'), data: sdp });
+    expect(a.sent.some((m) => m.t === 'voice_signal')).toBe(false);
+    await send(b.conn, { t: 'voice_leave' });
+    expect(a.last('voice_state')!.members.map((m) => m.slot)).toEqual([slot('ana'), slot('caio')]);
+  });
+});

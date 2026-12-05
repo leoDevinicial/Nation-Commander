@@ -258,7 +258,12 @@ export type ClientMessage =
   | { t: 'surrender' }
   /** Tutorial: fato da tela do jogador ou pedido de pular (07/11). */
   | { t: 'tutorial'; fact?: TutorialFact; skip?: 'step' | 'chapter' }
-  | { t: 'chat'; text: string }
+  /** `channel` (05/12): 'all' para todos, 'allies' só para aliados (no modo time, o time). Sem o campo, 'all'. */
+  | { t: 'chat'; text: string; channel?: ChatChannel }
+  /** Voz (05/12): entrar num canal, sair, e a sinalização WebRTC para outro jogador do mesmo canal. */
+  | { t: 'voice_join'; channel: ChatChannel }
+  | { t: 'voice_leave' }
+  | { t: 'voice_signal'; to: Slot; data: VoiceSignal }
   | { t: 'ping'; n: number }
   /**
    * Resultado de uma partida contra a IA que rodou no navegador (22/11, `server/local/`): o servidor confere a forma e
@@ -336,9 +341,22 @@ export type ServerMessage =
   | { t: 'national'; day: number; date: string; nations: NationView[]; events: NationalEvent[]; diplomacy: DiplomacyView }
   | { t: 'cmd_rejected'; reason: string }
   | { t: 'tutorial'; view: TutorialView }
-  | { t: 'chat'; from: string; text: string; system?: boolean }
+  | { t: 'chat'; from: string; text: string; system?: boolean; channel?: ChatChannel }
+  /** Quem está em cada canal de voz que o jogador pode ver (o canal dos aliados só aparece para os aliados). */
+  | { t: 'voice_state'; members: VoiceMember[] }
+  | { t: 'voice_signal'; from: Slot; data: VoiceSignal }
   | { t: 'pong'; n: number };
 
 export const MAX_CHAT_LENGTH = 200;
+
+/** Canal do chat e da voz (05/12): todos ou só os aliados (no modo time, o time). */
+export type ChatChannel = 'all' | 'allies';
+export interface VoiceMember {
+  slot: Slot;
+  name: string;
+  channel: ChatChannel;
+}
+/** Mensagem de sinalização WebRTC (oferta/resposta ou candidato ICE), repassada pelo servidor sem interpretar. */
+export type VoiceSignal = { sdp: { type: 'offer' | 'answer'; sdp: string } } | { candidate: { candidate: string; sdpMid: string | null; sdpMLineIndex: number | null } };
 /** Tamanho máximo de uma mensagem do chat da Comunidade. */
 export const MAX_COMMUNITY_LENGTH = 300;

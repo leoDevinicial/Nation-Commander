@@ -22,6 +22,7 @@ import { GlobePanel } from '../geo/GlobePanel.tsx';
 import { GiftDialog } from '../geo/GiftDialog.tsx';
 import { WarDialog } from '../geo/WarDialog.tsx';
 import { ChatBox } from '../components/ChatBox.tsx';
+import { VoiceMini } from '../components/VoiceBar.tsx';
 import { NationalPanel } from '../national/NationalPanel.tsx';
 import { useNationalStore } from '../../state/useNationalStore.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
@@ -353,9 +354,12 @@ export function GameScreen() {
             />
           )}
           {!chatOpen && !nationalOpen && !globeOpen && (
-            <button className="btn absolute top-15 right-2 px-2 py-1 text-xs sm:top-14 sm:right-3" onClick={() => setChatOpen(true)} title="Chat (Enter)" aria-label="Chat">
-              <MessageSquare size={15} aria-hidden />
-            </button>
+            <div className="absolute top-15 right-2 flex items-center gap-1 sm:top-14 sm:right-3">
+              <VoiceMini />
+              <button className="btn px-2 py-1 text-xs" onClick={() => setChatOpen(true)} title="Chat (Enter)" aria-label="Chat">
+                <MessageSquare size={15} aria-hidden />
+              </button>
+            </div>
           )}
           {match.mode === 'tutorial' && !matchEnd && !battleActive && <TutorialOverlay runtime={runtime} />}
           {menuOpen && !matchEnd && <PauseMenu runtime={runtime} onClose={() => setMenuOpen(false)} />}

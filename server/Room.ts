@@ -15,7 +15,7 @@ import type {
   ServerMessage,
   VictoryMode,
 } from '../shared/protocol.ts';
-import { SAVED_MATCHES } from '../shared/protocol.ts';
+import { SAVED_MATCHES, type ChatChannel, type VoiceMember, type VoiceSignal } from '../shared/protocol.ts';
 import { GAME_VERSION } from '../shared/version.ts';
 import type { Command } from '../shared/sim/commands.ts';
 import { BUILDINGS, TICK_RATE, Terrain, UNITS, isTunnel, type BuildingType } from '../shared/sim/config.ts';
@@ -337,6 +337,7 @@ export class Room {
     const p = this.playerOf(conn);
     if (!p) return;
     conn.roomCode = null;
+    if (this.voice.delete(p.slot)) queueMicrotask(() => this.broadcastVoice());
     if (this.status === 'playing') {
       p.conn = null;
       p.connected = false;
@@ -858,6 +859,8 @@ export class Room {
   advance(): void {
     const sim = this.sim;
     if (!sim || this.status !== 'playing') return;
+    // voz: as alianças mudam na partida (pacto, rompimento); a lista de quem se ouve é refeita a cada 5 s
+    if (this.voice.size && sim.tick % (TICK_RATE * 5) === 0) this.broadcastVoice();
     // Sandbox: a IA inimiga só age quando o jogador liga (senão a base fica parada como alvo)
     if (sim.tick % AI_THINK_TICKS === 0 && !this.tutorial && (!sim.sandbox || sim.sandbox.aiActive)) {
       for (const ai of this.ais) {
@@ -1446,6 +1449,7 @@ export class Room {
     p.conn = null;
     p.connected = false;
     p.disconnectedAt = this.now();
+    if (this.voice.delete(p.slot)) this.broadcastVoice();
     if (this.status === 'playing') {
       const drop = this.drops.get(p.slot) ?? { count: 0, longestOfflineS: 0, causes: {} };
       const cause = conn.closeCause ?? `codigo ${conn.closeCode ?? '?'}`;
@@ -1825,10 +1829,75 @@ export class Room {
     this.broadcast({ t: 'room', room: this.info() });
   }
 
-  chat(conn: Connection, text: string): void {
+  /**
+   * Chat (05/12): canal de todos ou só dos aliados (no modo time, o time). A mensagem aos aliados vai só para quem é
+   * aliado de quem escreveu (e para ele mesmo): o servidor decide pela conexão, nunca pelo que o cliente diz.
+   */
+  chat(conn: Connection, text: string, channel: ChatChannel = 'all'): void {
     const p = this.playerOf(conn);
     if (!p) return;
-    this.broadcast({ t: 'chat', from: p.name, text });
+    if (channel === 'all') {
+      this.broadcast({ t: 'chat', from: p.name, text });
+      return;
+    }
+    const json = JSON.stringify({ t: 'chat', from: p.name, text, channel: 'allies' } satisfies ServerMessage);
+    for (const o of this.players) if (o.conn && (o.slot === p.slot || this.alliedSlots(p.slot, o.slot))) o.conn.sendRaw(json);
+  }
+
+  /** Aliados na partida (aliança ou time) ou, no lobby, do mesmo time. */
+  private alliedSlots(a: Slot, b: Slot): boolean {
+    if (a === b) return false;
+    if (this.sim && this.status === 'playing') return this.sim.allied(a, b);
+    const pa = this.players.find((p) => p.slot === a);
+    const pb = this.players.find((p) => p.slot === b);
+    return !!pa?.team && pa.team === pb?.team;
+  }
+
+  // ------------------------------------------------------------ voz (05/12)
+
+  /** Canal de voz de cada jogador conectado (o áudio vai direto entre os navegadores; aqui só a sinalização). */
+  private readonly voice = new Map<Slot, ChatChannel>();
+
+  voiceJoin(conn: Connection, channel: ChatChannel): void {
+    const p = this.playerOf(conn);
+    if (!p || p.isAI || this.status === 'ended') return;
+    this.voice.set(p.slot, channel);
+    this.broadcastVoice();
+  }
+
+  voiceLeave(conn: Connection): void {
+    const p = this.playerOf(conn);
+    if (!p || !this.voice.delete(p.slot)) return;
+    this.broadcastVoice();
+  }
+
+  /** Dois jogadores podem se ouvir: os dois no canal de todos, ou os dois no dos aliados e aliados entre si. */
+  private sameVoice(a: Slot, b: Slot): boolean {
+    const ca = this.voice.get(a);
+    const cb = this.voice.get(b);
+    if (!ca || ca !== cb || a === b) return false;
+    return ca === 'all' || this.alliedSlots(a, b);
+  }
+
+  /** Repassa a sinalização WebRTC só entre quem pode se ouvir (o remetente é o dono da conexão). */
+  voiceSignal(conn: Connection, to: Slot, data: VoiceSignal): void {
+    const p = this.playerOf(conn);
+    if (!p || !this.sameVoice(p.slot, to)) return;
+    this.players.find((o) => o.slot === to)?.conn?.send({ t: 'voice_signal', from: p.slot, data });
+  }
+
+  /** Cada um recebe os membros que pode ver: os do canal de todos e, no dos aliados, só os próprios aliados. */
+  broadcastVoice(): void {
+    for (const [slot] of this.voice) if (!this.players.some((p) => p.slot === slot && p.conn)) this.voice.delete(slot);
+    for (const viewer of this.players) {
+      if (!viewer.conn) continue;
+      const members: VoiceMember[] = [];
+      for (const [slot, channel] of this.voice) {
+        if (channel === 'allies' && slot !== viewer.slot && !this.alliedSlots(viewer.slot, slot)) continue;
+        members.push({ slot, name: this.players.find((p) => p.slot === slot)?.name ?? '?', channel });
+      }
+      viewer.conn.send({ t: 'voice_state', members });
+    }
   }
 
   private system(text: string): void {
