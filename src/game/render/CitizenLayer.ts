@@ -46,6 +46,9 @@ export function citizenRoster(own: readonly BuildingSnapshot[], idle: number, re
     }
     const builders = b.progress < 1 ? (b.builders ?? 0) : 0;
     for (let i = 0; i < builders; i++) jobs.push({ key: `bb${b.id}:${i}`, kind: 'build', buildingId: b.id, resource: null });
+    // reparo (05/12): trabalham do lado de fora, como na obra
+    const repairers = b.progress >= 1 ? (b.repairers ?? 0) : 0;
+    for (let i = 0; i < repairers; i++) jobs.push({ key: `rp${b.id}:${i}`, kind: 'build', buildingId: b.id, resource: null });
   }
   for (let i = 0; i < Math.max(0, idle); i++) jobs.push({ key: `idle:${i}`, kind: 'idle', buildingId: null, resource: null });
   const barracks = own.filter((b) => b.type === 'barracks' && b.progress >= 1);
@@ -403,6 +406,25 @@ export class CitizenLayer {
       this.handoffs.set(a.id, { buildingId, until: this.time + HANDOFF_SECONDS });
     }
     return sources;
+  }
+
+  /**
+   * Reparo (05/12): até `room` civis selecionados (fora quem já está numa obra) ficam marcados para o reparo do edifício;
+   * quando a simulação confirmar, são eles que caminham até lá. Devolve quantos foram e quantos ficaram de fora.
+   */
+  orderRepair(buildingId: number, room: number): { sent: number; left: number } {
+    let sent = 0;
+    let left = 0;
+    for (const a of this.civilians()) {
+      if (!this.selected.has(a.id) || a.job.kind === 'build') continue;
+      if (sent >= room) {
+        left++;
+        continue;
+      }
+      this.handoffs.set(a.id, { buildingId, until: this.time + HANDOFF_SECONDS });
+      sent++;
+    }
+    return { sent, left };
   }
 
   /** Manda os ociosos selecionados até um ponto (só visual: continuam ociosos). */

@@ -22,6 +22,7 @@ import {
   SPY,
   HIGHWAY,
   BUILDERS,
+  REPAIR,
   MILITARY_RESEARCH_USD_SHARE,
   militaryResearchKnowledge,
   canAfford,
@@ -50,7 +51,7 @@ import { ZONING, type ZoneKind } from '../../../shared/sim/zoning.ts';
 import { CardButton, usdDay } from './CardButton.tsx';
 import { Frame } from '../components/Frame.tsx';
 import { buildingDayUsd } from '../../../shared/strategic/treasury.ts';
-import { ArrowBigUp, Brain, Check, CircleDot, Cog, Construction, Crosshair, Eraser, Factory, Fuel, Globe, GraduationCap, Grid3x3, HardHat, Hospital, Hourglass, House, Landmark, type LucideIcon, Milestone, Pickaxe, RadioTower, Rocket, Route, RouteOff, Satellite, Shield, ShieldPlus, Siren, Square, Star, Store, Swords, Target, Telescope, TriangleAlert, Truck, Undo2, X, Zap, ZapOff } from 'lucide-react';
+import { ArrowBigUp, Brain, Check, CircleDot, Cog, Construction, Crosshair, Eraser, Factory, Fuel, Globe, GraduationCap, Grid3x3, HardHat, Hospital, Hourglass, House, Landmark, type LucideIcon, Milestone, Pickaxe, RadioTower, Rocket, Route, RouteOff, Satellite, Shield, ShieldPlus, Siren, Square, Star, Store, Swords, Target, Telescope, TriangleAlert, Truck, Undo2, Wrench, X, Zap, ZapOff } from 'lucide-react';
 import { AirbaseButtons, AirbaseInfo, CarrierButtons, DomeInfo, HoldToConfirm, SiloButtons, SiloInfo, SubMissileButtons, airTargetText } from './AirPanels.tsx';
 import { useNationalStore } from '../../state/useNationalStore.ts';
 import { countryName } from '../../../shared/data/countries.ts';
@@ -1411,6 +1412,52 @@ function BuildersLine({ b, runtime }: { b: { id: number; builders?: number; buil
   );
 }
 
+/**
+ * Reparo (05/12): edifício próprio danificado. Mostra quantos cidadãos consertam e, sem reparo, o botão que chama até 4
+ * (o mesmo que selecionar civis e clicar com o botão direito no prédio).
+ */
+function RepairLine({ b, runtime }: { b: { id: number; owner: number; hp: number; maxHp: number; repairers?: number; repairTarget?: number; repairStalled?: true }; runtime: GameRuntime }) {
+  const mySlot = useHudStore((s) => s.mySlot);
+  if (b.owner !== mySlot || (b.hp >= b.maxHp && !b.repairTarget)) return null;
+  const n = b.repairers ?? 0;
+  const target = b.repairTarget ?? 0;
+  if (!target)
+    return (
+      <div className="mt-1.5 flex items-center gap-2 text-xs">
+        <span className="text-ink-400">
+          <Wrench size={12} className="inline-block align-[-2px]" aria-hidden /> Danificado
+        </span>
+        <button className="btn min-h-7 px-2 py-0 text-xs" title="Até 4 cidadãos vão até o prédio e consertam (custa parte do valor do prédio)" onClick={() => runtime.send({ type: 'repair', buildingId: b.id, count: REPAIR.max })}>
+          Reparar
+        </button>
+        <span className="text-[11px] text-ink-400">ou selecione civis e clique com o botão direito</span>
+      </div>
+    );
+  return (
+    <div className="mt-1.5 text-xs">
+      <div className="flex items-center gap-2">
+        <span className="text-ink-400">
+          <Wrench size={12} className="inline-block align-[-2px]" aria-hidden /> Reparo
+        </span>
+        <span className="font-mono text-ink-100" title="Consertando / pedidos">
+          {n}/{target}
+        </span>
+        <span className={b.repairStalled || !n ? 'font-semibold text-red-400' : 'text-ink-400'}>
+          {b.repairStalled ? 'parado: sem recursos' : n ? `ritmo ${Math.round((n / REPAIR.max) * 100)}%` : 'sem cidadãos livres'}
+        </span>
+        {target < REPAIR.max && (
+          <button className="btn min-h-7 px-2 py-0 text-xs" aria-label="Mais cidadãos no reparo" onClick={() => runtime.send({ type: 'repair', buildingId: b.id, count: 1 })}>
+            +
+          </button>
+        )}
+        <button className="btn min-h-7 px-2 py-0 text-xs" onClick={() => runtime.send({ type: 'repair', buildingId: b.id, count: 0 })}>
+          Parar
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function PowerUseLine({ b }: { b: { type: BuildingType; owner: number; unpowered?: boolean } }) {
   const me = useHudStore((s) => s.players.find((p) => p.slot === s.mySlot));
   if (!me?.power || b.owner !== useHudStore.getState().mySlot) return null;
@@ -1506,6 +1553,7 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
       ) : (
         <div className="mt-1.5 text-xs text-ink-400">{def.description}</div>
       )}
+      {done && <RepairLine b={b} runtime={runtime} />}
       {done && fx.workers > 0 && (
         <div className="mt-1.5 flex items-center gap-2 text-xs">
           <span className="text-ink-400">Trabalhadores</span>

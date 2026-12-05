@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.2',
+    date: '05/12/2026',
+    items: [
+      'Reparo por cidadãos: selecione até 4 civis e clique com o botão direito numa construção sua danificada. Eles vão até lá e consertam.',
+      'Cada cidadão conserta 1/4 do ritmo; com 4, a vida inteira volta em metade do tempo de obra do prédio (mínimo de 20 s).',
+      'O reparo custa um quarto do valor do prédio, pago aos poucos; sem recursos, ele espera.',
+      'No painel do prédio danificado há o botão Reparar, que chama os cidadãos livres mais próximos sem precisar selecioná-los.',
+      'A IA também repara as construções danificadas longe da linha de frente.',
+    ],
+  },
+  {
     version: '1.8.1',
     date: '05/12/2026',
     items: [

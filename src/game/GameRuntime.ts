@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GameSpeed, MatchStartInfo, ServerMessage } from '../../shared/protocol.ts';
 import type { Command, SandboxToggle } from '../../shared/sim/commands.ts';
-import { BUILDINGS, CITIZEN, CITY, MILITARY_RESEARCH, MILITARY_RESEARCH_IDS, RECRUIT, RESOURCE_TYPES, ROAD, HIGHWAY, TUNNEL_TERRAIN, SERVICES, TICK_RATE, UNITS, emptyStockpile, type BuildingType, type MilitaryResearchId, type Terrain, type UnitType } from '../../shared/sim/config.ts';
+import { BUILDINGS, CITIZEN, CITY, REPAIR, MILITARY_RESEARCH, MILITARY_RESEARCH_IDS, RECRUIT, RESOURCE_TYPES, ROAD, HIGHWAY, TUNNEL_TERRAIN, SERVICES, TICK_RATE, UNITS, emptyStockpile, type BuildingType, type MilitaryResearchId, type Terrain, type UnitType } from '../../shared/sim/config.ts';
 import { WAKE_SHIPS, type WakeShip } from './render/Water.ts';
 import { THREAT, ThreatTracker } from './audio/threat.ts';
 import { MOD_IDS, MODS, checkModernize, pickRefitFacility, type FacilityInfo, type ModId, type ModernizeCheck } from '../../shared/sim/modernization.ts';
@@ -3917,6 +3917,9 @@ export class GameRuntime {
           audio.radio('built');
         }
         break;
+      case 'repaired':
+        if (mine(e.owner)) audio.ui('success');
+        break;
       case 'upgrade_completed':
       case 'military_research_completed':
         if (mine(e.owner)) audio.ui('success');
@@ -4439,6 +4442,25 @@ export class GameRuntime {
     const warn = (text: string) => useHudStore.getState().pushEvent({ tick: this.snapshot?.tick ?? 0, text, tone: 'warn' });
     const hit = this.pickEntity(p);
     const b = hit !== null ? this.buildings.get(hit) : undefined;
+    if (b && b.snap.owner === this.mySlot && b.snap.progress >= 1 && b.snap.hp < b.snap.maxHp) {
+      // reparo (05/12): até 4 civis por edifício; os outros selecionados ficam onde estão
+      const room = REPAIR.max - (b.snap.repairTarget ?? 0);
+      const label = BUILDINGS[b.snap.type].label;
+      if (room <= 0) {
+        warn(`${label}: já há ${REPAIR.max} cidadãos no reparo`);
+        return true;
+      }
+      const { sent, left } = this.citizens.orderRepair(b.snap.id, room);
+      if (!sent) {
+        warn('Quem está construindo uma obra não sai dela para reparar');
+        return true;
+      }
+      this.send({ type: 'repair', buildingId: b.snap.id, count: sent });
+      if (left) warn(`Até ${REPAIR.max} cidadãos reparam um edifício: ${left} ficaram de fora`);
+      const c = this.positionOf(b.snap.id);
+      if (c) this.effects.flash(new THREE.Vector3(c.x, 0.2, c.y), 0.9, '#e0b44c', 0.45);
+      return true;
+    }
     if (b && b.snap.owner === this.mySlot) {
       const need = buildingEffects(b.snap.type, b.snap.level, b.snap.spec).workers;
       if (b.snap.progress < 1) warn('O edifício ainda está em obra');

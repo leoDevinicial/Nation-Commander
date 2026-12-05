@@ -803,6 +803,9 @@ export class TacticalAI {
     // --- comércio (02/11): anuncia o que sobra, compra o que falta de quem não está em guerra e, no aperto, do mundo
     this.planTrade(sim, mine, cmds);
 
+    // --- reparo (05/12): um edifício pronto abaixo de 60% de vida e longe da luta recebe até 2 cidadãos ociosos
+    this.planRepair(sim, mine, pop.idle, cmds);
+
     // --- modernização (Fase 5): tropas paradas perto da instalação recebem os pacotes liberados
     if (!this.attacking) this.planModernize(sim, army, take, cmds);
 
@@ -1512,10 +1515,18 @@ export class TacticalAI {
     return best;
   }
 
-  /**
-   * Domínio terrestre (05/12): QG ou prefeitura inimiga à vista que só cai com infantaria (1 de vida) ou capital ocupada.
-   * Até 4 infantes ficam junto dela (os que já estão perto ficam; faltando, vão os ociosos mais próximos, até 40 células).
-   */
+  /** Reparo (05/12): no máximo um edifício novo por avaliação, só com cidadão ocioso e longe da luta. */
+  private planRepair(sim: Simulation, mine: Building[], idle: number, cmds: Command[]): void {
+    if (idle < 1 || mine.some((b) => (b.repairTarget ?? 0) > 0 && (b.repairers ?? 0) < (b.repairTarget ?? 0))) return;
+    const cs = sim.map.cellSize;
+    const hurt = mine
+      .filter((b) => b.progress >= 1 && b.hp > 0 && b.hp < b.maxHp * 0.6 && !b.repairTarget && b.fallenUntil === undefined)
+      .filter((b) => !sim.units.some((u) => sim.hostile(this.slot, u.owner) && dist(u.pos, b.pos) < 14 * cs))
+      .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+    const b = hurt[0];
+    if (b) cmds.push({ type: 'repair', buildingId: b.id, count: Math.min(2, idle) });
+  }
+
   /**
    * Domínio terrestre (05/12): QG ou prefeitura inimiga à vista que só cai com infantaria (1 de vida) ou capital ocupada.
    * Até 4 infantes ficam junto dela: os que já estão perto ou a caminho contam, e faltando vão os ociosos mais próximos.

@@ -144,6 +144,11 @@ export interface Building {
   builders?: number;
   /** Quantos construtores o dono quer na obra (padrão `BUILDERS.max`). */
   builderTarget?: number;
+  /** Reparo (05/12): cidadãos consertando o edifício agora e quantos o dono pediu (0..`REPAIR.max`). */
+  repairers?: number;
+  repairTarget?: number;
+  /** Reparo parado por falta de recursos no último segundo. */
+  repairStalled?: boolean;
   queue: ProductionItem[];
   rally: Vec2 | null;
   cooldown: number;
@@ -353,6 +358,7 @@ export type SimEvent =
    * detonado pelo piloto). `damage`/`kills`: o efeito da ogiva; `controlled`: estava sob controle do jogador.
    */
   /** Capital (QG) ocupada ou retomada (05/12); `deadline` é o tick do fim do prazo. */
+  | { type: 'repaired'; tick: number; id: EntityId; owner: Slot; buildingType: BuildingType; pos: Vec2 }
   | { type: 'capital'; tick: number; owner: Slot; by: Slot | null; phase: 'fallen' | 'retaken' | 'needs_ground'; deadline: number; pos: Vec2 }
   | { type: 'sabotage'; tick: number; owner: Slot; victim: Slot; buildingType: BuildingType; pos: Vec2 }
   | { type: 'drone'; tick: number; owner: Slot; droneId: number; phase: 'launched' | 'impact' | 'shot_down' | 'battery' | 'detonated'; pos: Vec2; alt?: number; damage?: number; kills?: number; controlled?: boolean }

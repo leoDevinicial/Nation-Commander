@@ -69,6 +69,10 @@ export interface BuildingSnapshot {
   /** Cidadãos trabalhando na obra (visíveis no canteiro, logo para todos); o alvo, só para o dono. */
   builders?: number;
   builderTarget?: number;
+  /** Reparo (05/12, só para o dono): cidadãos consertando, quantos pediu e se parou por falta de recursos. */
+  repairers?: number;
+  repairTarget?: number;
+  repairStalled?: true;
   /** Células de recurso reivindicadas (só para edifícios próprios de coleta). */
   claims?: number[];
   /** Só para edifícios próprios: trabalho, situação, estoque e depósito explorado. */
@@ -371,6 +375,7 @@ export function makeSnapshot(sim: Simulation, events: SimEvent[], viewer?: Viewe
         spec: e.spec,
         ...(sim.cityName(e) ? { city: sim.cityName(e) } : {}),
         ...(sim.builders && e.progress < 1 ? { builders: e.builders ?? 0, ...(own ? { builderTarget: e.builderTarget ?? BUILDERS.max } : {}) } : {}),
+        ...(own && e.repairTarget ? { repairers: e.repairers ?? 0, repairTarget: e.repairTarget, ...(e.repairStalled ? { repairStalled: true as const } : {}) } : {}),
         ...(e.launch ? { launch: { phase: e.launch.phase, progress: r2(1 - e.launch.ticks / ((e.launch.phase === 'countdown' ? SPACE.countdownSeconds : SPACE.ascentSeconds) * TICK_RATE)) } } : {}),
         ...(own && e.research ? { research: { id: e.research.id, progress: r2(1 - e.research.remaining / e.research.total) } } : {}),
         ...(e.upgrade ? { upgrade: own ? { toLevel: e.upgrade.toLevel, progress: r2(e.upgrade.builtTicks / e.upgrade.totalTicks), spec: e.upgrade.spec } : { visible: true as const } } : {}),
@@ -787,6 +792,8 @@ function eventVisible(sim: Simulation, e: SimEvent, slot: Slot): boolean {
       return e.owner === slot || e.by === slot || sim.isVisibleTo(slot, e.pos);
     case 'dogfight':
       return e.owner === slot || e.victim === slot || sim.isVisibleTo(slot, e.from) || sim.isVisibleTo(slot, e.to);
+    case 'repaired':
+      return e.owner === slot;
     case 'capital':
       if (e.phase === 'needs_ground') return e.by === slot;
       return e.owner === slot || e.by === slot || sim.hostile(slot, e.owner);

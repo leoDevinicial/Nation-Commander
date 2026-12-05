@@ -37,6 +37,7 @@ import {
   POP_ABSOLUTE_CAP,
   STARTING_CITIZENS,
   BUILDERS,
+  REPAIR,
   CITIZEN,
   KNOWLEDGE,
   RECRUIT,
@@ -997,8 +998,8 @@ export class Simulation {
         if (e.cargo) for (const c of e.cargo) military += UNITS[c.type].crew ?? 1;
         continue;
       }
-      employed += e.workers + (e.builders ?? 0);
-      building += e.builders ?? 0;
+      employed += e.workers + (e.builders ?? 0) + (e.repairers ?? 0);
+      building += (e.builders ?? 0) + (e.repairers ?? 0);
       if (e.progress >= 1 && !e.unpaid) housing += this.fx(e).housing;
       for (const q of e.queue)
         if (q.unitType === 'citizen') queuedCitizens++;
@@ -1814,6 +1815,22 @@ export class Simulation {
         this.staff(slot);
         return null;
       }
+      case 'repair': {
+        const b = this.entities.get(cmd.buildingId);
+        if (!b || b.kind !== 'building' || b.owner !== slot || b.hp <= 0) return 'Edifício inválido';
+        if (cmd.count === 0) {
+          b.repairTarget = 0;
+          this.staff(slot);
+          return null;
+        }
+        if (b.progress < 1) return 'O edifício ainda está em obra: os construtores cuidam dele';
+        if (b.hp >= b.maxHp) return 'O edifício não está danificado';
+        if (b.fallenUntil !== undefined) return 'Capital ocupada pelo inimigo: retome-a antes de reparar';
+        b.repairTarget = Math.min(REPAIR.max, (b.repairTarget ?? 0) + Math.floor(cmd.count));
+        this.staff(slot);
+        if (!b.repairers) return 'Nenhum cidadão disponível para o reparo';
+        return null;
+      }
       case 'assign_workers': {
         const b = this.entities.get(cmd.buildingId);
         if (!b || b.kind !== 'building' || b.owner !== slot) return 'Edifício inválido';
@@ -2590,6 +2607,7 @@ export class Simulation {
     this.updateServices();
     this.updateUpkeep();
     this.updateConstruction();
+    if (this.tick % TICK_RATE === 0) this.updateRepairs();
     this.updateUpgrades();
     this.updatePower();
     this.updateProduction();
@@ -2945,6 +2963,13 @@ export class Simulation {
       const want = this.builders && b.progress < 1 && b.hp > 0 ? (b.builderTarget ?? BUILDERS.max) : 0;
       const n = Math.max(0, Math.min(want, p.citizens - builders));
       if (n || b.builders) b.builders = n;
+      builders += n;
+    }
+    // reparo (05/12): depois das obras, também antes dos empregos
+    for (const b of mine) {
+      const want = b.progress >= 1 && b.hp > 0 && b.hp < b.maxHp && b.fallenUntil === undefined ? (b.repairTarget ?? 0) : 0;
+      const n = Math.max(0, Math.min(want, p.citizens - builders));
+      if (n || b.repairers) b.repairers = n;
       builders += n;
     }
     const citizens = p.citizens - builders;
@@ -3321,6 +3346,42 @@ export class Simulation {
         this.emit({ type: 'construction_completed', tick: this.tick, id: b.id, owner: b.owner, buildingType: b.type, pos: { ...b.pos } });
         if (def.project) this.emit({ type: 'world', tick: this.tick, kind: 'project', slot: b.owner, buildingType: b.type, phase: 'completed' });
       }
+    }
+  }
+
+  /**
+   * Reparo (05/12), a cada segundo: cada cidadão no reparo devolve 1/4 do ritmo cheio (vida inteira em
+   * `max(minSeconds, buildSeconds × timeFrac)` com 4) e paga `costFrac` do custo pelo que consertou. Sem recursos, espera.
+   * Vida cheia, edifício destruído ou capital ocupada encerram o reparo e os cidadãos voltam ao que faziam.
+   */
+  private updateRepairs(): void {
+    for (const b of this.buildings) {
+      if (!b.repairTarget) continue;
+      const over = b.hp <= 0 || b.progress < 1 || b.hp >= b.maxHp || b.fallenUntil !== undefined;
+      if (over) {
+        const done = b.hp > 0 && b.hp >= b.maxHp;
+        b.repairTarget = 0;
+        b.repairers = 0;
+        b.repairStalled = undefined;
+        this.staff(b.owner);
+        if (done) this.emit({ type: 'repaired', tick: this.tick, id: b.id, owner: b.owner, buildingType: b.type, pos: { ...b.pos } });
+        continue;
+      }
+      if (!b.repairers) continue;
+      const def = BUILDINGS[b.type];
+      const full = Math.max(REPAIR.minSeconds, def.buildSeconds * REPAIR.timeFrac);
+      const heal = Math.min(b.maxHp - b.hp, ((b.maxHp / full) * b.repairers) / REPAIR.max);
+      const frac = (heal / b.maxHp) * REPAIR.costFrac;
+      const cost: Cost = {};
+      for (const r of RESOURCE_TYPES) if (def.cost[r]) cost[r] = def.cost[r]! * frac;
+      const player = this.players[b.owner]!;
+      if (!canAfford(player.resources, cost)) {
+        b.repairStalled = true;
+        continue;
+      }
+      b.repairStalled = undefined;
+      this.spend(player, cost);
+      b.hp = Math.min(b.maxHp, b.hp + heal);
     }
   }
 

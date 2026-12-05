@@ -30,6 +30,12 @@ export const STARTING_CITIZENS = 11;
  * Os construtores saem dos cidadãos antes dos postos de trabalho (quem constrói larga o emprego até a obra acabar).
  */
 export const BUILDERS = { max: 4 };
+/**
+ * Reparo (05/12, pedido do responsável): até `max` cidadãos consertam um edifício pronto e danificado. Com 4, a vida
+ * inteira volta em `max(minSeconds, buildSeconds × timeFrac)`; cada um vale 1/4 disso. Recuperar a vida inteira custa
+ * `costFrac` do custo do edifício, cobrado a cada segundo pelo que foi consertado (sem recursos, o reparo espera).
+ */
+export const REPAIR = { max: 4, timeFrac: 0.5, minSeconds: 20, costFrac: 0.25 };
 
 /**
  * Pontos de conhecimento (02/11): formados por Escolas e Universidades (uma de cada por cidade), pagam as pesquisas

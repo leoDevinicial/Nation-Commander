@@ -39,6 +39,8 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
       return e.owner === mySlot ? { text: `Construção iniciada: ${BUILDINGS[e.buildingType].label}`, tone: 'info' } : null;
     case 'construction_completed':
       return e.owner === mySlot ? { text: `Construção concluída: ${BUILDINGS[e.buildingType].label}`, tone: 'good' } : null;
+    case 'repaired':
+      return e.owner === mySlot ? { text: `Reparo concluído: ${BUILDINGS[e.buildingType].label}`, tone: 'good' } : null;
     case 'unit_produced':
       return e.owner === mySlot ? { text: `Pronta para o combate: ${UNITS[e.unitType].label}`, tone: 'good' } : null;
     case 'demolished':

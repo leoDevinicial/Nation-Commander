@@ -162,6 +162,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Capital ocupada e domínio terrestre (`CAPITAL`, `docs/CAPITAL_E_DOMINIO_TERRESTRE.md`, 05/12): QG e prefeitura só caem
   com infantaria inimiga a até 6 células (nuclear, míssil e avião deixam com 1 de vida); QG caído com o país ainda lutando
   dá 3 min para retomar (`fallenUntil`, `capitalLeft` no snapshot, faixa `CapitalAlert`). Testes antigos rodam sem a regra.
+- Reparo por cidadãos (`REPAIR`, `docs/REPARO.md`, 05/12): civis selecionados + botão direito num prédio próprio danificado
+  (até 4, como os construtores; comando `repair`, `updateRepairs`); custa 1/4 do valor do prédio; campos do snapshot só do dono.
 - Minas terrestres (`shared/sim/mines.ts`) não são entidades: o snapshot envia só as do dono e as já detectadas
   (`MineSystem.visibleTo`). O satélite do Programa Espacial revela o resto do mapa, mas nunca as minas.
 
