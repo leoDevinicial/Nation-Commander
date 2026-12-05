@@ -2583,6 +2583,7 @@ export class GameRuntime {
             workers: b.snap.workers ?? 0,
             workerTarget: b.snap.workerTarget ?? 0,
             ...(b.snap.builderTarget !== undefined ? { builders: b.snap.builders ?? 0, builderTarget: b.snap.builderTarget } : {}),
+            ...(b.snap.repairTarget ? { repairers: b.snap.repairers ?? 0, repairTarget: b.snap.repairTarget, ...(b.snap.repairStalled ? { repairStalled: true as const } : {}) } : {}),
             status: b.snap.status ?? 'ok',
             rate: b.snap.rate ?? 0,
             roadLinked: b.snap.roadLinked ?? null,

@@ -52,6 +52,10 @@ export interface SelectedBuildingInfo {
   /** Construtores da obra e o alvo (só obras próprias com a regra dos construtores). */
   builders?: number;
   builderTarget?: number;
+  /** Reparo por cidadãos (05/12): ocupados, alvo e se parou por falta de recursos. */
+  repairers?: number;
+  repairTarget?: number;
+  repairStalled?: true;
   status: BuildingStatus;
   rate: number;
   /** Produção ligada por estrada ao QG ou a uma prefeitura (null: não se aplica). */
