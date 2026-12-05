@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.0',
+    date: '05/12/2026',
+    items: [
+      'Chat com abas: Todos e Aliados (no modo time, Time). A mensagem vai só para quem está na aba escolhida.',
+      'Chat de voz na sala e na partida, com os canais Todos e Aliados (ou Time). Entre, troque de canal e saia quando quiser.',
+      'Botão para mutar o microfone e, com o chat fechado, os controles da voz ficam ao lado do botão do chat.',
+      'O canal do seu time é só do seu time: quem não é aliado não lê as mensagens nem entra na conversa.',
+    ],
+  },
+  {
     version: '1.7.0',
     date: '24/11/2026',
     items: [

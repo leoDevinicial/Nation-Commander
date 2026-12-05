@@ -3579,4 +3579,8 @@ export const ES: Dict = {
   "Pessoas no seu canal de voz": "Personas en tu canal de voz",
   "Você está no canal {0}": "Estás en el canal {0}",
   "Entrar no canal de voz {0}": "Entrar al canal de voz {0}",
+  "Chat com abas: Todos e Aliados (no modo time, Time). A mensagem vai só para quem está na aba escolhida.": "Chat con pestañas: Todos y Aliados (en modo equipo, Equipo). El mensaje solo llega a quien está en la pestaña elegida.",
+  "Chat de voz na sala e na partida, com os canais Todos e Aliados (ou Time). Entre, troque de canal e saia quando quiser.": "Chat de voz en la sala y en la partida, con los canales Todos y Aliados (o Equipo). Entra, cambia de canal y sal cuando quieras.",
+  "Botão para mutar o microfone e, com o chat fechado, os controles da voz ficam ao lado do botão do chat.": "Botón para silenciar el micrófono; con el chat cerrado, los controles de voz quedan junto al botón del chat.",
+  "O canal do seu time é só do seu time: quem não é aliado não lê as mensagens nem entra na conversa.": "El canal de tu equipo es solo de tu equipo: quien no es aliado no lee los mensajes ni entra en la conversación.",
 };
