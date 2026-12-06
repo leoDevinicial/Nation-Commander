@@ -2,16 +2,13 @@ import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../shared/sim/config.ts';
 import { HealthBar, selectionRing } from './HealthBar.ts';
 import { accentMaterial, bodyMaterial, eraUnitBodyMaterial, glassMaterial, unitPartMaterial } from './materials.ts';
-import type { ModelLayers } from './models/kit.ts';
+import { layers, type ModelLayers } from './models/kit.ts';
 import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts';
 import { LEG, LEG_SIDE, type SoldierMotion, type SoldierPose } from './models/soldiers.ts';
 import type { ModId } from '../../../shared/sim/modernization.ts';
 import { factionColor, sharedGeometry, sharedMaterial } from './palette.ts';
 import type { TrackMarks } from './TrackMarks.ts';
 
-const plateMat = () => sharedMaterial('mod-plate', () => new THREE.MeshStandardMaterial({ color: '#4b5143', roughness: 0.85, metalness: 0.25 }));
-const darkMat = () => sharedMaterial('mod-dark', () => new THREE.MeshStandardMaterial({ color: '#23272b', roughness: 0.6, metalness: 0.4 }));
-const lensMat = () => sharedMaterial('mod-lens', () => new THREE.MeshStandardMaterial({ color: '#1b2c36', roughness: 0.15, metalness: 0.7, emissive: '#2a6d8f', emissiveIntensity: 0.6 }));
 const tmpM = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion();
 const tmpV = new THREE.Vector3();
@@ -22,69 +19,169 @@ const STRIDE = 1.1;
 const tmpE = new THREE.Euler();
 const torsoM = new THREE.Matrix4();
 const armsM = new THREE.Matrix4();
-const box = (key: string, w: number, h: number, d: number) => sharedGeometry(`mod-box-${key}`, () => new THREE.BoxGeometry(w, h, d));
 
 /**
  * Peças visíveis de cada pacote de modernização (Fase 5): saias de blindagem, mastro de rádio,
- * caixa de sensores, escapamento do motor novo e placa de colete. O equipamento de cada unidade
+ * cabeça de mira térmica, escapamento do motor novo e telêmetro. O equipamento de cada unidade
  * fica reconhecível em campo, mesmo sem selecioná-la.
+ * 06/12: as peças são montadas com o kit (cores de vértice, material da era, como o casco) e assentam nas medidas
+ * reais do veículo: as saias por fora das esteiras, colando no para-lama; as placas na lateral do casco; o rádio e o
+ * escapamento no teto. Antes, a caixa do casco contava retrovisores e antenas e as placas ficavam soltas no ar.
+ * Esquadras de infantaria não ganham peça (os soldados já usam colete e rádio; uma peça fixa no meio da esquadra
+ * flutuaria entre eles).
  */
-function equipmentParts(type: UnitType, mods: readonly ModId[], fit: EquipmentFit): THREE.Object3D[] {
-  const out: THREE.Object3D[] = [];
+function equipmentParts(type: UnitType, mods: readonly ModId[], fit: EquipmentFit, era: number): THREE.Object3D[] {
   const vehicle = UNITS[type].armor === 'vehicle';
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    out.push(m);
-    return m;
-  };
-  const { min, max } = fit.hull;
-  const len = max.x - min.x;
-  const midX = (min.x + max.x) / 2;
-  const side = Math.max(Math.abs(min.z), Math.abs(max.z));
-  for (const id of mods) {
-    if (id === 'composite_armor' && vehicle) {
-      // placas coladas na lateral do casco (por fora das rodas/esteiras), cobrindo o terço de cima
-      const w = len * 0.72;
-      const key = `skirt-${type}-${w.toFixed(2)}`;
-      for (const sz of [-1, 1]) add(box(key, w, 0.24, 0.05), plateMat(), midX + len * 0.06, Math.min(0.5, fit.deck * 0.62), sz * (side + 0.03));
-    } else if (id === 'body_armor' && !vehicle) {
-      add(box('vest', 0.2, 0.22, 0.3), plateMat(), 0, 0.72, 0);
-    } else if (id === 'digital_radio') {
-      const h = vehicle ? 1.0 : 0.5;
-      const mast = add(
-        sharedGeometry(`mod-mast-${h}`, () => new THREE.CylinderGeometry(0.018, 0.024, h, 5)),
-        darkMat(),
-        vehicle ? min.x + len * 0.18 : -0.12,
-        (vehicle ? fit.deck : 0.85) + h / 2,
-        vehicle ? side * 0.45 : 0.08,
-      );
-      mast.castShadow = false;
-    } else if (id === 'thermal_optics' && vehicle) {
-      // na torre (gira com ela); sem torre, sobre o convés
-      const [x, y, z] = fit.turretTop ?? [max.x * 0.35, fit.deck, 0];
-      for (const m of [add(box('optic', 0.24, 0.16, 0.2), darkMat(), x, y + 0.08, z - 0.22), add(box('lens', 0.03, 0.09, 0.12), lensMat(), x + 0.13, y + 0.08, z - 0.22)])
-        m.userData.onTurret = fit.turretTop !== null;
-    } else if (id === 'efficient_engine' && vehicle) {
-      for (const sz of [-1, 1]) add(box('exhaust', 0.12, 0.12, 0.1), darkMat(), min.x + 0.04, Math.min(0.62, fit.deck - 0.06), sz * side * 0.35);
-    } else if (id === 'guided_munitions' && vehicle) {
-      const [x, y, z] = fit.turretTop ?? [max.x * 0.3, fit.deck, 0];
-      add(box('fcs', 0.14, 0.1, 0.14), lensMat(), x + 0.12, y + 0.06, z + 0.22).userData.onTurret = fit.turretTop !== null;
+  if (!vehicle || !mods.length) return [];
+  const key = `${unitModelKey(type, era)}|${[...mods].sort().join(',')}`;
+  let built = equipmentCache.get(key);
+  if (!built) {
+    const hull = layers();
+    const tur = layers();
+    const plate = '#4b5143';
+    const dark = '#2b2f2c';
+    const { min, max } = fit.hull;
+    const len = max.x - min.x;
+    // na torre (gira com ela); sem torre, sobre o convés
+    const top = fit.turretTop;
+    const onTop = top ? tur : hull;
+    const [tx, ty] = top ?? [max.x * 0.3, fit.deck, 0];
+    for (const id of mods) {
+      // navios: só rádio e sensores (placas e escapamento de veículo terrestre não cabem no casco)
+      if (UNITS[type].naval && (id === 'composite_armor' || id === 'efficient_engine')) continue;
+      if (id === 'composite_armor') {
+        if (fit.tracks) {
+          // saias aparafusadas por fora das esteiras, presas na borda do para-lama, cobrindo o ramo de cima
+          const tr = fit.tracks;
+          const L = tr.length * 0.86;
+          const n = Math.max(3, Math.round(L / 0.36));
+          const w = L / n - 0.025;
+          const z = tr.gauge + tr.width / 2 + 0.07;
+          for (const sz of [-1, 1]) {
+            hull.body.box(L + 0.04, 0.035, 0.1, dark, [0, tr.height + 0.02, sz * (z - 0.03)]);
+            for (let k = 0; k < n; k++) {
+              const x = -L / 2 + (k + 0.5) * (L / n);
+              hull.body.box(w, 0.2, 0.04, k % 2 ? plate : '#555c4a', [x, tr.height - 0.08, sz * z]);
+              for (const dx of [-w / 2 + 0.04, w / 2 - 0.04]) hull.body.box(0.024, 0.024, 0.02, dark, [x + dx, tr.height - 0.01, sz * (z + 0.025)]);
+            }
+          }
+        } else {
+          // blocos de blindagem reativa colados na lateral do casco, numa fileira acima das rodas
+          const n = Math.max(3, Math.round((len * 0.7) / 0.2));
+          const x0 = min.x + len * 0.12;
+          const step = (len * 0.7) / n;
+          const y = fit.deck - 0.22;
+          for (let k = 0; k < n; k++) {
+            const x = x0 + (k + 0.5) * step;
+            const z = fit.hullSide(x, y);
+            if (z === null) continue;
+            for (const sz of [-1, 1]) hull.body.box(step - 0.025, 0.12, 0.06, k % 2 ? plate : '#555c4a', [x, y, sz * (z + 0.028)]);
+          }
+        }
+      } else if (id === 'digital_radio') {
+        // mastro de rádio na base, na quina de trás do teto
+        const x = min.x + len * 0.12;
+        const z = fit.deckSide * 0.72;
+        const y = fit.hullTop(x, z) ?? fit.deck;
+        hull.body.box(0.1, 0.07, 0.1, dark, [x, y + 0.035, z]);
+        hull.body.cyl(0.012, 0.018, 0.72, dark, [x, y + 0.42, z], undefined, 5);
+        hull.body.sphere(0.022, dark, [x, y + 0.79, z], undefined, 5);
+      } else if (id === 'thermal_optics') {
+        // cabeça da mira térmica no pedestal, com a janela voltada para a frente
+        const y = (top ? fit.turretRoof(tx + 0.1, 0) : fit.hullTop(tx + 0.1, 0)) ?? ty;
+        onTop.body.cyl(0.045, 0.05, 0.08, dark, [tx + 0.1, y + 0.04, 0], undefined, 8);
+        onTop.body.box(0.2, 0.13, 0.17, dark, [tx + 0.1, y + 0.14, 0]);
+        onTop.body.box(0.04, 0.03, 0.19, plate, [tx + 0.1, y + 0.22, 0]);
+        onTop.glass.box(0.02, 0.07, 0.11, '#9fe3ff', [tx + 0.205, y + 0.14, 0]);
+      } else if (id === 'efficient_engine') {
+        // escapamentos novos: abafador no teto de trás e dois canos para cima
+        for (const sz of [-1, 1]) {
+          const z = sz * fit.deckSide * 0.55;
+          const y = fit.hullTop(min.x + 0.2, z) ?? fit.deck;
+          hull.body.box(0.22, 0.09, 0.12, dark, [min.x + 0.2, y + 0.045, z]);
+          hull.body.cyl(0.035, 0.035, 0.16, '#3a3632', [min.x + 0.13, y + 0.15, z], undefined, 7);
+        }
+      } else if (id === 'guided_munitions') {
+        // telêmetro a laser do lado do canhão
+        const y = (top ? fit.turretRoof(tx + 0.32, -0.3) : fit.hullTop(tx + 0.32, -0.3)) ?? ty;
+        onTop.body.box(0.16, 0.1, 0.12, dark, [tx + 0.32, y + 0.05, -0.3]);
+        onTop.glass.box(0.02, 0.05, 0.05, '#ff9a6b', [tx + 0.405, y + 0.05, -0.3]);
+      }
     }
+    built = { hull: hull.build(), turret: tur.build() };
+    equipmentCache.set(key, built);
   }
+  const out: THREE.Object3D[] = [];
+  for (const [l, onTurret] of [
+    [built.hull, false],
+    [built.turret, true],
+  ] as const)
+    for (const [geo, mat, isBody] of [
+      [l.body, eraUnitBodyMaterial(era), true],
+      [l.glass, glassMaterial(), false],
+    ] as const) {
+      if (!geo.getAttribute('position')) continue;
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      m.userData.onTurret = onTurret && fit.turretTop !== null;
+      if (isBody) m.userData.unitBody = true;
+      out.push(m);
+    }
   return out;
+}
+
+const equipmentCache = new Map<string, { hull: ModelLayers; turret: ModelLayers }>();
+
+/** Libera as peças de modernização montadas (fim da partida, junto com os modelos). */
+export function disposeEquipmentModels(): void {
+  for (const e of equipmentCache.values()) for (const l of [e.hull, e.turret]) for (const g of [l.body, l.accent, l.glass]) g.dispose();
+  equipmentCache.clear();
+  fits.clear();
 }
 
 /**
  * Medidas reais do modelo para assentar o equipamento: caixa do casco (sem antenas), altura do
- * convés e topo da torre (no referencial do corpo).
+ * convés, lateral do casco e do teto, esteiras e topo da torre (no referencial do corpo).
  */
 interface EquipmentFit {
   hull: THREE.Box3;
   deck: number;
+  /** Lateral do casco (|z|) na faixa entre as rodas e o teto, sem retrovisores nem antenas. */
+  side: number;
+  /** Meia largura do teto (|z| dos pontos no alto do casco). */
+  deckSide: number;
+  /** Esteiras: distância do centro, largura, altura do ramo de cima e comprimento. */
+  tracks: { gauge: number; width: number; height: number; length: number } | null;
   /** Topo da torre no referencial da própria torre (null sem torre). */
   turretTop: [number, number, number] | null;
+  /** Altura da superfície do casco em (x, z), por um raio de cima (null se não toca). */
+  hullTop: (x: number, z: number) => number | null;
+  /** Lateral do casco (|z|) na altura y e na posição x, por um raio de fora (null se não toca). */
+  hullSide: (x: number, y: number) => number | null;
+  /** Altura do teto da torre em (x, z), no referencial da torre. */
+  turretRoof: (x: number, z: number) => number | null;
+}
+
+const ray = new THREE.Raycaster();
+const rayMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+function probe(geo: THREE.BufferGeometry): { down: (x: number, z: number) => number | null; inward: (x: number, y: number) => number | null } {
+  const mesh = new THREE.Mesh(geo, rayMat);
+  mesh.updateMatrixWorld();
+  const cast = (o: THREE.Vector3, d: THREE.Vector3) => {
+    ray.set(o, d);
+    return ray.intersectObject(mesh, false)[0]?.point ?? null;
+  };
+  return {
+    down: (x, z) => cast(new THREE.Vector3(x, 10, z), new THREE.Vector3(0, -1, 0))?.y ?? null,
+    inward: (x, y) => cast(new THREE.Vector3(x, y, 10), new THREE.Vector3(0, 0, -1))?.z ?? null,
+  };
+}
+
+function percentile(values: number[], p: number, fallback: number): number {
+  if (!values.length) return fallback;
+  values.sort((a, b) => a - b);
+  return values[Math.min(values.length - 1, Math.floor(values.length * p))]!;
 }
 
 const fits = new Map<string, EquipmentFit>();
@@ -93,15 +190,30 @@ function equipmentFit(type: UnitType, era = 1): EquipmentFit {
   let f = fits.get(key);
   if (f) return f;
   const model = unitModel(type, era);
-  const hull = new THREE.Box3().setFromBufferAttribute(model.hull.body.getAttribute('position') as THREE.BufferAttribute);
-  // rodas e esteiras ficam fora da caixa do casco, mas a placa precisa passar por fora delas
-  for (const w of model.motion.wheels) for (const at of w.at) hull.expandByPoint(new THREE.Vector3(at[0], at[1], at[2] + Math.sign(at[2]) * 0.03));
-  // convés: a altura mais comum do topo (ignora antenas e mastros finos pelo percentil)
   const pos = model.hull.body.getAttribute('position') as THREE.BufferAttribute;
+  // convés: a altura mais comum do topo (ignora antenas e mastros finos pelo percentil)
   const ys: number[] = [];
   for (let i = 0; i < pos.count; i++) ys.push(pos.getY(i));
-  ys.sort((a, b) => a - b);
-  const deck = ys[Math.floor(ys.length * 0.92)] ?? 0.7;
+  const deck = percentile(ys, 0.92, 0.7);
+  // caixa do casco sem as peças finas e altas (antenas, mastros, retrovisores): só até um pouco acima do convés
+  const hull = new THREE.Box3();
+  const sides: number[] = [];
+  const tops: number[] = [];
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    if (v.y <= deck + 0.12) hull.expandByPoint(v);
+    if (v.y > 0.35 && v.y < deck - 0.03) sides.push(Math.abs(v.z));
+    if (v.y > deck - 0.04 && v.y < deck + 0.06) tops.push(Math.abs(v.z));
+  }
+  const side = percentile(sides, 0.9, hull.max.z);
+  const deckSide = percentile(tops, 0.85, side * 0.8);
+  let tracks: EquipmentFit['tracks'] = null;
+  const tr = model.motion.treads;
+  if (tr) {
+    tr.top.computeBoundingBox();
+    tracks = { gauge: tr.gauge, width: tr.width, height: (tr.top.boundingBox?.max.y ?? 0.47) - 0.016, length: tr.length };
+  }
   let turretTop: [number, number, number] | null = null;
   if (model.turret) {
     const tb = new THREE.Box3().setFromBufferAttribute(model.turret.body.getAttribute('position') as THREE.BufferAttribute);
@@ -109,12 +221,13 @@ function equipmentFit(type: UnitType, era = 1): EquipmentFit {
     const tys: number[] = [];
     const tp = model.turret.body.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < tp.count; i++) if (Math.abs(tp.getX(i)) < 0.4 && Math.abs(tp.getZ(i)) < 0.45) tys.push(tp.getY(i));
-    tys.sort((a, b) => a - b);
-    const top = Math.min(tys[Math.floor(tys.length * 0.7)] ?? tb.max.y, 0.6);
+    const topY = Math.min(percentile(tys, 0.7, tb.max.y), 0.7);
     // no referencial da torre (as peças ali giram com ela)
-    turretTop = [0, top, 0];
+    turretTop = [0, topY, 0];
   }
-  f = { hull, deck, turretTop };
+  const hp = probe(model.hull.body);
+  const tp = model.turret ? probe(model.turret.body) : null;
+  f = { hull, deck, side, deckSide, tracks, turretTop, hullTop: hp.down, hullSide: hp.inward, turretRoof: (x, z) => tp?.down(x, z) ?? null };
   fits.set(key, f);
   return f;
 }
@@ -612,7 +725,7 @@ export class UnitVisual {
     this.equipmentKey = key;
     this.equipment.clear();
     this.turretEquipment.clear();
-    for (const part of equipmentParts(this.type, mods, equipmentFit(this.type, this.era))) (part.userData.onTurret && this.turret ? this.turretEquipment : this.equipment).add(part);
+    for (const part of equipmentParts(this.type, mods, equipmentFit(this.type, this.era), this.era)) (part.userData.onTurret && this.turret ? this.turretEquipment : this.equipment).add(part);
   }
 
   onFire(): void {

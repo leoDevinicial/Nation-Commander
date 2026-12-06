@@ -45,7 +45,7 @@ import { ZONING, type ZoneKind } from '../../shared/sim/zoning.ts';
 import { TerritoryLayer } from './render/TerritoryLayer.ts';
 import { createSky, environmentFromSky, SKY } from './render/Sky.ts';
 import { cloudShadowTexture, disposeTextures, grimeTexture, windowTexture } from './render/textures.ts';
-import { UnitVisual } from './render/UnitVisuals.ts';
+import { disposeEquipmentModels, UnitVisual } from './render/UnitVisuals.ts';
 import { PostFx } from './render/PostFx.ts';
 import { CitizenLayer } from './render/CitizenLayer.ts';
 import { CargoLayer, disposeCargoModels } from './render/CargoLayer.ts';
@@ -151,6 +151,8 @@ const DRAG_THRESHOLD = 6;
  */
 /** Edifícios em que a tecla V produz uma tropa (nos outros casos, V liga a visão aproximada). */
 const PRODUCERS_WITH_V: readonly BuildingType[] = (Object.keys(UNITS) as UnitType[]).filter((u) => UNITS[u].hotkey === 'V').map((u) => UNITS[u].producedBy);
+/** Teclas da câmera (mover e girar): nunca viram atalho de produção ou de visão. */
+const CAMERA_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
 
 /** Tremor (visão aproximada) por disparo dos veículos pesados; no lança-foguetes, por foguete. */
 /** Veículos pesados: a explosão deles tem a munição cozinhando (estouros secundários). */
@@ -4112,8 +4114,10 @@ export class GameRuntime {
           this.toggleCloseUp();
           break;
         }
-        // E: visão da rede elétrica (23/11), quando nenhuma construção própria está selecionada (aí E é atalho dela)
-        if (key === 'E' && !b) {
+        // W A S D Q E são só da câmera (06/12): girar com E ligava a visão da rede e, com o quartel, treinava engenheiro
+        if (CAMERA_KEYS.has(e.code)) break;
+        // P: visão da rede elétrica (23/11; era E), quando nenhuma construção própria está selecionada (aí P é atalho dela)
+        if (key === 'P' && !b) {
           this.togglePowerView();
           break;
         }
@@ -4998,6 +5002,7 @@ export class GameRuntime {
     });
     disposeSharedResources();
     disposeUnitModels();
+    disposeEquipmentModels();
     disposeCitizenModel();
     this.cargo.dispose();
     disposeCargoModels();

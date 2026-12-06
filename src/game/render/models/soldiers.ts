@@ -26,7 +26,7 @@ const SHOULDER: V3 = [0, 0.3, 0];
 /** Afastamento lateral de cada perna. */
 const HIP_Z = 0.058;
 
-export type Kit = 'rifle' | 'mg' | 'at' | 'loader' | 'detector' | 'sapper' | 'tape' | 'scout' | 'sf';
+export type Kit = 'rifle' | 'mg' | 'at' | 'loader' | 'detector' | 'sapper' | 'tape' | 'scout' | 'sf' | 'spy';
 
 interface Uniform {
   cloth: string;
@@ -41,7 +41,9 @@ interface Uniform {
   skin: string;
 }
 
-const UNIFORMS: Record<'army' | 'sf', Uniform> = {
+const UNIFORMS: Record<'army' | 'sf' | 'spy', Uniform> = {
+  // espião (06/12): sobretudo e calça escuros, sapato social, mãos sem luva
+  spy: { cloth: '#34363a', clothDark: '#2b2d31', vest: '#34363a', pouch: '#34363a', webbing: '#2a2b2e', helmet: '#1e1f22', pack: '#34363a', boot: '#141518', glove: '#c9a083', skin: '#c9a083' },
   army: { cloth: '#505a34', clothDark: '#3f4629', vest: '#47502d', pouch: '#6c6543', webbing: '#363a26', helmet: '#465030', pack: '#585536', boot: '#2a2924', glove: '#34322b', skin: C.skin },
   sf: { cloth: '#3b4144', clothDark: '#2f3437', vest: '#6b6048', pouch: '#5f5641', webbing: '#2c2e2c', helmet: '#4b4a40', pack: '#4e4a3b', boot: '#242320', glove: '#262624', skin: '#b78c69' },
 };
@@ -339,7 +341,7 @@ const RIFLE_HANDS = { r: [0.18, -0.012, 0.075] as V3, l: [0.3, -0.004, 0.072] as
 const RIFLE_BUTT: V3 = [0.03, 0.035, 0.075];
 
 interface KitDef {
-  uniform: 'army' | 'sf';
+  uniform: 'army' | 'sf' | 'spy';
   torso: string;
   arms: string;
   carry: number;
@@ -353,8 +355,33 @@ function armsWith(u: Uniform, hands: typeof RIFLE_HANDS, held: (b: PartBuilder) 
   return { layers, muzzle };
 }
 
+/**
+ * Tronco do espião (06/12; antes era um boneco inteiriço, parado): sobretudo com a aba até o meio da coxa, cinto,
+ * gola levantada, camisa e gravata (na cor da nação), chapéu de aba com a faixa na cor da nação.
+ */
+function buildSpyTorso(u: Uniform): ModelLayers {
+  const l = layers();
+  const b = l.body;
+  const a = l.accent;
+  const coat = '#3b3d40';
+  taper(b, coat, 0, 0, -0.17, 0.07, 0.112, 0.138, 0.084, 0.12);
+  taper(b, coat, 0, 0, 0.06, 0.24, 0.08, 0.12, 0.092, 0.142);
+  taper(b, coat, 0, 0, 0.24, 0.32, 0.092, 0.142, 0.07, 0.15);
+  box(b, 0.19, 0.03, 0.29, '#2a2b2e', [0, 0.08, 0]);
+  for (const y of [0.0, 0.13, 0.2]) box(b, 0.012, 0.016, 0.016, '#1c1d20', [0.088 + y * 0.03, y, 0.03]);
+  box(b, 0.02, 0.1, 0.06, '#d8d6cf', [0.094, 0.27, 0]);
+  box(a, 0.012, 0.11, 0.022, '#ffffff', [0.1, 0.25, 0]);
+  taper(b, coat, -0.012, 0, 0.29, 0.36, 0.07, 0.11, 0.062, 0.092);
+  cyl(b, 0.034, 0.036, 0.05, u.skin, [0.005, 0.345, 0], undefined, 6);
+  ball(b, 0.066, u.skin, [0.008, 0.415, 0], [1, 1.1, 0.95], 7);
+  cyl(b, 0.14, 0.14, 0.014, '#1e1f22', [0, 0.468, 0], undefined, 12);
+  cyl(b, 0.074, 0.084, 0.09, '#1e1f22', [0, 0.52, 0], undefined, 10);
+  cyl(a, 0.085, 0.085, 0.024, '#ffffff', [0, 0.488, 0], undefined, 10);
+  return l.build();
+}
+
 function kitDef(kit: Kit): KitDef {
-  const u = UNIFORMS[kit === 'sf' ? 'sf' : 'army'];
+  const u = UNIFORMS[kit === 'sf' ? 'sf' : kit === 'spy' ? 'spy' : 'army'];
   const plain = () => buildTorso(u, false, () => {});
   const rifleArms = () => armsWith(u, RIFLE_HANDS, (b) => gun(b, 'rifle', RIFLE_BUTT));
   switch (kit) {
@@ -479,6 +506,22 @@ function kitDef(kit: Kit): KitDef {
             false,
           ),
         buildArms: () => armsWith(u, RIFLE_HANDS, (b) => gun(b, 'carbine', RIFLE_BUTT)),
+      };
+    case 'spy':
+      return {
+        uniform: 'spy',
+        torso: 'spy',
+        arms: 'briefcase',
+        carry: 0,
+        buildTorso: () => buildSpyTorso(u),
+        // braços soltos ao lado do corpo, a maleta na mão direita
+        buildArms: () =>
+          armsWith(u, { r: [0.03, -0.29, 0.165], l: [0.05, -0.28, -0.16], er: [0.0, -0.15, 0.165], el: [0.02, -0.15, -0.165] }, (b) => {
+            box(b, 0.2, 0.15, 0.06, '#4a3523', [0.03, -0.39, 0.175]);
+            box(b, 0.07, 0.02, 0.02, '#2a1d13', [0.03, -0.305, 0.175]);
+            box(b, 0.2, 0.012, 0.062, '#6b5236', [0.03, -0.36, 0.175]);
+            return [0.2, -0.1, 0];
+          }),
       };
   }
 }

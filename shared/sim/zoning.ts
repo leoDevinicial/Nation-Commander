@@ -181,7 +181,7 @@ export class ZoneSystem {
   // ------------------------------------------------------------ comandos
 
   /** Célula pode receber zona do jogador? (motivo ou null) */
-  cellProblem(slot: Slot, i: number, ownRoads?: Set<number>): string | null {
+  cellProblem(slot: Slot, i: number, ownRoads?: Set<number>, allRoads?: ReadonlySet<number>): string | null {
     const h = this.host;
     const W = h.map.width;
     const cx = i % W;
@@ -193,7 +193,25 @@ export class ZoneSystem {
     if (h.grid.occupant(cx, cy) !== 0) return 'Há uma construção no lugar';
     const roads = ownRoads ?? new Set(h.roads.filter((r) => r.owner === slot && !r.hw && !isTunnel(r)).map((r) => r.i));
     if (!this.nearRoad(cx, cy, roads)) return `Zonas ficam a até ${ZONING.reach} células de uma estrada comum sua (rodovia não serve)`;
+    if (this.crossedByDiagonal(i, allRoads ?? new Set(h.roads.map((r) => r.i)))) return 'A estrada diagonal passa pela quina desta célula';
     return null;
+  }
+
+  /**
+   * A pista diagonal (estrada que liga pela quina, `ROAD_STEPS`) corta as duas células do lado da ligação. Lote ali
+   * ficaria com a estrada atravessando o prédio (06/12): a célula conta como cortada quando as duas vizinhas que se
+   * tocam pela quina são estrada e a outra célula do lado da ligação não é (a curva em L não corta nada).
+   */
+  crossedByDiagonal(i: number, roads: ReadonlySet<number>): boolean {
+    const W = this.host.map.width;
+    const H = this.host.map.height;
+    const x = i % W;
+    const y = (i - x) / W;
+    const road = (cx: number, cy: number) => cx >= 0 && cy >= 0 && cx < W && cy < H && roads.has(cy * W + cx);
+    if (road(x, y)) return false;
+    for (const dx of [-1, 1])
+      for (const dy of [-1, 1]) if (road(x + dx, y) && road(x, y + dy) && !road(x + dx, y + dy)) return true;
+    return false;
   }
 
   private nearRoad(cx: number, cy: number, roads: Set<number>): boolean {
@@ -213,6 +231,7 @@ export class ZoneSystem {
     if (!cells.length) return 'Nenhuma célula';
     if (cells.length > ZONING.maxCellsPerCommand) return `Até ${ZONING.maxCellsPerCommand} células por vez`;
     const roads = new Set(this.host.roads.filter((r) => r.owner === slot && !r.hw && !isTunnel(r)).map((r) => r.i));
+    const allRoads = new Set(this.host.roads.map((r) => r.i));
     let changed = 0;
     let first: string | null = null;
     for (const i of new Set(cells)) {
@@ -229,7 +248,7 @@ export class ZoneSystem {
         first ??= 'Há um lote no lugar: demolir antes de mudar a zona';
         continue;
       }
-      const problem = this.cellProblem(slot, i, roads);
+      const problem = this.cellProblem(slot, i, roads, allRoads);
       if (problem) {
         first ??= problem;
         continue;
@@ -460,6 +479,7 @@ export class ZoneSystem {
     }
     let popRoom = h.popRoom(slot);
     const ownRoads = new Set(h.roads.filter((r) => r.owner === slot && !r.hw && !isTunnel(r)).map((r) => r.i));
+    const allRoads = new Set(h.roads.map((r) => r.i));
     const stats: CityZoneStats[] = [];
     const acc = (this.growth[slot] ??= {});
     for (const c of by.values()) {
@@ -526,7 +546,8 @@ export class ZoneSystem {
         g[k] += d ** 1.5 * ZONING.growthPerSecond * (ZONING.everyTicks / TICK_RATE) * (0.6 + 0.8 * lotRandom(h.tick, c.seat.id & 0xffff, 30 + ZONE_KINDS.indexOf(k)));
         if (g[k] < 1) continue;
         // o lote nasce encostado na rua: só células da zona coladas a uma estrada própria
-        const fronts = c.free[k].filter((x) => this.roadSide(x, ownRoads) >= 0);
+        // ... e nunca numa célula que a pista diagonal corta pela quina
+        const fronts = c.free[k].filter((x) => this.roadSide(x, ownRoads) >= 0 && !this.crossedByDiagonal(x, allRoads));
         if (!fronts.length) continue;
         const i = fronts[Math.floor(lotRandom(h.tick, fronts.length, 20) * fronts.length)]!;
         const pick = c.free[k].indexOf(i);
@@ -535,7 +556,7 @@ export class ZoneSystem {
         // lote fundo: a célula de trás da mesma zona, livre, vira parte do mesmo lote (construção mais comprida)
         const b = this.behind(i, face);
         const bz = b >= 0 ? this.zones.get(b) : undefined;
-        const deep = b >= 0 && bz?.owner === slot && bz.kind === k && !this.cover.has(b) && h.grid.occupant(b % W, Math.floor(b / W)) === 0 && !h.unitOn(b) && this.roadSide(b, ownRoads) < 0;
+        const deep = b >= 0 && bz?.owner === slot && bz.kind === k && !this.cover.has(b) && h.grid.occupant(b % W, Math.floor(b / W)) === 0 && !h.unitOn(b) && this.roadSide(b, ownRoads) < 0 && !this.crossedByDiagonal(b, allRoads);
         // prédio privado: raro, só com muita procura e cidade grande
         const level: 1 | 2 = k === 'res' && d > 0.65 && residents >= 30 && lotRandom(h.tick, i, 3) < ZONING.apartmentChance ? 2 : 1;
         const people = k === 'res' ? ZONING.citizens[level - 1]! : 0;

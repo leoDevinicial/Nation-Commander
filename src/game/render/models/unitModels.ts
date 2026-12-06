@@ -279,31 +279,14 @@ function buildEngineer(): BuiltUnit {
 }
 
 /**
- * Espião (23/11): um agente só, de sobretudo comprido e chapéu de aba, com a maleta na mão. A gravata e a faixa do
- * chapéu levam a cor da nação (só o dono e quem o descobre veem o espião).
+ * Espião (23/11; articulado em 06/12): um agente só, de sobretudo comprido e chapéu de aba, com a maleta na mão. Anda
+ * como os soldados (pernas, tronco e braços animados). A gravata e a faixa do chapéu levam a cor da nação (só o dono e
+ * quem o descobre veem o espião).
  */
 function buildSpy(): BuiltUnit {
   const l = layers();
-  const coat = '#3b3d40';
-  // pernas e sapatos
-  for (const z of [-0.07, 0.07]) {
-    l.body.cyl(0.045, 0.05, 0.42, '#24262a', [0, 0.21, z], undefined, 6);
-    l.body.box(0.14, 0.05, 0.08, '#141518', [0.03, 0.025, z]);
-  }
-  // sobretudo (tronco afunilado até os joelhos) e gola
-  l.body.cyl(0.15, 0.2, 0.62, coat, [0, 0.66, 0], undefined, 8);
-  l.body.cyl(0.12, 0.15, 0.08, coat, [0, 1.0, 0], undefined, 8);
-  l.accent.box(0.02, 0.18, 0.04, '#ffffff', [0.15, 0.88, 0]);
-  // braços, uma mão com a maleta
-  l.body.cyl(0.04, 0.045, 0.42, coat, [0, 0.76, -0.19], [0.12, 0, 0], 6);
-  l.body.cyl(0.04, 0.045, 0.42, coat, [0.02, 0.76, 0.19], [-0.1, 0, 0], 6);
-  l.body.box(0.22, 0.16, 0.06, '#4a3523', [0.04, 0.45, 0.24]);
-  // cabeça e chapéu de aba com faixa
-  l.body.sphere(0.09, '#c9a083', [0, 1.13, 0], [1, 1.1, 1], 8);
-  l.body.cyl(0.17, 0.17, 0.02, '#1e1f22', [0, 1.22, 0], undefined, 12);
-  l.body.cyl(0.09, 0.1, 0.11, '#1e1f22', [0, 1.28, 0], undefined, 10);
-  l.accent.cyl(0.101, 0.101, 0.03, '#ffffff', [0, 1.245, 0], undefined, 10);
-  return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle: [0.2, 0.8, 0] };
+  const muzzle = soldier(l, 0, 0, 'spy');
+  return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle };
 }
 
 /** Explorador: um batedor só, de binóculo, com rádio de antena alta nas costas e o fuzil pendurado. */
@@ -763,11 +746,31 @@ function t90Future(): BuiltUnit {
   };
 }
 
+/** Tripulante saindo da escotilha (tronco, cabeça e capacete), no referencial da peça em que está. */
+function hatchCrew(b: PartBuilder, x: number, y: number, z: number, facing = 0): void {
+  const cloth = '#505a34';
+  b.box(0.16, 0.18, 0.24, cloth, [x, y + 0.06, z], [0, facing, 0]);
+  b.box(0.08, 0.05, 0.2, '#3f4629', [x + 0.04, y + 0.15, z], [0, facing, 0]);
+  b.sphere(0.065, C.skin, [x + 0.01, y + 0.22, z], undefined, 7);
+  b.sphere(0.08, '#465030', [x, y + 0.255, z], [1.05, 0.62, 1], 8);
+  // braço apoiado na borda da escotilha
+  b.box(0.2, 0.05, 0.05, cloth, [x + 0.06, y + 0.04, z + 0.13], [0, facing, -0.2]);
+}
+
+/** Placas aparafusadas numa lateral inclinada: `slope` é a inclinação da face (rad, topo para dentro). */
+function sidePlates(b: PartBuilder, xs: number[], w: number, h: number, y: number, z: number, sz: number, slope: number, colors: [string, string]): void {
+  xs.forEach((x, k) => {
+    b.box(w, h, 0.045, colors[k % 2]!, [x, y, sz * z], [-sz * slope, 0, 0]);
+    for (const dx of [-w / 2 + 0.035, w / 2 - 0.035])
+      for (const dy of [-h / 2 + 0.035, h / 2 - 0.035]) b.box(0.022, 0.022, 0.02, C.metalDark, [x + dx, y + dy, sz * (z + 0.03 - dy * Math.sin(slope))]);
+  });
+}
+
 /**
- * Veículo blindado 8×8 (referência: os blindados de rodas modernos de casco alto e lados retos): casco em caixa com a
- * frente em cunha, placas de blindagem adicional aparafusadas nos lados, oito rodas grandes em dois pares de eixos
- * (dianteiro e traseiro), para-lamas, faróis em grupo, retrovisores altos nas quinas, rampa traseira com porta, e a
- * torre remota baixa com o canhão automático de 30 mm, metralhadora coaxial, mira óptica e dois lançadores de fumaça.
+ * Veículo blindado 8×8 (06/12, mais encorpado): casco facetado alto, cunha longa na frente com a prancha de proteção,
+ * laterais inclinadas por cima das rodas cobertas de placas aparafusadas, oito rodas grandes com para-lamas, rampa
+ * traseira com porta, cestos e galões; torre facetada com o canhão automático de 30 mm, metralhadora coaxial, mira,
+ * lançadores de fumaça, cesto traseiro e o comandante na escotilha aberta.
  */
 function buildApc(): BuiltUnit {
   const hull = layers();
@@ -775,226 +778,227 @@ function buildApc(): BuiltUnit {
   const olive = C.olive;
   const dark = C.oliveDark;
   const light = C.oliveLight;
-  // casco: perfil lateral com a frente em cunha (glacis baixo e teto) e a traseira reta
-  b.side(
-    [
-      [-1.18, 0.4],
-      [0.86, 0.4],
-      [1.22, 0.6],
-      [1.22, 0.7],
-      [0.98, 0.98],
-      [-1.14, 0.98],
-      [-1.18, 0.92],
-    ],
-    1.06,
+  const side = (pts: [number, number, number][]): V3[] => [-1, 1].flatMap((sz) => pts.map(([x, y, z]) => [x, y, sz * z] as V3));
+  // casco de baixo (entre as rodas) e o de cima, mais largo, por cima delas, com a frente em cunha
+  b.convex(side([[-1.2, 0.3, 0.4], [1.0, 0.3, 0.4], [1.26, 0.56, 0.4], [-1.22, 0.62, 0.42]]), dark);
+  b.convex(
+    side([
+      [-1.26, 0.58, 0.66],
+      [-1.26, 1.06, 0.55],
+      [0.82, 1.06, 0.55],
+      [1.36, 0.72, 0.6],
+      [1.36, 0.6, 0.66],
+      [1.1, 0.56, 0.66],
+    ]),
     olive,
   );
-  // lados de cima levemente inclinados para dentro (o teto é mais estreito que o casco)
-  for (const sz of [-1, 1]) b.box(2.1, 0.05, 0.08, light, [-0.1, 0.99, sz * 0.5], [sz * 0.5, 0, 0]);
-  // placas de blindagem adicional aparafusadas: três fileiras de painéis com frestas
+  // prancha de proteção deitada na cunha e a grade do motor à direita
+  const glacis = Math.atan2(0.34, 0.54);
+  b.box(0.5, 0.03, 0.98, light, [1.1 + Math.sin(glacis) * 0.02, 0.88 + Math.cos(glacis) * 0.02, 0], [0, 0, -glacis]);
+  for (let i = 0; i < 5; i++) b.box(0.035, 0.014, 0.36, C.metalDark, [0.3 + i * 0.08, 1.067, -0.27]);
+  // placas aparafusadas nas laterais (a face sobe de 0,66 a 0,55 em z)
+  const slope = Math.atan2(0.11, 0.48);
   for (const sz of [-1, 1]) {
-    for (let k = 0; k < 6; k++) {
-      const x = -1.0 + k * 0.33;
-      b.box(0.31, 0.3, 0.035, k % 2 ? olive : light, [x, 0.79, sz * 0.545]);
-      for (const dy of [-0.11, 0.11]) b.box(0.02, 0.02, 0.012, C.metalDark, [x - 0.12, 0.79 + dy, sz * 0.565]);
-    }
-    // saia sobre as rodas e degraus
-    b.box(2.25, 0.08, 0.05, dark, [-0.02, 0.6, sz * 0.555]);
-    b.box(0.16, 0.03, 0.08, C.metalDark, [0.06, 0.45, sz * 0.57]);
+    sidePlates(b, [-0.95, -0.58, -0.21, 0.16, 0.53], 0.34, 0.3, 0.8, 0.632, sz, slope, [olive, light]);
+    // faixa da nação na quarta placa
+    hull.accent.box(0.3, 0.09, 0.012, '#ffffff', [0.16, 0.86, sz * 0.648], [-sz * slope, 0, 0]);
+    // para-lamas sobre cada par de rodas e os degraus
+    for (const x of [0.62, -0.62]) b.box(0.74, 0.045, 0.1, C.metalDark, [x, 0.57, sz * 0.67]);
+    b.box(0.18, 0.035, 0.1, C.metalDark, [0.0, 0.42, sz * 0.62]);
+    // galão e cesto de carga na traseira do teto
+    b.box(0.08, 0.22, 0.14, '#4f5a3c', [-1.3, 0.8, sz * 0.4]);
+    b.box(0.5, 0.1, 0.16, dark, [-0.82, 1.11, sz * 0.4]);
+    for (const x of [-1.06, -0.82, -0.58]) b.box(0.02, 0.13, 0.17, C.metalDark, [x, 1.12, sz * 0.4]);
   }
-  // oito rodas grandes: dois eixos na frente e dois atrás, com para-lamas
-  const axles = [0.86, 0.36, -0.38, -0.88];
-  for (const x of axles) for (const z of [0.47, -0.47]) rollingWheel([x, 0.24, z], 0.24, 0.2);
-  for (const x of axles)
-    for (const z of [0.6, -0.6]) {
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        b.box(0.02, 0.02, 0.02, C.steel, [x + Math.cos(a) * 0.07, 0.24 + Math.sin(a) * 0.07, z]);
-      }
-      b.cyl(0.045, 0.045, 0.02, C.metalDark, [x, 0.24, z], [Math.PI / 2, 0, 0], 8);
-    }
-  for (const [x0, x1] of [
-    [0.56, 1.16],
-    [-1.16, -0.1],
-  ] as const) {
-    for (const sz of [-1, 1]) b.box(x1 - x0, 0.035, 0.3, dark, [(x0 + x1) / 2, 0.6, sz * 0.47]);
-  }
-  // frente: placa da cunha, faróis em grupo, ganchos, lanterna amarela e a escotilha do motorista com periscópios
-  b.box(0.04, 0.12, 0.9, dark, [1.215, 0.65, 0]);
+  // oito rodas grandes: dois pares na frente e dois atrás
+  const axles = [0.9, 0.36, -0.36, -0.9];
+  for (const x of axles) for (const z of [0.53, -0.53]) rollingWheel([x, 0.27, z], 0.27, 0.2);
+  // frente: faróis em grupo com grade, ganchos, lanterna amarela e a escotilha do motorista com periscópios
   for (const sz of [-1, 1]) {
-    for (let k = 0; k < 3; k++) hull.glass.box(0.02, 0.04, 0.045, '#ffffff', [1.225, 0.72, sz * (0.3 + k * 0.055)]);
-    b.box(0.06, 0.05, 0.08, C.metalDark, [1.23, 0.48, sz * 0.32]);
-    // retrovisores altos nas quinas da frente: haste presa no casco, braço para fora e o espelho
-    b.box(0.025, 0.36, 0.025, C.metalDark, [1.0, 1.15, sz * 0.56]);
-    b.box(0.025, 0.025, 0.14, C.metalDark, [1.0, 1.32, sz * 0.62]);
-    b.box(0.03, 0.14, 0.08, '#1d2124', [1.01, 1.27, sz * 0.7]);
+    b.box(0.05, 0.12, 0.16, C.metalDark, [1.36, 0.66, sz * 0.47]);
+    for (let k = 0; k < 2; k++) hull.glass.box(0.02, 0.05, 0.05, '#ffffff', [1.39, 0.66, sz * (0.43 + k * 0.08)]);
+    b.box(0.07, 0.06, 0.1, C.metalDark, [1.33, 0.46, sz * 0.3]);
   }
-  b.box(0.02, 0.03, 0.06, '#c79a2e', [1.225, 0.66, 0.45]);
-  b.cyl(0.11, 0.11, 0.04, dark, [0.82, 1.0, 0.27], undefined, 10);
-  for (const dz of [-0.06, 0.06]) hull.glass.box(0.06, 0.03, 0.03, '#ffffff', [0.92, 1.02, 0.27 + dz], [0, 0, -0.3]);
-  // teto: escotilhas da tropa, grade do motor, trilhos, caixas e as antenas
-  for (const z of [0.22, -0.22]) b.box(0.32, 0.03, 0.26, dark, [-0.62, 1.0, z]);
-  for (let i = 0; i < 5; i++) b.box(0.035, 0.012, 0.38, C.metalDark, [0.42 + i * 0.07, 0.99, -0.25]);
-  for (const z of [0.44, -0.44]) b.box(1.5, 0.035, 0.03, C.metalDark, [-0.3, 1.0, z]);
-  b.box(0.22, 0.1, 0.16, light, [-0.95, 1.04, -0.3]);
-  for (const x of [-1.05, 0.68]) b.cyl(0.006, 0.006, 0.65, C.metalDark, [x, 1.3, x > 0 ? -0.42 : 0.42], undefined, 4);
-  // traseira: rampa com a porta, lanternas, galões e o engate
-  b.box(0.04, 0.5, 0.6, dark, [-1.2, 0.68, 0]);
-  b.box(0.05, 0.36, 0.22, olive, [-1.215, 0.7, 0.12]);
-  for (const sz of [-1, 1]) {
-    b.box(0.02, 0.05, 0.1, '#8a3f30', [-1.215, 0.5, sz * 0.4]);
-    b.box(0.08, 0.22, 0.12, '#4f5a3c', [-1.22, 0.75, sz * 0.4]);
-  }
-  b.box(0.08, 0.05, 0.1, C.metalDark, [-1.24, 0.46, 0]);
-  // faixa da nação nos lados
-  hull.accent.box(0.4, 0.12, 0.02, '#ffffff', [0.55, 0.86, 0.566]);
-  hull.accent.box(0.4, 0.12, 0.02, '#ffffff', [0.55, 0.86, -0.566]);
+  b.box(0.02, 0.03, 0.06, '#c79a2e', [1.37, 0.7, 0.6]);
+  b.cyl(0.12, 0.12, 0.05, dark, [0.72, 1.08, 0.3], undefined, 10);
+  for (const dz of [-0.06, 0.06]) hull.glass.box(0.06, 0.035, 0.035, '#ffffff', [0.84, 1.1, 0.3 + dz], [0, 0, -0.3]);
+  // teto: escotilhas da tropa e trilhos
+  for (const z of [0.2, -0.2]) b.box(0.34, 0.035, 0.26, dark, [-0.62, 1.075, z]);
+  for (const z of [0.47, -0.47]) b.box(1.6, 0.03, 0.03, C.metalDark, [-0.3, 1.08, z]);
+  // antena curta presa na base, na quina de trás
+  b.box(0.08, 0.06, 0.08, C.metalDark, [-1.12, 1.09, -0.32]);
+  b.cyl(0.007, 0.007, 0.48, C.metalDark, [-1.12, 1.36, -0.32], undefined, 4);
+  // traseira: rampa com a porta, dobradiças e lanternas
+  b.box(0.05, 0.44, 0.66, dark, [-1.285, 0.8, 0]);
+  b.box(0.05, 0.34, 0.22, olive, [-1.31, 0.82, 0.13]);
+  for (const y of [0.62, 0.98]) b.box(0.07, 0.04, 0.5, C.metalDark, [-1.3, y, 0]);
+  for (const sz of [-1, 1]) b.box(0.03, 0.06, 0.1, '#8a3f30', [-1.29, 0.66, sz * 0.5]);
+  b.box(0.1, 0.06, 0.12, C.metalDark, [-1.3, 0.42, 0]);
 
-  // torre remota: caixa baixa com as faces chanfradas, mira óptica à direita e lançadores de fumaça
+  // torre facetada: chapas inclinadas, cunha na frente
   const turret = layers();
   const t = turret.body;
-  t.plan(
-    [
-      [0.34, 0.16],
-      [0.26, 0.3],
-      [-0.3, 0.3],
-      [-0.36, 0.2],
-      [-0.36, -0.2],
-      [-0.3, -0.3],
-      [0.26, -0.3],
-      [0.34, -0.16],
-    ],
-    0.26,
+  t.cyl(0.46, 0.5, 0.06, dark, [0, 0.03, 0], undefined, 14);
+  t.convex(
+    side([
+      [-0.5, 0.04, 0.46],
+      [0.4, 0.04, 0.46],
+      [0.56, 0.14, 0.36],
+      [0.4, 0.34, 0.3],
+      [-0.46, 0.34, 0.36],
+    ]),
     olive,
   );
-  t.box(0.62, 0.03, 0.56, light, [-0.02, 0.27, 0]);
-  // mira óptica (caixa com as janelas) e a câmera térmica do comandante
-  t.box(0.2, 0.18, 0.16, dark, [0.1, 0.36, -0.22]);
-  turret.glass.box(0.02, 0.07, 0.11, '#ffffff', [0.205, 0.37, -0.22]);
-  t.cyl(0.035, 0.04, 0.14, C.metalDark, [-0.18, 0.34, 0.2], undefined, 8);
-  t.box(0.09, 0.08, 0.09, dark, [-0.18, 0.44, 0.2]);
-  turret.glass.box(0.012, 0.035, 0.05, '#ffffff', [-0.13, 0.45, 0.2]);
-  // lançadores de fumaça: dois bancos de quatro tubos
-  for (const sz of [-1, 1]) for (let k = 0; k < 4; k++) t.cyl(0.028, 0.028, 0.13, C.metalDark, [0.18, 0.12 + (k % 2) * 0.07, sz * (0.24 + Math.floor(k / 2) * 0.06)], [0, 0, 1.15], 6);
-  // caixa de munição da metralhadora e antena
-  t.box(0.16, 0.12, 0.12, dark, [-0.12, 0.33, -0.05]);
-  t.cyl(0.006, 0.006, 0.5, C.metalDark, [-0.3, 0.5, -0.22], [0, 0, -0.2], 4);
-  turret.accent.box(0.28, 0.06, 0.02, '#ffffff', [-0.05, 0.14, 0.305]);
-  // canhão automático de 30 mm (peça própria, recua no tiro): luva, cano com freio de boca e a metralhadora coaxial
+  t.box(0.22, 0.24, 0.3, dark, [0.52, 0.18, 0]);
+  // mira do atirador e periscópio do comandante
+  t.box(0.2, 0.16, 0.16, dark, [0.12, 0.42, -0.22]);
+  turret.glass.box(0.02, 0.07, 0.12, '#ffffff', [0.225, 0.43, -0.22]);
+  // escotilha aberta com o comandante
+  t.cyl(0.14, 0.15, 0.05, dark, [-0.16, 0.36, 0.17], undefined, 10);
+  t.box(0.26, 0.03, 0.26, dark, [-0.31, 0.5, 0.17], [0, 0, 1.2]);
+  hatchCrew(t, -0.16, 0.34, 0.17);
+  // lançadores de fumaça nas quinas da frente
+  for (const sz of [-1, 1]) for (let k = 0; k < 3; k++) t.cyl(0.03, 0.03, 0.14, C.metalDark, [0.36, 0.3, sz * (0.26 + k * 0.06)], [0, 0, 1.1], 6);
+  // cesto traseiro com a carga e antena
+  t.box(0.2, 0.16, 0.78, dark, [-0.58, 0.18, 0]);
+  for (const z of [-0.3, 0, 0.3]) t.box(0.22, 0.02, 0.02, C.metalDark, [-0.58, 0.27, z]);
+  t.box(0.07, 0.05, 0.07, C.metalDark, [-0.42, 0.37, -0.3]);
+  t.cyl(0.006, 0.006, 0.42, C.metalDark, [-0.42, 0.6, -0.3], undefined, 4);
+  // faixa da nação nos lados da torre
+  const tSlope = Math.atan2(0.1, 0.3);
+  for (const sz of [-1, 1]) turret.accent.box(0.42, 0.08, 0.012, '#ffffff', [-0.05, 0.17, sz * 0.418], [-sz * tSlope, 0, 0]);
+  // canhão automático de 30 mm (peça própria, recua no tiro): luva, cano com freio de boca e a coaxial
   const gunL = layers();
-  gunL.body.box(0.22, 0.11, 0.13, dark, [0.05, 0, 0]);
-  gunL.body.cyl(0.03, 0.036, 0.86, C.metalDark, [0.55, 0, 0], [0, 0, Math.PI / 2], 10);
-  gunL.body.cyl(0.042, 0.042, 0.1, C.metalDark, [0.94, 0, 0], [0, 0, Math.PI / 2], 10);
-  openMuzzle(gunL.body, 1.0, 0.07, 0.04, 0.02, C.metalDark);
-  gunL.body.cyl(0.012, 0.012, 0.35, '#2a2d30', [0.32, -0.06, 0.08], [0, 0, Math.PI / 2], 6);
+  gunL.body.box(0.24, 0.12, 0.14, dark, [0.05, 0, 0]);
+  gunL.body.cyl(0.05, 0.05, 0.22, C.metalDark, [0.24, 0, 0], [0, 0, Math.PI / 2], 10);
+  gunL.body.cyl(0.032, 0.036, 0.62, C.metalDark, [0.62, 0, 0], [0, 0, Math.PI / 2], 10);
+  gunL.body.cyl(0.044, 0.044, 0.1, C.metalDark, [0.92, 0, 0], [0, 0, Math.PI / 2], 10);
+  openMuzzle(gunL.body, 1.0, 0.06, 0.042, 0.02, C.metalDark);
+  gunL.body.cyl(0.014, 0.014, 0.36, '#2a2d30', [0.3, -0.05, 0.1], [0, 0, Math.PI / 2], 6);
   return {
     hull: hull.build(),
     turret: turret.build(),
-    turretPivot: [0.15, 1.0, 0],
-    muzzle: [1.2, 0.14, 0],
-    guns: [{ layers: gunL.build(), pivot: [0.2, 0.14, 0], elev: 0.04, muzzle: [1.02, 0, 0], recoil: 0.09 }],
+    turretPivot: [0.05, 1.06, 0],
+    muzzle: [1.6, 0.19, 0],
+    guns: [{ layers: gunL.build(), pivot: [0.6, 0.19, 0], elev: 0.04, muzzle: [1.0, 0, 0], recoil: 0.09 }],
     turretSlew: 3.2,
     shot: 'autocannon',
   };
 }
 
+/** Casco de lagartas comum à artilharia e à antiaérea (06/12): casco com cunha, para-lamas largos, esteiras e rodas. */
+function trackedHull(b: PartBuilder, accent: PartBuilder, glass: PartBuilder, len: number, wheelsX: number[]): void {
+  const L = len / 2;
+  const side = (pts: [number, number, number][]): V3[] => [-1, 1].flatMap((sz) => pts.map(([x, y, z]) => [x, y, sz * z] as V3));
+  b.convex(side([[-L - 0.04, 0.26, 0.46], [L - 0.12, 0.26, 0.46], [L + 0.14, 0.5, 0.46], [L - 0.02, 0.68, 0.46], [-L - 0.06, 0.68, 0.46]]), C.olive);
+  const tz = 0.62;
+  for (const sz of [-1, 1]) {
+    tracks(b, len, sz * tz, 0.46, 0.3);
+    roadWheels(b, wheelsX, 0.2, sz * (tz + 0.15), 0.16, 0.06, C.rubber);
+    trackDetail(b, len, sz * tz, 0.46, 0.3);
+    // para-lama largo por cima da esteira, com a borda dobrada
+    b.box(len + 0.1, 0.05, 0.36, C.oliveDark, [0, 0.485, sz * tz]);
+    b.box(len + 0.1, 0.07, 0.03, C.oliveDark, [0, 0.47, sz * (tz + 0.18)]);
+    // caixas de ferramentas e munição sobre o para-lama, cabo de reboque e a faixa da nação
+    for (const x of [-L + 0.35, -L + 0.72]) b.box(0.32, 0.13, 0.2, '#4c5436', [x, 0.575, sz * (tz + 0.03)]);
+    b.cyl(0.018, 0.018, len * 0.55, C.metalDark, [0.25, 0.53, sz * (tz + 0.12)], [0, 0, Math.PI / 2], 5);
+    accent.box(0.34, 0.1, 0.012, '#ffffff', [L * 0.55, 0.62, sz * 0.466]);
+    // faróis com grade e ganchos de reboque na frente
+    b.box(0.08, 0.08, 0.1, C.metalDark, [L + 0.02, 0.58, sz * 0.34]);
+    glass.box(0.015, 0.05, 0.06, '#ffffff', [L + 0.065, 0.58, sz * 0.34]);
+    b.box(0.08, 0.06, 0.1, C.metalDark, [L + 0.08, 0.36, sz * 0.24]);
+  }
+  // elos de reserva presos na cunha e a escotilha do motorista
+  for (let k = 0; k < 4; k++) b.box(0.07, 0.04, 0.2, C.rubber, [L + 0.03 - k * 0.0, 0.42 + k * 0.0, -0.3 + k * 0.2], [0, 0, -0.95]);
+  b.cyl(0.11, 0.11, 0.04, C.oliveDark, [L - 0.22, 0.7, 0.24], undefined, 10);
+  for (const dz of [-0.05, 0.05]) glass.box(0.05, 0.03, 0.03, '#ffffff', [L - 0.1, 0.71, 0.24 + dz], [0, 0, -0.3]);
+}
+
+/**
+ * Artilharia autopropulsada (06/12, mais encorpada): casco de lagartas com cunha e para-lamas largos, pá traseira, e
+ * uma torre grande de lados retos que passa da traseira do casco, com o mantelete blindado envolvendo a raiz do obus,
+ * cúpula com metralhadora e o comandante, portas laterais, cesto traseiro e antenas. O obus tem evacuador de gases e
+ * freio de boca de dupla câmara.
+ */
 function buildArtillery(): BuiltUnit {
   const hull = layers();
   const b = hull.body;
-  b.side(
-    [
-      [-1.15, 0.3],
-      [1.0, 0.3],
-      [1.15, 0.45],
-      [0.95, 0.62],
-      [-1.12, 0.62],
-    ],
-    1.0,
-    C.olive,
-  );
-  tracks(b, 2.15, 0.58, 0.44, 0.28);
-  tracks(b, 2.15, -0.58, 0.44, 0.28);
-  roadWheels(b, [-0.8, -0.4, 0, 0.4, 0.8], 0.19, 0.73, 0.15, 0.06, C.rubber);
-  roadWheels(b, [-0.8, -0.4, 0, 0.4, 0.8], 0.19, -0.73, 0.15, 0.06, C.rubber);
-  trackDetail(b, 2.15, 0.58, 0.44, 0.28);
-  trackDetail(b, 2.15, -0.58, 0.44, 0.28);
-  // caixas de munição e ferramentas sobre o para-lama
-  for (const x of [-0.7, -0.35, 0.0]) b.box(0.28, 0.12, 0.16, '#4c5436', [x, 0.54, 0.6]);
-  b.cyl(0.02, 0.02, 0.7, C.woodDark, [0.4, 0.52, -0.62], [0, 0, Math.PI / 2], 5);
-  b.box(2.2, 0.05, 0.3, C.oliveDark, [0, 0.46, 0.58]);
-  b.box(2.2, 0.05, 0.3, C.oliveDark, [0, 0.46, -0.58]);
-  b.box(0.14, 0.3, 0.9, C.oliveDark, [-1.12, 0.25, 0], [0, 0, 0.5]); // pá traseira
-  b.box(0.3, 0.012, 0.3, C.oliveLight, [0.6, 0.626, -0.2], [0, 0.7, 0]);
-  hull.accent.box(0.3, 0.1, 0.02, '#ffffff', [0.6, 0.5, 0.503]);
-  hull.accent.box(0.3, 0.1, 0.02, '#ffffff', [0.6, 0.5, -0.503]);
+  trackedHull(b, hull.accent, hull.glass, 2.3, [-0.92, -0.55, -0.18, 0.18, 0.55, 0.92]);
+  // pá traseira (abaixada no tiro) com os braços
+  b.box(0.12, 0.34, 0.86, C.oliveDark, [-1.24, 0.3, 0], [0, 0, 0.45]);
+  for (const sz of [-1, 1]) b.box(0.32, 0.05, 0.05, C.metalDark, [-1.12, 0.46, sz * 0.38], [0, 0, 0.5]);
+  // grade do motor na frente, à direita
+  for (let i = 0; i < 5; i++) b.box(0.035, 0.014, 0.34, C.metalDark, [0.55 + i * 0.08, 0.686, -0.22]);
 
+  const side = (pts: [number, number, number][]): V3[] => [-1, 1].flatMap((sz) => pts.map(([x, y, z]) => [x, y, sz * z] as V3));
   const turret = layers();
   const t = turret.body;
-  t.side(
-    [
-      [-0.62, 0],
-      [0.42, 0],
-      [0.52, 0.22],
-      [0.36, 0.56],
-      [-0.62, 0.56],
-    ],
-    0.96,
+  t.convex(
+    side([
+      [-0.98, 0, 0.62],
+      [0.5, 0, 0.62],
+      [0.64, 0.2, 0.52],
+      [0.5, 0.64, 0.5],
+      [-0.94, 0.64, 0.58],
+    ]),
     C.olive,
   );
-  // cano longo elevado (24°): começa na frente da torre e aponta para cima/frente
+  // mantelete blindado em volta da raiz do obus e o berço inclinado
   const elev = 0.42;
-  const dir = [Math.cos(elev), Math.sin(elev)] as const;
-  const start = [0.45, 0.42] as const;
-  const at = (d: number): [number, number, number] => [start[0] + dir[0] * d, start[1] + dir[1] * d, 0];
-  // obus (peça própria, recua no disparo): tubo, evacuador, freio de boca de dupla câmara com
-  // janelas laterais e a boca aberta
+  const pivot: V3 = [0.7, 0.34, 0];
+  const at = (d: number): V3 => [pivot[0] + Math.cos(elev) * d, pivot[1] + Math.sin(elev) * d, 0];
+  t.box(0.22, 0.4, 0.46, C.oliveDark, [0.66, 0.33, 0]);
+  t.cyl(0.13, 0.13, 0.4, C.olive, at(0.12), [0, 0, -(Math.PI / 2 - elev)], 12);
+  // portas laterais, alças e o cesto traseiro com galões e lonas
+  const tSlope = Math.atan2(0.06, 0.64);
+  for (const sz of [-1, 1]) {
+    t.box(0.44, 0.4, 0.02, C.oliveDark, [-0.2, 0.3, sz * 0.605], [-sz * tSlope, 0, 0]);
+    t.box(0.12, 0.02, 0.03, C.metalDark, [-0.05, 0.3, sz * 0.62]);
+    turret.accent.box(0.5, 0.09, 0.012, '#ffffff', [0.18, 0.44, sz * 0.598], [-sz * tSlope, 0, 0]);
+    for (let k = 0; k < 3; k++) t.cyl(0.032, 0.032, 0.15, C.metalDark, [0.5, 0.5 - k * 0.0, sz * (0.3 + k * 0.065)], [0, 0, 1.1], 6);
+  }
+  t.box(0.26, 0.04, 1.2, C.metalDark, [-1.1, 0.2, 0]);
+  for (const z of [-0.55, -0.18, 0.18, 0.55]) t.box(0.26, 0.3, 0.02, C.metalDark, [-1.1, 0.34, z]);
+  t.box(0.2, 0.2, 0.36, '#4f5a3c', [-1.1, 0.32, -0.3]);
+  t.box(0.2, 0.16, 0.4, '#6a6448', [-1.1, 0.3, 0.26]);
+  // teto: cúpula do comandante com metralhadora (e ele na escotilha), escotilha do carregador, periscópios e antenas
+  t.cyl(0.16, 0.17, 0.08, C.oliveDark, [-0.15, 0.68, 0.28], undefined, 12);
+  hatchCrew(t, -0.15, 0.66, 0.28);
+  t.box(0.3, 0.04, 0.04, C.metalDark, [0.06, 0.76, 0.28]);
+  t.box(0.1, 0.06, 0.06, C.metalDark, [-0.04, 0.73, 0.28]);
+  t.box(0.32, 0.04, 0.3, C.oliveDark, [-0.2, 0.66, -0.26]);
+  for (const z of [0.2, -0.2]) turret.glass.box(0.02, 0.05, 0.08, '#ffffff', [0.46, 0.62, z]);
+  for (const z of [0.46, -0.46]) {
+    t.box(0.07, 0.05, 0.07, C.metalDark, [-0.82, 0.665, z]);
+    t.cyl(0.006, 0.006, 0.55, C.metalDark, [-0.82, 0.96, z], undefined, 4);
+  }
+  // obus (peça própria, recua no disparo): tubo, evacuador, freio de boca de dupla câmara e a boca aberta
   const gunL = layers();
   const gb = gunL.body;
-  gb.cyl(0.072, 0.09, 2.1, C.oliveDark, [1.05, 0, 0], [0, 0, Math.PI / 2], 16);
-  // evacuador de gases (bojo no meio do tubo) com cintas
-  gb.cyl(0.1, 0.1, 0.34, C.oliveDark, [1.3, 0, 0], [0, 0, Math.PI / 2], 16);
-  for (const x of [1.14, 1.46]) gb.cyl(0.09, 0.1, 0.05, C.oliveDark, [x, 0, 0], [0, 0, Math.PI / 2], 16);
-  // freio de boca de dupla câmara (M109): dois blocos achatados nas laterais, com o vão aberto
-  // entre eles e a saída de gases para os lados; o projétil sai pelo furo central
-  const brake = C.oliveDark;
-  gb.cyl(0.074, 0.074, 0.1, brake, [2.14, 0, 0], [0, 0, Math.PI / 2], 16);
+  const barrel = C.oliveDark;
+  gb.cyl(0.074, 0.09, 2.1, barrel, [1.05, 0, 0], [0, 0, Math.PI / 2], 16);
+  gb.cyl(0.1, 0.1, 0.34, barrel, [1.3, 0, 0], [0, 0, Math.PI / 2], 16);
+  for (const x of [1.14, 1.46]) gb.cyl(0.09, 0.1, 0.05, barrel, [x, 0, 0], [0, 0, Math.PI / 2], 16);
+  gb.cyl(0.076, 0.076, 0.1, barrel, [2.14, 0, 0], [0, 0, Math.PI / 2], 16);
   for (const [x0, x1] of [
     [2.19, 2.28],
     [2.37, 2.46],
   ] as const) {
     const xm = (x0 + x1) / 2;
-    // câmara: bloco achatado, mais largo que alto, com as quinas chanfradas
-    gb.box(x1 - x0, 0.12, 0.27, brake, [xm, 0, 0]);
-    gb.box(x1 - x0, 0.17, 0.2, brake, [xm, 0, 0]);
-    // aberturas laterais escuras (os gases saem para os lados)
-    for (const z of [0.136, -0.136]) gb.box(x1 - x0 - 0.025, 0.08, 0.006, '#0a0a0a', [xm, 0, z]);
-    // face da câmara com o furo de passagem do projétil
+    gb.box(x1 - x0, 0.12, 0.28, barrel, [xm, 0, 0]);
+    gb.box(x1 - x0, 0.18, 0.2, barrel, [xm, 0, 0]);
+    for (const z of [0.141, -0.141]) gb.box(x1 - x0 - 0.025, 0.08, 0.006, '#0a0a0a', [xm, 0, z]);
     gb.add(new THREE.CircleGeometry(0.05, 18), '#050505', { pos: [x1 + 0.002, 0, 0], rot: [0, Math.PI / 2, 0] });
   }
-  // vão aberto entre as câmaras: só o núcleo escuro e duas barras de ligação em cima e embaixo
   gb.cyl(0.05, 0.05, 0.09, '#151515', [2.325, 0, 0], [0, 0, Math.PI / 2], 14);
-  for (const y of [0.075, -0.075]) gb.box(0.09, 0.02, 0.12, brake, [2.325, y, 0]);
-  openMuzzle(gb, 2.5, 0.04, 0.075, 0.05, brake, 18);
-  // berço do cano (fica na torre, não recua)
-  t.cyl(0.1, 0.1, 0.5, C.olive, at(0.25), [0, 0, -(Math.PI / 2 - elev)], 10);
-  // telêmetro, escotilhas e metralhadora do teto
-  t.box(0.1, 0.1, 0.5, C.oliveDark, [0.1, 0.6, 0]);
-  turret.glass.box(0.02, 0.06, 0.06, '#ffffff', [0.155, 0.6, 0.22]);
-  turret.glass.box(0.02, 0.06, 0.06, '#ffffff', [0.155, 0.6, -0.22]);
-  t.cyl(0.11, 0.12, 0.05, C.oliveDark, [-0.2, 0.58, -0.25]);
-  t.box(0.3, 0.035, 0.035, C.metalDark, [-0.05, 0.66, -0.25]);
-  for (let i = 0; i < 4; i++) t.box(0.02, 0.4, 0.02, C.metalDark, [-0.63, 0.3, -0.35 + i * 0.23]);
-  t.box(0.32, 0.3, 0.36, C.oliveDark, [0.48, 0.32, 0]);
-  t.cyl(0.11, 0.12, 0.05, C.oliveDark, [-0.2, 0.58, 0.25]);
-  t.box(0.5, 0.2, 1.0, C.oliveDark, [-0.45, 0.25, 0]);
-  turret.accent.box(0.6, 0.08, 0.02, '#ffffff', [-0.2, 0.4, 0.483]);
-  turret.accent.box(0.6, 0.08, 0.02, '#ffffff', [-0.2, 0.4, -0.483]);
+  for (const y of [0.075, -0.075]) gb.box(0.09, 0.02, 0.12, barrel, [2.325, y, 0]);
+  openMuzzle(gb, 2.5, 0.04, 0.076, 0.05, barrel, 18);
   return {
     hull: hull.build(),
     turret: turret.build(),
-    turretPivot: [-0.25, 0.62, 0],
+    turretPivot: [-0.25, 0.68, 0],
     muzzle: at(2.5),
-    guns: [{ layers: gunL.build(), pivot: [start[0], start[1], 0], elev, muzzle: [2.5, 0, 0], recoil: 0.45 }],
+    guns: [{ layers: gunL.build(), pivot, elev, muzzle: [2.5, 0, 0], recoil: 0.45 }],
     shot: 'howitzer',
   };
 }
@@ -1361,72 +1365,91 @@ function buildRocketArtilleryFuture(): BuiltUnit {
   };
 }
 
-/** Antiaérea autopropulsada: chassi de lagartas, torre com dois canhões e radar de busca. */
+/**
+ * Antiaérea autopropulsada (06/12, mais encorpada): casco de lagartas com cunha e para-lamas largos; torre alta com os
+ * dois canhões de tiro rápido em casamatas blindadas nas laterais, radar de busca retangular no mastro de trás e o
+ * radar de tiro redondo na frente.
+ */
 function buildMobileAa(): BuiltUnit {
   const hull = layers();
   const b = hull.body;
-  b.side(
-    [
-      [-1.08, 0.3],
-      [0.95, 0.3],
-      [1.12, 0.46],
-      [0.92, 0.66],
-      [-1.05, 0.66],
-    ],
-    1.0,
-    C.olive,
-  );
-  tracks(b, 2.05, 0.58, 0.44, 0.28);
-  tracks(b, 2.05, -0.58, 0.44, 0.28);
-  roadWheels(b, [-0.75, -0.38, 0, 0.38, 0.75], 0.19, 0.73, 0.15, 0.06, C.rubber);
-  roadWheels(b, [-0.75, -0.38, 0, 0.38, 0.75], 0.19, -0.73, 0.15, 0.06, C.rubber);
-  trackDetail(b, 2.05, 0.58, 0.44, 0.28);
-  trackDetail(b, 2.05, -0.58, 0.44, 0.28);
-  b.box(2.1, 0.05, 0.3, C.oliveDark, [0, 0.47, 0.58]);
-  b.box(2.1, 0.05, 0.3, C.oliveDark, [0, 0.47, -0.58]);
-  for (let i = 0; i < 4; i++) b.box(0.05, 0.012, 0.6, C.metalDark, [-0.6 - i * 0.09, 0.666, 0]);
-  b.box(0.05, 0.06, 0.1, C.steel, [1.04, 0.56, 0.36]);
-  b.box(0.05, 0.06, 0.1, C.steel, [1.04, 0.56, -0.36]);
-  hull.accent.box(0.3, 0.1, 0.02, '#ffffff', [-0.7, 0.5, 0.503]);
-  hull.accent.box(0.3, 0.1, 0.02, '#ffffff', [-0.7, 0.5, -0.503]);
+  trackedHull(b, hull.accent, hull.glass, 2.15, [-0.82, -0.41, 0, 0.41, 0.82]);
+  for (let i = 0; i < 4; i++) b.box(0.05, 0.014, 0.6, C.metalDark, [-0.62 - i * 0.09, 0.686, 0]);
 
+  const side = (pts: [number, number, number][]): V3[] => [-1, 1].flatMap((sz) => pts.map(([x, y, z]) => [x, y, sz * z] as V3));
   const turret = layers();
   const t = turret.body;
-  t.box(0.9, 0.5, 0.86, C.olive, [0, 0.25, 0]);
-  t.box(0.3, 0.3, 0.86, C.oliveDark, [0.45, 0.22, 0], [0, 0, -0.5]);
-  // dois canhões de tiro rápido elevados nas laterais
+  t.convex(
+    side([
+      [-0.62, 0, 0.44],
+      [0.46, 0, 0.44],
+      [0.6, 0.2, 0.38],
+      [0.4, 0.6, 0.34],
+      [-0.58, 0.6, 0.4],
+    ]),
+    C.olive,
+  );
+  // casamatas dos canhões nas laterais (cunha na frente) e a tampa em volta da raiz de cada cano
   const elev = 0.45;
   const guns: NonNullable<UnitModel['guns']> = [];
-  for (const z of [0.52, -0.52]) {
-    t.box(0.34, 0.3, 0.18, C.oliveDark, [0.15, 0.32, z]);
-    // canhão de tiro rápido (peça própria): tubo, quebra-chamas com fendas e boca aberta
+  for (const sz of [-1, 1]) {
+    t.convex(
+      [
+        [-0.32, 0.12, sz * 0.42],
+        [-0.32, 0.52, sz * 0.42],
+        [0.3, 0.52, sz * 0.42],
+        [0.46, 0.3, sz * 0.42],
+        [0.34, 0.12, sz * 0.42],
+        [-0.32, 0.12, sz * 0.68],
+        [-0.32, 0.48, sz * 0.68],
+        [0.28, 0.48, sz * 0.68],
+        [0.42, 0.3, sz * 0.68],
+        [0.32, 0.14, sz * 0.68],
+      ],
+      C.oliveDark,
+    );
+    t.box(0.14, 0.18, 0.16, C.olive, [0.44, 0.34, sz * 0.55]);
+    turret.accent.box(0.4, 0.08, 0.012, '#ffffff', [-0.04, 0.32, sz * 0.686]);
+    // fumígenos atrás da casamata
+    for (let k = 0; k < 3; k++) t.cyl(0.03, 0.03, 0.14, C.metalDark, [-0.36, 0.5, sz * (0.18 + k * 0.065)], [0, 0, 1.1], 6);
+    // canhão de tiro rápido (peça própria): tubo, luva na raiz, freio de boca em gaiola e boca aberta
     const gl = layers();
-    // cano fino e reto, com luva de reforço na raiz
-    gl.body.cyl(0.03, 0.03, 1.22, C.metalDark, [0.63, 0, 0], [0, 0, Math.PI / 2], 12);
-    gl.body.cyl(0.044, 0.044, 0.22, C.metalDark, [0.13, 0, 0], [0, 0, Math.PI / 2], 12);
-    // freio de boca em gaiola (Gepard): três anéis finos ligados por barras, com a alma escura
-    // aparecendo nas janelas largas entre eles, e a boca aberta na frente
+    gl.body.cyl(0.032, 0.032, 1.22, C.metalDark, [0.63, 0, 0], [0, 0, Math.PI / 2], 12);
+    gl.body.cyl(0.05, 0.05, 0.24, C.metalDark, [0.13, 0, 0], [0, 0, Math.PI / 2], 12);
     gl.body.cyl(0.024, 0.024, 0.2, '#121212', [1.33, 0, 0], [0, 0, Math.PI / 2], 12);
-    for (const x of [1.245, 1.305, 1.365]) gl.body.cyl(0.054, 0.054, 0.02, C.metalDark, [x, 0, 0], [0, 0, Math.PI / 2], 18);
+    for (const x of [1.245, 1.305, 1.365]) gl.body.cyl(0.056, 0.056, 0.02, C.metalDark, [x, 0, 0], [0, 0, Math.PI / 2], 18);
     for (let k = 0; k < 4; k++) {
       const a = Math.PI / 4 + (k * Math.PI) / 2;
-      gl.body.box(0.2, 0.014, 0.014, C.metalDark, [1.33, Math.sin(a) * 0.047, Math.cos(a) * 0.047], [a, 0, 0]);
+      gl.body.box(0.2, 0.014, 0.014, C.metalDark, [1.33, Math.sin(a) * 0.048, Math.cos(a) * 0.048], [a, 0, 0]);
     }
-    openMuzzle(gl.body, 1.44, 0.05, 0.054, 0.026, C.metalDark, 18);
-    guns.push({ layers: gl.build(), pivot: [0.15, 0.32, z], elev, muzzle: [1.45, 0, 0], recoil: 0.12 });
+    openMuzzle(gl.body, 1.44, 0.05, 0.056, 0.026, C.metalDark, 18);
+    guns.push({ layers: gl.build(), pivot: [0.44, 0.34, sz * 0.55], elev, muzzle: [1.45, 0, 0], recoil: 0.12 });
   }
-  // radar de busca (prato) atrás e radar de tiro na frente
-  t.cyl(0.04, 0.04, 0.3, C.metalDark, [-0.3, 0.65, 0], undefined, 6);
-  t.cyl(0.36, 0.3, 0.05, C.steel, [-0.3, 0.82, 0], [0.35, 0, Math.PI / 2], 14);
-  t.sphere(0.13, C.steel, [0.42, 0.42, 0], [0.6, 1, 1], 10);
-  turret.glass.box(0.02, 0.06, 0.12, '#ffffff', [0.46, 0.4, 0.25]);
-  turret.accent.box(0.5, 0.08, 0.02, '#ffffff', [-0.1, 0.3, 0.435]);
-  turret.accent.box(0.5, 0.08, 0.02, '#ffffff', [-0.1, 0.3, -0.435]);
+  // radar de busca: antena retangular curva no mastro de trás, com a moldura
+  t.box(0.16, 0.22, 0.16, C.oliveDark, [-0.44, 0.7, 0]);
+  t.cyl(0.05, 0.05, 0.16, C.metalDark, [-0.44, 0.88, 0], undefined, 8);
+  for (const [dz, ry] of [
+    [0, 0],
+    [0.3, -0.25],
+    [-0.3, 0.25],
+  ] as const)
+    t.box(0.06, 0.34, 0.31, C.steel, [-0.47 - Math.abs(dz) * 0.12, 1.1, dz], [0, ry, 0.3]);
+  t.box(0.04, 0.04, 0.9, C.metalDark, [-0.42, 0.94, 0], [0, 0, 0.3]);
+  // radar de tiro redondo na frente, sobre o braço
+  t.box(0.16, 0.1, 0.14, C.oliveDark, [0.42, 0.62, 0]);
+  t.sphere(0.17, C.steel, [0.52, 0.76, 0], [0.55, 1, 1], 12);
+  // escotilhas, periscópios e antena
+  for (const z of [0.18, -0.18]) {
+    t.box(0.26, 0.035, 0.22, C.oliveDark, [-0.05, 0.615, z]);
+    turret.glass.box(0.02, 0.05, 0.07, '#ffffff', [0.36, 0.56, z]);
+  }
+  t.box(0.07, 0.05, 0.07, C.metalDark, [-0.52, 0.625, 0.32]);
+  t.cyl(0.006, 0.006, 0.5, C.metalDark, [-0.52, 0.9, 0.32], undefined, 4);
   return {
     hull: hull.build(),
     turret: turret.build(),
-    turretPivot: [-0.1, 0.66, 0],
-    muzzle: [0.15 + Math.cos(elev) * 1.45, 0.32 + Math.sin(elev) * 1.45, 0.52],
+    turretPivot: [-0.1, 0.68, 0],
+    muzzle: [0.44 + Math.cos(elev) * 1.45, 0.34 + Math.sin(elev) * 1.45, 0.55],
     guns,
     shot: 'flak',
   };

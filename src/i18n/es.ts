@@ -2436,6 +2436,7 @@ export const ES: Dict = {
   "Voltar ao teatro": "Volver al teatro",
   "Voltar ao teatro de operações (Tab)": "Volver al teatro de operaciones (Tab)",
   "Voltou: subir {0} deixou o jogo lento (p95 {1} ms); nova tentativa em {2} s": "Revertido: subir {0} hizo el juego lento (p95 {1} ms); nuevo intento en {2} s",
+  "A estrada diagonal passa pela quina desta célula": "La carretera diagonal cruza la esquina de esta celda",
   "Zonas ficam a até {0} células de uma estrada comum sua (rodovia não serve)": "Las zonas deben estar a menos de {0} celdas de una carretera común tuya (la autopista no sirve)",
   "Zonas ficam a até {0} células de uma estrada sua": "Las zonas deben estar a menos de {0} celdas de una carretera tuya",
   "Zonas só em planície ou solo fértil": "Zonas solo en llanura o suelo fértil",

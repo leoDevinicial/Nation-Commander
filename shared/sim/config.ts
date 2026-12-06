@@ -528,7 +528,7 @@ export const UNITS: Record<UnitType, UnitDef> = {
     producedBy: 'barracks',
     description:
       'Engenharia de combate: instala minas antitanque, detecta e remove as minas inimigas por perto, pavimenta estradas fora do território e ergue obstáculos antitanque. Fraco em combate.',
-    hotkey: 'E',
+    hotkey: 'C',
     armor: 'infantry',
     requires: 'combat_engineering',
   },
@@ -582,7 +582,7 @@ export const UNITS: Record<UnitType, UnitDef> = {
     weapon: { damage: 120, range: 12, cooldown: 3.5 },
     producedBy: 'port',
     description: 'Torpedos contra navios. Só outro submarino consegue atacá-lo; não ataca construções nem tropas em terra.',
-    hotkey: 'S',
+    hotkey: 'U',
     armor: 'vehicle',
     naval: true,
     submarine: true,
@@ -791,7 +791,7 @@ export const MILITARY_RESEARCH: Record<MilitaryResearchId, MilitaryResearchDef> 
     seconds: 35,
     prereqs: [],
     tier: 1,
-    hotkey: 'E',
+    hotkey: 'C',
   },
   antitank_weapons: {
     label: 'Armas antitanque',

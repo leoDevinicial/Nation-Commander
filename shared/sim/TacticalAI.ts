@@ -1108,13 +1108,14 @@ export class TacticalAI {
     const W = sim.map.width;
     const roads = new Set(sim.roads.filter((r) => r.owner === this.slot).map((r) => r.i));
     if (!roads.size) return;
+    const allRoads = new Set(sim.roads.map((r) => r.i));
     const picked: number[] = [];
     for (const r of roads) {
       for (const d of [-W, W, -1, 1]) {
         const i = r + d;
         if (picked.length >= 4) break;
         if (i < 0 || i >= W * sim.map.height || z.zones.has(i) || picked.includes(i)) continue;
-        if (!z.cellProblem(this.slot, i, roads)) picked.push(i);
+        if (!z.cellProblem(this.slot, i, roads, allRoads)) picked.push(i);
       }
       if (picked.length >= 4) break;
     }

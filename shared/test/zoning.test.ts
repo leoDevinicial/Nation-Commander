@@ -62,6 +62,25 @@ describe('zoneamento', () => {
     expect(parseCommand({ type: 'zone_tax', kind: 'ind', pct: ZONING.taxMax + 1 })).toBeNull();
   });
 
+  it('não deixa zona nem lote nas células que a estrada diagonal corta pela quina (06/12)', () => {
+    const { s, W, road } = setup();
+    // a estrada desce na diagonal a partir da ponta: (x+1, y+1) liga pela quina com (x, y)
+    const end = road[road.length - 1]!;
+    const d = end + W + 1;
+    s.map.terrain[d] = Terrain.Road;
+    s.roads.push({ i: d, owner: 0 });
+    const allRoads = new Set(s.roads.map((r) => r.i));
+    // as duas células do lado da ligação: embaixo da ponta e à direita da ponta
+    expect(s.zones.crossedByDiagonal(end + W, allRoads)).toBe(true);
+    expect(s.zones.crossedByDiagonal(end + 1, allRoads)).toBe(true);
+    expect(s.zones.cellProblem(0, end + W)).toMatch(/diagonal/);
+    // a curva em L (com a célula da quina) não corta nada
+    expect(s.zones.crossedByDiagonal(end - 1 + W, allRoads)).toBe(false);
+    s.map.terrain[end + 1] = Terrain.Road;
+    s.roads.push({ i: end + 1, owner: 0 });
+    expect(s.zones.crossedByDiagonal(end + W, new Set(s.roads.map((r) => r.i)))).toBe(false);
+  });
+
   /** Cidade desenvolvida: delegacia, escola e hospital, era 4 e economia boa (a atratividade sobe). */
   function develop(s: Simulation) {
     const hq = s.hqOf(0)!;

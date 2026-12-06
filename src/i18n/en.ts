@@ -2645,6 +2645,7 @@ export const EN: Dict = {
   "Voltar ao teatro": "Back to the theater",
   "Voltar ao teatro de operações (Tab)": "Back to the theater of operations (Tab)",
   "Voltou: subir {0} deixou o jogo lento (p95 {1} ms); nova tentativa em {2} s": "Reverted: raising {0} made the game slow (p95 {1} ms); new attempt in {2} s",
+  "A estrada diagonal passa pela quina desta célula": "The diagonal road cuts across the corner of this cell",
   "Zonas ficam a até {0} células de uma estrada comum sua (rodovia não serve)": "Zones must be within {0} cells of one of your regular roads (highways don't count)",
   "Zonas ficam a até {0} células de uma estrada sua": "Zones must be within {0} cells of one of your roads",
   "Zonas só em planície ou solo fértil": "Zones only on plains or fertile soil",

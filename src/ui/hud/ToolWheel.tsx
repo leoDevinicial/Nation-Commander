@@ -21,8 +21,8 @@ interface Tool {
 
 const TOOLS: Tool[] = [
   { id: 'build', label: 'Construir', icon: Hammer, key: 'B', tour: 'build-button', run: (rt) => rt.openBuildMenu() },
-  // 23/11: visão da rede elétrica (tecla E): estradas e construções com e sem luz, e o saldo de cada rede
-  { id: 'power', label: 'Rede elétrica', icon: Zap, key: 'E', run: (rt) => void rt.togglePowerView() },
+  // 23/11: visão da rede elétrica (tecla P; era E até 06/12): estradas e construções com e sem luz, e o saldo de cada rede
+  { id: 'power', label: 'Rede elétrica', icon: Zap, key: 'P', run: (rt) => void rt.togglePowerView() },
   { id: 'research', label: 'Pesquisa', icon: FlaskConical, run: () => useNationalStore.getState().openPanelAt('research') },
   { id: 'nation', label: 'Nação', icon: Landmark, key: 'G', run: () => useNationalStore.getState().openPanelAt('overview') },
   { id: 'diplomacy', label: 'Diplomacia', icon: Handshake, run: () => useNationalStore.getState().openPanelAt('diplomacy') },
