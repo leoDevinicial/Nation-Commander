@@ -3,27 +3,35 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const PORT = Number(process.env.REC_PORT || 8790);
 const VITE = process.env.VITE_URL || 'http://localhost:5180/';
+const LATEST = /version: '([^']+)'/.exec(fs.readFileSync(__dirname + '/../../../src/ui/changelog.ts', 'utf8'))[1];
 async function openGame({ w = 1920, h = 1080, mapType = null, country = null, mode = 'sandbox' } = {}) {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage({ viewport: { width: w, height: h } });
   await p.addInitScript({ path: __dirname + '/../fakeclock.js' });
-  await p.addInitScript((q) => {
+  await p.addInitScript(([q, latest]) => {
     try {
       localStorage.setItem('nc.settings.v1', JSON.stringify({ quality: q, shadows: true, adaptiveQuality: false, fpsTarget: 'auto', panSpeed: 1, edgeScroll: false, showFps: false, reducedMotion: false, autoFullscreen: false, lockLandscape: false, muted: false }));
       localStorage.setItem('nc.lang.v1', JSON.stringify({ chosen: 'pt' }));
+      // menu limpo (06/12): sem tutorial, manual, convite do Discord nem novidades por cima
+      localStorage.setItem('nc.tutorial.v1', '"skipped"');
+      localStorage.setItem('nc.manual.v1', 'read');
+      localStorage.setItem('nc.discord.seen.v1', '1');
+      localStorage.setItem('nc.changelog.seen.v1', JSON.stringify({ 'guest:Comandante': latest }));
     } catch {}
-  }, process.env.QUALITY || 'balanced');
+  }, [process.env.QUALITY || 'balanced', LATEST]);
   p.on('pageerror', (e) => console.log('PAGEERR', e.message));
   await p.goto(VITE);
   await p.waitForTimeout(1500);
   await p.mouse.click(w / 2, h / 2);
   await p.waitForSelector('#guest', { timeout: 90000 });
   await p.fill('#guest', 'Comandante');
-  await p.getByRole('button', { name: /^Jogar$/ }).first().click();
+  await p.press('#guest', 'Enter');
   await p.waitForTimeout(2000);
   const skip = p.getByRole('button', { name: /Pular por agora/ });
   if (await skip.count()) { await skip.click(); await p.waitForTimeout(400); const y = p.getByRole('button', { name: /Pular mesmo assim/ }); if (await y.count()) await y.click(); }
-  await p.getByText(mode === 'ai' ? 'Nova Partida' : 'Modo Sandbox').first().click();
+  const entendi = p.getByRole('button', { name: /^Entendi$/ });
+  if (await entendi.count()) await entendi.first().click();
+  await p.getByText(mode === 'ai' ? /^Nova Partida$/ : /^(Modo )?Sandbox$/).first().click();
   await p.waitForTimeout(1500);
   if (mapType || country) await p.evaluate(async ([mt, c]) => {
     const { gameClient } = await import('/src/net/client.ts');
@@ -31,7 +39,7 @@ async function openGame({ w = 1920, h = 1080, mapType = null, country = null, mo
     if (c) window.__wantCountry = c;
   }, [mapType, country]);
   await p.waitForTimeout(800);
-  await p.getByRole('button', { name: /Iniciar Operação/ }).click();
+  await p.getByRole('button', { name: /Iniciar opera/i }).click();
   await p.waitForFunction(() => window.__runtime && window.__runtime.snapshot, null, { timeout: 180000 });
   return { b, p };
 }
