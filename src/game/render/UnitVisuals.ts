@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../shared/sim/config.ts';
 import { HealthBar, selectionRing } from './HealthBar.ts';
-import { accentMaterial, bodyMaterial, eraUnitBodyMaterial, glassMaterial } from './materials.ts';
+import { accentMaterial, bodyMaterial, eraUnitBodyMaterial, glassMaterial, unitPartMaterial } from './materials.ts';
 import type { ModelLayers } from './models/kit.ts';
 import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts';
+import { LEG, LEG_SIDE, type SoldierMotion, type SoldierPose } from './models/soldiers.ts';
 import type { ModId } from '../../../shared/sim/modernization.ts';
 import { factionColor, sharedGeometry, sharedMaterial } from './palette.ts';
 import type { TrackMarks } from './TrackMarks.ts';
@@ -18,6 +19,9 @@ const ONE = new THREE.Vector3(1, 1, 1);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 /** Comprimento de um ciclo de passada dos soldados (unidades do mundo). */
 const STRIDE = 1.1;
+const tmpE = new THREE.Euler();
+const torsoM = new THREE.Matrix4();
+const armsM = new THREE.Matrix4();
 const box = (key: string, w: number, h: number, d: number) => sharedGeometry(`mod-box-${key}`, () => new THREE.BoxGeometry(w, h, d));
 
 /**
@@ -184,7 +188,17 @@ export class UnitVisual {
   private treadTop: THREE.Mesh | null = null;
   private treadBottom: THREE.Mesh | null = null;
   private readonly wheelSets: { mesh: THREE.InstancedMesh; at: [number, number, number][]; r: number }[] = [];
-  private readonly legSets: { mesh: THREE.InstancedMesh; hips: [number, number, number][] }[] = [];
+  /**
+   * Soldados articulados (06/12, `models/soldiers.ts`): uma malha em lote por peça (tronco, braços com a arma, coxa,
+   * canela) e, por soldado, a vaga de cada peça e o estado da pose (arma baixa ou à frente, giro do tronco, coice).
+   */
+  private squad: {
+    parts: THREE.InstancedMesh[][];
+    thighs: THREE.InstancedMesh[];
+    shins: THREE.InstancedMesh[];
+    men: { def: SoldierPose; torsoSlot: number; armsSlot: number; legSlot: number; pose: number; yaw: number; shot: number }[];
+    clock: number;
+  } | null = null;
   /** Distância percorrida (para frente, em unidades do mundo) e ritmo atual da passada. */
   private travel = 0;
   private gait = 0;
@@ -337,6 +351,7 @@ export class UnitVisual {
     this.era = era;
     this.group.traverse((o) => {
       if (o.userData.unitBody && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = eraUnitBodyMaterial(era, !!UNITS[this.type].naval);
+      else if (o.userData.unitPart && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = unitPartMaterial(era);
     });
   }
 
@@ -458,14 +473,8 @@ export class UnitVisual {
       this.body.add(mesh);
       this.wheelSets.push({ mesh, at: w.at, r: w.r });
     }
-    for (const l of motion.legs) {
-      const mesh = new THREE.InstancedMesh(l.geo, mat, l.hips.length);
-      mesh.castShadow = true;
-      mesh.frustumCulled = false;
-      this.body.add(mesh);
-      this.legSets.push({ mesh, hips: l.hips });
-    }
-    this.poseMotion(0);
+    if (motion.soldiers) this.buildSquad(motion.soldiers);
+    this.poseMotion();
   }
 
   /**
@@ -473,7 +482,7 @@ export class UnitVisual {
    * corre para a frente e o inferior para trás (fica parado em relação ao chão), cada roda gira
    * d/r e as pernas alternam a passada (soldados da mesma esquadra levemente fora de sincronia).
    */
-  private poseMotion(gait: number): void {
+  private poseMotion(): void {
     const pitch = this.model.motion.treads?.pitch ?? 1;
     const shift = ((this.travel % pitch) + pitch) % pitch;
     if (this.treadTop) this.treadTop.position.x = shift;
@@ -483,16 +492,112 @@ export class UnitVisual {
       for (let i = 0; i < w.at.length; i++) w.mesh.setMatrixAt(i, tmpM.compose(tmpV.set(...w.at[i]!), tmpQ, ONE));
       w.mesh.instanceMatrix.needsUpdate = true;
     }
-    const stride = (this.travel / STRIDE) * Math.PI * 2;
-    for (const l of this.legSets) {
-      for (let i = 0; i < l.hips.length; i++) {
-        const soldier = i >> 1;
-        const swing = Math.sin(stride + soldier * 1.3 + (i & 1) * Math.PI) * 0.6 * gait;
-        tmpQ.setFromAxisAngle(Z_AXIS, swing);
-        l.mesh.setMatrixAt(i, tmpM.compose(tmpV.set(...l.hips[i]!), tmpQ, ONE));
-      }
-      l.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  private buildSquad(m: SoldierMotion): void {
+    const uses = new Array<number>(m.parts.length).fill(0);
+    const legUses = new Array<number>(m.legs.length).fill(0);
+    for (const s of m.soldiers) {
+      uses[s.torso]!++;
+      uses[s.arms]!++;
+      legUses[s.legs]! += 2;
     }
+    const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, count: number, body: boolean): THREE.InstancedMesh => {
+      const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, count));
+      mesh.count = count;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      if (body) mesh.userData.unitPart = true;
+      this.body.add(mesh);
+      return mesh;
+    };
+    const bodyMat = unitPartMaterial(this.era);
+    const parts = m.parts.map((p, i) => {
+      const out: THREE.InstancedMesh[] = [];
+      if (!uses[i]) return out;
+      if (p.body.getAttribute('position')) out.push(inst(p.body, bodyMat, uses[i]!, true));
+      if (p.accent.getAttribute('position')) out.push(inst(p.accent, accentMaterial(this.owner), uses[i]!, false));
+      if (p.glass.getAttribute('position')) out.push(inst(p.glass, glassMaterial(), uses[i]!, false));
+      return out;
+    });
+    const thighs = m.legs.map((l, i) => inst(l.thigh, bodyMat, legUses[i]!, true));
+    const shins = m.legs.map((l, i) => inst(l.shin, bodyMat, legUses[i]!, true));
+    const next = new Array<number>(m.parts.length).fill(0);
+    const nextLeg = new Array<number>(m.legs.length).fill(0);
+    const men = m.soldiers.map((def) => {
+      const legSlot = nextLeg[def.legs]!;
+      nextLeg[def.legs]! += 2;
+      return { def, torsoSlot: next[def.torso]!++, armsSlot: next[def.arms]!++, legSlot, pose: 0, yaw: 0, shot: 1 };
+    });
+    this.squad = { parts, thighs, shins, men, clock: Math.random() * 10 };
+    this.poseSquad(0, 0, null, false);
+  }
+
+  /**
+   * Pose de cada soldado: pernas com joelho (a coxa balança no quadril e a canela dobra no passo, o quadril desce
+   * quando as pernas abrem), tronco inclinado para a frente na marcha e girando para o alvo, braços com a arma baixa
+   * na marcha sem alvo e à frente na mira, com o coice do tiro (cada um no seu tempo) e a respiração parado.
+   */
+  private poseSquad(dt: number, gait: number, aimRel: number | null, moving: boolean): void {
+    const sq = this.squad;
+    if (!sq) return;
+    sq.clock += dt;
+    const stride = (this.travel / STRIDE) * Math.PI * 2;
+    const k = 1 - Math.exp(-dt * 6);
+    const amp = 0.5 * gait;
+    const L1 = LEG.thigh;
+    const L2 = LEG.shin;
+    sq.men.forEach((man, i) => {
+      const d = man.def;
+      const phase = stride + i * 1.3;
+      // pernas: a da frente (cos > 0) está no balanço e dobra o joelho; a de apoio fica quase reta
+      let drop = L1 + L2;
+      const legs: [number, number][] = [];
+      for (let j = 0; j < 2; j++) {
+        const pj = phase + j * Math.PI;
+        const th = amp * Math.sin(pj);
+        const bend = gait * (0.1 + 0.85 * Math.max(0, Math.cos(pj)));
+        legs.push([th, bend]);
+        drop = Math.min(drop, L1 + L2 - (L1 * Math.cos(th) + L2 * Math.cos(th - bend)));
+      }
+      const hx = d.hip[0];
+      const hy = d.hip[1] - drop;
+      const hz = d.hip[2];
+      const thighs = sq.thighs[d.legs]!;
+      const shins = sq.shins[d.legs]!;
+      for (let j = 0; j < 2; j++) {
+        const [th, bend] = legs[j]!;
+        const z = hz + LEG_SIDE[j]!;
+        tmpQ.setFromAxisAngle(Z_AXIS, th);
+        thighs.setMatrixAt(man.legSlot + j, tmpM.compose(tmpV.set(hx, hy, z), tmpQ, ONE));
+        tmpQ.setFromAxisAngle(Z_AXIS, th - bend);
+        shins.setMatrixAt(man.legSlot + j, tmpM.compose(tmpV.set(hx + Math.sin(th) * L1, hy - Math.cos(th) * L1, z), tmpQ, ONE));
+      }
+      // tronco: gira para o alvo (até ~50°), balança com o passo e respira parado
+      const wantYaw = aimRel === null ? 0 : THREE.MathUtils.clamp(aimRel, -0.9, 0.9);
+      man.yaw += (wantYaw - man.yaw) * k;
+      const breath = Math.sin(sq.clock * 1.6 + i * 2.1) * 0.012 * (1 - gait);
+      tmpE.set(Math.sin(phase) * 0.035 * gait, man.yaw + Math.sin(phase) * 0.07 * gait, -0.11 * gait + breath, 'YZX');
+      tmpQ.setFromEuler(tmpE);
+      torsoM.compose(tmpV.set(hx, hy, hz), tmpQ, ONE);
+      const torso = sq.parts[d.torso]!;
+      for (const mesh of torso) mesh.setMatrixAt(man.torsoSlot, torsoM);
+      // braços e arma: baixa na marcha sem alvo; coice curto no tiro
+      const wantPose = moving && aimRel === null ? d.carry : 0;
+      man.pose += (wantPose - man.pose) * k;
+      man.shot += dt;
+      const kick = man.shot >= 0 ? Math.exp(-man.shot * 16) * (man.shot < 0.5 ? 1 : 0) : 0;
+      const sway = Math.sin(phase * 2) * 0.03 * gait + Math.sin(sq.clock * 1.1 + i) * 0.008;
+      armsM.makeTranslation(d.shoulder[0], d.shoulder[1], d.shoulder[2]);
+      armsM.multiply(tmpM.makeRotationZ(man.pose + sway + kick * 0.1));
+      armsM.multiply(tmpM.makeTranslation(-kick * 0.035, 0, 0));
+      armsM.premultiply(torsoM);
+      for (const mesh of sq.parts[d.arms]!) mesh.setMatrixAt(man.armsSlot, armsM);
+    });
+    for (const list of sq.parts) for (const mesh of list) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of sq.thighs) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of sq.shins) mesh.instanceMatrix.needsUpdate = true;
   }
 
   setSelected(v: boolean): void {
@@ -512,6 +617,8 @@ export class UnitVisual {
 
   onFire(): void {
     this.recoil = 1;
+    // esquadra: cada soldado dá o seu tiro, um pouco depois do outro
+    if (this.squad) for (const man of this.squad.men) man.shot = -man.def.delay - Math.random() * 0.04;
     // veículo de rodas: o tiro empurra o chassi para trás na suspensão (a traseira afunda e volta)
     if (!this.model.motion.treads) this.fireKick = 1;
   }
@@ -742,9 +849,12 @@ export class UnitVisual {
     this.gait += ((going ? 1 : 0) - this.gait) * Math.min(1, dt * 8);
     if (step !== 0 || this.gait > 0.01) {
       this.travel += step;
-      this.poseMotion(this.gait);
+      this.poseMotion();
     }
-    if (UNITS[this.type].armor === 'infantry') {
+    if (this.squad) {
+      // soldados articulados: cada um faz a própria pose (ver poseSquad)
+      this.poseSquad(dt, this.gait, aimAngle === null ? null : Math.atan2(Math.sin(-(aimAngle - this.facing)), Math.cos(-(aimAngle - this.facing))), moving);
+    } else if (UNITS[this.type].armor === 'infantry') {
       // marcha: o corpo sobe a cada passo e inclina um pouco para a frente
       const stride = (this.travel / STRIDE) * Math.PI * 2;
       this.body.position.y = Math.abs(Math.sin(stride)) * 0.06 * this.gait;
@@ -782,7 +892,7 @@ export class UnitVisual {
   dispose(): void {
     for (const w of this.wheelSets) w.mesh.dispose();
     this.noses?.dispose();
-    for (const l of this.legSets) l.mesh.dispose();
+    if (this.squad) for (const m of [...this.squad.parts.flat(), ...this.squad.thighs, ...this.squad.shins]) m.dispose();
     this.hp.dispose();
     this.reloadBar?.dispose();
     this.group.removeFromParent();

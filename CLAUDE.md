@@ -166,6 +166,10 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   (até 4, como os construtores; comando `repair`, `updateRepairs`); custa 1/4 do valor do prédio; campos do snapshot só do dono.
 - Minas terrestres (`shared/sim/mines.ts`) não são entidades: o snapshot envia só as do dono e as já detectadas
   (`MineSystem.visibleTo`). O satélite do Programa Espacial revela o resto do mapa, mas nunca as minas.
+- Infantaria, efeitos de imagem e placa de vídeo (`docs/INFANTARIA_EFEITOS_E_GPU.md`, 06/12): soldados articulados em
+  `render/models/soldiers.ts` (tronco, braços com arma, coxa e canela em lote; pose por quadro em `UnitVisual.poseSquad`;
+  material `unitPartMaterial` com `OBJ_INSTANCED`); efeitos escolhidos pelo jogador (`imageFx`, `resolveFx`, `PostFx`,
+  `FinishPass`); todo contexto WebGL pede `'high-performance'` e `lib/gpuInfo.ts` avisa da placa integrada.
 
 ## Próximas direções de design
 Documento completo: [`docs/BALANCEAMENTO_E_PROGRESSAO.md`](docs/BALANCEAMENTO_E_PROGRESSAO.md). Consultar antes de mexer

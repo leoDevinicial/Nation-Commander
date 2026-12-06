@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.3',
+    date: '06/12/2026',
+    items: [
+      'Soldados redesenhados: corpo com colete, bolsas, capacete e mochila, e armas com as proporções reais (fuzil, metralhadora, lança-rojão, carabina com supressor).',
+      'Movimento novo da infantaria: o joelho dobra a cada passo, a arma desce na marcha e sobe para mirar, o tronco vira para o alvo e cada soldado dá o seu tiro, com coice.',
+      'Esquadras com funções: a infantaria leva um metralhador, o antitanque um municiador com rojões nas costas, os engenheiros o detector de minas e a pá, o explorador o binóculo.',
+      'Efeitos de imagem nas Configurações: ligue ou desligue cada um (oclusão de ambiente, feixes de sol, brilho, cor cinematográfica, vinheta, nitidez e efeito miniatura), em qualquer qualidade gráfica.',
+      'Placa de vídeo: o jogo agora pede a placa dedicada em todas as telas (antes o globo do menu pedia a integrada). As Configurações mostram a placa em uso e, se for a integrada, como trocar no Windows e no painel da NVIDIA.',
+    ],
+  },
+  {
     version: '1.8.2',
     date: '05/12/2026',
     items: [

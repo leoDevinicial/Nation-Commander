@@ -138,7 +138,13 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
         fogWp = modelMatrix * fogWp;
         vFogXZ = fogWp.xz;`,
       );
-    if (weather || panes) vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\nvObjPos = position;\nvObjNormal = normal;');
+    if (weather || panes)
+      vs = vs.replace(
+        '#include <begin_vertex>',
+        // peça de um modelo desenhada em lote dentro dele (soldados articulados): a posição "do objeto" é a do
+        // modelo inteiro, para a lama ficar nos pés e não na peça toda
+        '#include <begin_vertex>\nvObjPos = position;\nvObjNormal = normal;\n#if defined(OBJ_INSTANCED) && defined(USE_INSTANCING)\nvObjPos = (instanceMatrix * vec4(position, 1.0)).xyz;\nvObjNormal = mat3(instanceMatrix) * normal;\n#endif',
+      );
     if (sway)
       vs = vs.replace('#include <common>', '#include <common>\nuniform float uWindTime;').replace(
         '#include <begin_vertex>',
@@ -283,6 +289,26 @@ function cached<T extends THREE.Material>(key: string, make: () => T, opts: Enha
 /** Corpo dos modelos: cores de vértice com desgaste (concreto manchado, metal sujo). */
 export const bodyMaterial = () =>
   cached('body', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.12, envMapIntensity: 0.7 }), { weather: 0.9, seams: true });
+
+/**
+ * Corpo de uma peça desenhada em lote dentro de um modelo (soldados articulados, 06/12): o mesmo material da tropa
+ * na era, mas o desgaste e a lama usam a posição da peça no modelo (a matriz da instância), não a da peça sozinha.
+ */
+export const unitPartMaterial = (era: number): THREE.Material => {
+  const d = UNIT_ERA_BODY[era];
+  return cached(
+    `unit-part-e${d ? era : 0}`,
+    () => {
+      const m = d
+        ? new THREE.MeshStandardMaterial({ vertexColors: true, color: d.color, roughness: d.roughness, metalness: d.metalness, envMapIntensity: 0.8 })
+        : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.12, envMapIntensity: 0.7 });
+      m.defines = { OBJ_INSTANCED: '' };
+      return m;
+    },
+    // com a posição da peça no modelo, a poeira do chão fica nas botas e canelas (sem isso pintava a peça toda)
+    d ? { weather: 0.7, seams: true } : { weather: 0.9, seams: true },
+  );
+};
 
 /** Vidros escuros e reflexivos (refletem o céu pelo mapa de ambiente). */
 export const glassMaterial = () =>

@@ -76,7 +76,9 @@ function gpu(): string | undefined {
     let temp: HTMLCanvasElement | null = null;
     if (!ctx) {
       temp = document.createElement('canvas');
-      ctx = temp.getContext('webgl2') ?? temp.getContext('webgl');
+      // pede a dedicada como o jogo pede: um contexto low-power aberto antes pode prender o navegador na integrada
+      const attrs: WebGLContextAttributes = { powerPreference: 'high-performance' };
+      ctx = (temp.getContext('webgl2', attrs) ?? temp.getContext('webgl', attrs)) as WebGLRenderingContext | null;
     }
     if (ctx) {
       const ext = ctx.getExtension('WEBGL_debug_renderer_info');

@@ -9,7 +9,8 @@ import { lastMeasurement, localAdvisorStore, measurementText } from '../../game/
 import { Shell } from '../components/Shell.tsx';
 import { exitSafeMode, forgetSafeMode, safeModeInfo } from '../../lib/clientDiag.ts';
 import { AudioSettings } from '../components/AudioSettings.tsx';
-import { GRAPHICS_PRESETS, GRAPHICS_REVISION, HEAVY_PRESETS, PRESET_LABELS, PROFILES, currentDeviceHints, detectPreset, type GraphicsPreset } from '../../lib/graphics.ts';
+import { GpuCard } from '../components/GpuCard.tsx';
+import { FX_IDS, FX_INFO, GRAPHICS_PRESETS, GRAPHICS_REVISION, HEAVY_PRESETS, PRESET_LABELS, PROFILES, currentDeviceHints, detectPreset, resolveFx, type GraphicsPreset } from '../../lib/graphics.ts';
 
 const PRESET_DESC = {
   low: 'Resolução nativa, sem sombras nem antisserrilhado, menos vegetação e efeitos; globo sem nuvens (girando a 60 qps, suave). Indicado para celulares.',
@@ -84,6 +85,9 @@ export function SettingsForm({ inGame = false }: { inGame?: boolean }) {
           <p className="mt-1 text-[11px] text-ink-400">
             Sugerido para este aparelho: {PRESET_LABELS[detectPreset(currentDeviceHints())]}. Os presets mudam só o custo gráfico — nunca as regras ou os resultados da simulação.
           </p>
+          <div className="mt-2">
+            <GpuCard />
+          </div>
         </fieldset>
         <Toggle
           label={PROFILES[s.quality].shadows ? 'Sombras' : 'Sombras (indisponíveis no preset Mobile/Baixo)'}
@@ -91,6 +95,7 @@ export function SettingsForm({ inGame = false }: { inGame?: boolean }) {
           disabled={!PROFILES[s.quality].shadows}
           onChange={(v) => s.update({ shadows: v })}
         />
+        <ImageFxSettings inGame={inGame} />
         {fullscreenMode() !== 'none' && (
           <fieldset className="space-y-1">
             <legend className="label">Tela cheia</legend>
@@ -233,6 +238,61 @@ function PerformanceWarning({ preset, onCancel, onConfirm }: { preset: GraphicsP
         </div>
       </div>
     </div>
+  );
+}
+
+const COST_TEXT = { leve: 'leve', médio: 'médio', pesado: 'pesado' } as const;
+
+/**
+ * Efeitos de imagem (06/12): cada efeito do pós-processamento ligado ou desligado à parte, em qualquer preset. Começam
+ * no que o preset liga; o que o jogador muda fica salvo em `imageFx`.
+ */
+function ImageFxSettings({ inGame }: { inGame: boolean }) {
+  const quality = useSettingsStore((x) => x.quality);
+  const imageFx = useSettingsStore((x) => x.imageFx);
+  const update = useSettingsStore((x) => x.update);
+  const fx = resolveFx(quality, imageFx);
+  const changed = Object.keys(imageFx).length > 0;
+  return (
+    <fieldset>
+      <legend className="label">Efeitos de imagem</legend>
+      <div className="space-y-0.5">
+        {FX_IDS.map((id) => {
+          const info = FX_INFO[id];
+          return (
+            <label key={id} className="flex min-h-9 cursor-pointer items-center justify-between gap-4 py-0.5">
+              <span className="min-w-0">
+                <span className="block">
+                  {info.label}{' '}
+                  <span className={`ml-1 text-[10px] uppercase tracking-wide ${info.cost === 'pesado' ? 'text-red-300' : info.cost === 'médio' ? 'text-brass-400' : 'text-ink-400'}`}>
+                    {COST_TEXT[info.cost]}
+                  </span>
+                </span>
+                <span className="block text-[11px] text-ink-400">{info.desc}</span>
+              </span>
+              <input
+                type="checkbox"
+                className="h-5 w-5 shrink-0 accent-[#e0b44c]"
+                checked={fx[id]}
+                onChange={(e) => update({ imageFx: { ...imageFx, [id]: e.target.checked } })}
+              />
+            </label>
+          );
+        })}
+      </div>
+      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-ink-400">
+        <span className="min-w-0 flex-1">
+          {inGame
+            ? 'Cor, vinheta, nitidez e miniatura mudam na hora; oclusão, feixes de sol e brilho valem na próxima partida.'
+            : 'Oclusão, feixes de sol e brilho pesam na placa de vídeo; a qualidade adaptativa desliga primeiro o brilho se o jogo ficar lento.'}
+        </span>
+        {changed && (
+          <button className="btn min-h-8 px-2 py-1 text-xs" onClick={() => update({ imageFx: {} })}>
+            Voltar ao padrão do preset
+          </button>
+        )}
+      </div>
+    </fieldset>
   );
 }
 

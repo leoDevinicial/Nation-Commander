@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameSpeed, MatchStartInfo, ServerMessage } from '../../shared/protocol.ts';
 import type { Command, SandboxToggle } from '../../shared/sim/commands.ts';
+import { classifyGpu, gpuLabel } from '../lib/gpuInfo.ts';
 import { BUILDINGS, CITIZEN, CITY, REPAIR, MILITARY_RESEARCH, MILITARY_RESEARCH_IDS, RECRUIT, RESOURCE_TYPES, ROAD, HIGHWAY, TUNNEL_TERRAIN, SERVICES, TICK_RATE, UNITS, emptyStockpile, type BuildingType, type MilitaryResearchId, type Terrain, type UnitType } from '../../shared/sim/config.ts';
 import { WAKE_SHIPS, type WakeShip } from './render/Water.ts';
 import { THREAT, ThreatTracker } from './audio/threat.ts';
@@ -68,7 +69,7 @@ import { AdaptiveExposure, EnvironmentProbe, ShadowFollow } from './render/Light
 import { describeEvent, worldAlertText } from './eventText.ts';
 import { useAppStore } from '../state/useAppStore.ts';
 import { countryName } from '../../shared/data/countries.ts';
-import type { GraphicsProfile } from '../lib/graphics.ts';
+import type { GraphicsProfile, ImageFx } from '../lib/graphics.ts';
 import { GRAPHICS_REVISION, isTouchDevice, prefersReducedMotion } from '../lib/graphics.ts';
 import { TouchGestures, type TouchPoint } from './input/TouchGestures.ts';
 import { Kaics, probeCapabilities } from './perf/kaics.ts';
@@ -113,6 +114,8 @@ export interface RuntimeOptions {
   adaptive?: boolean;
   /** Preset escolhido (chave do ajuste aprendido neste aparelho). */
   preset?: string;
+  /** Efeitos de imagem (06/12): preset + escolhas do jogador (`resolveFx`). Sem isso, segue o perfil. */
+  fx?: ImageFx;
 }
 
 interface TrackedUnit {
@@ -169,6 +172,9 @@ const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
 const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'rocket_artillery', 'mobile_aa', 'ciws']);
 const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.22, mbt: 0.26, artillery: 0.32, rocket_artillery: 0.07 };
 
+/** Aviso da placa integrada: uma vez por sessão (06/12). */
+let gpuWarned = false;
+
 export class GameRuntime {
   readonly map: MapData;
   readonly mySlot: number;
@@ -219,6 +225,8 @@ export class GameRuntime {
   private shadowInterval = 1;
   private shadowDirty = true;
   private postFxOn = true;
+  /** Efeitos de imagem em vigor (os estruturais valem desde a criação; o acabamento troca na hora). */
+  private imageFx!: ImageFx;
   private probeLive = true;
   private exposureLive = true;
   private readonly scene = new THREE.Scene();
@@ -400,6 +408,21 @@ export class GameRuntime {
       gfxEvents.lost();
     });
     gfxEvents.attach(this.renderer.getContext());
+    // placa em uso (06/12): na integrada ou sem aceleração, avisa uma vez por sessão onde trocar
+    {
+      const gl = this.renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const name = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
+      const kind = classifyGpu(name);
+      if ((kind === 'integrated' || kind === 'software') && !gpuWarned) {
+        gpuWarned = true;
+        const text =
+          kind === 'software'
+            ? 'O navegador está sem aceleração de hardware: o jogo fica lento. Veja Configurações › Placa de vídeo'
+            : `Jogo rodando no gráfico integrado (${gpuLabel(name)}). Tem placa dedicada? Veja Configurações › Placa de vídeo`;
+        setTimeout(() => useHudStore.getState().pushEvent({ tick: 0, text, tone: 'warn' }), 4000);
+      }
+    }
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       gfxEvents.restored();
       this.kaics?.setCondition('contextLost', false);
@@ -435,13 +458,8 @@ export class GameRuntime {
     fogUniforms.uFogMap.value = this.fogTexture;
     fogUniforms.uFogSize.value.set(W, H);
     this.setupScene(W, H);
-    if (opts.profile.ao)
-      this.postFx = new PostFx(
-        this.renderer,
-        this.scene,
-        this.camera,
-        opts.profile.ultra && this.sun ? { sun: this.sun, sunDir: SKY.sunDir, sunColor: SKY.sunColor, sunDepthSize: opts.profile.cinematic ? 2048 : 1024, cinematic: opts.profile.cinematic } : null,
-      );
+    this.imageFx = opts.fx ?? { ao: opts.profile.ao, sunShafts: opts.profile.ultra, bloom: opts.profile.cinematic, grade: false, vignette: false, sharpen: false, tiltShift: false };
+    this.postFx = this.makePostFx(this.imageFx);
     if (opts.profile.adaptiveExposure) this.exposure = new AdaptiveExposure(this.renderer, this.renderer.toneMappingExposure);
     if (opts.profile.envProbe) this.probe = opts.profile.cinematic ? new EnvironmentProbe(this.renderer, this.scene, 128, 1500) : new EnvironmentProbe(this.renderer, this.scene);
     this.territoryLayer = new TerritoryLayer(this.map.width, this.map.height, this.map.cellSize, (x, z) => this.groundHeight(x, z));
@@ -1844,7 +1862,7 @@ export class GameRuntime {
         this.shadowDirty = false;
       }
       this.frameNo++;
-      if (this.postFx && this.postFxOn) this.postFx.render();
+      if (this.postFx && this.postFxOn && this.postFx.needed) this.postFx.render();
       else this.renderer.render(this.scene, this.camera);
       // medições extras depois do quadro principal (o mapa de sombra já existe e está atualizado)
       // pilotando o drone: a câmera anda o tempo todo, e a sonda de reflexos (6 renderizações + filtro a cada 2,5 s) e a
@@ -1944,11 +1962,12 @@ export class GameRuntime {
       kaics.register({
         id: 'postfx',
         label: 'Efeitos de tela',
-        levels: ['desligados', 'oclusão de ambiente', 'oclusão + feixes de sol', 'oclusão + feixes + brilho'].slice(0, fx.maxLevel + 1),
+        levels: fx.levelLabels,
         baseline: fx.maxLevel,
         floor: 0,
         helps: ['gpu', 'cpu'],
-        stepCost: (from) => (from >= 3 ? 2 : from === 2 ? 3 : 4),
+        // custo de descer do nível `from`: tira o grupo de índice from-1 (o brilho sai fácil; a oclusão, por último)
+        stepCost: (from) => ({ bloom: 2, shafts: 3, ao: 4, finish: 1 })[fx.groupAt(from - 1) ?? 'finish'],
         apply: (l) => {
           fx.setLevel(l);
           this.postFxOn = l > 0;
@@ -4869,6 +4888,35 @@ export class GameRuntime {
   }
 
   // ------------------------------------------------------------ ciclo de vida
+
+  /** Cria o pós-processamento com os efeitos ligados (nenhum ligado: o jogo desenha direto). */
+  private makePostFx(fx: ImageFx): PostFx | null {
+    const finish = { grade: fx.grade, vignette: fx.vignette, sharpen: fx.sharpen, tiltShift: fx.tiltShift };
+    if (!fx.ao && !fx.sunShafts && !fx.bloom && !finish.grade && !finish.vignette && !finish.sharpen && !finish.tiltShift) return null;
+    const p = this.opts.profile;
+    const pfx = new PostFx(this.renderer, this.scene, this.camera, {
+      ao: fx.ao,
+      shafts: fx.sunShafts && this.sun ? { sun: this.sun, sunDir: SKY.sunDir, sunColor: SKY.sunColor, sunDepthSize: p.cinematic ? 2048 : 1024, cinematic: p.cinematic } : null,
+      bloom: fx.bloom,
+      cinematic: p.cinematic,
+      finish,
+      samples: 4,
+    });
+    const size = this.renderer.getSize(new THREE.Vector2());
+    pfx.setSize(size.x, size.y, this.renderer.getPixelRatio());
+    return pfx;
+  }
+
+  /**
+   * Efeitos de imagem trocados nas Configurações durante a partida (06/12). O acabamento (cor, vinheta, nitidez,
+   * miniatura) muda na hora; oclusão, feixes e brilho mudam a montagem dos passes e valem na próxima partida.
+   */
+  setImageFx(fx: ImageFx): void {
+    this.imageFx = { ...this.imageFx, grade: fx.grade, vignette: fx.vignette, sharpen: fx.sharpen, tiltShift: fx.tiltShift };
+    const finish = { grade: fx.grade, vignette: fx.vignette, sharpen: fx.sharpen, tiltShift: fx.tiltShift };
+    if (this.postFx) this.postFx.setFinish(finish);
+    else if (finish.grade || finish.vignette || finish.sharpen || finish.tiltShift) this.postFx = this.makePostFx({ ...this.imageFx, ao: false, sunShafts: false, bloom: false });
+  }
 
   private resize(): void {
     const w = this.container.clientWidth;

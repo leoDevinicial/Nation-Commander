@@ -4,15 +4,16 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { FinishPass, type FinishFlags } from './FinishPass.ts';
 import { hideNonSolid, LightShaftsPass, LocalExposurePass } from './UltraPasses.ts';
 
 /**
- * Oclusão de ambiente em espaço de tela (GTAO): escurece cantos, encontros com o chão e frestas,
- * o que "assenta" os modelos low-poly no terreno como numa foto. Só no preset Alto — custa uma
- * passada extra de profundidade/normais por quadro.
- * No Ultra, entram também os feixes de luz do sol e a exposição local (ver `UltraPasses.ts`).
- * No Ultra+ (cinematográfico): oclusão com mais amostras, feixes com mais amostras e mapa de
- * profundidade do sol maior, e brilho (bloom) suave em fogo, clarões e reflexos do sol.
+ * Pós-processamento (06/12: efeitos escolhidos pelo jogador, ver `FX_INFO` em `lib/graphics.ts`).
+ * - Oclusão de ambiente (GTAO): escurece cantos, encontros com o chão e frestas e "assenta" os modelos no terreno.
+ * - Feixes de luz do sol e exposição local (`UltraPasses.ts`): usam a profundidade da oclusão, por isso vêm com ela.
+ * - Brilho (bloom): só o que passa do branco da cena (fogo, clarões, luzes, sol na água).
+ * - Acabamento (`FinishPass`): cor cinematográfica, vinheta, nitidez e miniatura, num passe só, trocados na hora.
+ * No Ultra+ (cinematográfico) a oclusão e os feixes usam mais amostras.
  */
 export interface PostFxUltra {
   sun: THREE.DirectionalLight;
@@ -22,68 +23,126 @@ export interface PostFxUltra {
   cinematic?: boolean;
 }
 
-/** Bloom do Ultra+: só o que passa do branco da cena (fogo, clarões, brilho do sol na água). */
+export interface PostFxOptions {
+  ao: boolean;
+  /** Feixes de sol + exposição local (precisa da oclusão: a profundidade vem dela). */
+  shafts: PostFxUltra | null;
+  bloom: boolean;
+  cinematic: boolean;
+  finish: FinishFlags;
+  /** Amostras do antisserrilhado da imagem intermediária (0 sem MSAA). */
+  samples: number;
+}
+
+/** Bloom: só o que passa do branco da cena (fogo, clarões, brilho do sol na água). */
 const BLOOM_STRENGTH = 0.32;
 const BLOOM_RADIUS = 0.55;
 const BLOOM_THRESHOLD = 0.88;
 
+type Group = { id: 'finish' | 'ao' | 'shafts' | 'bloom'; passes: { enabled: boolean }[] };
+
 export class PostFx {
   private readonly composer: EffectComposer;
-  private readonly ao: GTAOPass;
+  private readonly ao: GTAOPass | null = null;
   private readonly bloom: UnrealBloomPass | null = null;
-  private readonly ultraPasses: { enabled: boolean }[] = [];
-  /**
-   * Níveis de efeito (KGPS): 0 = sem pós-processamento (o jogo desenha direto), 1 = oclusão,
-   * 2 = + feixes de sol e exposição local (Ultra), 3 = + brilho (Ultra+). Os feixes usam a
-   * profundidade da oclusão, por isso os níveis só ligam efeitos em ordem.
-   */
-  readonly maxLevel: number;
-
+  private readonly finish: FinishPass;
+  private finishFlags: FinishFlags;
   private readonly extra: { dispose: () => void }[] = [];
+  /**
+   * Grupos na ordem em que o KGPS os mantém: o nível n liga os n primeiros. O acabamento é o mais barato e o
+   * último a sair; o brilho, o primeiro.
+   */
+  private readonly groups: Group[] = [];
+  private kgpsLevel: number;
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, ultra: PostFxUltra | null = null) {
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, opts: PostFxOptions) {
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: opts.samples });
     this.composer = new EffectComposer(renderer, target);
     this.composer.addPass(new RenderPass(scene, camera));
-    this.ao = new GTAOPass(scene, camera, 1, 1);
-    const cine = ultra?.cinematic === true;
-    this.ao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.5, thickness: 1.5, scale: 1.1, samples: cine ? 20 : 12 });
-    this.ao.updatePdMaterial({ radius: 6, rings: cine ? 3 : 2, samples: cine ? 16 : 12 });
-    this.ao.blendIntensity = 1;
-    excludeOverlaysFromAo(this.ao, scene);
-    this.composer.addPass(this.ao);
-    if (ultra) {
+    const cine = opts.cinematic;
+    const aoOn = opts.ao || !!opts.shafts;
+    if (aoOn) {
+      const ao = new GTAOPass(scene, camera, 1, 1);
+      ao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.5, thickness: 1.5, scale: 1.1, samples: cine ? 20 : 12 });
+      ao.updatePdMaterial({ radius: 6, rings: cine ? 3 : 2, samples: cine ? 16 : 12 });
+      ao.blendIntensity = 1;
+      excludeOverlaysFromAo(ao, scene);
+      this.composer.addPass(ao);
+      this.ao = ao;
+    }
+    const shaftPasses: { enabled: boolean }[] = [];
+    if (opts.shafts && this.ao) {
       const ao = this.ao;
-      const shafts = new LightShaftsPass(scene, camera, ultra.sun, () => ao.depthTexture ?? null, ultra.sunDir, ultra.sunColor, ultra.sunDepthSize, cine ? 48 : undefined);
+      const u = opts.shafts;
+      const shafts = new LightShaftsPass(scene, camera, u.sun, () => ao.depthTexture ?? null, u.sunDir, u.sunColor, u.sunDepthSize, cine ? 48 : undefined);
       const local = new LocalExposurePass();
       this.composer.addPass(shafts);
       this.composer.addPass(local);
       this.extra.push(shafts, local);
-      this.ultraPasses.push(shafts, local);
-      if (cine) {
-        this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM_STRENGTH, BLOOM_RADIUS, BLOOM_THRESHOLD);
-        this.composer.addPass(this.bloom);
-      }
+      shaftPasses.push(shafts, local);
+    }
+    if (opts.bloom) {
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM_STRENGTH, BLOOM_RADIUS, BLOOM_THRESHOLD);
+      this.composer.addPass(this.bloom);
     }
     this.composer.addPass(new OutputPass());
-    this.maxLevel = this.bloom ? 3 : ultra ? 2 : 1;
+    this.finishFlags = { ...opts.finish };
+    this.finish = new FinishPass(opts.finish);
+    this.composer.addPass(this.finish);
+    // grupos presentes, na ordem de permanência
+    const finishProxy = { enabled: true };
+    this.groups.push({ id: 'finish', passes: [finishProxy] });
+    if (this.ao) this.groups.push({ id: 'ao', passes: [this.ao] });
+    if (shaftPasses.length) this.groups.push({ id: 'shafts', passes: shaftPasses });
+    if (this.bloom) this.groups.push({ id: 'bloom', passes: [this.bloom] });
+    this.kgpsLevel = this.groups.length;
   }
 
-  /** Nível em vigor, lido dos passes (-1 se a combinação ligada não for um nível válido). */
+  /** Nível máximo do KGPS (0 = sem pós-processamento). */
+  get maxLevel(): number {
+    return this.groups.length;
+  }
+
+  /** Nomes dos níveis para o painel de desempenho. */
+  get levelLabels(): string[] {
+    const name = { finish: 'acabamento', ao: 'oclusão', shafts: 'feixes de sol', bloom: 'brilho' } as const;
+    const out = ['desligados'];
+    for (let i = 1; i <= this.groups.length; i++) out.push(this.groups.slice(0, i).map((g) => name[g.id]).join(' + '));
+    return out;
+  }
+
+  /** Grupo ligado no nível i+1 (para o custo de cada degrau do KGPS). */
+  groupAt(i: number): Group['id'] | undefined {
+    return this.groups[i]?.id;
+  }
+
+  /** Nível em vigor (o KGPS só muda por `setLevel`). */
   get level(): number {
-    const flags = [this.ao.enabled, ...this.ultraPasses.map((p) => p.enabled), ...(this.bloom ? [this.bloom.enabled] : [])];
-    const on = flags.filter(Boolean).length;
-    // válido só se os ligados forem um prefixo: AO, depois os do Ultra (juntos), depois o brilho
-    const expected = on === 0 ? 0 : on === 1 ? 1 : on === 1 + this.ultraPasses.length ? 2 : on === flags.length && this.bloom ? 3 : -1;
-    if (expected < 0) return -1;
-    for (let i = 0; i < flags.length; i++) if (flags[i] !== i < on) return -1;
-    return expected;
+    return this.kgpsLevel;
   }
 
   setLevel(level: number): void {
-    this.ao.enabled = level >= 1;
-    for (const p of this.ultraPasses) p.enabled = level >= 2;
-    if (this.bloom) this.bloom.enabled = level >= 3;
+    this.kgpsLevel = Math.max(0, Math.min(this.groups.length, level));
+    this.groups.forEach((g, i) => {
+      for (const p of g.passes) p.enabled = i < this.kgpsLevel;
+    });
+    this.applyFinish();
+  }
+
+  /** Efeitos leves trocados na hora pelo jogador. */
+  setFinish(flags: FinishFlags): void {
+    this.finishFlags = { ...flags };
+    this.applyFinish();
+  }
+
+  /** Há algo a desenhar além da cena (se não, o jogo desenha direto, sem o custo do compositor). */
+  get needed(): boolean {
+    return this.kgpsLevel > 1 || (this.kgpsLevel === 1 && (this.groups.length > 1 || this.finish.active));
+  }
+
+  private applyFinish(): void {
+    const on = this.kgpsLevel >= 1;
+    this.finish.setFlags(on ? this.finishFlags : { grade: false, vignette: false, sharpen: false, tiltShift: false });
   }
 
   setSize(w: number, h: number, pixelRatio: number): void {
@@ -98,7 +157,8 @@ export class PostFx {
   dispose(): void {
     this.bloom?.dispose();
     for (const p of this.extra) p.dispose();
-    this.ao.dispose();
+    this.ao?.dispose();
+    this.finish.dispose();
     this.composer.dispose();
   }
 }

@@ -103,6 +103,7 @@ describe('preset Ultra+', () => {
       muted: false,
       musicMuted: false,
     localAi: true,
+      imageFx: {},
     });
     expect(parseSettings(JSON.stringify({ quality: 'ultraplus' }), base).quality).toBe('ultraplus');
   });

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BUILDINGS, UNITS, type BuildingType, type UnitType } from '../../../shared/sim/config.ts';
 import { animRestPivot, buildingModel } from './models/buildingModels.ts';
+import { stillSoldiers } from './models/soldiers.ts';
 import { citizenModel, recruitModel, unitModel } from './models/unitModels.ts';
 import type { ModelLayers } from './models/kit.ts';
 import { factionColor } from './palette.ts';
@@ -125,7 +126,13 @@ export function renderThumbnails(renderer: THREE.WebGLRenderer, slot: number): P
         still(m.motion.treads.bottom);
       }
       for (const w of m.motion.wheels) for (const at of w.at) still(w.geo, at);
-      for (const l of m.motion.legs) for (const at of l.hips) still(l.geo, at);
+      // soldados parados, com a arma à frente
+      for (const p of stillSoldiers(m.motion.soldiers)) {
+        const sub = new THREE.Group();
+        add(sub, p.layers);
+        sub.applyMatrix4(p.matrix);
+        g.add(sub);
+      }
       // frente (+x) virada para a câmera
       g.rotation.y = -0.35;
       shoot(type, g);

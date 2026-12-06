@@ -4,7 +4,7 @@ import { GameRuntime } from '../../game/GameRuntime.ts';
 import { gameClient, snapshotBuffer } from '../../net/client.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { useSettingsStore } from '../../state/useSettingsStore.ts';
-import { PROFILES } from '../../lib/graphics.ts';
+import { PROFILES, resolveFx } from '../../lib/graphics.ts';
 import { CommandPanel } from '../hud/CommandPanel.tsx';
 import { EventLog } from '../hud/EventLog.tsx';
 import { Minimap } from '../hud/Minimap.tsx';
@@ -86,6 +86,7 @@ export function GameScreen() {
           edgeScroll: settings.edgeScroll,
           adaptive: settings.adaptiveQuality,
           preset: settings.quality,
+          fx: resolveFx(settings.quality, settings.imageFx),
           battle: { opId: battle.opId, biome: battle.sector.biome },
         },
         battleSnapshotBuffer.last?.opId === battle.opId ? battleSnapshotBuffer.last : null,
@@ -104,6 +105,17 @@ export function GameScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [battleId, wantBattle]);
   const battleActive = inBattle && battleRt !== null;
+  // efeitos de imagem trocados nas Configurações durante a partida: o acabamento muda na hora (06/12)
+  useEffect(
+    () =>
+      useSettingsStore.subscribe((s, prev) => {
+        if (s.imageFx === prev.imageFx && s.quality === prev.quality) return;
+        const fx = resolveFx(s.quality, s.imageFx);
+        runtime?.setImageFx(fx);
+        battleRt?.setImageFx(fx);
+      }),
+    [runtime, battleRt],
+  );
   useEffect(() => {
     runtime?.setHudActive(!battleActive);
     runtime?.setSuspended(globeOpen || battleActive);
@@ -201,6 +213,7 @@ export function GameScreen() {
           edgeScroll: settings.edgeScroll,
           adaptive: settings.adaptiveQuality,
           preset: settings.quality,
+          fx: resolveFx(settings.quality, settings.imageFx),
         },
         snapshotBuffer.last,
       );

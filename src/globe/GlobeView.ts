@@ -134,7 +134,7 @@ export class GlobeView {
     private readonly container: HTMLElement,
     private readonly opts: GlobeOptions,
   ) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: opts.antialias, alpha: true, powerPreference: 'low-power' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: opts.antialias, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.pixelRatioCap));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(0x000000, 0);

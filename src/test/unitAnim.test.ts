@@ -83,8 +83,10 @@ describe('modelos dos soldados', () => {
     const geo = recruitModel().body;
     geo.computeBoundingBox();
     expect(geo.boundingBox!.min.y).toBeLessThan(0.05);
-    // na infantria (animada) as pernas ficam fora do corpo, nas peças de passada
-    expect(unitModel('infantry').motion.legs.length).toBeGreaterThan(0);
+    // na infantaria (animada) cada soldado é articulado: tronco, braços com a arma e pernas em peças à parte
+    const inf = unitModel('infantry').motion.soldiers;
+    expect(inf?.soldiers.length).toBe(3);
+    expect(inf?.legs.length).toBe(1);
   });
 });
 
@@ -167,5 +169,35 @@ describe('tampa do silo de mísseis', () => {
     tick(60);
     expect(silo.hatchOpen).toBe(0);
     silo.dispose();
+  });
+});
+
+describe('soldados articulados', () => {
+  it('na marcha o joelho dobra e a arma desce; parado com alvo, a arma sobe e o tiro dá coice', () => {
+    const u = new UnitVisual(21, 'infantry', 0, true);
+    type Sq = { men: { pose: number; yaw: number; shot: number }[]; thighs: THREE.InstancedMesh[]; shins: THREE.InstancedMesh[] };
+    const sq = (u as unknown as { squad: Sq }).squad;
+    const angle = (mesh: THREE.InstancedMesh, i: number) => {
+      const m = new THREE.Matrix4();
+      mesh.getMatrixAt(i, m);
+      return new THREE.Euler().setFromRotationMatrix(m).z;
+    };
+    let bent = 0;
+    for (let i = 0; i < 60; i++) {
+      u.renderPos.x += 0.025;
+      u.update(1 / 60, true, null, 1, false, cam);
+      bent = Math.max(bent, Math.abs(angle(sq.thighs[0]!, 0) - angle(sq.shins[0]!, 0)));
+    }
+    expect(bent).toBeGreaterThan(0.4);
+    expect(sq.men[0]!.pose).toBeLessThan(-0.3);
+    // parado mirando para o lado: arma à frente e tronco virado para o alvo
+    for (let i = 0; i < 60; i++) u.update(1 / 60, false, 0.6, 1, false, cam);
+    expect(Math.abs(sq.men[0]!.pose)).toBeLessThan(0.05);
+    expect(Math.abs(sq.men[0]!.yaw)).toBeGreaterThan(0.4);
+    // tiro: cada soldado no seu tempo
+    u.onFire();
+    expect(sq.men[0]!.shot).toBeLessThanOrEqual(0);
+    expect(sq.men[2]!.shot).toBeLessThan(sq.men[0]!.shot);
+    u.dispose();
   });
 });

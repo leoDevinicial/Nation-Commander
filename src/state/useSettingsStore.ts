@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { GRAPHICS_PRESETS, currentDeviceHints, detectPreset, isTouchDevice, type GraphicsPreset } from '../lib/graphics.ts';
+import { FX_IDS, GRAPHICS_PRESETS, currentDeviceHints, detectPreset, isTouchDevice, type GraphicsPreset, type ImageFx } from '../lib/graphics.ts';
 import { DEFAULT_VOLUMES, type Volumes } from '../game/audio/AudioService.ts';
 
 export interface Settings {
@@ -34,6 +34,8 @@ export interface Settings {
    * servidor, como antes.
    */
   localAi: boolean;
+  /** Efeitos de imagem trocados pelo jogador (06/12); o que não está aqui segue o preset (`resolveFx`). */
+  imageFx: Partial<ImageFx>;
 }
 
 export type FpsTarget = 'auto' | 30 | 60;
@@ -49,7 +51,7 @@ function defaults(): Settings {
   } catch {
     // ambiente sem navigator/screen (testes): mantém equilibrado
   }
-  return { quality, shadows: true, adaptiveQuality: true, fpsTarget: 'auto', panSpeed: 1, edgeScroll: false, showFps: false, reducedMotion: false, autoFullscreen: touch, lockLandscape: false, volumes: { ...DEFAULT_VOLUMES }, muted: false, musicMuted: false, localAi: true };
+  return { quality, shadows: true, adaptiveQuality: true, fpsTarget: 'auto', panSpeed: 1, edgeScroll: false, showFps: false, reducedMotion: false, autoFullscreen: touch, lockLandscape: false, volumes: { ...DEFAULT_VOLUMES }, muted: false, musicMuted: false, localAi: true, imageFx: {} };
 }
 
 /** Lê configurações salvas; aceita o formato antigo ('low' | 'high'). */
@@ -72,10 +74,21 @@ export function parseSettings(raw: string | null, base: Settings): Settings {
       muted: Boolean(p.muted),
       musicMuted: Boolean(p.musicMuted),
       localAi: typeof p.localAi === 'boolean' ? p.localAi : base.localAi,
+      imageFx: parseImageFx(p.imageFx),
     };
   } catch {
     return base;
   }
+}
+
+function parseImageFx(raw: unknown): Partial<ImageFx> {
+  const out: Partial<ImageFx> = {};
+  if (typeof raw !== 'object' || raw === null) return out;
+  for (const id of FX_IDS) {
+    const v = (raw as Record<string, unknown>)[id];
+    if (typeof v === 'boolean') out[id] = v;
+  }
+  return out;
 }
 
 function parseVolumes(raw: unknown, base: Volumes): Volumes {
@@ -106,9 +119,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   ...load(),
   update: (patch) => {
     set(patch);
-    const { quality, shadows, adaptiveQuality, fpsTarget, panSpeed, edgeScroll, showFps, reducedMotion, autoFullscreen, lockLandscape, volumes, muted, musicMuted } = get();
+    const { quality, shadows, adaptiveQuality, fpsTarget, panSpeed, edgeScroll, showFps, reducedMotion, autoFullscreen, lockLandscape, volumes, muted, musicMuted, imageFx } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ quality, shadows, adaptiveQuality, fpsTarget, panSpeed, edgeScroll, showFps, reducedMotion, autoFullscreen, lockLandscape, volumes, muted, musicMuted }));
+      localStorage.setItem(KEY, JSON.stringify({ quality, shadows, adaptiveQuality, fpsTarget, panSpeed, edgeScroll, showFps, reducedMotion, autoFullscreen, lockLandscape, volumes, muted, musicMuted, imageFx }));
     } catch {
       // armazenamento indisponível: mantém apenas em memória
     }

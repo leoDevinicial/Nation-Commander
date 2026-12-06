@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { UnitType } from '../../../../shared/sim/config.ts';
 import { C, layers, PartBuilder, type ModelLayers } from './kit.ts';
+import { beginSoldiers, disposeSoldierMotion, endSoldiers, soldier, type Kit, type SoldierMotion } from './soldiers.ts';
 import { buildCarrier, buildCargoShip, buildFishingBoat, buildFrigateEra1, buildFrigateEra2, buildFrigateEra4, buildL402, buildMissileSubmarine, buildSubmarine } from './naval.ts';
 
 /**
@@ -51,8 +52,8 @@ export interface UnitMotion {
   treads: { top: THREE.BufferGeometry; bottom: THREE.BufferGeometry; pitch: number; gauge: number; width: number; length: number } | null;
   /** Rodas que giram: raios das rodas de apoio (veículos de esteira) ou a roda inteira (rodas). */
   wheels: { geo: THREE.BufferGeometry; at: V3[]; r: number }[];
-  /** Pernas dos soldados: geometria de uma perna com o quadril na origem e os quadris (pares). */
-  legs: { geo: THREE.BufferGeometry; hips: V3[] }[];
+  /** Soldados articulados (tronco, braços com a arma, coxas e canelas; ver `soldiers.ts`). */
+  soldiers: SoldierMotion | null;
 }
 
 /** Coleta as peças animadas enquanto um modelo é montado (ver `tracks`, `roadWheels`, `soldier`). */
@@ -60,7 +61,6 @@ interface Rig {
   treads: { length: number; z: number; height: number; width: number }[];
   spokes: Map<number, V3[]>;
   rolling: Map<string, { r: number; w: number; at: V3[] }>;
-  legs: Map<string, V3[]>;
 }
 let rig: Rig | null = null;
 
@@ -104,13 +104,7 @@ function finishRig(r: Rig): UnitMotion {
     }
     wheels.push({ geo: g.build(), at, r: rad });
   }
-  const legs: UnitMotion['legs'] = [];
-  for (const [color, hips] of r.legs) {
-    const g = new PartBuilder();
-    legParts(g, color, [0, 0, 0]);
-    legs.push({ geo: g.build(), hips });
-  }
-  return { treads, wheels, legs };
+  return { treads, wheels, soldiers: null };
 }
 
 const cache = new Map<string, UnitModel>();
@@ -147,10 +141,17 @@ export function unitModel(type: UnitType, era = 1): UnitModel {
   const key = unitModelKey(type, era);
   let m = cache.get(key);
   if (!m) {
-    rig = { treads: [], spokes: new Map(), rolling: new Map(), legs: new Map() };
+    rig = { treads: [], spokes: new Map(), rolling: new Map() };
+    beginSoldiers();
     const v = eraVariant(type, era);
-    const built = key !== type && v ? v.build() : BUILDERS[type]();
-    m = { ...built, motion: finishRig(rig) };
+    let built: BuiltUnit;
+    try {
+      built = key !== type && v ? v.build() : BUILDERS[type]();
+    } catch (err) {
+      endSoldiers();
+      throw err;
+    }
+    m = { ...built, motion: { ...finishRig(rig), soldiers: endSoldiers() } };
     rig = null;
     cache.set(key, m);
   }
@@ -163,35 +164,9 @@ export function disposeUnitModels(): void {
     m.motion.treads?.top.dispose();
     m.motion.treads?.bottom.dispose();
     for (const w of m.motion.wheels) w.geo.dispose();
-    for (const l of m.motion.legs) l.geo.dispose();
+    disposeSoldierMotion(m.motion.soldiers);
   }
   cache.clear();
-}
-
-/** Perna animada (o quadril fica a 0,4 da altura do soldado). */
-/** Perna com o quadril em `hip`: coxa e canela, joelheira e bota. */
-function legParts(g: PartBuilder, color: string, hip: V3): void {
-  const s = 1.25;
-  const [x, y, z] = hip;
-  g.box(0.1 * s, 0.36 * s, 0.1 * s, color, [x, y - 0.18 * s, z]);
-  g.box(0.04 * s, 0.05 * s, 0.11 * s, C.oliveDark, [x + 0.07 * s, y - 0.15 * s, z]);
-  g.box(0.16 * s, 0.06 * s, 0.11 * s, C.boot, [x + 0.03 * s, y - 0.37 * s, z]);
-}
-
-/**
- * Onde as pernas vão quando o modelo não tem animação (recrutas parados, desenhados em lote):
- * presas ao próprio corpo. Sem isto, o soldado ficaria sem pernas fora do rig.
- */
-let staticLegs: PartBuilder | null = null;
-
-function leg(color: string, hip: V3): void {
-  if (!rig) {
-    if (staticLegs) legParts(staticLegs, color, hip);
-    return;
-  }
-  const list = rig.legs.get(color) ?? [];
-  list.push(hip);
-  rig.legs.set(color, list);
 }
 
 /** Roda de veículo sobre rodas, que gira inteira (pneu, cubo, porcas). */
@@ -266,121 +241,41 @@ const BUILDERS: Record<UnitType, () => BuiltUnit> = {
 
 // ------------------------------------------------------------------ infantaria
 
-function soldier(b: PartBuilder, a: PartBuilder, x: number, z: number, variant: number): void {
-  const s = 1.25;
-  const p = (dx: number, dy: number, dz: number): [number, number, number] => [x + dx * s, dy * s, z + dz * s];
-  // pernas e botas: animadas (marcha), fora do corpo fundido
-  leg(C.oliveDark, p(0, 0.4, 0.065));
-  leg(C.oliveDark, p(variant ? 0.04 : -0.02, 0.4, -0.065));
-  // tronco, colete e cinto
-  b.box(0.2 * s, 0.32 * s, 0.27 * s, C.olive, p(0, 0.56, 0));
-  b.box(0.23 * s, 0.22 * s, 0.29 * s, C.oliveDark, p(0.01, 0.6, 0));
-  b.box(0.21 * s, 0.04 * s, 0.28 * s, C.khaki, p(0, 0.42, 0));
-  // mochila
-  b.box(0.12 * s, 0.24 * s, 0.2 * s, C.khaki, p(-0.16, 0.6, 0));
-  // braços segurando o fuzil
-  b.box(0.26 * s, 0.07 * s, 0.07 * s, C.olive, p(0.12, 0.62, 0.13), [0, 0.35, -0.25]);
-  b.box(0.24 * s, 0.07 * s, 0.07 * s, C.olive, p(0.14, 0.6, -0.1), [0, -0.6, -0.2]);
-  // cabeça e capacete
-  b.sphere(0.085 * s, C.skin, p(0.01, 0.8, 0), undefined, 8);
-  b.sphere(0.105 * s, C.oliveDark, p(0, 0.85, 0), [1, 0.72, 1], 8);
-  b.box(0.05 * s, 0.02 * s, 0.2 * s, C.oliveDark, p(0.09, 0.83, 0));
-  // fuzil
-  b.box(0.52 * s, 0.045 * s, 0.045 * s, C.metalDark, p(0.24, 0.63, 0.04), [0, 0, 0.12]);
-  b.box(0.05 * s, 0.1 * s, 0.04 * s, C.metalDark, p(0.2, 0.57, 0.04));
-  // equipamento: bolsas de munição no colete, joelheiras, carregador e luvas
-  for (const dz of [-0.07, 0.07]) b.box(0.05 * s, 0.08 * s, 0.07 * s, C.khaki, p(0.125, 0.55, dz));
-  b.box(0.04 * s, 0.09 * s, 0.035 * s, C.metalDark, p(0.27, 0.57, 0.04), [0, 0, 0.12]);
-  b.box(0.05 * s, 0.05 * s, 0.06 * s, C.boot, p(0.26, 0.63, 0.15));
-  // faixa do capacete e óculos de proteção
-  b.box(0.2 * s, 0.025 * s, 0.215 * s, C.khaki, p(0, 0.82, 0));
-  if (variant) {
-    // operador de rádio: aparelho nas costas e antena
-    b.box(0.08 * s, 0.16 * s, 0.14 * s, C.metalDark, p(-0.24, 0.66, 0));
-    b.cyl(0.006 * s, 0.006 * s, 0.6 * s, C.metalDark, p(-0.26, 1.02, 0.05), undefined, 4);
-  }
-  // insígnia da facção nos ombros
-  a.box(0.06 * s, 0.07 * s, 0.03 * s, '#ffffff', p(0, 0.66, 0.15));
-  a.box(0.06 * s, 0.07 * s, 0.03 * s, '#ffffff', p(0, 0.66, -0.15));
+/** Esquadra de três em cunha: o da frente e dois atrás, um de cada lado (cada um com a sua função). */
+function squad(kits: [Kit, Kit, Kit]): { l: ReturnType<typeof layers>; muzzle: V3 } {
+  const l = layers();
+  const muzzle = soldier(l, 0.26, 0, kits[0], 0);
+  soldier(l, -0.24, 0.36, kits[1], 0.09);
+  soldier(l, -0.24, -0.36, kits[2], 0.17);
+  return { l, muzzle };
 }
 
-/** Lança-rojão no ombro direito (tubo, ogiva e mira), para a infantaria antitanque. */
-function launcher(b: PartBuilder, x: number, z: number): void {
-  const s = 1.25;
-  const y = 0.78 * s;
-  b.cyl(0.05 * s, 0.05 * s, 0.95 * s, C.oliveDark, [x + 0.08 * s, y, z + 0.11 * s], [0, 0, Math.PI / 2 - 0.08], 8);
-  b.cyl(0.075 * s, 0.075 * s, 0.12 * s, C.oliveDark, [x + 0.52 * s, y + 0.04 * s, z + 0.11 * s], [0, 0, Math.PI / 2 - 0.08], 8);
-  b.cyl(0, 0.07 * s, 0.16 * s, '#6b6a3c', [x + 0.66 * s, y + 0.05 * s, z + 0.11 * s], [0, 0, -Math.PI / 2 - 0.08], 8);
-  b.box(0.08 * s, 0.07 * s, 0.05 * s, C.metalDark, [x + 0.1 * s, y + 0.08 * s, z + 0.17 * s]);
-  b.box(0.05 * s, 0.12 * s, 0.04 * s, C.metalDark, [x + 0.02 * s, y - 0.08 * s, z + 0.11 * s]);
+function squadUnit(kits: [Kit, Kit, Kit]): BuiltUnit {
+  const { l, muzzle } = squad(kits);
+  return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle };
 }
 
-/** Operador de forças especiais: uniforme escuro, colete tático, óculos de visão noturna e fuzil com supressor. */
-function operator(b: PartBuilder, a: PartBuilder, x: number, z: number, variant: number): void {
-  const s = 1.25;
-  const p = (dx: number, dy: number, dz: number): [number, number, number] => [x + dx * s, dy * s, z + dz * s];
-  const cloth = '#2f3436';
-  const gear = '#3d3a2e';
-  leg(cloth, p(0, 0.4, 0.065));
-  leg(cloth, p(variant ? 0.05 : -0.02, 0.4, -0.065));
-  b.box(0.2 * s, 0.32 * s, 0.27 * s, cloth, p(0, 0.56, 0));
-  b.box(0.24 * s, 0.24 * s, 0.3 * s, gear, p(0.01, 0.6, 0));
-  for (const dz of [-0.08, 0, 0.08]) b.box(0.05 * s, 0.09 * s, 0.06 * s, '#4a4636', p(0.135, 0.56, dz));
-  b.box(0.1 * s, 0.18 * s, 0.18 * s, gear, p(-0.17, 0.62, 0));
-  b.box(0.26 * s, 0.07 * s, 0.07 * s, cloth, p(0.12, 0.64, 0.13), [0, 0.35, -0.2]);
-  b.box(0.24 * s, 0.07 * s, 0.07 * s, cloth, p(0.14, 0.62, -0.1), [0, -0.6, -0.15]);
-  // balaclava, capacete de alto corte e óculos de visão noturna levantados
-  b.sphere(0.085 * s, '#1f2224', p(0.01, 0.8, 0), undefined, 8);
-  b.sphere(0.1 * s, gear, p(0, 0.86, 0), [1, 0.62, 1], 8);
-  b.box(0.06 * s, 0.05 * s, 0.1 * s, C.metalDark, p(0.1, 0.9, 0));
-  b.cyl(0.018 * s, 0.018 * s, 0.05 * s, C.metalDark, p(0.13, 0.9, 0.03), [0, 0, Math.PI / 2], 6);
-  b.cyl(0.018 * s, 0.018 * s, 0.05 * s, C.metalDark, p(0.13, 0.9, -0.03), [0, 0, Math.PI / 2], 6);
-  // fuzil curto com supressor e mira
-  b.box(0.42 * s, 0.045 * s, 0.045 * s, '#1f2124', p(0.22, 0.66, 0.04), [0, 0, 0.08]);
-  b.cyl(0.03 * s, 0.03 * s, 0.16 * s, '#1f2124', p(0.5, 0.685, 0.04), [0, 0, Math.PI / 2 + 0.08], 6);
-  b.box(0.08 * s, 0.05 * s, 0.04 * s, C.metalDark, p(0.2, 0.71, 0.04));
-  a.box(0.06 * s, 0.07 * s, 0.03 * s, '#ffffff', p(0, 0.66, 0.16));
-  a.box(0.06 * s, 0.07 * s, 0.03 * s, '#ffffff', p(0, 0.66, -0.16));
+/** Infantaria: dois fuzileiros e um metralhador. */
+function buildInfantry(): BuiltUnit {
+  return squadUnit(['rifle', 'mg', 'rifle']);
 }
 
+/** Antitanque: dois atiradores de lança-rojão e o municiador com rojões de reserva nas costas. */
 function buildAtInfantry(): BuiltUnit {
-  const l = layers();
-  soldier(l.body, l.accent, 0.26, 0, 0);
-  launcher(l.body, 0.26, 0);
-  soldier(l.body, l.accent, -0.24, 0.36, 0);
-  launcher(l.body, -0.24, 0.36);
-  // municiador: carrega rojões extras nas costas
-  soldier(l.body, l.accent, -0.24, -0.36, 0);
-  for (const dz of [-0.06, 0.06]) l.body.cyl(0.05, 0.05, 0.5, '#6b6a3c', [-0.48, 0.85, -0.36 + dz], [0.15, 0, 0], 6);
-  return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle: [0.95, 1.05, 0.14] };
+  return squadUnit(['at', 'at', 'loader']);
 }
 
+/** Forças especiais: uniforme escuro, colete com bolsas, capacete de corte alto com visão noturna e carabina com supressor. */
 function buildSpecialForces(): BuiltUnit {
-  const l = layers();
-  operator(l.body, l.accent, 0.3, 0.05, 0);
-  operator(l.body, l.accent, -0.2, 0.38, 1);
-  operator(l.body, l.accent, -0.25, -0.32, 0);
-  return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle: [0.75, 0.86, 0.05] };
+  return squadUnit(['sf', 'sf', 'sf']);
 }
 
 /**
- * Engenheiros de combate: um sapador com detector de minas (haste e prato à frente), outro com pá e
- * mochila de cargas, e um terceiro com o rolo de fita de demarcação.
+ * Engenheiros de combate: um sapador com detector de minas (haste e prato à frente), outro com pá e mochila de cargas
+ * e um terceiro com o rolo de fita de demarcação.
  */
 function buildEngineer(): BuiltUnit {
-  const l = layers();
-  soldier(l.body, l.accent, 0.26, 0, 0);
-  // detector: haste inclinada para a frente e prato rente ao chão
-  l.body.cyl(0.015, 0.015, 0.75, C.metalDark, [0.52, 0.42, 0.05], [0, 0, 1.05], 5);
-  l.body.cyl(0.12, 0.12, 0.025, '#2f3432', [0.82, 0.1, 0.05], undefined, 10);
-  soldier(l.body, l.accent, -0.24, 0.36, 1);
-  // pá nas costas e mochila de cargas
-  l.body.box(0.16, 0.22, 0.2, '#5b5a3a', [-0.42, 0.85, 0.36]);
-  l.body.cyl(0.012, 0.012, 0.5, C.wood, [-0.47, 0.95, 0.46], [0.5, 0, 0], 5);
-  l.body.box(0.09, 0.12, 0.02, C.metal, [-0.47, 1.18, 0.58], [0.5, 0, 0]);
-  soldier(l.body, l.accent, -0.24, -0.36, 0);
-  l.accent.cyl(0.06, 0.06, 0.05, '#ffffff', [-0.1, 0.62, -0.36], [Math.PI / 2, 0, 0], 8);
-  return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle: [0.5, 0.65, 0] };
+  return squadUnit(['detector', 'sapper', 'tape']);
 }
 
 /**
@@ -411,25 +306,11 @@ function buildSpy(): BuiltUnit {
   return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle: [0.2, 0.8, 0] };
 }
 
-/** Explorador: um batedor só, com binóculo, rádio de antena alta e mochila leve. */
+/** Explorador: um batedor só, de binóculo, com rádio de antena alta nas costas e o fuzil pendurado. */
 function buildScout(): BuiltUnit {
   const l = layers();
-  soldier(l.body, l.accent, 0.05, 0, 0);
-  // binóculo diante do rosto
-  for (const z of [-0.05, 0.05]) l.body.cyl(0.03, 0.03, 0.12, '#24272a', [0.27, 1.02, z], [0, 0, Math.PI / 2], 8);
-  // mochila com rádio e antena
-  l.body.box(0.16, 0.24, 0.2, '#56603f', [-0.17, 0.85, 0]);
-  l.body.cyl(0.008, 0.008, 0.7, C.metalDark, [-0.2, 1.3, 0.06], undefined, 4);
-  l.accent.box(0.05, 0.05, 0.05, '#ffffff', [-0.2, 1.66, 0.06]);
-  return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle: [0.3, 0.7, 0] };
-}
-
-function buildInfantry(): BuiltUnit {
-  const l = layers();
-  soldier(l.body, l.accent, 0.26, 0, 0);
-  soldier(l.body, l.accent, -0.24, 0.36, 1);
-  soldier(l.body, l.accent, -0.24, -0.36, 0);
-  return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle: [0.5, 0.65, 0] };
+  const muzzle = soldier(l, 0.05, 0, 'scout');
+  return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle };
 }
 
 // ------------------------------------------------------------------ veículos
@@ -1997,13 +1878,8 @@ let recruitCache: ModelLayers | null = null;
 export function recruitModel(): ModelLayers {
   if (recruitCache) return recruitCache;
   const l = layers();
-  // recrutas são desenhados em lote, sem animação: as pernas vão fixas no corpo
-  staticLegs = l.body;
-  try {
-    soldier(l.body, l.accent, 0, 0, 0);
-  } finally {
-    staticLegs = null;
-  }
+  // recrutas são desenhados em lote, sem animação: tronco, braços e pernas vão fundidos, parados, numa peça só
+  soldier(l, 0, 0, 'rifle');
   recruitCache = l.build();
   return recruitCache;
 }

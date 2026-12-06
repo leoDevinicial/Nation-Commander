@@ -67,6 +67,16 @@ export class PartBuilder {
     return this;
   }
 
+  /** Junta uma geometria já pintada (cores de vértice próprias) com a transformação dada (peças montadas à parte). */
+  merge(source: THREE.BufferGeometry, matrix: THREE.Matrix4): this {
+    if (!source.getAttribute('position')) return this;
+    const g = source.index ? source.toNonIndexed() : source.clone();
+    g.applyMatrix4(matrix);
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color') g.deleteAttribute(name);
+    this.parts.push(g);
+    return this;
+  }
+
   box(w: number, h: number, d: number, color: THREE.ColorRepresentation, pos: V3, rot?: V3): this {
     const m = Math.min(w, h, d);
     const geo =

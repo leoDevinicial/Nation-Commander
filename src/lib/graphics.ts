@@ -184,3 +184,38 @@ export function prefersReducedMotion(): boolean {
 export function isTouchDevice(): boolean {
   return typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0);
 }
+
+/**
+ * Efeitos de imagem (pós-processamento) que o jogador liga e desliga por conta própria (06/12), em qualquer preset.
+ * Cada um começa no valor do preset (`presetFx`) e pode ser trocado nas Configurações (`Settings.imageFx` guarda só o
+ * que o jogador mudou). Os três primeiros recriam passes pesados e valem na próxima partida; os outros quatro são um
+ * passe só, barato, e mudam na hora.
+ */
+export type FxId = 'ao' | 'sunShafts' | 'bloom' | 'grade' | 'vignette' | 'sharpen' | 'tiltShift';
+export const FX_IDS: readonly FxId[] = ['ao', 'sunShafts', 'bloom', 'grade', 'vignette', 'sharpen', 'tiltShift'];
+/** Efeitos que montam passes próprios (custo maior): mudam a partir da próxima partida. */
+export const FX_STRUCTURAL: readonly FxId[] = ['ao', 'sunShafts', 'bloom'];
+export type ImageFx = Record<FxId, boolean>;
+
+export const FX_INFO: Record<FxId, { label: string; desc: string; cost: 'leve' | 'médio' | 'pesado' }> = {
+  ao: { label: 'Oclusão de ambiente', desc: 'Sombra de contato nos cantos, frestas e onde prédios e tropas tocam o chão.', cost: 'pesado' },
+  sunShafts: { label: 'Feixes de luz do sol', desc: 'Raios de sol na névoa e luz que clareia as áreas em sombra.', cost: 'pesado' },
+  bloom: { label: 'Brilho (bloom)', desc: 'Fogo, clarões, luzes e reflexos do sol brilham e se espalham.', cost: 'médio' },
+  grade: { label: 'Cor cinematográfica', desc: 'Contraste e cor de filme: sombras levemente frias, luz quente e cores mais vivas.', cost: 'leve' },
+  vignette: { label: 'Vinheta', desc: 'Escurece de leve os cantos da tela e puxa o olhar para o centro.', cost: 'leve' },
+  sharpen: { label: 'Nitidez', desc: 'Realça as arestas dos modelos e do terreno (bom com resolução reduzida).', cost: 'leve' },
+  tiltShift: { label: 'Efeito miniatura', desc: 'Desfoca o alto e a base da tela, como uma maquete fotografada de perto.', cost: 'leve' },
+};
+
+/** O que cada preset liga por conta própria. */
+export function presetFx(q: GraphicsPreset): ImageFx {
+  const p = PROFILES[q];
+  return { ao: p.ao, sunShafts: p.ultra, bloom: p.cinematic, grade: false, vignette: false, sharpen: false, tiltShift: false };
+}
+
+/** Preset + escolhas do jogador. */
+export function resolveFx(q: GraphicsPreset, overrides: Partial<ImageFx> | undefined): ImageFx {
+  const base = presetFx(q);
+  for (const id of FX_IDS) if (typeof overrides?.[id] === 'boolean') base[id] = overrides[id];
+  return base;
+}
