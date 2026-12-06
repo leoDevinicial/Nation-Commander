@@ -170,6 +170,10 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `render/models/soldiers.ts` (tronco, braços com arma, coxa e canela em lote; pose por quadro em `UnitVisual.poseSquad`;
   material `unitPartMaterial` com `OBJ_INSTANCED`); efeitos escolhidos pelo jogador (`imageFx`, `resolveFx`, `PostFx`,
   `FinishPass`); todo contexto WebGL pede `'high-performance'` e `lib/gpuInfo.ts` avisa da placa integrada.
+- Lote de feedback de 06/12 (`docs/FEEDBACK_06_12_VEICULOS.md`, 1.8.4): peças de modernização assentadas por sondagem
+  (`EquipmentFit` no `UnitVisuals`), blindado/artilharia/antiaérea refeitos, W A S D Q E só da câmera (`CAMERA_KEYS`; rede
+  elétrica em P), lote nunca na célula que a estrada diagonal corta (`crossedByDiagonal`), espião articulado e cogumelo
+  nuclear em anel que rola (`NuclearBlast`).
 
 ## Próximas direções de design
 Documento completo: [`docs/BALANCEAMENTO_E_PROGRESSAO.md`](docs/BALANCEAMENTO_E_PROGRESSAO.md). Consultar antes de mexer

@@ -1,6 +1,19 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.4',
+    date: '06/12/2026',
+    items: [
+      'Veículos militares redesenhados, mais encorpados: blindado de 8 rodas com torre aberta e comandante na escotilha, artilharia autopropulsada com torre fechada de verdade e antiaérea com radares e canhões nas laterais.',
+      'As peças da modernização (blindagem, rádio, ótica térmica, motor, telêmetro) agora ficam presas ao casco e à torre de cada veículo, sem nada flutuando.',
+      'Espião novo: sobretudo, chapéu e maleta, e anda como os soldados.',
+      'Teclas da câmera: W A S D Q E só movem e giram a câmera. A visão da rede elétrica passou para P, o engenheiro para C e o submarino para U.',
+      'Prefeitura: o chafariz não acende mais como janela à noite, os relógios das laterais ficaram no lugar e a fachada ganhou balaustrada, muretas e bancos.',
+      'Estrada diagonal: casas e lojas não nascem mais nas células que a pista corta pela quina.',
+      'Bomba nuclear: o cogumelo foi refeito, com chapéu que rola, base escura com brilho de fogo que esfria até o cinza, coluna de fumaça em espiral, colar de condensação e dispersão com o vento.',
+    ],
+  },
+  {
     version: '1.8.3',
     date: '06/12/2026',
     items: [
