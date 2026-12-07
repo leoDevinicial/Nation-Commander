@@ -1,7 +1,8 @@
 /**
  * Torneio diário (07/12): uma partida marcada todo dia às 20h de Washington (America/New_York, com o horário de verão de
  * lá). Quem entra no site durante o dia se inscreve; a sala abre `openBeforeMs` antes do horário, os inscritos entram e,
- * no horário, a partida começa sozinha (bots completam as vagas). Ver `docs/TORNEIO_DIARIO.md`.
+ * `startDelayMs` depois do horário (20h05), a partida começa sozinha (bots completam as vagas). Até `lateJoinMs` depois do
+ * início (20h12), quem chega atrasado entra no lugar de um bot. Ver `docs/TORNEIO_DIARIO.md`.
  *
  * Aqui ficam só as regras e as contas de horário (servidor e cliente usam as mesmas); o servidor decide tudo.
  */
@@ -11,6 +12,10 @@ export const TOURNAMENT = {
   minute: 0,
   /** A sala abre este tanto antes do horário (os inscritos entram, escolhem o país e conversam). */
   openBeforeMs: 15 * 60_000,
+  /** Tolerância: a partida começa este tanto depois do horário anunciado (20h05). */
+  startDelayMs: 5 * 60_000,
+  /** Depois do início, quem chega ainda entra no lugar de um bot por este tempo (até 20h12). */
+  lateJoinMs: 7 * 60_000,
   /** Comandantes humanos por sala; passando disso, abre a Sala 2, 3... */
   maxPerRoom: 4,
   /** No horário, bots completam a sala até este número de nações. */
@@ -21,17 +26,21 @@ export const TOURNAMENT = {
   namesShown: 24,
 } as const;
 
-export type TournamentPhase = 'signup' | 'open';
+/** `signup`: inscrições; `open`: sala aberta; `late`: partida começou, mas ainda dá para entrar no lugar de um bot. */
+export type TournamentPhase = 'signup' | 'open' | 'late';
 
 /** Estado do torneio para um jogador (mensagem `tournament`). */
 export interface TournamentInfo {
   /** Data da partida em Washington ('2026-12-07'). */
   day: string;
-  /** Início (ms desde 1970, UTC). */
+  /** Horário anunciado (20h de Washington, ms desde 1970, UTC). */
+  scheduledAt: number;
+  /** Início da partida (20h05, ms). */
   startsAt: number;
   /** Abertura da sala (ms). */
   opensAt: number;
-  /** `signup`: inscrições; `open`: a sala já abriu (dá para entrar). */
+  /** Fim da entrada no lugar de um bot (20h12, ms). */
+  lateUntil: number;
   phase: TournamentPhase;
   /** Inscritos. */
   count: number;
@@ -65,23 +74,31 @@ export function zonedDay(t: number, timeZone: string = TOURNAMENT.timeZone): str
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
 }
 
-/** Início do torneio do dia `day` ('AAAA-MM-DD' em Washington). */
-export function startOfDay(day: string): number {
+/** Horário anunciado do torneio do dia `day` ('AAAA-MM-DD' em Washington): 20h de lá. */
+export function scheduledOfDay(day: string): number {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];
   return zonedTime(y, m, d, TOURNAMENT.hour, TOURNAMENT.minute, TOURNAMENT.timeZone);
 }
 
-/** Próximo torneio que ainda não começou em `now`: o de hoje (se ainda não deu o horário) ou o de amanhã. */
-export function nextTournament(now: number): { day: string; startsAt: number; opensAt: number; phase: TournamentPhase } {
+/** Início da partida do torneio do dia `day` (o horário anunciado + a tolerância: 20h05). */
+export function startOfDay(day: string): number {
+  return scheduledOfDay(day) + TOURNAMENT.startDelayMs;
+}
+
+/** Torneio da vez em `now`: o de hoje até o fim da entrada no lugar de bot (20h12), depois o de amanhã. */
+export function nextTournament(now: number): { day: string; scheduledAt: number; startsAt: number; opensAt: number; lateUntil: number; phase: TournamentPhase } {
   let day = zonedDay(now);
   let startsAt = startOfDay(day);
-  if (now >= startsAt) {
-    // amanhã em Washington: meio-dia de hoje + 24 h cai sempre no dia seguinte, com ou sem troca de horário
+  if (now >= startsAt + TOURNAMENT.lateJoinMs) {
+    // amanhã em Washington: o início de hoje + 24 h cai sempre no dia seguinte, com ou sem troca de horário
     day = zonedDay(startsAt + 24 * 3600_000);
     startsAt = startOfDay(day);
   }
-  const opensAt = startsAt - TOURNAMENT.openBeforeMs;
-  return { day, startsAt, opensAt, phase: now >= opensAt ? 'open' : 'signup' };
+  const scheduledAt = scheduledOfDay(day);
+  const opensAt = scheduledAt - TOURNAMENT.openBeforeMs;
+  const lateUntil = startsAt + TOURNAMENT.lateJoinMs;
+  const phase: TournamentPhase = now >= startsAt ? 'late' : now >= opensAt ? 'open' : 'signup';
+  return { day, scheduledAt, startsAt, opensAt, lateUntil, phase };
 }
 
 /** Dia do último torneio que já começou em `now`. */

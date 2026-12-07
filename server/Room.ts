@@ -508,7 +508,7 @@ export class Room {
    * Torneio diário: no horário, bots completam a sala até `minNations` nações (com países livres) e a partida começa,
    * sem esperar o "pronto" de ninguém. Sala sem nenhum comandante conectado não começa (false: o chamador a descarta).
    */
-  beginTournament(minNations: number): boolean {
+  beginTournament(minNations: number, difficulty: Difficulty = 'normal'): boolean {
     if (!this.tournament || this.status !== 'lobby') return false;
     if (!this.players.some((p) => !p.isAI && p.connected)) return false;
     while (this.players.length < minNations) {
@@ -532,9 +532,43 @@ export class Room {
     }
     this.maxPlayers = Math.max(this.maxPlayers, this.players.length);
     for (const p of this.players) p.ready = true;
-    this.system('Torneio: a operação começou.');
+    this.difficulty = difficulty;
+    this.system(`Torneio: a operação começou. IA: ${DIFFICULTY[difficulty].label}.`);
     this.beginMatch();
     return true;
+  }
+
+  /** Torneio em andamento com um bot ainda no jogo (quem chega atrasado pode assumir o país dele). */
+  hasLiveBot(): boolean {
+    return this.status === 'playing' && !!this.sim && this.players.some((p) => p.isAI && !this.sim!.players[p.slot]?.defeated);
+  }
+
+  /**
+   * Torneio (07/12): quem chega até `lateJoinMs` depois do início assume o país de um bot, com o que ele já construiu.
+   * A IA daquele país para na hora; a partida segue sem pausa. O servidor escolhe o bot (o primeiro ainda no jogo).
+   */
+  takeOverBot(conn: Connection): string | null {
+    if (!this.tournament || this.status !== 'playing' || !this.sim) return 'A partida do torneio não está em andamento.';
+    if (this.hasUser(conn.user!.id)) return this.reattach(conn) ? null : 'Não foi possível voltar à partida.';
+    const bot = this.players.find((p) => p.isAI && !this.sim!.players[p.slot]?.defeated);
+    if (!bot) return 'Todas as nações do torneio de hoje já têm comandante. Até amanhã!';
+    const was = bot.name;
+    bot.isAI = false;
+    bot.userId = conn.user!.id;
+    bot.name = conn.user!.name;
+    bot.ready = true;
+    bot.connected = true;
+    bot.disconnectedAt = null;
+    bot.conn = conn;
+    conn.roomCode = this.code;
+    this.ais = this.ais.filter((a) => a.slot !== bot.slot);
+    this.nationalAIs = this.nationalAIs.filter((a) => a.slot !== bot.slot);
+    this.national?.bots.delete(bot.slot);
+    this.sendMatchStart(bot);
+    this.system(`${bot.name} chegou e assumiu ${countryName(bot.countryId) || 'a nação'} no lugar de ${was}.`);
+    this.broadcastRoom();
+    this.resync(bot, conn);
+    return null;
   }
 
   /** Tutorial: a partida começa na hora, sem lobby. */
@@ -1559,6 +1593,14 @@ export class Room {
       this.checkAllBack();
       if (this.suspendVote) this.broadcastSuspendVote();
       this.broadcastRoom();
+      this.resync(p, conn);
+    }
+    return true;
+  }
+
+  /** Manda o estado da partida para a conexão, depois do `match_start` (volta de queda ou entrada no lugar de um bot). */
+  private resync(p: RoomPlayer, conn: Connection): void {
+    {
       this.territorySent.delete(p.slot); // reconexão: reenvia as fronteiras
       // conexão nova: o primeiro snapshot vai completo, a não ser que o navegador ainda tenha um ponto de retomada desta
       // partida que o servidor guarda (21/11): aí vai só a diferença a partir dele
@@ -1579,7 +1621,6 @@ export class Room {
       }
       this.sendOperations(p.slot);
     }
-    return true;
   }
 
   private checkDisconnects(): void {

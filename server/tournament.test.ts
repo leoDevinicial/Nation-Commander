@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import { decodedMessages } from '../shared/net/delta.ts';
 import type { ServerMessage } from '../shared/protocol.ts';
-import { nextTournament, previousTournamentDay, startOfDay, TOURNAMENT, zonedDay } from '../shared/tournament.ts';
+import { nextTournament, previousTournamentDay, scheduledOfDay, startOfDay, TOURNAMENT, zonedDay } from '../shared/tournament.ts';
 import { PROTOCOL_VERSION } from '../shared/version.ts';
 import { Connection } from './Connection.ts';
 import { handleMessage, type HandlerDeps } from './handler.ts';
@@ -52,7 +52,7 @@ function server(now: { t: number }, backend: TournamentBackend | null = null) {
     network: new NetworkGuard(),
     verify: async (token) => (token.startsWith('ok-') ? { id: token.slice(3), name: token.slice(3) } : null),
   };
-  const desk = new TournamentDesk({ rooms, sessions: deps.sessions, backend, now: () => now.t });
+  const desk = new TournamentDesk({ rooms, sessions: deps.sessions, backend, now: () => now.t, random: () => 0.2 });
   deps.tournament = desk;
   const send = (c: Connection, raw: object) => {
     const msg = parseClientMessage(JSON.stringify(raw));
@@ -67,24 +67,30 @@ function server(now: { t: number }, backend: TournamentBackend | null = null) {
   return { rooms, desk, send, login, deps };
 }
 
-// 7 de dezembro de 2026: 20h em Washington (horário de inverno, UTC−5) = 01:00 UTC do dia 8
-const START = Date.parse('2026-12-08T01:00:00Z');
+// 7 de dezembro de 2026: 20h em Washington (horário de inverno, UTC−5) = 01:00 UTC do dia 8; a partida começa às 20h05
+const SCHED = Date.parse('2026-12-08T01:00:00Z');
+const START = Date.parse('2026-12-08T01:05:00Z');
 
 describe('horário do torneio diário', () => {
   it('20h de Washington com e sem horário de verão, e o dia certo antes e depois do início', () => {
+    expect(scheduledOfDay('2026-12-07')).toBe(SCHED);
     expect(startOfDay('2026-12-07')).toBe(START);
-    expect(startOfDay('2026-07-04')).toBe(Date.parse('2026-07-05T00:00:00Z'));
+    expect(scheduledOfDay('2026-07-04')).toBe(Date.parse('2026-07-05T00:00:00Z'));
     // troca do horário de verão nos EUA (14/03/2027 e 07/11/2027)
-    expect(startOfDay('2027-03-14')).toBe(Date.parse('2027-03-15T00:00:00Z'));
-    expect(startOfDay('2027-11-07')).toBe(Date.parse('2027-11-08T01:00:00Z'));
+    expect(scheduledOfDay('2027-03-14')).toBe(Date.parse('2027-03-15T00:00:00Z'));
+    expect(scheduledOfDay('2027-11-07')).toBe(Date.parse('2027-11-08T01:00:00Z'));
     // de manhã: o de hoje, ainda em inscrição
     let n = nextTournament(Date.parse('2026-12-07T15:00:00Z'));
-    expect([n.day, n.phase, n.startsAt]).toEqual(['2026-12-07', 'signup', START]);
-    // 15 min antes: sala aberta
-    n = nextTournament(START - TOURNAMENT.openBeforeMs);
+    expect([n.day, n.phase, n.scheduledAt, n.startsAt, n.lateUntil]).toEqual(['2026-12-07', 'signup', SCHED, START, Date.parse('2026-12-08T01:12:00Z')]);
+    // 15 min antes do horário (19h45): sala aberta; às 20h ainda aberta (tolerância até 20h05)
+    n = nextTournament(SCHED - TOURNAMENT.openBeforeMs);
     expect([n.day, n.phase]).toEqual(['2026-12-07', 'open']);
-    // no horário: passa para o de amanhã; o "último" é o de hoje
+    expect(nextTournament(START - 1).phase).toBe('open');
+    // 20h05: a partida começa; até 20h12 ainda dá para entrar no lugar de um bot
     n = nextTournament(START);
+    expect([n.day, n.phase]).toEqual(['2026-12-07', 'late']);
+    // 20h12: passa para o de amanhã; o "último" é o de hoje
+    n = nextTournament(START + TOURNAMENT.lateJoinMs);
     expect([n.day, n.phase]).toEqual(['2026-12-08', 'signup']);
     expect(previousTournamentDay(START)).toBe('2026-12-07');
     expect(previousTournamentDay(START - 1)).toBe('2026-12-06');
@@ -147,13 +153,13 @@ describe('torneio diário', () => {
   });
 
   it('a sala só abre 15 min antes; a sala do torneio não aceita entrada por código nem mudança do anfitrião', async () => {
-    const now = { t: START - TOURNAMENT.openBeforeMs - 60_000 };
+    const now = { t: SCHED - TOURNAMENT.openBeforeMs - 60_000 };
     const s = server(now);
     const ana = await s.login('ana');
     await s.send(ana.conn, { t: 'tournament_enter', countryId: 'BRA' });
     expect(ana.last('error')!.message).toMatch(/abre 15 minutos antes/);
 
-    now.t = START - TOURNAMENT.openBeforeMs + 1000;
+    now.t = SCHED - TOURNAMENT.openBeforeMs + 1000;
     await s.send(ana.conn, { t: 'tournament_enter', countryId: 'BRA' });
     const room = ana.last('room')!.room!;
     expect(room.tournament).toEqual({ day: '2026-12-07', startsAt: START });
@@ -218,9 +224,66 @@ describe('torneio diário', () => {
     expect(second!.players.filter((p) => p.isAI)).toHaveLength(TOURNAMENT.minNations - 1);
     expect(first!.players.some((p) => p.isAI)).toBe(false);
 
-    // depois do início, o cartão já fala do torneio de amanhã
+    // regras fixas: só eliminação; IA sorteada entre Fácil e Normal (o sorteio do teste dá Fácil)
+    expect(second!.victoryMode).toBe('elimination');
+    expect(second!.difficulty).toBe('easy');
+
+    // 20h05–20h12: o cartão segue no torneio de hoje (entrada no lugar de bot); depois, o de amanhã
+    await s.send(players[0]!.conn, { t: 'tournament' });
+    expect(players[0]!.last('tournament')!.info).toMatchObject({ day: '2026-12-07', phase: 'late' });
+    now.t = START + TOURNAMENT.lateJoinMs;
+    await s.desk.tick();
     await s.send(players[0]!.conn, { t: 'tournament' });
     expect(players[0]!.last('tournament')!.info).toMatchObject({ day: '2026-12-08', phase: 'signup', count: 0 });
+  });
+
+  it('quem chega até 7 min depois do início assume o país de um bot; sem bot, ou depois disso, não entra', async () => {
+    const now = { t: START - 60_000 };
+    const s = server(now);
+    const ana = await s.login('ana');
+    await s.send(ana.conn, { t: 'tournament_enter', countryId: 'BRA' });
+    const room = s.rooms.get(ana.last('room')!.room!.code)!;
+    now.t = START;
+    await s.desk.tick();
+    expect(room.status).toBe('playing');
+    const bots = room.players.filter((p) => p.isAI);
+    expect(bots).toHaveLength(2);
+    const target = bots[0]!;
+
+    // atrasada: entra na partida em andamento, no lugar do primeiro bot, com o país dele
+    now.t = START + 3 * 60_000;
+    const bia = await s.login('bia');
+    await s.send(bia.conn, { t: 'tournament_enter', countryId: 'ARG' });
+    expect(bia.last('error')).toBeUndefined();
+    const start = bia.last('match_start')!.match;
+    expect(start.yourSlot).toBe(target.slot);
+    const seat = room.players.find((p) => p.slot === target.slot)!;
+    expect(seat).toMatchObject({ isAI: false, userId: 'bia', name: 'bia', countryId: target.countryId });
+    expect(room.players.filter((p) => p.isAI)).toHaveLength(1);
+    // a IA daquele país parou (tática e nacional) e a diplomacia não o trata mais como bot
+    const inner = room as unknown as { ais: { slot: number }[]; nationalAIs: { slot: number }[]; national: { bots: Set<number> } };
+    expect(inner.ais.some((x) => x.slot === target.slot)).toBe(false);
+    expect(inner.nationalAIs.some((x) => x.slot === target.slot)).toBe(false);
+    expect(inner.national.bots.has(target.slot)).toBe(false);
+    // ela já conta como inscrita
+    await s.send(bia.conn, { t: 'tournament' });
+    expect(bia.last('tournament')!.info).toMatchObject({ phase: 'late', signedUp: true });
+
+    // o segundo atrasado pega o outro bot; o terceiro não acha mais nenhum
+    const caio = await s.login('caio');
+    await s.send(caio.conn, { t: 'tournament_enter', countryId: 'ARG' });
+    expect(caio.last('match_start')).toBeDefined();
+    const dani = await s.login('dani');
+    await s.send(dani.conn, { t: 'tournament_enter', countryId: 'ARG' });
+    expect(dani.last('error')!.message).toMatch(/já têm comandante/);
+    expect(room.players.every((p) => !p.isAI)).toBe(true);
+
+    // depois de 20h12 a entrada fecha (vale o torneio de amanhã)
+    now.t = START + TOURNAMENT.lateJoinMs;
+    await s.desk.tick();
+    const edu = await s.login('edu');
+    await s.send(edu.conn, { t: 'tournament_enter', countryId: 'ARG' });
+    expect(edu.last('error')!.message).toMatch(/abre 15 minutos antes/);
   });
 
   it('quem está numa partida não entra; quem está num lobby comum sai dele e entra no torneio', async () => {

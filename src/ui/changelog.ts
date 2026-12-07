@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.6',
+    date: '07/12/2026',
+    items: [
+      'Torneio diário: a partida começa às 20h05 de Washington, com 5 minutos de tolerância depois do horário. A sala continua abrindo às 19h45.',
+      'Chegou atrasado? Até 7 minutos depois do início você ainda entra pelo cartão do torneio, no lugar de um bot e com o país dele.',
+      'No torneio a vitória é só por eliminação, e a IA é sorteada entre Fácil e Normal a cada sala.',
+    ],
+  },
+  {
     version: '1.8.5',
     date: '07/12/2026',
     items: [

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { dayLabel, nextTournament, previousTournamentDay, startOfDay, TOURNAMENT, type TournamentInfo } from '../shared/tournament.ts';
+import { dayLabel, nextTournament, previousTournamentDay, startOfDay, TOURNAMENT, zonedDay, type TournamentInfo } from '../shared/tournament.ts';
+import { DIFFICULTY, type Difficulty } from '../shared/sim/difficulty.ts';
 import type { Connection } from './Connection.ts';
 import { log } from './logger.ts';
 import type { Room } from './Room.ts';
@@ -60,6 +61,9 @@ export function supabaseTournamentBackend(sb: () => SupabaseClient | null): Tour
   };
 }
 
+/** Dia de Washington anterior a `day`. */
+const zonedDayBefore = (day: string): string => zonedDay(startOfDay(day) - 24 * 3600_000);
+
 interface DeskDeps {
   rooms: RoomManager;
   /** Conexões ativas por usuário (as do menu recebem as mudanças). */
@@ -67,6 +71,8 @@ interface DeskDeps {
   /** Sem armazenamento (testes, desenvolvimento): as inscrições ficam só na memória. */
   backend: TournamentBackend | null;
   now?: () => number;
+  /** Sorteio (dificuldade da IA); os testes fixam. */
+  random?: () => number;
 }
 
 /** Quanto tempo vale a consulta dos vencedores do último torneio. */
@@ -80,15 +86,19 @@ export class TournamentDesk {
   private readonly unsynced = new Map<string, number>();
   /** Salas do torneio de cada dia (códigos), enquanto não começam. */
   private readonly roomsOf = new Map<string, string[]>();
+  /** Partidas do dia já começadas, enquanto ainda aceitam quem chega atrasado. */
+  private readonly started = new Map<string, string[]>();
   /** Número de cada sala ("Sala 2") pelo código. */
   private readonly numberOf = new Map<string, number>();
   /** Vencedores conhecidos por dia (das salas que terminaram aqui ou da consulta ao banco). */
   private readonly results = new Map<string, { winners: string[]; at: number; local: boolean }>();
   private openedDay: string | null = null;
   private readonly now: () => number;
+  private readonly random: () => number;
 
   constructor(private readonly deps: DeskDeps) {
     this.now = deps.now ?? Date.now;
+    this.random = deps.random ?? Math.random;
   }
 
   /**
@@ -133,8 +143,10 @@ export class TournamentDesk {
     const list = await this.signups(next.day);
     return {
       day: next.day,
+      scheduledAt: next.scheduledAt,
       startsAt: next.startsAt,
       opensAt: next.opensAt,
+      lateUntil: next.lateUntil,
       phase: next.phase,
       count: list.size,
       names: [...list.values()].slice(0, TOURNAMENT.namesShown),
@@ -143,8 +155,13 @@ export class TournamentDesk {
     };
   }
 
+  /** Vencedores do último torneio que já tem resultado (o de hoje, enquanto é jogado, ainda não tem: vale o de ontem). */
   private async last(now: number): Promise<TournamentInfo['last']> {
     const day = previousTournamentDay(now);
+    return (await this.lastOf(day, now)) ?? (await this.lastOf(zonedDayBefore(day), now));
+  }
+
+  private async lastOf(day: string, now: number): Promise<TournamentInfo['last']> {
     const known = this.results.get(day);
     if (known && (known.local || now - known.at < WINNERS_CACHE_MS)) return known.winners.length ? { day, winners: known.winners } : null;
     if (!this.deps.backend) return null;
@@ -205,23 +222,38 @@ export class TournamentDesk {
   }
 
   /**
-   * Entrada na sala do torneio (só com a sala aberta). Quem não se inscreveu antes entra assim mesmo (e fica inscrito):
-   * o que importa é juntar comandantes. Vai para a primeira sala do dia com vaga, ou abre uma nova.
+   * Entrada no torneio. Com a sala aberta: vai para a primeira sala do dia com vaga, ou abre uma nova. Depois do início
+   * (até `lateJoinMs`): entra na partida no lugar de um bot, com o país dele. Quem não se inscreveu antes entra assim
+   * mesmo (e fica inscrito): o que importa é juntar comandantes.
    */
   async enter(conn: Connection, countryId: string): Promise<string | null> {
     const user = conn.user;
     if (!user) return 'Conectando ao servidor, tente de novo em instantes.';
     const now = this.now();
     const next = nextTournament(now);
-    if (next.phase !== 'open') return `A sala do torneio abre ${Math.round(TOURNAMENT.openBeforeMs / 60_000)} minutos antes do horário.`;
+    if (next.phase === 'signup') return `A sala do torneio abre ${Math.round(TOURNAMENT.openBeforeMs / 60_000)} minutos antes do horário.`;
     const current = this.deps.rooms.findByUser(user.id);
     if (current) {
-      if (current.tournament?.day === next.day && current.status === 'lobby') {
+      // já está numa sala do torneio de hoje (no lobby ou jogando): volta para ela
+      if (current.tournament?.day === next.day && current.status !== 'ended') {
         current.reattach(conn);
         return null;
       }
       if (current.status !== 'lobby') return 'Termine ou saia da partida atual antes de entrar no torneio.';
       current.leave(conn);
+    }
+    if (next.phase === 'late') {
+      const room = this.lateRoom(next.day);
+      if (!room) return 'Todas as nações do torneio de hoje já têm comandante. Até amanhã!';
+      let joined = false;
+      if (!(await this.signups(next.day)).has(user.id)) {
+        await this.signup(conn, true, true);
+        joined = true;
+      }
+      const err = room.takeOverBot(conn);
+      if (!err) log.info('Torneio: entrada atrasada no lugar de um bot', { day: next.day, room: room.code });
+      if (joined) await this.broadcast();
+      return err;
     }
     // a inscrição automática só avisa o menu depois da entrada (senão o próprio jogador recebe "a sala abriu")
     let joined = false;
@@ -233,6 +265,17 @@ export class TournamentDesk {
     const result = this.place(conn, countryId, next.day, next.startsAt);
     if (joined) await this.broadcast();
     return result;
+  }
+
+  /** Partida do dia em andamento com um bot ainda vivo (a com mais comandantes primeiro: junta quem chegou). */
+  private lateRoom(day: string): Room | null {
+    let best: Room | null = null;
+    for (const code of this.started.get(day) ?? []) {
+      const room = this.deps.rooms.get(code);
+      if (!room || room.status !== 'playing' || room.tournament?.day !== day || !room.hasLiveBot()) continue;
+      if (!best || room.humanCount > best.humanCount) best = room;
+    }
+    return best;
   }
 
   /** Põe o jogador na primeira sala do dia com vaga, ou abre a próxima (com o menor número livre). */
@@ -262,7 +305,8 @@ export class TournamentDesk {
     room.isPublic = false;
     room.maxPlayers = TOURNAMENT.maxPerRoom;
     room.mapType = 'random';
-    room.victoryMode = 'territory';
+    // só eliminação (07/12, pedido do responsável); a IA é sorteada entre Fácil e Normal no início (`beginTournament`)
+    room.victoryMode = 'elimination';
     room.globalEvents = true;
     room.difficulty = 'normal';
     room.name = `Torneio ${dayLabel(day)} · Sala ${n}`;
@@ -281,16 +325,27 @@ export class TournamentDesk {
     for (const [day, codes] of this.roomsOf) {
       if (now < startOfDay(day)) continue;
       this.roomsOf.delete(day);
+      const started: string[] = [];
       for (const code of codes) {
         this.numberOf.delete(code);
         const room = this.deps.rooms.get(code);
         if (!room || room.status !== 'lobby' || room.tournament?.day !== day) continue;
         const humans = room.humanCount;
-        if (room.beginTournament(TOURNAMENT.minNations)) log.info('Torneio: partida começou', { day, room: code, humans, nations: room.players.length });
-        else log.info('Torneio: sala sem comandantes conectados', { day, room: code });
+        const difficulty: Difficulty = this.random() < 0.5 ? 'easy' : 'normal';
+        if (room.beginTournament(TOURNAMENT.minNations, difficulty)) {
+          started.push(code);
+          log.info('Torneio: partida começou', { day, room: code, humans, nations: room.players.length, difficulty: DIFFICULTY[difficulty].label });
+        } else log.info('Torneio: sala sem comandantes conectados', { day, room: code });
       }
+      this.started.set(day, started);
       changed = true;
     }
+    // fim da entrada no lugar de bot: o cartão passa para o torneio de amanhã
+    for (const day of this.started.keys())
+      if (now >= startOfDay(day) + TOURNAMENT.lateJoinMs) {
+        this.started.delete(day);
+        changed = true;
+      }
     // armazenamento fora do ar: tenta ler de novo a cada minuto (o que vier soma ao que já está na memória)
     for (const [day, at] of this.unsynced) {
       const map = this.days.get(day);

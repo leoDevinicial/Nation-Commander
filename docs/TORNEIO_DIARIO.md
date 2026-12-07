@@ -1,4 +1,4 @@
-# Torneio diário (07/12, versão 1.8.5)
+# Torneio diário (07/12, versões 1.8.5 e 1.8.6)
 
 Pedido: "Cria um modo torneio onde todo dia ficam partidas pré-programadas pra ocorrer às 8pm horário de Washington DC
 e os jogadores que entrarem durante o dia no site podem clicar lá e se inscrever na partida. A ideia é juntar jogadores
@@ -17,20 +17,31 @@ porque são poucos players agora no começo."
   entrar (e fica inscrito): o objetivo é juntar gente.
 - **No lobby do torneio** não há anfitrião, código de convite, times, bots manuais nem botão de iniciar: o jogador escolhe o
   país e conversa. Um relógio mostra o início no horário local e a contagem regressiva.
-- **No horário** a partida começa sozinha com quem estiver conectado na sala; bots completam até 3 nações.
+- **Às 20h05** (5 min de tolerância depois do horário) a partida começa sozinha com quem estiver conectado na sala; bots
+  completam até 3 nações, com a dificuldade sorteada entre Fácil e Normal (uma por sala, anunciada no canal).
+- **Até 20h12** (7 min depois do início; fase `late`) o cartão mostra "Em andamento · entrada até…" e o botão "Entrar na
+  partida": quem chega assume o país de um bot ainda no jogo, com tudo o que ele já construiu (`Room.takeOverBot`). A IA
+  daquele país (tática e nacional) para na hora, a diplomacia deixa de tratá-lo como bot e a partida segue sem pausa. O
+  servidor escolhe a sala com mais comandantes que ainda tenha bot; sem bot em nenhuma, a entrada é recusada.
+- Pedido de 07/12 (1.8.6): "Vitória mantém só eliminação. Bots sorteados entre fácil e normal. Partida inicia 20h05,
+  tolerância pra entrada de mais 7 min" (a tolerância é entrando no lugar de um bot, escolha do responsável).
 
 ## Regras fixas (`shared/tournament.ts`, `TOURNAMENT`)
 
 | Regra | Valor |
 | --- | --- |
-| Horário | 20:00 em `America/New_York` (21h de Brasília no horário de verão dos EUA, 22h no resto do ano) |
-| Sala abre | 15 min antes |
+| Horário anunciado | 20:00 em `America/New_York` (21h de Brasília no horário de verão dos EUA, 22h no resto do ano) |
+| Sala abre | 15 min antes do horário (19h45) |
+| Início da partida | 5 min depois do horário (20h05, `startDelayMs`) |
+| Entrada atrasada | até 7 min depois do início (20h12, `lateJoinMs`), no lugar de um bot |
 | Comandantes por sala | até 4; passou disso, abre "Sala 2", "Sala 3"… |
 | Nações mínimas | 3 (bots completam) |
-| Mapa / vitória / eventos | sorteado / eliminação ou território / eventos globais ligados / dificuldade normal |
+| Mapa / vitória / eventos / IA | sorteado / só eliminação / eventos globais ligados / Fácil ou Normal (sorteio por sala) |
 | Inscrições por dia | até 500 |
 
-O "dia" do torneio é a data em Washington (`zonedDay`). Às 20h em ponto o próximo torneio passa a ser o de amanhã.
+O "dia" do torneio é a data em Washington (`zonedDay`). Às 20h12 (fim da entrada atrasada) o próximo torneio passa a ser
+o de amanhã. `TournamentInfo` traz `scheduledAt` (20h, mostrado no cartão e na agenda), `startsAt` (20h05, contagem
+regressiva e relógio do lobby) e `lateUntil` (20h12).
 O cálculo do fuso usa `Intl.DateTimeFormat` (duas passagens em `zonedTime`), então a troca do horário de verão dos EUA
 é tratada sem tabela fixa; os testes cobrem dezembro, julho e os dois dias da troca.
 
@@ -66,7 +77,8 @@ porque convidados também se inscrevem. Aplicada no projeto do jogo (`vzzzfselia
 
 `server/tournament.test.ts`: horário com e sem horário de verão; inscrição e desistência gravadas e vistas por todos;
 banco fora do ar; sala que só abre 15 min antes e não aceita código nem ações de anfitrião; numeração das salas;
-divisão em salas de 4 e início com bots; jogador em partida ou em lobby comum; último vencedor; servidor sem torneio.
+divisão em salas de 4 e início às 20h05 com bots (só eliminação, IA sorteada); entrada atrasada no lugar de bot
+até 20h12; jogador em partida ou em lobby comum; último vencedor; servidor sem torneio.
 
 ## Ideias para depois
 

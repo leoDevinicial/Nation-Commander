@@ -171,8 +171,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   material `unitPartMaterial` com `OBJ_INSTANCED`); efeitos escolhidos pelo jogador (`imageFx`, `resolveFx`, `PostFx`,
   `FinishPass`); todo contexto WebGL pede `'high-performance'` e `lib/gpuInfo.ts` avisa da placa integrada.
 - Torneio diário (`docs/TORNEIO_DIARIO.md`, 07/12): partida marcada às 20h de Washington (`shared/tournament.ts`, fuso por
-  `Intl`), inscrição pelo cartão do menu (`TournamentCard`), sala aberta 15 min antes, salas de até 4 e início automático com
-  bots (`server/tournament.ts`, `Room.beginTournament`); sala do torneio sem anfitrião nem entrada por código. Inscrições em
+  `Intl`), inscrição pelo cartão do menu (`TournamentCard`), sala aberta 15 min antes, salas de até 4 e início automático às 20h05
+  com bots Fácil/Normal e vitória só por eliminação (`server/tournament.ts`, `Room.beginTournament`); até 20h12 quem chega
+  assume um bot (`Room.takeOverBot`); sala do torneio sem anfitrião nem entrada por código. Inscrições em
   `tournament_signups` (aplicada em 07/12; com o banco fora do ar, ficam na memória do servidor).
 - Lote de feedback de 06/12 (`docs/FEEDBACK_06_12_VEICULOS.md`, 1.8.4): peças de modernização assentadas por sondagem
   (`EquipmentFit` no `UnitVisuals`), blindado/artilharia/antiaérea refeitos, W A S D Q E só da câmera (`CAMERA_KEYS`; rede

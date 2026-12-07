@@ -72,7 +72,7 @@ function downloadIcs(info: TournamentInfo): void {
     'DURATION:PT1H',
     'RRULE:FREQ=DAILY',
     `SUMMARY:${t('Torneio diário — Nations Commander')}`,
-    `DESCRIPTION:${t('A sala abre 15 minutos antes. Entre pelo cartão do torneio no menu.')} ${url}`,
+    `DESCRIPTION:${t('A sala abre 15 minutos antes e a partida começa 5 minutos depois do horário. Entre pelo cartão do torneio no menu.')} ${url}`,
     `URL:${url}`,
     'BEGIN:VALARM',
     'TRIGGER:-PT15M',
@@ -109,7 +109,11 @@ export function TournamentCard() {
     return () => clearInterval(id);
   }, []);
   // passou do horário de abrir ou de começar: pede o estado de novo (o servidor também avisa)
-  const stale = info !== null && ((info.phase === 'signup' && now >= info.opensAt) || now >= info.startsAt + 5000);
+  // (servidor 1.8.5 não manda `scheduledAt`/`lateUntil`: aí o horário é o próprio início)
+  const lateUntil = info ? (info.lateUntil ?? info.startsAt) : 0;
+  const stale =
+    info !== null &&
+    ((info.phase === 'signup' && now >= info.opensAt) || (info.phase === 'open' && now >= info.startsAt + 2000) || now >= lateUntil + 2000);
   useEffect(() => {
     if (stale && status === 'connected' && serverHas && !isLocal()) gameClient.send({ t: 'tournament' });
   }, [stale, status, serverHas]);
@@ -122,6 +126,8 @@ export function TournamentCard() {
 
   if (!info) return null;
   const open = info.phase === 'open';
+  const late = info.phase === 'late';
+  const scheduledAt = info.scheduledAt ?? info.startsAt;
   const signUp = async (on: boolean) => {
     setBusy(true);
     if (!(await ensureRemote())) return setBusy(false);
@@ -141,7 +147,7 @@ export function TournamentCard() {
   };
 
   return (
-    <Frame innerClassName={`flex flex-col gap-2 p-3 sm:p-4 ${open ? 'bg-[linear-gradient(180deg,rgb(226_181_77/0.14),transparent_70%)]' : ''}`} tour="tournament">
+    <Frame innerClassName={`flex flex-col gap-2 p-3 sm:p-4 ${open || late ? 'bg-[linear-gradient(180deg,rgb(226_181_77/0.14),transparent_70%)]' : ''}`} tour="tournament">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Swords size={15} className="text-brass-400" aria-hidden />
         <span className="nc-kicker">Torneio diário</span>
@@ -153,9 +159,15 @@ export function TournamentCard() {
       <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
         <div className="min-w-0">
           <div className="font-display text-xl leading-none font-bold tracking-wide text-ink-100 uppercase">
-            {whenLabel(info.startsAt, now)} · <span className="nc-num">{clock(info.startsAt)}</span>
+            {whenLabel(scheduledAt, now)} · <span className="nc-num">{clock(scheduledAt)}</span>
           </div>
-          <div className={`mt-1 text-xs ${open ? 'font-semibold text-brass-400' : 'text-ink-300'}`}>{open ? `Sala aberta · ${countdown(info.startsAt - now)}` : countdown(info.startsAt - now)}</div>
+          <div className={`mt-1 text-xs ${open || late ? 'font-semibold text-brass-400' : 'text-ink-300'}`}>
+            {late
+              ? `Em andamento · entrada até ${clock(lateUntil)}`
+              : open
+                ? `Sala aberta · ${countdown(info.startsAt - now)}`
+                : `Partida às ${clock(info.startsAt)} · ${countdown(info.startsAt - now)}`}
+          </div>
         </div>
         <div className="ml-auto flex items-center gap-1.5 text-xs text-ink-300">
           <Users size={13} aria-hidden />
@@ -173,14 +185,16 @@ export function TournamentCard() {
         </ul>
       )}
       <p className="text-[11px] text-ink-400">
-        {open
-          ? 'Entre, escolha o seu país e converse no canal. A partida começa sozinha no horário, com quem estiver na sala; bots completam as vagas.'
-          : 'Todo dia, uma partida marcada para juntar os comandantes. Inscreva-se; a sala abre 15 minutos antes e a partida começa no horário, com bots completando as vagas.'}
+        {late
+          ? 'A partida já começou, mas ainda dá tempo: você entra no lugar de um bot e assume o país dele.'
+          : open
+            ? 'Entre, escolha o seu país e converse no canal. A partida começa sozinha 5 minutos depois do horário; bots completam as vagas, e quem chegar até 7 minutos depois do início assume um bot.'
+            : 'Todo dia, uma partida marcada para juntar os comandantes. Inscreva-se; a sala abre 15 minutos antes do horário e a partida começa 5 minutos depois dele, com bots completando as vagas.'}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        {open ? (
+        {open || late ? (
           <button className="btn btn-primary min-h-8 px-3 text-sm" disabled={busy || status !== 'connected'} onClick={() => void enter()}>
-            <LogIn size={15} aria-hidden /> Entrar na sala
+            <LogIn size={15} aria-hidden /> {late ? 'Entrar na partida' : 'Entrar na sala'}
           </button>
         ) : info.signedUp ? (
           <>
