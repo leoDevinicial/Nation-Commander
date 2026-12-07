@@ -94,6 +94,8 @@ export interface RoomSave {
   idKey?: string;
   /** Partida salva reaberta, ainda esperando todos os comandantes (24/11). */
   suspendWait?: true;
+  /** Partida do torneio diário (07/12): o dia ('AAAA-MM-DD' em Washington). */
+  tournament?: string;
 }
 
 interface RoomPlayer extends RoomPlayerInfo {
@@ -128,6 +130,8 @@ export interface RoomDeps {
    * (testes, partida sem armazenamento), "salvar e sair" é recusado.
    */
   onSuspend?: (room: Room) => Promise<boolean>;
+  /** Torneio diário (07/12): fim de uma partida do torneio, com os nomes dos vencedores ("IA" para bot). */
+  onTournamentEnd?: (day: string, winners: string[]) => void;
 }
 
 /**
@@ -151,6 +155,11 @@ export class Room {
   victoryMode: VictoryMode = 'territory';
   /** Eventos globais (23/11): o anfitrião liga ou desliga na sala. */
   globalEvents = true;
+  /**
+   * Torneio diário (07/12, `server/tournament.ts`): a sala não tem anfitrião de verdade. Ninguém muda a operação, adiciona
+   * bots ou inicia; o servidor completa com bots e começa sozinho em `startsAt`. Só se entra pelo botão do torneio.
+   */
+  tournament: { day: string; startsAt: number } | null = null;
   balanceMode: BalanceMode = 'parity';
   difficulty: Difficulty = 'normal';
   national: NationalSimulation | null = null;
@@ -277,6 +286,7 @@ export class Room {
       ...(this.isPublic ? { isPublic: true } : {}),
       name: this.displayName(),
       ...(this.mode !== 'pvp' || this.players.some((p) => p.isAI) ? { difficulty: this.difficulty } : {}),
+      ...(this.tournament ? { tournament: { ...this.tournament } } : {}),
     };
   }
 
@@ -377,8 +387,13 @@ export class Room {
     this.broadcastRoom();
   }
 
+  /** Pode mexer na operação: o anfitrião, fora do torneio (lá ninguém muda nada). */
+  private hostCan(conn: Connection): boolean {
+    return this.status === 'lobby' && !this.tournament && conn.user?.id === this.hostUserId;
+  }
+
   setBalance(conn: Connection, mode: BalanceMode): void {
-    if (this.status !== 'lobby' || conn.user?.id !== this.hostUserId) return;
+    if (!this.hostCan(conn)) return;
     this.balanceMode = 'parity';
     void mode;
     // mudar a regra exige nova confirmação dos demais
@@ -387,7 +402,7 @@ export class Room {
   }
 
   setDifficulty(conn: Connection, difficulty: Difficulty): void {
-    if (this.status !== 'lobby' || conn.user?.id !== this.hostUserId || (this.mode === 'pvp' && !this.players.some((p) => p.isAI))) return;
+    if (!this.hostCan(conn) || (this.mode === 'pvp' && !this.players.some((p) => p.isAI))) return;
     this.difficulty = difficulty;
     this.system(`Dificuldade da IA: ${DIFFICULTY[difficulty].label} — ${DIFFICULTY[difficulty].description}`);
     this.broadcastRoom();
@@ -395,7 +410,7 @@ export class Room {
 
   /** Anfitrião: número de nações e tipo de mapa. */
   setRoom(conn: Connection, opts: { maxPlayers?: number; mapType?: MapType | 'random'; isPublic?: boolean; name?: string; victoryMode?: VictoryMode; globalEvents?: boolean }): void {
-    if (this.status !== 'lobby' || conn.user?.id !== this.hostUserId) return;
+    if (!this.hostCan(conn)) return;
     // Sandbox (03/11): só o tipo de mapa muda (um inimigo fixo, sala privada)
     if (this.mode === 'sandbox') opts = opts.mapType !== undefined ? { mapType: opts.mapType } : {};
     if (opts.name !== undefined && opts.name !== this.name) {
@@ -425,6 +440,7 @@ export class Room {
   /** Anfitrião: acrescenta uma nação comandada pela IA (bot), com um país ainda livre. */
   addBot(conn: Connection): string | null {
     if (this.status !== 'lobby') return 'A partida já começou';
+    if (this.tournament) return 'No torneio, os bots entram sozinhos no horário para completar a sala';
     if (conn.user?.id !== this.hostUserId) return 'Apenas o anfitrião adiciona bots';
     if (this.mode === 'sandbox') return 'O Sandbox tem um único inimigo';
     if (this.players.length >= this.maxPlayers) {
@@ -454,7 +470,7 @@ export class Room {
   }
 
   removeBot(conn: Connection, slot: Slot): void {
-    if (this.status !== 'lobby' || conn.user?.id !== this.hostUserId) return;
+    if (!this.hostCan(conn)) return;
     const i = this.players.findIndex((p) => p.slot === slot && p.isAI);
     // contra a IA, sempre sobra pelo menos um bot
     if (i < 0 || (this.mode !== 'pvp' && this.players.filter((p) => p.isAI).length <= 1)) return;
@@ -464,7 +480,7 @@ export class Room {
 
   /** Anfitrião: país de um bot, ou sorteado entre os que ninguém da sala usa. Dois bots não repetem país. */
   setBotCountry(conn: Connection, slot: Slot, countryId: string | 'random'): void {
-    if (this.status !== 'lobby' || conn.user?.id !== this.hostUserId) return;
+    if (!this.hostCan(conn)) return;
     const bot = this.players.find((p) => p.slot === slot && p.isAI);
     if (!bot) return;
     const taken = this.players.filter((p) => p !== bot).map((p) => p.countryId);
@@ -476,7 +492,8 @@ export class Room {
 
   /** Time do próprio jogador, ou de um bot pelo anfitrião (1 a 3; null = sem time). */
   setTeam(conn: Connection, slot: Slot, team: number | null): void {
-    if (this.status !== 'lobby' || this.mode === 'sandbox') return;
+    // torneio: todos contra todos (sem times)
+    if (this.status !== 'lobby' || this.mode === 'sandbox' || this.tournament) return;
     const p = this.players.find((x) => x.slot === slot);
     if (!p) return;
     const own = !p.isAI && p.userId === conn.user?.id;
@@ -485,6 +502,39 @@ export class Room {
     p.team = team;
     if (!p.isAI && p.userId !== this.hostUserId) p.ready = false;
     this.broadcastRoom();
+  }
+
+  /**
+   * Torneio diário: no horário, bots completam a sala até `minNations` nações (com países livres) e a partida começa,
+   * sem esperar o "pronto" de ninguém. Sala sem nenhum comandante conectado não começa (false: o chamador a descarta).
+   */
+  beginTournament(minNations: number): boolean {
+    if (!this.tournament || this.status !== 'lobby') return false;
+    if (!this.players.some((p) => !p.isAI && p.connected)) return false;
+    while (this.players.length < minNations) {
+      const used = new Set(this.players.map((p) => p.slot));
+      let slot = 0;
+      while (used.has(slot)) slot++;
+      const bots = this.players.filter((p) => p.isAI).length;
+      this.players.push({
+        slot,
+        userId: null,
+        name: bots === 0 ? 'IA Tática' : `IA Tática ${bots + 1}`,
+        countryId: randomFreeCountry(this.players.map((p) => p.countryId), this.rand),
+        ready: true,
+        isAI: true,
+        connected: true,
+        conn: null,
+        disconnectedAt: null,
+        team: null,
+      });
+      this.players.sort((a, b) => a.slot - b.slot);
+    }
+    this.maxPlayers = Math.max(this.maxPlayers, this.players.length);
+    for (const p of this.players) p.ready = true;
+    this.system('Torneio: a operação começou.');
+    this.beginMatch();
+    return true;
   }
 
   /** Tutorial: a partida começa na hora, sem lobby. */
@@ -503,6 +553,7 @@ export class Room {
 
   start(conn: Connection): string | null {
     if (this.status !== 'lobby') return 'A partida já começou';
+    if (this.tournament) return 'A partida do torneio começa sozinha no horário';
     if (conn.user!.id !== this.hostUserId) return 'Apenas o anfitrião pode iniciar';
     if (this.players.length < 2) return 'Aguardando outro jogador ou adicione um bot';
     // pelo menos dois lados: times iguais para todos não fazem uma guerra
@@ -699,6 +750,7 @@ export class Room {
       report: { samples: this.reportSamples, bestRank: [...this.bestRank] },
       ...(this.idKey ? { idKey: this.idKey } : {}),
       ...(this.awaitingAll ? { suspendWait: true as const } : {}),
+      ...(this.tournament ? { tournament: this.tournament.day } : {}),
     };
   }
 
@@ -712,6 +764,7 @@ export class Room {
     const room = new Room(save.code, save.mode, null, deps);
     const now = room.now();
     room.hostUserId = save.hostUserId;
+    if (save.tournament) room.tournament = { day: save.tournament, startsAt: save.startedAt };
     room.balanceMode = 'parity';
     room.seed = save.seed;
     room.startedAt = save.startedAt;
@@ -1668,7 +1721,7 @@ export class Room {
             })),
             balance_mode: this.balanceMode,
             // KAC: integridade da partida vai junto no histórico (não vai para a tela dos jogadores)
-            report: { ...report, integrity: this.integrityReport(sim), connection: this.connectionReport() },
+            report: { ...report, integrity: this.integrityReport(sim), connection: this.connectionReport(), ...(this.tournament ? { tournament: this.tournament.day } : {}) },
           }),
           RECORD_TIMEOUT_MS,
           false,
@@ -1677,6 +1730,8 @@ export class Room {
         log.error('Erro ao gravar partida', { err: String(err) });
       }
     }
+
+    if (this.tournament) this.deps.onTournamentEnd?.(this.tournament.day, this.players.filter((p) => result(p.slot) === 'win').map((p) => (p.isAI ? 'IA' : p.name)));
 
     const end: MatchEndInfo = {
       winnerSlot,

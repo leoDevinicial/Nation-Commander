@@ -57,6 +57,8 @@ export class Connection {
   resume: { tick: number; key: string } | null = null;
   /** Diagnósticos do navegador recebidos nesta conexão (teto `CLIENT_DIAG_PER_CONNECTION`). */
   diagCount = 0;
+  /** Torneio diário (07/12): o jogador já pediu o estado; recebe as mudanças enquanto estiver no menu. */
+  tournamentWatch = false;
 
   constructor(readonly ws: WebSocket) {}
 

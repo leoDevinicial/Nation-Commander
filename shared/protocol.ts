@@ -1,3 +1,4 @@
+import type { TournamentInfo } from './tournament.ts';
 import type { TutorialFact, TutorialView } from './tutorial/script.ts';
 import type { Command } from './sim/commands.ts';
 import type { MatchReport } from './sim/report.ts';
@@ -143,6 +144,8 @@ export interface RoomInfo {
   victoryMode?: VictoryMode;
   /** Eventos globais ligados (23/11). */
   globalEvents?: boolean;
+  /** Sala do torneio diário (07/12): sem anfitrião de verdade, começa sozinha em `startsAt`. */
+  tournament?: { day: string; startsAt: number };
 }
 
 /** `territory`: vence quem eliminar os outros ou dominar o território; `elimination`: só eliminando. */
@@ -277,7 +280,14 @@ export type ClientMessage =
   | { t: 'suspend'; action: 'request' | 'accept' | 'decline' }
   | { t: 'saved_list' }
   | { t: 'saved_resume'; code: string }
-  | { t: 'saved_delete'; code: string };
+  | { t: 'saved_delete'; code: string }
+  /**
+   * Torneio diário (07/12, `docs/TORNEIO_DIARIO.md`): pedir o estado, inscrever-se (ou desistir) e, com a sala aberta,
+   * entrar na partida do dia.
+   */
+  | { t: 'tournament' }
+  | { t: 'tournament_signup'; on: boolean }
+  | { t: 'tournament_enter'; countryId: string };
 
 /** Partida salva para continuar depois (lista do menu). */
 export interface SavedMatchInfo {
@@ -320,6 +330,8 @@ export type ServerMessage =
   | { t: 'suspended'; code: string }
   /** Outro comandante reabriu uma partida salva de que você participa. */
   | { t: 'saved_invite'; code: string; by: string }
+  /** Torneio diário (07/12): o estado para este jogador (pedido, mudança na lista ou abertura da sala). */
+  | { t: 'tournament'; info: TournamentInfo }
   | { t: 'feedback_ok' }
   /** Resultado da partida local recebido (o navegador apaga a cópia guardada). */
   | { t: 'local_match_ok'; id: string }

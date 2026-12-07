@@ -156,6 +156,8 @@ export interface MatchRecord {
     integrity?: MatchIntegrity;
     /** Quedas de conexão por jogador (20/11): quantas, a mais longa e o motivo de cada uma. */
     connection?: { slot: Slot; drops: number; longestOfflineS: number; causes: Record<string, number> }[];
+    /** Partida do torneio diário (07/12): o dia em Washington ('AAAA-MM-DD'). */
+    tournament?: string;
   };
 }
 

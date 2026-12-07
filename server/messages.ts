@@ -189,6 +189,12 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return data.action === 'request' || data.action === 'accept' || data.action === 'decline' ? { t: 'suspend', action: data.action } : null;
     case 'saved_list':
       return { t: 'saved_list' };
+    case 'tournament':
+      return { t: 'tournament' };
+    case 'tournament_signup':
+      return typeof data.on === 'boolean' ? { t: 'tournament_signup', on: data.on } : null;
+    case 'tournament_enter':
+      return isCountryId(data.countryId) ? { t: 'tournament_enter', countryId: data.countryId } : null;
     case 'saved_resume':
     case 'saved_delete':
       return typeof data.code === 'string' && /^[A-Z0-9]{5}$/.test(data.code) ? { t: data.t, code: data.code } : null;

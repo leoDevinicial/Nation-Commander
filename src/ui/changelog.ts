@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.5',
+    date: '07/12/2026',
+    items: [
+      'Torneio diário: todo dia às 20h de Washington (22h em Brasília agora; 21h de março a novembro, no horário de verão dos EUA) há uma partida marcada. Inscreva-se pelo cartão do torneio no menu a qualquer hora do dia; ele mostra o horário no seu relógio.',
+      'A sala do torneio abre 15 minutos antes: entre, escolha o país e converse no canal. A partida começa sozinha no horário, com salas de até 4 comandantes e bots completando as vagas.',
+      'Lembrete: o botão Agenda põe o torneio no seu calendário (Google, Apple, Outlook) com aviso 15 minutos antes, e o navegador avisa quando a sala abre.',
+      'O cartão mostra quem já se inscreveu e quem venceu o torneio do dia anterior.',
+    ],
+  },
+  {
     version: '1.8.4',
     date: '06/12/2026',
     items: [

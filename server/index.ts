@@ -17,18 +17,29 @@ import { KNPS_DEFLATE } from './knps/transport.ts';
 import { RegionTelemetry, regionFromEnv } from './knps/region.ts';
 import { getSupabase, kacSupabaseBackend, recordMatch, verifyAccessToken } from './supabase.ts';
 import { LeaderboardCache } from './leaderboard.ts';
+import { supabaseTournamentBackend, TournamentDesk } from './tournament.ts';
 import { DbDetailsCache, DbStatsCache, PROVISIONAL_DETAILS_KEY_SHA256, PROVISIONAL_STATS_TOKEN, StatsGate, matchTally, recentMatches } from './stats.ts';
 
 // partidas em andamento sobrevivem a reinícios: Supabase em produção, arquivos no desenvolvimento
 const sb = getSupabase();
 const store: MatchStore | null = sb ? new SupabaseMatchStore(sb) : config.matchStoreDir ? new FileMatchStore(config.matchStoreDir) : null;
-const rooms = new RoomManager({ reconnectGraceMs: config.reconnectGraceMs, reconnectGracePvpMs: config.reconnectGracePvpMs, record: recordMatch }, config.maxRooms, store);
+// torneio diário (07/12): o fim de cada partida do torneio vai para o cartão do menu na hora (o banco demora um pouco)
+let tournament: TournamentDesk | null = null;
+const rooms = new RoomManager(
+  { reconnectGraceMs: config.reconnectGraceMs, reconnectGracePvpMs: config.reconnectGracePvpMs, record: recordMatch, onTournamentEnd: (day, winners) => tournament?.recordResult(day, winners) },
+  config.maxRooms,
+  store,
+);
 const deps: HandlerDeps = {
   rooms,
   allowGuests: config.allowGuests,
   verify: verifyAccessToken,
   sessions: new Map(),
 };
+tournament = new TournamentDesk({ rooms, sessions: deps.sessions, backend: sb ? supabaseTournamentBackend(getSupabase) : null });
+deps.tournament = tournament;
+// relógio do torneio: abre a sala 15 min antes e começa as partidas às 20h de Washington
+setInterval(() => void tournament?.tick().catch((err: unknown) => log.error('Erro no relógio do torneio', { err: String(err) })), 5_000).unref();
 
 log.info(store ? 'Partidas em andamento são salvas' : 'Partidas em andamento NÃO são salvas (sem Supabase nem MATCH_STORE_DIR)', { store: store?.kind ?? null });
 

@@ -36,7 +36,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { countryName } from '../../../shared/data/countries.ts';
 import { DIFFICULTIES, DIFFICULTY } from '../../../shared/sim/difficulty.ts';
 import { VICTORY } from '../../../shared/sim/config.ts';
@@ -142,7 +142,9 @@ export function LobbyScreen() {
   const [open, setOpen] = useState<number | null>(null);
   if (!room || !me) return null;
 
-  const isHost = room.hostUserId === me.id;
+  // torneio diário (07/12): ninguém é anfitrião de verdade; o servidor completa com bots e começa no horário
+  const tournament = room.tournament ?? null;
+  const isHost = room.hostUserId === me.id && !tournament;
   const mine = room.players.find((p) => p.userId === me.id);
   const others = room.players.filter((p) => p.userId !== room.hostUserId);
   const canStart = isHost && room.players.length >= 2 && others.every((p) => p.ready || p.isAI);
@@ -155,12 +157,12 @@ export function LobbyScreen() {
   const globalEvents = room.globalEvents ?? true;
   const size = mapSizeFor(room.maxPlayers, sizeType(room.mapType));
   const showDifficulty = room.mode !== 'pvp' || room.players.some((p) => p.isAI);
-  const ready = (p: Player) => !!p.ready || !!p.isAI || p.userId === room.hostUserId;
+  const ready = (p: Player) => !!tournament || !!p.ready || !!p.isAI || p.userId === room.hostUserId;
   const waiting = room.players.filter((p) => !ready(p));
   const unread = tab !== 'chat' && lastChat > seenChat ? Math.min(9, lastChat - seenChat) : 0;
   const teams = room.players.map((p) => p.team ?? 0);
   const teamCounts = [1, 2, 3].map((t) => teams.filter((x) => x === t).length).filter((n) => n > 0);
-  const kicker = sandbox ? 'Sala de Situação · Sandbox' : room.mode === 'vs_ai' ? 'Sala de Situação · Contra a IA' : 'Sala de Situação · Multijogador';
+  const kicker = sandbox ? 'Sala de Situação · Sandbox' : room.mode === 'vs_ai' ? 'Sala de Situação · Contra a IA' : tournament ? 'Sala de Situação · Torneio diário' : 'Sala de Situação · Multijogador';
   const title = sandbox ? 'Modo Sandbox' : room.mode === 'vs_ai' ? 'Operação contra a IA' : (room.name ?? 'Sala multijogador');
 
   const copy = async () => {
@@ -209,7 +211,7 @@ export function LobbyScreen() {
               </button>
             ))}
           </div>
-          {pvp && (
+          {pvp && !tournament && (
             <div className="ml-auto flex items-center gap-3 border border-brass-400/35 bg-brass-400/[0.05] py-1 pr-1.5 pl-3" style={{ clipPath: 'polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px)' }}>
               <span className="lb-codelabel nc-kicker hidden leading-tight sm:block">
                 Código
@@ -225,7 +227,8 @@ export function LobbyScreen() {
               </button>
             </div>
           )}
-          {pvp && (
+          {tournament && <TournamentClock startsAt={tournament.startsAt} />}
+          {pvp && !tournament && (
             <label className={`flex items-center gap-2 text-xs font-semibold ${isHost ? 'cursor-pointer' : 'opacity-70'}`} title='Sala pública: aparece em "Salas públicas" no menu; sem marcar, só entra quem tiver o código'>
               <input type="checkbox" className="accent-[#e0b44c]" checked={!!room.isPublic} disabled={!isHost} onChange={(e) => gameClient.send({ t: 'set_room', isPublic: e.target.checked })} />
               Pública
@@ -368,7 +371,7 @@ export function LobbyScreen() {
             )}
             <p className="lb-hint mt-auto flex items-center gap-1.5 text-[11px] text-ink-400">
               <Crown size={13} className="shrink-0" aria-hidden />
-              {isHost ? 'Você é o anfitrião: só você altera a operação.' : 'Só o anfitrião altera a operação.'}
+              {tournament ? 'Torneio: a operação é a mesma em todas as salas do dia.' : isHost ? 'Você é o anfitrião: só você altera a operação.' : 'Só o anfitrião altera a operação.'}
             </p>
           </Frame>
 
@@ -399,6 +402,8 @@ export function LobbyScreen() {
                 <div className="flex items-center gap-1 text-xs text-signal-amber max-sm:hidden">
                   <Hourglass size={12} aria-hidden /> Aguardando <span translate="no">{waiting.map((p) => p.name).join(', ')}</span>
                 </div>
+              ) : tournament ? (
+                <div className="text-xs text-ink-400 max-sm:hidden">Bots completam as vagas no horário</div>
               ) : room.players.length < 2 ? (
                 <div className="text-xs text-signal-amber max-sm:hidden">Precisa de pelo menos 2 nações</div>
               ) : null}
@@ -424,7 +429,11 @@ export function LobbyScreen() {
             <button className="btn btn-danger" onClick={() => gameClient.send({ t: 'leave_room' })}>
               <LogOut size={15} aria-hidden /> Sair
             </button>
-            {isHost ? (
+            {tournament ? (
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-brass-400">
+                <Hourglass size={15} aria-hidden /> Começa sozinha no horário
+              </span>
+            ) : isHost ? (
               <button
                 className="btn btn-primary btn-hero"
                 disabled={!canStart}
@@ -455,6 +464,31 @@ export function LobbyScreen() {
   );
 }
 
+/** Torneio diário: horário de início (relógio do jogador) e a contagem regressiva. */
+function TournamentClock({ startsAt }: { startsAt: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const left = Math.max(0, Math.ceil((startsAt - now) / 1000));
+  const mm = Math.floor(left / 60);
+  const ss = String(left % 60).padStart(2, '0');
+  return (
+    <div className="ml-auto flex items-center gap-3 border border-brass-400/35 bg-brass-400/[0.05] py-1 pr-3 pl-3" style={{ clipPath: 'polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px)' }}>
+      <Swords size={18} className="text-brass-400" aria-hidden />
+      <span className="lb-codelabel nc-kicker hidden leading-tight sm:block">
+        Início
+        <br />
+        {new Date(startsAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+      </span>
+      <span className="nc-num text-xl font-bold tracking-[0.12em] text-brass-400 sm:text-3xl" style={{ textShadow: '0 0 14px rgb(226 181 77 / 0.35)' }}>
+        {mm}:{ss}
+      </span>
+    </div>
+  );
+}
+
 function SummaryChip({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-[3px] border border-ink-600 px-1.5 py-0.5 text-[11.5px] font-semibold text-ink-300">
@@ -469,7 +503,8 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
   const color = factionColor(p.slot);
   const ref = countryReference(p.countryId);
   const region = REGION_INFO[regionOf(p.countryId)];
-  const host = p.userId === room.hostUserId;
+  // no torneio não há anfitrião: o servidor decide a operação
+  const host = p.userId === room.hostUserId && !room.tournament;
   return (
     <div
       className={`relative border px-2.5 py-2 pl-4 sm:px-3 ${isMe ? 'border-brass-400/30 bg-gradient-to-r from-brass-400/[0.06] to-ink-950/45' : 'border-ink-700 bg-ink-950/45'}`}
@@ -504,7 +539,7 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
                 <div className="py-1 text-sm text-ink-200">{countryName(p.countryId)}</div>
               )}
             </div>
-            {!sandbox && room.maxPlayers > 2 && (
+            {!sandbox && !room.tournament && room.maxPlayers > 2 && (
               <select
                 className="field w-auto py-1 font-mono text-[11px]"
                 aria-label={`Time de ${p.name}`}

@@ -10,6 +10,7 @@ import { applyNationalMessage, useNationalStore } from '../state/useNationalStor
 import { applyOpsMessage, useOpsStore } from '../state/useOpsStore.ts';
 import { useTutorialStore } from '../state/useTutorialStore.ts';
 import { useSavedStore } from '../state/useSavedStore.ts';
+import { onTournamentInfo, serverKnowsTournament, useTournamentStore } from '../state/useTournamentStore.ts';
 import { refreshLocalSaved } from '../net/savedLocal.ts';
 
 /** Liga mensagens do servidor de jogo ao estado da aplicação. Chamar uma vez. */
@@ -29,6 +30,7 @@ export function wireGameClient(): void {
     switch (msg.t) {
       case 'welcome':
         useAppStore.setState({ serverUser: msg.user });
+        useTournamentStore.getState().set({ serverHas: serverKnowsTournament(msg.serverVersion) });
         break;
       // partidas salvas (24/11)
       case 'saved_list':
@@ -48,6 +50,10 @@ export function wireGameClient(): void {
         break;
       case 'saved_invite':
         useSavedStore.getState().set({ invite: { code: msg.code, by: msg.by } });
+        break;
+      // torneio diário (07/12)
+      case 'tournament':
+        onTournamentInfo(msg.info);
         break;
       case 'room': {
         useAppStore.setState({ room: msg.room });

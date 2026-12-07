@@ -25,6 +25,7 @@ import { DISCORD_URL, DiscordInvite, DiscordLogo } from '../components/DiscordIn
 import { SupportCard } from '../components/SupportCard.tsx';
 import { CommsNotice } from '../components/CommsNotice.tsx';
 import { SavedMatches } from '../components/SavedMatches.tsx';
+import { TournamentCard } from '../components/TournamentCard.tsx';
 import { autoFullscreen, FullscreenButton } from '../components/FullscreenButton.tsx';
 
 /**
@@ -229,6 +230,9 @@ export function MenuScreen() {
           </div>
           <div className="mt-3 max-w-[560px]">
             <PresetAdvice />
+          </div>
+          <div className="mt-3 max-w-[560px]">
+            <TournamentCard />
           </div>
           <div className="mt-3 max-w-[560px]">
             <SavedMatches />

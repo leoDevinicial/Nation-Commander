@@ -10,6 +10,7 @@ import { guestIdentity, publicId } from './kac/identity.ts';
 import { kacJournal } from './kac/journal.ts';
 import { networkGuard, type NetworkGuard } from './kac/network.ts';
 import { CommunityChat } from './communityChat.ts';
+import type { TournamentDesk } from './tournament.ts';
 import { log } from './logger.ts';
 
 export interface HandlerDeps {
@@ -33,6 +34,8 @@ export interface HandlerDeps {
   recordLocalMatch?: (rec: MatchRecord) => Promise<boolean>;
   /** Partidas locais já recebidas (id → quando): o navegador repete até receber a confirmação. */
   localMatches?: Map<string, number>;
+  /** Torneio diário (07/12). Sem ele (partida local no navegador, testes antigos), o torneio não existe. */
+  tournament?: TournamentDesk;
 }
 
 /** Resultados de partidas locais aceitos por usuário: no máximo um a cada tanto (ms). */
@@ -161,11 +164,17 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
         conn.send({ t: 'error', code: 'room', message: 'Sala não encontrada.' });
         return;
       }
-      if (room && room !== target) room.leave(conn);
       if (target.hasUser(conn.user.id)) {
+        if (room && room !== target) room.leave(conn);
         target.reattach(conn);
         return;
       }
+      // sala do torneio: só se entra pelo botão do torneio no menu (a inscrição e a vaga são conferidas lá)
+      if (target.tournament) {
+        conn.send({ t: 'error', code: 'room', message: 'Esta é uma sala do torneio diário: entre pelo cartão do torneio no menu.' });
+        return;
+      }
+      if (room && room !== target) room.leave(conn);
       const err = target.join(conn, msg.countryId);
       if (err) conn.send({ t: 'error', code: 'room', message: err });
       return;
@@ -325,6 +334,19 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
     case 'saved_list':
       conn.send({ t: 'saved_list', items: await deps.rooms.listSaved(conn.user.id) });
       return;
+    case 'tournament':
+      if (deps.tournament) await deps.tournament.send(conn);
+      return;
+    case 'tournament_signup':
+    case 'tournament_enter': {
+      if (!deps.tournament) {
+        conn.send({ t: 'error', code: 'tournament', message: 'O torneio diário roda só no servidor on-line.' });
+        return;
+      }
+      const err = msg.t === 'tournament_signup' ? await deps.tournament.signup(conn, msg.on) : await deps.tournament.enter(conn, msg.countryId);
+      if (err) conn.send({ t: 'error', code: 'tournament', message: err });
+      return;
+    }
     case 'saved_resume': {
       if (room && room.status !== 'ended') {
         conn.send({ t: 'cmd_rejected', reason: 'Saia da sala atual antes de continuar uma partida salva.' });
