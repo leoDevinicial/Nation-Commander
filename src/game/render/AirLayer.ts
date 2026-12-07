@@ -5,7 +5,7 @@ import type { Effects } from './Effects.ts';
 import { factionColor } from './palette.ts';
 import type { ModelLayers } from './models/kit.ts';
 import { AIRBASE_RUNWAY, AIRBASE_SLOTS, DRONE_PROP_X, FIGHTER_SCALE, aircraftModel, bomberStoresModel, cruiseMissileModel, droneModel, droneProp, missileModel } from './models/military.ts';
-import { glowTexture, volumetricSmokeTexture } from './textures.ts';
+import { glowTexture, softShadowTexture, volumetricSmokeTexture } from './textures.ts';
 
 type Flight = AirView['flights'][number];
 type Launch = AirView['launches'][number];
@@ -188,7 +188,7 @@ function shadowGeometry(): THREE.PlaneGeometry {
   return shadowGeo;
 }
 function shadowMaterial(): THREE.MeshBasicMaterial {
-  return (shadowMat ??= new THREE.MeshBasicMaterial({ color: '#000000', alphaMap: glowTexture(), transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  return (shadowMat ??= new THREE.MeshBasicMaterial({ color: '#000000', alphaMap: softShadowTexture(), transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
 }
 
 let ribbonMat: THREE.MeshBasicMaterial | null = null;
@@ -1727,7 +1727,9 @@ export class AirLayer {
       t.shadow.visible = g.visible;
       t.shadow.position.set(t.pos.x, gy + 0.06, t.pos.z);
       t.shadow.rotation.y = -t.heading;
-      t.shadow.scale.set(1.8, 1, 2.4);
+      // do tamanho do drone (2 de comprimento, 3,5 de envergadura), um pouco mais difusa quanto mais alto ele voa
+      const sk = 0.85 + Math.min(0.4, Math.max(0, t.pos.y - gy) * 0.03);
+      t.shadow.scale.set(1.7 * sk, 1, 3.0 * sk);
       // dá para assumir: anel pulsando no chão, embaixo do drone
       const open = (d.takeover ?? 0) > 0 && !d.controlled;
       t.hint.visible = open;

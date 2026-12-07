@@ -51,6 +51,20 @@ export const DRONE = {
   aaChance: 0.12,
   /** Sem comando do piloto por tanto tempo (conexão caiu), o drone segue reto, nivelado. */
   inputTimeoutSeconds: 2,
+  /**
+   * Ataque final do piloto automático (07/12): a esta distância por unidade de altura (mais `terminalBase`) ele entra
+   * no mergulho em linha reta até o alvo, acelerando, a até `terminalDive` unidades/s de descida. Antes o mergulho
+   * começava a 9 do alvo, descendo no máximo 2,85/s: o drone passava do ponto, ficava rodando em volta dele e, sem um
+   * prédio alto ali, só caía quando a bateria acabava.
+   */
+  terminalPerAlt: 2.2,
+  terminalBase: 2,
+  terminalDive: 9,
+  /** Tropa inimiga a até esta distância do ponto escolhido: o drone trava nela e a segue no mergulho. */
+  lockRadius: 4,
+  /** Espoleta de proximidade: passa a esta folga de uma tropa inimiga, abaixo de `fuseAlt`, e explode. */
+  fuseMargin: 0.7,
+  fuseAlt: 1.6,
 };
 
 export type DronePhase = 'flight' | 'done';
@@ -75,8 +89,12 @@ export interface Drone {
   /** Manche já suavizado (o que está valendo neste passo); vai de 0 até `input` aos poucos. */
   turnNow?: number;
   climbNow?: number;
-  /** Ticks no mergulho final do piloto automático (passou do limite sem acertar: desce reto, não fica rodando). */
+  /** Ticks no mergulho final do piloto automático (saves antigos; o mergulho de hoje é `terminal`). */
   diveTicks?: number;
+  /** No ataque final do piloto automático (mergulho em linha reta até o alvo). */
+  terminal?: boolean;
+  /** Tropa em que o drone travou no ataque final (segue a posição dela). */
+  lockId?: number;
   lastInputTick: number;
   phase: DronePhase;
   end?: DroneEnd;
@@ -154,7 +172,8 @@ export class DroneSystem {
       // devolvido ao piloto automático: mergulha logo à frente, no rumo em que está (antes voltava ao ponto do
       // lançamento e, perto dele, ficava rodando em círculo até a bateria acabar)
       d.target = this.sim.clampToMap({ x: d.pos.x + Math.cos(d.heading) * 10, y: d.pos.y + Math.sin(d.heading) * 10 });
-      d.diveTicks = 0;
+      d.terminal = false;
+      d.lockId = undefined;
     }
     return null;
   }
@@ -190,20 +209,23 @@ export class DroneSystem {
         climb = stale ? 0 : d.input.climb;
         throttle = stale ? 0 : d.input.throttle;
       } else {
-        // piloto automático: aponta para o alvo, voa na altitude de cruzeiro e mergulha nos últimos metros
+        // piloto automático: aponta para o alvo e voa na altitude de cruzeiro; perto dele, mergulha em linha reta
+        const flat = Math.hypot(d.target.x - d.pos.x, d.target.y - d.pos.y);
+        if (!d.terminal && flat <= d.alt * DRONE.terminalPerAlt + DRONE.terminalBase) {
+          d.terminal = true;
+          d.lockId = this.lockOn(d)?.id;
+        }
+        if (d.terminal) {
+          this.terminalStep(d, dt);
+          this.hitCheck(d);
+          continue;
+        }
         const want = Math.atan2(d.target.y - d.pos.y, d.target.x - d.pos.x);
         turn = clamp(angDiff(want, d.heading) * 2, -1, 1);
-        const flat = Math.hypot(d.target.x - d.pos.x, d.target.y - d.pos.y);
-        // em cruzeiro, passa por cima do que estiver no caminho (prédio alto à frente); no mergulho final, vai no alvo
-        const wantAlt = flat < 9 ? flat * 0.45 : Math.max(DRONE.cruiseAlt, this.obstacleAhead(d) + 1.2);
+        // em cruzeiro, passa por cima do que estiver no caminho (prédio alto à frente)
+        const wantAlt = Math.max(DRONE.cruiseAlt, this.obstacleAhead(d) + 1.2);
         climb = clamp((wantAlt - d.alt) * 0.8, -1, 1);
-        throttle = flat < 9 ? 0.3 : 0;
-        // o alvo ficou dentro do raio de curva: em vez de circular em volta dele, desce reto onde está
-        d.diveTicks = flat < 9 ? (d.diveTicks ?? 0) + 1 : 0;
-        if (d.diveTicks > 4 * TICK_RATE) {
-          turn = 0;
-          climb = -1;
-        }
+        throttle = 0;
       }
       // o manche chega aos poucos: curva e subida sem trancos (no piloto automático também)
       const k = Math.min(1, dt * DRONE.stickResponse);
@@ -222,23 +244,78 @@ export class DroneSystem {
       d.pos = { x: d.pos.x + Math.cos(d.heading) * d.speed * dt, y: d.pos.y + Math.sin(d.heading) * d.speed * dt };
       // bateria: acelerar gasta mais
       d.battery -= 1 + Math.max(0, throttle) * 0.8;
-      const inMap = this.sim.clampToMap(d.pos);
-      if (inMap.x !== d.pos.x || inMap.y !== d.pos.y) {
-        d.pos = inMap;
-        this.explode(d, 'impact');
-        continue;
-      }
-      if (this.collides(d)) {
-        this.explode(d, 'impact');
-        continue;
-      }
-      if (d.battery <= 0) {
-        this.explode(d, 'battery');
-        continue;
-      }
-      if (tick % TICK_RATE === 0 && this.rand() < this.aaChance(d)) this.explode(d, 'shot_down');
+      this.hitCheck(d);
     }
     if (tick % (TICK_RATE * 30) === 0) this.drones = this.drones.filter((d) => d.phase === 'flight' || tick - (d.endTick ?? tick) < TICK_RATE * 20);
+  }
+
+  /**
+   * Choque com a borda do mapa, o chão, um prédio ou uma tropa; bateria; antiaérea. Devolve true se o drone acabou
+   * neste passo.
+   */
+  private hitCheck(d: Drone): boolean {
+    const inMap = this.sim.clampToMap(d.pos);
+    if (inMap.x !== d.pos.x || inMap.y !== d.pos.y) {
+      d.pos = inMap;
+      this.explode(d, 'impact');
+      return true;
+    }
+    if (this.collides(d)) {
+      this.explode(d, 'impact');
+      return true;
+    }
+    if (d.battery <= 0) {
+      this.explode(d, 'battery');
+      return true;
+    }
+    if (this.sim.tick % TICK_RATE === 0 && this.rand() < this.aaChance(d)) {
+      this.explode(d, 'shot_down');
+      return true;
+    }
+    return false;
+  }
+
+  /** Tropa inimiga mais perto do ponto escolhido, a até `lockRadius` dele (o alvo do mergulho final). */
+  private lockOn(d: Drone): { id: number } | null {
+    let best: { id: number } | null = null;
+    let bestD = DRONE.lockRadius;
+    for (const u of this.sim.units) {
+      if (u.hp <= 0 || !this.sim.hostile(d.owner, u.owner) || UNITS[u.type].naval) continue;
+      const dd = Math.hypot(u.pos.x - d.target.x, u.pos.y - d.target.y);
+      if (dd <= bestD) {
+        bestD = dd;
+        best = u;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Mergulho final do piloto automático: segue a tropa travada (se ainda viva), vira forte para o alvo, acelera e
+   * desce na reta que chega ao chão no ponto do alvo. Com o alvo já para trás (passou por cima), desce na vertical.
+   */
+  private terminalStep(d: Drone, dt: number): void {
+    if (d.lockId !== undefined) {
+      const u = this.sim.units.find((x) => x.id === d.lockId);
+      if (u && u.hp > 0) d.target = { ...u.pos };
+      else d.lockId = undefined;
+    }
+    const flat = Math.hypot(d.target.x - d.pos.x, d.target.y - d.pos.y);
+    const diff = angDiff(Math.atan2(d.target.y - d.pos.y, d.target.x - d.pos.x), d.heading);
+    const behind = flat < 0.6 || Math.abs(diff) > 1.3;
+    d.turnNow = clamp(diff * 3, -1, 1);
+    d.climbNow = -1;
+    if (!behind) d.heading += clamp(diff * 3, -1, 1) * DRONE.turnRate * 1.8 * dt;
+    d.speed += (DRONE.boostSpeed - d.speed) * Math.min(1, dt * 1.5);
+    const along = behind ? 0 : d.speed;
+    // reta até o chão no alvo: descida = altura × velocidade / distância (limitada)
+    // (o choque com o chão é a 0,3 de altura: a reta mira essa altura em cima do alvo)
+    const vz = behind ? DRONE.terminalDive : Math.min(DRONE.terminalDive, Math.max(0.8, ((d.alt - 0.25) * along) / Math.max(0.3, flat)));
+    const prevAlt = d.alt;
+    d.alt = clamp(d.alt - vz * dt, -1, DRONE.maxAlt);
+    d.climb = (d.alt - prevAlt) / dt;
+    d.pos = { x: d.pos.x + Math.cos(d.heading) * along * dt, y: d.pos.y + Math.sin(d.heading) * along * dt };
+    d.battery -= 1.8;
   }
 
   /**
@@ -280,8 +357,10 @@ export class DroneSystem {
     if (d.alt <= 0.3) return true;
     const b = this.buildingUnder(d);
     if (b && d.alt < this.solidHeight(b) + 0.15) return true;
-    if (d.alt < 1.3)
-      for (const u of this.sim.units) if (u.hp > 0 && u.owner !== d.owner && Math.hypot(u.pos.x - d.pos.x, u.pos.y - d.pos.y) < UNITS[u.type].radius + 0.5) return true;
+    // espoleta de proximidade: passar rente a uma tropa de outro país basta (antes precisava quase encostar)
+    if (d.alt < DRONE.fuseAlt)
+      for (const u of this.sim.units)
+        if (u.hp > 0 && u.owner !== d.owner && Math.hypot(u.pos.x - d.pos.x, u.pos.y - d.pos.y) < UNITS[u.type].radius + DRONE.fuseMargin) return true;
     return false;
   }
 

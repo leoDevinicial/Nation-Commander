@@ -170,6 +170,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `render/models/soldiers.ts` (tronco, braços com arma, coxa e canela em lote; pose por quadro em `UnitVisual.poseSquad`;
   material `unitPartMaterial` com `OBJ_INSTANCED`); efeitos escolhidos pelo jogador (`imageFx`, `resolveFx`, `PostFx`,
   `FinishPass`); todo contexto WebGL pede `'high-performance'` e `lib/gpuInfo.ts` avisa da placa integrada.
+  07/12 (1.8.7): marcha sem pulo (`SQUAD_STRIDE`, perna de apoio por cinemática inversa; teste "marcham sem pular") e
+  armas com referência de forma real (HK416 `hk416`, CZ BREN 2 `bren2`, RPG-7 `rpg7`, 1 m ≈ 0,61).
 - Torneio diário (`docs/TORNEIO_DIARIO.md`, 07/12): partida marcada às 20h de Washington (`shared/tournament.ts`, fuso por
   `Intl`), inscrição pelo cartão do menu (`TournamentCard`), sala aberta 15 min antes, salas de até 4 e início automático às 20h05
   com bots Fácil/Normal e vitória só por eliminação (`server/tournament.ts`, `Room.beginTournament`); até 20h12 quem chega

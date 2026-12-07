@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.7',
+    date: '07/12/2026',
+    items: [
+      'Soldados andam sem pular: passada mais longa e no ritmo da tropa, quadril firme e a perna de apoio dobrando o joelho para o pé ficar no chão.',
+      'Armas redesenhadas a partir de referências reais: o fuzil da infantaria segue a forma do HK416 e o das forças especiais a da CZ BREN 2, com supressor, mira e lanterna.',
+      'Antitanque com lança-rojão no formato do RPG-7, no tamanho certo (antes era maior que o soldado), apoiado no ombro com as mãos nas duas empunhaduras. O municiador leva as granadas do mesmo desenho.',
+      'Drone de ataque no piloto automático: mergulha em linha reta e explode no alvo cerca de 1 segundo depois de chegar (antes podia ficar rodando em volta do ponto), e trava na tropa inimiga que estiver ali, mesmo se ela andar.',
+      'Sombras dos drones corrigidas: o drone de vigilância do QG projeta a sombra com a forma dele (antes era um retângulo escuro) e a sombra do drone de ataque e dos aviões ficou macia.',
+    ],
+  },
+  {
     version: '1.8.6',
     date: '07/12/2026',
     items: [

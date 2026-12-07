@@ -384,6 +384,28 @@ export function glowTexture(): THREE.Texture {
 }
 
 /**
+ * Sombra macia no chão (07/12), para usar como `alphaMap`: o WebGL lê a máscara pelo canal verde, então o degradê é
+ * de cinza sobre fundo preto opaco. A `glowTexture` (branca, com o degradê só na transparência) dava verde quase 1 em
+ * todo o disco: a sombra dos aviões e do drone saía uma mancha escura uniforme, de borda dura.
+ */
+export function softShadowTexture(): THREE.Texture {
+  return cached('soft-shadow', () => {
+    const size = 64;
+    const [canvas, ctx] = canvasOf(size);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, size, size);
+    const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    g.addColorStop(0, 'rgb(255,255,255)');
+    g.addColorStop(0.35, 'rgb(225,225,225)');
+    g.addColorStop(0.7, 'rgb(90,90,90)');
+    g.addColorStop(1, 'rgb(0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    return new THREE.CanvasTexture(canvas);
+  });
+}
+
+/**
  * Sombras de nuvens do Ultra+: manchas grandes e macias, repetíveis, deslocadas pelo vento sobre
  * o mapa (canal R: 1 = sombra máxima).
  */

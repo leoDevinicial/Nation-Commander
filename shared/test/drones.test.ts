@@ -65,6 +65,48 @@ describe('drone de ataque', () => {
     expect(end!.damage).toBeGreaterThan(0);
   });
 
+  it('sem prédio no ponto, o piloto automático mergulha em linha reta e explode no alvo em poucos segundos (07/12)', () => {
+    // antes: o mergulho começava a 9 do alvo e descia devagar demais; o drone passava, ficava rodando em volta do
+    // ponto e só caía quando a bateria acabava (80 s)
+    for (const [dx, dy] of [
+      [24, 0],
+      [16, 10],
+      [6, 3],
+    ] as [number, number][]) {
+      const { sim, base } = setup();
+      const target = { x: base.pos.x + dx, y: base.pos.y + dy };
+      expect(sim.applyCommand(0, { type: 'launch_drone', buildingId: base.id, x: target.x, y: target.y })).toBeNull();
+      const d = sim.air.drones.drones.at(-1)!;
+      let near = -1;
+      let t = 0;
+      while (d.phase === 'flight' && t < 30) {
+        sim.step();
+        t += 1 / TICK_RATE;
+        if (near < 0 && Math.hypot(target.x - d.pos.x, target.y - d.pos.y) < 12) near = t;
+      }
+      expect(d.end).toBe('impact');
+      expect(t - near).toBeLessThan(2);
+      expect(Math.hypot(target.x - d.pos.x, target.y - d.pos.y)).toBeLessThan(1);
+    }
+  });
+
+  it('trava na tropa inimiga perto do ponto escolhido e a acerta mesmo andando (07/12)', () => {
+    const { sim, base } = setup();
+    const aim = { x: base.pos.x + 20, y: base.pos.y + 6 };
+    const inf = sim.addUnit('infantry', 1, { x: aim.x + 2.5, y: aim.y });
+    const hp = inf.hp;
+    sim.applyCommand(0, { type: 'launch_drone', buildingId: base.id, x: aim.x, y: aim.y });
+    const d = sim.air.drones.drones.at(-1)!;
+    for (let i = 0; i < 20 * TICK_RATE && d.phase === 'flight'; i++) {
+      // a tropa foge para o lado enquanto o drone chega
+      inf.pos = { x: inf.pos.x, y: inf.pos.y + 1.5 / TICK_RATE };
+      sim.step();
+    }
+    expect(d.end).toBe('impact');
+    expect(Math.hypot(inf.pos.x - d.pos.x, inf.pos.y - d.pos.y)).toBeLessThan(1.5);
+    expect(inf.hp).toBeLessThan(hp);
+  });
+
   it('controle em primeira pessoa: só o dono, só na janela inicial; o servidor limita os comandos', () => {
     const { sim, base, target } = setup();
     sim.applyCommand(0, { type: 'launch_drone', buildingId: base.id, x: target.pos.x, y: target.pos.y });

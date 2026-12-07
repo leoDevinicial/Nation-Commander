@@ -143,14 +143,15 @@ function box(b: PartBuilder, w: number, h: number, d: number, color: string, pos
 /** Cilindro com segmentos limitados (ver `ball`). */
 function cyl(b: PartBuilder, rTop: number, rBottom: number, h: number, color: string, pos: V3, rot?: V3, seg = 8): void {
   const d = modelDetail();
-  const n = d === 'cinematic' ? Math.min(16, Math.round(seg * 1.6)) : d === 'ultra' ? Math.min(12, Math.round(seg * 1.3)) : seg;
+  const n = d === 'cinematic' ? Math.min(14, seg + 4) : d === 'ultra' ? Math.min(12, seg + 2) : seg;
   b.add(new THREE.CylinderGeometry(rTop, rBottom, h, n), color, { pos, rot });
 }
 
 /** Esfera com segmentos limitados (a do kit triplica no Ultra+, caro demais para peças pequenas repetidas). */
 function ball(b: PartBuilder, r: number, color: string, pos: V3, scale?: V3, seg = 7): void {
   const d = modelDetail();
-  const n = d === 'cinematic' ? Math.min(14, seg * 2) : d === 'ultra' ? Math.min(11, Math.round(seg * 1.5)) : seg;
+  // 07/12: no Ultra+ cada junta dobrava as faces (o ombro chegava a 240 triângulos); +3 já arredonda o bastante
+  const n = d === 'cinematic' ? Math.min(11, seg + 3) : d === 'ultra' ? Math.min(9, seg + 2) : seg;
   b.add(new THREE.SphereGeometry(r, n, Math.max(4, n - 2)), color, { pos, scale });
 }
 
@@ -161,99 +162,223 @@ function dome(b: PartBuilder, r: number, color: string, pos: V3, scale: V3, cut 
   b.add(new THREE.SphereGeometry(r, seg, Math.max(4, Math.round(seg * 0.6)), 0, Math.PI * 2, 0, Math.PI * cut), color, { pos, scale });
 }
 
+/** Sólido de revolução em torno do eixo x (ou y, com `upright`): `profile` = [x, raio] de trás para a frente (ogivas, bocais, supressores). */
+function lathe(b: PartBuilder, profile: [number, number][], color: string, pos: V3, seg = 8, upright = false): void {
+  const d = modelDetail();
+  // poucas faces a mais nos presets altos: o perfil já dá a forma (e são várias por esquadra)
+  const n = d === 'cinematic' ? Math.min(12, seg + 3) : d === 'ultra' ? Math.min(10, seg + 1) : seg;
+  const g = new THREE.LatheGeometry(
+    profile.map(([x, r]) => new THREE.Vector2(r, x)),
+    n,
+  );
+  // o torno gira em torno de y: deita o eixo em +x (ou deixa em pé, para os rojões nas costas)
+  if (!upright) g.rotateZ(-Math.PI / 2);
+  b.add(g, color, { pos });
+}
+
 // ------------------------------------------------------------------ armas (ao longo de +x, a partir da coronha)
+//
+// Medidas: o soldado tem 1,07 de altura (≈ 1,75 m), então 1 m ≈ 0,61; as armas ganham ~5% para ler de longe.
+// A origem `o` fica na chapa da coronha, na altura do cano (linha de mira logo acima).
 
-type Gun = 'rifle' | 'carbine' | 'mg';
-
-/** Fuzil, carabina com supressor ou metralhadora; devolve a boca do cano (referencial da arma). */
-function gun(b: PartBuilder, kind: Gun, o: V3): V3 {
+/**
+ * Fuzil de assalto da infantaria. Referência de forma: HK416 (coronha telescópica com tubo do amortecedor, caixa
+ * superior lisa com trilho contínuo, guarda-mão quadrado de quatro trilhos, carregador STANAG levemente curvo, mira
+ * holográfica e quebra-chamas curto). Devolve a boca do cano.
+ */
+function hk416(b: PartBuilder, o: V3): V3 {
   const [x, y, z] = o;
   const at = (dx: number, dy: number, dz = 0): V3 => [x + dx, y + dy, z + dz];
-  const mg = kind === 'mg';
-  const k = mg ? 1.12 : 1;
-  // coronha (perfil lateral) e chapa de apoio no ombro
+  const rail = '#1e2022';
+  // coronha telescópica (perfil em degrau) e tubo do amortecedor
   b.side(
     [
-      [0, -0.045 * k],
-      [0, 0.02 * k],
-      [0.13, 0.024],
-      [0.13, -0.012],
-      [0.055, -0.045 * k],
+      [0, -0.05],
+      [0, 0.026],
+      [0.022, 0.03],
+      [0.1, 0.014],
+      [0.112, -0.004],
+      [0.098, -0.02],
+      [0.045, -0.024],
+      [0.03, -0.05],
     ],
-    0.028 * k,
+    0.034,
     POLYMER,
     at(0, 0),
   );
-  // caixa da culatra, trilho de cima e mira (lente)
-  const recLen = mg ? 0.22 : 0.17;
-  box(b, recLen, mg ? 0.068 : 0.05, mg ? 0.046 : 0.034, GUN_METAL, at(0.13 + recLen / 2, 0.004));
-  box(b, mg ? 0.09 : 0.07, 0.028, 0.026, '#1e2022', at(0.22, mg ? 0.05 : 0.044));
-  box(b, 0.006, 0.018, 0.018, LENS, at(mg ? 0.268 : 0.258, mg ? 0.05 : 0.044));
-  // empunhadura
-  box(b, 0.03, 0.07, 0.028, POLYMER, at(0.155, -0.048), [0, 0, 0.32]);
-  if (mg) {
-    // caixa de munição ao lado esquerdo, cinta de elos e alça de transporte
-    box(b, 0.085, 0.085, 0.06, '#3e4131', at(0.25, -0.07, -0.04));
-    box(b, 0.05, 0.012, 0.03, '#8d7340', at(0.25, -0.02, -0.02), [0.4, 0, 0]);
-    box(b, 0.07, 0.012, 0.012, GUN_METAL, at(0.42, 0.05));
-    for (const dx of [0.39, 0.45]) box(b, 0.01, 0.03, 0.01, GUN_METAL, at(dx, 0.035));
-    // camisa do cano (furada), cano, quebra-chamas e bipé recolhido
-    cyl(b, 0.024, 0.024, 0.2, '#2f3134', at(0.45, 0), [0, 0, Math.PI / 2], 8);
-    cyl(b, 0.013, 0.013, 0.16, GUN_METAL, at(0.63, 0), [0, 0, Math.PI / 2], 6);
-    cyl(b, 0.02, 0.018, 0.045, '#1e2022', at(0.73, 0), [0, 0, Math.PI / 2], 6);
-    for (const dz of [-0.018, 0.018]) box(b, 0.18, 0.01, 0.01, GUN_METAL, at(0.5, -0.035, dz));
-    return at(0.755, 0);
-  }
-  // carregador curvo
+  cyl(b, 0.011, 0.011, 0.07, GUN_METAL, at(0.095, -0.002), [0, 0, Math.PI / 2], 6);
+  // caixa inferior com o poço do carregador, caixa superior e alavanca de manejo
+  box(b, 0.13, 0.026, 0.03, GUN_METAL, at(0.19, -0.015));
+  box(b, 0.045, 0.04, 0.032, GUN_METAL, at(0.212, -0.024));
+  box(b, 0.15, 0.03, 0.032, '#3a3d40', at(0.195, 0.013));
+  box(b, 0.012, 0.008, 0.036, rail, at(0.127, 0.03));
+  // empunhadura inclinada para trás, guarda-mato e carregador STANAG (a base vai para a frente)
+  box(b, 0.026, 0.066, 0.026, POLYMER, at(0.155, -0.055), [0, 0, -0.3]);
+  box(b, 0.036, 0.006, 0.012, GUN_METAL, at(0.186, -0.047));
   b.side(
     [
       [0, 0],
-      [0.045, 0],
-      [0.062, -0.092],
-      [0.024, -0.1],
+      [0.038, 0],
+      [0.05, -0.088],
+      [0.014, -0.095],
     ],
-    0.026,
+    0.024,
     '#2f3130',
-    at(0.2, -0.02),
+    at(0.193, -0.042),
   );
-  // guarda-mão, massa de mira e cano
-  const hgLen = kind === 'carbine' ? 0.12 : 0.15;
-  box(b, hgLen, 0.044, 0.04, '#3c3f33', at(0.3 + hgLen / 2, 0.003));
-  box(b, 0.01, 0.03, 0.01, GUN_METAL, at(0.29 + hgLen, 0.038));
-  if (kind === 'carbine') {
-    // supressor grosso no lugar do cano longo
-    cyl(b, 0.021, 0.021, 0.11, '#1f2123', at(0.48, 0.006), [0, 0, Math.PI / 2], 8);
-    return at(0.535, 0.006);
-  }
-  cyl(b, 0.011, 0.011, 0.1, GUN_METAL, at(0.5, 0.008), [0, 0, Math.PI / 2], 6);
-  cyl(b, 0.017, 0.015, 0.035, '#1e2022', at(0.565, 0.008), [0, 0, Math.PI / 2], 6);
-  return at(0.585, 0.008);
+  // guarda-mão de quatro trilhos (as réguas dos lados quebram a luz) e trilho de cima contínuo
+  box(b, 0.13, 0.044, 0.042, '#2c2f2b', at(0.335, 0));
+  for (const dz of [-0.023, 0.023]) box(b, 0.13, 0.012, 0.006, rail, at(0.335, 0, dz));
+  box(b, 0.13, 0.006, 0.012, rail, at(0.335, -0.025));
+  box(b, 0.28, 0.008, 0.018, rail, at(0.26, 0.032));
+  // mira holográfica (caixa com capuz e lente) e massa de mira dobrável
+  box(b, 0.05, 0.008, 0.024, rail, at(0.2, 0.04));
+  box(b, 0.05, 0.034, 0.03, '#26282a', at(0.2, 0.06));
+  box(b, 0.004, 0.02, 0.022, LENS, at(0.174, 0.062));
+  box(b, 0.01, 0.024, 0.01, GUN_METAL, at(0.395, 0.046));
+  // bloco de gases, cano e quebra-chamas
+  box(b, 0.016, 0.02, 0.02, GUN_METAL, at(0.41, 0));
+  cyl(b, 0.0075, 0.0075, 0.075, GUN_METAL, at(0.4375, 0), [0, 0, Math.PI / 2], 6);
+  cyl(b, 0.011, 0.011, 0.032, '#1e2022', at(0.49, 0), [0, 0, Math.PI / 2], 6);
+  return at(0.506, 0);
 }
 
-/** Lança-rojão no ombro direito (tubo, abertura traseira, ogiva, duas empunhaduras e mira); devolve a ponta da ogiva. */
-function launcher(b: PartBuilder): V3 {
-  const y = 0.07;
-  const z = 0.1;
-  const tube = '#4c5233';
-  cyl(b, 0.03, 0.03, 0.9, tube, [0.03, y, z], [0, 0, Math.PI / 2], 9);
-  // abertura traseira (o tubo alarga), protetor de calor de madeira e anel do meio
-  cyl(b, 0.044, 0.03, 0.08, '#3d4229', [-0.4, y, z], [0, 0, Math.PI / 2], 9);
-  cyl(b, 0.036, 0.036, 0.16, C.woodDark, [0.0, y, z], [0, 0, Math.PI / 2], 9);
-  // ogiva: corpo e cone (mais larga que o tubo, como nos lança-rojões reais)
-  cyl(b, 0.046, 0.036, 0.11, '#5c5b3b', [0.53, y, z], [0, 0, Math.PI / 2], 9);
-  cyl(b, 0, 0.046, 0.13, '#5c5b3b', [0.65, y, z], [0, 0, -Math.PI / 2], 9);
-  // empunhaduras e mira ótica do lado esquerdo
-  box(b, 0.028, 0.075, 0.026, GUN_METAL, [0.02, y - 0.055, z], [0, 0, 0.2]);
-  box(b, 0.028, 0.065, 0.026, GUN_METAL, [0.2, y - 0.05, z]);
-  box(b, 0.075, 0.036, 0.026, '#1e2022', [0.08, y + 0.03, z - 0.042]);
-  box(b, 0.006, 0.022, 0.018, LENS, [0.04, y + 0.03, z - 0.042]);
-  return [0.71, y, z];
+/**
+ * Fuzil das forças especiais. Referência de forma: CZ BREN 2 (coronha esqueletada dobrável com o vão aberto, caixa
+ * inferior de polímero robusta, carregador de polímero translúcido escuro, trilho de cima contínuo, guarda-mão fino
+ * M-LOK, cano curto), com supressor, mira de ponto vermelho com magnificador, lanterna e empunhadura angulada.
+ */
+function bren2(b: PartBuilder, o: V3): V3 {
+  const [x, y, z] = o;
+  const at = (dx: number, dy: number, dz = 0): V3 => [x + dx, y + dy, z + dz];
+  const rail = '#1e2022';
+  const alu = '#3b3f3d';
+  // coronha esqueletada: chapa, barra de cima com apoio de rosto, barra de baixo na diagonal (vão aberto) e dobradiça
+  box(b, 0.018, 0.088, 0.032, POLYMER, at(0.009, -0.012));
+  box(b, 0.105, 0.016, 0.026, POLYMER, at(0.062, 0.024));
+  box(b, 0.05, 0.012, 0.03, POLYMER, at(0.055, 0.037));
+  limb(b, at(0.016, -0.05), at(0.108, -0.012), 0.009, 0.009, POLYMER);
+  box(b, 0.02, 0.046, 0.036, GUN_METAL, at(0.12, 0));
+  // caixa inferior de polímero (com o guarda-mato inteiriço), poço do carregador e caixa superior
+  box(b, 0.125, 0.032, 0.036, POLYMER, at(0.192, -0.018));
+  box(b, 0.05, 0.05, 0.036, POLYMER, at(0.215, -0.026));
+  box(b, 0.04, 0.008, 0.014, POLYMER, at(0.18, -0.047));
+  box(b, 0.14, 0.028, 0.033, alu, at(0.2, 0.012));
+  box(b, 0.012, 0.01, 0.022, GUN_METAL, at(0.255, 0.012, -0.024));
+  // empunhadura e carregador de polímero (quase reto)
+  box(b, 0.028, 0.064, 0.028, POLYMER, at(0.16, -0.06), [0, 0, -0.25]);
+  b.side(
+    [
+      [0, 0],
+      [0.04, 0],
+      [0.046, -0.088],
+      [0.008, -0.092],
+    ],
+    0.026,
+    '#434842',
+    at(0.196, -0.048),
+  );
+  // trilho contínuo, guarda-mão M-LOK (octogonal), lanterna à direita e empunhadura angulada
+  box(b, 0.22, 0.008, 0.018, rail, at(0.24, 0.03));
+  cyl(b, 0.021, 0.021, 0.085, '#353836', at(0.3125, 0), [0, 0, Math.PI / 2], 8);
+  cyl(b, 0.007, 0.008, 0.036, '#1e2022', at(0.325, 0.002, 0.026), [0, 0, Math.PI / 2], 6);
+  box(b, 0.034, 0.016, 0.02, POLYMER, at(0.3, -0.026), [0, 0, -0.45]);
+  // mira de ponto vermelho com magnificador atrás
+  box(b, 0.07, 0.008, 0.02, rail, at(0.19, 0.038));
+  cyl(b, 0.012, 0.012, 0.028, '#26282a', at(0.215, 0.054), [0, 0, Math.PI / 2], 8);
+  cyl(b, 0.013, 0.013, 0.04, '#26282a', at(0.168, 0.055), [0, 0, Math.PI / 2], 8);
+  box(b, 0.003, 0.016, 0.016, LENS, at(0.147, 0.055));
+  // cano curto e supressor grosso
+  cyl(b, 0.008, 0.008, 0.016, GUN_METAL, at(0.363, 0), [0, 0, Math.PI / 2], 6);
+  cyl(b, 0.017, 0.017, 0.105, '#1f2123', at(0.42, 0), [0, 0, Math.PI / 2], 8);
+  return at(0.473, 0);
+}
+
+/** Metralhadora de apoio (caixa de munição, camisa do cano furada, bipé recolhido). Devolve a boca do cano. */
+function machineGun(b: PartBuilder, o: V3): V3 {
+  const [x, y, z] = o;
+  const at = (dx: number, dy: number, dz = 0): V3 => [x + dx, y + dy, z + dz];
+  b.side(
+    [
+      [0, -0.05],
+      [0, 0.022],
+      [0.13, 0.024],
+      [0.13, -0.012],
+      [0.06, -0.05],
+    ],
+    0.03,
+    POLYMER,
+    at(0, 0),
+  );
+  box(b, 0.22, 0.068, 0.046, GUN_METAL, at(0.24, 0.004));
+  box(b, 0.09, 0.028, 0.026, '#1e2022', at(0.22, 0.05));
+  box(b, 0.006, 0.018, 0.018, LENS, at(0.268, 0.05));
+  box(b, 0.03, 0.07, 0.028, POLYMER, at(0.155, -0.048), [0, 0, -0.3]);
+  box(b, 0.085, 0.085, 0.06, '#3e4131', at(0.25, -0.07, -0.04));
+  box(b, 0.05, 0.012, 0.03, '#8d7340', at(0.25, -0.02, -0.02), [0.4, 0, 0]);
+  box(b, 0.07, 0.012, 0.012, GUN_METAL, at(0.42, 0.05));
+  for (const dx of [0.39, 0.45]) box(b, 0.01, 0.03, 0.01, GUN_METAL, at(dx, 0.035));
+  cyl(b, 0.024, 0.024, 0.2, '#2f3134', at(0.45, 0), [0, 0, Math.PI / 2], 8);
+  cyl(b, 0.013, 0.013, 0.12, GUN_METAL, at(0.61, 0), [0, 0, Math.PI / 2], 6);
+  cyl(b, 0.02, 0.018, 0.04, '#1e2022', at(0.69, 0), [0, 0, Math.PI / 2], 6);
+  for (const dz of [-0.018, 0.018]) box(b, 0.18, 0.01, 0.01, GUN_METAL, at(0.5, -0.035, dz));
+  return at(0.71, 0);
+}
+
+/** Altura e afastamento do tubo do lança-rojão: apoiado no alto do ombro direito, ao lado do capacete. */
+const RPG_Y = 0.062;
+const RPG_Z = 0.105;
+
+/**
+ * Lança-rojão no ombro direito. Referência de forma: RPG-7 com a granada PG-7 (tubo fino de aço, bocal traseiro em
+ * sino, protetor de calor de madeira no meio, empunhadura do gatilho e empunhadura da frente embaixo, luneta do
+ * lado esquerdo e a ogiva em fuso, bem mais larga que o tubo). ≈ 1,4 m com a granada. Devolve a ponta da ogiva.
+ */
+function rpg7(b: PartBuilder): V3 {
+  const y = RPG_Y;
+  const z = RPG_Z;
+  const steel = '#30332d';
+  // bocal traseiro em sino, tubo e anel da boca
+  lathe(b, [[-0.25, 0.032], [-0.215, 0.024], [-0.19, 0.017], [-0.17, 0.016]], steel, [0, y, z], 9);
+  cyl(b, 0.016, 0.016, 0.5, steel, [0.08, y, z], [0, 0, Math.PI / 2], 8);
+  cyl(b, 0.019, 0.019, 0.022, steel, [0.32, y, z], [0, 0, Math.PI / 2], 8);
+  // protetor de calor de madeira (onde o tubo apoia no ombro)
+  cyl(b, 0.024, 0.024, 0.15, C.wood, [0.015, y, z], [0, 0, Math.PI / 2], 8);
+  // empunhadura do gatilho (com o guarda-mato) e empunhadura da frente
+  box(b, 0.024, 0.062, 0.022, '#2a2622', [0.118, y - 0.052, z], [0, 0, -0.22]);
+  box(b, 0.034, 0.006, 0.01, steel, [0.14, y - 0.04, z]);
+  box(b, 0.022, 0.05, 0.022, '#2a2622', [0.19, y - 0.044, z]);
+  // alças de mira (atrás e na boca) e luneta do lado esquerdo, presa num suporte
+  box(b, 0.012, 0.016, 0.012, steel, [0.1, y + 0.022, z]);
+  box(b, 0.008, 0.022, 0.008, steel, [0.3, y + 0.024, z]);
+  box(b, 0.03, 0.014, 0.024, steel, [0.13, y + 0.006, z - 0.026]);
+  box(b, 0.085, 0.026, 0.024, '#24272a', [0.13, y + 0.024, z - 0.04]);
+  cyl(b, 0.014, 0.011, 0.024, '#161718', [0.077, y + 0.026, z - 0.04], [0, 0, Math.PI / 2], 7);
+  box(b, 0.004, 0.016, 0.016, LENS, [0.174, y + 0.026, z - 0.04]);
+  // granada: motor fino saindo da boca e a ogiva em fuso, mais larga que o tubo, com a espoleta na ponta
+  lathe(
+    b,
+    [
+      [0.33, 0.013],
+      [0.37, 0.013],
+      [0.39, 0.024],
+      [0.44, 0.034],
+      [0.475, 0.034],
+      [0.54, 0.016],
+      [0.59, 0.004],
+      [0.605, 0],
+    ],
+    '#56593c',
+    [0, y, z],
+    9,
+  );
+  return [0.605, y, z];
 }
 
 /** Arma pendurada nas costas (fuzil de lado, na diagonal), para quem leva outra coisa nas mãos. */
 function slungRifle(b: PartBuilder): void {
   const g = new PartBuilder();
-  gun(g, 'rifle', [-0.3, 0, 0]);
+  hk416(g, [-0.27, 0, 0]);
   const m = new THREE.Matrix4().compose(new THREE.Vector3(-0.19, 0.17, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0.15, 0.9, 'XYZ')), new THREE.Vector3(1, 1, 1));
   b.merge(g.build(), m);
 }
@@ -280,6 +405,9 @@ function buildTorso(u: Uniform, sf: boolean, extras: (b: PartBuilder, a: PartBui
   // pescoço, cabeça e capacete (com faixa na cor da nação)
   cyl(b, 0.034, 0.036, 0.05, u.skin, [0.005, 0.345, 0], undefined, 6);
   ball(b, 0.066, u.skin, [0.008, 0.415, 0], [1, 1.1, 0.95], 7);
+  // nariz e jugular do capacete: dão a frente do rosto de longe
+  box(b, 0.016, 0.022, 0.016, u.skin, [0.07, 0.402, 0], [0, 0, 0.25]);
+  for (const dz of [-0.058, 0.058]) box(b, 0.05, 0.008, 0.008, u.webbing, [0.03, 0.36, dz], [0, 0, -0.9]);
   if (sf) {
     // capacete de corte alto: orelhas de fora, trilhos laterais e óculos de visão noturna erguidos
     dome(b, 0.084, u.helmet, [-0.004, 0.432, 0], [1.08, 0.88, 1.02], 0.48);
@@ -323,22 +451,35 @@ function buildArms(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b
 
 function buildLegs(u: Uniform): { thigh: THREE.BufferGeometry; shin: THREE.BufferGeometry } {
   const t = new PartBuilder();
-  taper(t, u.cloth, 0, 0, -LEG.thigh, 0.01, 0.04, 0.038, 0.055, 0.05);
+  taper(t, u.cloth, 0, 0, -LEG.thigh, 0.01, 0.045, 0.042, 0.06, 0.054);
   // bolsos laterais da calça
-  box(t, 0.06, 0.07, 0.088, u.clothDark, [0.002, -0.15, 0]);
+  box(t, 0.062, 0.07, 0.096, u.clothDark, [0.002, -0.15, 0]);
   const s = new PartBuilder();
-  taper(s, u.cloth, 0, 0, -0.19, 0.01, 0.034, 0.033, 0.04, 0.038);
-  // joelheira e bota (cano e sola)
-  box(s, 0.026, 0.06, 0.06, u.clothDark, [0.04, -0.03, 0]);
-  taper(s, u.boot, 0.005, 0, -0.215, -0.15, 0.043, 0.038, 0.038, 0.035);
-  box(s, 0.135, 0.05, 0.078, u.boot, [0.028, -LEG.shin + 0.025, 0]);
+  taper(s, u.cloth, 0, 0, -0.19, 0.01, 0.037, 0.035, 0.045, 0.042);
+  // joelheira e bota (cano e sola, com o bico um pouco à frente)
+  box(s, 0.026, 0.06, 0.064, u.clothDark, [0.045, -0.03, 0]);
+  taper(s, u.boot, 0.005, 0, -0.215, -0.15, 0.044, 0.039, 0.04, 0.037);
+  taper(s, u.boot, 0.024, 0, -LEG.shin, -LEG.shin + 0.048, 0.064, 0.036, 0.05, 0.034, 0.008);
   return { thigh: t.build(), shin: s.build() };
 }
 
 // ------------------------------------------------------------------ funções (kits)
 
-const RIFLE_HANDS = { r: [0.18, -0.012, 0.075] as V3, l: [0.3, -0.004, 0.072] as V3, er: [0.06, -0.14, 0.19] as V3, el: [0.17, -0.11, -0.07] as V3 };
-const RIFLE_BUTT: V3 = [0.03, 0.035, 0.075];
+/**
+ * Posição de tiro do fuzil: coronha no bolso do ombro direito, rosto na coronha (a linha de mira na altura dos olhos),
+ * mão direita na empunhadura e a esquerda no guarda-mão; cotovelo direito aberto para fora, o esquerdo embaixo da arma.
+ */
+const RIFLE_BUTT: V3 = [0.035, 0.05, 0.068];
+const RIFLE_HANDS = { r: [0.19, -0.002, 0.07] as V3, l: [0.335, 0.025, 0.06] as V3, er: [0.05, -0.13, 0.2] as V3, el: [0.19, -0.1, -0.05] as V3 };
+/** CZ BREN 2: arma mais curta, a mão esquerda vai na empunhadura angulada. */
+const BREN_HANDS = { r: [0.195, -0.004, 0.068] as V3, l: [0.335, 0.03, 0.062] as V3, er: [0.05, -0.13, 0.2] as V3, el: [0.19, -0.1, -0.05] as V3 };
+/** Metralhadora: mais pesada, a mão esquerda segura por baixo, perto da caixa. */
+const MG_HANDS = { r: [0.18, -0.012, 0.075] as V3, l: [0.3, -0.004, 0.072] as V3, er: [0.06, -0.14, 0.19] as V3, el: [0.17, -0.11, -0.07] as V3 };
+/**
+ * Lança-rojão: mão direita na empunhadura do gatilho, logo à frente do ombro (cotovelo para baixo, colado ao corpo);
+ * a esquerda na empunhadura da frente, com o antebraço cruzando o peito.
+ */
+const RPG_HANDS = { r: [0.118, RPG_Y - 0.06, RPG_Z] as V3, l: [0.19, RPG_Y - 0.05, RPG_Z - 0.004] as V3, er: [0.01, -0.12, 0.2] as V3, el: [0.11, -0.085, -0.04] as V3 };
 
 interface KitDef {
   uniform: 'army' | 'sf' | 'spy';
@@ -349,7 +490,7 @@ interface KitDef {
   buildArms: () => { layers: ModelLayers; muzzle: V3 };
 }
 
-function armsWith(u: Uniform, hands: typeof RIFLE_HANDS, held: (b: PartBuilder) => V3): { layers: ModelLayers; muzzle: V3 } {
+function armsWith(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => V3): { layers: ModelLayers; muzzle: V3 } {
   let muzzle: V3 = [0.5, 0, 0];
   const layers = buildArms(u, hands, (b) => (muzzle = held(b)));
   return { layers, muzzle };
@@ -383,12 +524,12 @@ function buildSpyTorso(u: Uniform): ModelLayers {
 function kitDef(kit: Kit): KitDef {
   const u = UNIFORMS[kit === 'sf' ? 'sf' : kit === 'spy' ? 'spy' : 'army'];
   const plain = () => buildTorso(u, false, () => {});
-  const rifleArms = () => armsWith(u, RIFLE_HANDS, (b) => gun(b, 'rifle', RIFLE_BUTT));
+  const rifleArms = () => armsWith(u, RIFLE_HANDS, (b) => hk416(b, RIFLE_BUTT));
   switch (kit) {
     case 'rifle':
       return { uniform: 'army', torso: 'army', arms: 'rifle', carry: -0.55, buildTorso: plain, buildArms: rifleArms };
     case 'mg':
-      return { uniform: 'army', torso: 'army', arms: 'mg', carry: -0.45, buildTorso: plain, buildArms: () => armsWith(u, RIFLE_HANDS, (b) => gun(b, 'mg', [0.02, 0.03, 0.075])) };
+      return { uniform: 'army', torso: 'army', arms: 'mg', carry: -0.45, buildTorso: plain, buildArms: () => armsWith(u, MG_HANDS, (b) => machineGun(b, [0.02, 0.03, 0.075])) };
     case 'at':
       return {
         uniform: 'army',
@@ -397,7 +538,7 @@ function kitDef(kit: Kit): KitDef {
         // marcha: o tubo vai apoiado no ombro, apontado para o alto
         carry: 0.38,
         buildTorso: plain,
-        buildArms: () => armsWith(u, { r: [0.02, -0.02, 0.1], l: [0.2, -0.015, 0.1], er: [-0.02, -0.13, 0.2], el: [0.1, -0.15, -0.05] }, (b) => launcher(b)),
+        buildArms: () => armsWith(u, RPG_HANDS, (b) => rpg7(b)),
       };
     case 'loader':
       return {
@@ -408,10 +549,12 @@ function kitDef(kit: Kit): KitDef {
         // dois rojões de reserva presos nas costas no lugar do saco de dormir
         buildTorso: () =>
           buildTorso(u, false, (b) => {
-            for (const dz of [-0.055, 0.055]) {
-              cyl(b, 0.042, 0.042, 0.26, '#5c5b3b', [-0.215, 0.26, dz], undefined, 8);
-              cyl(b, 0, 0.042, 0.1, '#5c5b3b', [-0.215, 0.44, dz], undefined, 8);
+            // granadas PG-7 em pé, a ogiva em fuso para cima (as mesmas do lança-rojão)
+            for (const dz of [-0.05, 0.05]) {
+              cyl(b, 0.013, 0.013, 0.12, GUN_METAL, [-0.2, 0.17, dz], undefined, 6);
+              lathe(b, [[0.23, 0.013], [0.25, 0.024], [0.3, 0.034], [0.335, 0.034], [0.4, 0.016], [0.45, 0.004], [0.465, 0]], '#56593c', [-0.2, 0, dz], 7, true);
             }
+            box(b, 0.022, 0.02, 0.15, u.webbing, [-0.19, 0.24, 0]);
           }),
         buildArms: rifleArms,
       };
@@ -505,7 +648,7 @@ function kitDef(kit: Kit): KitDef {
             },
             false,
           ),
-        buildArms: () => armsWith(u, RIFLE_HANDS, (b) => gun(b, 'carbine', RIFLE_BUTT)),
+        buildArms: () => armsWith(u, BREN_HANDS, (b) => bren2(b, RIFLE_BUTT)),
       };
     case 'spy':
       return {

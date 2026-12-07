@@ -16,6 +16,12 @@ const ONE = new THREE.Vector3(1, 1, 1);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 /** Comprimento de um ciclo de passada dos soldados (unidades do mundo). */
 const STRIDE = 1.1;
+/**
+ * Passada dos soldados articulados (07/12): um ciclo (dois passos) a cada 1,9 unidade. A infantaria anda a ~3 u/s,
+ * ≈ 3 corpos por segundo; com o ciclo de 1,1 eram quase 6 passos por segundo e o quadril subia e descia 15% da
+ * altura a cada um (o "andam pulando" dos testes). Agora ~3,4 passos por segundo, o passo de um trote.
+ */
+const SQUAD_STRIDE = 1.9;
 const tmpE = new THREE.Euler();
 const torsoM = new THREE.Matrix4();
 const armsM = new THREE.Matrix4();
@@ -311,6 +317,9 @@ export class UnitVisual {
     shins: THREE.InstancedMesh[];
     men: { def: SoldierPose; torsoSlot: number; armsSlot: number; legSlot: number; pose: number; yaw: number; shot: number }[];
     clock: number;
+    /** Distância da passada, andada no ritmo suavizado (os trancos da interpolação não viram tropeço). */
+    travel: number;
+    pace: number;
   } | null = null;
   /** Distância percorrida (para frente, em unidades do mundo) e ritmo atual da passada. */
   private travel = 0;
@@ -643,55 +652,76 @@ export class UnitVisual {
       nextLeg[def.legs]! += 2;
       return { def, torsoSlot: next[def.torso]!++, armsSlot: next[def.arms]!++, legSlot, pose: 0, yaw: 0, shot: 1 };
     });
-    this.squad = { parts, thighs, shins, men, clock: Math.random() * 10 };
-    this.poseSquad(0, 0, null, false);
+    this.squad = { parts, thighs, shins, men, clock: Math.random() * 10, travel: Math.random() * SQUAD_STRIDE, pace: 0 };
+    this.poseSquad(0, 0, 0, null, false);
   }
 
   /**
-   * Pose de cada soldado: pernas com joelho (a coxa balança no quadril e a canela dobra no passo, o quadril desce
-   * quando as pernas abrem), tronco inclinado para a frente na marcha e girando para o alvo, braços com a arma baixa
-   * na marcha sem alvo e à frente na mira, com o coice do tiro (cada um no seu tempo) e a respiração parado.
+   * Pose de cada soldado: pernas com joelho (a coxa balança no quadril e a canela dobra no balanço do passo), tronco
+   * inclinado para a frente na marcha e girando para o alvo, braços com a arma baixa na marcha sem alvo e à frente na
+   * mira, com o coice do tiro (cada um no seu tempo) e a respiração parado.
+   *
+   * 07/12: o quadril fica quase nivelado (desce só um pouco, em marcha de combate, com os joelhos levemente
+   * dobrados); a perna de apoio dobra o joelho o que for preciso para o pé ficar no chão (cinemática inversa de duas
+   * peças), em vez de o corpo inteiro subir e descer a cada passo. O ciclo anda no ritmo suavizado (`pace`).
    */
-  private poseSquad(dt: number, gait: number, aimRel: number | null, moving: boolean): void {
+  private poseSquad(dt: number, step: number, gait: number, aimRel: number | null, moving: boolean): void {
     const sq = this.squad;
     if (!sq) return;
     sq.clock += dt;
-    const stride = (this.travel / STRIDE) * Math.PI * 2;
+    if (dt > 0) {
+      // ritmo suavizado: a passada segue a velocidade média, não cada tranco da interpolação entre snapshots
+      sq.pace += (step / dt - sq.pace) * (1 - Math.exp(-dt * 5));
+      if (gait < 0.02 && Math.abs(step) < 1e-4) sq.pace *= Math.exp(-dt * 8);
+      sq.travel += sq.pace * dt;
+    }
+    const stride = (sq.travel / SQUAD_STRIDE) * Math.PI * 2;
     const k = 1 - Math.exp(-dt * 6);
-    const amp = 0.5 * gait;
+    const amp = 0.42 * gait;
     const L1 = LEG.thigh;
     const L2 = LEG.shin;
+    // altura do quadril em marcha: joelhos um pouco dobrados (posição de combate) e um sobe-e-desce mínimo
+    const crouch = 0.03 * gait;
     sq.men.forEach((man, i) => {
       const d = man.def;
       const phase = stride + i * 1.3;
-      // pernas: a da frente (cos > 0) está no balanço e dobra o joelho; a de apoio fica quase reta
-      let drop = L1 + L2;
+      const want = d.hip[1] - crouch + Math.cos(phase * 2) * 0.005 * gait;
+      // pernas: a que está indo para a frente (cos > 0) dobra o joelho no balanço; a de apoio fica quase reta
+      let reach = 0;
       const legs: [number, number][] = [];
       for (let j = 0; j < 2; j++) {
         const pj = phase + j * Math.PI;
         const th = amp * Math.sin(pj);
-        const bend = gait * (0.1 + 0.85 * Math.max(0, Math.cos(pj)));
+        const bend = gait * (0.08 + 0.95 * Math.max(0, Math.cos(pj)) ** 1.5);
         legs.push([th, bend]);
-        drop = Math.min(drop, L1 + L2 - (L1 * Math.cos(th) + L2 * Math.cos(th - bend)));
+        reach = Math.max(reach, L1 * Math.cos(th) + L2 * Math.cos(th - bend));
       }
+      // com as pernas abertas, nenhuma alcança a altura pedida: o quadril desce só o necessário
+      const hy = Math.min(want, reach);
       const hx = d.hip[0];
-      const hy = d.hip[1] - drop;
       const hz = d.hip[2];
       const thighs = sq.thighs[d.legs]!;
       const shins = sq.shins[d.legs]!;
       for (let j = 0; j < 2; j++) {
         const [th, bend] = legs[j]!;
+        let shin = th - bend;
+        // perna que passaria do chão: dobra o joelho até o pé tocar o solo (o joelho nunca dobra ao contrário)
+        const c = (hy - L1 * Math.cos(th)) / L2;
+        if (L1 * Math.cos(th) + L2 * Math.cos(shin) > hy && c < 1) {
+          const a = Math.acos(Math.max(-1, c));
+          shin = a <= th ? a : -a;
+        }
         const z = hz + LEG_SIDE[j]!;
         tmpQ.setFromAxisAngle(Z_AXIS, th);
         thighs.setMatrixAt(man.legSlot + j, tmpM.compose(tmpV.set(hx, hy, z), tmpQ, ONE));
-        tmpQ.setFromAxisAngle(Z_AXIS, th - bend);
+        tmpQ.setFromAxisAngle(Z_AXIS, shin);
         shins.setMatrixAt(man.legSlot + j, tmpM.compose(tmpV.set(hx + Math.sin(th) * L1, hy - Math.cos(th) * L1, z), tmpQ, ONE));
       }
       // tronco: gira para o alvo (até ~50°), balança com o passo e respira parado
       const wantYaw = aimRel === null ? 0 : THREE.MathUtils.clamp(aimRel, -0.9, 0.9);
       man.yaw += (wantYaw - man.yaw) * k;
       const breath = Math.sin(sq.clock * 1.6 + i * 2.1) * 0.012 * (1 - gait);
-      tmpE.set(Math.sin(phase) * 0.035 * gait, man.yaw + Math.sin(phase) * 0.07 * gait, -0.11 * gait + breath, 'YZX');
+      tmpE.set(Math.sin(phase) * 0.03 * gait, man.yaw + Math.sin(phase) * 0.06 * gait, -0.13 * gait + breath, 'YZX');
       tmpQ.setFromEuler(tmpE);
       torsoM.compose(tmpV.set(hx, hy, hz), tmpQ, ONE);
       const torso = sq.parts[d.torso]!;
@@ -966,7 +996,7 @@ export class UnitVisual {
     }
     if (this.squad) {
       // soldados articulados: cada um faz a própria pose (ver poseSquad)
-      this.poseSquad(dt, this.gait, aimAngle === null ? null : Math.atan2(Math.sin(-(aimAngle - this.facing)), Math.cos(-(aimAngle - this.facing))), moving);
+      this.poseSquad(dt, step, this.gait, aimAngle === null ? null : Math.atan2(Math.sin(-(aimAngle - this.facing)), Math.cos(-(aimAngle - this.facing))), moving);
     } else if (UNITS[this.type].armor === 'infantry') {
       // marcha: o corpo sobe a cada passo e inclina um pouco para a frente
       const stride = (this.travel / STRIDE) * Math.PI * 2;

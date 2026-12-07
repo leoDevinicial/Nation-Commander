@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { UnitVisual } from '../game/render/UnitVisuals.ts';
 import { unitModel } from '../game/render/models/unitModels.ts';
 import { TrackMarks } from '../game/render/TrackMarks.ts';
+import { LEG } from '../game/render/models/soldiers.ts';
 
 const cam = new THREE.PerspectiveCamera();
 
@@ -198,6 +199,35 @@ describe('soldados articulados', () => {
     u.onFire();
     expect(sq.men[0]!.shot).toBeLessThanOrEqual(0);
     expect(sq.men[2]!.shot).toBeLessThan(sq.men[0]!.shot);
+    u.dispose();
+  });
+
+  it('marcham sem pular: o quadril quase não sobe e desce e o pé de apoio fica no chão (07/12)', () => {
+    const u = new UnitVisual(22, 'infantry', 0, true);
+    type Sq = { men: unknown[]; thighs: THREE.InstancedMesh[]; shins: THREE.InstancedMesh[] };
+    const sq = (u as unknown as { squad: Sq }).squad;
+    const m = new THREE.Matrix4();
+    const foot = new THREE.Vector3();
+    const hips: number[] = [];
+    const lowest: number[] = [];
+    // 3,2 u/s, a velocidade da infantaria, com trancos de interpolação (quadros sem avanço e quadros dobrados)
+    for (let i = 0; i < 240; i++) {
+      u.renderPos.x += i % 7 === 3 ? 0 : i % 7 === 4 ? (2 * 3.2) / 60 : 3.2 / 60;
+      u.update(1 / 60, true, null, 1, false, cam);
+      if (i < 60) continue;
+      sq.thighs[0]!.getMatrixAt(0, m);
+      hips.push(new THREE.Vector3().setFromMatrixPosition(m).y);
+      let low = Infinity;
+      for (const j of [0, 1]) {
+        sq.shins[0]!.getMatrixAt(j, m);
+        low = Math.min(low, foot.set(0, -LEG.shin, 0).applyMatrix4(m).y);
+      }
+      lowest.push(low);
+    }
+    // antes: 0,045 de sobe-e-desce (8% da altura do quadril), quase 6 vezes por segundo; agora ~0,013
+    expect(Math.max(...hips) - Math.min(...hips)).toBeLessThan(0.02);
+    // sempre um pé no chão (nem flutuando nem enterrado)
+    expect(Math.max(...lowest.map(Math.abs))).toBeLessThan(0.02);
     u.dispose();
   });
 });

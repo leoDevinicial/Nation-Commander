@@ -138,6 +138,13 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
 
 ## 0.4 O que mudou desde 31/10 (mais recente primeiro; detalhes no `git log` e nas docs citadas)
 
+**07/12 — 1.8.7, feedback do Leo (soldados e drone):** marcha sem pulo (`SQUAD_STRIDE`, quadril quase nivelado e
+cinemática inversa na perna de apoio), armas novas com referência de forma no HK416 (fuzil), CZ BREN 2 (forças especiais)
+e RPG-7 (antitanque, agora no tamanho real e com as mãos nas empunhaduras), drone de ataque com ataque final em linha
+reta e trava na tropa (antes podia rodar em volta do ponto até a bateria acabar) e sombras dos drones corrigidas
+(`docs/INFANTARIA_EFEITOS_E_GPU.md` seção 4, `docs/DRONE_FPV.md` "Correções de 07/12"). 1.8.6 (mesmo dia): torneio às
+20h05 com 7 min para entrar no lugar de um bot.
+
 **07/12 — 1.8.5, torneio diário:** pedido do usuário para juntar os poucos jogadores do começo. Partida marcada todo dia
 às 20h de Washington; inscrição pelo cartão do menu, sala aberta 15 min antes, salas de até 4 com início automático e bots
 (`docs/TORNEIO_DIARIO.md`). Migração `supabase/migrations/20261207000000_tournament_signups.sql` aplicada no projeto do jogo

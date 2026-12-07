@@ -70,8 +70,44 @@ desenha cada uma em lote (`InstancedMesh`, uma instância por soldado).
 - Recruta da reserva (`recruitModel`, desenhado em lote pela camada de cidadãos) usa o mesmo soldado, fundido parado.
   Miniaturas: `stillSoldiers`.
 
+## 4. Segunda rodada (07/12, versão 1.8.7)
+
+Teste do Leo: "eles andam pulando", "corrigir posição dos braços e animação", "aperfeiçoar o design das armas e dos
+bonecos", com fotos de referência: RPG-7 para o antitanque, HK416 para o fuzil e CZ BREN 2 para as forças especiais.
+As fotos servem de referência de forma e proporção; o desenho é nosso, no estilo low poly do jogo.
+
+- **Marcha sem pulo (`UnitVisual.poseSquad`):** o ciclo da passada era de 1,1 unidade; a infantaria anda a ~3 u/s, então
+  eram quase 6 passos por segundo, e o quadril subia e descia 0,045 (8% da altura) a cada um. Agora o ciclo é de 1,9
+  (`SQUAD_STRIDE`, ~3,4 passos por segundo), o quadril fica numa altura de marcha de combate (joelhos um pouco
+  dobrados) com sobe-e-desce de ~0,013, e a perna de apoio dobra o joelho o que precisar para o pé ficar no chão
+  (cinemática inversa de duas peças) em vez de o corpo inteiro subir. A passada anda no ritmo suavizado da unidade
+  (`pace`): os trancos da interpolação entre snapshots não viram tropeço.
+- **Armas (`soldiers.ts`):** escala de referência 1 m ≈ 0,61 (soldado de 1,75 m), +5% para ler de longe.
+  - Fuzil (`hk416`): coronha telescópica em degrau com tubo do amortecedor, caixa superior com trilho contínuo,
+    guarda-mão quadrado de quatro trilhos, carregador STANAG levemente curvo, mira holográfica, massa de mira dobrável
+    e quebra-chamas curto.
+  - Forças especiais (`bren2`): coronha esqueletada com o vão aberto, caixa inferior de polímero robusta, carregador
+    de polímero escuro quase reto, trilho contínuo, guarda-mão fino octogonal, mira de ponto vermelho com magnificador,
+    lanterna, empunhadura angulada e supressor.
+  - Antitanque (`rpg7`): tubo fino, bocal traseiro em sino, protetor de madeira no meio (onde apoia no ombro),
+    empunhadura do gatilho e a da frente, luneta do lado esquerdo e a granada com a ogiva em fuso, bem mais larga que
+    o tubo. Tinha 1,2 de comprimento (mais que a altura do soldado); agora ≈ 0,85 (1,4 m com a granada). O municiador
+    leva duas granadas do mesmo desenho nas costas.
+  - A metralhadora continua a mesma (`machineGun`).
+- **Braços:** o tubo do RPG apoia no alto do ombro direito, ao lado do capacete; a mão direita vai na empunhadura do
+  gatilho, logo à frente do ombro (cotovelo para baixo), e a esquerda na empunhadura da frente, com o antebraço
+  cruzando o peito. Antes o tubo ficava na altura da cabeça e o braço esquerdo subia na vertical até ele. No fuzil, a
+  linha de mira fica na altura dos olhos, mão direita na empunhadura e esquerda no guarda-mão (`RIFLE_HANDS`,
+  `BREN_HANDS`, `RPG_HANDS`).
+- **Bonecos:** nariz e jugular do capacete (dão a frente do rosto de longe), coxas e canelas um pouco mais grossas e
+  bota menor, com o bico à frente.
+- **Orçamento:** as esferas das juntas e da cabeça dobravam as faces no Ultra+ (o ombro passava de 240 triângulos);
+  agora ganham poucas. Esquadra: 3,4–3,9 mil triângulos no padrão, 4,4–5 mil no Ultra e 5,2–6 mil no Ultra+ (antes até
+  6,6 mil), mesmas chamadas de desenho.
+
 ## Testes
 
 - `src/test/gpuInfo.test.ts`: classificação das placas, nomes, `presetFx`/`resolveFx` e leitura do `imageFx` salvo.
 - `src/test/unitAnim.test.ts` ("soldados articulados"): o joelho dobra na marcha, a arma baixa e volta na mira, o
-  tronco gira para o alvo e os tiros têm atrasos diferentes.
+  tronco gira para o alvo e os tiros têm atrasos diferentes; "marcham sem pular" (07/12): a 3,2 u/s com trancos de
+  interpolação, o quadril varia menos de 0,02 e sempre há um pé no chão.

@@ -233,5 +233,11 @@ export function buildDrone(owner: number): DroneParts {
     );
     blurs.push(blur);
   }
+  // sombra com a forma do drone (07/12): antes só o casco e os motores projetavam sombra, e no chão aparecia um
+  // retângulo escuro solto. Agora braços, protetores, escoras e pás também (o disco translúcido e as luzes não).
+  group.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !blurs.includes(m) && m.material !== led() && m.material !== glass()) m.castShadow = true;
+  });
   return { group, rotors, blurs };
 }

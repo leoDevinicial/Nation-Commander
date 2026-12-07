@@ -53,7 +53,8 @@ ataque.
   cada tipo (`shared/sim/buildingHeights.ts`, igual à do modelo 3D; `src/test/buildingHeights.test.ts` confere): o QG
   tem 6 de altura (antes a regra via todos os prédios com 1,7 e o drone atravessava o QG). Os prédios do próprio dono
   só contam depois de 3 s de voo. O dano da ogiva conta a altura a partir do telhado que está embaixo.
-- Piloto automático sobe por cima do prédio alto no caminho (olha ~12 à frente) e só desce no mergulho final.
+- Piloto automático sobe por cima do prédio alto no caminho (olha ~12 à frente) e só desce no mergulho final
+  (ataque final de 07/12, abaixo).
 - Na câmera, a previsão para na parede de prédio inimigo enquanto o servidor confirma a batida.
 - Desempenho no voo: a sonda de reflexos (`EnvironmentProbe`: 6 renderizações da cena + filtro, a cada 2,5 s quando a
   câmera anda) e a medição de exposição (`AdaptiveExposure`: a cena inteira de novo a cada 0,6 s) ficam congeladas
@@ -71,6 +72,27 @@ ataque.
 - **Girando para sempre:** devolvido ao piloto automático depois de pilotado, o drone voltava ao ponto do lançamento e,
   com ele dentro do raio de curva, rodava em volta até a bateria acabar. Agora o alvo passa a ser 10 à frente, no rumo
   em que está; e, se o mergulho final passar de 4 s sem acertar, desce reto (`diveTicks`).
+
+## Correções de 07/12 (1.8.7)
+
+Teste do Leo: "drone segue vagando sem explodir... ele explode, mas demora".
+
+- **Ataque final do piloto automático:** o mergulho começava a 9 do alvo, descendo no máximo 2,85/s a partir de 5 de
+  altura: não dava tempo. O drone passava do ponto, o raio de curva (~5,8) cabia dentro dos 9 e ele ficava rodando em
+  volta; o contador de 4 s para descer reto (`diveTicks`) zerava cada vez que saía do raio. Sem prédio alto no ponto,
+  só caía quando a bateria acabava (80 s). Agora, a `alt × 2,2 + 2` do alvo (≈ 13 em cruzeiro) ele entra no ataque
+  final (`terminal`, `terminalStep`): vira forte para o alvo, acelera até o turbo e desce na reta que chega ao chão no
+  ponto, a até 9/s; se o alvo ficou para trás, desce na vertical. Acerta ~1,2 s depois de chegar a 12 do ponto, a menos
+  de 0,6 do centro (o raio da ogiva é 2,6).
+- **Trava na tropa:** ao entrar no ataque final, a tropa inimiga mais perto do ponto escolhido (até 4) vira o alvo e o
+  drone segue a posição dela (`lockId`). Antes, se a tropa andasse, a ogiva caía no ponto vazio.
+- **Espoleta de proximidade:** com o drone abaixo de 1,6 de altura, passar a `raio da tropa + 0,7` de uma tropa de
+  outro país detona (antes, abaixo de 1,3 e a `raio + 0,5`). Vale também no voo pilotado.
+- **Sombra:** a mancha embaixo do drone (e dos aviões) usava a textura de brilho como máscara; o WebGL lê a máscara pelo
+  canal verde, que nessa textura é quase 1 em todo o disco, e a sombra saía uma mancha escura uniforme, de borda dura.
+  Agora usa `softShadowTexture` (cinza sobre preto) e tem o tamanho do drone. O quadricóptero de vigilância sobre o QG
+  (era 4) projetava sombra só do casco, um retângulo solto no chão; agora braços, protetores, escoras e pás também
+  (`buildDrone`).
 
 ## Testes
 
