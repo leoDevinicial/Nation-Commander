@@ -60,8 +60,7 @@ O cálculo do fuso usa `Intl.DateTimeFormat` (duas passagens em `zonedTime`), en
 
 Migração `supabase/migrations/20261207000000_tournament_signups.sql`: tabela `tournament_signups (day, user_id,
 display_name, created_at)`, chave `(day, user_id)`, RLS ligada sem políticas (só o servidor acessa). `user_id` é texto
-porque convidados também se inscrevem. **Precisa ser aplicada no projeto do jogo (`vzzzfseliawtnodsysrn`)**; até lá o
-torneio funciona com as inscrições só na memória do servidor.
+porque convidados também se inscrevem. Aplicada no projeto do jogo (`vzzzfseliawtnodsysrn`) em 07/12.
 
 ## Testes
 

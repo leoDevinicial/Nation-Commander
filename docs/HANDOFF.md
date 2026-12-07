@@ -140,8 +140,8 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
 
 **07/12 — 1.8.5, torneio diário:** pedido do usuário para juntar os poucos jogadores do começo. Partida marcada todo dia
 às 20h de Washington; inscrição pelo cartão do menu, sala aberta 15 min antes, salas de até 4 com início automático e bots
-(`docs/TORNEIO_DIARIO.md`). **Pendente do usuário:** aplicar `supabase/migrations/20261207000000_tournament_signups.sql`
-no projeto do jogo (`vzzzfseliawtnodsysrn`); sem a tabela, as inscrições ficam só na memória do servidor.
+(`docs/TORNEIO_DIARIO.md`). Migração `supabase/migrations/20261207000000_tournament_signups.sql` aplicada no projeto do jogo
+(`vzzzfseliawtnodsysrn`) em 07/12.
 
 **24/11 — 1.7.0, "Salvar e sair":** pedido dos jogadores no feedback. Menu de pausa → salvar (contra a IA na hora;
 entre humanos, votação com todos), lista "Partidas salvas" no menu, reaberta pausada até todos voltarem. Chave
