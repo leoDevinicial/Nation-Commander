@@ -138,6 +138,12 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
 
 ## 0.4 O que mudou desde 31/10 (mais recente primeiro; detalhes no `git log` e nas docs citadas)
 
+**08/12 — 1.8.8, som e fogo:** pós-processamento do som de combate pela distância (ar, reverberação, eco do terreno,
+atraso do som e subgrave nas explosões; `combatPost`, `echoBus`, `combatGlue` com o ganho automático do compressor
+compensado), flare de lente nos clarões (`Effects.lensFlare`) e incêndio dos prédios abaixo de 60% da vida
+(`render/FireLayer.ts`: chamas em shader instanciado, brasas, fumaça, luz própria e reflexo na água por `fireUniforms`)
+(`docs/SOM_FLARE_E_INCENDIO.md`).
+
 **07/12 — 1.8.7, feedback do Leo (soldados e drone):** marcha sem pulo (`SQUAD_STRIDE`, quadril quase nivelado e
 cinemática inversa na perna de apoio), armas novas com referência de forma no HK416 (fuzil), CZ BREN 2 (forças especiais)
 e RPG-7 (antitanque, agora no tamanho real e com as mãos nas empunhaduras), drone de ataque com ataque final em linha

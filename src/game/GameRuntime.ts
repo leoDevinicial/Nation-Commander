@@ -16,6 +16,7 @@ import { BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
 import { renderThumbnails } from './render/Thumbnails.ts';
 import { CameraController } from './render/CameraController.ts';
 import { Effects } from './render/Effects.ts';
+import { FireLayer, fireLevel, type FireSite } from './render/FireLayer.ts';
 import { disposeSharedResources } from './render/palette.ts';
 import { RIPPLE, RocketLayer } from './render/RocketLayer.ts';
 import { useLangStore } from '../i18n/index.ts';
@@ -235,6 +236,9 @@ export class GameRuntime {
   private readonly camera: THREE.PerspectiveCamera;
   readonly cameraCtl: CameraController;
   private readonly effects: Effects;
+  /** Incêndio dos prédios danificados (08/12). */
+  private readonly fires: FireLayer;
+  private readonly fireSites: FireSite[] = [];
   private readonly units = new Map<number, TrackedUnit>();
   /** Veículos de carga do comércio (Fase 6) e a rota inspecionada. */
   private readonly cargo = new CargoLayer();
@@ -489,6 +493,7 @@ export class GameRuntime {
     this.scene.add(this.citizens.group);
     this.scene.add(this.cargo.group);
     this.effects = new Effects(this.scene, opts.profile.maxEffects, opts.profile.dynamicLights, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic');
+    this.fires = new FireLayer(this.scene, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic', Math.min(4, Math.floor(opts.profile.dynamicLights / 2)));
     this.airLayer = new AirLayer(this.effects, this.mySlot, (id) => this.positionOf(id), opts.profile.maxEffects > 60 ? 140 : 60);
     this.fpv = new DroneFpv(container);
     // Esc do navegador solta o cursor travado: o drone volta ao piloto automático
@@ -1761,6 +1766,8 @@ export class GameRuntime {
       v.setEra(t.snap.era ?? 1);
       v.setDescent(t.snap.descent, t.snap.descentSecs, dt);
     }
+    const sites = this.fireSites;
+    sites.length = 0;
     for (const t of this.buildings.values()) {
       const frac = t.snap.hp / t.snap.maxHp;
       const selected = this.selection.has(t.snap.id);
@@ -1768,7 +1775,11 @@ export class GameRuntime {
       t.visual.setSelected(selected);
       const rally = t.snap.rally ? new THREE.Vector2(t.snap.rally.x, t.snap.rally.y) : null;
       t.visual.update(dt, t.snap.progress, frac, (selected || frac < 0.999 || t.snap.progress < 1 || upgrading) && !this.cameraCtl.closeUp, this.camera, rally, selected && t.snap.owner === this.mySlot, upgrading, t.snap.status === undefined || t.snap.status === 'ok');
+      // prédio pronto e muito danificado pega fogo antes de cair (o lembrado na névoa, não: não se vê o agora)
+      const level = t.snap.progress >= 1 && !t.visual.remembered ? fireLevel(frac) : 0;
+      if (level > 0) sites.push({ id: t.snap.id, x: t.visual.group.position.x, z: t.visual.group.position.z, size: t.visual.footprint, height: t.visual.roofHeight, level });
     }
+    this.fires.update(dt, sites, this.camera, climateUniforms.uNight.value, this.paused);
     this.cargo.frame(alpha, dt);
     this.airLayer.frame(alpha, dt, this.paused);
     this.frameFpv(dt);
@@ -4955,6 +4966,7 @@ export class GameRuntime {
     for (const t of this.units.values()) t.visual.dispose();
     for (const t of this.buildings.values()) t.visual.dispose();
     this.effects.dispose();
+    this.fires.dispose();
     for (const n of this.nukes) n.dispose();
     this.nukes.length = 0;
     for (const w of this.tsunamis) w.wave.dispose();

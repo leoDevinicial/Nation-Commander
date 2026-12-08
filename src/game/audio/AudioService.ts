@@ -441,10 +441,90 @@ export const EXTRA_SAMPLES = [
 const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, gatling: 0.15, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, apc_gun: 0.25, naval_gun: 0.15, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
 
 /**
- * Atenuação e panorâmica de um ponto do mapa para quem olha `L` (ponto da câmera, distância e giro).
- * null = longe demais para ouvir. Com a câmera afastada se ouve mais longe, porém mais baixo.
+ * Pós-processamento do combate (08/12, 1.8.8): o que muda num tiro ou explosão conforme a distância de quem ouve.
+ * `wet` é a mandada para a reverberação de campo aberto, `echo` para o eco do terreno (dois rebatimentos em estéreo),
+ * `sub` é o subgrave somado às explosões gravadas (a pressão no peito) e `impulse` diz se o som chega atrasado pela
+ * velocidade do som (tiros e explosões; passagens de avião e lançamentos, não).
  */
-export function spatialMix(L: { x: number; y: number; dist: number; yaw: number }, x: number, y: number): { gain: number; pan: number } | null {
+interface PostClass {
+  wet: number;
+  echo: number;
+  sub: number;
+  impulse: boolean;
+}
+const GUN: PostClass = { wet: 0.16, echo: 0.12, sub: 0, impulse: true };
+const CANNON: PostClass = { wet: 0.22, echo: 0.3, sub: 0.25, impulse: true };
+const BLAST: PostClass = { wet: 0.26, echo: 0.38, sub: 0.6, impulse: true };
+const LAUNCH: PostClass = { wet: 0.2, echo: 0.15, sub: 0.15, impulse: false };
+const PASS: PostClass = { wet: 0.12, echo: 0, sub: 0, impulse: false };
+const POST: Partial<Record<CombatSound, PostClass>> = {
+  rifle: GUN,
+  tower: GUN,
+  air_mg: GUN,
+  gatling: GUN,
+  apc_gun: { ...GUN, echo: 0.18 },
+  jet_cannon: GUN,
+  cannon: CANNON,
+  tank_gun: CANNON,
+  mbt_gun: { ...CANNON, sub: 0.35, echo: 0.36 },
+  aa_gun: CANNON,
+  aa_twin: CANNON,
+  flak: { ...CANNON, sub: 0.15 },
+  naval_gun: { ...CANNON, sub: 0.45, echo: 0.42 },
+  howitzer: { ...CANNON, sub: 0.45, echo: 0.45 },
+  explosion: { ...BLAST, sub: 0.45 },
+  explosion_big: { ...BLAST, sub: 0.85, echo: 0.45 },
+  bomb: { ...BLAST, sub: 0.8, echo: 0.45 },
+  vehicle_explosion: { ...BLAST, sub: 0.55 },
+  vehicle_explosion_heavy: { ...BLAST, sub: 0.8, echo: 0.42 },
+  missile_impact: { ...BLAST, sub: 1, echo: 0.5 },
+  torpedo_hit: { ...BLAST, sub: 0.6, echo: 0.25 },
+  intercept: { ...BLAST, sub: 0.4 },
+  dome_intercept: { ...BLAST, sub: 0.4 },
+  carpet_rumble: { ...BLAST, sub: 0.5, echo: 0.2, impulse: false },
+  ship_sink: { ...BLAST, sub: 0.3, echo: 0, impulse: false },
+  rocket: LAUNCH,
+  missile_launch: LAUNCH,
+  agm_launch: LAUNCH,
+  aam_launch: LAUNCH,
+  dome_launch: LAUNCH,
+  torpedo: { ...LAUNCH, sub: 0 },
+  jet: PASS,
+  bomber: PASS,
+  drone_pass: PASS,
+  bomb_whistle: PASS,
+};
+
+export interface PostMix {
+  /** Passa-baixa do ar (Hz): de perto tudo passa; longe sobra o estrondo. */
+  cutoff: number;
+  wet: number;
+  echo: number;
+  sub: number;
+  /** Atraso (s) de quem ouve longe: o clarão chega antes do estrondo. */
+  delay: number;
+}
+
+/** Tratamento de um som de combate a uma distância relativa `far` (0 = em cima, 1 = no limite de audição). */
+export function combatPost(sound: CombatSound, far: number): PostMix | null {
+  const c = POST[sound];
+  if (!c) return null;
+  const f = Math.max(0, Math.min(1, far));
+  return {
+    cutoff: 17000 * Math.pow(0.15, f),
+    wet: c.wet * (0.35 + 1.1 * f),
+    echo: c.echo * (0.4 + 0.8 * f),
+    sub: c.sub * (1 - 0.3 * f),
+    delay: c.impulse ? 0.18 * Math.pow(f, 1.3) : 0,
+  };
+}
+
+/**
+ * Atenuação e panorâmica de um ponto do mapa para quem olha `L` (ponto da câmera, distância e giro).
+ * null = longe demais para ouvir. Com a câmera afastada se ouve mais longe, porém mais baixo. `far` (0..1) é a
+ * distância relativa até o ouvido (a câmera alta também afasta), usada no pós-processamento (`combatPost`).
+ */
+export function spatialMix(L: { x: number; y: number; dist: number; yaw: number }, x: number, y: number): { gain: number; pan: number; far: number } | null {
   const dx = x - L.x;
   const dy = y - L.y;
   const d = Math.hypot(dx, dy);
@@ -456,7 +536,8 @@ export function spatialMix(L: { x: number; y: number; dist: number; yaw: number 
   // lado na tela: projeta no eixo "direita" da câmera
   const right = { x: Math.cos(L.yaw), y: -Math.sin(L.yaw) };
   const pan = Math.max(-0.85, Math.min(0.85, (dx * right.x + dy * right.y) / (ref * 1.8)));
-  return { gain, pan };
+  const far = Math.max(0, Math.min(1, (Math.hypot(d, L.dist * 0.45) - 10) / (max - 10)));
+  return { gain, pan, far };
 }
 
 /**
@@ -538,7 +619,7 @@ export class AudioService {
       this.musicEq = { low, mid };
       for (const c of CHANNELS) {
         const g = this.ctx.createGain();
-        g.connect(c === 'music' ? low : c === 'ui' ? this.master : this.talk.world);
+        g.connect(c === 'music' ? low : c === 'ui' ? this.master : c === 'combat' ? this.combatGlue(this.talk.world) : this.talk.world);
         this.buses.set(c, g);
       }
       this.noise = this.makeNoise();
@@ -632,6 +713,94 @@ export class AudioService {
       this.drives.set(k, c);
     }
     return c;
+  }
+
+  /**
+   * Cola do canal de combate (08/12): um pouco de peso no grave (+2,5 dB abaixo de 110 Hz) e um compressor de ataque
+   * lento o bastante (5 ms) para deixar passar o estalo de cada tiro e segurar o corpo: a fuzilaria soa como um
+   * conjunto, e uma explosão no meio dela não some nem estoura.
+   */
+  private combatGlue(dest: AudioNode): AudioNode {
+    const ctx = this.ctx!;
+    const shelf = ctx.createBiquadFilter();
+    shelf.type = 'lowshelf';
+    shelf.frequency.value = 110;
+    shelf.gain.value = 2.5;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -10;
+    comp.knee.value = 8;
+    comp.ratio.value = 2.5;
+    comp.attack.value = 0.005;
+    comp.release.value = 0.2;
+    // o compressor do Web Audio já soma um ganho de compensação automático (~+2,5 dB com estes valores), que levantava
+    // os tiros fracos e achatava a diferença para as explosões: este ganho o desfaz (medido em scripts no navegador)
+    const makeup = ctx.createGain();
+    makeup.gain.value = 0.7;
+    shelf.connect(comp).connect(makeup).connect(dest);
+    return shelf;
+  }
+
+  private echo: GainNode | null = null;
+
+  /**
+   * Eco do terreno (08/12), um só para o combate todo: dois rebatimentos em lados opostos (230 ms à esquerda, 410 ms à
+   * direita) que se realimentam cruzados e perdem agudo a cada volta, como o estrondo voltando de morros e prédios.
+   */
+  private echoBus(): GainNode {
+    if (this.echo) return this.echo;
+    const ctx = this.ctx!;
+    const input = ctx.createGain();
+    const bus = this.buses.get('combat')!;
+    const tap = (time: number, side: number) => {
+      const d = ctx.createDelay(1);
+      d.delayTime.value = time;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1600;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 70;
+      d.connect(lp).connect(hp);
+      const outG = ctx.createGain();
+      outG.gain.value = 0.8;
+      if (typeof ctx.createStereoPanner === 'function') {
+        const p = ctx.createStereoPanner();
+        p.pan.value = side;
+        hp.connect(outG).connect(p).connect(bus);
+      } else hp.connect(outG).connect(bus);
+      return { d, hp };
+    };
+    const left = tap(0.23, -0.6);
+    const right = tap(0.41, 0.6);
+    input.connect(left.d);
+    input.connect(right.d);
+    const fb = (from: AudioNode, to: AudioNode) => {
+      const g = ctx.createGain();
+      g.gain.value = 0.27;
+      from.connect(g).connect(to);
+    };
+    fb(left.hp, right.d);
+    fb(right.hp, left.d);
+    this.echo = input;
+    return input;
+  }
+
+  /**
+   * Subgrave de uma explosão gravada (08/12): a onda de pressão que se sente no peito e treme o chão (58 → 24 Hz em
+   * ~1 s). Não passa pelo filtro do ar: grave atravessa a distância, é o que sobra de uma explosão longe.
+   */
+  private subBoom(at: number, amount: number, gain: number, pan: number): AudioScheduledSourceNode {
+    const ctx = this.ctx!;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(58, at);
+    o.frequency.exponentialRampToValueAtTime(24, at + 1);
+    const g = ctx.createGain();
+    o.connect(g).connect(this.out('combat', 1, pan * 0.5));
+    const end = this.env(g, at, 0.012, Math.min(1.4, gain * amount * 0.9), 1.1);
+    o.start(at);
+    o.stop(end + 0.05);
+    return o;
   }
 
   private outdoor: ConvolverNode | null = null;
@@ -825,7 +994,7 @@ export class AudioService {
    * Toca a gravação do som, se houver alguma pronta. Devolve false para cair no sintetizado; com gravação, devolve o
    * fator de volume com que o sintetizado também toca (0 = não toca).
    */
-  private playSample(sound: CombatSound, gain: number, pan: number): false | number {
+  private playSample(sound: CombatSound, gain: number, pan: number, post: PostMix | null = null): false | number {
     const entry = SAMPLES[sound];
     if (!entry || !this.useSamples) return false;
     const ready = (files: string[]) => files.map((f) => this.sampleBufs.get(f)).filter((b): b is AudioBuffer => !!b);
@@ -839,10 +1008,10 @@ export class AudioService {
     const { set } = chosen;
     const bufs = chosen.ready;
     const ctx = this.ctx!;
-    const t = ctx.currentTime + 0.005 + (set.delay ?? 0);
-    const out = this.out('combat', gain * set.gain, pan);
+    const t = ctx.currentTime + 0.005 + (set.delay ?? 0) + (post?.delay ?? 0);
+    const out = this.out('combat', gain * set.gain, pan, post);
     const rounds = set.rounds ? set.rounds[0] + Math.floor(Math.random() * (set.rounds[1] - set.rounds[0] + 1)) : 1;
-    const nodes: AudioBufferSourceNode[] = [];
+    const nodes: AudioScheduledSourceNode[] = [];
     let end = t;
     let last = this.lastVariant.get(sound) ?? -1;
     for (let i = 0; i < rounds; i++) {
@@ -894,6 +1063,7 @@ export class AudioService {
       end = Math.max(end, t + set.layer.delay + src.buffer.duration);
       nodes.push(src);
     }
+    if (post && post.sub > 0.05) nodes.push(this.subBoom(t, post.sub, gain, pan));
     this.lastVariant.set(sound, last);
     const stop = () => nodes.forEach((n) => n.stop());
     if (!this.claim(PRIORITY[sound], end, stop)) {
@@ -977,19 +1147,42 @@ export class AudioService {
     return true;
   }
 
-  private spatial(x: number, y: number): { gain: number; pan: number } | null {
+  private spatial(x: number, y: number): { gain: number; pan: number; far: number } | null {
     return spatialMix(this.listener, x, y);
   }
 
-  private out(channel: Channel, gain: number, pan = 0): GainNode {
+  /**
+   * Saída de um som num canal. Com `post` (sons de combate posicionados), passa pelo filtro do ar e manda para a
+   * reverberação e o eco na medida da distância (`combatPost`).
+   */
+  private out(channel: Channel, gain: number, pan = 0, post: PostMix | null = null): GainNode {
     const ctx = this.ctx!;
     const g = ctx.createGain();
     g.gain.value = gain;
+    let tail: AudioNode = g;
+    if (post) {
+      const air = ctx.createBiquadFilter();
+      air.type = 'lowpass';
+      air.frequency.value = post.cutoff;
+      air.Q.value = 0.5;
+      g.connect(air);
+      tail = air;
+      if (post.wet > 0.01) {
+        const w = ctx.createGain();
+        w.gain.value = post.wet;
+        air.connect(w).connect(this.outdoorReverb());
+      }
+      if (post.echo > 0.01) {
+        const e = ctx.createGain();
+        e.gain.value = post.echo;
+        air.connect(e).connect(this.echoBus());
+      }
+    }
     if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
       const p = ctx.createStereoPanner();
       p.pan.value = pan;
-      g.connect(p).connect(this.buses.get(channel)!);
-    } else g.connect(this.buses.get(channel)!);
+      tail.connect(p).connect(this.buses.get(channel)!);
+    } else tail.connect(this.buses.get(channel)!);
     return g;
   }
 
@@ -1009,7 +1202,7 @@ export class AudioService {
     const sp = this.spatial(x, y);
     if (!sp || sp.gain < 0.03) return;
     if (!this.gap(sound, MIN_GAP[sound] ?? 0)) return;
-    this.combat(sound, sp.gain, sp.pan);
+    this.combat(sound, sp.gain, sp.pan, combatPost(sound, sp.far));
   }
 
   /**
@@ -1020,7 +1213,7 @@ export class AudioService {
     if (!this.ready) return;
     if (!this.gap(sound, MIN_GAP[sound] ?? 0)) return;
     const sp = this.spatial(x, y);
-    this.combat(sound, Math.max(minGain, sp?.gain ?? 0), sp?.pan ?? 0);
+    this.combat(sound, Math.max(minGain, sp?.gain ?? 0), sp?.pan ?? 0, combatPost(sound, sp?.far ?? 1));
   }
 
   /** Som de combate sem posição (ex.: alerta do próprio silo). */
@@ -1029,19 +1222,20 @@ export class AudioService {
     this.combat(sound, gain, 0);
   }
 
-  private combat(sound: CombatSound, gain: number, pan: number): void {
+  private combat(sound: CombatSound, gain: number, pan: number, post: PostMix | null = null): void {
     const ctx = this.ctx!;
-    const t = ctx.currentTime + 0.005;
+    const t = ctx.currentTime + 0.005 + (post?.delay ?? 0);
     const vary = 1 + (Math.random() - 0.5) * 0.18;
     const nodes: AudioScheduledSourceNode[] = [];
     const duck = DUCK[sound];
     if (duck) this.duckMusic(duck * Math.min(1, gain * 1.5));
-    const withSample = this.playSample(sound, gain, pan);
+    const withSample = this.playSample(sound, gain, pan, post);
     if (withSample !== false) {
       if (withSample <= 0) return;
       gain *= withSample;
     }
-    const out = this.out('combat', gain, pan);
+    // o sintetizado já tem o próprio grave: do pós-processamento leva só o ar, a reverberação e o eco
+    const out = this.out('combat', gain, pan, post && { ...post, sub: 0 });
     const burst = (type: BiquadFilterType, freq: number, q: number, attack: number, peak: number, decay: number, at = t, dest: AudioNode = out): number => {
       const n = this.noiseSource();
       const f = ctx.createBiquadFilter();

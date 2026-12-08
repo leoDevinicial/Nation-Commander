@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { cinematicSmokeTexture, glowTexture, volumetricSmokeTexture } from './textures.ts';
+import { climateUniforms } from './materials.ts';
+import { cinematicSmokeTexture, glowTexture, streakTexture, volumetricSmokeTexture } from './textures.ts';
 
 /** Qualidade da fumaça das explosões (ver `SmokeMode` em BuildingVisuals). */
 export type ExplosionSmoke = 'basic' | 'volumetric' | 'cinematic';
@@ -213,6 +214,7 @@ export class Effects {
 
   explosion(at: THREE.Vector3, big: boolean): void {
     this.glow(at, '#ff8a3a', big ? 160 : 60, big ? 18 : 10, big ? 0.9 : 0.5);
+    this.lensFlare(new THREE.Vector3(at.x, at.y + (big ? 1.2 : 0.7), at.z), big ? 14 : 7, '#ffc68a', big ? 0.7 : 0.4);
     if (this.smokeMode === 'cinematic') this.fireball(at, big);
     else this.fireCore(at, big);
     if (this.smokeMode === 'cinematic') {
@@ -409,10 +411,31 @@ export class Effects {
         m.opacity = Math.pow(1 - t, 1.5);
       }, () => m.dispose());
     }
+    this.lensFlare(at, size * 4.2, '#ffd9a0', 0.06 + size * 0.05, 0.75);
+  }
+
+  /**
+   * Flare de lente (08/12): raio horizontal na tela sobre um clarão (disparo, explosão, ignição), que acende de uma
+   * vez e some. Discreto de dia e marcante à noite, quando o clarão é a coisa mais clara da cena.
+   */
+  lensFlare(at: THREE.Vector3, width: number, color: string, life: number, strength = 1): void {
+    if (this.items.length >= this.cap) return;
+    const night = climateUniforms.uNight.value;
+    const m = new THREE.SpriteMaterial({ map: streakTexture(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+    const sp = new THREE.Sprite(m);
+    sp.position.copy(at);
+    sp.renderOrder = 9;
+    const peak = Math.min(1, strength * (0.45 + night * 0.55));
+    const w = width * (0.85 + night * 0.35) * (0.9 + Math.random() * 0.2);
+    this.add(sp, life, (t) => {
+      sp.scale.set(w * (0.8 + t * 0.4), w * 0.075, 1);
+      m.opacity = peak * Math.pow(1 - t, 1.6);
+    }, () => m.dispose());
   }
 
   /** Clarão grande e macio (sprite com brilho radial): sem a borda poligonal de uma esfera. */
   softFlash(at: THREE.Vector3, size: number, color: string, life: number): void {
+    this.lensFlare(at, size * 2.2, color, life * 1.2, 1);
     const m = new THREE.SpriteMaterial({ map: glowTexture(), color, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
     const sp = new THREE.Sprite(m);
     sp.position.copy(at);

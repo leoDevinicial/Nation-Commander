@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.8',
+    date: '08/12/2026',
+    items: [
+      'Tiros e explosões com pós-processamento de som: de longe perdem o agudo, ganham eco do terreno e reverberação e chegam um instante depois do clarão; de perto ficam secos e encorpados.',
+      'Explosões, impactos de míssil e canhões pesados ganharam um subgrave que se sente no peito (melhor com fone ou caixa com grave).',
+      'Flare de lente nos disparos, explosões e incêndios: um raio de luz horizontal sobre o clarão, discreto de dia e marcante à noite.',
+      'Prédios muito danificados pegam fogo antes de cair: abaixo de 60% da vida surgem chamas no telhado, que crescem e se espalham até a ruína, com brasas, fumaça preta e luz tremulando em volta.',
+      'O fogo se reflete na água numa faixa alaranjada que treme com as ondas, e à noite os incêndios iluminam o chão e os prédios próximos.',
+    ],
+  },
+  {
     version: '1.8.7',
     date: '07/12/2026',
     items: [

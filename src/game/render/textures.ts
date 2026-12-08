@@ -384,6 +384,40 @@ export function glowTexture(): THREE.Texture {
 }
 
 /**
+ * Flare de lente (08/12): raio horizontal fino e brilhante com halo curto, como o de uma lente anamórfica diante de
+ * um clarão forte. Branco com o degradê na transparência, para ser tingido pela cor do sprite.
+ */
+export function streakTexture(): THREE.Texture {
+  return cached('streak', () => {
+    const w = 256;
+    const h = 32;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d')!;
+    const img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const u = Math.abs(x / (w - 1) - 0.5) * 2;
+        const v = Math.abs(y / (h - 1) - 0.5) * 2;
+        // raio: cai devagar no comprimento e rápido na altura; núcleo: um ponto mais largo no centro
+        const ray = Math.pow(1 - u, 2.2) * Math.exp(-v * v * 40);
+        const core = Math.exp(-(u * u * 30 + v * v * 6));
+        const a = Math.min(1, ray * 0.9 + core * 0.8);
+        const i = (y * w + x) * 4;
+        img.data[i] = 255;
+        img.data[i + 1] = 255;
+        img.data[i + 2] = 255;
+        img.data[i + 3] = Math.round(a * 255);
+      }
+    ctx.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  });
+}
+
+/**
  * Sombra macia no chão (07/12), para usar como `alphaMap`: o WebGL lê a máscara pelo canal verde, então o degradê é
  * de cinza sobre fundo preto opaco. A `glowTexture` (branca, com o degradê só na transparência) dava verde quase 1 em
  * todo o disco: a sombra dos aviões e do drone saía uma mancha escura uniforme, de borda dura.

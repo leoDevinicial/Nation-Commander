@@ -203,6 +203,16 @@ export class BuildingVisual {
   private readonly lod: number;
   remembered = false;
 
+  /** Lado do prédio no mundo (para o incêndio, ver `FireLayer`). */
+  get footprint(): number {
+    return this.size;
+  }
+
+  /** Altura do telhado no nível atual. */
+  get roofHeight(): number {
+    return this.height;
+  }
+
   constructor(
     readonly id: number,
     readonly type: BuildingType,

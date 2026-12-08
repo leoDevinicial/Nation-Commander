@@ -45,6 +45,16 @@ export function groundHeightTexture(heights: ArrayLike<number>, nx: number, nz: 
 export const SHORE_CELLS = 30;
 /** Navios que deixam rastro de espuma na água (os mais perto da câmera). */
 export const WAKE_SHIPS = 12;
+/** Incêndios refletidos na água (os mais perto da câmera; ver `FireLayer`). */
+export const WATER_FIRES = 8;
+/**
+ * Incêndios para a água (08/12), ligados por referência ao material (como a névoa): posição e força de cada um
+ * (`w`, já com o reforço da noite). A água desenha o reflexo tremido de cada chama e o brilho laranja na superfície.
+ */
+export const fireUniforms = {
+  uFires: { value: Array.from({ length: WATER_FIRES }, () => new THREE.Vector4()) },
+  uFireCount: { value: 0 },
+};
 export function shoreTexture(map: { width: number; height: number; terrain: ArrayLike<number> }, water: number): THREE.DataTexture {
   const { width: w, height: h } = map;
   const dist = new Uint8Array(w * h).fill(255);
@@ -166,6 +176,8 @@ const fragmentShader = /* glsl */ `
   uniform vec4 uShips[${WAKE_SHIPS}];
   uniform vec2 uShipK[${WAKE_SHIPS}];
   uniform int uShipCount;
+  uniform vec4 uFires[${WATER_FIRES}];
+  uniform int uFireCount;
   varying vec4 vReflUv;
   varying vec3 vWorld;
   varying vec2 vFogXZ;
@@ -343,6 +355,32 @@ const fragmentShader = /* glsl */ `
     }
     // cristas das ondulações um pouco mais claras: a superfície "mexe" mesmo vista de cima
     col += vec3(0.05, 0.06, 0.06) * smoothstep(0.2, 0.6, n.x + n.z);
+    // incêndios (08/12): o reflexo de cada chama se parte nas ondulações numa faixa tremida que vem na direção da
+    // câmera (especular estreito e cintilação), e a superfície perto do fogo pega um brilho laranja
+    if (uFireCount > 0) {
+      vec3 fireC = vec3(0.0);
+      for (int i = 0; i < ${WATER_FIRES}; i++) {
+        if (i >= uFireCount) break;
+        vec4 fr = uFires[i];
+        vec3 toF = fr.xyz - vWorld;
+        float dist = length(toF);
+        vec3 L = toF / max(dist, 0.001);
+        // faixa esticada: estreita de lado (azimute) e longa na elevação, como o reflexo de uma luz na água
+        // ondulada; as ondulações da normal (r) a partem em pedaços que tremem
+        float az = 1.0 - dot(normalize(r.xz + 1e-4), normalize(L.xz + 1e-4));
+        float de = r.y - L.y;
+        float streak = exp(-az / 0.0035) * exp(-de * de / 0.05);
+        float flick = 0.75 + 0.25 * wNoise(vec2(uTime * 6.0 + float(i) * 3.1, vWorld.x * 0.7 + vWorld.z * 0.7));
+        float spark = step(0.5, wNoise(vWorld.xz * 6.0 + vec2(uTime * 1.7, -uTime * 2.3)));
+        float spec = streak * (0.55 + 0.9 * spark) + pow(max(dot(r, L), 0.0), 300.0) * 1.5;
+        float near = 1.0 / (1.0 + dist * dist * 0.01);
+        fireC += vec3(1.0, 0.3, 0.04) * spec * fr.w * near * flick * 0.38;
+        fireC += vec3(1.0, 0.32, 0.06) * fr.w * 0.14 / (1.0 + dist * dist * 0.22) * flick;
+      }
+      // onde o reflexo é forte ele cobre o azul (somado, laranja sobre azul sairia rosado)
+      float fireA = clamp(dot(fireC, vec3(0.45, 0.45, 0.1)) * 1.6, 0.0, 0.85);
+      col = col * (1.0 - fireA) + fireC;
+    }
     float alpha = 0.9;
     // profundidade real até o solo neste ponto (a margem é onde ela chega a zero)
     float depth = vWorld.y - groundHeight(vWorld.xz);
@@ -400,6 +438,8 @@ function uniforms(): Record<string, THREE.IUniform> {
     uShips: { value: Array.from({ length: WAKE_SHIPS }, () => new THREE.Vector4()) },
     uShipK: { value: Array.from({ length: WAKE_SHIPS }, () => new THREE.Vector2()) },
     uShipCount: { value: 0 },
+    uFires: fireUniforms.uFires,
+    uFireCount: fireUniforms.uFireCount,
     uMid: { value: new THREE.Color('#1f73a0') },
     /** Água natural estilizada (opção 2): ondulação suave, cáusticas macias, raso transparente e espuma recortada. */
     uNatural: { value: 1 },
@@ -509,6 +549,8 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
   // as cópias feitas pelo Reflector quebrariam o vínculo com a névoa de guerra: religa por referência
   material.uniforms.uFogMap = fogUniforms.uFogMap;
   material.uniforms.uFogSize = fogUniforms.uFogSize;
+  material.uniforms.uFires = fireUniforms.uFires;
+  material.uniforms.uFireCount = fireUniforms.uFireCount;
   if (opts.waves) material.uniforms.uWaves!.value = 1;
   if (opts.ground) {
     material.uniforms.uGround!.value = opts.ground.texture;

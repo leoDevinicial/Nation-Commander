@@ -172,6 +172,10 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `FinishPass`); todo contexto WebGL pede `'high-performance'` e `lib/gpuInfo.ts` avisa da placa integrada.
   07/12 (1.8.7): marcha sem pulo (`SQUAD_STRIDE`, perna de apoio por cinemática inversa; teste "marcham sem pular") e
   armas com referência de forma real (HK416 `hk416`, CZ BREN 2 `bren2`, RPG-7 `rpg7`, 1 m ≈ 0,61).
+- Som e fogo (`docs/SOM_FLARE_E_INCENDIO.md`, 08/12, 1.8.8): tiros e explosões tratados pela distância (`combatPost`:
+  ar, reverberação, eco `echoBus`, atraso e subgrave; o `combatGlue` desfaz o ganho automático do compressor do Web Audio),
+  flare nos clarões (`Effects.lensFlare`) e prédios abaixo de 60% da vida pegando fogo (`render/FireLayer.ts`, luz própria
+  e reflexo na água por `fireUniforms`). Só visual e som.
 - Torneio diário (`docs/TORNEIO_DIARIO.md`, 07/12): partida marcada às 20h de Washington (`shared/tournament.ts`, fuso por
   `Intl`), inscrição pelo cartão do menu (`TournamentCard`), sala aberta 15 min antes, salas de até 4 e início automático às 20h05
   com bots Fácil/Normal e vitória só por eliminação (`server/tournament.ts`, `Room.beginTournament`); até 20h12 quem chega

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AudioService, DEFAULT_VOLUMES, EXTRA_SAMPLES, PRODUCTION_SOUND, SAMPLES, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
+import { AudioService, DEFAULT_VOLUMES, EXTRA_SAMPLES, PRODUCTION_SOUND, SAMPLES, combatPost, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
 import { parseSettings, type Settings } from '../state/useSettingsStore.ts';
 
 const L = { x: 50, y: 50, dist: 30, yaw: 0 };
@@ -17,6 +17,24 @@ describe('áudio contextual (Fase 7)', () => {
     const zoomedOut = { ...L, dist: 120 };
     expect(spatialMix(zoomedOut, 50 + 150, 50)).not.toBeNull();
     expect(spatialMix(zoomedOut, 52, 50)!.gain).toBeLessThan(near.gain);
+  });
+
+  it('pós-processamento: longe, o tiro perde agudo, ganha reverberação e eco e chega atrasado; explosão tem subgrave', () => {
+    const nearF = spatialMix(L, 52, 50)!.far;
+    const farF = spatialMix(L, 100, 50)!.far;
+    expect(nearF).toBeLessThan(0.15);
+    expect(farF).toBeGreaterThan(0.5);
+    const a = combatPost('rifle', nearF)!;
+    const b = combatPost('rifle', farF)!;
+    expect(b.cutoff).toBeLessThan(a.cutoff / 2);
+    expect(b.wet).toBeGreaterThan(a.wet);
+    expect(b.echo).toBeGreaterThan(a.echo);
+    expect(b.delay).toBeGreaterThan(a.delay);
+    expect(a.sub).toBe(0);
+    expect(combatPost('explosion_big', farF)!.sub).toBeGreaterThan(0.4);
+    // passagem de avião não atrasa; som sem posição (nuclear, foguete espacial) não passa pelo tratamento
+    expect(combatPost('jet', 1)!.delay).toBe(0);
+    expect(combatPost('nuclear_blast', 0.5)).toBeNull();
   });
 
   it('limite de vozes: descarta a de menor prioridade; som menos importante fica de fora', () => {
