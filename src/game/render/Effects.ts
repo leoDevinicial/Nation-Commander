@@ -212,7 +212,14 @@ export class Effects {
     this.smokeMode = smoke;
   }
 
+  /**
+   * Avisado a cada explosão (08/12, 1.8.9): o runtime usa para tremer a câmera quando ela está perto. Também vale para
+   * as explosões dentro dos impactos de míssil e das ignições (o tremor tem teto, não soma além dele).
+   */
+  onExplosion: ((at: THREE.Vector3, big: boolean) => void) | null = null;
+
   explosion(at: THREE.Vector3, big: boolean): void {
+    this.onExplosion?.(at, big);
     this.glow(at, '#ff8a3a', big ? 160 : 60, big ? 18 : 10, big ? 0.9 : 0.5);
     this.lensFlare(new THREE.Vector3(at.x, at.y + (big ? 1.2 : 0.7), at.z), big ? 14 : 7, '#ffc68a', big ? 0.7 : 0.4);
     if (this.smokeMode === 'cinematic') this.fireball(at, big);

@@ -5,6 +5,16 @@ const RTS_PITCH = 0.95;
 const LOW_PITCH = 0.3;
 /** Zoom mínimo normal e o da visão aproximada (bem rente às tropas). */
 const RTS_MIN = 16;
+
+/**
+ * Tremor de uma explosão a `dist` da câmera (08/12, 1.8.9). Alcance e força na escala da câmera: na visão aproximada
+ * (~5 unidades) sacode bem, no zoom mínimo do RTS (~16) só a explosão grande mexe um pouco, e mais alto nada.
+ */
+export function blastShakeAmount(dist: number, big: boolean): number {
+  const reach = big ? 45 : 30;
+  if (dist >= reach) return 0;
+  return (big ? 0.75 : 0.45) * Math.pow(1 - dist / reach, 1.5);
+}
 const CLOSE_MIN = 3.2;
 /** Distância em que a visão aproximada já volta à inclinação de comando. */
 const CLOSE_FAR = 24;

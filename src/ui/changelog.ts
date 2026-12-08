@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.9',
+    date: '08/12/2026',
+    items: [
+      'Tremor de câmera nas explosões quando a câmera está perto: na visão aproximada uma explosão ao lado sacode a tela, no zoom normal só as grandes mexem um pouco e de longe nada muda (desliga com Movimento reduzido).',
+      'Som do teclado do QG (e dos outros escritórios) mais baixo, pela metade.',
+    ],
+  },
+  {
     version: '1.8.8',
     date: '08/12/2026',
     items: [

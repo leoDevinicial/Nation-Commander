@@ -71,3 +71,13 @@ impacto de míssil, interceptação) e, contínuo e tremulante, em cada incêndi
   de captura usado na 1.8.8).
 - Níveis de áudio: tocar `playAt` perto e longe com um `AnalyserNode` ligado ao `master` (Chromium com
   `--autoplay-policy=no-user-gesture-required`) e comparar com a versão anterior.
+
+## 5. Tremor de explosão e teclado do QG (08/12, 1.8.9)
+
+- `Effects.onExplosion` avisa o runtime a cada explosão (inclusive as de dentro dos impactos de míssil), e
+  `GameRuntime.blastShake` treme a câmera pela distância **da própria câmera** à explosão (`blastShakeAmount` em
+  `CameraController.ts`, testado em `src/test/fire.test.ts`): alcance 30 (pequena) e 45 (grande), força
+  0,45/0,75 × (1 − d/alcance)^1,5 e teto 0,55/0,8 no acúmulo. Como a amplitude do tremor é o quadrado do trauma, na
+  visão aproximada uma explosão ao lado sacode bem, no zoom mínimo do RTS só a grande mexe e com a câmera alta nada.
+  Respeita pausa, partida suspensa e Movimento reduzido, como os outros tremores (`shakeNear`).
+- Teclado dos escritórios (`PRODUCTION_GAIN.office`, QG, quartel, mercado, hospital, escola, polícia): 0,2 → 0,1.

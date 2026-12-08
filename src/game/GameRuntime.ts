@@ -14,7 +14,7 @@ import { useHudStore, type PointerMode } from '../state/useHudStore.ts';
 import { gfxEvents } from '../lib/clientDiag.ts';
 import { BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
 import { renderThumbnails } from './render/Thumbnails.ts';
-import { CameraController } from './render/CameraController.ts';
+import { CameraController, blastShakeAmount } from './render/CameraController.ts';
 import { Effects } from './render/Effects.ts';
 import { FireLayer, fireLevel, type FireSite } from './render/FireLayer.ts';
 import { disposeSharedResources } from './render/palette.ts';
@@ -493,6 +493,7 @@ export class GameRuntime {
     this.scene.add(this.citizens.group);
     this.scene.add(this.cargo.group);
     this.effects = new Effects(this.scene, opts.profile.maxEffects, opts.profile.dynamicLights, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic');
+    this.effects.onExplosion = (at, big) => this.blastShake(at, big);
     this.fires = new FireLayer(this.scene, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic', Math.min(4, Math.floor(opts.profile.dynamicLights / 2)));
     this.airLayer = new AirLayer(this.effects, this.mySlot, (id) => this.positionOf(id), opts.profile.maxEffects > 60 ? 140 : 60);
     this.fpv = new DroneFpv(container);
@@ -1627,6 +1628,17 @@ export class GameRuntime {
     const d = Math.hypot(at.x - this.cameraCtl.target.x, at.y - this.cameraCtl.target.z);
     const near = 1 - Math.min(1, d / (this.cameraCtl.distance * 1.6));
     if (near > 0) this.cameraCtl.shake(amount * near);
+  }
+
+  /**
+   * Tremor de explosão pela distância da própria câmera (08/12, 1.8.9): só treme com a câmera perto (rente ao chão, na
+   * visão aproximada ou com zoom baixo); com a câmera alta do RTS, mesmo uma explosão no centro da tela quase não mexe.
+   * Explosões seguidas somam até um teto (um bombardeio sacode, mas não vira terremoto).
+   */
+  private blastShake(at: THREE.Vector3, big: boolean): void {
+    if (this.suspended || this.paused || useSettingsStore.getState().reducedMotion || prefersReducedMotion()) return;
+    const amount = blastShakeAmount(this.camera.position.distanceTo(at), big);
+    if (amount > 0) this.cameraCtl.shake(amount, big ? 0.8 : 0.55);
   }
 
   /**

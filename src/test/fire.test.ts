@@ -20,3 +20,14 @@ describe('incêndio dos prédios (1.8.8)', () => {
     expect(fireSpots(0.5, 6)).toBeLessThan(fireSpots(1, 6));
   });
 });
+
+describe('tremor de explosão pela distância da câmera (1.8.9)', () => {
+  it('sacode de perto, quase nada no zoom do RTS e nada com a câmera alta', async () => {
+    const { blastShakeAmount } = await import('../game/render/CameraController.ts');
+    expect(blastShakeAmount(5, false)).toBeGreaterThan(0.3);
+    expect(blastShakeAmount(5, true)).toBeGreaterThan(blastShakeAmount(5, false));
+    expect(blastShakeAmount(16, false)).toBeLessThan(0.15);
+    expect(blastShakeAmount(16, true)).toBeGreaterThan(0.3);
+    expect(blastShakeAmount(60, true)).toBe(0);
+  });
+});

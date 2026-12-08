@@ -138,6 +138,9 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
 
 ## 0.4 O que mudou desde 31/10 (mais recente primeiro; detalhes no `git log` e nas docs citadas)
 
+**08/12 — 1.8.9:** tremor de câmera pela distância da câmera a cada explosão (`Effects.onExplosion`, `blastShakeAmount`) e
+teclado do QG pela metade (`PRODUCTION_GAIN.office` 0,1) (`docs/SOM_FLARE_E_INCENDIO.md` seção 5).
+
 **08/12 — 1.8.8, som e fogo:** pós-processamento do som de combate pela distância (ar, reverberação, eco do terreno,
 atraso do som e subgrave nas explosões; `combatPost`, `echoBus`, `combatGlue` com o ganho automático do compressor
 compensado), flare de lente nos clarões (`Effects.lensFlare`) e incêndio dos prédios abaixo de 60% da vida

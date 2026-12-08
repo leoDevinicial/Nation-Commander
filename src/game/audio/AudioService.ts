@@ -365,8 +365,9 @@ const PRODUCTION_GAIN: Record<ProductionSound, number> = {
   farm: 0.36,
   jet_idle: 0.41,
   port: 0.48,
-  // teclado do escritório (QG, quartel, terminal...): metade do calibrado, incomodava com o QG selecionado (07/11)
-  office: 0.2,
+  // teclado do escritório (QG, quartel, terminal...): metade do calibrado, incomodava com o QG selecionado (07/11);
+  // e metade outra vez em 08/12 (1.8.9: "mó alto" com o QG selecionado)
+  office: 0.1,
   hum: 0.52,
 };
 /**
