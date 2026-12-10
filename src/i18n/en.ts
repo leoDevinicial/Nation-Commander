@@ -4021,6 +4021,6 @@ export const EN: Dict = {
   "Recarregar": "Reload",
   "Sim, abandonar": "Yes, leave",
   "Abandonar partida (conta como derrota)": "Leave match (counts as a defeat)",
-  "Tropas de infantaria modernizadas (com pacotes de equipamento) travavam a cena da partida em alguns aparelhos e, ao reconectar, aparecia um falso erro de WebGL. Corrigido.": "Modernized infantry (with equipment packages) froze the match scene on some devices, and on reconnecting a false WebGL error appeared. Fixed.",
-  "Se a cena da partida falhar ao carregar, o botão principal agora é Recarregar (volta à mesma partida); abandonar pede confirmação e avisa que conta como derrota.": "If the match scene fails to load, the main button is now Reload (back to the same match); leaving asks for confirmation and warns that it counts as a defeat.",
+  "Correção: em partidas longas, o jogo podia travar quando aparecia infantaria modernizada, e ao voltar para a partida surgia um erro de WebGL cujo único botão rendia a sua nação. Está corrigido. Desculpe a quem perdeu partidas por causa disso.": "Fix: in long matches the game could freeze when modernized infantry showed up, and on returning to the match a WebGL error appeared whose only button surrendered your nation. This is fixed. Sorry to everyone who lost matches because of it.",
+  "Se a partida não carregar na tela, use Recarregar: você volta para a mesma partida e a sua nação continua no jogo. Abandonar agora pede confirmação e avisa que conta como derrota.": "If the match does not load on screen, use Reload: you return to the same match and your nation stays in the game. Leaving now asks for confirmation and warns that it counts as a defeat.",
 };

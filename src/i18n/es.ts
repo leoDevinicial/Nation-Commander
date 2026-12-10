@@ -3764,6 +3764,6 @@ export const ES: Dict = {
   "Recarregar": "Recargar",
   "Sim, abandonar": "Sí, abandonar",
   "Abandonar partida (conta como derrota)": "Abandonar partida (cuenta como derrota)",
-  "Tropas de infantaria modernizadas (com pacotes de equipamento) travavam a cena da partida em alguns aparelhos e, ao reconectar, aparecia um falso erro de WebGL. Corrigido.": "La infantería modernizada (con paquetes de equipo) bloqueaba la escena de la partida en algunos equipos y, al reconectar, aparecía un falso error de WebGL. Corregido.",
-  "Se a cena da partida falhar ao carregar, o botão principal agora é Recarregar (volta à mesma partida); abandonar pede confirmação e avisa que conta como derrota.": "Si la escena de la partida no carga, el botón principal ahora es Recargar (vuelve a la misma partida); abandonar pide confirmación y avisa que cuenta como derrota.",
+  "Correção: em partidas longas, o jogo podia travar quando aparecia infantaria modernizada, e ao voltar para a partida surgia um erro de WebGL cujo único botão rendia a sua nação. Está corrigido. Desculpe a quem perdeu partidas por causa disso.": "Corrección: en partidas largas el juego podía congelarse cuando aparecía infantería modernizada, y al volver a la partida surgía un error de WebGL cuyo único botón rendía a tu nación. Ya está corregido. Lo sentimos por quienes perdieron partidas por esto.",
+  "Se a partida não carregar na tela, use Recarregar: você volta para a mesma partida e a sua nação continua no jogo. Abandonar agora pede confirmação e avisa que conta como derrota.": "Si la partida no carga en pantalla, usa Recargar: vuelves a la misma partida y tu nación sigue en el juego. Abandonar ahora pide confirmación y avisa que cuenta como derrota.",
 };

@@ -4,8 +4,8 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     version: '1.8.10',
     date: '10/12/2026',
     items: [
-      'Tropas de infantaria modernizadas (com pacotes de equipamento) travavam a cena da partida em alguns aparelhos e, ao reconectar, aparecia um falso erro de WebGL. Corrigido.',
-      'Se a cena da partida falhar ao carregar, o botão principal agora é Recarregar (volta à mesma partida); abandonar pede confirmação e avisa que conta como derrota.',
+      'Correção: em partidas longas, o jogo podia travar quando aparecia infantaria modernizada, e ao voltar para a partida surgia um erro de WebGL cujo único botão rendia a sua nação. Está corrigido. Desculpe a quem perdeu partidas por causa disso.',
+      'Se a partida não carregar na tela, use Recarregar: você volta para a mesma partida e a sua nação continua no jogo. Abandonar agora pede confirmação e avisa que conta como derrota.',
     ],
   },
   {
