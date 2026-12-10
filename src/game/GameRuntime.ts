@@ -2631,6 +2631,7 @@ export class GameRuntime {
             status: b.snap.status ?? 'ok',
             rate: b.snap.rate ?? 0,
             roadLinked: b.snap.roadLinked ?? null,
+            honored: b.snap.honored === true,
             stored: b.snap.stored ?? null,
             deposit: b.snap.deposit ?? null,
             research: b.snap.research ?? null,

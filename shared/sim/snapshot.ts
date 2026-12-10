@@ -82,6 +82,8 @@ export interface BuildingSnapshot {
   roadLinked?: boolean;
   /** Construção que depende de luz e está sem energia (só para o dono). */
   unpowered?: boolean;
+  /** Quartel, fábrica ou porto na área da estátua dos fundadores que o favorece (10/12; só para o dono). */
+  honored?: true;
   status?: BuildingStatus;
   /** Produção atual por segundo (edifícios de coleta). */
   rate?: number;
@@ -501,6 +503,7 @@ function ownBuildingDetail(sim: Simulation, b: Parameters<Simulation['buildingRa
     ...((def.gather || def.process) && b.progress >= 1 ? { roadLinked: sim.roadLinked(b) } : {}),
     ...(sim.power && b.progress >= 1 && b.hp > 0 && (POWER_USE[b.type]?.stops || POWER_USE[b.type]?.slows) && !sim.hasLight(b) ? { unpowered: true } : {}),
     ...(b.type === 'oil_tank' ? { stored: r2(b.stored) } : {}),
+    ...(sim.honorCovers(b) ? { honored: true as const } : {}),
     ...(d ? { deposit: { remaining: Math.max(0, Math.round(d.remaining)), initial: d.initial, size: d.size, maxSites: d.maxSites } } : {}),
   };
 }

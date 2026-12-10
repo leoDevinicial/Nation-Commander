@@ -138,6 +138,10 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
 
 ## 0.4 O que mudou desde 31/10 (mais recente primeiro; detalhes no `git log` e nas docs citadas)
 
+**10/12 — 1.8.11, estátuas dos fundadores:** três construções cívicas em homenagem a CommanderChad, Fireknight886 e
+SeaMan (uma de cada por nação, qualquer era, 4×4): atraem casas e comércio e, a até 10 células, aceleram, barateiam e
+reforçam a produção da Base Militar, da Fábrica e do Porto. Ver `docs/ESTATUAS_DOS_FUNDADORES.md`.
+
 **10/12 — 1.8.10, falso erro de WebGL ao reconectar:** infantaria modernizada (casco vazio desde os soldados
 articulados) quebrava `equipmentFit` e, com ela, a cena; ao reconectar, a tela dizia "WebGL" e o único botão rendia a
 nação. Ver `docs/QUEDAS_E_RECONEXAO.md`, seção de 10/12.

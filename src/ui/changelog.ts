@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.11',
+    date: '10/12/2026',
+    items: [
+      'Obrigado, CommanderChad, Fireknight886 e SeaMan! Vocês estão com a gente desde o começo, de outro país e sem nos conhecer, testando, mandando feedback e trazendo amigos. Como homenagem, cada um ganhou uma estátua no jogo: são os fundadores deste mundo.',
+      'Estátuas dos fundadores nas construções Cívicas, em qualquer era (3.500 de pedra e um pouco dos outros recursos, 4×4, uma de cada por nação): a Estátua do Comandante (homenagem a CommanderChad), a Estátua do Cavaleiro (homenagem a Fireknight886) e a Estátua de Poseidon (homenagem a SeaMan). Ao clicar numa delas, a legenda mostra o nome do homenageado.',
+      'Cada estátua enfeita a cidade: casas e comércios surgem mais rápido em volta dela. E na área dela (10 células), a Estátua do Comandante faz a Base Militar treinar tropas 20% mais rápido, 30% mais barato e com 10% a mais de vida; a do Cavaleiro faz o mesmo na Fábrica de Veículos e a de Poseidon, nos navios do Porto.',
+    ],
+  },
+  {
     version: '1.8.10',
     date: '10/12/2026',
     items: [

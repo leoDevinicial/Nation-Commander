@@ -74,12 +74,33 @@ const BUILD_TABS: { id: BuildTab; label: string; icon: LucideIcon; types: Buildi
   { id: 'production', label: 'Produção', icon: Factory, types: ['farm', 'sawmill', 'quarry', 'mine', 'oil_well', 'oil_tank', 'warehouse', 'silo', 'refinery', 'steel_mill', 'eucalyptus_forest', 'charcoal_kiln', 'underground_mine'] },
   // rede elétrica: as usinas (a nuclear e a hidrelétrica continuam nos Grandes Projetos)
   { id: 'energy', label: 'Energia', icon: Zap, types: ['coal_plant', 'wind_farm', 'solar_farm'] },
-  { id: 'civic', label: 'Cívicas', icon: Landmark, types: ['house', 'residential', 'city_hall', 'school', 'university', 'hospital', 'police_station', 'market', 'port'] },
+  { id: 'civic', label: 'Cívicas', icon: Landmark, types: ['house', 'residential', 'city_hall', 'school', 'university', 'hospital', 'police_station', 'market', 'port', 'honor_commander', 'honor_knight', 'honor_seaman'] },
   { id: 'military', label: 'Militares', icon: Swords, types: ['barracks', 'factory', 'research_center', 'tower', 'tank_trap', 'aa_battery', 'airbase', 'missile_silo', 'iron_dome'] },
   // Grandes Projetos Nacionais (Futuro Próximo)
   { id: 'projects', label: 'Projetos', icon: Star, types: ['nuclear_plant', 'network_5g', 'hydro_dam', 'financial_center', 'space_center'] },
 ];
 const EMPTY: Stockpile = emptyStockpile();
+
+/** Legenda das estátuas dos fundadores (10/12): homenagem a jogadores que apoiam o jogo desde o começo. */
+const HONOR_LEGEND = 'Construída em homenagem a um dos fundadores do mundo';
+const honorLegend = (nick: string) => `${HONOR_LEGEND}: ${nick}`;
+
+/** Legenda de homenagem ao clicar numa estátua dos fundadores (própria ou de outra nação). */
+function HonorLegend({ type }: { type: BuildingType }) {
+  const honor = BUILDINGS[type].honor;
+  if (!honor) return null;
+  return (
+    <div className="mt-1.5 flex items-start gap-1.5 border-l-2 border-brass-400/60 pl-2 text-xs">
+      <Landmark size={13} className="mt-0.5 shrink-0 text-brass-400" aria-hidden />
+      <div>
+        <div className="text-ink-300">{HONOR_LEGEND}</div>
+        <div className="nc-title text-[15px] leading-tight text-brass-300" translate="no">
+          {honor.player}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /** Motivo legível de um edifício parado, com o que fazer. */
 export const STATUS_TEXT: Record<BuildingStatus, string> = {
@@ -240,6 +261,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
                 <span className="text-xs text-red-300">(rival)</span>
               </div>
               <HpLine hp={inspected.hp} max={inspected.maxHp} />
+              {inspected.kind === 'building' && <HonorLegend type={inspected.type as BuildingType} />}
               {inspected.kind === 'building' && inspected.level > 1 && (
                 <div className="mt-1 text-xs text-ink-400">
                   Nível {inspected.level}
@@ -396,7 +418,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
             const eraMissing = needEra > myEra ? needEra : null;
             const sandbox = isSandboxMatch();
             const hqMissing = !sandbox && def.minHqLevel && hqLevel < def.minHqLevel ? def.minHqLevel : null;
-            const hasOne = !!def.project && ownTypes.has(type);
+            const hasOne = !!(def.project || def.honor) && ownTypes.has(type);
             const projectUsd = def.project ? Math.round(worksCap * def.project.usdShare) : 0;
             const fundShort = !sandbox && def.project && fund !== null && fund < projectUsd;
             const other = hqMissing ? `QG nível ${hqMissing}` : hasOne ? 'já construído' : fundShort ? 'verba insuficiente' : null;
@@ -432,11 +454,11 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
                     ? runtime.startPlacement(type)
                     : useHudStore.getState().pushEvent({
                         tick: useHudStore.getState().tick,
-                        text: `${def.label}: ${eraMissing ? `requer ${eraPhrase(eraMissing)} (avance de era no Centro de Comando)` : techMissing ? `exige a pesquisa ${TECHNOLOGIES[techMissing as keyof typeof TECHNOLOGIES]?.label ?? techMissing}` : hqMissing ? `requer o Centro de Comando no nível ${hqMissing}` : hasOne ? 'Grande Projeto: só um por nação' : fundShort ? `caixa do país sem saldo (${usdShort(projectUsd)})` : feeShort ? `caixa do país sem saldo para a taxa de obra (${usdShort(feeUsd)})` : 'recursos insuficientes'}`,
+                        text: `${def.label}: ${eraMissing ? `requer ${eraPhrase(eraMissing)} (avance de era no Centro de Comando)` : techMissing ? `exige a pesquisa ${TECHNOLOGIES[techMissing as keyof typeof TECHNOLOGIES]?.label ?? techMissing}` : hqMissing ? `requer o Centro de Comando no nível ${hqMissing}` : hasOne ? (def.honor ? 'estátua dos fundadores: só uma de cada por nação' : 'Grande Projeto: só um por nação') : fundShort ? `caixa do país sem saldo (${usdShort(projectUsd)})` : feeShort ? `caixa do país sem saldo para a taxa de obra (${usdShort(feeUsd)})` : 'recursos insuficientes'}`,
                         tone: 'warn',
                       })
                 }
-                title={`${def.label} — ${def.description}\nTempo: ${timeText(def.buildSeconds)} · Vida: ${def.maxHp}${def.workers ? ` · Trabalhadores: ${def.workers}` : ''}${def.territoryRadius ? ` · Fronteira: ${def.territoryRadius} células` : ''}${def.project ? `\nGrande Projeto: ${def.project.effect} · ${usdShort(projectUsd)} do caixa do país` : ''}${feeUsd > 0 ? `\nTaxa de obra: ${usdShort(feeUsd)} do caixa do país` : ''}${next ? `\nCusto crescente (+${Math.round(ESCALATING_COST_STEP * 100)}% por edifício do tipo, em recursos e em US$): você tem ${owned}; depois deste, o próximo custará ${costText(next)}${sandbox ? '' : ` + ${usdShort(buildingUsd(type, owned + 1, worksCap))}`}` : ''}${day ? `\n${dayText(day)}` : ''}`}
+                title={`${def.label} — ${def.description}\nTempo: ${timeText(def.buildSeconds)} · Vida: ${def.maxHp}${def.workers ? ` · Trabalhadores: ${def.workers}` : ''}${def.territoryRadius ? ` · Fronteira: ${def.territoryRadius} células` : ''}${def.project ? `\nGrande Projeto: ${def.project.effect} · ${usdShort(projectUsd)} do caixa do país` : ''}${def.honor ? `\n${honorLegend(def.honor.player)}` : ''}${feeUsd > 0 ? `\nTaxa de obra: ${usdShort(feeUsd)} do caixa do país` : ''}${next ? `\nCusto crescente (+${Math.round(ESCALATING_COST_STEP * 100)}% por edifício do tipo, em recursos e em US$): você tem ${owned}; depois deste, o próximo custará ${costText(next)}${sandbox ? '' : ` + ${usdShort(buildingUsd(type, owned + 1, worksCap))}`}` : ''}${day ? `\n${dayText(day)}` : ''}`}
               >
                 <CostLabel cost={cost} have={resources} compact />
                 {feeUsd > 0 && <span className={`nc-num text-[9px] leading-tight ${feeShort ? 'text-red-300' : 'text-brass-400'}`}>+{usdShort(feeUsd)}</span>}
@@ -783,6 +805,7 @@ function ProduceButton({ b, unit, hotkey, label, title, onRun }: { b: SelectedBu
     era: effectiveEra(me),
     ...(me?.goods ? { goods: me.goods } : {}),
     ...(unit === 'fishing_boat' ? { fishing: { owned: me?.fishing?.owned ?? 0, atPort: me?.fishing?.ports.find(([id]) => id === b.id)?.[1] ?? 0 } } : {}),
+    honor: b.honored === true,
   });
   const queued = b.queue.filter((q) => q.unitType === unit).length;
   const thumb = useHudStore((s) => s.thumbs[unit]);
@@ -1553,6 +1576,8 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
       ) : (
         <div className="mt-1.5 text-xs text-ink-400">{def.description}</div>
       )}
+      <HonorLegend type={b.type} />
+      {done && b.honored && <div className="mt-1.5 text-xs text-signal-green">Na área de uma estátua dos fundadores: unidades 20% mais rápidas, 30% mais baratas e com +10% de vida</div>}
       {done && <RepairLine b={b} runtime={runtime} />}
       {done && fx.workers > 0 && (
         <div className="mt-1.5 flex items-center gap-2 text-xs">

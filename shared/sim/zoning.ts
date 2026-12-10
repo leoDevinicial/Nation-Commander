@@ -1,7 +1,7 @@
-import { TICK_RATE, Terrain, isTunnel, type BuildingType } from './config.ts';
+import { BUILDINGS, HONOR, TICK_RATE, Terrain, isTunnel, type BuildingType } from './config.ts';
 import { citySeat } from './cities.ts';
 import type { PowerNode } from './power.ts';
-import type { Building, Slot } from './types.ts';
+import type { Building, Cell, Slot } from './types.ts';
 
 /**
  * Zoneamento (02/11, pedido do usuário: "o próximo update eleva a um novo nível a mecânica de citybuilder").
@@ -451,9 +451,9 @@ export class ZoneSystem {
     // a era pesa forte: é o relógio natural da partida (era 2 ~10 min, era 3 ~20 min, era 4 no fim)
     const eraBonus = (clamp(h.era(slot), 1, 4) - 1) * 0.14;
     // números de cada cidade
-    type CityAcc = { seat: Building; free: Record<ZoneKind, number[]>; lots: [number, Lot][]; jobs: number; gov: number; housing: number; services: CityZoneStats['services'] };
+    type CityAcc = { seat: Building; free: Record<ZoneKind, number[]>; lots: [number, Lot][]; jobs: number; gov: number; housing: number; services: CityZoneStats['services']; honors: Cell[] };
     const by = new Map<number, CityAcc>();
-    for (const s of seats) by.set(s.id, { seat: s, free: { res: [], com: [], ind: [] }, lots: [], jobs: 0, gov: 0, housing: 0, services: { police: false, school: false, hospital: false } });
+    for (const s of seats) by.set(s.id, { seat: s, free: { res: [], com: [], ind: [] }, lots: [], jobs: 0, gov: 0, housing: 0, services: { police: false, school: false, hospital: false }, honors: [] });
     for (const b of h.buildings) {
       if (b.owner !== slot || b.hp <= 0 || b.progress < 1) continue;
       const seat = citySeat(seats, slot, b.type, b.cell);
@@ -465,6 +465,8 @@ export class ZoneSystem {
       if (b.type === 'police_station') c.services.police = true;
       if (b.type === 'school' || b.type === 'university') c.services.school = true;
       if (b.type === 'hospital') c.services.hospital = true;
+      // estátua dos fundadores (10/12): enfeita a cidade e atrai casas e comércio para perto dela
+      if (BUILDINGS[b.type].honor) c.honors.push(b.cell);
     }
     for (const [i, z] of this.zones) {
       if (z.owner !== slot) continue;
@@ -505,7 +507,7 @@ export class ZoneSystem {
       }
       const services = (c.services.police ? 1 : 0) + (c.services.school ? 1 : 0) + (c.services.hospital ? 1 : 0);
       // desenvolvimento da cidade (0..1): serviços, empregos, construções do governo e era
-      const dev = clamp((services / 3) * 0.3 + clamp(jobs / 100, 0, 1) * 0.25 + clamp(c.gov / 30, 0, 1) * 0.15 + eraBonus, 0, 1.1);
+      const dev = clamp((services / 3) * 0.3 + clamp(jobs / 100, 0, 1) * 0.25 + clamp(c.gov / 30, 0, 1) * 0.15 + eraBonus + (c.honors.length ? HONOR.development : 0), 0, 1.1);
       const darkRatio = resLots ? dark / resLots : 0;
       const taxPen = (k: ZoneKind) => (tax[k] - 10) / 20;
       const unemployed = residents > 0 ? clamp((residents - jobs) / residents, 0, 1) : 0;
@@ -543,11 +545,15 @@ export class ZoneSystem {
           g[k] = Math.max(0, g[k] - 0.02);
           continue;
         }
-        g[k] += d ** 1.5 * ZONING.growthPerSecond * (ZONING.everyTicks / TICK_RATE) * (0.6 + 0.8 * lotRandom(h.tick, c.seat.id & 0xffff, 30 + ZONE_KINDS.indexOf(k)));
+        const honorMul = c.honors.length && k !== 'ind' ? HONOR.growthMul : 1;
+        g[k] += d ** 1.5 * ZONING.growthPerSecond * (ZONING.everyTicks / TICK_RATE) * (0.6 + 0.8 * lotRandom(h.tick, c.seat.id & 0xffff, 30 + ZONE_KINDS.indexOf(k))) * honorMul;
         if (g[k] < 1) continue;
         // o lote nasce encostado na rua: só células da zona coladas a uma estrada própria
         // ... e nunca numa célula que a pista diagonal corta pela quina
-        const fronts = c.free[k].filter((x) => this.roadSide(x, ownRoads) >= 0 && !this.crossedByDiagonal(x, allRoads));
+        const roadFronts = c.free[k].filter((x) => this.roadSide(x, ownRoads) >= 0 && !this.crossedByDiagonal(x, allRoads));
+        // casas e comércio nascem primeiro em volta da estátua, quando há lugar na área dela
+        const nearHonor = honorMul > 1 ? roadFronts.filter((x) => c.honors.some((hc) => Math.hypot((x % W) - hc.cx - 1.5, Math.floor(x / W) - hc.cy - 1.5) <= HONOR.radius)) : [];
+        const fronts = nearHonor.length ? nearHonor : roadFronts;
         if (!fronts.length) continue;
         const i = fronts[Math.floor(lotRandom(h.tick, fronts.length, 20) * fronts.length)]!;
         const pick = c.free[k].indexOf(i);

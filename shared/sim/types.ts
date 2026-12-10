@@ -111,6 +111,8 @@ export interface ProductionItem {
   mods?: ModId[];
   /** Bens industriais usados no lugar de parte do custo (devolvidos ao cancelar). */
   goodsPaid?: Partial<Goods>;
+  /** Pedido feito na área de uma estátua dos fundadores (10/12): a unidade sai com +10% de vida. */
+  honor?: true;
 }
 
 /** Obra de melhoria em andamento (Fase 4). */

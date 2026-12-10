@@ -49,10 +49,14 @@ export const BUILDING_SOLID_HEIGHT: Record<BuildingType, number> = {
   tank_trap: 0.7,
   missile_silo: 0.9,
   iron_dome: 2.9,
+  // estátuas (10/12): o pedestal é o sólido; a figura em cima é fina e o drone passa ao lado
+  honor_commander: 2.8,
+  honor_knight: 1.4,
+  honor_seaman: 1.1,
 };
 
 /**
  * Tipos em que a tabela fica abaixo do modelo de propósito (área quase toda vazia por baixo: campo, turbinas, pista,
  * mastro). O teste aceita esses valores menores.
  */
-export const SPARSE_BUILDINGS: readonly BuildingType[] = ['farm', 'wind_farm', 'airbase', 'network_5g', 'solar_farm'];
+export const SPARSE_BUILDINGS: readonly BuildingType[] = ['farm', 'wind_farm', 'airbase', 'network_5g', 'solar_farm', 'honor_commander', 'honor_knight', 'honor_seaman'];

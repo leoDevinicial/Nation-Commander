@@ -1,6 +1,7 @@
 import {
   BUILDINGS,
   FISHING,
+  HONOR,
   MILITARY_RESEARCH,
   CITIZEN,
   GOODS,
@@ -55,6 +56,8 @@ export interface ProduceContext {
   goods?: Goods;
   /** Pesqueiros (05/11): deste porto (prontos e na fila) e do jogador inteiro (custo crescente). */
   fishing?: { atPort: number; owned: number };
+  /** Edifício na área da estátua dos fundadores que o favorece (10/12): tropas e navios militares 30% mais baratos. */
+  honor?: boolean;
 }
 
 export interface ProduceCheck {
@@ -108,10 +111,12 @@ function firstMissing(have: Stockpile, cost: Cost): string {
 export function checkProduce(unit: ProducibleType, c: ProduceContext): ProduceCheck {
   const fx = buildingEffects(c.buildingType, c.level, c.spec);
   const civil = unit === 'citizen' || unit === 'recruit';
-  const std = civil ? { mods: [] as ModId[], extra: {} as Cost } : productionStandard(unit, c.techs);
+  const honorMul = c.honor && !civil && unit !== 'fishing_boat' ? HONOR.costMul : 1;
+  const std0 = civil ? { mods: [] as ModId[], extra: {} as Cost } : productionStandard(unit, c.techs);
+  const std = honorMul < 1 ? { ...std0, extra: scaledCost(std0.extra, honorMul) } : std0;
   const base = unit === 'citizen' ? CITIZEN.cost : unit === 'recruit'
         ? scaledCost(RECRUIT.cost, fx.recruitCostMul * (c.recruitCostMul ?? 1) * (c.bonus?.recruitCostMul ?? 1))
-        : scaledCost(UNITS[unit].cost, fx.unitCostMul * (c.bonus?.unitCostMul?.[unit] ?? 1) * (unit === 'fishing_boat' ? (1 + FISHING.costStep) ** (c.fishing?.owned ?? 0) : 1), fx.unitOilMul);
+        : scaledCost(UNITS[unit].cost, fx.unitCostMul * honorMul * (c.bonus?.unitCostMul?.[unit] ?? 1) * (unit === 'fishing_boat' ? (1 + FISHING.costStep) ** (c.fishing?.owned ?? 0) : 1), fx.unitOilMul);
   let cost = addCost(base, std.extra);
   let eq = { mods: std.mods, equipmentCost: std.extra };
   let basic = false;

@@ -100,6 +100,7 @@ export const emptyGoods = (): Goods => ({ fuel: 0, steel: 0 });
  */
 export type ServiceKind = 'health' | 'education' | 'security';
 const SERVICES_RADIUS = 10;
+const HONOR_RADIUS = 10;
 export const SERVICES = {
   radius: SERVICES_RADIUS,
   /** Hospital: vida recuperada por segundo pelas tropas próprias cobertas. */
@@ -284,7 +285,11 @@ export type BuildingType =
   // rede elétrica (versão 1.1)
   | 'coal_plant'
   | 'wind_farm'
-  | 'solar_farm';
+  | 'solar_farm'
+  // estátuas em homenagem aos fundadores do mundo (10/12; uma de cada por nação)
+  | 'honor_commander'
+  | 'honor_knight'
+  | 'honor_seaman';
 
 /** O que uma fila de produção pode produzir. */
 export type ProducibleType = UnitType | 'citizen' | 'recruit';
@@ -946,7 +951,34 @@ export interface BuildingDef {
   nearType?: { type: BuildingType; cells: number };
   /** Máximo por cidade (cada construção pertence ao QG ou à prefeitura mais próxima). */
   perCity?: number;
+  /**
+   * Estátua em homenagem a um dos fundadores do mundo (10/12): uma por nação, em qualquer era, com área de efeito de
+   * `HONOR.radius` células que atrai casas e comércios e reforça o produtor `boosts` coberto (`HONOR`).
+   */
+  honor?: { player: string; boosts: 'barracks' | 'factory' | 'port' };
 }
+
+/**
+ * Estátuas dos fundadores (10/12): homenagem aos jogadores que apoiam o jogo desde o começo (CommanderChad, Fireknight886
+ * e SeaMan). Cada nação ergue uma de cada. Na área de efeito (raio em células, do centro da estátua): moradias e comércios
+ * surgem mais rápido e mais perto dela, e o quartel (Comandante), a fábrica (Cavaleiro) ou o porto (Poseidon) coberto
+ * produz mais rápido, mais barato e com tropas mais resistentes.
+ */
+export const HONOR = {
+  radius: HONOR_RADIUS,
+  /** Tempo de produção no produtor coberto (0,8 = 20% mais rápido). */
+  timeMul: 0.8,
+  /** Custo da tropa no produtor coberto (0,7 = 30% mais barato). */
+  costMul: 0.7,
+  /** Vida da tropa que sai do produtor coberto (+10%). */
+  hpMul: 1.1,
+  /** Procura de casas e comércios da cidade com a estátua (acumula mais rápido). */
+  growthMul: 1.6,
+  /** Desenvolvimento da cidade (como um serviço a mais). */
+  development: 0.1,
+};
+
+export const HONOR_TYPES = ['honor_commander', 'honor_knight', 'honor_seaman'] as const satisfies readonly BuildingType[];
 
 /**
  * Minas antitanque (lote 3): só veículos inimigos detonam; a infantaria passa por cima. O dono vê as
@@ -1760,6 +1792,46 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     description:
       'Bateria de defesa antimíssil (três lançadores, radar e centro de controle): intercepta o míssil balístico comum que cair até 22 de distância, disparando dois interceptadores (90% de acerto). Guarda 4 interceptadores (2 interceptações); cada um é recarregado em 40 s e custa recursos, e entre uma interceptação e outra os lançadores levam 10 s. Não detém o míssil pesado nem a ogiva nuclear.',
   },
+  // estátuas dos fundadores (10/12): custo e obra já finais (fora do bloco ECONOMY)
+  honor_commander: {
+    ...NONE,
+    label: 'Estátua do Comandante',
+    cost: { stone: 3500, wood: 600, iron: 300, supplies: 400 },
+    buildSeconds: 150,
+    maxHp: 2000,
+    size: 4,
+    income: {},
+    sight: 6,
+    buildable: true,
+    honor: { player: 'CommanderChad', boosts: 'barracks' },
+    description: `Monumento à comandante de espada e escudo erguidos. Uma por nação. Área de ${HONOR_RADIUS} células: casas e comércios surgem mais rápido em volta, e a Base Militar coberta treina tropas 20% mais rápido, 30% mais barato e com 10% a mais de vida.`,
+  },
+  honor_knight: {
+    ...NONE,
+    label: 'Estátua do Cavaleiro',
+    cost: { stone: 3500, wood: 600, iron: 300, supplies: 400 },
+    buildSeconds: 150,
+    maxHp: 2000,
+    size: 4,
+    income: {},
+    sight: 6,
+    buildable: true,
+    honor: { player: 'Fireknight886', boosts: 'factory' },
+    description: `Monumento ao cavaleiro de lança em riste no cavalo empinado. Uma por nação. Área de ${HONOR_RADIUS} células: casas e comércios surgem mais rápido em volta, e a Fábrica de Veículos coberta produz 20% mais rápido, 30% mais barato e com 10% a mais de vida.`,
+  },
+  honor_seaman: {
+    ...NONE,
+    label: 'Estátua de Poseidon',
+    cost: { stone: 3500, wood: 600, iron: 300, supplies: 400 },
+    buildSeconds: 150,
+    maxHp: 2000,
+    size: 4,
+    income: {},
+    sight: 6,
+    buildable: true,
+    honor: { player: 'SeaMan', boosts: 'port' },
+    description: `Monumento ao deus dos mares com o tridente, sobre as ondas. Uma por nação. Área de ${HONOR_RADIUS} células: casas e comércios surgem mais rápido em volta, e o Porto coberto produz navios 20% mais rápido, 30% mais barato e com 10% a mais de vida.`,
+  },
 
 };
 
@@ -1818,7 +1890,7 @@ RECRUIT.cost = scaleCostBy(RECRUIT.cost, ECONOMY.recruit);
 CITIZEN.cost = scaleCostBy(CITIZEN.cost, ECONOMY.citizen);
 for (const r of Object.values(MILITARY_RESEARCH)) r.cost = scaleCostBy(r.cost, ECONOMY.research);
 for (const [type, b] of Object.entries(BUILDINGS) as [BuildingType, BuildingDef][]) {
-  if (type === 'hq') continue;
+  if (type === 'hq' || b.honor) continue;
   b.cost = scaleCostBy(b.cost, b.project ? ECONOMY.projects : MILITARY_BUILDINGS.includes(type) ? ECONOMY.militaryBuildings : ECONOMY.economicBuildings);
   if (b.gather) b.gather.ratePerCell = Math.round(b.gather.ratePerCell * ECONOMY.gather * 1000) / 1000;
   if (!b.project && type !== 'tank_trap') b.buildSeconds = Math.round(b.buildSeconds * (ECONOMY.buildTimeBy[type] ?? ECONOMY.buildTime));

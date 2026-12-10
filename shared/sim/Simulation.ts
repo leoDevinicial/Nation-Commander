@@ -71,6 +71,7 @@ import {
   type UnitType,
   recruitsFor,
   FISHING,
+  HONOR,
   FUEL,
   fuelPerWorld,
 } from './config.ts';
@@ -1626,6 +1627,7 @@ export class Simulation {
           era: this.eraOf(slot),
           ...(player.goods ? { goods: player.goods } : {}),
           ...(cmd.unitType === 'fishing_boat' ? { fishing: this.fishingFleet(slot, b) } : {}),
+          honor: this.honorCovers(b),
         });
         if (check.blocker) return check.blocker;
         const cost = check.cost;
@@ -1641,8 +1643,10 @@ export class Simulation {
         }
         const def = UNITS[cmd.unitType];
         player.recruits -= recruitsFor(cmd.unitType);
-        const ticks = this.duration(slot, def.buildSeconds * TICK_RATE * player.modifiers.productionTimeMul * bfx.productionTimeMul * (this.bonusOf(slot).unitTimeMul ?? 1));
-        b.queue.push({ unitType: cmd.unitType, remainingTicks: ticks, totalTicks: ticks, paid: cost, mods: [...check.mods], ...(Object.keys(check.goods).length ? { goodsPaid: { ...check.goods } } : {}) });
+        // estátua dos fundadores (10/12): na área dela, a linha militar treina 20% mais rápido e a unidade sai com +10% de vida
+        const honor = cmd.unitType !== 'fishing_boat' && this.honorCovers(b);
+        const ticks = this.duration(slot, def.buildSeconds * TICK_RATE * player.modifiers.productionTimeMul * bfx.productionTimeMul * (this.bonusOf(slot).unitTimeMul ?? 1) * (honor ? HONOR.timeMul : 1));
+        b.queue.push({ unitType: cmd.unitType, remainingTicks: ticks, totalTicks: ticks, paid: cost, mods: [...check.mods], ...(Object.keys(check.goods).length ? { goodsPaid: { ...check.goods } } : {}), ...(honor ? { honor: true as const } : {}) });
         return null;
       }
       case 'military_research': {
@@ -2550,6 +2554,16 @@ export class Simulation {
   }
 
   /** Motivo pelo qual não se pode construir, ou null se a posição é válida. */
+  /**
+   * Estátua dos fundadores (10/12): o quartel, a fábrica ou o porto está na área (raio `HONOR.radius` células, do centro
+   * de um ao centro do outro) de uma estátua pronta do mesmo dono que favorece esse tipo de edifício.
+   */
+  honorCovers(b: Building): boolean {
+    if (b.type !== 'barracks' && b.type !== 'factory' && b.type !== 'port') return false;
+    const r = HONOR.radius * this.map.cellSize;
+    return this.buildings.some((s) => s.owner === b.owner && s.progress >= 1 && s.hp > 0 && BUILDINGS[s.type].honor?.boosts === b.type && Math.hypot(s.pos.x - b.pos.x, s.pos.y - b.pos.y) <= r);
+  }
+
   placementError(slot: Slot, type: BuildingType, cell: Cell): string | null {
     const player = this.players[slot];
     if (!player) return 'Jogador inválido';
@@ -2560,6 +2574,7 @@ export class Simulation {
     if (era > this.eraOf(slot)) return `Requer ${eraPhrase(era)} (avance de era no Centro de Comando)`;
     const bdef = BUILDINGS[type];
     if (bdef.project && this.buildings.some((b) => b.owner === slot && b.type === type)) return `${bdef.label}: só um por nação`;
+    if (bdef.honor && this.buildings.some((b) => b.owner === slot && b.type === type)) return `${bdef.label}: só uma por nação`;
     if (!this.isSandbox(slot)) {
       if (bdef.minHqLevel && this.hqLevel(slot) < bdef.minHqLevel) return `Requer o Centro de Comando no nível ${bdef.minHqLevel}`;
       if (bdef.project && this.national && this.national.worksFundUsd(slot) + 1e-6 < this.projectUsd(slot, type)) return 'Caixa do país sem saldo para o Grande Projeto';
@@ -3452,7 +3467,7 @@ export class Simulation {
         this.emit({ type: 'recruit_trained', tick: this.tick, owner: b.owner, pos: { ...b.pos } });
         continue;
       }
-      const u = this.spawnUnitNear(b, item.unitType, this.fx(b).unitHpMul * (this.bonusOf(b.owner).unitHpMul?.[item.unitType] ?? 1), item.mods ?? []);
+      const u = this.spawnUnitNear(b, item.unitType, this.fx(b).unitHpMul * (this.bonusOf(b.owner).unitHpMul?.[item.unitType] ?? 1) * (item.honor ? HONOR.hpMul : 1), item.mods ?? []);
       if (!u) {
         item.remainingTicks = TICK_RATE; // sem espaço: tenta de novo em 1 s
         continue;

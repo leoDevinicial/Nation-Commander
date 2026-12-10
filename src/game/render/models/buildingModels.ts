@@ -17,6 +17,7 @@ import { buildMineModel, buildQuarryModel, buildSawmillModel } from './industry.
 import { buildMarketModel, buildPortModel, buildRailStationModel } from './logistics.ts';
 import { buildAaBatteryModel, buildAirbaseModel, buildMissileSiloModel, buildResearchCenterModel } from './military.ts';
 import { buildCityHallModel } from './civic.ts';
+import { buildHonorCommander, buildHonorKnight, buildHonorSeaman } from './statues.ts';
 
 /**
  * Modelos de edifícios centrados na origem (piso em y = 0). Concreto, vidros azulados e detalhes
@@ -247,6 +248,9 @@ const BUILDERS: Record<BuildingType, () => Omit<BuildingModel, 'detail'>> = {
   eucalyptus_forest: buildEucalyptusForest,
   charcoal_kiln: buildCharcoalKiln,
   underground_mine: buildUndergroundMine,
+  honor_commander: buildHonorCommander,
+  honor_knight: buildHonorKnight,
+  honor_seaman: buildHonorSeaman,
 };
 
 /** Fileira de janelas numa fachada (normal ±x ou ±z). */

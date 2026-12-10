@@ -751,6 +751,7 @@ export class TacticalAI {
           bonus: sim.bonusOf(this.slot),
           era: sim.eraOf(this.slot),
           goods,
+          honor: sim.honorCovers(b),
         });
         if (check.blocker || !take(check.cost)) continue;
         for (const g of GOODS_TYPES) goods[g] -= check.goods[g] ?? 0;
