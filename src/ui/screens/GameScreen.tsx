@@ -36,7 +36,7 @@ import { ToolWheel } from '../hud/ToolWheel.tsx';
 import { PowerAlert } from '../hud/PowerAlert.tsx';
 import { CapitalAlert } from '../hud/CapitalAlert.tsx';
 import { SuspendVote } from '../hud/SuspendVote.tsx';
-import { setInMatch, useGfxHealth } from '../../lib/clientDiag.ts';
+import { reportDiag, setInMatch, useGfxHealth } from '../../lib/clientDiag.ts';
 import { BattleBar, BattleLoading, BattlePrompt, OperationChip, OutcomeDialog } from '../hud/BattleHud.tsx';
 
 export function GameScreen() {
@@ -45,6 +45,7 @@ export function GameScreen() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [runtime, setRuntime] = useState<GameRuntime | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [quitConfirm, setQuitConfirm] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const nationalOpen = useNationalStore((s) => s.panelOpen);
@@ -221,7 +222,14 @@ export function GameScreen() {
       if (import.meta.env.DEV) (window as unknown as { __runtime?: GameRuntime }).__runtime = rt;
     } catch (err) {
       console.error(err);
-      setError('Não foi possível iniciar o WebGL neste navegador. Verifique se a aceleração de hardware está ativa.');
+      // 09/12: qualquer falha ao montar a cena aparecia como "WebGL" (e o único botão rendia a nação). Agora o erro vai
+      // ao diagnóstico e só culpa o WebGL quando o navegador de fato não abre um contexto.
+      reportDiag('error', `cena da partida: ${err instanceof Error ? `${err.message} ${err.stack?.split('\n')[1]?.trim() ?? ''}` : String(err)}`);
+      setError(
+        webglAvailable()
+          ? 'A cena da partida falhou ao carregar. Recarregue para voltar à mesma partida: sua nação continua no jogo.'
+          : 'Não foi possível iniciar o WebGL neste navegador. Verifique se a aceleração de hardware está ativa e recarregue: sua nação continua no jogo.',
+      );
     }
     return () => {
       rt?.dispose();
@@ -290,9 +298,27 @@ export function GameScreen() {
         <div className="absolute inset-0 flex items-center justify-center bg-ink-950/90 p-8 text-center">
           <div className="panel max-w-md p-6">
             <p className="mb-4">{error}</p>
-            <button className="btn" onClick={() => (gameClient.send({ t: 'surrender' }) ? undefined : useAppStore.setState({ screen: 'menu', match: null, matchEnd: null, room: null, chat: [] }))}>
-              Abandonar partida
+            <button className="btn btn-primary w-full" onClick={() => location.reload()} autoFocus>
+              Recarregar
             </button>
+            {/* abandonar rende a nação: só depois de confirmar (antes era o único botão da tela) */}
+            {quitConfirm ? (
+              <div className="mt-3 flex gap-2">
+                <button
+                  className="btn btn-danger flex-1"
+                  onClick={() => (gameClient.send({ t: 'surrender' }) ? undefined : useAppStore.setState({ screen: 'menu', match: null, matchEnd: null, room: null, chat: [] }))}
+                >
+                  Sim, abandonar
+                </button>
+                <button className="btn flex-1" onClick={() => setQuitConfirm(false)}>
+                  Cancelar
+                </button>
+              </div>
+            ) : (
+              <button className="btn mt-3 w-full" onClick={() => setQuitConfirm(true)}>
+                Abandonar partida (conta como derrota)
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -399,4 +425,16 @@ export function GameScreen() {
       )}
     </div>
   );
+}
+
+/** O navegador abre um contexto WebGL? (para a tela de erro não culpar o WebGL por outra falha) */
+function webglAvailable(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    const gl = (c.getContext('webgl2') ?? c.getContext('webgl')) as WebGLRenderingContext | null;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return !!gl;
+  } catch {
+    return false;
+  }
 }

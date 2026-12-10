@@ -196,7 +196,8 @@ function equipmentFit(type: UnitType, era = 1): EquipmentFit {
   let f = fits.get(key);
   if (f) return f;
   const model = unitModel(type, era);
-  const pos = model.hull.body.getAttribute('position') as THREE.BufferAttribute;
+  // casco sem geometria (não deveria chegar aqui): medidas vazias em vez de derrubar a cena
+  const pos = (model.hull.body.getAttribute('position') as THREE.BufferAttribute | undefined) ?? new THREE.BufferAttribute(new Float32Array(3), 3);
   // convés: a altura mais comum do topo (ignora antenas e mastros finos pelo percentil)
   const ys: number[] = [];
   for (let i = 0; i < pos.count; i++) ys.push(pos.getY(i));
@@ -221,7 +222,7 @@ function equipmentFit(type: UnitType, era = 1): EquipmentFit {
     tracks = { gauge: tr.gauge, width: tr.width, height: (tr.top.boundingBox?.max.y ?? 0.47) - 0.016, length: tr.length };
   }
   let turretTop: [number, number, number] | null = null;
-  if (model.turret) {
+  if (model.turret?.body.getAttribute('position')) {
     const tb = new THREE.Box3().setFromBufferAttribute(model.turret.body.getAttribute('position') as THREE.BufferAttribute);
     // teto da torre: só o miolo (perto do pivô), sem o cano, o radar ou o casulo elevados
     const tys: number[] = [];
@@ -755,6 +756,10 @@ export class UnitVisual {
     this.equipmentKey = key;
     this.equipment.clear();
     this.turretEquipment.clear();
+    // peças à vista só nos veículos e navios. A infantaria (soldados articulados desde a 1.8.7) tem o casco vazio e
+    // medir esse casco quebrava a cena inteira: a partida travava e, ao voltar, a tela de "WebGL" só deixava
+    // abandonar (relato de 09/12). Os pacotes da infantaria continuam valendo; só não têm peça no modelo.
+    if (!mods.length || UNITS[this.type].armor !== 'vehicle') return;
     for (const part of equipmentParts(this.type, mods, equipmentFit(this.type, this.era), this.era)) (part.userData.onTurret && this.turret ? this.turretEquipment : this.equipment).add(part);
   }
 

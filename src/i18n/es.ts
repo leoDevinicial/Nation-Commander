@@ -3759,4 +3759,11 @@ export const ES: Dict = {
   "O fogo se reflete na água numa faixa alaranjada que treme com as ondas, e à noite os incêndios iluminam o chão e os prédios próximos.": "El fuego se refleja en el agua en una franja anaranjada que tiembla con las olas, y de noche los incendios iluminan el suelo y los edificios cercanos.",
   "Tremor de câmera nas explosões quando a câmera está perto: na visão aproximada uma explosão ao lado sacode a tela, no zoom normal só as grandes mexem um pouco e de longe nada muda (desliga com Movimento reduzido).": "Temblor de cámara en las explosiones cuando la cámara está cerca: en la vista cercana una explosión al lado sacude la pantalla, con el zoom normal solo las grandes la mueven un poco y de lejos no cambia nada (se desactiva con Movimiento reducido).",
   "Som do teclado do QG (e dos outros escritórios) mais baixo, pela metade.": "Sonido del teclado del cuartel general (y de las otras oficinas) más bajo, a la mitad.",
+  "A cena da partida falhou ao carregar. Recarregue para voltar à mesma partida: sua nação continua no jogo.": "La escena de la partida no se pudo cargar. Recarga para volver a la misma partida: tu nación sigue en el juego.",
+  "Não foi possível iniciar o WebGL neste navegador. Verifique se a aceleração de hardware está ativa e recarregue: sua nação continua no jogo.": "No se pudo iniciar WebGL en este navegador. Comprueba que la aceleración por hardware esté activada y recarga: tu nación sigue en el juego.",
+  "Recarregar": "Recargar",
+  "Sim, abandonar": "Sí, abandonar",
+  "Abandonar partida (conta como derrota)": "Abandonar partida (cuenta como derrota)",
+  "Tropas de infantaria modernizadas (com pacotes de equipamento) travavam a cena da partida em alguns aparelhos e, ao reconectar, aparecia um falso erro de WebGL. Corrigido.": "La infantería modernizada (con paquetes de equipo) bloqueaba la escena de la partida en algunos equipos y, al reconectar, aparecía un falso error de WebGL. Corregido.",
+  "Se a cena da partida falhar ao carregar, o botão principal agora é Recarregar (volta à mesma partida); abandonar pede confirmação e avisa que conta como derrota.": "Si la escena de la partida no carga, el botón principal ahora es Recargar (vuelve a la misma partida); abandonar pide confirmación y avisa que cuenta como derrota.",
 };

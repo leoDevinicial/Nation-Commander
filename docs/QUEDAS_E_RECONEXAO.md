@@ -71,3 +71,28 @@ As mudanças de comunicação de 21/11 não pesam: numa partida com 505 tropas, 
 passou a usar o intervalo real médio de chegada: com o servidor lento, tropas, aviões e mísseis andam devagar mas
 sem parar (teste em `src/test/interp.test.ts`: 239 quadros parados antes, menos de 65 agora). A solução de fundo é um
 servidor com mais CPU (ou deixar o tick de fim de partida mais barato).
+
+## 10/12 — "erro de OpenGL" ao voltar e derrota (1.8.10)
+
+Relato de 09/12 (v1.8.9): um jogador tinha "erros de OpenGL" e o jogo caía ao tentar voltar às partidas; depois saía
+como derrotado. Nos logs do Railway, o diagnóstico do navegador (`client_diag`) trouxe o erro exato em dois aparelhos da
+mesma sala, 20 s depois de reconectar numa partida salva de 58 min: `Cannot read properties of undefined (reading
+'count')` em `GameScreen-*.js:675:44074`, que no arquivo publicado é `equipmentFit` (`UnitVisuals.ts`). Um segundo
+depois, a partida acabou por rendição.
+
+Causa: desde a 1.8.7 os soldados são articulados e o casco (`hull.body`) da infantaria, antitanque, forças especiais,
+engenheiro, batedor e espião fica sem geometria. `setEquipment` media esse casco para encaixar as peças de modernização
+(que só existem em veículo) antes de saber se ia usá-las. No fim da partida toda infantaria nova sai com pacotes
+(`productionStandard`), e a primeira esquadra modernizada à vista quebrava:
+- durante o jogo, a aplicação de cada snapshot parava nela (tropas e prédios seguintes sem atualizar);
+- ao reconectar ou recarregar, o construtor do `GameRuntime` aplica o último snapshot e falhava; a tela de erro dizia
+  "Não foi possível iniciar o WebGL" e o único botão era "Abandonar partida", que manda `surrender`: a nação caía.
+
+Correção: `setEquipment` só mede o casco de veículo com pacote, e `equipmentFit` não quebra com casco vazio (teste em
+`src/test/unitAnim.test.ts`, que passa por todas as tropas e eras com todos os pacotes). A tela de falha da cena agora
+manda o erro ao diagnóstico, só cita o WebGL quando o navegador não abre um contexto, tem "Recarregar" como botão
+principal e pede confirmação para abandonar ("conta como derrota").
+
+Os três jogadores da sala usavam Chromebooks (Intel ADL-N, AMD Stoney, ARM Mali-G72) na mesma rede, com 4 GB de memória;
+o Mali também teve uma perda de contexto gráfico de verdade, que voltou sozinha em 2 s.
+

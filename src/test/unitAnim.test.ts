@@ -4,10 +4,26 @@ import { UnitVisual } from '../game/render/UnitVisuals.ts';
 import { unitModel } from '../game/render/models/unitModels.ts';
 import { TrackMarks } from '../game/render/TrackMarks.ts';
 import { LEG } from '../game/render/models/soldiers.ts';
+import { UNITS, type UnitType } from '../../shared/sim/config.ts';
+import { modsFor } from '../../shared/sim/modernization.ts';
 
 const cam = new THREE.PerspectiveCamera();
 
 describe('animações das unidades', () => {
+  // relato de 09/12: infantaria modernizada (casco vazio desde os soldados articulados) quebrava a cena da partida
+  // inteira; ao reconectar, a tela de "WebGL" só deixava abandonar
+  it('qualquer tropa com todos os pacotes de modernização monta sem erro, em todas as eras', () => {
+    for (const type of Object.keys(UNITS) as UnitType[]) {
+      const mods = modsFor(type);
+      if (!mods.length) continue;
+      for (const era of [1, 2, 3, 4]) {
+        const v = new UnitVisual(1, type, 0, true, era);
+        expect(() => v.setEquipment(mods, true), `${type} era ${era}`).not.toThrow();
+        v.dispose();
+      }
+    }
+  });
+
   it('entram em cena crescendo até o tamanho real', () => {
     const v = new UnitVisual(1, 'tank', 0, true);
     v.update(1 / 60, false, null, 1, false, cam);

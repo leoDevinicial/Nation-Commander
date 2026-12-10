@@ -4016,4 +4016,11 @@ export const EN: Dict = {
   "O fogo se reflete na água numa faixa alaranjada que treme com as ondas, e à noite os incêndios iluminam o chão e os prédios próximos.": "Fire is reflected on the water as an orange streak that shimmers with the waves, and at night fires light up the ground and nearby buildings.",
   "Tremor de câmera nas explosões quando a câmera está perto: na visão aproximada uma explosão ao lado sacode a tela, no zoom normal só as grandes mexem um pouco e de longe nada muda (desliga com Movimento reduzido).": "Camera shake on explosions when the camera is close: in the close-up view a nearby explosion shakes the screen, at normal zoom only big ones move it a little, and from far away nothing changes (turned off by Reduced motion).",
   "Som do teclado do QG (e dos outros escritórios) mais baixo, pela metade.": "HQ keyboard sound (and that of the other offices) lowered by half.",
+  "A cena da partida falhou ao carregar. Recarregue para voltar à mesma partida: sua nação continua no jogo.": "The match scene failed to load. Reload to return to the same match: your nation is still in the game.",
+  "Não foi possível iniciar o WebGL neste navegador. Verifique se a aceleração de hardware está ativa e recarregue: sua nação continua no jogo.": "Could not start WebGL in this browser. Check that hardware acceleration is on and reload: your nation is still in the game.",
+  "Recarregar": "Reload",
+  "Sim, abandonar": "Yes, leave",
+  "Abandonar partida (conta como derrota)": "Leave match (counts as a defeat)",
+  "Tropas de infantaria modernizadas (com pacotes de equipamento) travavam a cena da partida em alguns aparelhos e, ao reconectar, aparecia um falso erro de WebGL. Corrigido.": "Modernized infantry (with equipment packages) froze the match scene on some devices, and on reconnecting a false WebGL error appeared. Fixed.",
+  "Se a cena da partida falhar ao carregar, o botão principal agora é Recarregar (volta à mesma partida); abandonar pede confirmação e avisa que conta como derrota.": "If the match scene fails to load, the main button is now Reload (back to the same match); leaving asks for confirmation and warns that it counts as a defeat.",
 };

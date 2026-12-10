@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.10',
+    date: '10/12/2026',
+    items: [
+      'Tropas de infantaria modernizadas (com pacotes de equipamento) travavam a cena da partida em alguns aparelhos e, ao reconectar, aparecia um falso erro de WebGL. Corrigido.',
+      'Se a cena da partida falhar ao carregar, o botão principal agora é Recarregar (volta à mesma partida); abandonar pede confirmação e avisa que conta como derrota.',
+    ],
+  },
+  {
     version: '1.8.9',
     date: '08/12/2026',
     items: [
