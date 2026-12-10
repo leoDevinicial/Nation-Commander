@@ -36,9 +36,16 @@ Os nicks vêm dos registros das partidas (há também uma conta "SeaManMan", que
 
 ## Modelos (`src/game/render/models/statues.ts`)
 
-Peças facetadas do kit, praça 4×4 com piso, sebes e postes, placa dourada com a faixa da nação; a cor da nação vai no
-escudo, na manta do cavalo, no penacho e no pano de Poseidon. Triângulos (padrão / ultra / cinematográfico):
-comandante 1.536 / 3.752 / 11.632, cavaleiro 1.942 / 4.546 / 9.934, Poseidon 1.810 / 4.034 / 10.514. A altura sólida
+2ª versão (10/12, pedido do responsável: "menos low poly"): as figuras são esculpidas com tubos curvos de raio
+variável e seção elíptica (`tube`: corpo, membros, pescoço e cauda do cavalo, mechas), superfícies com pregas
+(`sheet` + `drapeGrid`/`patchGrid`: vestido, capa, manta do cavalo, flâmula, pano de Poseidon), peças torneadas
+(`turn`/`turnAlong`: cúpula, bacia da fonte, elmo, lança, tridente, postes) e elipsoides lisos para músculos e rosto;
+só a rocha (`rock`) continua facetada, de propósito. Praça 4×4 com piso, canteiros, bancos e postes, placa dourada com a
+faixa da nação; a cor da nação vai no escudo, na manta e na crina do cavalo, no penacho e no pano de Poseidon.
+Os detalhes Ultra e Ultra+ só aumentam os segmentos (`lod`). Triângulos (padrão / ultra / cinematográfico):
+comandante 5.798 / 13.220 / 27.260, cavaleiro 7.790 / 17.094 / 31.934, Poseidon 7.752 / 16.250 / 30.396. O cavaleiro e
+Poseidon passam um pouco do orçamento de ~6 mil por serem uma de cada por nação (no máximo três no mapa por jogador).
+A altura sólida
 de cada uma (`BUILDING_SOLID_HEIGHT`) é a do pedestal; as três estão em `SPARSE_BUILDINGS`.
 
 Testes: `shared/test/honor.test.ts`.

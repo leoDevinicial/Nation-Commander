@@ -140,7 +140,8 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
 
 **10/12 — 1.8.11, estátuas dos fundadores:** três construções cívicas em homenagem a CommanderChad, Fireknight886 e
 SeaMan (uma de cada por nação, qualquer era, 4×4): atraem casas e comércio e, a até 10 células, aceleram, barateiam e
-reforçam a produção da Base Militar, da Fábrica e do Porto. Ver `docs/ESTATUAS_DOS_FUNDADORES.md`.
+reforçam a produção da Base Militar, da Fábrica e do Porto. Ver `docs/ESTATUAS_DOS_FUNDADORES.md` Modelos refeitos
+no mesmo dia com formas lisas (tubos curvos, tecido com pregas, peças torneadas), a pedido de "menos low poly".
 
 **10/12 — 1.8.10, falso erro de WebGL ao reconectar:** infantaria modernizada (casco vazio desde os soldados
 articulados) quebrava `equipmentFit` e, com ela, a cena; ao reconectar, a tela dizia "WebGL" e o único botão rendia a
