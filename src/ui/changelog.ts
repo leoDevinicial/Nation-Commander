@@ -5,6 +5,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     date: '13/12/2026',
     items: [
       "Soldados com braços de verdade: ombro, cotovelo e pulso dobram conforme a arma, as mãos nunca se soltam dela e a arma fica menos apontada para o chão na marcha.",
+      "Bateria Antiaérea redesenhada: lançador maior com seis mísseis, protegido por um talude com sacos de areia, e radar próprio num reboque no canto (o radar não aparece mais dentro do lançador).",
       "Cabeça e quadril se movem à parte: o soldado olha para o alvo antes de virar o corpo, encosta a cabeça na coronha ao mirar, dá passos ao virar no lugar e cada um tem um jeito próprio de postura e de andar.",
     ],
   },

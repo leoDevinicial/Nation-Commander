@@ -21,7 +21,8 @@ export interface EraProps {
   droneParts: DroneParts | null;
 }
 
-const RADAR_ON: BuildingType[] = ['hq', 'barracks', 'factory', 'tower', 'airbase', 'aa_battery', 'research_center'];
+// a bateria antiaérea tem radar próprio no modelo (13/12)
+const RADAR_ON: BuildingType[] = ['hq', 'barracks', 'factory', 'tower', 'airbase', 'research_center'];
 const SOLAR_ON: BuildingType[] = ['hq', 'barracks', 'factory', 'house', 'residential', 'warehouse', 'market', 'research_center', 'city_hall', 'rail_station', 'port', 'airbase'];
 // o Centro de Comando já tem o mastro treliçado: na Era Digital ele ganha as antenas no próprio mastro (14/12)
 const MAST_ON: BuildingType[] = ['city_hall'];

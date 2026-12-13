@@ -266,34 +266,82 @@ export function buildAirbaseModel(): Built {
 // ------------------------------------------------------------------ bateria antiaérea
 
 export function buildAaBatteryModel(): Built {
+  // 13/12: bateria refeita com mais presença. Lançador alto no centro, protegido por um talude de terra com sacos de
+  // areia, e radar próprio num reboque no canto (antes o radar de era caía no meio da plataforma do lançador).
   const l = layers();
   const { body: b, accent: a, glass: g } = l;
-  b.box(1.9, 0.06, 1.9, '#7d7a6e', [0, 0.03, 0]);
-  // anel de sacos de areia
-  for (let i = 0; i < 14; i++) {
-    const ang = (i / 14) * Math.PI * 2;
-    if (i === 3) continue;
-    b.box(0.28, 0.12, 0.16, C.sandbag, [Math.cos(ang) * 0.78, 0.12, Math.sin(ang) * 0.78], [0, -ang, 0]);
-    if (i % 2) b.box(0.26, 0.11, 0.15, '#9b8c63', [Math.cos(ang) * 0.78, 0.23, Math.sin(ang) * 0.78], [0, -ang + 0.2, 0]);
+  b.box(1.9, 0.06, 1.9, C.concreteDark, [0, 0.03, 0]);
+  b.cyl(0.5, 0.5, 0.02, C.concrete, [0, 0.07, 0], undefined, 16);
+  // talude octogonal de terra com fiada de sacos por cima; abertura na frente (+x) para o municiamento
+  for (let i = 0; i < 8; i++) {
+    if (i === 0) continue;
+    const ang = (i / 8) * Math.PI * 2;
+    const x = Math.cos(ang) * 0.8;
+    const z = Math.sin(ang) * 0.8;
+    b.box(0.2, 0.2, 0.62, '#6f6a52', [x, 0.13, z], [0, -ang, 0]);
+    b.box(0.12, 0.08, 0.58, C.sandbag, [x * 0.97, 0.27, z * 0.97], [0, -ang, 0]);
   }
-  // base da plataforma giratória
-  b.cyl(0.38, 0.42, 0.14, C.oliveDark, [0, 0.13, 0], undefined, 12);
-  // radar de tiro (painel) e gerador
-  b.box(0.22, 0.2, 0.22, C.olive, [-0.55, 0.16, 0.45]);
-  strut(b, [-0.55, 0.26, 0.45], [-0.55, 0.62, 0.45], 0.04, C.steel);
-  b.box(0.3, 0.24, 0.03, '#c9ccc4', [-0.55, 0.72, 0.45], [0, 0.6, 0.2]);
-  b.box(0.3, 0.16, 0.2, C.olive, [0.55, 0.14, -0.5]);
-  g.box(0.08, 0.05, 0.01, '#ffffff', [0.55, 0.18, -0.39]);
-  // lançador: torre giratória com quatro tubos inclinados
+  // placa de aviso na abertura
+  b.box(0.04, 0.22, 0.04, C.steel, [0.86, 0.14, 0.3]);
+  b.box(0.02, 0.1, 0.16, C.yellow, [0.86, 0.26, 0.3]);
+  // pedestal do lançador
+  b.cyl(0.34, 0.4, 0.18, C.oliveDark, [0, 0.15, 0], undefined, 12);
+  b.cyl(0.36, 0.36, 0.03, C.metalDark, [0, 0.25, 0], undefined, 12);
+  // radar de busca num reboque, no canto de trás (painel de varredura giratório no alto do mastro)
+  const rx = -0.56;
+  const rz = -0.56;
+  b.box(0.42, 0.12, 0.28, C.olive, [rx, 0.17, rz], [0, Math.PI / 4, 0]);
+  for (const [dx, dz] of [
+    [-0.1, 0.1],
+    [0.1, -0.1],
+  ] as const)
+    for (const s of [-1, 1]) b.cyl(0.06, 0.06, 0.04, C.rubber, [rx + dx + s * 0.1, 0.09, rz + dz + s * 0.1], [Math.PI / 2, Math.PI / 4, 0], 8);
+  strut(b, [rx, 0.23, rz], [rx, 0.78, rz], 0.035, C.steel);
+  b.box(0.12, 0.08, 0.12, C.metalDark, [rx, 0.8, rz]);
+  const radar = layers();
+  radar.body.box(0.05, 0.34, 0.44, '#c9ccc4', [0.03, 0.17, 0], [0, 0, 0.3]);
+  radar.body.box(0.02, 0.3, 0.4, '#8f969c', [0.06, 0.17, 0], [0, 0, 0.3]);
+  for (let i = 0; i < 4; i++) radar.body.box(0.025, 0.01, 0.4, '#5d6368', [0.07, 0.06 + i * 0.075, 0], [0, 0, 0.3]);
+  radar.body.box(0.1, 0.08, 0.1, C.metalDark, [-0.05, 0.03, 0]);
+  radar.accent.box(0.01, 0.05, 0.3, '#ffffff', [-0.02, 0.33, 0], [0, 0, 0.3]);
+  // posto de comando e gerador, baixos, atrás do talude
+  b.box(0.34, 0.24, 0.26, C.olive, [0.56, 0.18, -0.6], [0, -0.3, 0]);
+  b.box(0.38, 0.03, 0.3, C.oliveDark, [0.56, 0.315, -0.6], [0, -0.3, 0]);
+  g.box(0.12, 0.06, 0.01, '#ffffff', [0.6, 0.22, -0.465], [0, -0.3, 0]);
+  strut(b, [0.66, 0.33, -0.66], [0.66, 0.85, -0.66], 0.012, C.metalDark, true);
+  b.box(0.26, 0.16, 0.2, C.oliveDark, [-0.6, 0.14, 0.58], [0, 0.4, 0]);
+  b.box(0.08, 0.03, 0.08, C.metalDark, [-0.62, 0.235, 0.58]);
+  // mísseis de recarga em contêineres na abertura
+  for (const z of [-0.36, -0.22]) b.box(0.52, 0.1, 0.11, C.oliveLight, [0.62, 0.11, z]);
+  // lançador: torre giratória, braços de elevação e seis contêineres de mísseis em dois andares
   const t = layers();
-  t.body.box(0.42, 0.14, 0.36, C.olive, [0, 0.07, 0]);
-  t.body.box(0.08, 0.2, 0.3, C.oliveDark, [-0.1, 0.22, 0]);
-  for (const dy of [0, 0.13]) for (const dz of [-0.08, 0.08]) t.body.cyl(0.05, 0.05, 0.6, C.oliveLight, [0.05, 0.28 + dy, dz], [0, 0, -Math.PI / 2 + 0.6], 8);
-  for (const dy of [0, 0.13]) for (const dz of [-0.08, 0.08]) t.body.cyl(0.035, 0.035, 0.01, '#2b2d30', [0.29, 0.45 + dy, dz], [0, 0, -Math.PI / 2 + 0.6], 8);
-  t.accent.box(0.2, 0.05, 0.01, '#ffffff', [0, 0.1, 0.181]);
-  const anims: ModelAnim[] = [{ layers: t.build(), pivot: [0, 0.2, 0], motion: { kind: 'swing', axis: 'y', amp: 1.1, speed: 0.35 } }];
-  a.box(0.1, 0.06, 0.01, '#ffffff', [0.55, 0.12, -0.39]);
-  return { base: l.build(), moving: null, anims, height: 1.0 };
+  t.body.cyl(0.3, 0.32, 0.08, C.olive, [0, 0.04, 0], undefined, 12);
+  t.body.box(0.36, 0.2, 0.34, C.olive, [-0.1, 0.18, 0]);
+  t.body.box(0.2, 0.06, 0.3, C.oliveDark, [-0.2, 0.31, 0]);
+  for (const sz of [-1, 1]) t.body.box(0.14, 0.34, 0.05, C.oliveDark, [0.02, 0.27, sz * 0.24]);
+  const tilt = 0.72;
+  const along = (d: number, up: number): [number, number] => [-0.02 + Math.cos(tilt) * d - Math.sin(tilt) * up, 0.42 + Math.sin(tilt) * d + Math.cos(tilt) * up];
+  for (const row of [0, 1])
+    for (const col of [-1, 0, 1]) {
+      const [cx, cy] = along(0.22, row * 0.13 - 0.06);
+      t.body.box(0.82, 0.12, 0.12, row ? C.oliveLight : C.olive, [cx, cy, col * 0.13], [0, 0, tilt]);
+      const [ex, ey] = along(0.635, row * 0.13 - 0.06);
+      t.body.box(0.012, 0.1, 0.1, '#2b2d30', [ex, ey, col * 0.13], [0, 0, tilt]);
+    }
+  // moldura do pacote e faixa com a cor da nação
+  for (const d of [-0.12, 0.5]) {
+    const [fx, fy] = along(d, 0.005);
+    t.body.box(0.04, 0.3, 0.44, C.metalDark, [fx, fy, 0], [0, 0, tilt]);
+  }
+  const [sx, sy] = along(0.22, 0.13);
+  t.accent.box(0.12, 0.02, 0.4, '#ffffff', [sx, sy + 0.005, 0], [0, 0, tilt]);
+  t.accent.box(0.2, 0.06, 0.01, '#ffffff', [-0.1, 0.2, 0.171]);
+  const anims: ModelAnim[] = [
+    { layers: t.build(), pivot: [0, 0.26, 0], motion: { kind: 'swing', axis: 'y', amp: 1.1, speed: 0.35 } },
+    { layers: radar.build(), pivot: [rx, 0.84, rz], motion: { kind: 'spin', axis: 'y', speed: 1.4 } },
+  ];
+  a.box(0.01, 0.06, 0.14, '#ffffff', [0.87, 0.26, 0.3]);
+  return { base: l.build(), moving: null, anims, height: 1.25 };
 }
 
 // ------------------------------------------------------------------ silo de mísseis

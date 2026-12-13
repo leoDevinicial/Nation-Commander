@@ -38,7 +38,7 @@ export const BUILDING_SOLID_HEIGHT: Record<BuildingType, number> = {
   port: 2.3,
   rail_station: 1.5,
   airbase: 1.2,
-  aa_battery: 1,
+  aa_battery: 1.2,
   research_center: 1.85,
   city_hall: 4.1,
   nuclear_plant: 3.8,
