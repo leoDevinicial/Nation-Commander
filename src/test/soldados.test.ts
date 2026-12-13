@@ -55,7 +55,8 @@ describe('soldados: sem rosto, variados e enxutos', () => {
       const m = unitModel(t).motion.soldiers!;
       const torsos = new Set(m.soldiers.map((s) => s.torso));
       expect(torsos.size, t).toBe(3);
-      const sizes = new Set([...torsos].map((i) => tris(m.parts[i]!.body)));
+      // a cabeça (máscara e cobertura) é peça própria desde o rig de 13/12: a variação conta tronco + cabeça
+      const sizes = new Set(m.soldiers.map((s) => tris(m.parts[s.torso]!.body) + tris(m.parts[s.head]!.body)));
       expect(sizes.size, t).toBeGreaterThan(1);
     }
   });
@@ -64,10 +65,12 @@ describe('soldados: sem rosto, variados e enxutos', () => {
     const m = unitModel('infantry').motion.soldiers!;
     for (const p of m.parts) expect(p.body.getAttribute('aSurf')).toBeTruthy();
     for (const l of m.legs) for (const g of [l.thigh, l.shin, l.foot]) expect(g.getAttribute('aSurf')).toBeTruthy();
-    const s = m.parts[m.soldiers[0]!.torso]!.body.getAttribute('aSurf');
     const rough = new Set<number>();
-    for (let i = 0; i < s.count; i++) rough.add(Math.round(s.getX(i) * 100));
-    // pelo menos tecido, malha, rígido e metal no tronco do fuzileiro
+    for (const i of [m.soldiers[0]!.torso, m.soldiers[0]!.head]) {
+      const s = m.parts[i]!.body.getAttribute('aSurf');
+      for (let k = 0; k < s.count; k++) rough.add(Math.round(s.getX(k) * 100));
+    }
+    // pelo menos tecido, malha, rígido e metal no tronco e na cabeça do fuzileiro
     expect(rough.size).toBeGreaterThanOrEqual(4);
   });
 
@@ -86,7 +89,7 @@ describe('soldados: sem rosto, variados e enxutos', () => {
         const s = m.motion.soldiers!;
         let n = tris(m.hull.body) + tris(m.hull.accent) + tris(m.hull.glass);
         for (const p of s.soldiers) {
-          for (const i of [p.torso, p.arms]) for (const g of [s.parts[i]!.body, s.parts[i]!.accent, s.parts[i]!.glass]) n += tris(g);
+          for (const i of [p.torso, p.head, p.arms, ...p.upper, ...p.fore]) for (const g of [s.parts[i]!.body, s.parts[i]!.accent, s.parts[i]!.glass]) n += tris(g);
           const l = s.legs[p.legs]!;
           n += 2 * (tris(l.thigh) + tris(l.shin) + tris(l.foot));
         }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { poseArm, type ArmBones } from '../armRig.ts';
 import { buildHead, HEAD_COLORS, type HeadLook } from './headgear.ts';
 import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, plate, ring, slab, tube, type V3 } from './soldierPrims.ts';
@@ -108,9 +109,14 @@ const RADIO = paint('#56603f', 'rigid');
 export interface SoldierPose {
   /** Quadril (centro, na altura do quadril) no referencial do corpo da unidade. */
   hip: V3;
-  /** Índices em `SoldierMotion.parts` (tronco; braços com a arma) e em `SoldierMotion.legs`. */
+  /** Índices em `SoldierMotion.parts` (tronco; cabeça; arma com as mãos; braço e antebraço, direito e esquerdo) e em `SoldierMotion.legs`. */
   torso: number;
+  head: number;
   arms: number;
+  upper: [number, number];
+  fore: [number, number];
+  /** Ossos dos dois braços (direito, esquerdo), no referencial dos ombros. */
+  bones: [ArmBones, ArmBones];
   legs: number;
   /** Pivô dos braços em relação ao quadril. */
   shoulder: V3;
@@ -170,8 +176,9 @@ interface Collect {
   legs: SoldierMotion['legs'];
   legKeys: Map<string, number>;
   soldiers: SoldierPose[];
-  /** Boca da arma de cada peça de braços (a peça é montada uma vez só). */
+  /** Boca da arma e ossos dos braços de cada peça de arma (a peça é montada uma vez só). */
   muzzles?: Map<number, V3>;
+  bones?: Map<number, [ArmBones, ArmBones]>;
 }
 let collect: Collect | null = null;
 
@@ -316,7 +323,6 @@ function buildTorso(u: Uniform, look: Look, extras: (b: PartBuilder, a: PartBuil
   slab(b, 0.08, 0.05, 0.036, pouch, [-0.098, 0.028, 0]);
   if (look.vest !== 'sf') cyl(b, 0.025, 0.025, 0.064, pouch, [-0.05, 0.012, 0.126], undefined, 7);
   vest(b, a, u, look, pouch);
-  buildHead({ b, a, g: l.glass }, look.head);
   if (look.pack) {
     // mochila de assalto: corpo chanfrado com o topo arredondado, bolso da frente, tiras de compressão e as alças
     // passando por cima dos ombros até o peito; a etiqueta do bolso leva a cor da nação
@@ -469,46 +475,73 @@ function vest(b: PartBuilder, a: PartBuilder, u: Uniform, look: Look, pouch: str
 }
 
 /**
- * Braços (origem no meio dos ombros) com o que as mãos seguram: deltoide, braço com o bíceps, cotoveleira rígida,
- * antebraço afinando até o punho da manga, luva com a palma, os dedos fechados e o polegar (ao longo do antebraço) e a
- * bandeira da nação no alto do braço. `pads`: protetores de ombro do colete pesado.
+ * Braços em ossos (13/12). A peça da arma leva as mãos (luvas) e a arma, no referencial dos ombros; o braço e o
+ * antebraço de cada lado são peças próprias, montadas ao longo de +x a partir da articulação (ombro e cotovelo), que a
+ * animação liga por cinemática inversa (`armRig.ts`): o ombro fica no tronco, o pulso fica na arma e o cotovelo dobra
+ * entre os dois com o comprimento fixo dos ossos. A luva cobre o pulso (a mão dobra no punho sem fresta) e o cotovelo
+ * tem a sua bola no começo do antebraço.
  */
-function buildArms(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => void, patch = true, pads = false): ModelLayers {
-  const l = layers();
-  const b = l.body;
+interface ArmBuild {
+  gun: ModelLayers;
+  /** Braço e antebraço, direito e esquerdo. */
+  upper: [ModelLayers, ModelLayers];
+  fore: [ModelLayers, ModelLayers];
+  bones: [ArmBones, ArmBones];
+}
+
+/** Ombros (centro da articulação), no referencial dos ombros: direito (+z) e esquerdo. */
+const SHOULDER_JOINT: [V3, V3] = [
+  [0, -0.008, 0.142],
+  [0, -0.008, -0.142],
+];
+
+function buildArms(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => void, patch = true, pads = false): ArmBuild {
+  const gun = layers();
+  const g = gun.body;
   const F = modelDetail() !== 'standard';
+  const upper: ModelLayers[] = [];
+  const fore: ModelLayers[] = [];
+  const bones: ArmBones[] = [];
   for (const [sh, el, hand, s] of [
-    [[0, -0.008, 0.142], hands.er, hands.r, 1],
-    [[0, -0.008, -0.142], hands.el, hands.l, -1],
+    [SHOULDER_JOINT[0], hands.er, hands.r, 1],
+    [SHOULDER_JOINT[1], hands.el, hands.l, -1],
   ] as [V3, V3, V3, number][]) {
-    egg(b, sh, [0.048, 0.05, 0.044], u.cloth, 6);
-    if (pads) egg(b, [sh[0] - 0.002, sh[1] + 0.01, sh[2] + s * 0.008], [0.054, 0.036, 0.05], u.vest, 6);
-    tube(b, [sh, el], [0.042, 0.039, 0.031], u.cloth, 7, 2, { caps: false });
     const lerp = (t: number): V3 => [el[0] + (hand[0] - el[0]) * t, el[1] + (hand[1] - el[1]) * t, el[2] + (hand[2] - el[2]) * t];
     const d: V3 = [hand[0] - el[0], hand[1] - el[1], hand[2] - el[2]];
     const len = Math.hypot(...d);
     const dir: V3 = [d[0] / len, d[1] / len, d[2] / len];
     const rot = eulerAlongX(dir);
-    egg(b, el, [0.031, 0.029, 0.031], u.pad, 5);
-    tube(b, [el, lerp(0.8)], [0.032, 0.03, 0.025], u.cloth, 7, 2, { caps: false });
-    // punho da manga por cima da luva
-    tube(b, [lerp(0.7), lerp(0.8)], [0.029, 0.028], u.clothDark, 6, 1, { caps: false });
-    // luva: dorso e palma, dedos fechados à frente e o polegar
-    egg(b, lerp(0.9), [0.03, 0.023, 0.026], u.glove, 5, rot);
-    egg(b, [hand[0] + dir[0] * 0.014, hand[1] + dir[1] * 0.014 - 0.008, hand[2] + dir[2] * 0.014], [0.018, 0.02, 0.023], u.glove, 4, rot);
-    if (F) egg(b, [hand[0] + 0.008, hand[1] + 0.012, hand[2] - s * 0.016], [0.015, 0.009, 0.009], u.glove, 4, rot);
-    if (F) egg(b, [lerp(0.92)[0], lerp(0.92)[1] + 0.017, lerp(0.92)[2]], [0.018, 0.006, 0.018], u.pad, 4, rot);
-    if (patch) {
-      const t = 0.32;
-      l.accent.add(new THREE.BoxGeometry(0.03, 0.036, 0.004), '#ffffff', {
-        pos: [sh[0] + (el[0] - sh[0]) * t, sh[1] + (el[1] - sh[1]) * t, sh[2] + (el[2] - sh[2]) * t + s * 0.042],
-      });
-    }
+    const wrist = lerp(0.8);
+    const L1 = Math.hypot(el[0] - sh[0], el[1] - sh[1], el[2] - sh[2]);
+    const L2 = len * 0.8;
+    bones.push({ shoulder: sh, elbow: el, wrist, upper: L1, fore: L2 });
+    // braço: deltoide no ombro e a manga até o cotovelo (ao longo de +x; z = lado de fora)
+    const ua = layers();
+    egg(ua.body, [0, 0, 0], [0.048, 0.05, 0.044], u.cloth, 6);
+    if (pads) egg(ua.body, [0.004, 0.01, s * 0.008], [0.05, 0.036, 0.054], u.vest, 6);
+    tube(ua.body, [[0, 0, 0], [L1, 0, 0]], [0.042, 0.039, 0.031], u.cloth, 7, 2, { caps: false });
+    if (patch) ua.accent.add(new THREE.BoxGeometry(0.036, 0.03, 0.004), '#ffffff', { pos: [L1 * 0.32, 0, s * 0.042] });
+    const upperOut = ua.build();
+    finishSoldierPart(upperOut.body);
+    upper.push(upperOut);
+    // antebraço: bola do cotovelo, manga e o punho da manga por cima da luva (até o pulso)
+    const fa = layers();
+    egg(fa.body, [0, 0, 0], [0.031, 0.029, 0.031], u.pad, 5);
+    tube(fa.body, [[0, 0, 0], [L2, 0, 0]], [0.032, 0.03, 0.025], u.cloth, 7, 2, { caps: false });
+    tube(fa.body, [[L2 * 0.875, 0, 0], [L2, 0, 0]], [0.029, 0.028], u.clothDark, 6, 1, { caps: false });
+    const foreOut = fa.build();
+    finishSoldierPart(foreOut.body);
+    fore.push(foreOut);
+    // luva (na peça da arma): dorso e palma cobrindo o pulso, dedos fechados à frente e o polegar
+    egg(g, lerp(0.9), [0.032, 0.024, 0.027], u.glove, 5, rot);
+    egg(g, [hand[0] + dir[0] * 0.014, hand[1] + dir[1] * 0.014 - 0.008, hand[2] + dir[2] * 0.014], [0.018, 0.02, 0.023], u.glove, 4, rot);
+    if (F) egg(g, [hand[0] + 0.008, hand[1] + 0.012, hand[2] - s * 0.016], [0.015, 0.009, 0.009], u.glove, 4, rot);
+    if (F) egg(g, [lerp(0.92)[0], lerp(0.92)[1] + 0.017, lerp(0.92)[2]], [0.018, 0.006, 0.018], u.pad, 4, rot);
   }
-  held(b);
-  const out = l.build();
+  held(g);
+  const out = gun.build();
   finishSoldierPart(out.body);
-  return out;
+  return { gun: out, upper: upper as [ModelLayers, ModelLayers], fore: fore as [ModelLayers, ModelLayers], bones: bones as [ArmBones, ArmBones] };
 }
 
 /**
@@ -630,13 +663,14 @@ interface KitDef {
   arms: keyof typeof WEAPON_PROFILES;
   carry: number;
   buildTorso: () => ModelLayers;
-  buildArms: () => { layers: ModelLayers; muzzle: V3 };
+  buildArms: () => { arms: ArmBuild; muzzle: V3 };
+  head: HeadLook;
 }
 
-function armsWith(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => V3, patch = true, pads = false): { layers: ModelLayers; muzzle: V3 } {
+function armsWith(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => V3, patch = true, pads = false): { arms: ArmBuild; muzzle: V3 } {
   let muzzle: V3 = [0.5, 0, 0];
-  const layers = buildArms(u, hands, (b) => (muzzle = held(b)), patch, pads);
-  return { layers, muzzle };
+  const arms = buildArms(u, hands, (b) => (muzzle = held(b)), patch, pads);
+  return { arms, muzzle };
 }
 
 /**
@@ -709,7 +743,6 @@ function buildSpyTorso(u: Uniform): ModelLayers {
     1,
     { caps: false },
   );
-  buildHead({ b, a, g: l.glass }, SPY_LOOK);
   const out = l.build();
   finishSoldierPart(out.body);
   return out;
@@ -770,7 +803,26 @@ function lookFor(kit: Kit, slot: number): Look {
   }
 }
 
+/**
+ * Pescoço (13/12): a cabeça é peça própria, com a origem na base do pescoço (dentro da gola), para girar e acenar
+ * sem levar o tronco junto. Fica no tronco (no referencial do quadril) em `NECK`.
+ */
+export const NECK: V3 = [0, 0.33, 0];
+
+function headPart(look: HeadLook): ModelLayers {
+  const l = layers();
+  buildHead({ b: l.body, a: l.accent, g: l.glass }, look);
+  const out = l.build();
+  for (const g of [out.body, out.accent, out.glass]) if (g.getAttribute('position')) g.translate(-NECK[0], -NECK[1], -NECK[2]);
+  finishSoldierPart(out.body);
+  return out;
+}
+
 function kitDef(kit: Kit, slot: number): KitDef {
+  return { ...kitBase(kit, slot), head: kit === 'spy' ? SPY_LOOK : lookFor(kit, slot).head };
+}
+
+function kitBase(kit: Kit, slot: number): Omit<KitDef, 'head'> {
   const u = UNIFORMS[kit === 'sf' ? 'sf' : kit === 'spy' ? 'spy' : 'army'];
   const look = lookFor(kit, slot);
   const torsoKey = `${kit}:${slot}`;
@@ -778,13 +830,13 @@ function kitDef(kit: Kit, slot: number): KitDef {
   const rifleArms = () => armsWith(u, RIFLE_HANDS, (b) => hk416(b, RIFLE_BUTT));
   switch (kit) {
     case 'rifle':
-      return { uniform: 'army', torso: torsoKey, arms: 'rifle', carry: -0.55, buildTorso: plain, buildArms: rifleArms };
+      return { uniform: 'army', torso: torsoKey, arms: 'rifle', carry: -0.42, buildTorso: plain, buildArms: rifleArms };
     case 'mg':
       return {
         uniform: 'army',
         torso: torsoKey,
         arms: 'mg',
-        carry: -0.45,
+        carry: -0.38,
         buildTorso: plain,
         buildArms: () => armsWith(u, MG_HANDS, (b) => machineGun(b, [0.02, 0.03, 0.075]), true, true),
       };
@@ -803,7 +855,7 @@ function kitDef(kit: Kit, slot: number): KitDef {
         uniform: 'army',
         torso: torsoKey,
         arms: 'rifle',
-        carry: -0.55,
+        carry: -0.42,
         // dois rojões de reserva presos nas costas, no suporte de tiras
         buildTorso: () =>
           buildTorso(u, look, (b) => {
@@ -835,7 +887,7 @@ function kitDef(kit: Kit, slot: number): KitDef {
         uniform: 'army',
         torso: torsoKey,
         arms: 'rifle',
-        carry: -0.55,
+        carry: -0.42,
         // mochila de cargas (blocos presos por tiras) e a pá por cima
         buildTorso: () =>
           buildTorso(u, look, (b) => {
@@ -857,7 +909,7 @@ function kitDef(kit: Kit, slot: number): KitDef {
         uniform: 'army',
         torso: torsoKey,
         arms: 'rifle',
-        carry: -0.55,
+        carry: -0.42,
         // rolo da fita de demarcação no cinto (na cor da nação)
         buildTorso: () => buildTorso(u, look, (_b, a) => cyl(a, 0.05, 0.05, 0.04, '#ffffff', [0.02, 0.04, -0.142], [Math.PI / 2, 0, 0], 9)),
         buildArms: rifleArms,
@@ -891,7 +943,7 @@ function kitDef(kit: Kit, slot: number): KitDef {
         uniform: 'sf',
         torso: torsoKey,
         arms: 'carbine',
-        carry: -0.6,
+        carry: -0.45,
         buildTorso: () =>
           buildTorso(u, look, (b) => {
             // mochila pequena de assalto (bolsa de hidratação) com as tiras de compressão
@@ -932,16 +984,22 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
   const def = kitDef(kit, slot);
   const hip: V3 = [x, HIP_Y, z];
   if (!collect) {
-    // parado: arma baixa, pernas retas
+    // parado: arma baixa, pernas retas (cada peça na sua pose de repouso, fundidas)
     const torso = def.buildTorso();
-    const arms = def.buildArms();
+    const head = headPart(def.head);
+    const built = def.buildArms();
     const legs = buildLegs(UNIFORMS[def.uniform], def.uniform !== 'spy');
-    const tm = new THREE.Matrix4().makeTranslation(...hip);
-    const am = tm.clone().multiply(new THREE.Matrix4().makeTranslation(...SHOULDER)).multiply(new THREE.Matrix4().makeRotationZ(def.carry * 0.7));
-    for (const [layer, m] of [
-      [torso, tm],
-      [arms.layers, am],
-    ] as const) {
+    const pieces = restPieces(hip, def.carry * 0.7, built.arms.bones);
+    const list: [ModelLayers, THREE.Matrix4][] = [
+      [torso, pieces.torso],
+      [head, pieces.head],
+      [built.arms.gun, pieces.gun],
+      [built.arms.upper[0], pieces.upper[0]!],
+      [built.arms.upper[1], pieces.upper[1]!],
+      [built.arms.fore[0], pieces.fore[0]!],
+      [built.arms.fore[1], pieces.fore[1]!],
+    ];
+    for (const [layer, m] of list) {
       l.body.merge(layer.body, m);
       l.accent.merge(layer.accent, m);
       l.glass.merge(layer.glass, m);
@@ -951,8 +1009,9 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
       l.body.merge(legs.shin, new THREE.Matrix4().makeTranslation(x, HIP_Y - LEG.thigh, z + dz));
       l.body.merge(legs.foot, new THREE.Matrix4().makeTranslation(x, LEG.sole, z + dz));
     }
-    for (const g of [torso.body, torso.accent, torso.glass, arms.layers.body, arms.layers.accent, arms.layers.glass, legs.thigh, legs.shin, legs.foot]) g.dispose();
-    return muzzleOf(hip, arms.muzzle);
+    for (const [layer] of list) for (const g of [layer.body, layer.accent, layer.glass]) g.dispose();
+    for (const g of [legs.thigh, legs.shin, legs.foot]) g.dispose();
+    return muzzleOf(hip, built.muzzle);
   }
   const c = collect;
   const part = (key: string, make: () => ModelLayers): number => {
@@ -965,24 +1024,59 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
     return i;
   };
   const torso = part(`torso:${def.torso}`, def.buildTorso);
-  let muzzle: V3 = [0.5, 0, 0];
-  const arms = part(`arms:${def.arms}`, () => {
+  const head = part(`head:${def.torso}`, () => headPart(def.head));
+  // arma, braços e antebraços saem da mesma montagem (os ossos medem a peça da arma)
+  const armsKey = `arms:${def.arms}`;
+  let arms = c.keys.get(armsKey);
+  if (arms === undefined) {
     const built = def.buildArms();
-    muzzle = built.muzzle;
-    return built.layers;
-  });
-  // peça já montada: a boca da arma é a mesma do primeiro soldado com ela
-  const known = c.muzzles?.get(arms);
-  if (known) muzzle = known;
-  else (c.muzzles ??= new Map()).set(arms, muzzle);
+    arms = part(armsKey, () => built.arms.gun);
+    part(`${armsKey}:upperR`, () => built.arms.upper[0]);
+    part(`${armsKey}:upperL`, () => built.arms.upper[1]);
+    part(`${armsKey}:foreR`, () => built.arms.fore[0]);
+    part(`${armsKey}:foreL`, () => built.arms.fore[1]);
+    (c.muzzles ??= new Map()).set(arms, built.muzzle);
+    (c.bones ??= new Map()).set(arms, built.arms.bones);
+  }
+  const upper: [number, number] = [c.keys.get(`${armsKey}:upperR`)!, c.keys.get(`${armsKey}:upperL`)!];
+  const fore: [number, number] = [c.keys.get(`${armsKey}:foreR`)!, c.keys.get(`${armsKey}:foreL`)!];
   let legs = c.legKeys.get(def.uniform);
   if (legs === undefined) {
     legs = c.legs.length;
     c.legs.push(buildLegs(UNIFORMS[def.uniform], def.uniform !== 'spy'));
     c.legKeys.set(def.uniform, legs);
   }
-  c.soldiers.push({ hip, torso, arms, legs, shoulder: SHOULDER, carry: def.carry, delay, weapon: WEAPON_PROFILES[def.arms], stealth: kit === 'spy' ? 1 : 0 });
-  return muzzleOf(hip, muzzle);
+  c.soldiers.push({
+    hip,
+    torso,
+    head,
+    arms,
+    upper,
+    fore,
+    bones: c.bones!.get(arms)!,
+    legs,
+    shoulder: SHOULDER,
+    carry: def.carry,
+    delay,
+    weapon: WEAPON_PROFILES[def.arms],
+    stealth: kit === 'spy' ? 1 : 0,
+  });
+  return muzzleOf(hip, c.muzzles!.get(arms)!);
+}
+
+/**
+ * Pose de repouso de um soldado (quadril em `hip`, arma girada `carry` no ombro), peça a peça: para o soldado fundido
+ * parado e as miniaturas. Os braços saem da mesma conta da animação (`poseArm`).
+ */
+function restPieces(hip: V3, carry: number, bones: [ArmBones, ArmBones]): { torso: THREE.Matrix4; head: THREE.Matrix4; gun: THREE.Matrix4; upper: THREE.Matrix4[]; fore: THREE.Matrix4[] } {
+  const torso = new THREE.Matrix4().makeTranslation(...hip);
+  const head = torso.clone().multiply(new THREE.Matrix4().makeTranslation(...NECK));
+  const shoulders = torso.clone().multiply(new THREE.Matrix4().makeTranslation(...SHOULDER));
+  const gun = shoulders.clone().multiply(new THREE.Matrix4().makeRotationZ(carry));
+  const upper = [new THREE.Matrix4(), new THREE.Matrix4()];
+  const fore = [new THREE.Matrix4(), new THREE.Matrix4()];
+  for (let j = 0; j < 2; j++) poseArm(bones[j]!, shoulders, gun, null, upper[j]!, fore[j]!);
+  return { torso, head, gun, upper, fore };
 }
 
 function muzzleOf(hip: V3, m: V3): V3 {
@@ -998,9 +1092,15 @@ export function stillSoldiers(m: SoldierMotion | null): { layers: ModelLayers; m
   const empty = new THREE.BufferGeometry();
   const out: { layers: ModelLayers; matrix: THREE.Matrix4 }[] = [];
   for (const s of m.soldiers) {
-    const tm = new THREE.Matrix4().makeTranslation(...s.hip);
-    out.push({ layers: m.parts[s.torso]!, matrix: tm });
-    out.push({ layers: m.parts[s.arms]!, matrix: tm.clone().multiply(new THREE.Matrix4().makeTranslation(...s.shoulder)) });
+    // arma à frente (sem o giro da marcha)
+    const p = restPieces(s.hip, 0, s.bones);
+    out.push({ layers: m.parts[s.torso]!, matrix: p.torso });
+    out.push({ layers: m.parts[s.head]!, matrix: p.head });
+    out.push({ layers: m.parts[s.arms]!, matrix: p.gun });
+    for (let j = 0; j < 2; j++) {
+      out.push({ layers: m.parts[s.upper[j]!]!, matrix: p.upper[j]! });
+      out.push({ layers: m.parts[s.fore[j]!]!, matrix: p.fore[j]! });
+    }
     const legs = m.legs[s.legs]!;
     for (const dz of LEG_SIDE) {
       out.push({ layers: { body: legs.thigh, accent: empty, glass: empty }, matrix: new THREE.Matrix4().makeTranslation(s.hip[0], s.hip[1], s.hip[2] + dz) });

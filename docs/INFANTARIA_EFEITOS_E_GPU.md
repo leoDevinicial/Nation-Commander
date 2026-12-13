@@ -303,6 +303,46 @@ forças especiais 6.448, engenheiros 6.380 (antes 6.020 / 6.192 / 6.418 / 6.266)
 **Validação:** bancada com cada arma de perfil, dos dois lados, de três quartos e de frente (antes e depois) e as
 esquadras na distância do jogo.
 
+## 10. Rig dos soldados: ombro, cotovelo, mão na arma, cabeça e quadril (13/12, versão 1.8.16)
+
+**Auditoria (antes):** braços e arma eram uma peça rígida só, girando no eixo dos ombros. O cotovelo nunca dobrava, o
+ombro não se movia, a cabeça vinha colada no tronco (olhar para o lado torcia o tronco inteiro sobre o quadril, até
+~0,9 rad) e na marcha o fuzil apontava para os pés com o cotovelo direito muito aberto.
+
+**Hierarquia agora** (tudo em malha instanciada, sem `SkinnedMesh`; referencial: frente +x, cima +y, direita +z):
+
+```
+corpo da unidade
+└─ quadril (mola `pelvis`: parado com alvo, a base vira até 60% do giro; as pernas giram junto)
+   ├─ pernas (IK de duas peças, `squadGait.ts`, sem mudança)
+   └─ tronco (giro do quadril + resto da mira até ±0,55 rad, torção do passo, `persona`)
+      ├─ cabeça (pivô `NECK`; molas `headYaw` e `nod`: 70% do olhar, compensa a torção do passo e encosta na coronha)
+      ├─ ombros (`shoulder`) → peça da arma com as duas mãos (luvas presas na arma)
+      └─ clavícula (sobe ao apontar, respira, dá de ombros) → braço → cotovelo → antebraço → pulso na arma
+```
+
+- `render/armRig.ts`: `solveArm` (IK de duas peças com polo), `boneMatrix` e `poseArm`. Funções puras, sem alocação
+  por chamada. O pulso é um ponto da peça da arma, então a mão nunca se solta; o braço e o antebraço têm comprimento
+  fixo (`ArmBones.upper/fore`, medidos no modelo) e só esticam fora de alcance, no máximo 6% (o espião com a maleta
+  chega a ~5%). O polo é o cotovelo de repouso levado com a arma; com a arma baixa (`tuck`) o cotovelo desce e se
+  recolhe junto do corpo, em vez de abrir para fora.
+- `models/soldiers.ts`: `buildArms` monta, por lado, o braço (deltoide, ombreira, tubo, insígnia) e o antebraço
+  (cotovelo, tubo, punho) como peças próprias; a cabeça sai do tronco (`headPart`, pivô `NECK`). A pose parada
+  (`restPieces`) usa a mesma IK, então miniaturas e o lote estático batem com a animação. Triângulos por esquadra
+  iguais aos de antes (só repartidos em peças); 4 peças a mais por soldado em lote.
+- `UnitVisuals.poseSquad`: virada no lugar dá passos (`turning`; o pé de apoio continua sem escorregar), arma menos
+  baixa na marcha (`carry` −0,42 no fuzil, −0,38 na metralhadora, −0,45 na carabina), cabeça no alvo antes do tronco e
+  `personaOf(seed)`: pequenas diferenças fixas por soldado (ombro caído, cabeça inclinada, abertura, altura da arma,
+  ritmo) dentro do mesmo padrão. Ordem de atualização por soldado: quadril → pernas → tronco → cabeça → arma →
+  clavícula → braços.
+- Corrida distinta da marcha pela passada (mais longa, joelho mais alto e tronco mais inclinado, `gaitFor`); parada
+  amortecida pelas molas; ocioso com respiração no tronco e na clavícula.
+- Rostos continuam proibidos: a cabeça é a mesma montagem de máscara e cobertura de antes (seção 8).
+
+**Validação:** bancada com a esquadra de frente, de lado, de costas, de três quartos, de perto e na câmera do RTS
+(parado, andando, correndo, virando, parando e mirando), em todos os tipos: infantaria, antitanque (tubo no ombro),
+forças especiais, engenheiro (detector), batedor (binóculo) e espião (maleta, braços soltos).
+
 ## Testes
 
 - `src/test/gpuInfo.test.ts`: classificação das placas, nomes, `presetFx`/`resolveFx` e leitura do `imageFx` salvo.
@@ -311,5 +351,8 @@ esquadras na distância do jogo.
   interpolação, o quadril varia menos de 0,02 e sempre há um pé no chão.
 - `src/test/soldados.test.ts` (14/12): soldados sem rosto, troncos diferentes na esquadra, material por superfície,
   sola no chão e orçamento de triângulos no padrão.
+- `src/test/bracos.test.ts` (13/12): IK com comprimentos fixos e cotovelo do lado do polo; em todos os tipos, parado,
+  andando, correndo, virando e mirando, o pulso fica na arma e o cotovelo e o pescoço não se separam (< 0,1 mm), o
+  ombro segue o tronco e nenhum osso estica mais de 6%.
 - `src/test/armas.test.ts` (13/12): boca das armas no lugar de antes, material separado, orçamento por preset e HK416
   diferente da BREN 2.

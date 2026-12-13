@@ -19,7 +19,7 @@ for (const d of ['standard', 'ultra', 'cinematic'] as ModelDetail[]) {
     const s = m.motion.soldiers;
     if (s)
       for (const p of s.soldiers) {
-        for (const i of [p.torso, p.arms]) for (const g of [s.parts[i]!.body, s.parts[i]!.accent, s.parts[i]!.glass]) n += tris(g);
+        for (const i of [p.torso, p.head, p.arms, ...p.upper, ...p.fore]) for (const g of [s.parts[i]!.body, s.parts[i]!.accent, s.parts[i]!.glass]) n += tris(g);
         n += 2 * (tris(s.legs[p.legs]!.thigh) + tris(s.legs[p.legs]!.shin));
       }
     row.push(`${t} ${Math.round(n)}`);
