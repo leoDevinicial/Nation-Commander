@@ -192,7 +192,7 @@ describe('tampa do silo de mísseis', () => {
 describe('soldados articulados', () => {
   it('na marcha o joelho dobra e a arma desce; parado com alvo, a arma sobe e o tiro dá coice', () => {
     const u = new UnitVisual(21, 'infantry', 0, true);
-    type Sq = { men: { pose: number; yaw: number; shot: number }[]; thighs: THREE.InstancedMesh[]; shins: THREE.InstancedMesh[] };
+    type Sq = { men: { arm: { x: number }; aim: { x: number }; shot: number }[]; thighs: THREE.InstancedMesh[]; shins: THREE.InstancedMesh[] };
     const sq = (u as unknown as { squad: Sq }).squad;
     const angle = (mesh: THREE.InstancedMesh, i: number) => {
       const m = new THREE.Matrix4();
@@ -206,11 +206,11 @@ describe('soldados articulados', () => {
       bent = Math.max(bent, Math.abs(angle(sq.thighs[0]!, 0) - angle(sq.shins[0]!, 0)));
     }
     expect(bent).toBeGreaterThan(0.4);
-    expect(sq.men[0]!.pose).toBeLessThan(-0.3);
+    expect(sq.men[0]!.arm.x).toBeLessThan(-0.3);
     // parado mirando para o lado: arma à frente e tronco virado para o alvo
-    for (let i = 0; i < 60; i++) u.update(1 / 60, false, 0.6, 1, false, cam);
-    expect(Math.abs(sq.men[0]!.pose)).toBeLessThan(0.05);
-    expect(Math.abs(sq.men[0]!.yaw)).toBeGreaterThan(0.4);
+    for (let i = 0; i < 90; i++) u.update(1 / 60, false, 0.6, 1, false, cam);
+    expect(Math.abs(sq.men[0]!.arm.x)).toBeLessThan(0.05);
+    expect(Math.abs(sq.men[0]!.aim.x)).toBeGreaterThan(0.4);
     // tiro: cada soldado no seu tempo
     u.onFire();
     expect(sq.men[0]!.shot).toBeLessThanOrEqual(0);
@@ -218,32 +218,53 @@ describe('soldados articulados', () => {
     u.dispose();
   });
 
-  it('marcham sem pular: o quadril quase não sobe e desce e o pé de apoio fica no chão (07/12)', () => {
-    const u = new UnitVisual(22, 'infantry', 0, true);
-    type Sq = { men: unknown[]; thighs: THREE.InstancedMesh[]; shins: THREE.InstancedMesh[] };
-    const sq = (u as unknown as { squad: Sq }).squad;
-    const m = new THREE.Matrix4();
-    const foot = new THREE.Vector3();
-    const hips: number[] = [];
-    const lowest: number[] = [];
-    // 3,2 u/s, a velocidade da infantaria, com trancos de interpolação (quadros sem avanço e quadros dobrados)
-    for (let i = 0; i < 240; i++) {
-      u.renderPos.x += i % 7 === 3 ? 0 : i % 7 === 4 ? (2 * 3.2) / 60 : 3.2 / 60;
-      u.update(1 / 60, true, null, 1, false, cam);
-      if (i < 60) continue;
-      sq.thighs[0]!.getMatrixAt(0, m);
-      hips.push(new THREE.Vector3().setFromMatrixPosition(m).y);
-      let low = Infinity;
-      for (const j of [0, 1]) {
-        sq.shins[0]!.getMatrixAt(j, m);
-        low = Math.min(low, foot.set(0, -LEG.shin, 0).applyMatrix4(m).y);
+  // 07/12: "andam pulando"; 14/12: o pé de apoio escorregava ~0,5 a cada passo (passada fixa de 1,9 com as pernas
+  // balançando ±0,42 rad, alcance de ~0,44): agora a passada sai da velocidade e o pé fica plantado
+  for (const speed of [3.2, 1.6, 0.8]) {
+    it(`marcham sem pular e sem escorregar o pé de apoio (${speed} u/s, com trancos de interpolação)`, () => {
+      const u = new UnitVisual(22, 'infantry', 0, true);
+      type Sq = { feet: THREE.InstancedMesh[]; thighs: THREE.InstancedMesh[] };
+      const sq = (u as unknown as { squad: Sq }).squad;
+      const m = new THREE.Matrix4();
+      const p = new THREE.Vector3();
+      const hips: number[] = [];
+      const touches = [0, 0];
+      const touched = [false, false];
+      // calcanhar e ponta de cada pé: enquanto um deles está no chão, não pode andar no mundo
+      const contactX: (number | null)[] = [null, null, null, null];
+      let slide = 0;
+      let lowest = Infinity;
+      for (let i = 0; i < 360; i++) {
+        u.renderPos.x += i % 7 === 3 ? 0 : i % 7 === 4 ? (2 * speed) / 60 : speed / 60;
+        u.update(1 / 60, true, null, 1, false, cam);
+        u.group.updateMatrixWorld(true);
+        if (i < 90) continue;
+        sq.thighs[0]!.getMatrixAt(0, m);
+        hips.push(p.setFromMatrixPosition(m).y);
+        for (const j of [0, 1]) {
+          sq.feet[0]!.getMatrixAt(j, m);
+          let down = false;
+          [LEG.heel, LEG.toe].forEach((along, k) => {
+            p.set(along, -LEG.sole, 0).applyMatrix4(m).applyMatrix4(u.body.matrixWorld);
+            const x = p.x;
+            lowest = Math.min(lowest, p.y);
+            const c = j * 2 + k;
+            if (p.y < 0.003) {
+              down = true;
+              if (contactX[c] !== null) slide = Math.max(slide, Math.abs(x - contactX[c]!));
+              contactX[c] ??= x;
+            } else contactX[c] = null;
+          });
+          if (down && !touched[j]) touches[j]!++;
+          touched[j] = down;
+        }
       }
-      lowest.push(low);
-    }
-    // antes: 0,045 de sobe-e-desce (8% da altura do quadril), quase 6 vezes por segundo; agora ~0,013
-    expect(Math.max(...hips) - Math.min(...hips)).toBeLessThan(0.02);
-    // sempre um pé no chão (nem flutuando nem enterrado)
-    expect(Math.max(...lowest.map(Math.abs))).toBeLessThan(0.02);
-    u.dispose();
-  });
+      expect(Math.max(...hips) - Math.min(...hips)).toBeLessThan(0.03);
+      // nunca abaixo do chão, os dois pés tocam o chão a cada passada e o de apoio não escorrega
+      expect(lowest).toBeGreaterThan(-0.006);
+      expect(Math.min(...touches)).toBeGreaterThanOrEqual(3);
+      expect(slide).toBeLessThan(0.06);
+      u.dispose();
+    });
+  }
 });

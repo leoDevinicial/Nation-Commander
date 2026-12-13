@@ -5,6 +5,7 @@ import { accentMaterial, bodyMaterial, eraUnitBodyMaterial, glassMaterial, unitP
 import { layers, type ModelLayers } from './models/kit.ts';
 import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts';
 import { LEG, LEG_SIDE, type SoldierMotion, type SoldierPose } from './models/soldiers.ts';
+import { footAt, gaitFor, hipReach, smoothstep, solveLeg, spring, type FootPose, type Gait, type LegAngles } from './squadGait.ts';
 import type { ModId } from '../../../shared/sim/modernization.ts';
 import { factionColor, sharedGeometry, sharedMaterial } from './palette.ts';
 import type { TrackMarks } from './TrackMarks.ts';
@@ -16,12 +17,10 @@ const ONE = new THREE.Vector3(1, 1, 1);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 /** Comprimento de um ciclo de passada dos soldados (unidades do mundo). */
 const STRIDE = 1.1;
-/**
- * Passada dos soldados articulados (07/12): um ciclo (dois passos) a cada 1,9 unidade. A infantaria anda a ~3 u/s,
- * ≈ 3 corpos por segundo; com o ciclo de 1,1 eram quase 6 passos por segundo e o quadril subia e descia 15% da
- * altura a cada um (o "andam pulando" dos testes). Agora ~3,4 passos por segundo, o passo de um trote.
- */
-const SQUAD_STRIDE = 1.9;
+/** Rascunhos da pose dos soldados (sem criar objetos a cada quadro). A passada sai da velocidade: `squadGait.ts`. */
+const gait = {} as Gait;
+const feet: [FootPose, FootPose] = [{ x: 0, y: 0, pitch: 0, planted: true }, { x: 0, y: 0, pitch: 0, planted: true }];
+const leg: LegAngles = { thigh: 0, shin: 0 };
 const tmpE = new THREE.Euler();
 const torsoM = new THREE.Matrix4();
 const armsM = new THREE.Matrix4();
@@ -316,11 +315,37 @@ export class UnitVisual {
     parts: THREE.InstancedMesh[][];
     thighs: THREE.InstancedMesh[];
     shins: THREE.InstancedMesh[];
-    men: { def: SoldierPose; torsoSlot: number; armsSlot: number; legSlot: number; pose: number; yaw: number; shot: number }[];
+    feet: THREE.InstancedMesh[];
+    men: {
+      def: SoldierPose;
+      torsoSlot: number;
+      armsSlot: number;
+      legSlot: number;
+      /** Molas: giro dos braços com a arma, recuo no ombro, giro dos ombros no passo, giro para o alvo, inclinação. */
+      arm: { x: number; v: number };
+      back: { x: number; v: number };
+      twist: { x: number; v: number };
+      aim: { x: number; v: number };
+      lean: { x: number; v: number };
+      /** Base de tiro (0–1), altura e velocidade vertical do quadril no quadro anterior. */
+      stance: number;
+      hy: number;
+      hyVel: number;
+      shot: number;
+      seed: number;
+    }[];
     clock: number;
-    /** Distância da passada, andada no ritmo suavizado (os trancos da interpolação não viram tropeço). */
-    travel: number;
+    /** Fase do ciclo da passada (0–1), andada na cadência da velocidade suavizada. */
+    phase: number;
+    /** Velocidade para a frente suavizada (os trancos da interpolação não viram tropeço) e a sua aceleração. */
     pace: number;
+    accel: number;
+    /** Rumo desenhado (segue o da tropa com atraso) e a velocidade de giro. */
+    yaw: number;
+    turn: number;
+    /** Posição desenhada no mundo: anda na velocidade suavizada e é corrigida aos poucos para a da tropa. */
+    sx: number;
+    sy: number;
   } | null = null;
   /** Distância percorrida (para frente, em unidades do mundo) e ritmo atual da passada. */
   private travel = 0;
@@ -646,102 +671,171 @@ export class UnitVisual {
     });
     const thighs = m.legs.map((l, i) => inst(l.thigh, bodyMat, legUses[i]!, true));
     const shins = m.legs.map((l, i) => inst(l.shin, bodyMat, legUses[i]!, true));
+    const feet = m.legs.map((l, i) => inst(l.foot, bodyMat, legUses[i]!, true));
     const next = new Array<number>(m.parts.length).fill(0);
     const nextLeg = new Array<number>(m.legs.length).fill(0);
-    const men = m.soldiers.map((def) => {
+    const men = m.soldiers.map((def, i) => {
       const legSlot = nextLeg[def.legs]!;
       nextLeg[def.legs]! += 2;
-      return { def, torsoSlot: next[def.torso]!++, armsSlot: next[def.arms]!++, legSlot, pose: 0, yaw: 0, shot: 1 };
+      return {
+        def,
+        torsoSlot: next[def.torso]!++,
+        armsSlot: next[def.arms]!++,
+        legSlot,
+        arm: { x: def.carry * def.weapon.rest, v: 0 },
+        back: { x: 0, v: 0 },
+        twist: { x: 0, v: 0 },
+        aim: { x: 0, v: 0 },
+        lean: { x: 0, v: 0 },
+        stance: 0,
+        hy: def.hip[1],
+        hyVel: 0,
+        shot: 1,
+        // cada soldado tem o seu ritmo de respiração e de troca de apoio (não se mexem todos juntos)
+        seed: i * 2.39 + (this.id % 7) * 0.61,
+      };
     });
-    this.squad = { parts, thighs, shins, men, clock: Math.random() * 10, travel: Math.random() * SQUAD_STRIDE, pace: 0 };
-    this.poseSquad(0, 0, 0, null, false);
+    this.squad = { parts, thighs, shins, feet, men, clock: Math.random() * 10, phase: Math.random(), pace: 0, accel: 0, yaw: -this.facing, turn: 0, sx: NaN, sy: NaN };
+    this.poseSquad(0, 0, null, false);
   }
 
   /**
-   * Pose de cada soldado: pernas com joelho (a coxa balança no quadril e a canela dobra no balanço do passo), tronco
-   * inclinado para a frente na marcha e girando para o alvo, braços com a arma baixa na marcha sem alvo e à frente na
-   * mira, com o coice do tiro (cada um no seu tempo) e a respiração parado.
-   *
-   * 07/12: o quadril fica quase nivelado (desce só um pouco, em marcha de combate, com os joelhos levemente
-   * dobrados); a perna de apoio dobra o joelho o que for preciso para o pé ficar no chão (cinemática inversa de duas
-   * peças), em vez de o corpo inteiro subir e descer a cada passo. O ciclo anda no ritmo suavizado (`pace`).
+   * Pose de cada soldado (14/12, refeita): a passada sai da velocidade real (`squadGait.ts`): cadência e comprimento
+   * mudam do passo ao trote e à corrida, o pé de apoio fica plantado no chão (cinemática inversa da perna até o
+   * tornozelo, pé em peça própria que toca com o calcanhar e sai na ponta) e o quadril sobe e desce pouco. O corpo
+   * responde à inércia: inclina ao arrancar, volta um pouco ao parar e assenta; vira para o novo rumo com atraso e
+   * inclina na curva; os ombros giram contra o passo. Braços e arma são uma peça só (as mãos nunca soltam a arma) e se
+   * movem como uma mola com o peso de cada arma (`WEAPON_PROFILES`): pronto baixo parado, arma baixa na marcha, sobem
+   * para mirar, balançam com o sobe-e-desce do quadril e dão o coice no tiro. Parado: respiração, troca de apoio e um
+   * olhar em volta, cada um no seu tempo; com alvo, base de tiro (pés afastados, joelhos dobrados, peso à frente).
    */
-  private poseSquad(dt: number, step: number, gait: number, aimRel: number | null, moving: boolean): void {
+  private poseSquad(dt: number, step: number, aimRel: number | null, moving: boolean): void {
     const sq = this.squad;
     if (!sq) return;
     sq.clock += dt;
+    // rumo do corpo: segue o da tropa com atraso (a simulação vira de uma vez); a velocidade de giro inclina na curva
+    const wantYaw = -this.facing;
+    const dYaw = Math.atan2(Math.sin(wantYaw - sq.yaw), Math.cos(wantYaw - sq.yaw));
+    const yawStep = dt > 0 ? dYaw * (1 - Math.exp(-dt * 9)) : dYaw;
+    sq.yaw += yawStep;
+    if (dt > 0) sq.turn += (yawStep / dt - sq.turn) * (1 - Math.exp(-dt * 6));
+    this.body.rotation.y = sq.yaw;
     if (dt > 0) {
       // ritmo suavizado: a passada segue a velocidade média, não cada tranco da interpolação entre snapshots
+      const before = sq.pace;
       sq.pace += (step / dt - sq.pace) * (1 - Math.exp(-dt * 5));
-      if (gait < 0.02 && Math.abs(step) < 1e-4) sq.pace *= Math.exp(-dt * 8);
-      sq.travel += sq.pace * dt;
+      if (!moving && Math.abs(step) < 1e-4) sq.pace *= Math.exp(-dt * 6);
+      sq.accel += ((sq.pace - before) / dt - sq.accel) * (1 - Math.exp(-dt * 8));
     }
-    const stride = (sq.travel / SQUAD_STRIDE) * Math.PI * 2;
-    const k = 1 - Math.exp(-dt * 6);
-    const amp = 0.42 * gait;
+    // posição desenhada: a interpolação entre snapshots chega aos trancos (quadro parado, quadro dobrado), o que faria o
+    // pé plantado pular no chão; a esquadra anda na velocidade suavizada e corrige o resto aos poucos, sem atraso fixo
+    if (Number.isNaN(sq.sx) || Math.hypot(this.renderPos.x - sq.sx, this.renderPos.y - sq.sy) > 0.6) {
+      sq.sx = this.renderPos.x;
+      sq.sy = this.renderPos.y;
+    } else {
+      sq.sx += Math.cos(this.facing) * sq.pace * dt;
+      sq.sy += Math.sin(this.facing) * sq.pace * dt;
+      const kc = 1 - Math.exp(-dt * 4);
+      sq.sx += (this.renderPos.x - sq.sx) * kc;
+      sq.sy += (this.renderPos.y - sq.sy) * kc;
+    }
+    this.body.position.x = sq.sx - this.renderPos.x;
+    this.body.position.z = sq.sy - this.renderPos.y;
+    const v = Math.abs(sq.pace);
+    const dir = sq.pace < 0 ? -1 : 1;
+    const g = gaitFor(v, gait);
+    sq.phase = (sq.phase + g.cadence * dt) % 1;
+    // peso da marcha: 0 parado, 1 andando (os pés vão da base parada para o ciclo)
+    const gw = smoothstep(0.04, 0.5, v);
+    const roll = THREE.MathUtils.clamp(-sq.turn * v * 0.035, -0.14, 0.14);
     const L1 = LEG.thigh;
-    const L2 = LEG.shin;
-    // altura do quadril em marcha: joelhos um pouco dobrados (posição de combate) e um sobe-e-desce mínimo
-    const crouch = 0.03 * gait;
-    sq.men.forEach((man, i) => {
+    for (let i = 0; i < sq.men.length; i++) {
+      const man = sq.men[i]!;
       const d = man.def;
-      const phase = stride + i * 1.3;
-      const want = d.hip[1] - crouch + Math.cos(phase * 2) * 0.005 * gait;
-      // pernas: a que está indo para a frente (cos > 0) dobra o joelho no balanço; a de apoio fica quase reta
-      let reach = 0;
-      const legs: [number, number][] = [];
+      const w = d.weapon;
+      const phase = (sq.phase + i * 0.37) % 1;
+      // base de tiro: com alvo e parado, pés afastados (esquerdo à frente), joelhos dobrados e o peso à frente
+      const wantStance = aimRel !== null && gw < 0.5 ? 1 : 0;
+      man.stance += (wantStance - man.stance) * (1 - Math.exp(-dt * 5));
+      const st = man.stance;
+      // troca de apoio parado: o quadril vai devagar de uma perna para a outra
+      const shift = Math.sin(sq.clock * 0.31 + man.seed) * 0.011 * (1 - gw) * (1 - st);
       for (let j = 0; j < 2; j++) {
-        const pj = phase + j * Math.PI;
-        const th = amp * Math.sin(pj);
-        const bend = gait * (0.08 + 0.95 * Math.max(0, Math.cos(pj)) ** 1.5);
-        legs.push([th, bend]);
-        reach = Math.max(reach, L1 * Math.cos(th) + L2 * Math.cos(th - bend));
+        const f = feet[j]!;
+        footAt(g, (phase + j * 0.5) % 1, dir, f);
+        // base parada: pés sob o quadril, ou em base de tiro (esquerdo à frente, direito atrás)
+        const restX = (j === 0 ? 0.07 : -0.055) * st + (j === 0 ? 0.012 : -0.012) * (1 - st);
+        f.x = restX + (f.x - restX) * gw;
+        f.y = LEG.sole + (f.y - LEG.sole) * gw;
+        f.pitch *= gw;
       }
-      // com as pernas abertas, nenhuma alcança a altura pedida: o quadril desce só o necessário
-      const hy = Math.min(want, reach);
+      // quadril: desce com a velocidade (joelhos dobrados) e na base de tiro; sobe e desce pouco no ciclo; nunca
+      // acima do que os pés de apoio alcançam
+      const mid = (phase - g.duty / 2) * Math.PI * 4;
+      let hy = d.hip[1] - g.crouch * gw - 0.004 * (1 - gw) - 0.022 * st + Math.cos(mid) * g.bob * gw;
+      hy += Math.sin(sq.clock * 1.6 + man.seed) * 0.0025 * (1 - gw);
+      for (const f of feet) if (f.planted || gw < 1) hy = Math.min(hy, hipReach(f.x, f.y));
+      // aceleração vertical do quadril (empurra a arma: a massa à frente do ombro balança com o corpo)
+      const hyVel = dt > 0 ? (hy - man.hy) / dt : 0;
+      const hyAcc = dt > 0 ? THREE.MathUtils.clamp((hyVel - man.hyVel) / dt, -30, 30) : 0;
+      man.hy = hy;
+      man.hyVel = hyVel;
       const hx = d.hip[0];
-      const hz = d.hip[2];
+      // no passo, o quadril passa para o lado da perna de apoio
+      const hz = d.hip[2] + LEG_SIDE[0]! * Math.cos((phase - g.duty / 2) * Math.PI * 2) * 0.16 * gw * (1 - g.run) + shift;
       const thighs = sq.thighs[d.legs]!;
       const shins = sq.shins[d.legs]!;
+      const footMesh = sq.feet[d.legs]!;
       for (let j = 0; j < 2; j++) {
-        const [th, bend] = legs[j]!;
-        let shin = th - bend;
-        // perna que passaria do chão: dobra o joelho até o pé tocar o solo (o joelho nunca dobra ao contrário)
-        const c = (hy - L1 * Math.cos(th)) / L2;
-        if (L1 * Math.cos(th) + L2 * Math.cos(shin) > hy && c < 1) {
-          const a = Math.acos(Math.max(-1, c));
-          shin = a <= th ? a : -a;
-        }
+        const f = feet[j]!;
+        solveLeg(hy, f.x, f.y, leg);
         const z = hz + LEG_SIDE[j]!;
-        tmpQ.setFromAxisAngle(Z_AXIS, th);
+        tmpQ.setFromAxisAngle(Z_AXIS, leg.thigh);
         thighs.setMatrixAt(man.legSlot + j, tmpM.compose(tmpV.set(hx, hy, z), tmpQ, ONE));
-        tmpQ.setFromAxisAngle(Z_AXIS, shin);
-        shins.setMatrixAt(man.legSlot + j, tmpM.compose(tmpV.set(hx + Math.sin(th) * L1, hy - Math.cos(th) * L1, z), tmpQ, ONE));
+        const kx = hx + Math.sin(leg.thigh) * L1;
+        const ky = hy - Math.cos(leg.thigh) * L1;
+        tmpQ.setFromAxisAngle(Z_AXIS, leg.shin);
+        shins.setMatrixAt(man.legSlot + j, tmpM.compose(tmpV.set(kx, ky, z), tmpQ, ONE));
+        tmpQ.setFromAxisAngle(Z_AXIS, f.pitch);
+        footMesh.setMatrixAt(man.legSlot + j, tmpM.compose(tmpV.set(hx + f.x, f.y, z), tmpQ, ONE));
       }
-      // tronco: gira para o alvo (até ~50°), balança com o passo e respira parado
-      const wantYaw = aimRel === null ? 0 : THREE.MathUtils.clamp(aimRel, -0.9, 0.9);
-      man.yaw += (wantYaw - man.yaw) * k;
-      const breath = Math.sin(sq.clock * 1.6 + i * 2.1) * 0.012 * (1 - gait);
-      tmpE.set(Math.sin(phase) * 0.03 * gait, man.yaw + Math.sin(phase) * 0.06 * gait, -0.13 * gait + breath, 'YZX');
+      // tronco: inclina com a velocidade e a base de tiro, mais ao arrancar e para trás ao frear (mola que assenta);
+      // gira para o alvo; parado sem alvo, olha em volta devagar; ombros contra o passo
+      const leanWant = g.lean * gw + 0.13 * st + THREE.MathUtils.clamp(sq.accel * 0.03 * dir, -0.12, 0.16);
+      spring(man.lean, leanWant, 7, 0.65, dt);
+      const look = aimRel === null ? Math.sin(sq.clock * 0.23 + man.seed * 1.7) * 0.32 * (1 - gw) * Math.max(0, Math.sin(sq.clock * 0.11 + man.seed)) : 0;
+      const aimYaw = aimRel === null ? look : THREE.MathUtils.clamp(aimRel, -0.9, 0.9);
+      spring(man.aim, aimYaw, 5.5, 0.9, dt);
+      const swing = Math.sin(phase * Math.PI * 2) * (0.07 + 0.06 * g.run) * gw;
+      spring(man.twist, swing, 18, 0.8, dt);
+      const breath = Math.sin(sq.clock * 1.6 + man.seed) * 0.01 * (1 - gw);
+      tmpE.set(roll + shift * 1.5, man.aim.x - man.twist.x * 0.6, -man.lean.x + breath, 'YZX');
       tmpQ.setFromEuler(tmpE);
       torsoM.compose(tmpV.set(hx, hy, hz), tmpQ, ONE);
-      const torso = sq.parts[d.torso]!;
-      for (const mesh of torso) mesh.setMatrixAt(man.torsoSlot, torsoM);
-      // braços e arma: baixa na marcha sem alvo; coice curto no tiro
-      const wantPose = moving && aimRel === null ? d.carry : 0;
-      man.pose += (wantPose - man.pose) * k;
+      for (const mesh of sq.parts[d.torso]!) mesh.setMatrixAt(man.torsoSlot, torsoM);
+      // braços e arma (mola com o peso da arma): pronto baixo parado, arma baixa na marcha, à frente com alvo;
+      // o tiro dá a subida do cano e o recuo no ombro, cada soldado no seu tempo
+      const wantArm = aimRel !== null ? 0 : d.carry * (moving || gw > 0.3 ? 1 : w.rest);
+      const before = man.shot;
       man.shot += dt;
-      const kick = man.shot >= 0 ? Math.exp(-man.shot * 16) * (man.shot < 0.5 ? 1 : 0) : 0;
-      const sway = Math.sin(phase * 2) * 0.03 * gait + Math.sin(sq.clock * 1.1 + i) * 0.008;
+      if (before < 0 && man.shot >= 0) {
+        man.arm.v += w.kick;
+        man.back.v -= w.back * 28;
+      }
+      spring(man.arm, wantArm + Math.sin(sq.clock * 0.7 + man.seed) * 0.012 * (1 - gw), w.freq, w.damp, dt, -hyAcc * w.heave * 0.9);
+      spring(man.back, 0, 26, 0.55, dt);
       armsM.makeTranslation(d.shoulder[0], d.shoulder[1], d.shoulder[2]);
-      armsM.multiply(tmpM.makeRotationZ(man.pose + sway + kick * 0.1));
-      armsM.multiply(tmpM.makeTranslation(-kick * 0.035, 0, 0));
+      // a arma fica mais firme que o tronco: desfaz parte do giro dos ombros (estabiliza a mira na marcha)
+      armsM.multiply(tmpM.makeRotationY(man.twist.x * 0.45));
+      armsM.multiply(tmpM.makeRotationZ(man.arm.x + man.lean.x * 0.35));
+      armsM.multiply(tmpM.makeTranslation(man.back.x, 0, 0));
       armsM.premultiply(torsoM);
       for (const mesh of sq.parts[d.arms]!) mesh.setMatrixAt(man.armsSlot, armsM);
-    });
+    }
     for (const list of sq.parts) for (const mesh of list) mesh.instanceMatrix.needsUpdate = true;
     for (const mesh of sq.thighs) mesh.instanceMatrix.needsUpdate = true;
     for (const mesh of sq.shins) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of sq.feet) mesh.instanceMatrix.needsUpdate = true;
   }
 
   setSelected(v: boolean): void {
@@ -923,7 +1017,8 @@ export class UnitVisual {
       this.tube.rotation.x = this.tubeOpen * 1.9;
     }
     if (!animate) {
-      this.body.rotation.y = -this.facing;
+      // soldados: o rumo desenhado segue com atraso (poseSquad); não volta ao da tropa nos quadros sem animação
+      if (!this.squad) this.body.rotation.y = -this.facing;
       this.skippedDt += dt;
       return;
     }
@@ -1001,7 +1096,7 @@ export class UnitVisual {
     }
     if (this.squad) {
       // soldados articulados: cada um faz a própria pose (ver poseSquad)
-      this.poseSquad(dt, step, this.gait, aimAngle === null ? null : Math.atan2(Math.sin(-(aimAngle - this.facing)), Math.cos(-(aimAngle - this.facing))), moving);
+      this.poseSquad(dt, step, aimAngle === null ? null : Math.atan2(Math.sin(-(aimAngle - this.facing)), Math.cos(-(aimAngle - this.facing))), moving);
     } else if (UNITS[this.type].armor === 'infantry') {
       // marcha: o corpo sobe a cada passo e inclina um pouco para a frente
       const stride = (this.travel / STRIDE) * Math.PI * 2;
@@ -1040,7 +1135,7 @@ export class UnitVisual {
   dispose(): void {
     for (const w of this.wheelSets) w.mesh.dispose();
     this.noses?.dispose();
-    if (this.squad) for (const m of [...this.squad.parts.flat(), ...this.squad.thighs, ...this.squad.shins]) m.dispose();
+    if (this.squad) for (const m of [...this.squad.parts.flat(), ...this.squad.thighs, ...this.squad.shins, ...this.squad.feet]) m.dispose();
     this.hp.dispose();
     this.reloadBar?.dispose();
     this.group.removeFromParent();

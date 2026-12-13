@@ -166,6 +166,38 @@ Mesmo pedido da seção 5, agora para a infantaria básica, com a foto lateral d
   antitanque 6.464 / 8.616 / 10.898; engenheiros 6.484 / 8.712 / 10.858 (forças especiais e espião sem mudança).
 - **Não mudou:** a metralhadora do metralhador (`machineGun`) e o lança-rojão.
 
+## 7. Animação dos soldados refeita (13/12)
+
+Pedido: revisão completa da animação de personagem e arma. O jogo é RTS (sem personagem em primeira pessoa, sem câmera
+na mão, sem recarga, agachar ou correr por tecla), então a revisão vale para a animação procedural das esquadras.
+
+**Auditoria (antes):** sem esqueleto nem mixer (tudo em `UnitVisual.poseSquad`, peças instanciadas). Passada de
+comprimento fixo (`SQUAD_STRIDE` 1,9) para qualquer velocidade: o pé de apoio escorregava ~0,87 por toque. Virar
+trocava o rumo de uma vez; parado sem alvo a arma seguia apontada; o balanço da arma era seno solto; a bota fazia
+parte da canela (o pé não rolava).
+
+**Agora:**
+- `render/squadGait.ts` (funções puras): passada pela velocidade real (`gaitFor`: cadência, comprimento, fração de
+  apoio, altura do pé, inclinação), pé plantado (`footAt`: toque de calcanhar, pé plano, saída na ponta), perna por
+  cinemática inversa de duas peças (`solveLeg`, joelho sempre à frente) e o quadril nunca acima do alcance dos pés
+  (`hipReach`). Molas amortecidas (`spring`) para tudo o que é secundário.
+- Pé é peça própria (`LegParts.foot`, medidas em `LEG`): a canela termina no tornozelo.
+- Rumo suavizado com inclinação na curva; inclinação na aceleração e assentamento na parada; posição desenhada
+  prevista pela velocidade (tira o tremido da interpolação, que fazia o pé escorregar).
+- Parado: troca de peso, respiração, olhar em volta devagar; arma baixa (posição de transporte) sem alvo.
+- Com alvo e parado: base de tiro (pé esquerdo à frente, joelhos levemente dobrados), arma no ombro por mola.
+- Arma por perfil (`WEAPON_PROFILES` em `soldiers.ts`: fuzil, carabina, metralhadora, lança-rojão, binóculo,
+  detector, maleta): frequência e amortecimento da mola, quanto o sobe-e-desce do quadril empurra a arma, coice
+  (giro e recuo) e altura de transporte. Contra-giro do tronco com a arma estabilizada.
+- Triângulos caíram um pouco (a bota saiu da canela): infantaria 5.736 / 7.814 / 9.796 (padrão / Ultra / Ultra+).
+
+**Medida:** escorregamento do pé de apoio 0,87 → 0,026 (3,2 u/s), 0,88 → 0,020 (1,6 u/s), 0,031 a 0,8 u/s; quadril
+varia menos de 0,03. Teste "marcham sem pular e sem escorregar o pé de apoio" em `src/test/unitAnim.test.ts`, com tremido de
+interpolação.
+
+**Fora do escopo:** cabeça separada do tronco (mais chamadas de desenho), queda individual na morte (a esquadra ainda
+cai inteira), metralhadora redesenhada (falta foto de referência).
+
 ## Testes
 
 - `src/test/gpuInfo.test.ts`: classificação das placas, nomes, `presetFx`/`resolveFx` e leitura do `imageFx` salvo.

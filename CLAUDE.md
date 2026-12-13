@@ -174,6 +174,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   armas com referência de forma real (HK416 `hk416`, CZ BREN 2 `bren2`, RPG-7 `rpg7`, 1 m ≈ 0,61).
   13/12: bonecos de formas lisas (tubos e elipsoides de `render/models/sculpt.ts`; equipamento de quinas) e BREN 2 refeita
   pela foto; triângulos por esquadra em `npx tsx scripts/tris-tropas.ts` (padrão ~5,4–6,2 mil; seção 5 do doc).
+  Animação (13/12, seção 7): `render/squadGait.ts` (passada pela velocidade, pé plantado por IK, molas), pé como peça
+  própria (`LEG`) e mola da arma por tipo (`WEAPON_PROFILES`); teste "marcham sem pular e sem escorregar o pé de apoio".
 - Som e fogo (`docs/SOM_FLARE_E_INCENDIO.md`, 08/12, 1.8.8): tiros e explosões tratados pela distância (`combatPost`:
   ar, reverberação, eco `echoBus`, atraso e subgrave; o `combatGlue` desfaz o ganho automático do compressor do Web Audio),
   flare nos clarões (`Effects.lensFlare`) e prédios abaixo de 60% da vida pegando fogo (`render/FireLayer.ts`, luz própria

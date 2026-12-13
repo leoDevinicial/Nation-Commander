@@ -22,8 +22,12 @@ import { tubeGeo, type Radius } from './sculpt.ts';
 
 type V3 = [number, number, number];
 
-/** Comprimento da coxa e da canela (a altura do quadril é a soma). */
-export const LEG = { thigh: 0.28, shin: 0.26 } as const;
+/**
+ * Comprimento da coxa e da canela (a altura do quadril é a soma). `ankle` é a distância do joelho ao tornozelo e
+ * `sole`, a altura do tornozelo sobre a sola (14/12: o pé virou peça própria, que fica plana no chão e rola do
+ * calcanhar para a ponta); `heel` e `toe` são as pontas da sola em relação ao tornozelo, ao longo da frente.
+ */
+export const LEG = { thigh: 0.28, shin: 0.26, ankle: 0.215, sole: 0.045, heel: -0.036, toe: 0.081 } as const;
 const HIP_Y = LEG.thigh + LEG.shin;
 /** Meio dos ombros em relação ao quadril (pivô dos braços). */
 const SHOULDER: V3 = [0, 0.3, 0];
@@ -70,11 +74,46 @@ export interface SoldierPose {
   carry: number;
   /** Atraso do tiro deste soldado (s): a esquadra não dispara toda no mesmo quadro. */
   delay: number;
+  /** Como a arma (com os braços) responde ao corpo: peso, amortecimento, coice e pose parada. */
+  weapon: WeaponProfile;
+}
+
+/**
+ * Perfil de movimento de cada coisa que o soldado leva nas mãos (14/12). Os braços e a arma são uma peça só (as mãos
+ * nunca se soltam da arma); a peça gira no ombro como uma mola amortecida puxada pela pose pedida e empurrada pelo corpo:
+ * - `freq` (rad/s) e `damp` (fração do amortecimento crítico): arma pesada responde devagar e passa um pouco do ponto;
+ * - `heave`: quanto o sobe-e-desce do quadril balança a arma (inércia da massa à frente do ombro);
+ * - `kick` (rad/s de subida do cano) e `back` (recuo para trás) no tiro;
+ * - `rest`: fração da pose de marcha usada parado sem alvo (pronto baixo); 0 = arma à frente.
+ */
+export interface WeaponProfile {
+  freq: number;
+  damp: number;
+  heave: number;
+  kick: number;
+  back: number;
+  rest: number;
+}
+
+export const WEAPON_PROFILES = {
+  rifle: { freq: 13, damp: 0.72, heave: 0.9, kick: 2.2, back: 0.03, rest: 0.6 },
+  carbine: { freq: 15, damp: 0.78, heave: 0.75, kick: 1.7, back: 0.025, rest: 0.55 },
+  mg: { freq: 8.5, damp: 0.68, heave: 1.3, kick: 2.8, back: 0.04, rest: 0.75 },
+  at: { freq: 7.5, damp: 0.85, heave: 0.6, kick: 5.5, back: 0.06, rest: 0.85 },
+  binoculars: { freq: 11, damp: 0.9, heave: 0.5, kick: 0, back: 0, rest: 1 },
+  detector: { freq: 9, damp: 0.8, heave: 0.8, kick: 0, back: 0, rest: 0 },
+  briefcase: { freq: 6, damp: 0.35, heave: 2.4, kick: 0, back: 0, rest: 0 },
+} satisfies Record<string, WeaponProfile>;
+
+export interface LegParts {
+  thigh: THREE.BufferGeometry;
+  shin: THREE.BufferGeometry;
+  foot: THREE.BufferGeometry;
 }
 
 export interface SoldierMotion {
   parts: ModelLayers[];
-  legs: { thigh: THREE.BufferGeometry; shin: THREE.BufferGeometry }[];
+  legs: LegParts[];
   soldiers: SoldierPose[];
 }
 
@@ -108,6 +147,7 @@ export function disposeSoldierMotion(m: SoldierMotion | null): void {
   for (const l of m.legs) {
     l.thigh.dispose();
     l.shin.dispose();
+    l.foot.dispose();
   }
 }
 
@@ -774,10 +814,11 @@ function buildArms(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b
 }
 
 /**
- * Coxa (origem no quadril) e canela com a bota (origem no joelho). Calça com bolso lateral e joelheira; bota de cano
- * alto com a sola e o bico arredondado. O espião usa calça social e sapato baixo.
+ * Coxa (origem no quadril), canela (origem no joelho, até o tornozelo) e pé (origem no tornozelo). Calça com bolso
+ * lateral e joelheira; bota de cano alto com o pé arredondado e a sola, em peça própria para ficar plana no chão
+ * (14/12). O espião usa calça social e sapato baixo.
  */
-function buildLegs(u: Uniform, tactical = true): { thigh: THREE.BufferGeometry; shin: THREE.BufferGeometry } {
+function buildLegs(u: Uniform, tactical = true): LegParts {
   const t = new PartBuilder();
   tube(
     t,
@@ -799,7 +840,7 @@ function buildLegs(u: Uniform, tactical = true): { thigh: THREE.BufferGeometry; 
     [
       [0.006, 0.012, 0],
       [-0.004, -0.075, 0],
-      [0.004, -0.19, 0],
+      [0.002, -0.19, 0],
     ],
     [0.043, 0.045, 0.033],
     u.cloth,
@@ -808,24 +849,26 @@ function buildLegs(u: Uniform, tactical = true): { thigh: THREE.BufferGeometry; 
     { ref: [1, 0, 0], ell: [1, 0.92] },
   );
   if (tactical) egg(s, [0.037, -0.018, 0], [0.02, 0.036, 0.036], u.webbing, 5);
-  // bota: cano, pé arredondado e sola
-  const shoe = tactical ? -0.168 : -0.215;
-  tube(s, [[0.004, shoe, 0], [0.006, -0.226, 0]], [0.038, 0.041], u.boot, 7, 1, { caps: false });
+  // cano da bota até o tornozelo (o pé continua na peça de baixo)
+  tube(s, [[0.003, tactical ? -0.168 : -0.2, 0], [0, -LEG.ankle - 0.008, 0]], [0.038, 0.04], u.boot, 7, 1, { caps: false });
+  const f = new PartBuilder();
+  // pé: tornozelo, peito do pé arredondado até a ponta e a sola com o salto (origem no tornozelo)
+  egg(f, [0, -0.006, 0], [0.036, 0.026, 0.037], u.boot, 6);
   tube(
-    s,
+    f,
     [
-      [-0.034, -0.233, 0],
-      [0.02, -0.236, 0],
-      [0.074, -0.242, 0],
+      [LEG.heel + 0.004, -0.019, 0],
+      [0.022, -0.022, 0],
+      [LEG.toe - 0.008, -0.028, 0],
     ],
-    [0.03, 0.032, 0.023],
+    [0.03, 0.032, 0.022],
     u.boot,
     6,
     3,
     { ref: [0, 1, 0], ell: [0.65, 1] },
   );
-  box(s, 0.122, 0.013, 0.062, '#1b1a17', [0.02, -LEG.shin + 0.0065, 0]);
-  return { thigh: t.build(), shin: s.build() };
+  box(f, LEG.toe - LEG.heel, 0.013, 0.062, '#1b1a17', [(LEG.toe + LEG.heel) / 2, -LEG.sole + 0.0065, 0]);
+  return { thigh: t.build(), shin: s.build(), foot: f.build() };
 }
 
 // ------------------------------------------------------------------ funções (kits)
@@ -853,7 +896,7 @@ const RPG_HANDS = { r: [0.118, RPG_Y - 0.06, RPG_Z] as V3, l: [0.19, RPG_Y - 0.0
 interface KitDef {
   uniform: 'army' | 'sf' | 'spy';
   torso: string;
-  arms: string;
+  arms: keyof typeof WEAPON_PROFILES;
   carry: number;
   buildTorso: () => ModelLayers;
   buildArms: () => { layers: ModelLayers; muzzle: V3 };
@@ -1062,8 +1105,9 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
     for (const dz of [-HIP_Z, HIP_Z]) {
       l.body.merge(legs.thigh, new THREE.Matrix4().makeTranslation(x, HIP_Y, z + dz));
       l.body.merge(legs.shin, new THREE.Matrix4().makeTranslation(x, HIP_Y - LEG.thigh, z + dz));
+      l.body.merge(legs.foot, new THREE.Matrix4().makeTranslation(x, LEG.sole, z + dz));
     }
-    for (const g of [torso.body, torso.accent, torso.glass, arms.layers.body, arms.layers.accent, arms.layers.glass, legs.thigh, legs.shin]) g.dispose();
+    for (const g of [torso.body, torso.accent, torso.glass, arms.layers.body, arms.layers.accent, arms.layers.glass, legs.thigh, legs.shin, legs.foot]) g.dispose();
     return muzzleOf(hip, arms.muzzle);
   }
   const c = collect;
@@ -1093,7 +1137,7 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
     c.legs.push(buildLegs(UNIFORMS[def.uniform], def.uniform !== 'spy'));
     c.legKeys.set(def.uniform, legs);
   }
-  c.soldiers.push({ hip, torso, arms, legs, shoulder: SHOULDER, carry: def.carry, delay });
+  c.soldiers.push({ hip, torso, arms, legs, shoulder: SHOULDER, carry: def.carry, delay, weapon: WEAPON_PROFILES[def.arms] });
   return muzzleOf(hip, muzzle);
 }
 
@@ -1117,6 +1161,7 @@ export function stillSoldiers(m: SoldierMotion | null): { layers: ModelLayers; m
     for (const dz of LEG_SIDE) {
       out.push({ layers: { body: legs.thigh, accent: empty, glass: empty }, matrix: new THREE.Matrix4().makeTranslation(s.hip[0], s.hip[1], s.hip[2] + dz) });
       out.push({ layers: { body: legs.shin, accent: empty, glass: empty }, matrix: new THREE.Matrix4().makeTranslation(s.hip[0], s.hip[1] - LEG.thigh, s.hip[2] + dz) });
+      out.push({ layers: { body: legs.foot, accent: empty, glass: empty }, matrix: new THREE.Matrix4().makeTranslation(s.hip[0], LEG.sole, s.hip[2] + dz) });
     }
   }
   return out;
