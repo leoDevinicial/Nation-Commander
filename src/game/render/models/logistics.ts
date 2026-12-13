@@ -389,7 +389,10 @@ export function cargoVehicle(mode: 'road' | 'sea' | 'air' | 'caravan'): ModelLay
   const l = layers();
   if (mode === 'caravan') {
     boxTruck(l);
-    return l.build();
+    // 10% menor (13/12): ao lado do QG parecia quase do mesmo tamanho
+    const m = l.build();
+    for (const g of [m.body, m.accent, m.glass]) g.scale(0.9, 0.9, 0.9);
+    return m;
   }
   const { body: b, glass: g, accent: a } = l;
   if (mode === 'road') {
