@@ -1110,3 +1110,107 @@ export function stillSoldiers(m: SoldierMotion | null): { layers: ModelLayers; m
   }
   return out;
 }
+
+// ------------------------------------------------------------------ cidadãos e recrutas articulados (13/12)
+
+/** Macacão de trabalho, botina e luva de couro: civil, sem nada de tático. */
+const CIVIL: Uniform = {
+  cloth: paint('#4f5e6c', 'fabric'),
+  clothDark: paint('#435160', 'fabric'),
+  vest: paint('#4f5e6c', 'fabric'),
+  pouch: paint('#4a5866', 'fabric'),
+  webbing: paint('#3a2f25', 'leather'),
+  pack: paint('#4f5e6c', 'fabric'),
+  boot: paint('#3a2f25', 'leather'),
+  sole: paint('#1d1a17', 'rubber'),
+  glove: paint('#8a6a48', 'leather'),
+  pad: paint('#4f5e6c', 'fabric'),
+};
+const CIVIL_SKIN = paint('#c49a74', 'fabric');
+const CIVIL_BELT = paint('#3a2f25', 'leather');
+
+/**
+ * Braços do civil soltos ao lado do corpo (no referencial dos ombros): a "peça da arma" é só um pivô invisível que
+ * balança; o pulso fica preso nele e o cotovelo dobra por IK, como no soldado.
+ */
+function civilBones(): [ArmBones, ArmBones] {
+  const out: ArmBones[] = [];
+  for (const s of [1, -1]) {
+    const sh: V3 = [0, -0.008, 0.142 * s];
+    const el: V3 = [-0.025, -0.2, 0.158 * s];
+    const wr: V3 = [0.028, -0.385, 0.152 * s];
+    out.push({ shoulder: sh, elbow: el, wrist: wr, upper: Math.hypot(el[0] - sh[0], el[1] - sh[1], el[2] - sh[2]), fore: Math.hypot(wr[0] - el[0], wr[1] - el[1], wr[2] - el[2]) });
+  }
+  return out as [ArmBones, ArmBones];
+}
+
+/**
+ * Civil trabalhador articulado (13/12): as mesmas proporções e a mesma perna do soldado (para usar a passada de
+ * `squadGait.ts`), com macacão, cinto, colete refletivo e capacete na cor da nação, e braços soltos com as mãos à mostra.
+ * Peças: tronco, cabeça, pivô dos braços (vazio), braço e antebraço de cada lado; uma perna.
+ */
+export function civilianMotion(): SoldierMotion {
+  const u = CIVIL;
+  const torso = layers();
+  const t = torso.body;
+  egg(t, [0, 0.02, 0], [0.078, 0.075, 0.112], u.cloth, 7);
+  egg(t, [0.004, 0.17, 0], [0.084, 0.16, 0.128], u.cloth, 8);
+  band(t, 0.08, 0.03, 0.115, 0.055, CIVIL_BELT);
+  egg(t, [0.004, 0.305, 0], [0.034, 0.03, 0.034], CIVIL_SKIN, 6);
+  // colete refletivo (cor da nação) com uma faixa clara
+  egg(torso.accent, [0.006, 0.2, 0], [0.091, 0.115, 0.135], '#ffffff', 8);
+  const head = layers();
+  egg(head.body, [0.008, 0.072, 0], [0.066, 0.078, 0.06], CIVIL_SKIN, 7);
+  // capacete de obra (cor da nação) com a aba
+  egg(head.accent, [0.004, 0.112, 0], [0.078, 0.052, 0.072], '#ffffff', 8);
+  head.accent.add(new THREE.CylinderGeometry(0.088, 0.09, 0.012, 12), '#ffffff', { pos: [0.012, 0.098, 0] });
+  const bones = civilBones();
+  const upper: ModelLayers[] = [];
+  const fore: ModelLayers[] = [];
+  for (const b of bones) {
+    const ua = layers();
+    egg(ua.body, [0, 0, 0], [0.044, 0.046, 0.042], u.cloth, 6);
+    tube(ua.body, [[0, 0, 0], [b.upper, 0, 0]], [0.038, 0.034, 0.03], u.cloth, 7, 2, { caps: false });
+    upper.push(ua.build());
+    const fa = layers();
+    egg(fa.body, [0, 0, 0], [0.03, 0.028, 0.03], u.cloth, 5);
+    tube(fa.body, [[0, 0, 0], [b.fore, 0, 0]], [0.03, 0.026], CIVIL_SKIN, 6, 2, { caps: false });
+    tube(fa.body, [[0, 0, 0], [b.fore * 0.55, 0, 0]], [0.033, 0.031], u.cloth, 7, 1, { caps: false });
+    egg(fa.body, [b.fore + 0.022, -0.004, 0], [0.032, 0.026, 0.022], u.glove, 5);
+    fore.push(fa.build());
+  }
+  const pivot = layers();
+  const parts = [torso.build(), head.build(), pivot.build(), upper[0]!, upper[1]!, fore[0]!, fore[1]!];
+  for (const p of parts) finishSoldierPart(p.body);
+  return {
+    parts,
+    legs: [buildLegs(u, false)],
+    soldiers: [
+      {
+        hip: [0, HIP_Y, 0],
+        torso: 0,
+        head: 1,
+        arms: 2,
+        upper: [3, 4],
+        fore: [5, 6],
+        bones,
+        legs: 0,
+        shoulder: SHOULDER,
+        carry: 0,
+        delay: 0,
+        weapon: { freq: 6, damp: 0.5, heave: 0.6, kick: 0, back: 0, rest: 0 },
+        stealth: 0,
+      },
+    ],
+  };
+}
+
+/** Recruta da reserva articulado (13/12): o fuzileiro da infantaria, sozinho, com as peças separadas. */
+export function recruitMotion(): SoldierMotion {
+  beginSoldiers();
+  const l = layers();
+  soldier(l, 0, 0, 'rifle');
+  const merged = l.build();
+  for (const g of [merged.body, merged.accent, merged.glass]) g.dispose();
+  return endSoldiers()!;
+}

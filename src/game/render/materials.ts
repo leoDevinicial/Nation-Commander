@@ -342,6 +342,13 @@ export const unitPartMaterial = (era: number): THREE.Material => {
   return withSurf(m);
 };
 
+/**
+ * Peças dos cidadãos e recrutas articulados (13/12): desenhadas em lote com a matriz de mundo na instância, então o
+ * desgaste fica na posição da própria peça (sem a lama pela altura do modelo, que dependeria do relevo).
+ */
+export const walkerPartMaterial = () =>
+  withSurf(cached('walker-part', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.1, envMapIntensity: 0.7 }), { weather: 0.35 }));
+
 /** Vidros escuros e reflexivos (refletem o céu pelo mapa de ambiente). */
 export const glassMaterial = () =>
   cached('glass', () => new THREE.MeshStandardMaterial({ color: '#56656e', emissive: '#0b141a', emissiveIntensity: 0.35, roughness: 0.14, metalness: 0.65, envMapIntensity: 1.3 }), { panes: true });

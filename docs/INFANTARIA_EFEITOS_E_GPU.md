@@ -356,3 +356,27 @@ forças especiais, engenheiro (detector), batedor (binóculo) e espião (maleta,
   ombro segue o tronco e nenhum osso estica mais de 6%.
 - `src/test/armas.test.ts` (13/12): boca das armas no lugar de antes, material separado, orçamento por preset e HK416
   diferente da BREN 2.
+
+## 11. Cidadãos e recrutas articulados (13/12, 1.8.17)
+
+Antes, a camada de cidadãos (`CitizenLayer`) desenhava cada civil e cada recruta como um boneco inteiriço que "andava"
+subindo e descendo o corpo todo (`|sin|`, 5–6 cm): os pulinhos do relato com captura. Agora eles usam o rig dos soldados,
+em lote para todos de uma vez (`render/walkers.ts`, `WalkerBatch`: uma `InstancedMesh` por peça, matriz de mundo na
+instância, estado de cada um num `WalkerState` do agente, sem alocação por quadro):
+
+- **Peças:** o recruta é o fuzileiro da infantaria (`recruitMotion`, as mesmas peças de `soldier(..., 'rifle')`); o
+  civil tem modelo próprio nas proporções do soldado (`civilianMotion` em `models/soldiers.ts`): macacão, cinto, colete e
+  capacete de obra na cor da nação, mãos à mostra e a perna sem equipamento (`buildLegs(..., false)`). A miniatura do
+  cidadão sai do mesmo modelo, parado (`citizenModel` → `stillSoldiers`).
+- **Passada:** a mesma de `squadGait.ts` (pé de apoio plantado por IK, quadril quase nivelado). Medido no teste:
+  sobe e desce ~1,3–1,5 cm e o pé de apoio escorrega menos de 1 cm.
+- **Dois jeitos de andar** (pedido: o civil "mais sutil e menos profissional"): o recruta (`drill`) marcha firme com o
+  fuzil baixo, preso nas mãos pelo IK do braço, com a mola da arma; o civil (`civil`) anda de passeio, com passos mais
+  curtos e frequentes, ombros caídos, mais giro de ombro e de quadril, o olhar vagueando e os braços soltos
+  balançando contra a perna do lado oposto (o pulso preso num pivô invisível que balança, o cotovelo dobra por IK).
+  O construtor parado de frente para a obra bate com a mão direita.
+- **Material:** `walkerPartMaterial` (as superfícies de `aSurf`, sem a lama pela altura do modelo, que dependeria do
+  relevo com a matriz de mundo).
+
+Teste: `src/test/caminhantes.test.ts` (marcham sem pular e sem escorregar o pé; parado não sai do lugar).
+

@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.17',
+    date: '13/12/2026',
+    items: [
+      "Cidadãos e recrutas andam como os soldados: passada de verdade, com o pé firme no chão (sem os pulinhos), cabeça que olha em volta e braços com articulação. O cidadão anda mais solto, com os braços balançando ao lado do corpo e o construtor batendo na obra; o recruta marcha com o fuzil baixo.",
+    ],
+  },
+  {
     version: '1.8.16',
     date: '13/12/2026',
     items: [

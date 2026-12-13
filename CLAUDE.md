@@ -181,6 +181,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   em `render/models/headgear.ts`, uma aparência por posição da esquadra (`lookFor`, `soldier(..., slot)`), primitivas e
   material por superfície em `render/models/soldierPrims.ts` (`paint`, `finishSoldierPart` → `aSurf` no `unitPartMaterial`).
   Espião com andar furtivo (`stealth`, `gaitFor(v, out, stealth)`) e chapéu no tamanho da cabeça.
+  Cidadãos e recrutas (13/12, seção 11) usam o mesmo rig em lote (`render/walkers.ts`, `WalkerBatch`; `civilianMotion`,
+  `recruitMotion`): o civil anda solto (braços balançando), o recruta marcha; teste `src/test/caminhantes.test.ts`.
   Armas refeitas (13/12, seção 9) em `render/models/weapons.ts`: BREN 2 e HK416 pelas fotos e lança-rojão de desenho
   próprio (`launcher`, não é mais o RPG-7); material por superfície (`gunmetal`, `polymer`, `grip`, `lens`); mãos e
   boca no mesmo lugar (teste `src/test/armas.test.ts`).

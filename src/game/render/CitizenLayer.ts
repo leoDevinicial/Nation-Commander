@@ -3,8 +3,9 @@ import { BUILDINGS, TERRAIN, type BuildingType, type ResourceType, type Terrain 
 import { findPath } from '../../../shared/sim/pathfinding/AStar.ts';
 import { Grid } from '../../../shared/sim/pathfinding/Grid.ts';
 import type { BuildingSnapshot } from '../../../shared/sim/snapshot.ts';
-import { accentMaterial, bodyMaterial } from './materials.ts';
-import { citizenModel, recruitModel } from './models/unitModels.ts';
+import { accentMaterial, glassMaterial, walkerPartMaterial } from './materials.ts';
+import { civilianMotion, disposeSoldierMotion, recruitMotion } from './models/soldiers.ts';
+import { newWalkerState, WalkerBatch, type WalkerState } from './walkers.ts';
 
 /**
  * Cidadãos no mapa. A simulação conta a população (trabalhadores por edifício e ociosos) e decide
@@ -78,6 +79,8 @@ export interface CitizenAgent {
   inside: boolean;
   /** Ponto para onde o jogador mandou o ocioso (passeia em volta dele). */
   hold: THREE.Vector2 | null;
+  /** Pose articulada (passada, braços, cabeça; 13/12). */
+  walk: WalkerState;
 }
 
 interface Site {
@@ -97,11 +100,11 @@ const goesInside = (j: CitizenJob) => j.kind === 'gather' || j.kind === 'staff';
 
 export class CitizenLayer {
   readonly group = new THREE.Group();
-  private readonly body: THREE.InstancedMesh;
-  private readonly accent: THREE.InstancedMesh;
-  /** Recrutas: modelo de soldado, desenhado em lote separado. */
-  private readonly recBody: THREE.InstancedMesh;
-  private readonly recAccent: THREE.InstancedMesh;
+  /** Civis articulados (13/12): andar solto, braços balançando. */
+  private readonly civil: WalkerBatch;
+  /** Recrutas: o fuzileiro da infantaria, com o andar da tropa. */
+  private readonly drill: WalkerBatch;
+  private readonly motions = [civilianMotion(), recruitMotion()];
   /** Anel de seleção sob os civis selecionados. */
   private readonly rings: THREE.InstancedMesh;
   private readonly ringGeo = new THREE.RingGeometry(0.34, 0.46, 20).rotateX(-Math.PI / 2);
@@ -121,7 +124,6 @@ export class CitizenLayer {
   private readonly land: Int32Array;
   private gridKey = '';
   private readonly m = new THREE.Matrix4();
-  private readonly q = new THREE.Quaternion();
   private time = 0;
 
   constructor(
@@ -129,19 +131,14 @@ export class CitizenLayer {
     owner: number,
     private readonly heightAt: (x: number, z: number) => number,
   ) {
-    const model = citizenModel();
-    this.body = new THREE.InstancedMesh(model.body, bodyMaterial(), MAX);
-    this.accent = new THREE.InstancedMesh(model.accent, accentMaterial(owner), MAX);
-    const rec = recruitModel();
-    this.recBody = new THREE.InstancedMesh(rec.body, bodyMaterial(), MAX);
-    this.recAccent = new THREE.InstancedMesh(rec.accent, accentMaterial(owner), MAX);
+    const mats = { body: walkerPartMaterial(), accent: accentMaterial(owner), glass: glassMaterial() };
+    this.civil = new WalkerBatch(this.motions[0]!, mats, MAX, 'civil');
+    this.drill = new WalkerBatch(this.motions[1]!, mats, MAX, 'drill');
+    this.group.add(this.civil.group, this.drill.group);
     this.rings = new THREE.InstancedMesh(this.ringGeo, this.ringMat, MAX);
-    for (const im of [this.body, this.accent, this.recBody, this.recAccent, this.rings]) {
-      im.count = 0;
-      im.castShadow = im !== this.rings;
-      im.frustumCulled = false;
-      this.group.add(im);
-    }
+    this.rings.count = 0;
+    this.rings.frustumCulled = false;
+    this.group.add(this.rings);
     this.grid = new Grid(map.width, map.height, map.cellSize, map.terrain);
     this.land = landComponents(map.width, map.height, map.terrain);
   }
@@ -273,16 +270,18 @@ export class CitizenLayer {
     const home = job.kind === 'recruit' && target ? target : (this.nearestHome(target ?? null) ?? target ?? null);
     const start = home ? this.doorPoint(home, target ?? home) : new THREE.Vector2(this.map.width, this.map.height);
     const id = this.nextId++;
+    const heading = Math.random() * Math.PI * 2;
     return {
       id,
       job: job.kind === 'idle' ? { ...job, key: `idle:${id}` } : job,
       pos: start,
       path: [],
       wait: Math.random() * 0.8,
-      heading: Math.random() * Math.PI * 2,
+      heading,
       phase: Math.random() * 10,
       inside: false,
       hold: null,
+      walk: newWalkerState(id * 1.618, heading),
     };
   }
 
@@ -441,9 +440,9 @@ export class CitizenLayer {
 
   update(dt: number): void {
     this.time += dt;
-    let i = 0;
-    let r = 0;
     let s = 0;
+    this.civil.begin();
+    this.drill.begin();
     for (const a of [...this.civilians(), ...this.recruits.values()]) {
       if (a.inside) continue;
       if (a.path.length > 0) {
@@ -475,43 +474,25 @@ export class CitizenLayer {
         if (a.inside) continue;
       }
       const moving = a.path.length > 0;
+      const ground = this.heightAt(a.pos.x, a.pos.y);
       if (a.job.kind === 'recruit') {
-        if (r >= MAX) continue;
-        // recrutas em treino: marcha com passo firme
-        const yb = this.heightAt(a.pos.x, a.pos.y) + (moving ? Math.abs(Math.sin((this.time + a.phase) * 7)) * 0.05 : 0);
-        this.q.setFromEuler(new THREE.Euler(0, a.heading, 0));
-        this.m.compose(new THREE.Vector3(a.pos.x, yb, a.pos.y), this.q, new THREE.Vector3(1, 1, 1));
-        this.recBody.setMatrixAt(r, this.m);
-        this.recAccent.setMatrixAt(r, this.m);
-        r++;
+        // recrutas em treino: o andar da tropa (passo firme, fuzil baixo)
+        this.drill.draw(a.walk, a.pos.x, ground, a.pos.y, a.heading, moving ? SPEED : 0, dt);
         continue;
       }
-      if (i >= MAX) continue;
-      // construtor parado: de frente para a obra, num vaivém curto de martelada
+      // construtor parado: de frente para a obra, batendo com a mão direita
       const site = !moving && a.job.kind === 'build' && a.job.buildingId !== null ? this.sites.get(a.job.buildingId) : undefined;
       if (site) a.heading = Math.atan2(-(site.y - a.pos.y), site.x - a.pos.x);
-      const bob = moving ? Math.abs(Math.sin((this.time + a.phase) * 9)) * 0.06 : site ? Math.max(0, Math.sin((this.time + a.phase) * 6)) * 0.07 : 0;
-      const ground = this.heightAt(a.pos.x, a.pos.y);
-      this.q.setFromEuler(new THREE.Euler(0, a.heading, 0));
-      this.m.compose(new THREE.Vector3(a.pos.x, ground + bob, a.pos.y), this.q, new THREE.Vector3(1, 1, 1));
-      this.body.setMatrixAt(i, this.m);
-      this.accent.setMatrixAt(i, this.m);
-      i++;
+      this.civil.draw(a.walk, a.pos.x, ground, a.pos.y, a.heading, moving ? SPEED : 0, dt, site ? 'hammer' : 'none');
       if (this.selected.has(a.id) && s < MAX) {
         this.m.makeTranslation(a.pos.x, ground + 0.05, a.pos.y);
         this.rings.setMatrixAt(s++, this.m);
       }
     }
-    for (const [im, n] of [
-      [this.body, i],
-      [this.accent, i],
-      [this.recBody, r],
-      [this.recAccent, r],
-      [this.rings, s],
-    ] as const) {
-      im.count = n;
-      im.instanceMatrix.needsUpdate = true;
-    }
+    this.civil.end();
+    this.drill.end();
+    this.rings.count = s;
+    this.rings.instanceMatrix.needsUpdate = true;
   }
 
   get count(): number {
@@ -520,7 +501,10 @@ export class CitizenLayer {
 
   dispose(): void {
     this.group.removeFromParent();
-    for (const im of [this.body, this.accent, this.recBody, this.recAccent, this.rings]) im.dispose();
+    this.civil.dispose();
+    this.drill.dispose();
+    for (const m of this.motions) disposeSoldierMotion(m);
+    this.rings.dispose();
     this.ringGeo.dispose();
     this.ringMat.dispose();
   }
