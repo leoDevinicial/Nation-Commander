@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
+import { buildHead, HEAD_COLORS, type HeadLook } from './headgear.ts';
 import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
-import { tubeGeo, type Radius } from './sculpt.ts';
+import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, lathe, limb, paint, plate, ring, slab, tube, type V3 } from './soldierPrims.ts';
 
 /**
  * Soldados articulados (06/12). Cada soldado é montado em quatro peças que a animação move à parte:
@@ -20,7 +20,6 @@ import { tubeGeo, type Radius } from './sculpt.ts';
  * Referencial: frente = +x, cima = +y, direita do soldado = +z. Medidas em unidades do mundo (soldado ≈ 1,07 de altura).
  */
 
-type V3 = [number, number, number];
 
 /**
  * Comprimento da coxa e da canela (a altura do quadril é a soma). `ankle` é a distância do joelho ao tornozelo e
@@ -37,24 +36,71 @@ const HIP_Z = 0.058;
 export type Kit = 'rifle' | 'mg' | 'at' | 'loader' | 'detector' | 'sapper' | 'tape' | 'scout' | 'sf' | 'spy';
 
 interface Uniform {
+  /** Camisa e calça. */
   cloth: string;
+  /** Gola, punhos, bolsos e a barra da calça. */
   clothDark: string;
+  /** Colete (no espião, o sobretudo). */
   vest: string;
   pouch: string;
   webbing: string;
-  helmet: string;
   pack: string;
   boot: string;
+  sole: string;
   glove: string;
-  skin: string;
+  /** Joelheiras, cotoveleiras e o reforço das luvas (rígidos). */
+  pad: string;
 }
 
+/**
+ * Paleta militar (14/12): verde-oliva, verde-escuro, coiote, cinza e carvão, sem cor saturada (a cor da nação vai só
+ * nas faixas e bandeiras). Cada cor carrega o material que representa (`paint`).
+ */
 const UNIFORMS: Record<'army' | 'sf' | 'spy', Uniform> = {
-  // espião (06/12): sobretudo e calça escuros, sapato social, mãos sem luva
-  spy: { cloth: '#34363a', clothDark: '#2b2d31', vest: '#34363a', pouch: '#34363a', webbing: '#2a2b2e', helmet: '#1e1f22', pack: '#34363a', boot: '#141518', glove: '#c9a083', skin: '#c9a083' },
-  army: { cloth: '#505a34', clothDark: '#3f4629', vest: '#47502d', pouch: '#6c6543', webbing: '#363a26', helmet: '#465030', pack: '#585536', boot: '#2a2924', glove: '#34322b', skin: C.skin },
-  sf: { cloth: '#3b4144', clothDark: '#2f3437', vest: '#6b6048', pouch: '#5f5641', webbing: '#2c2e2c', helmet: '#4b4a40', pack: '#4e4a3b', boot: '#242320', glove: '#262624', skin: '#b78c69' },
+  // espião (06/12): sobretudo e calça escuros, sapato social e luvas de couro
+  spy: {
+    cloth: paint('#35373b', 'fabric'),
+    clothDark: paint('#2a2c30', 'fabric'),
+    vest: paint('#3a3c40', 'fabric'),
+    pouch: paint('#36383d', 'fabric'),
+    webbing: paint('#1f2023', 'leather'),
+    pack: paint('#34363b', 'fabric'),
+    boot: paint('#151619', 'leather'),
+    sole: paint('#0f1011', 'rubber'),
+    glove: paint('#1a1a1c', 'leather'),
+    pad: paint('#393b3f', 'fabric'),
+  },
+  army: {
+    cloth: paint('#4b5139', 'fabric'),
+    clothDark: paint('#3b4030', 'fabric'),
+    vest: paint('#41452f', 'fabric'),
+    pouch: paint('#58563c', 'fabric'),
+    webbing: paint('#30332a', 'fabric'),
+    pack: paint('#535239', 'fabric'),
+    boot: paint('#463c30', 'leather'),
+    sole: paint('#1f1d1a', 'rubber'),
+    glove: paint('#37362f', 'leather'),
+    pad: paint('#3d4032', 'rigid'),
+  },
+  sf: {
+    cloth: paint('#3c4245', 'fabric'),
+    clothDark: paint('#30353a', 'fabric'),
+    vest: paint('#6b6048', 'fabric'),
+    pouch: paint('#615743', 'fabric'),
+    webbing: paint('#2c2e2c', 'fabric'),
+    pack: paint('#4e4a3b', 'fabric'),
+    boot: paint('#2c2a26', 'leather'),
+    sole: paint('#181817', 'rubber'),
+    glove: paint('#272725', 'leather'),
+    pad: paint('#323534', 'rigid'),
+  },
 };
+
+/** Ferragens (fivelas, botões, suportes) e outras cores do equipamento do corpo. */
+const HARDWARE = paint('#3a3e40', 'metal');
+const SHIRT = paint('#cfcdc5', 'fabric');
+const CHARGE = paint('#8a7f55', 'rigid');
+const RADIO = paint('#56603f', 'rigid');
 
 const POLYMER = '#2b2d2c';
 const GUN_METAL = '#35383b';
@@ -149,108 +195,6 @@ export function disposeSoldierMotion(m: SoldierMotion | null): void {
     l.shin.dispose();
     l.foot.dispose();
   }
-}
-
-// ------------------------------------------------------------------ primitivas
-
-/** Tronco de pirâmide facetado (casco convexo de 8 pontos): base e topo retangulares, centrado em (cx, cz). */
-function taper(b: PartBuilder, color: string, cx: number, cz: number, y0: number, y1: number, hxB: number, hzB: number, hxT: number, hzT: number, topDx = 0): void {
-  const pts: V3[] = [];
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) {
-      pts.push([cx + sx * hxB, y0, cz + sz * hzB]);
-      pts.push([cx + topDx + sx * hxT, y1, cz + sz * hzT]);
-    }
-  b.convex(pts, color);
-}
-
-/** Membro afunilado entre dois pontos (seção de 6 lados). */
-function limb(b: PartBuilder, from: V3, to: V3, r0: number, r1: number, color: string): void {
-  const a = new THREE.Vector3(...from);
-  const c = new THREE.Vector3(...to);
-  const dir = c.clone().sub(a);
-  const len = dir.length();
-  if (len < 1e-4) return;
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-  const e = new THREE.Euler().setFromQuaternion(q);
-  const mid = a.add(c).multiplyScalar(0.5);
-  const seg = modelDetail() === 'standard' ? 6 : 8;
-  // o cilindro vai de -y (r0, em `from`) a +y (r1, em `to`)
-  b.add(new THREE.CylinderGeometry(r1, r0, len, seg), color, { pos: [mid.x, mid.y, mid.z], rot: [e.x, e.y, e.z] });
-}
-
-/** Caixa de quinas vivas (no soldado, as quinas arredondadas do Ultra não aparecem e custam centenas de triângulos). */
-function box(b: PartBuilder, w: number, h: number, d: number, color: string, pos: V3, rot?: V3): void {
-  b.add(new THREE.BoxGeometry(w, h, d), color, { pos, rot });
-}
-
-/** Cilindro com segmentos limitados (ver `ball`). */
-function cyl(b: PartBuilder, rTop: number, rBottom: number, h: number, color: string, pos: V3, rot?: V3, seg = 8): void {
-  const d = modelDetail();
-  const n = d === 'cinematic' ? Math.min(14, seg + 4) : d === 'ultra' ? Math.min(12, seg + 2) : seg;
-  b.add(new THREE.CylinderGeometry(rTop, rBottom, h, n), color, { pos, rot });
-}
-
-/** Sólido de revolução em torno do eixo x (ou y, com `upright`): `profile` = [x, raio] de trás para a frente (ogivas, bocais, supressores). */
-function lathe(b: PartBuilder, profile: [number, number][], color: string, pos: V3, seg = 8, upright = false): void {
-  const d = modelDetail();
-  // poucas faces a mais nos presets altos: o perfil já dá a forma (e são várias por esquadra)
-  const n = d === 'cinematic' ? Math.min(12, seg + 3) : d === 'ultra' ? Math.min(10, seg + 1) : seg;
-  const g = new THREE.LatheGeometry(
-    profile.map(([x, r]) => new THREE.Vector2(r, x)),
-    n,
-  );
-  // o torno gira em torno de y: deita o eixo em +x (ou deixa em pé, para os rojões nas costas)
-  if (!upright) g.rotateZ(-Math.PI / 2);
-  b.add(g, color, { pos });
-}
-
-// ------------------------------------------------------------------ formas lisas (13/12)
-//
-// O boneco passou de cascos facetados para volumes lisos (tubos de raio variável e elipsoides com sombreamento suave,
-// as mesmas ferramentas das estátuas em `sculpt.ts`). O equipamento (placas, bolsas, armas) continua de quinas.
-
-/** Segmentos a mais nos detalhes Ultra e Ultra+ (a forma é a mesma; só fica mais lisa). */
-function more(n: number, ultra: number, cinematic: number): number {
-  const d = modelDetail();
-  return d === 'cinematic' ? n + cinematic : d === 'ultra' ? n + ultra : n;
-}
-
-/**
- * Tubo orgânico pelos pontos `pts` (curva suave), com raio variável (lista de 0 a 1) e seção elíptica: `ell` escala a
- * seção na direção `ref` e na perpendicular. `radial` e `steps` são os do detalhe padrão.
- */
-function tube(b: PartBuilder, pts: V3[], radius: Radius, color: string, radial: number, steps: number, o: { ell?: [number, number]; ref?: V3; caps?: boolean } = {}): void {
-  b.add(tubeGeo(pts, radius, { radial: more(radial, 1, 2), steps: more(steps, 0, 1), ...o }), color);
-}
-
-/** Elipsoide liso (cabeça, músculo, mão, joelheira). */
-function egg(b: PartBuilder, pos: V3, r: V3, color: string, seg = 8, rot?: V3): void {
-  const n = more(seg, 1, 2);
-  b.add(new THREE.SphereGeometry(1, n, Math.max(3, Math.round(n * 0.6))), color, { pos, scale: r, rot });
-}
-
-/** Placa com as quinas chanfradas (colete, mochila): casco de 24 pontos, faces planas. */
-function slab(b: PartBuilder, w: number, h: number, d: number, color: string, pos: V3, rot?: V3, bevel = 0.3): void {
-  const hx = d / 2;
-  const hy = h / 2;
-  const hz = w / 2;
-  const c = Math.min(hx, hy, hz) * bevel * 2;
-  const pts: V3[] = [];
-  for (const sx of [-1, 1])
-    for (const sy of [-1, 1])
-      for (const sz of [-1, 1]) {
-        pts.push([sx * (hx - c), sy * hy, sz * (hz - c)]);
-        pts.push([sx * hx, sy * (hy - c), sz * (hz - c)]);
-        pts.push([sx * (hx - c), sy * (hy - c), sz * hz]);
-      }
-  const g = new ConvexGeometry(pts.map(([px, py, pz]) => new THREE.Vector3(px, py, pz)));
-  b.add(g, color, { pos, rot });
-}
-
-/** Anel elíptico em volta do tronco (cinto, faixa do colete): cilindro aberto de raio 1 escalado. */
-function band(b: PartBuilder, rx: number, h: number, rz: number, y: number, color: string, x = 0): void {
-  b.add(new THREE.CylinderGeometry(1, 1, 1, more(11, 2, 4), 1, true), color, { pos: [x, y, 0], scale: [rx, h, rz] });
 }
 
 // ------------------------------------------------------------------ armas (ao longo de +x, a partir da coronha)
@@ -609,251 +553,348 @@ function slungRifle(b: PartBuilder): void {
 }
 
 // ------------------------------------------------------------------ peças do corpo
+//
+// Redesenho de 14/12 (docs/INFANTARIA_EFEITOS_E_GPU.md, seção 8): soldados sem rosto, cada um da esquadra com a sua
+// máscara e cobertura (`headgear.ts`), roupa em camadas (camisa de combate com gola, colete porta-placas com o recorte
+// de ombro, cinto de guarnição, mochila com as alças passando pelos ombros), luvas com dedos e polegar, joelheiras e
+// cotoveleiras rígidas, calça presa sobre a bota e a bota com cano, peito do pé e sola grossa com salto. As cores
+// passam por `paint`: cada uma diz de que material é, e o acabamento (`finishSoldierPart`) dá a aspereza de cada um.
 
-/**
- * Cabeça com a origem no quadril: crânio e queixo lisos, nariz, orelhas e óculos balísticos envolventes (dão a frente
- * do rosto de longe). `ears` = false quando o fone do capacete cobre as orelhas.
- */
-function head(b: PartBuilder, u: Uniform, o: { glasses: boolean; ears: boolean }): void {
-  tube(b, [[0.004, 0.305, 0], [0.012, 0.372, 0]], [0.037, 0.033], u.skin, 6, 1, { caps: false });
-  egg(b, [0.006, 0.424, 0], [0.062, 0.068, 0.057], u.skin, 9);
-  egg(b, [0.028, 0.389, 0], [0.045, 0.04, 0.046], u.skin, 6);
-  box(b, 0.016, 0.026, 0.014, u.skin, [0.068, 0.415, 0], [0, 0, 0.32]);
-  if (o.ears) for (const s of [-1, 1]) egg(b, [0.004, 0.418, s * 0.057], [0.013, 0.019, 0.008], u.skin, 4);
-  if (o.glasses)
-    tube(
-      b,
-      [
-        [0.026, 0.433, -0.056],
-        [0.058, 0.433, -0.04],
-        [0.07, 0.432, 0],
-        [0.058, 0.433, 0.04],
-        [0.026, 0.433, 0.056],
-      ],
-      0.012,
-      '#15181b',
-      3,
-      4,
-      { ref: [0, 1, 0], ell: [1, 0.4] },
-    );
-}
+type VestKind = 'plate' | 'heavy' | 'rig' | 'sf';
 
-/**
- * Capacete balístico (perfil torneado com a borda), com a capa na cor do uniforme e a faixa na cor da nação. O das
- * forças especiais é de corte alto (as orelhas de fora, com o fone do rádio), com trilhos dos lados, contrapeso atrás
- * e os óculos de visão noturna erguidos; o do exército, de corte comum, só com o suporte da visão noturna.
- */
-function helmet(b: PartBuilder, a: PartBuilder, u: Uniform, sf: boolean): void {
-  const h = new PartBuilder();
-  const ha = new PartBuilder();
-  const rim = sf ? 0.014 : 0;
-  const seg = more(10, 2, 4);
-  const fine = modelDetail() !== 'standard';
-  const shell = new THREE.LatheGeometry(
-    (
-      [
-        [0.083, rim],
-        [0.087, rim + 0.006],
-        [0.084, 0.04],
-        [0.066, 0.075],
-        [0.034, 0.093],
-        [0, 0.097],
-      ] as [number, number][]
-    ).map(([r, py]) => new THREE.Vector2(r, py)),
-    seg,
-  );
-  h.add(shell, u.helmet);
-  if (fine) h.add(new THREE.TorusGeometry(0.0845, 0.0045, 3, seg), u.helmet, { pos: [0, rim + 0.002, 0], rot: [Math.PI / 2, 0, 0] });
-  ha.add(new THREE.LatheGeometry([new THREE.Vector2(0.0885, rim + 0.012), new THREE.Vector2(0.0878, rim + 0.026)], seg), '#ffffff');
-  if (sf) {
-    // suporte da visão noturna na frente
-    box(h, 0.014, 0.026, 0.03, GUN_METAL, [0.086, 0.045, 0], [0, 0, -0.25]);
-    for (const s of [-1, 1]) box(h, 0.07, 0.012, 0.008, '#2a2b28', [0, 0.034, s * 0.083]);
-    box(h, 0.022, 0.036, 0.05, u.pouch, [-0.09, 0.04, 0], [0, 0, 0.3]);
-    for (const s of [-1, 1]) cyl(h, 0.013, 0.013, 0.044, '#1e2022', [0.1, 0.082, s * 0.02], [0, 0, 0.45], 5);
-  } else {
-    // óculos de proteção presos na frente do capacete, com a tira em volta
-    h.add(new THREE.LatheGeometry([new THREE.Vector2(0.0865, 0.038), new THREE.Vector2(0.084, 0.05)], seg), '#2b2a25');
-    slab(h, 0.074, 0.026, 0.02, '#2b2a25', [0.084, 0.046, 0], [0, 0, -0.35]);
-    box(h, 0.004, 0.017, 0.062, '#3e4c52', [0.0945, 0.048, 0], [0, 0, -0.35]);
-  }
-  const m = new THREE.Matrix4().compose(new THREE.Vector3(-0.004, 0.428, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.1)), new THREE.Vector3(1.07, 1, 1.02));
-  b.merge(h.build(), m);
-  a.merge(ha.build(), m);
-  if (sf) {
-    // fone do rádio por cima das orelhas, com o microfone na frente da boca
-    for (const s of [-1, 1]) cyl(b, 0.026, 0.026, 0.022, '#262827', [0.002, 0.418, s * 0.062], [Math.PI / 2, 0, 0], 6);
-    tube(b, [[0.012, 0.402, 0.074], [0.05, 0.382, 0.06], [0.074, 0.384, 0.024]], 0.0035, '#1a1b1c', 3, 3);
-  } else if (modelDetail() !== 'standard') {
-    // jugular até o queixo
-    tube(b, [[-0.004, 0.43, -0.062], [0.03, 0.37, -0.04], [0.052, 0.356, 0], [0.03, 0.37, 0.04], [-0.004, 0.43, 0.062]], 0.004, u.webbing, 3, 5);
-  }
+/** Aparência de um soldado: cabeça, colete, mochila e o tom das bolsas (mistura de equipamento na esquadra). */
+interface Look {
+  head: HeadLook;
+  vest: VestKind;
+  pack: boolean;
+  pouch?: string;
 }
 
 /** Tronco com a origem no quadril. `extras` acrescenta o equipamento de cada função. */
-function buildTorso(u: Uniform, sf: boolean, extras: (b: PartBuilder, a: PartBuilder) => void, pack = true): ModelLayers {
+function buildTorso(u: Uniform, look: Look, extras: (b: PartBuilder, a: PartBuilder) => void): ModelLayers {
   const l = layers();
   const b = l.body;
   const a = l.accent;
-  // quadril e tronco num volume só (mais largo no peito, cintura marcada), ombros caídos até o braço
+  const F = modelDetail() !== 'standard';
+  const pouch = look.pouch ?? u.pouch;
+  // corpo: pelve, cintura marcada, caixa torácica mais larga e ombros caídos (camisa de combate)
   tube(
     b,
     [
-      [0, -0.07, 0],
+      [0, -0.075, 0],
       [0, 0.02, 0],
-      [0, 0.13, 0],
-      [0.004, 0.245, 0],
-      [0, 0.312, 0],
+      [0, 0.12, 0],
+      [0.006, 0.235, 0],
+      [0, 0.3, 0],
     ],
-    [0.094, 0.112, 0.1, 0.127, 0.104],
+    [0.092, 0.108, 0.096, 0.123, 0.106],
     u.cloth,
-    8,
-    5,
+    F ? 8 : 6,
+    4,
     { ref: [1, 0, 0], ell: [0.66, 1] },
   );
-  // trapézio até os ombros (no padrão, o deltoide do braço já fecha o ombro)
-  if (modelDetail() !== 'standard')
+  // trapézio até os ombros (no padrão, as alças do colete e o deltoide do braço já fecham o ombro)
+  if (F)
     tube(
+      b,
+      [
+        [-0.006, 0.278, -0.138],
+        [-0.004, 0.31, 0],
+        [-0.006, 0.278, 0.138],
+      ],
+      [0.037, 0.05, 0.037],
+      u.cloth,
+      6,
+      3,
+      { ref: [0, 1, 0], ell: [0.72, 1] },
+    );
+  // gola da camisa: a máscara entra nela (sem degrau entre o pescoço e a roupa)
+  tube(
     b,
     [
-      [-0.004, 0.282, -0.142],
-      [-0.004, 0.312, 0],
-      [-0.004, 0.282, 0.142],
+      [0, 0.29, 0],
+      [0.006, 0.33, 0],
     ],
-    [0.036, 0.05, 0.036],
-    u.cloth,
-    6,
-    3,
-    { ref: [0, 1, 0], ell: [0.72, 1] },
+    [0.062, 0.048],
+    u.clothDark,
+    7,
+    1,
+    { caps: false },
   );
-  // cinto de guarnição com a fivela e a bolsa de descarte atrás
-  band(b, 0.081, 0.03, 0.117, 0.035, u.webbing);
-  box(b, 0.008, 0.024, 0.04, GUN_METAL, [0.081, 0.035, 0]);
-  if (modelDetail() !== 'standard') box(b, 0.04, 0.05, 0.08, u.pouch, [-0.088, 0.01, 0.03]);
-  // colete porta-placas: placas da frente e de trás, faixa em volta da cintura e as alças dos ombros
-  slab(b, 0.2, 0.17, 0.032, u.vest, [0.082, 0.19, 0], [0, 0, -0.06]);
-  slab(b, 0.2, 0.18, 0.03, u.vest, [-0.079, 0.195, 0], [0, 0, 0.05]);
-  band(b, 0.088, 0.085, 0.121, 0.12, u.vest);
+  // cinto de guarnição (largo), fivela, primeiros socorros atrás e cantil do lado
+  band(b, 0.084, 0.038, 0.12, 0.034, u.webbing);
+  box(b, 0.008, 0.026, 0.04, HARDWARE, [0.084, 0.034, 0]);
+  slab(b, 0.08, 0.05, 0.036, pouch, [-0.098, 0.028, 0]);
+  if (look.vest !== 'sf') cyl(b, 0.025, 0.025, 0.064, pouch, [-0.05, 0.012, 0.126], undefined, 7);
+  vest(b, a, u, look, pouch);
+  buildHead({ b, a, g: l.glass }, look.head);
+  if (look.pack) {
+    // mochila de assalto: corpo chanfrado com o topo arredondado, bolso da frente, tiras de compressão e as alças
+    // passando por cima dos ombros até o peito; a etiqueta do bolso leva a cor da nação
+    slab(b, 0.17, 0.18, 0.074, u.pack, [-0.148, 0.165, 0], [0, 0, 0.05]);
+    tube(
+      b,
+      [
+        [-0.142, 0.256, -0.08],
+        [-0.142, 0.256, 0.08],
+      ],
+      0.036,
+      u.pack,
+      7,
+      1,
+      { ref: [1, 0, 0], ell: [1, 0.85] },
+    );
+    slab(b, 0.12, 0.085, 0.026, u.clothDark, [-0.196, 0.125, 0], [0, 0, 0.05]);
+    box(a, 0.006, 0.026, 0.05, '#ffffff', [-0.21, 0.15, 0], [0, 0, 0.05]);
+    for (const s of [-1, 1]) {
+      tube(
+        b,
+        [
+          [-0.112, 0.262, s * 0.088],
+          [-0.034, 0.338, s * 0.094],
+          [0.046, 0.326, s * 0.092],
+          [0.092, 0.262, s * 0.088],
+        ],
+        0.013,
+        u.pack,
+        4,
+        3,
+        { ref: [0, 1, 0], ell: [0.5, 1.3] },
+      );
+      if (F) box(b, 0.006, 0.15, 0.012, u.webbing, [-0.186, 0.165, s * 0.07], [0, 0, 0.05]);
+    }
+  }
+  extras(b, a);
+  const out = l.build();
+  finishSoldierPart(out.body);
+  return out;
+}
+
+/** Recorte de ombro da placa (contorno em z, y): ombros chanfrados para a coronha encostar. */
+const PLATE_CUT: [number, number][] = [
+  [-0.1, 0.1],
+  [0.1, 0.1],
+  [0.102, 0.232],
+  [0.064, 0.285],
+  [-0.064, 0.285],
+  [-0.102, 0.232],
+];
+
+/** Colete: porta-placas (comum, pesado ou de forças especiais) ou colete de peito sem placas. */
+function vest(b: PartBuilder, a: PartBuilder, u: Uniform, look: Look, pouch: string): void {
+  const F = modelDetail() !== 'standard';
+  const flap = u.webbing;
+  if (look.vest === 'rig') {
+    // colete de peito: painel com quatro bolsas sobre a camisa e o arnês cruzado nas costas
+    slab(b, 0.2, 0.085, 0.03, u.vest, [0.09, 0.17, 0], [0, 0, -0.05]);
+    for (const dz of [-0.072, -0.024, 0.024, 0.072]) {
+      slab(b, 0.042, 0.064, 0.026, pouch, [0.114, 0.165, dz], [0, 0, -0.05]);
+      if (F) box(b, 0.03, 0.012, 0.044, flap, [0.118, 0.192, dz], [0, 0, -0.05]);
+    }
+    for (const s of [-1, 1])
+      tube(
+        b,
+        [
+          [0.088, 0.208, s * 0.085],
+          [0.032, 0.326, s * 0.082],
+          [-0.05, 0.312, s * 0.07],
+          [-0.088, 0.2, -s * 0.03],
+          [-0.084, 0.11, -s * 0.085],
+        ],
+        0.012,
+        u.webbing,
+        4,
+        5,
+        { ref: [0, 1, 0], ell: [0.5, 1.3] },
+      );
+    box(a, 0.004, 0.022, 0.034, '#ffffff', [0.13, 0.2, -0.045]);
+    return;
+  }
+  const sf = look.vest === 'sf';
+  const thick = sf ? 0.026 : 0.034;
+  // placas da frente e de trás com o recorte de ombro e chanfro, a faixa da cintura e as placas laterais
+  plate(b, PLATE_CUT, 0.066, 0.066 + thick, 0.12, u.vest, -0.06, [0.08, 0.19]);
+  // a placa de trás some atrás da mochila
+  if (!look.pack || F) plate(b, PLATE_CUT, -0.064, -0.064 - thick, 0.12, u.vest, 0.05, [-0.08, 0.19]);
+  band(b, 0.09, 0.08, 0.124, 0.13, u.vest);
+  for (const s of [-1, 1]) slab(b, 0.024, 0.08, 0.075, u.vest, [-0.004, 0.14, s * 0.124]);
+  // alças acolchoadas dos ombros
   for (const s of [-1, 1])
     tube(
       b,
       [
-        [0.074, 0.268, s * 0.071],
-        [0.024, 0.333, s * 0.076],
-        [-0.036, 0.333, s * 0.076],
-        [-0.072, 0.27, s * 0.071],
+        [0.074, 0.268, s * 0.07],
+        [0.024, 0.335, s * 0.075],
+        [-0.036, 0.335, s * 0.075],
+        [-0.072, 0.27, s * 0.07],
       ],
-      0.015,
+      0.016,
       u.vest,
       4,
       3,
-      { ref: [0, 1, 0], ell: [0.45, 1.25] },
+      { ref: [0, 1, 0], ell: [0.45, 1.3] },
     );
-  // porta-carregadores com as abas, bolsa administrativa com a bandeira da nação e rádio do lado esquerdo
-  for (const dz of [-0.056, 0, 0.056]) {
-    box(b, 0.03, 0.066, 0.05, u.pouch, [0.108, 0.142, dz]);
-    if (modelDetail() !== 'standard') box(b, 0.034, 0.016, 0.053, u.webbing, [0.11, 0.172, dz]);
+  // porta-carregadores com as abas e, em cima, a bolsa administrativa com a bandeira da nação
+  const front = 0.066 + thick;
+  for (const dz of sf ? [-0.048, 0, 0.048] : [-0.056, 0, 0.056]) {
+    slab(b, 0.05, 0.068, 0.03, pouch, [front + 0.012, 0.142, dz], [0, 0, -0.06]);
+    if (F) {
+      slab(b, 0.054, 0.022, 0.034, flap, [front + 0.014, 0.17, dz], [0, 0, -0.06]);
+      box(b, 0.006, 0.012, 0.012, HARDWARE, [front + 0.03, 0.172, dz]);
+    }
   }
-  box(b, 0.022, 0.046, 0.12, u.pouch, [0.104, 0.232, 0]);
-  box(a, 0.004, 0.024, 0.036, '#ffffff', [0.116, 0.238, -0.03]);
-  box(b, 0.044, 0.07, 0.03, u.pouch, [-0.008, 0.14, -0.134]);
-  if (sf) {
-    // antena do rádio, bolsas extras dos lados e coldre da pistola no quadril direito
-    tube(b, [[-0.02, 0.17, -0.138], [-0.034, 0.33, -0.136], [-0.05, 0.47, -0.12]], 0.003, '#1a1b1c', 3, 3);
-    box(b, 0.05, 0.06, 0.026, u.pouch, [0.0, 0.14, 0.134]);
-    box(b, 0.05, 0.075, 0.024, '#232524', [0.0, -0.025, 0.128], [0, 0, -0.15]);
-    box(b, 0.03, 0.03, 0.018, '#1a1b1c', [-0.01, 0.025, 0.128], [0, 0, 0.35]);
+  slab(b, 0.11, 0.046, 0.022, pouch, [front + 0.004, 0.232, 0], [0, 0, -0.06]);
+  box(a, 0.004, 0.022, 0.034, '#ffffff', [front + 0.016, 0.236, -0.03], [0, 0, -0.06]);
+  if (look.vest === 'heavy') {
+    // pesado (metralhador): protetor de pescoço, aba da virilha e bolsa grande de munição no quadril esquerdo
+    tube(
+      b,
+      [
+        [0.012, 0.316, -0.074],
+        [0.06, 0.31, -0.03],
+        [0.07, 0.306, 0],
+        [0.06, 0.31, 0.03],
+        [0.012, 0.316, 0.074],
+      ],
+      0.02,
+      u.vest,
+      5,
+      5,
+      { ref: [0, 1, 0], ell: [1.1, 0.75] },
+    );
+    slab(b, 0.11, 0.095, 0.02, u.vest, [0.092, -0.022, 0], [0, 0, -0.14]);
+    slab(b, 0.07, 0.075, 0.07, pouch, [0.035, 0.005, -0.126]);
+    box(b, 0.075, 0.016, 0.074, flap, [0.035, 0.044, -0.126]);
+  } else if (sf) {
+    // forças especiais: bolsa canguru sob os carregadores, rádio com antena, bolsa extra e o coldre no quadril
+    slab(b, 0.15, 0.04, 0.024, pouch, [front + 0.006, 0.094, 0], [0, 0, -0.06]);
+    slab(b, 0.05, 0.065, 0.03, u.pouch, [-0.004, 0.15, -0.14]);
+    tube(b, [[-0.02, 0.18, -0.14], [-0.034, 0.33, -0.136], [-0.05, 0.47, -0.12]], 0.003, '#1a1b1c', 3, 3);
+    slab(b, 0.05, 0.06, 0.026, u.pouch, [0.0, 0.14, 0.137]);
+    box(b, 0.05, 0.075, 0.024, '#232524', [0.0, -0.025, 0.13], [0, 0, -0.15]);
+    box(b, 0.03, 0.03, 0.018, '#1a1b1c', [-0.01, 0.025, 0.13], [0, 0, 0.35]);
   } else {
-    cyl(b, 0.026, 0.026, 0.066, '#4a4d36', [-0.055, 0.01, 0.124], undefined, 6);
+    // rádio pequeno no lado esquerdo
+    slab(b, 0.03, 0.07, 0.044, pouch, [-0.008, 0.15, -0.138]);
   }
-  // exército: colete com gola protetora em volta do pescoço
-  if (!sf) b.add(new THREE.TorusGeometry(0.052, 0.015, 3, more(9, 2, 4)), u.vest, { pos: [0.002, 0.312, 0], rot: [Math.PI / 2, 0, 0], scale: [0.95, 1.12, 1] });
-  head(b, u, { glasses: true, ears: !sf });
-  helmet(b, a, u, sf);
-  if (pack) {
-    // mochila de assalto (cantos chanfrados), bolsas dos lados e o saco de dormir enrolado em cima; a aba leva a cor da nação
-    slab(b, 0.17, 0.21, 0.07, u.pack, [-0.142, 0.185, 0], [0, 0, 0.05]);
-    for (const s of [-1, 1]) box(b, 0.055, 0.085, 0.028, u.pack, [-0.14, 0.15, s * 0.098]);
-    cyl(b, 0.034, 0.034, 0.2, '#6b6a4a', [-0.14, 0.315, 0], [Math.PI / 2, 0, 0], 7);
-    box(a, 0.008, 0.06, 0.1, '#ffffff', [-0.18, 0.245, 0], [0, 0, 0.05]);
-  }
-  extras(b, a);
-  return l.build();
 }
 
 /**
- * Braços (origem no meio dos ombros) com o que as mãos seguram: deltoide, braço com o bíceps, cotoveleira, antebraço
- * afinando até o punho, luva com o polegar e a bandeira da nação no alto do braço.
+ * Braços (origem no meio dos ombros) com o que as mãos seguram: deltoide, braço com o bíceps, cotoveleira rígida,
+ * antebraço afinando até o punho da manga, luva com a palma, os dedos fechados e o polegar (ao longo do antebraço) e a
+ * bandeira da nação no alto do braço. `pads`: protetores de ombro do colete pesado.
  */
-function buildArms(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => void, patch = true): ModelLayers {
+function buildArms(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => void, patch = true, pads = false): ModelLayers {
   const l = layers();
   const b = l.body;
+  const F = modelDetail() !== 'standard';
   for (const [sh, el, hand, s] of [
     [[0, -0.008, 0.142], hands.er, hands.r, 1],
     [[0, -0.008, -0.142], hands.el, hands.l, -1],
   ] as [V3, V3, V3, number][]) {
-    egg(b, sh, [0.046, 0.047, 0.042], u.cloth, 5);
-    // exército: protetor de ombro do colete por cima do deltoide
-    if (u === UNIFORMS.army) egg(b, [sh[0] - 0.002, sh[1] + 0.006, sh[2] + s * 0.006], [0.05, 0.036, 0.046], u.vest, 5);
-    tube(b, [sh, el], [0.04, 0.036, 0.03], u.cloth, 6, 2, { caps: false });
-    egg(b, el, [0.031, 0.031, 0.031], u.clothDark, 5);
-    const wrist: V3 = [el[0] + (hand[0] - el[0]) * 0.82, el[1] + (hand[1] - el[1]) * 0.82, el[2] + (hand[2] - el[2]) * 0.82];
-    tube(b, [el, wrist], [0.031, 0.029, 0.023], u.cloth, 6, 2, { caps: false });
-    egg(b, hand, [0.026, 0.024, 0.021], u.glove, 5);
-    if (modelDetail() !== 'standard')
-      egg(b, [hand[0] + 0.01, hand[1] + 0.012, hand[2] - s * 0.014], [0.014, 0.009, 0.009], u.glove, 4);
+    egg(b, sh, [0.048, 0.05, 0.044], u.cloth, 6);
+    if (pads) egg(b, [sh[0] - 0.002, sh[1] + 0.01, sh[2] + s * 0.008], [0.054, 0.036, 0.05], u.vest, 6);
+    tube(b, [sh, el], [0.042, 0.039, 0.031], u.cloth, 7, 2, { caps: false });
+    const lerp = (t: number): V3 => [el[0] + (hand[0] - el[0]) * t, el[1] + (hand[1] - el[1]) * t, el[2] + (hand[2] - el[2]) * t];
+    const d: V3 = [hand[0] - el[0], hand[1] - el[1], hand[2] - el[2]];
+    const len = Math.hypot(...d);
+    const dir: V3 = [d[0] / len, d[1] / len, d[2] / len];
+    const rot = eulerAlongX(dir);
+    egg(b, el, [0.031, 0.029, 0.031], u.pad, 5);
+    tube(b, [el, lerp(0.8)], [0.032, 0.03, 0.025], u.cloth, 7, 2, { caps: false });
+    // punho da manga por cima da luva
+    tube(b, [lerp(0.7), lerp(0.8)], [0.029, 0.028], u.clothDark, 6, 1, { caps: false });
+    // luva: dorso e palma, dedos fechados à frente e o polegar
+    egg(b, lerp(0.9), [0.03, 0.023, 0.026], u.glove, 5, rot);
+    egg(b, [hand[0] + dir[0] * 0.014, hand[1] + dir[1] * 0.014 - 0.008, hand[2] + dir[2] * 0.014], [0.018, 0.02, 0.023], u.glove, 4, rot);
+    if (F) egg(b, [hand[0] + 0.008, hand[1] + 0.012, hand[2] - s * 0.016], [0.015, 0.009, 0.009], u.glove, 4, rot);
+    if (F) egg(b, [lerp(0.92)[0], lerp(0.92)[1] + 0.017, lerp(0.92)[2]], [0.018, 0.006, 0.018], u.pad, 4, rot);
     if (patch) {
       const t = 0.32;
       l.accent.add(new THREE.BoxGeometry(0.03, 0.036, 0.004), '#ffffff', {
-        pos: [sh[0] + (el[0] - sh[0]) * t, sh[1] + (el[1] - sh[1]) * t, sh[2] + (el[2] - sh[2]) * t + s * 0.039],
+        pos: [sh[0] + (el[0] - sh[0]) * t, sh[1] + (el[1] - sh[1]) * t, sh[2] + (el[2] - sh[2]) * t + s * 0.042],
       });
     }
   }
   held(b);
-  return l.build();
+  const out = l.build();
+  finishSoldierPart(out.body);
+  return out;
 }
 
 /**
- * Coxa (origem no quadril), canela (origem no joelho, até o tornozelo) e pé (origem no tornozelo). Calça com bolso
- * lateral e joelheira; bota de cano alto com o pé arredondado e a sola, em peça própria para ficar plana no chão
- * (14/12). O espião usa calça social e sapato baixo.
+ * Coxa (origem no quadril), canela (origem no joelho, até o tornozelo) e pé (origem no tornozelo). Calça com o bolso
+ * da coxa e a joelheira rígida com a tira; a barra da calça presa sobre a bota de cano alto; pé com o peito arredondado
+ * e a sola grossa com o salto, em peça própria para ficar plana no chão. O espião usa calça social e sapato baixo.
  */
 function buildLegs(u: Uniform, tactical = true): LegParts {
+  const F = modelDetail() !== 'standard';
   const t = new PartBuilder();
   tube(
     t,
     [
-      [0, 0.016, 0],
-      [0.005, -0.12, 0],
+      [0, 0.018, 0],
+      [0.006, -0.12, 0],
       [0.006, -LEG.thigh - 0.004, 0],
     ],
-    [0.062, 0.054, 0.043],
+    [0.064, 0.056, 0.044],
     u.cloth,
     7,
     3,
-    { ref: [1, 0, 0], ell: [1, 0.92] },
+    { ref: [1, 0, 0], ell: [1, 0.9] },
   );
-  if (tactical) box(t, 0.05, 0.066, 0.096, u.clothDark, [0.004, -0.155, 0]);
+  if (tactical) {
+    slab(t, 0.058, 0.07, 0.016, u.clothDark, [0.054, -0.152, 0], [0, 0, -0.03]);
+    if (F) slab(t, 0.062, 0.02, 0.02, u.clothDark, [0.056, -0.116, 0], [0, 0, -0.03]);
+  }
   const s = new PartBuilder();
   tube(
     s,
     [
       [0.006, 0.012, 0],
       [-0.004, -0.075, 0],
-      [0.002, -0.19, 0],
+      [0.002, -0.17, 0],
     ],
-    [0.043, 0.045, 0.033],
+    [0.044, 0.046, 0.036],
     u.cloth,
     7,
     3,
     { ref: [1, 0, 0], ell: [1, 0.92] },
   );
-  if (tactical) egg(s, [0.037, -0.018, 0], [0.02, 0.036, 0.036], u.webbing, 5);
-  // cano da bota até o tornozelo (o pé continua na peça de baixo)
-  tube(s, [[0.003, tactical ? -0.168 : -0.2, 0], [0, -LEG.ankle - 0.008, 0]], [0.038, 0.04], u.boot, 7, 1, { caps: false });
+  if (tactical) {
+    // joelheira rígida com a tira atrás do joelho
+    egg(s, [0.034, -0.016, 0], [0.018, 0.036, 0.034], u.pad, 5);
+    if (F) ring(s, [0.004, -0.03, 0], 0.046, 0.046, 0.16, u.webbing, 0, 9);
+    // barra da calça presa sobre o cano da bota
+    tube(
+      s,
+      [
+        [0.002, -0.156, 0],
+        [0.002, -0.178, 0],
+      ],
+      [0.043, 0.045],
+      u.cloth,
+      7,
+      1,
+      { caps: false },
+    );
+  }
+  tube(
+    s,
+    [
+      [0.003, tactical ? -0.17 : -0.2, 0],
+      [0, -LEG.ankle - 0.008, 0],
+    ],
+    [0.039, 0.041],
+    u.boot,
+    7,
+    1,
+    { caps: false },
+  );
+  if (tactical && F) box(s, 0.006, 0.036, 0.022, u.webbing, [0.04, -0.198, 0]);
   const f = new PartBuilder();
-  // pé: tornozelo, peito do pé arredondado até a ponta e a sola com o salto (origem no tornozelo)
-  egg(f, [0, -0.006, 0], [0.036, 0.026, 0.037], u.boot, 6);
+  // pé: tornozelo, peito do pé até a biqueira e a sola com o salto, de borracha (origem no tornozelo)
+  egg(f, [0, -0.006, 0], [0.037, 0.027, 0.038], u.boot, 6);
   tube(
     f,
     [
@@ -867,8 +908,9 @@ function buildLegs(u: Uniform, tactical = true): LegParts {
     3,
     { ref: [0, 1, 0], ell: [0.65, 1] },
   );
-  box(f, LEG.toe - LEG.heel, 0.013, 0.062, '#1b1a17', [(LEG.toe + LEG.heel) / 2, -LEG.sole + 0.0065, 0]);
-  return { thigh: t.build(), shin: s.build(), foot: f.build() };
+  slab(f, 0.066, 0.016, LEG.toe - LEG.heel + 0.006, u.sole, [(LEG.toe + LEG.heel) / 2, -LEG.sole + 0.008, 0], undefined, 0.35);
+  if (tactical) slab(f, 0.06, 0.024, 0.042, u.sole, [LEG.heel + 0.018, -LEG.sole + 0.012, 0], undefined, 0.3);
+  return { thigh: finishSoldierPart(t.build()), shin: finishSoldierPart(s.build()), foot: finishSoldierPart(f.build()) };
 }
 
 // ------------------------------------------------------------------ funções (kits)
@@ -902,49 +944,163 @@ interface KitDef {
   buildArms: () => { layers: ModelLayers; muzzle: V3 };
 }
 
-function armsWith(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => V3, patch = true): { layers: ModelLayers; muzzle: V3 } {
+function armsWith(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => V3, patch = true, pads = false): { layers: ModelLayers; muzzle: V3 } {
   let muzzle: V3 = [0.5, 0, 0];
-  const layers = buildArms(u, hands, (b) => (muzzle = held(b)), patch);
+  const layers = buildArms(u, hands, (b) => (muzzle = held(b)), patch, pads);
   return { layers, muzzle };
 }
 
 /**
- * Tronco do espião (06/12; antes era um boneco inteiriço, parado): sobretudo com a aba até o meio da coxa, cinto,
- * gola levantada, camisa e gravata (na cor da nação), chapéu de aba com a faixa na cor da nação.
+ * Tronco do espião (06/12; refeito em 14/12): sobretudo de volumes lisos até o meio da coxa, cinto, gola levantada,
+ * camisa e gravata (na cor da nação), máscara de neoprene com o cachecol e o chapéu de aba com a faixa da nação.
  */
 function buildSpyTorso(u: Uniform): ModelLayers {
   const l = layers();
   const b = l.body;
   const a = l.accent;
-  const coat = '#3b3d40';
-  taper(b, coat, 0, 0, -0.17, 0.07, 0.112, 0.138, 0.084, 0.12);
-  taper(b, coat, 0, 0, 0.06, 0.24, 0.08, 0.12, 0.092, 0.142);
-  taper(b, coat, 0, 0, 0.24, 0.32, 0.092, 0.142, 0.07, 0.15);
-  box(b, 0.19, 0.03, 0.29, '#2a2b2e', [0, 0.08, 0]);
-  for (const y of [0.0, 0.13, 0.2]) box(b, 0.012, 0.016, 0.016, '#1c1d20', [0.088 + y * 0.03, y, 0.03]);
-  box(b, 0.02, 0.1, 0.06, '#d8d6cf', [0.094, 0.27, 0]);
-  box(a, 0.012, 0.11, 0.022, '#ffffff', [0.1, 0.25, 0]);
-  taper(b, coat, -0.012, 0, 0.29, 0.36, 0.07, 0.11, 0.062, 0.092);
-  head(b, u, { glasses: false, ears: true });
-  cyl(b, 0.14, 0.14, 0.014, '#1e1f22', [0, 0.468, 0], undefined, 12);
-  cyl(b, 0.074, 0.084, 0.09, '#1e1f22', [0, 0.52, 0], undefined, 10);
-  cyl(a, 0.085, 0.085, 0.024, '#ffffff', [0, 0.488, 0], undefined, 10);
-  return l.build();
+  const coat = u.vest;
+  tube(
+    b,
+    [
+      [0, -0.2, 0],
+      [0, -0.06, 0],
+      [0, 0.09, 0],
+      [0.006, 0.235, 0],
+      [0, 0.302, 0],
+    ],
+    [0.132, 0.114, 0.1, 0.124, 0.108],
+    coat,
+    9,
+    5,
+    { ref: [1, 0, 0], ell: [0.7, 1] },
+  );
+  tube(
+    b,
+    [
+      [-0.006, 0.276, -0.142],
+      [-0.004, 0.312, 0],
+      [-0.006, 0.276, 0.142],
+    ],
+    [0.04, 0.052, 0.04],
+    coat,
+    6,
+    3,
+    { ref: [0, 1, 0], ell: [0.72, 1] },
+  );
+  band(b, 0.077, 0.03, 0.112, 0.08, u.webbing);
+  // decote em V com a camisa e a gravata, botões e a gola levantada em volta do pescoço
+  b.convex(
+    [
+      [0.082, 0.3, -0.04],
+      [0.082, 0.3, 0.04],
+      [0.088, 0.2, 0],
+      [0.07, 0.3, 0],
+    ],
+    SHIRT,
+  );
+  a.convex(
+    [
+      [0.087, 0.29, -0.009],
+      [0.087, 0.29, 0.009],
+      [0.093, 0.205, 0],
+      [0.082, 0.28, 0],
+    ],
+    '#ffffff',
+  );
+  for (const y of [0.0, 0.13, 0.19]) box(b, 0.008, 0.014, 0.014, HARDWARE, [0.086 + y * 0.025, y, 0.026]);
+  tube(
+    b,
+    [
+      [-0.006, 0.29, 0],
+      [0.002, 0.36, 0],
+    ],
+    [0.07, 0.064],
+    coat,
+    9,
+    1,
+    { caps: false },
+  );
+  buildHead({ b, a, g: l.glass }, SPY_LOOK);
+  const out = l.build();
+  finishSoldierPart(out.body);
+  return out;
 }
 
-function kitDef(kit: Kit): KitDef {
+// ------------------------------------------------------------------ aparência de cada soldado da esquadra
+
+const ARMY_HELMET = paint('#4b5434', 'rigid');
+const ARMY_HELMET_B = paint('#56583d', 'rigid');
+const SF_HELMET = paint('#4b4a40', 'rigid');
+const HOOD = paint('#4a5131', 'fabric');
+const BOONIE = paint('#6a6148', 'fabric');
+const HAT = paint('#1e1f23', 'fabric');
+const SCARF = paint('#3f3f43', 'fabric');
+const COYOTE = paint('#75674a', 'fabric');
+const RANGER = paint('#4d5538', 'fabric');
+const K = HEAD_COLORS;
+
+const SPY_LOOK: HeadLook = { mask: 'neoprene', maskColor: SCARF, helmet: 'fedora', helmetColor: HAT, eyes: 'glasses' };
+
+/**
+ * Cada função e posição na esquadra tem a sua combinação de máscara, cobertura, colete e mochila: a esquadra não é
+ * feita de cópias. Infantaria: balaclava e óculos (líder), metralhador de respirador com rede no capacete e colete
+ * pesado, fuzileiro de lenço com abafadores; antitanque: máscara de gás, balaclava com rede e o municiador de capuz e
+ * respirador; forças especiais: máscara rígida, visão noturna baixada e respirador, todos de corte alto; engenheiros:
+ * máscara de gás com abafadores, respirador e balaclava aberta; explorador de chapéu de abas e lenço.
+ */
+function lookFor(kit: Kit, slot: number): Look {
+  switch (kit) {
+    case 'rifle':
+      return slot === 2
+        ? { head: { mask: 'shemagh', maskColor: K.knitCoyote, helmet: 'combat', helmetColor: ARMY_HELMET, eyes: 'glasses', earPro: true }, vest: 'plate', pack: true, pouch: COYOTE }
+        : { head: { mask: 'balaclava', maskColor: K.knitOlive, helmet: 'combat', helmetColor: ARMY_HELMET, eyes: 'goggles' }, vest: 'plate', pack: true };
+    case 'mg':
+      return { head: { mask: 'respirator', maskColor: K.knitCharcoal, helmet: 'combat', helmetColor: ARMY_HELMET_B, eyes: 'goggles', scrim: true }, vest: 'heavy', pack: false };
+    case 'at':
+      return slot === 1
+        ? { head: { mask: 'balaclava', maskColor: K.knitBlack, helmet: 'combat', helmetColor: ARMY_HELMET_B, eyes: 'glasses', scrim: true }, vest: 'plate', pack: false, pouch: RANGER }
+        : { head: { mask: 'gas', maskColor: K.rubberOd, helmet: 'combat', helmetColor: ARMY_HELMET, eyes: 'none', gogglesUp: true }, vest: 'plate', pack: false };
+    case 'loader':
+      return { head: { mask: 'respirator', maskColor: K.knitOlive, helmet: 'hood', helmetColor: HOOD, eyes: 'goggles' }, vest: 'rig', pack: false, pouch: COYOTE };
+    case 'detector':
+      return { head: { mask: 'gas', maskColor: K.rubber, helmet: 'combat', helmetColor: ARMY_HELMET, eyes: 'none', earPro: true }, vest: 'rig', pack: false };
+    case 'sapper':
+      return { head: { mask: 'respirator', maskColor: K.knitCharcoal, helmet: 'combat', helmetColor: ARMY_HELMET_B, eyes: 'goggles', scrim: true }, vest: 'plate', pack: false, pouch: COYOTE };
+    case 'tape':
+      return { head: { mask: 'balaclava', maskColor: K.knitCharcoal, helmet: 'combat', helmetColor: ARMY_HELMET, eyes: 'none', gogglesUp: true }, vest: 'plate', pack: true };
+    case 'scout':
+      return { head: { mask: 'shemagh', maskColor: K.knitCoyote, helmet: 'boonie', helmetColor: BOONIE, eyes: 'goggles' }, vest: 'rig', pack: false };
+    case 'sf':
+      if (slot === 1) return { head: { mask: 'balaclava', maskColor: K.knitBlack, helmet: 'highcut', helmetColor: SF_HELMET, eyes: 'nvgDown' }, vest: 'sf', pack: false };
+      if (slot === 2) return { head: { mask: 'respirator', maskColor: K.knitBlack, helmet: 'highcut', helmetColor: SF_HELMET, eyes: 'glasses', nvgUp: true }, vest: 'sf', pack: false };
+      return { head: { mask: 'plate', maskColor: K.rigidGrey, helmet: 'highcut', helmetColor: SF_HELMET, eyes: 'none', nvgUp: true }, vest: 'sf', pack: false };
+    case 'spy':
+      return { head: SPY_LOOK, vest: 'rig', pack: false };
+  }
+}
+
+function kitDef(kit: Kit, slot: number): KitDef {
   const u = UNIFORMS[kit === 'sf' ? 'sf' : kit === 'spy' ? 'spy' : 'army'];
-  const plain = () => buildTorso(u, false, () => {});
+  const look = lookFor(kit, slot);
+  const torsoKey = `${kit}:${slot}`;
+  const plain = () => buildTorso(u, look, () => {});
   const rifleArms = () => armsWith(u, RIFLE_HANDS, (b) => hk416(b, RIFLE_BUTT));
   switch (kit) {
     case 'rifle':
-      return { uniform: 'army', torso: 'army', arms: 'rifle', carry: -0.55, buildTorso: plain, buildArms: rifleArms };
+      return { uniform: 'army', torso: torsoKey, arms: 'rifle', carry: -0.55, buildTorso: plain, buildArms: rifleArms };
     case 'mg':
-      return { uniform: 'army', torso: 'army', arms: 'mg', carry: -0.45, buildTorso: plain, buildArms: () => armsWith(u, MG_HANDS, (b) => machineGun(b, [0.02, 0.03, 0.075])) };
+      return {
+        uniform: 'army',
+        torso: torsoKey,
+        arms: 'mg',
+        carry: -0.45,
+        buildTorso: plain,
+        buildArms: () => armsWith(u, MG_HANDS, (b) => machineGun(b, [0.02, 0.03, 0.075]), true, true),
+      };
     case 'at':
       return {
         uniform: 'army',
-        torso: 'army',
+        torso: torsoKey,
         arms: 'at',
         // marcha: o tubo vai apoiado no ombro, apontado para o alto
         carry: 0.38,
@@ -954,28 +1110,29 @@ function kitDef(kit: Kit): KitDef {
     case 'loader':
       return {
         uniform: 'army',
-        torso: 'loader',
+        torso: torsoKey,
         arms: 'rifle',
         carry: -0.55,
-        // dois rojões de reserva presos nas costas no lugar do saco de dormir
+        // dois rojões de reserva presos nas costas, no suporte de tiras
         buildTorso: () =>
-          buildTorso(u, false, (b) => {
+          buildTorso(u, look, (b) => {
             // granadas PG-7 em pé, a ogiva em fuso para cima (as mesmas do lança-rojão)
             for (const dz of [-0.05, 0.05]) {
               cyl(b, 0.013, 0.013, 0.12, GUN_METAL, [-0.2, 0.17, dz], undefined, 6);
               lathe(b, [[0.23, 0.013], [0.25, 0.024], [0.3, 0.034], [0.335, 0.034], [0.4, 0.016], [0.45, 0.004], [0.465, 0]], '#56593c', [-0.2, 0, dz], 7, true);
             }
-            box(b, 0.022, 0.02, 0.15, u.webbing, [-0.19, 0.24, 0]);
+            slab(b, 0.15, 0.2, 0.03, u.webbing, [-0.15, 0.17, 0]);
+            for (const y of [0.13, 0.24]) box(b, 0.022, 0.018, 0.15, u.webbing, [-0.19, y, 0]);
           }),
         buildArms: rifleArms,
       };
     case 'detector':
       return {
         uniform: 'army',
-        torso: 'slung',
+        torso: torsoKey,
         arms: 'detector',
         carry: 0,
-        buildTorso: () => buildTorso(u, false, (b) => slungRifle(b)),
+        buildTorso: () => buildTorso(u, look, (b) => slungRifle(b)),
         // detector de minas: haste até o chão, à frente, e o prato rente ao solo
         buildArms: () =>
           armsWith(u, { r: [0.12, -0.13, 0.08], l: [0.22, -0.18, 0.01], er: [0.03, -0.15, 0.19], el: [0.13, -0.15, -0.08] }, (b) => {
@@ -988,18 +1145,20 @@ function kitDef(kit: Kit): KitDef {
     case 'sapper':
       return {
         uniform: 'army',
-        torso: 'sapper',
+        torso: torsoKey,
         arms: 'rifle',
         carry: -0.55,
-        // mochila de cargas (blocos) e a pá presa por cima
+        // mochila de cargas (blocos presos por tiras) e a pá por cima
         buildTorso: () =>
-          buildTorso(u, false, (b) => {
+          buildTorso(u, look, (b) => {
+            slab(b, 0.16, 0.2, 0.05, u.pack, [-0.14, 0.17, 0], [0, 0, 0.05]);
             for (const [dy, dz] of [
-              [0.13, -0.05],
-              [0.13, 0.05],
-              [0.21, 0],
+              [0.13, -0.045],
+              [0.13, 0.045],
+              [0.215, 0],
             ] as [number, number][])
-              box(b, 0.03, 0.06, 0.08, '#8a7f55', [-0.215, dy, dz]);
+              slab(b, 0.08, 0.06, 0.03, CHARGE, [-0.18, dy, dz]);
+            box(b, 0.006, 0.17, 0.016, u.webbing, [-0.197, 0.17, 0]);
             limb(b, [-0.2, 0.1, 0.1], [-0.22, 0.48, -0.06], 0.012, 0.012, C.wood);
             box(b, 0.02, 0.1, 0.08, C.metal, [-0.22, 0.52, -0.075], [0.4, 0, 0]);
           }),
@@ -1008,34 +1167,30 @@ function kitDef(kit: Kit): KitDef {
     case 'tape':
       return {
         uniform: 'army',
-        torso: 'tape',
+        torso: torsoKey,
         arms: 'rifle',
         carry: -0.55,
         // rolo da fita de demarcação no cinto (na cor da nação)
-        buildTorso: () => buildTorso(u, false, (_b, a) => cyl(a, 0.05, 0.05, 0.04, '#ffffff', [0.02, 0.04, -0.14], [Math.PI / 2, 0, 0], 9)),
+        buildTorso: () => buildTorso(u, look, (_b, a) => cyl(a, 0.05, 0.05, 0.04, '#ffffff', [0.02, 0.04, -0.142], [Math.PI / 2, 0, 0], 9)),
         buildArms: rifleArms,
       };
     case 'scout':
       return {
         uniform: 'army',
-        torso: 'scout',
+        torso: torsoKey,
         arms: 'binoculars',
         // andando, o binóculo desce para o peito
         carry: -1.15,
         // rádio nas costas com antena alta (ponta na cor da nação) e o fuzil pendurado
         buildTorso: () =>
-          buildTorso(
-            u,
-            false,
-            (b, a) => {
-              taper(b, '#56603f', -0.15, 0, 0.06, 0.3, 0.05, 0.09, 0.045, 0.085);
-              box(b, 0.03, 0.05, 0.06, GUN_METAL, [-0.2, 0.25, 0.02]);
-              limb(b, [-0.18, 0.3, 0.06], [-0.2, 0.95, 0.06], 0.006, 0.004, GUN_METAL);
-              box(a, 0.04, 0.04, 0.04, '#ffffff', [-0.2, 0.96, 0.06]);
-              slungRifle(b);
-            },
-            false,
-          ),
+          buildTorso(u, look, (b, a) => {
+            slab(b, 0.17, 0.24, 0.1, RADIO, [-0.15, 0.18, 0], [0, 0, 0.04]);
+            for (const y of [0.1, 0.24]) box(b, 0.104, 0.014, 0.176, u.webbing, [-0.15, y, 0]);
+            box(b, 0.03, 0.05, 0.06, HARDWARE, [-0.205, 0.26, 0.03]);
+            limb(b, [-0.18, 0.3, 0.06], [-0.2, 0.95, 0.06], 0.006, 0.004, GUN_METAL);
+            box(a, 0.04, 0.04, 0.04, '#ffffff', [-0.2, 0.96, 0.06]);
+            slungRifle(b);
+          }),
         buildArms: () =>
           armsWith(u, { r: [0.1, 0.105, 0.05], l: [0.1, 0.105, -0.05], er: [0.03, -0.15, 0.17], el: [0.03, -0.15, -0.17] }, (b) => {
             for (const dz of [-0.03, 0.03]) cyl(b, 0.024, 0.026, 0.09, '#24272a', [0.14, 0.115, dz], [0, 0, Math.PI / 2], 7);
@@ -1046,36 +1201,37 @@ function kitDef(kit: Kit): KitDef {
     case 'sf':
       return {
         uniform: 'sf',
-        torso: 'sf',
+        torso: torsoKey,
         arms: 'carbine',
         carry: -0.6,
         buildTorso: () =>
-          buildTorso(
-            u,
-            true,
-            (b) => {
-              // mochila pequena de assalto
-              taper(b, u.pack, -0.15, 0, 0.12, 0.28, 0.04, 0.085, 0.036, 0.08);
-            },
-            false,
-          ),
+          buildTorso(u, look, (b) => {
+            // mochila pequena de assalto (bolsa de hidratação) com as tiras de compressão
+            slab(b, 0.15, 0.17, 0.05, u.pack, [-0.13, 0.2, 0], [0, 0, 0.04]);
+            if (modelDetail() !== 'standard') for (const y of [0.15, 0.25]) box(b, 0.054, 0.012, 0.152, u.webbing, [-0.132, y, 0]);
+          }),
         buildArms: () => armsWith(u, BREN_HANDS, (b) => bren2(b, BREN_BUTT)),
       };
     case 'spy':
       return {
         uniform: 'spy',
-        torso: 'spy',
+        torso: torsoKey,
         arms: 'briefcase',
         carry: 0,
         buildTorso: () => buildSpyTorso(u),
         // braços soltos ao lado do corpo, a maleta na mão direita
         buildArms: () =>
-          armsWith(u, { r: [0.03, -0.29, 0.165], l: [0.05, -0.28, -0.16], er: [0.0, -0.15, 0.165], el: [0.02, -0.15, -0.165] }, (b) => {
-            box(b, 0.2, 0.15, 0.06, '#4a3523', [0.03, -0.39, 0.175]);
-            box(b, 0.07, 0.02, 0.02, '#2a1d13', [0.03, -0.305, 0.175]);
-            box(b, 0.2, 0.012, 0.062, '#6b5236', [0.03, -0.36, 0.175]);
-            return [0.2, -0.1, 0];
-          }, false),
+          armsWith(
+            u,
+            { r: [0.03, -0.29, 0.165], l: [0.05, -0.28, -0.16], er: [0.0, -0.15, 0.165], el: [0.02, -0.15, -0.165] },
+            (b) => {
+              box(b, 0.2, 0.15, 0.06, '#4a3523', [0.03, -0.39, 0.175]);
+              box(b, 0.07, 0.02, 0.02, '#2a1d13', [0.03, -0.305, 0.175]);
+              box(b, 0.2, 0.012, 0.062, '#6b5236', [0.03, -0.36, 0.175]);
+              return [0.2, -0.1, 0];
+            },
+            false,
+          ),
       };
   }
 }
@@ -1084,8 +1240,8 @@ function kitDef(kit: Kit): KitDef {
  * Soldado com o quadril em (x, z) no referencial da unidade. Dentro de `unitModel` vira peças animadas; fora (recruta
  * da reserva, desenhado em lote) é fundido parado em `l`. Devolve a boca da arma com a mira à frente.
  */
-export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: PartBuilder }, x: number, z: number, kit: Kit, delay = 0): V3 {
-  const def = kitDef(kit);
+export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: PartBuilder }, x: number, z: number, kit: Kit, delay = 0, slot = 0): V3 {
+  const def = kitDef(kit, slot);
   const hip: V3 = [x, HIP_Y, z];
   if (!collect) {
     // parado: arma baixa, pernas retas

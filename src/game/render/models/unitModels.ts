@@ -244,9 +244,10 @@ const BUILDERS: Record<UnitType, () => BuiltUnit> = {
 /** Esquadra de três em cunha: o da frente e dois atrás, um de cada lado (cada um com a sua função). */
 function squad(kits: [Kit, Kit, Kit]): { l: ReturnType<typeof layers>; muzzle: V3 } {
   const l = layers();
-  const muzzle = soldier(l, 0.26, 0, kits[0], 0);
-  soldier(l, -0.24, 0.36, kits[1], 0.09);
-  soldier(l, -0.24, -0.36, kits[2], 0.17);
+  // cada posição tem a sua aparência (máscara, cobertura, colete): a esquadra não é feita de cópias
+  const muzzle = soldier(l, 0.26, 0, kits[0], 0, 0);
+  soldier(l, -0.24, 0.36, kits[1], 0.09, 1);
+  soldier(l, -0.24, -0.36, kits[2], 0.17, 2);
   return { l, muzzle };
 }
 

@@ -102,6 +102,10 @@ interface EnhanceOpts {
   sway?: number;
   /** Lama na parte de baixo do modelo (rodas, esteiras, base das paredes). Os navios (03/11) não têm: padrão true. */
   mud?: boolean;
+  /** Altura (no modelo) até onde a lama sobe; padrão 0,6. Nos soldados, só as botas (14/12). */
+  mudHeight?: number;
+  /** Quanto a lama cobre a cor (padrão 0,38). */
+  mudAmount?: number;
 }
 
 /**
@@ -223,9 +227,9 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
           grime = smoothstep(0.15, 1.0, grime);
           vGrimeV = grime;
           // poeira e lama acumuladas na parte de baixo (rodas, esteiras, base das paredes)
-          float nearGround = 1.0 - smoothstep(0.0, 0.6, vObjPos.y);
+          float nearGround = 1.0 - smoothstep(0.0, ${(opts.mudHeight ?? 0.6).toFixed(3)}, vObjPos.y);
           diffuseColor.rgb *= mix(1.0, grime, ${weather.toFixed(2)});
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.3, 0.22), nearGround * ${opts.mud === false ? '0.0' : '0.38'});`,
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.3, 0.22), nearGround * ${opts.mud === false ? '0.0' : (opts.mudAmount ?? 0.38).toFixed(2)});`,
         )
         .replace(
           '#include <emissivemap_fragment>',
@@ -271,7 +275,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
         ${FOG_GLSL}`,
     );
   };
-  material.customProgramCacheKey = () => `nc-fog-v8-w${weather}-p${panes ? 1 : 0}-${ch}-c${clouds ? 1 : 0}-s${sway}-m${opts.mud === false ? 0 : 1}`;
+  material.customProgramCacheKey = () => `nc-fog-v8-w${weather}-p${panes ? 1 : 0}-${ch}-c${clouds ? 1 : 0}-s${sway}-m${opts.mud === false ? 0 : 1}-h${opts.mudHeight ?? 0.6}-a${opts.mudAmount ?? 0.38}`;
   return material;
 }
 
@@ -296,7 +300,7 @@ export const bodyMaterial = () =>
  */
 export const unitPartMaterial = (era: number): THREE.Material => {
   const d = UNIT_ERA_BODY[era];
-  return cached(
+  const m = cached(
     `unit-part-e${d ? era : 0}`,
     () => {
       const m = d
@@ -305,9 +309,29 @@ export const unitPartMaterial = (era: number): THREE.Material => {
       m.defines = { OBJ_INSTANCED: '' };
       return m;
     },
-    // com a posição da peça no modelo, a poeira do chão fica nas botas e canelas (sem isso pintava a peça toda)
-    d ? { weather: 0.7, seams: true } : { weather: 0.9, seams: true },
+    // com a posição da peça no modelo, a poeira do chão fica nas botas (14/12: só até o cano; antes subia até o quadril
+    // e deixava a calça toda bege); desgaste em manchas leves (sem os escorridos das chapas): tecido sujo, não metal
+    d ? { weather: 0.45, mudHeight: 0.16, mudAmount: 0.2 } : { weather: 0.55, mudHeight: 0.16, mudAmount: 0.2 },
   );
+  if (!m.userData.surf) {
+    // material por vértice (14/12): `aSurf` (gravado por `finishSoldierPart`) desvia a aspereza e o metal de cada
+    // superfície do soldado (tecido, malha, borracha, couro, rígido, metal); sem o atributo, fica como era
+    m.userData.surf = true;
+    const fogCompile = m.onBeforeCompile.bind(m);
+    const fogKey = m.customProgramCacheKey.bind(m);
+    m.onBeforeCompile = (shader, renderer) => {
+      fogCompile(shader, renderer);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 aSurf;\nvarying vec2 vSurf;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = aSurf;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vSurf;')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + vSurf.x, 0.08, 1.0);')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(metalnessFactor + vSurf.y, 0.0, 1.0);');
+    };
+    m.customProgramCacheKey = () => fogKey() + '-surf1';
+  }
+  return m;
 };
 
 /** Vidros escuros e reflexivos (refletem o céu pelo mapa de ambiente). */

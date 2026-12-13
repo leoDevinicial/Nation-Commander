@@ -198,9 +198,68 @@ interpolação.
 **Fora do escopo:** cabeça separada do tronco (mais chamadas de desenho), queda individual na morte (a esquadra ainda
 cai inteira), metralhadora redesenhada (falta foto de referência).
 
+## 8. Redesenho dos soldados: sem rosto, máscaras e materiais (14/12)
+
+Pedido: revisão completa dos modelos de personagem (low poly semirrealista, militar), com uma identidade fixa:
+**todos os soldados são sem rosto** e usam máscaras militares variadas. Armas ficaram de fora (fase própria): nenhuma
+arma mudou de forma, posição ou cor.
+
+**Auditoria (antes):** rosto de pele à mostra (crânio, queixo, nariz e orelhas cor de pele, óculos escuros), o mesmo
+capacete e o mesmo tronco para toda a esquadra (a infantaria inteira era uma peça só, `torso:army`), colete de caixas,
+luva num elipsoide, joelheira e bota simples. Um material só (aspereza 0,82) para tecido, borracha, capacete e
+metal. A lama do chão (`withFog`) subia até 0,6 do modelo, o quadril do soldado: calça e canela ficavam bege e
+apagavam a separação entre roupa e bota.
+
+**Agora:**
+- **Cabeça** (`render/models/headgear.ts`): crânio, mandíbula e pescoço sempre cobertos. Máscaras: balaclava (fenda
+  em sombra, sem nada dentro), respirador de meia face (concha, válvula, dois filtros e tiras), máscara de gás (visores
+  redondos opacos, membrana de voz, filtro de lado), máscara rígida balística (escudo facetado, fenda escura,
+  respiros e presilhas no capacete), lenço sobre a balaclava e neoprene (espião). Olhos sempre opacos: óculos de
+  proteção, óculos balísticos ou visão noturna baixada; as lentes ficam na camada de vidro escuro e não há olho
+  desenhado atrás. Coberturas: capacete de combate (rede com tiras, óculos erguidos, abafadores), capacete de corte alto
+  (trilhos, contrapeso, visão noturna), chapéu de abas, capuz e o chapéu do espião. A cor da nação fica na faixa de
+  cada cobertura.
+- **Cada posição da esquadra tem a sua aparência** (`lookFor(kit, slot)` em `soldiers.ts`; `soldier(..., slot)`):
+  infantaria = líder de balaclava e óculos, metralhador de respirador com rede e colete pesado, fuzileiro de lenço com
+  abafadores e bolsas coiote; antitanque = máscara de gás com óculos erguidos, balaclava com rede, municiador de capuz
+  e respirador; forças especiais = máscara rígida, visão noturna baixada, respirador; engenheiros = máscara de gás com
+  abafadores, respirador com rede, balaclava aberta; explorador de chapéu de abas e lenço; espião de neoprene, cachecol
+  e chapéu. O tronco virou uma peça por posição (`torso:<kit>:<posição>`): 3 por esquadra em vez de 1 (mais duas
+  chamadas de desenho por esquadra, cada uma instanciada).
+- **Corpo e roupa:** camisa de combate com a gola (a máscara entra nela), placas com o recorte de ombro e chanfro
+  (`plate`), faixa da cintura e placas laterais, alças acolchoadas, porta-carregadores com aba, bolsa administrativa com
+  a bandeira; colete pesado (protetor de pescoço, aba da virilha, bolsa de munição) e colete de peito sem placas
+  (painel de bolsas e arnês cruzado); cinto de guarnição com primeiros socorros e cantil; mochila de topo arredondado
+  com bolso, tiras de compressão e as alças passando pelos ombros até o peito.
+- **Braços, pernas e pés:** deltoide, cotoveleira rígida, punho da manga sobre a luva, luva com dorso, dedos fechados
+  e polegar orientados pelo antebraço; coxa com o bolso, joelheira rígida com a tira, barra da calça presa sobre o cano
+  da bota, bota com peito do pé e sola de borracha com salto (a sola continua exatamente em `-LEG.sole`).
+- **Materiais** (`render/models/soldierPrims.ts`): cada cor é registrada com a superfície (`paint(hex, 'fabric' |
+  'knit' | 'rubber' | 'leather' | 'rigid' | 'metal')`) e `finishSoldierPart` grava o atributo `aSurf` (desvio de
+  aspereza e metal), que `unitPartMaterial` aplica por vértice; cores não registradas (as armas) ficam como estavam.
+  O mesmo passo escurece até 22% as faces viradas para baixo e dá ±3% de variação lenta ao tecido. Desgaste dos
+  soldados em manchas leves (sem os escorridos de chapa) e a lama só até 0,16 (as botas), com 20% de cobertura
+  (`mudHeight`, `mudAmount` em `withFog`).
+- **Paleta:** oliva acinzentado, verde-escuro, coiote, carvão e preto; nenhuma cor saturada fora da cor da nação.
+- **Primitivas** saíram de `soldiers.ts` para `soldierPrims.ts` (as armas usam as mesmas, sem mudança no resultado).
+
+**Orçamento** (`npx tsx scripts/tris-tropas.ts`; conta coxa e canela, não o pé, como antes): padrão infantaria 6.020,
+antitanque 6.192, forças especiais 6.418, engenheiros 6.266, espião 1.290 (antes 5.736 / 6.104 / 5.808 / 6.124 / 916);
+Ultra ≈ 9,6–10,1 mil (antes 7,7–8,3 mil); Ultra+ ≈ 14–14,8 mil (antes 9,6–10,3 mil). No padrão, placas e bolsas viram
+caixas, o capacete tem 8 lados e tiras escondidas saem; no Ultra só as placas grandes ganham chanfro.
+
+**Validação:** cena de teste com as seis tropas de frente, costas, perfil e três quartos, marchando, mirando, na
+distância da câmera do jogo, à noite e na era 4. O teste `src/test/soldados.test.ts` falha nos modelos antigos e passa
+nos novos: sem cor de pele, troncos diferentes na esquadra, `aSurf` em toda peça, sola no chão e o orçamento.
+
+**Fora do escopo:** armas e animação das armas; cabeça como peça separada (giraria sozinha, mas custa chamadas de
+desenho); perna esquerda e direita diferentes (o bolso da coxa fica na frente porque as duas pernas usam a mesma peça).
+
 ## Testes
 
 - `src/test/gpuInfo.test.ts`: classificação das placas, nomes, `presetFx`/`resolveFx` e leitura do `imageFx` salvo.
 - `src/test/unitAnim.test.ts` ("soldados articulados"): o joelho dobra na marcha, a arma baixa e volta na mira, o
   tronco gira para o alvo e os tiros têm atrasos diferentes; "marcham sem pular" (07/12): a 3,2 u/s com trancos de
   interpolação, o quadril varia menos de 0,02 e sempre há um pé no chão.
+- `src/test/soldados.test.ts` (14/12): soldados sem rosto, troncos diferentes na esquadra, material por superfície,
+  sola no chão e orçamento de triângulos no padrão.
