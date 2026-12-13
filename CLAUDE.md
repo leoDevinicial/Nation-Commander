@@ -80,6 +80,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   frequência, nunca a névoa) e reconexão com a diferença desde o último ponto de retomada (`hello.resume`). Interpolação em
   `src/game/net/interp.ts` (no ritmo real de chegada); mísseis e aviões pela trajetória (`at/dur`, `vx/vy`) no relógio
   estimado do servidor (22/11, `docs/knps/KNPS_TRAJETORIAS.md`). Banda de partida pesada: `npx tsx scripts/knps-banda.ts`; ver `docs/knps/KNPS_DELTA_E_FLUIDEZ.md`.
+  Fase 0 de 13/12 (`docs/knps/KNPS_FASE0_13_12.md`): 5 problemas com evidência (ordens perdidas nas quedas curtas,
+  salvamento que trava o laço, `national` só na virada do dia, laço por sondagem, medições que faltam) e o plano;
+  linha de base em `npx tsx scripts/knps-fase0.ts ordem|nacional|trafego|salvamento`.
 - Construtores (`BUILDERS`, `docs/CONSTRUTORES.md`): toda obra usa até 4 cidadãos (25% da velocidade cada; sem nenhum,
   para). Testes de regra antigos rodam sem eles (`shared/test/setup.ts`), como a rede elétrica.
 - Caixa do país (`shared/strategic/treasury.ts`, `docs/CAIXA_DO_PAIS.md`): `works.fundUsd` recebe produção, impostos

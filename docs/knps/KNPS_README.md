@@ -78,4 +78,5 @@ Inclui `knps`: pior tick p95, atraso do laço p95, snapshots enviados, extras e 
 Configuração de várias regiões: [guia regional](KNPS_REGIONAL_INFRASTRUCTURE.md#como-ligar-várias-regiões-knps-08).
 
 Documentos: [auditoria](KNPS_ARCHITECTURE_AUDIT.md) · [linha de base](KNPS_LATENCY_BASELINE.md) ·
-[regiões](KNPS_REGIONAL_INFRASTRUCTURE.md) · [riscos e próximos passos](KNPS_RISKS_AND_ROADMAP.md).
+[regiões](KNPS_REGIONAL_INFRASTRUCTURE.md) · [riscos e próximos passos](KNPS_RISKS_AND_ROADMAP.md) ·
+[Fase 0 de 13/12: auditoria, linha de base e plano](KNPS_FASE0_13_12.md) (`scripts/knps-fase0.ts`).

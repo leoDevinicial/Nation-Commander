@@ -1,0 +1,271 @@
+# KNPS — Fase 0 de 13/12: auditoria, linha de base e plano
+
+Pedido: "MASTER PROMPT — KNPS", que pede só a Fase 0 na primeira execução (auditar, medir, planejar; sem mexer no
+jogo). Nada do comportamento do jogo mudou nesta entrega. O único código novo é o script de medição
+`scripts/knps-fase0.ts`, para repetir a linha de base antes e depois de cada fase.
+
+Classificação usada: **medido** (número de uma execução descrita aqui), **confirmado** (lido no código, com o
+lugar), **dado real** (banco de produção, só agregados), **inferido** (conta feita a partir do que foi medido),
+**não medido**.
+
+## 1. Resumo
+
+O KNPS não começa do zero. Desde 06/11 já existem, com testes, compressão do transporte, fila de saída limitada,
+snapshot extra no tick da ordem, laço de 10 ms, delta, formato binário, leitura num Web Worker, envio por área da
+câmera, retomada da conexão, interpolação adaptativa à oscilação, trajetórias de mísseis e aviões, várias regiões
+prontas para ligar e reserva automática (Railway → Render). Os 12 arquivos de teste de rede passam (122 testes).
+
+A auditoria não achou motivo para trocar o transporte, o modelo de autoridade nem o delta. Achou cinco problemas
+com evidência, por ordem de impacto:
+
+| # | Problema | Evidência | Gravidade |
+|---|---|---|---|
+| P1 | Ordens somem sem aviso durante quedas curtas, e o jogo mostra a confirmação visual mesmo assim | código + dado real: 20 de 26 partidas tiveram queda; metade das quedas durou menos de 1 s | alta |
+| P2 | O salvamento periódico trava o servidor inteiro por ~40–60 ms a cada 30 s numa partida pesada | medido | média |
+| P3 | Orçamento e pesquisa aplicados voltam a mostrar o valor antigo por até 1 s | medido: p50 750 ms, máx. 950 ms | média |
+| P4 | O laço do servidor acorda por sondagem a cada 10 ms: 0–10 ms de espera evitável em toda ordem | medido | baixa |
+| P5 | Faltam as medições que permitiriam ver P1–P4 em produção | confirmado | média (bloqueia validar o resto) |
+
+## 2. Arquitetura real (o que mudou desde a auditoria de 06/11)
+
+A auditoria original está em [KNPS_ARCHITECTURE_AUDIT.md](KNPS_ARCHITECTURE_AUDIT.md). Continua válida, com estas
+mudanças:
+
+- **Hospedagem:** servidor principal no Railway, região `iad` (US East), perto do Supabase (`us-east-1`). O Render
+  free virou reserva, e `src/net/failover.ts` troca de servidor depois de 20 s sem conexão, nunca no meio de uma sala
+  por escolha própria. Confirmado em `src/net/servers.ts` e `docs/DEPLOY_RAILWAY.md`.
+- **Transporte:** um WebSocket (TCP + TLS) por jogador. Snapshot em delta (`shared/net/delta.ts`), tropas em binário
+  (`shared/net/wire.ts`), compressão pelo transporte ou pelo servidor (`Connection.sendRaw`), leitura num Web Worker
+  (`src/net/wireDecode.ts`). Confirmado.
+- **Simulação:** servidor autoritativo, 20 ticks/s, laço com acumulador (`Room.onLoop`). As ordens entram em
+  `Room.pending`, com no máximo 20 por jogador por tick, e são aplicadas no começo do tick seguinte. Snapshot a cada
+  2 ticks, mais um extra para quem deu ordem no tick (`sendQuickSnapshot`). Confirmado.
+- **Camada nacional:** as decisões (`set_areas`, `set_budget`, `set_research`, decretos e diplomacia) entram em
+  `pendingNational` e são aplicadas no tick seguinte. A mensagem `national` só sai na virada do dia (20 ticks = 1 s
+  a 1×), exceto diplomacia, decreto e resposta a pedido (`Room.advanceNational`, linhas 1150–1153). Confirmado.
+- **Partida contra a IA no navegador:** o mesmo servidor roda num Web Worker (`server/local/`). Ali não há rede: nada
+  deste documento vale para ela, a não ser P2 e P3 (o travamento e o atraso acontecem dentro do Worker).
+- **Perda de pacotes:** o TCP retransmite sozinho, então o jogo nunca vê um pacote perdido; vê atraso ou queda. O
+  equivalente medido são os "pings sem resposta" (`NetStats`). Confiabilidade feita pelo próprio jogo por cima disso
+  seria duplicada: não recomendada.
+- **Rollback e lockstep:** continuam sem sentido aqui, pela simulação grande, pela IA e pelos eventos irreversíveis
+  (auditoria de 06/11, seção 2). O servidor autoritativo é o que sustenta o KAC.
+
+### O que o pedido descreve e já existe
+
+| Pedido (seção) | No código | Estado |
+|---|---|---|
+| Telemetria (5.2, 19) | `NetStats` (ping da página e de rede, oscilação, pings sem resposta, cadência, kbit/s), `RttTracker`, `/health` (`knps`, `rttBuckets`, `compression`), painel de conexão | feito; faltas em P5 |
+| Classificação da conexão (17) | `NetStats.summary().quality`: boa, instável, ruim ou medindo, com o motivo | feito, sem histerese e sem ninguém que reaja a ela além do painel |
+| Jitter e interpolação adaptativa (6.3, 7) | `SnapshotClock` (`src/game/net/interp.ts`): folga de 8 a 160 ms pela oscilação; sobe rápido (0,25) e desce devagar (0,04), um tipo de histerese | feito e testado |
+| Fila com prioridade e descarte seguro (9) | só o snapshot é descartável (`Connection.congested`, `KNPS_SEND_QUEUE_LIMIT` 192 KB); ordens, chat e eventos nunca | feito e testado |
+| Snapshot incremental com recuperação (10) | delta + keyframe a cada 150 envios + retomada por ponto (`resume`) | feito e testado |
+| Banda (11) | compressão, binário, câmera; nenhum tráfego extra de medição | feito e medido |
+| Regiões (12) | KNPS-08 pronto para ligar; uma região em uso | feito; ligar é decisão de infraestrutura |
+| Continuidade da sessão (13) | troca da sessão anterior (`replaced`), vaga guardada (60 s contra a IA, 3 min entre humanos), pausa por queda, retomada | feito; falta o que P1 descreve |
+| Feedback imediato (6.1) | clarão e rádio na ordem; snapshot extra no tick | feito, mas ver P1: o feedback aparece mesmo quando a ordem não saiu |
+| Versionamento (23) | `PROTOCOL_VERSION`, recusa de versão diferente, campos opcionais negociados no `hello` (`bin`, `inflate`, `resume`) | feito |
+
+## 3. Linha de base medida
+
+Tudo com `npx tsx scripts/knps-fase0.ts <modo>` e os scripts antigos, servidor real sem rede, nesta máquina (sem
+GPU). O tempo da rede (o RTT de cada jogador) se soma a tudo.
+
+| Medida | Valor | Como |
+|---|---|---|
+| Ordem chega ao servidor → sai o snapshot com o resultado | p50 26 ms · média 25 ms · p95 49 ms · máx. 57 ms | `ordem 300`, laço e relógio reais |
+| "Aplicar orçamento" → chega o `national` com o valor novo (1×) | p50 750 ms · média 706 ms · p95 950 ms | `nacional` |
+| Salvamento periódico, 505 tropas | `sim.serialize` 38 ms (p50) · `toSave` 42 ms · gzip 6 ms · 56 KB | `salvamento 250`, 1 min de partida |
+| Mesmo, 509 tropas depois de 6 min de batalha | `toSave` 44–59 ms + gzip 8–10 ms = 53–69 ms; `sim` 47–55 ms dele | variação do `knps-banda` com o salvamento no fim |
+| Tráfego no fio, partida comum (4 nações, 12 min, humano jogado pela IA) | 22 kbit/s · 9,9 MB/h: snapshot 13,8 · `national` 7,8 · `operations` 0,4 kbit/s | `trafego 12` |
+| Tráfego no fio, batalha de 500 tropas | 52 MB/h binário; 21 MB/h com a câmera longe (antigo: 267) | `knps-banda.ts 6 250 [2]` |
+| Custo do tick, batalha de 500 tropas | ~8,9 ms (medição de 22/11) | `KNPS_TRAJETORIAS.md` |
+| Testes de rede | 12 arquivos, 122 testes, todos passando | vitest |
+
+**Dado real** (tabela `matches`, campo `report.connection`, 26 partidas registradas de 20/11 a 10/12; só contagens,
+sem jogador nem sala):
+
+| | |
+|---|---|
+| Partidas com pelo menos uma queda | 20 de 26 |
+| Quedas | 46, de 26 jogadores, em 812 min de partida |
+| Motivo | "conexão perdida" (1006) 28 · "cliente saiu" (1000/1001) 13 · "cliente refez a conexão" 5 |
+| Tempo fora mais longo de cada jogador | menos de 1 s: 13 · 1–5 s: 6 · 5–30 s: 4 · 30 s ou mais: 3 (mediana 0,5 s) |
+
+**Não medido nesta fase:**
+- Ping real dos jogadores: o `/health` de produção (`rttBuckets`) não é alcançável desta sessão (o proxy recusa o
+  host do Railway).
+- Custo do snapshot na página (`GameRuntime.onSnapshot`) num aparelho real.
+- Banda real por jogador em produção.
+
+## 4. Problemas
+
+### P1 — Ordens perdidas em silêncio nas quedas curtas
+
+1. **Onde:** `src/game/GameRuntime.ts` `send()` (linha ~2815) e `orderAt()` (~4605–4622); `src/net/GameClient.ts`
+   `send()` (~188–201).
+2. **Hoje:** `GameClient.send` devolve `false` quando a conexão não está aberta, está reconectando ou parece morta
+   (2 pings sem resposta), e a mensagem é jogada fora. O `GameRuntime.send` ignora o retorno. Logo depois, `orderAt`
+   mostra o clarão verde e toca o rádio "movendo". Uma ordem mandada num socket que morreu sem avisar fica no buffer
+   do navegador e se perde quando ele fecha. As ordens não têm número, então ninguém sabe o que chegou.
+3. **Impacto:** o jogador dá a ordem, vê e ouve a confirmação, e a tropa não anda. Numa queda de 0,5 s, as ordens
+   desse meio segundo (e as que estavam no socket morto) somem. O servidor pausa a partida quando percebe a queda
+   (contra a IA sempre; entre humanos até 3 vezes por jogador, `Room.onDisconnect`), mas a pausa só começa quando ele
+   percebe. As ordens dadas antes disso, no socket já morto, foram dadas com o jogo correndo, e nenhuma volta depois
+   da retomada.
+4. **Evidência:** o código acima; dado real: 20 de 26 partidas com queda, 33 das 46 involuntárias, metade com menos
+   de 1 s fora. O selo "Reconectando…" (`ConnectionBadge`) não bloqueia o clique.
+5. **Gravidade:** alta. Fere a regra do pedido de nunca mostrar como feito o que não foi feito.
+6. **Correção:**
+   - número de sequência opcional na ordem (`seq`, crescente por jogador e partida);
+   - o servidor guarda o último aplicado por jogador e ignora repetido ou mais velho, o que também protege contra
+     replay (KAC);
+   - o servidor confirma o `seq` dentro do snapshot que já vai para o jogador (campo pequeno, só quando muda);
+   - o navegador guarda as ordens sem confirmação numa fila limitada (32 ordens, 3 s);
+   - na volta, o servidor diz o último `seq` aplicado e o navegador reenvia só as posteriores ainda dentro do prazo;
+   - as vencidas viram aviso "ordem não enviada";
+   - enquanto a ordem espera, a marca na tela fica em "enviando" em vez de "confirmada";
+   - tudo só com o servidor anunciando a capacidade no `welcome`; navegador e servidor antigos seguem como hoje.
+7. **Riscos:**
+   - ordem aplicada duas vezes, se a deduplicação falhar (gastaria recursos em dobro);
+   - ordem velha aplicada fora de hora;
+   - reenvio na pausa: entre humanos, as ordens na pausa são recusadas (KAC-02), então o reenvio tem de esperar a
+     partida voltar ou virar aviso;
+   - ordens da batalha local (`scope: 'battle'`) e do manche do drone, que não devem ser reenviadas.
+8. **Teste:**
+   - queda simulada no meio de uma rajada de ordens: cada ordem aplicada exatamente uma vez;
+   - `seq` repetido ou fora de ordem ignorado;
+   - ordem vencida vira aviso;
+   - cliente sem `seq` segue igual;
+   - `server/kac.test.ts` com o replay de `cmd`.
+
+### P2 — O salvamento periódico trava o laço de todas as salas
+
+1. **Onde:** `server/index.ts` (~286–290, a cada `SAVE_INTERVAL_MS` = 30 s) → `RoomManager.persistAll` →
+   `Room.toSave` (`sim.serialize()`) → `encodeSave` (`gzipSync`). Tudo síncrono.
+2. **Hoje:** numa partida de ~500 tropas, 40–70 ms de bloqueio, ~85% em `sim.serialize()`. Nesse tempo nenhuma sala
+   do processo avança, nenhuma ordem é lida e nenhum snapshot sai. Com várias partidas pesadas, cada uma trava uma
+   vez (há um `await` de rede entre elas).
+3. **Impacto:**
+   - a cada 30 s, um tick sai atrasado e dois snapshots chegam colados;
+   - a ordem dada nesse instante espera até +60 ms;
+   - **inferido:** a interpolação mede esse buraco como oscilação (sobe 25% do desvio na hora e desce 4% por
+     snapshot), então numa partida pesada a folga visual fica ~10–20 ms maior que o necessário quase o tempo todo.
+4. **Evidência:** `salvamento 250` e a variação do `knps-banda` (seção 3). O atraso do laço no `/health` é um p95, e
+   um travamento a cada 30 s (1 em ~3.000 voltas) não aparece nele.
+5. **Gravidade:** média. Só em partidas grandes, mas pega todo mundo do servidor.
+6. **Correção:**
+   - medir antes onde o `sim.serialize` gasta (o texto tem 473 KB) e cortar o desperdício, sem mudar o formato do
+     salvamento;
+   - se não bastar, salvar em partes ao longo de alguns ticks, ou guardar menos estado derivável;
+   - incluir no `/health` o maior atraso do laço da janela, não só o p95.
+7. **Riscos:** o salvamento retomado precisa continuar idêntico (`server/persistence.test.ts`, `savedMatches.test.ts`,
+   hash do `sim-escala`).
+8. **Teste:**
+   - critério: `salvamento 250` com bloqueio abaixo de 15 ms;
+   - salvar e retomar dá o mesmo estado, byte a byte;
+   - `npx tsx scripts/sim-escala.ts hash` sem mudança.
+
+### P3 — Decisões do governo demoram a aparecer
+
+1. **Onde:** `server/Room.ts` `advanceNational` (1133–1153); `src/ui/national/BudgetTab.tsx` (o rascunho é limpo no
+   clique, `setEdited(null)`, ~170).
+2. **Hoje:** o servidor aplica `set_areas`, `set_budget` e `set_research` no tick seguinte, mas só manda o estado na
+   virada do dia. O painel descarta o rascunho no clique e volta a mostrar o valor antigo até lá.
+3. **Impacto:** o controle "volta" e depois "pula" para o valor novo; a pesquisa escolhida só aparece como ativa até
+   1 s depois. A 0,5× de velocidade, até 2 s.
+4. **Evidência:** `nacional`: p50 750 ms, p95 950 ms (1×).
+5. **Gravidade:** média para a sensação de resposta; não muda regra nenhuma.
+6. **Correção:** depois de uma decisão aceita, mandar o `national` só a quem decidiu, no mesmo tick (no máximo um por
+   tick, como a diplomacia já faz). Custo: uma mensagem a mais por decisão.
+7. **Riscos:** nenhum de regra (só antecipa a mesma informação, e só ao dono); `national` a mais se alguém mexer sem
+   parar (limitado a um por tick e ao ritmo de mensagens que já existe).
+8. **Teste:** critério: `nacional` com p95 de no máximo 100 ms; e um teste de sala em que a decisão aparece no tick
+   seguinte.
+
+### P4 — Laço do servidor por sondagem
+
+1. **Onde:** `Room.startLoop` (`setInterval` de 10 ms, linha ~748).
+2. **Hoje:** o tick sai até 10 ms depois da hora (p95 9 ms, medição de 06/11). Faz parte dos 26 ms medidos de ordem
+   até o resultado.
+3. **Impacto:** em média ~5 ms a mais em toda ordem, para todo jogador.
+4. **Evidência:** `ordem`; atraso do laço no `/health`.
+5. **Gravidade:** baixa.
+6. **Correção:** agendar a próxima volta para a hora exata do próximo tick (`setTimeout` com o tempo que falta),
+   mantendo o acumulador e o limite de 8 ticks por volta.
+7. **Riscos:** ritmo da partida (ticks por segundo) e partidas com velocidade diferente de 1×.
+8. **Teste:**
+   - critério: `ordem` com p50 pelo menos 4 ms menor;
+   - 20,0 ticks/s em 10 min a 0,5×, 1× e 2×;
+   - testes de sala.
+
+### P5 — Medições que faltam para validar em produção
+
+1. **Onde:** `server/knps/stats.ts`, `/health`, `src/net/netStats.ts`.
+2. **Hoje:**
+   - não há medida de ordem até o resultado em produção;
+   - não há medida do tempo na fila de saída (só o limite);
+   - não há medida do maior atraso do laço;
+   - não há contagem de mensagens recusadas pelo limite de ritmo: a 1ª violação é "baixa" e não vai para
+     `kac_events`, que está vazia;
+   - no navegador, não há contagem de ordens não enviadas.
+3. **Impacto:** P1–P4 só são vistos em bancada; depois de corrigir não há como provar a melhora com jogadores reais.
+4. **Evidência:** código acima; `kac_events` sem nenhuma linha.
+5. **Gravidade:** média, porque bloqueia a validação das outras.
+6. **Correção:**
+   - no `/health`: ordem até o snapshot (p50 e p95), maior atraso do laço, quantas mensagens foram recusadas pelo
+     ritmo e a fila de saída das conexões (p95);
+   - no painel de conexão: "ordens não enviadas";
+   - só agregados, sem identidade nem IP.
+7. **Riscos:** custo de medir no tick: amostragem e janelas fixas, como as que já existem.
+8. **Teste:** `server/knps.test.ts` lê os campos novos do `/health`; `netStats.test.ts`.
+
+### Itens menores (fora do top 5)
+
+- **Reconexão sem aleatoriedade:** `RETRY_DELAYS` é fixo. Depois de um reinício do servidor (1012), todos os
+  navegadores tentam juntos em 250 ms. Na escala de hoje não pesa; somar ±20% aleatórios é trivial (Fase 5).
+- **`national` é 35% do fio na partida comum** (7,8 kbit/s). Um delta seria possível, mas o ganho absoluto é pequeno;
+  só vale se a banda voltar a ser problema.
+- **Limite de 30 mensagens/s descarta ordens em silêncio.** Não há evidência de que já tenha disparado com jogadores
+  reais (ver P5). Com o `seq` de P1, a ordem descartada fica visível no navegador.
+- **Folga mínima de 8 ms na interpolação:** fica, porque é o que evita o "anda, para" com oscilação pequena.
+
+## 5. Ecossistema Kaiser
+
+- **KAC:** nada aqui muda a autoridade. O `seq` de P1 reforça o KAC (replay de ordem passa a ser ignorado). O dono
+  continua vindo da conexão. O reenvio passa pela mesma validação de qualquer ordem.
+- **KGPS e KAICS** (`src/game/perf/`): o KNPS não escreve em nenhum botão gráfico. Se um dia a qualidade da conexão
+  for usada pelo KGPS (por exemplo, para não culpar a placa por um engasgo da rede), entra como uma evidência
+  somente leitura registrada no KAICS, nunca como escrita direta.
+- **Contrato de versão:** campos novos são opcionais e anunciados no `welcome`; o `PROTOCOL_VERSION` só sobe se algo
+  deixar de ser compatível.
+
+## 6. Plano
+
+Cada etapa é pequena, entra com teste, e o critério é medido com o mesmo script antes e depois.
+
+| Fase | O que | Hipótese | Critério de aceite |
+|---|---|---|---|
+| 1 | P5: medições no `/health` e no painel | sem elas nada se prova em produção | campos no `/health`, testados; custo do tick igual (±3%) |
+| 2a | P3: `national` imediato para quem decidiu | a espera é só da cadência | `nacional` p95 ≤ 100 ms |
+| 2b | P4: laço agendado na hora do tick | os 0–10 ms são só da sondagem | `ordem` p50 −4 ms ou mais; 20,0 ticks/s em 0,5×, 1× e 2× |
+| 2c | P2: salvamento sem travar | o custo está no `serialize` | `salvamento 250` < 15 ms; salvar e retomar idêntico; hash igual |
+| 3 e 5 | P1: `seq`, confirmação no snapshot, fila limitada e reenvio | as ordens perdidas são as da queda | queda simulada: cada ordem exatamente uma vez; replay ignorado; cliente antigo igual |
+| 5 | reconexão com aleatoriedade | — | testes do `GameClient` |
+| 4 | delta da `national` | só se o tráfego voltar a pesar | reavaliar com o `trafego` |
+| 6 | regiões | depende do ping real dos jogadores (`rttBuckets`) | decisão de infraestrutura |
+| 7–8 | conferência KAC, KGPS e KAICS; ativação | — | `server/kac.test.ts`; uma etapa por vez, com reversão (cada etapa pode ser desligada por variável de ambiente) |
+
+Não estão no plano, por não terem evidência de benefício:
+- WebTransport/UDP: a hospedagem não oferece UDP para serviço web;
+- rollback e lockstep;
+- confiabilidade feita pelo próprio jogo sobre o TCP;
+- uma "máquina de estados" separada sem ninguém que reaja a ela: a classificação atual ganha histerese só quando a
+  fila de P1 passar a usá-la.
+
+## 7. Pendências
+
+- Ler o `rttBuckets` de `https://nation-commander-server-production.up.railway.app/health` (bloqueado desta sessão).
+  Ele diz se vale uma segunda região.
+- Medir o custo do `onSnapshot` num aparelho real e num celular (a bancada daqui não tem GPU).
+- A Fase 1 começa só com a aprovação deste plano.
