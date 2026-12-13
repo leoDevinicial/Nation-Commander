@@ -219,65 +219,120 @@ function band(b: PartBuilder, rx: number, h: number, rz: number, y: number, colo
 // A origem `o` fica na chapa da coronha, na altura do cano (linha de mira logo acima).
 
 /**
- * Fuzil de assalto da infantaria. Referência de forma: HK416 (coronha telescópica com tubo do amortecedor, caixa
- * superior lisa com trilho contínuo, guarda-mão quadrado de quatro trilhos, carregador STANAG levemente curvo, mira
- * holográfica e quebra-chamas curto). Devolve a boca do cano.
+ * Fuzil de assalto da infantaria. Referência de forma: HK416 A5 (13/12, redesenho a partir da foto lateral): coronha
+ * de polímero grande e angulosa sobre o tubo do amortecedor, com a chapa da soleira estriada e o painel diagonal
+ * estriado do lado; caixa superior com o trilho contínuo do fim da coronha até a boca do guarda-mão; caixa inferior com
+ * o poço do carregador, guarda-mato largo e empunhadura comprida inclinada; carregador de polímero curvo para a frente;
+ * guarda-mão longo e alto com duas fileiras de fendas e furos no meio; cano curto com quebra-chamas; massas de mira
+ * rebatíveis erguidas (a de trás sobre a caixa, a da frente na ponta do guarda-mão). ≈ 0,51 de comprimento (0,84 m na
+ * escala do soldado). Devolve a boca do cano.
  */
 function hk416(b: PartBuilder, o: V3): V3 {
   const [x, y, z] = o;
   const at = (dx: number, dy: number, dz = 0): V3 => [x + dx, y + dy, z + dz];
-  const rail = '#1e2022';
-  // coronha telescópica (perfil em degrau) e tubo do amortecedor
+  const poly = '#262827';
+  const recv = '#2b2d2f';
+  const rail = '#1c1e1f';
+  const slot = '#111213';
+  const fine = modelDetail() !== 'standard';
+  // coronha (perfil: em cima reta, embaixo descendo até a soleira alta), soleira estriada e painel diagonal
   b.side(
     [
-      [0, -0.05],
-      [0, 0.026],
-      [0.022, 0.03],
-      [0.1, 0.014],
-      [0.112, -0.004],
-      [0.098, -0.02],
-      [0.045, -0.024],
-      [0.03, -0.05],
+      [0.004, -0.074],
+      [0.004, 0.008],
+      [0.014, 0.0105],
+      [0.127, 0.0105],
+      [0.127, -0.022],
+      [0.098, -0.03],
+      [0.04, -0.074],
     ],
-    0.034,
-    POLYMER,
+    0.028,
+    poly,
     at(0, 0),
   );
-  cyl(b, 0.011, 0.011, 0.07, GUN_METAL, at(0.095, -0.002), [0, 0, Math.PI / 2], 6);
-  // caixa inferior com o poço do carregador, caixa superior e alavanca de manejo
-  box(b, 0.13, 0.026, 0.03, GUN_METAL, at(0.19, -0.015));
-  box(b, 0.045, 0.04, 0.032, GUN_METAL, at(0.212, -0.024));
-  box(b, 0.15, 0.03, 0.032, '#3a3d40', at(0.195, 0.013));
-  box(b, 0.012, 0.008, 0.036, rail, at(0.127, 0.03));
-  // empunhadura inclinada para trás, guarda-mato e carregador STANAG (a base vai para a frente)
-  box(b, 0.026, 0.066, 0.026, POLYMER, at(0.155, -0.055), [0, 0, -0.3]);
-  box(b, 0.036, 0.006, 0.012, GUN_METAL, at(0.186, -0.047));
+  box(b, 0.009, 0.084, 0.03, '#171819', at(0.0045, -0.032));
+  box(b, 0.07, 0.01, 0.0292, '#1b1c1d', at(0.07, -0.038), [0, 0, 0.62]);
+  if (fine) box(b, 0.034, 0.006, 0.0292, slot, at(0.048, -0.004));
+  // tubo do amortecedor, porca e chapa traseira
+  cyl(b, 0.0115, 0.0115, 0.03, GUN_METAL, at(0.141, -0.004), [0, 0, Math.PI / 2], 7);
+  // caixa superior (com a alavanca de manejo atrás) e trilho contínuo até a ponta do guarda-mão
+  box(b, 0.13, 0.027, 0.025, recv, at(0.219, -0.0005));
+  box(b, 0.32, 0.006, 0.017, rail, at(0.3, 0.016));
+  box(b, 0.014, 0.006, 0.02, rail, at(0.158, 0.011));
+  box(b, 0.02, 0.012, 0.004, GUN_METAL, at(0.215, 0.0, 0.0135));
+  // caixa inferior, poço do carregador e guarda-mato largo com o gatilho
+  box(b, 0.125, 0.02, 0.024, recv, at(0.219, -0.024));
+  b.convex(
+    [
+      [0.235, -0.03, -0.014],
+      [0.235, -0.03, 0.014],
+      [0.283, -0.03, -0.014],
+      [0.283, -0.03, 0.014],
+      [0.236, -0.057, -0.015],
+      [0.236, -0.057, 0.015],
+      [0.282, -0.057, -0.015],
+      [0.282, -0.057, 0.015],
+    ].map(([px, py, pz]) => at(px!, py!, pz!)),
+    recv,
+  );
+  box(b, 0.05, 0.005, 0.012, recv, at(0.21, -0.062));
+  box(b, 0.005, 0.03, 0.012, recv, at(0.188, -0.048));
+  box(b, 0.005, 0.016, 0.004, GUN_METAL, at(0.213, -0.044), [0, 0, 0.3]);
+  // empunhadura comprida, inclinada para trás
   b.side(
     [
       [0, 0],
       [0.038, 0],
-      [0.05, -0.088],
-      [0.014, -0.095],
+      [0.028, -0.05],
+      [0.022, -0.09],
+      [0.016, -0.1],
+      [-0.012, -0.1],
+      [-0.01, -0.072],
+    ],
+    0.026,
+    poly,
+    at(0.15, -0.034),
+  );
+  // carregador de polímero curvo para a frente, com a base mais larga
+  b.side(
+    [
+      [0, 0],
+      [0.045, 0],
+      [0.054, -0.05],
+      [0.058, -0.1],
+      [0.014, -0.104],
+      [0.008, -0.052],
     ],
     0.024,
-    '#2f3130',
-    at(0.193, -0.042),
+    poly,
+    at(0.237, -0.04),
   );
-  // guarda-mão de quatro trilhos (as réguas dos lados quebram a luz) e trilho de cima contínuo
-  box(b, 0.13, 0.044, 0.042, '#2c2f2b', at(0.335, 0));
-  for (const dz of [-0.023, 0.023]) box(b, 0.13, 0.012, 0.006, rail, at(0.335, 0, dz));
-  box(b, 0.13, 0.006, 0.012, rail, at(0.335, -0.025));
-  box(b, 0.28, 0.008, 0.018, rail, at(0.26, 0.032));
-  // mira holográfica (caixa com capuz e lente) e massa de mira dobrável
-  box(b, 0.05, 0.008, 0.024, rail, at(0.2, 0.04));
-  box(b, 0.05, 0.034, 0.03, '#26282a', at(0.2, 0.06));
-  box(b, 0.004, 0.02, 0.022, LENS, at(0.174, 0.062));
-  box(b, 0.01, 0.024, 0.01, GUN_METAL, at(0.395, 0.046));
-  // bloco de gases, cano e quebra-chamas
-  box(b, 0.016, 0.02, 0.02, GUN_METAL, at(0.41, 0));
-  cyl(b, 0.0075, 0.0075, 0.075, GUN_METAL, at(0.4375, 0), [0, 0, Math.PI / 2], 6);
-  cyl(b, 0.011, 0.011, 0.032, '#1e2022', at(0.49, 0), [0, 0, Math.PI / 2], 6);
-  return at(0.506, 0);
+  box(b, 0.05, 0.008, 0.027, '#1b1c1d', at(0.272, -0.146));
+  // guarda-mão longo e alto: duas fileiras de fendas e os furos no meio (atravessam, aparecem dos dois lados)
+  box(b, 0.17, 0.04, 0.034, recv, at(0.37, -0.004));
+  const slots = fine ? [0.315, 0.355, 0.395, 0.432] : [0.322, 0.372, 0.422];
+  for (const dy of [0.007, -0.017]) for (const dx of slots) box(b, fine ? 0.026 : 0.032, 0.005, 0.0345, slot, at(dx, dy));
+  if (fine) for (const dx of [0.325, 0.365, 0.405]) box(b, 0.008, 0.008, 0.0345, slot, at(dx, -0.005));
+  // cano curto e quebra-chamas
+  cyl(b, 0.0075, 0.0075, 0.04, GUN_METAL, at(0.475, -0.002), [0, 0, Math.PI / 2], 6);
+  lathe(
+    b,
+    [
+      [0.492, 0.0085],
+      [0.494, 0.0095],
+      [0.512, 0.0095],
+      [0.514, 0.007],
+    ],
+    rail,
+    at(0, -0.002),
+    6,
+  );
+  // massas de mira rebatíveis erguidas: alça com a janela atrás e a massa na ponta do guarda-mão
+  box(b, 0.03, 0.01, 0.018, rail, at(0.185, 0.024));
+  box(b, 0.007, 0.022, 0.014, rail, at(0.178, 0.039));
+  box(b, 0.016, 0.01, 0.018, rail, at(0.44, 0.024));
+  box(b, 0.005, 0.03, 0.005, rail, at(0.443, 0.042));
+  return at(0.514, -0.002);
 }
 
 /**
@@ -570,12 +625,17 @@ function helmet(b: PartBuilder, a: PartBuilder, u: Uniform, sf: boolean): void {
   h.add(shell, u.helmet);
   if (fine) h.add(new THREE.TorusGeometry(0.0845, 0.0045, 3, seg), u.helmet, { pos: [0, rim + 0.002, 0], rot: [Math.PI / 2, 0, 0] });
   ha.add(new THREE.LatheGeometry([new THREE.Vector2(0.0885, rim + 0.012), new THREE.Vector2(0.0878, rim + 0.026)], seg), '#ffffff');
-  // suporte da visão noturna na frente
-  box(h, 0.014, 0.026, 0.03, GUN_METAL, [0.086, 0.045, 0], [0, 0, -0.25]);
   if (sf) {
+    // suporte da visão noturna na frente
+    box(h, 0.014, 0.026, 0.03, GUN_METAL, [0.086, 0.045, 0], [0, 0, -0.25]);
     for (const s of [-1, 1]) box(h, 0.07, 0.012, 0.008, '#2a2b28', [0, 0.034, s * 0.083]);
     box(h, 0.022, 0.036, 0.05, u.pouch, [-0.09, 0.04, 0], [0, 0, 0.3]);
     for (const s of [-1, 1]) cyl(h, 0.013, 0.013, 0.044, '#1e2022', [0.1, 0.082, s * 0.02], [0, 0, 0.45], 5);
+  } else {
+    // óculos de proteção presos na frente do capacete, com a tira em volta
+    h.add(new THREE.LatheGeometry([new THREE.Vector2(0.0865, 0.038), new THREE.Vector2(0.084, 0.05)], seg), '#2b2a25');
+    slab(h, 0.074, 0.026, 0.02, '#2b2a25', [0.084, 0.046, 0], [0, 0, -0.35]);
+    box(h, 0.004, 0.017, 0.062, '#3e4c52', [0.0945, 0.048, 0], [0, 0, -0.35]);
   }
   const m = new THREE.Matrix4().compose(new THREE.Vector3(-0.004, 0.428, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.1)), new THREE.Vector3(1.07, 1, 1.02));
   b.merge(h.build(), m);
@@ -666,6 +726,8 @@ function buildTorso(u: Uniform, sf: boolean, extras: (b: PartBuilder, a: PartBui
   } else {
     cyl(b, 0.026, 0.026, 0.066, '#4a4d36', [-0.055, 0.01, 0.124], undefined, 6);
   }
+  // exército: colete com gola protetora em volta do pescoço
+  if (!sf) b.add(new THREE.TorusGeometry(0.052, 0.015, 3, more(9, 2, 4)), u.vest, { pos: [0.002, 0.312, 0], rot: [Math.PI / 2, 0, 0], scale: [0.95, 1.12, 1] });
   head(b, u, { glasses: true, ears: !sf });
   helmet(b, a, u, sf);
   if (pack) {
@@ -691,6 +753,8 @@ function buildArms(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b
     [[0, -0.008, -0.142], hands.el, hands.l, -1],
   ] as [V3, V3, V3, number][]) {
     egg(b, sh, [0.046, 0.047, 0.042], u.cloth, 5);
+    // exército: protetor de ombro do colete por cima do deltoide
+    if (u === UNIFORMS.army) egg(b, [sh[0] - 0.002, sh[1] + 0.006, sh[2] + s * 0.006], [0.05, 0.036, 0.046], u.vest, 5);
     tube(b, [sh, el], [0.04, 0.036, 0.03], u.cloth, 6, 2, { caps: false });
     egg(b, el, [0.031, 0.031, 0.031], u.clothDark, 5);
     const wrist: V3 = [el[0] + (hand[0] - el[0]) * 0.82, el[1] + (hand[1] - el[1]) * 0.82, el[2] + (hand[2] - el[2]) * 0.82];
@@ -770,8 +834,8 @@ function buildLegs(u: Uniform, tactical = true): { thigh: THREE.BufferGeometry; 
  * Posição de tiro do fuzil: coronha no bolso do ombro direito, rosto na coronha (a linha de mira na altura dos olhos),
  * mão direita na empunhadura e a esquerda no guarda-mão; cotovelo direito aberto para fora, o esquerdo embaixo da arma.
  */
-const RIFLE_BUTT: V3 = [0.035, 0.05, 0.068];
-const RIFLE_HANDS = { r: [0.19, -0.002, 0.07] as V3, l: [0.335, 0.025, 0.06] as V3, er: [0.05, -0.13, 0.2] as V3, el: [0.19, -0.1, -0.05] as V3 };
+const RIFLE_BUTT: V3 = [0.035, 0.058, 0.068];
+const RIFLE_HANDS = { r: [0.2, 0.006, 0.07] as V3, l: [0.35, 0.02, 0.062] as V3, er: [0.05, -0.125, 0.2] as V3, el: [0.2, -0.095, -0.05] as V3 };
 /**
  * CZ BREN 2 (13/12): a luneta fica mais baixa que a mira holográfica do HK416, então a arma sobe um pouco no ombro para
  * o olho ficar atrás da ocular; mão direita na empunhadura e a esquerda embaixo do guarda-mão, atrás do batente.

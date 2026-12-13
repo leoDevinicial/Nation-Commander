@@ -147,6 +147,25 @@ de forma e proporção; o desenho é nosso e segue com cores chapadas por camada
 - **Não visto ainda:** uma partida real no navegador com dezenas de esquadras (custo de quadro) e a marcha animada com
   as peças novas; as imagens de conferência foram feitas com a montagem parada do modelo.
 
+## 6. Infantaria comum e HK416 refeita (13/12)
+
+Mesmo pedido da seção 5, agora para a infantaria básica, com a foto lateral da HK416 A5 como referência.
+
+- **HK416 (`hk416`)**, redesenhada pela foto: coronha de polímero grande e angulosa (em cima reta, embaixo descendo até a
+  soleira alta) sobre o tubo do amortecedor, soleira estriada e o painel diagonal do lado; caixa superior com alavanca
+  de manejo e janela de ejeção; trilho contínuo da coronha à ponta do guarda-mão; caixa inferior com poço do carregador,
+  guarda-mato largo e gatilho; empunhadura comprida inclinada para trás; carregador curvo para a frente com a base mais
+  larga; guarda-mão longo e alto com duas fileiras de fendas (e os furos do meio no Ultra e Ultra+); cano curto com
+  quebra-chamas; massas de mira rebatíveis erguidas (a mira holográfica saiu, porque a foto não tem). A arma subiu um
+  pouco no ombro para a linha das massas ficar na altura do olho (`RIFLE_BUTT`) e as mãos acompanham (`RIFLE_HANDS`).
+  Serve também ao municiador, ao sapador, ao da fita e ao fuzil pendurado nas costas (detector e explorador).
+- **Boneco da infantaria** (o corpo liso da seção 5 já valia para todos): óculos de proteção presos na frente do
+  capacete com a tira em volta (no lugar do suporte de visão noturna, que ficou só nas forças especiais), gola do colete
+  em volta do pescoço e protetores de ombro por cima do deltoide.
+- **Orçamento** (esquadra, `scripts/tris-tropas.ts`): infantaria 6.096 no padrão, 8.222 no Ultra e 10.348 no Ultra+;
+  antitanque 6.464 / 8.616 / 10.898; engenheiros 6.484 / 8.712 / 10.858 (forças especiais e espião sem mudança).
+- **Não mudou:** a metralhadora do metralhador (`machineGun`) e o lança-rojão.
+
 ## Testes
 
 - `src/test/gpuInfo.test.ts`: classificação das placas, nomes, `presetFx`/`resolveFx` e leitura do `imageFx` salvo.
