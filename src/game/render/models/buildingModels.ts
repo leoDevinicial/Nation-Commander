@@ -17,6 +17,7 @@ import { buildMineModel, buildQuarryModel, buildSawmillModel } from './industry.
 import { buildMarketModel, buildPortModel, buildRailStationModel } from './logistics.ts';
 import { buildAaBatteryModel, buildAirbaseModel, buildMissileSiloModel, buildResearchCenterModel } from './military.ts';
 import { buildCityHallModel } from './civic.ts';
+import { buildHq } from './hq.ts';
 import { buildHonorCommander, buildHonorKnight, buildHonorSeaman } from './statues.ts';
 
 /**
@@ -136,7 +137,17 @@ function mergeLayer(base: THREE.BufferGeometry, extra: THREE.BufferGeometry): TH
     return base.clone();
   }
   if (!hasGeometry(base)) return extra;
-  const merged = mergeGeometries([base, extra], false);
+  // a base pode ter atributos que os módulos não têm (aSurf do material por superfície): completa com zero
+  const a = base.clone();
+  for (const [x, y] of [[a, extra], [extra, a]] as const) {
+    for (const name of Object.keys(x.attributes)) {
+      if (y.getAttribute(name)) continue;
+      const src = x.getAttribute(name);
+      y.setAttribute(name, new THREE.BufferAttribute(new Float32Array(y.getAttribute('position').count * src.itemSize), src.itemSize));
+    }
+  }
+  const merged = mergeGeometries([a, extra], false);
+  a.dispose();
   extra.dispose();
   if (!merged) throw new Error('Falha ao fundir os módulos de melhoria');
   merged.computeBoundingSphere();
@@ -288,24 +299,6 @@ function slab(b: PartBuilder, size: number): void {
   b.box(size - 0.1, 0.16, size - 0.1, C.concreteDark, [0, 0.08, 0]);
 }
 
-/** Barreira de concreto tipo "New Jersey" (perfil trapezoidal), comprimento ao longo de x. */
-function jersey(b: PartBuilder, x: number, z: number, rotY = 0, len = 0.8): void {
-  b.side(
-    [
-      [-0.16, 0],
-      [0.16, 0],
-      [0.1, 0.1],
-      [0.05, 0.42],
-      [-0.05, 0.42],
-      [-0.1, 0.1],
-    ],
-    len,
-    C.concrete,
-    [x, 0.16, z],
-    [0, Math.PI / 2 + rotY, 0],
-  );
-}
-
 /** Contêiner de carga com nervuras e portas; comprimento ao longo de x. */
 function container(b: PartBuilder, pos: [number, number, number], color: string, len = 1.0, rotY = 0): void {
   const [x, y, z] = pos;
@@ -331,69 +324,6 @@ function flag(b: PartBuilder, a: PartBuilder, x: number, z: number, h: number): 
 }
 
 // ------------------------------------------------------------------ comando e militares
-
-function buildHq(): Omit<BuildingModel, 'detail'> {
-  const l = layers();
-  const { body: b, accent: a, glass: g } = l;
-  slab(b, 6);
-  // bloco principal de dois pavimentos
-  b.box(4.4, 2.2, 3.4, C.concrete, [-0.2, 1.26, 0.5]);
-  b.box(4.5, 0.12, 3.5, C.concreteDark, [-0.2, 2.42, 0.5]);
-  windows(b, g, 'z', 2.22, -2.0, 1.6, 0.9, 6);
-  windows(b, g, 'z', 2.22, -2.0, 1.6, 1.75, 6);
-  windows(b, g, 'x', 1.92, -0.8, 1.8, 0.9, 4);
-  windows(b, g, 'x', 1.92, -0.8, 1.8, 1.75, 4);
-  windows(b, g, 'x', -2.42, -0.8, 1.8, 1.75, 4);
-  // torre de comando sobre a cobertura
-  b.box(1.8, 1.4, 1.6, C.concreteLight, [-1.1, 3.18, -0.2]);
-  b.box(1.9, 0.1, 1.7, C.concreteDark, [-1.1, 3.93, -0.2]);
-  windows(b, g, 'z', 0.62, -1.7, -0.5, 3.25, 3, 0.3, 0.45);
-  windows(b, g, 'x', -0.18, -0.7, 0.3, 3.25, 2, 0.3, 0.45);
-  // entrada com marquise
-  b.box(1.4, 0.08, 0.7, C.concreteDark, [-0.2, 0.92, 2.5]);
-  b.box(0.08, 0.9, 0.08, C.concreteDark, [-0.8, 0.46, 2.8]);
-  b.box(0.08, 0.9, 0.08, C.concreteDark, [0.4, 0.46, 2.8]);
-  g.box(0.9, 0.7, 0.04, '#ffffff', [-0.2, 0.52, 2.22]);
-  // equipamentos na cobertura
-  b.box(0.6, 0.4, 0.5, C.metal, [0.9, 2.68, -0.6]);
-  b.box(0.5, 0.3, 0.4, C.metal, [1.4, 2.63, 1.2]);
-  b.cyl(0.04, 0.05, 2.0, C.steel, [-1.6, 4.95, -0.6], undefined, 6);
-  b.cyl(0.02, 0.02, 1.2, C.steel, [-0.6, 4.55, 0.3], undefined, 4);
-  b.sphere(0.06, C.red, [-1.6, 5.95, -0.6]);
-  // heliponto
-  b.cyl(1.0, 1.0, 0.06, C.asphalt, [1.6, 0.19, -1.9], undefined, 16);
-  b.box(0.12, 0.02, 0.8, C.white, [1.35, 0.23, -1.9]);
-  b.box(0.12, 0.02, 0.8, C.white, [1.85, 0.23, -1.9]);
-  b.box(0.5, 0.02, 0.12, C.white, [1.6, 0.23, -1.9]);
-  // canhão de defesa
-  b.cyl(0.32, 0.38, 0.3, C.metalDark, [-2.3, 0.3, -2.2]);
-  b.box(0.9, 0.12, 0.12, C.metalDark, [-1.9, 0.45, -2.2]);
-  // faixa e bandeira da facção
-  a.box(4.52, 0.12, 0.02, '#ffffff', [-0.2, 2.3, 2.24]);
-  a.box(1.92, 0.1, 0.02, '#ffffff', [-1.1, 3.84, 0.62]);
-  flag(b, a, 2.4, 2.4, 2.6);
-  // platibanda na cobertura, calhas e equipamentos
-  b.box(4.5, 0.14, 0.06, C.concreteDark, [-0.2, 2.55, 2.22]);
-  b.box(4.5, 0.14, 0.06, C.concreteDark, [-0.2, 2.55, -1.22]);
-  b.box(0.06, 0.14, 3.5, C.concreteDark, [2.02, 2.55, 0.5]);
-  b.box(0.06, 0.14, 3.5, C.concreteDark, [-2.42, 2.55, 0.5]);
-  downpipe(b, 1.98, 2.25, 2.42);
-  downpipe(b, -2.38, 2.25, 2.42);
-  rooftopUnit(b, 0.2, 2.48, 1.6);
-  // barreiras de concreto na frente do quartel-general
-  for (const x of [1.3, 2.15, -1.7, -2.5]) jersey(b, x, 2.75);
-
-  // antena parabólica giratória (parte animada)
-  return { base: l.build(), moving: { layers: dishLayers(), pivot: [0.9, 2.9, 1.2], kind: 'spin' }, height: 6 };
-}
-
-function dishLayers(): ModelLayers {
-  const d = layers();
-  d.body.cyl(0.05, 0.06, 0.45, C.steel, [0, 0.22, 0], undefined, 6);
-  d.body.sphere(0.55, C.white, [0.0, 0.62, 0], [0.35, 1, 1], 10);
-  d.body.cyl(0.02, 0.02, 0.5, C.steel, [0.3, 0.62, 0], [0, 0, Math.PI / 2], 4);
-  return d.build();
-}
 
 function buildBarracks(): Omit<BuildingModel, 'detail'> {
   const l = layers();

@@ -3,6 +3,7 @@ import type { BuildingType } from '../../../../shared/sim/config.ts';
 import { eraAccentMaterial } from '../materials.ts';
 import { sharedGeometry, sharedMaterial } from '../palette.ts';
 import { buildDrone, type DroneParts } from './droneModel.ts';
+import { HQ_ANCHORS } from './hq.ts';
 
 /**
  * Peças que marcam a era de cada construção (lote 1, §3.1), por cima do modelo:
@@ -22,7 +23,8 @@ export interface EraProps {
 
 const RADAR_ON: BuildingType[] = ['hq', 'barracks', 'factory', 'tower', 'airbase', 'aa_battery', 'research_center'];
 const SOLAR_ON: BuildingType[] = ['hq', 'barracks', 'factory', 'house', 'residential', 'warehouse', 'market', 'research_center', 'city_hall', 'rail_station', 'port', 'airbase'];
-const MAST_ON: BuildingType[] = ['hq', 'city_hall'];
+// o Centro de Comando já tem o mastro treliçado: na Era Digital ele ganha as antenas no próprio mastro (14/12)
+const MAST_ON: BuildingType[] = ['city_hall'];
 
 const steel = () => sharedMaterial('era-steel', () => new THREE.MeshStandardMaterial({ color: '#8e979f', roughness: 0.45, metalness: 0.75 }));
 const dark = () => sharedMaterial('era-dark', () => new THREE.MeshStandardMaterial({ color: '#2b3137', roughness: 0.5, metalness: 0.5 }));
@@ -100,7 +102,8 @@ export function buildEraProps(type: BuildingType, size: number, height: number, 
   const roof: RoofSampler = roofAt ?? ((x, z) => (Math.abs(x) <= half * 0.75 && Math.abs(z) <= half * 0.75 ? top : null));
   if (era >= 2 && RADAR_ON.includes(type)) {
     // mastro curto apoiado no telhado e prato parabólico que gira
-    const at = roofNear(roof, half * 0.55, -half * 0.55);
+    // Centro de Comando (14/12): o radar tem lugar desenhado no fundo da ala direita
+    const at = type === 'hq' ? { x: HQ_ANCHORS.radar[0], y: HQ_ANCHORS.radar[1], z: HQ_ANCHORS.radar[2] } : roofNear(roof, half * 0.55, -half * 0.55);
     if (at) {
       // escala com o edifício: em construções pequenas (torre, antiaérea) o prato não pode dominar o modelo
       const k = Math.max(0.55, Math.min(1, size / 6));
@@ -138,7 +141,28 @@ export function buildEraProps(type: BuildingType, size: number, height: number, 
       radar = r;
     }
   }
-  if (era >= 3 && SOLAR_ON.includes(type) && size >= 2) {
+  if (era >= 3 && type === 'hq') {
+    // Centro de Comando: duas mesas de painéis no telhado da ala esquerda (lugar desenhado, entre as platibandas)
+    for (const [x, y, z] of HQ_ANCHORS.solar) {
+      const p = mesh(box('solar-hq', 1.15, 0.05, 0.68), panel(), x, y + 0.26, z);
+      p.rotation.x = -0.5;
+      group.add(p);
+      for (const [dz, h] of [
+        [-0.28, 0.1],
+        [0.28, 0.42],
+      ] as const)
+        for (const dx of [-0.4, 0.4]) group.add(mesh(box(`solar-leg-${h}`, 0.04, h, 0.04), dark(), x + dx, y + h / 2, z + dz, false));
+    }
+    // e antenas de setor (telefonia e enlace de dados) presas no alto do mastro treliçado
+    const [mx, my, mz] = HQ_ANCHORS.mastTop;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.5;
+      const m = mesh(box('hq-sector', 0.08, 0.42, 0.14), white(), mx + Math.cos(a) * 0.16, my - 0.5, mz + Math.sin(a) * 0.16, false);
+      m.rotation.y = -a;
+      group.add(m);
+    }
+  }
+  if (era >= 3 && SOLAR_ON.includes(type) && type !== 'hq' && size >= 2) {
     // fileira de painéis inclinados voltados para o norte (−z), cada um sobre dois pés que descem até o telhado; um
     // painel só entra onde o telhado embaixo dele é contínuo (sem cair na borda nem atravessar uma torre)
     const n = Math.max(2, Math.min(4, Math.round(size / 1.6)));
@@ -198,7 +222,15 @@ export function buildEraProps(type: BuildingType, size: number, height: number, 
       );
     }
   }
-  if (era >= 4 && size >= 2 && type !== 'farm') {
+  if (era >= 4 && type === 'hq') {
+    // Centro de Comando: faixas de LED desenhadas sob as cornijas das alas e na torre de operações
+    const led = eraAccentMaterial(owner, 4);
+    for (const [x, y, z, l, rot] of HQ_ANCHORS.led) {
+      const m = mesh(box(`led-${l.toFixed(2)}`, l, 0.045, 0.03), led, x, y, z, false);
+      m.rotation.y = rot;
+      group.add(m);
+    }
+  } else if (era >= 4 && size >= 2 && type !== 'farm') {
     // faixa de LED na cor da facção, rente às paredes reais do modelo (medidas pelo telhado), logo abaixo da borda
     const led = eraAccentMaterial(owner, 4);
     const edge = (dx: number, dz: number): number => {

@@ -291,8 +291,10 @@ function cached<T extends THREE.Material>(key: string, make: () => T, opts: Enha
 }
 
 /** Corpo dos modelos: cores de vértice com desgaste (concreto manchado, metal sujo). */
+// 14/12: o corpo dos edifícios também lê `aSurf` (o Centro de Comando separa concreto, aço pintado e metal); sem o
+// atributo, nada muda
 export const bodyMaterial = () =>
-  cached('body', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.12, envMapIntensity: 0.7 }), { weather: 0.9, seams: true });
+  withSurf(cached('body', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.12, envMapIntensity: 0.7 }), { weather: 0.9, seams: true }));
 
 /**
  * Material por vértice (14/12): `aSurf` (gravado por `finishSoldierPart`/`finishPart`) desvia a aspereza e o metal de
@@ -365,7 +367,12 @@ const ERA_BODY: Record<number, { color: string; roughness: number; metalness: nu
 export const eraBodyMaterial = (era: number) => {
   const d = ERA_BODY[era];
   if (!d) return bodyMaterial();
-  return cached(`body-e${era}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, color: d.color, roughness: d.roughness, metalness: d.metalness, envMapIntensity: d.env }), { weather: era >= 3 ? 0.45 : 0.75, seams: true });
+  return withSurf(
+    cached(`body-e${era}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, color: d.color, roughness: d.roughness, metalness: d.metalness, envMapIntensity: d.env }), {
+      weather: era >= 3 ? 0.45 : 0.75,
+      seams: true,
+    }),
+  );
 };
 
 export const eraGlassMaterial = (era: number) => {

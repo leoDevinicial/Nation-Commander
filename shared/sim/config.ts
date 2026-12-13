@@ -1156,7 +1156,8 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     label: 'Centro de Comando',
     cost: {},
     buildSeconds: 0,
-    maxHp: 1500,
+    // 14/12: +350 (pedido do usuário; o centro de comando caía rápido demais)
+    maxHp: 1850,
     size: 3,
     income: { supplies: 1.5 },
     sight: 14,

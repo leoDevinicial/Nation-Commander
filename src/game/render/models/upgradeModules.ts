@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { BuildingType } from '../../../../shared/sim/config.ts';
 import type { SpecId } from '../../../../shared/sim/upgrades.ts';
-import { C, type PartBuilder } from './kit.ts';
+import { C, PartBuilder as PartBuilderCtor, type PartBuilder } from './kit.ts';
+import { HQ_ANCHORS, HQ_PODIUM } from './hq.ts';
 import { tractor } from './crops.ts';
 import { staticPumpjack } from './pumpjack.ts';
 import { strut } from './rigging.ts';
@@ -313,97 +314,148 @@ function conveyor({ b }: ModuleTarget, from: V3, to: V3, w = 0.22): void {
 
 // ------------------------------------------------------------------ módulos por classe
 
+/**
+ * Centro de Comando (14/12, `hq.ts`): os módulos acompanham a arquitetura nova. Os de chão ficam no pódio (as ajudas
+ * desenham sobre o piso em 0,16; `onPodium` sobe para o topo do pódio); os de telhado usam as alturas de `HQ_ANCHORS`.
+ */
+function onPodium(t: ModuleTarget, draw: (t: ModuleTarget) => void): void {
+  const tmp = { b: new PartBuilderCtor(), a: new PartBuilderCtor(), g: new PartBuilderCtor() };
+  draw(tmp);
+  const m = new THREE.Matrix4().makeTranslation(0, HQ_PODIUM - 0.16, 0);
+  for (const k of ['b', 'a', 'g'] as const) if (!tmp[k].isEmpty) t[k].merge(tmp[k].build(), m);
+}
+
 const HQ: UpgradeModule[] = [
   {
     level: 2,
     detail: true,
-    build: (t) => {
-      lamp(t, 2.72, -0.7, 1.4, Math.PI);
-      lamp(t, -2.72, 2.6, 1.4, 0);
-      lamp(t, -2.72, -0.9, 1.4, 0);
+    build: ({ b, g }) => {
+      // holofotes nos cantos da frente das alas, voltados para o pátio
+      const y = HQ_ANCHORS.wingRoof + 0.14;
+      for (const x of [-2.6, -1.2, 1.2, 2.6]) {
+        const z = 1.4;
+        b.box(0.05, 0.12, 0.05, C.metalDark, [x, y + 0.06, z]);
+        b.box(0.14, 0.09, 0.1, C.metalDark, [x, y + 0.14, z + 0.04], [0.5, 0, 0]);
+        g.box(0.1, 0.06, 0.012, '#ffffff', [x, y + 0.12, z + 0.09], [0.5, 0, 0]);
+      }
     },
   },
-  { level: 3, build: (t) => solar(t, -1.3, 2.48, 1.45, 3, 2) },
+  {
+    level: 3,
+    build: ({ b }) => {
+      // antena log-periódica (rádio de longo alcance) no fundo da ala esquerda: mastro, haste e elementos decrescentes
+      const y = HQ_ANCHORS.wingRoof;
+      b.cyl(0.025, 0.03, 1.1, C.steel, [-1.9, y + 0.55, -0.9], undefined, 6);
+      b.box(1.1, 0.03, 0.03, C.metalDark, [-1.9, y + 1.12, -0.9]);
+      for (let i = 0; i < 7; i++) {
+        const len = 0.75 - i * 0.08;
+        b.box(0.015, 0.015, len, C.steel, [-2.4 + i * 0.16, y + 1.12, -0.9]);
+      }
+    },
+  },
   {
     level: 4,
-    build: (t) => {
-      annex(t, -1.15, -2.3, 1.1, 0.85, 0.9, C.concrete, true, true);
-      acUnit(t, -1.35, 1.07, -2.35, 0.7);
-      t.b.cyl(0.02, 0.02, 0.9, C.steel, [-0.75, 1.5, -2.5], undefined, 4);
-    },
+    build: (t) =>
+      onPodium(t, (u) => {
+        // casa do gerador atrás do bloco central, com o escapamento e a condensadora
+        annex(u, -0.55, -2.15, 0.8, 0.55, 0.5, C.concreteDark, false, true);
+        acUnit(u, -0.3, 0.77, -2.15, 0.6);
+        u.b.cyl(0.04, 0.05, 0.6, C.metalDark, [-0.85, 0.16 + 0.85, -2.22], undefined, 6);
+      }),
   },
   {
     level: 5,
-    height: 6.4,
-    build: (t) => {
-      // segundo pavimento na torre de comando
-      t.b.box(1.6, 0.8, 1.4, C.concreteLight, [-1.1, 4.38, -0.2]);
-      t.b.box(1.7, 0.08, 1.5, C.concreteDark, [-1.1, 4.82, -0.2]);
-      t.g.box(1.3, 0.3, 0.03, '#ffffff', [-1.1, 4.42, 0.515]);
-      t.g.box(0.03, 0.3, 1.0, '#ffffff', [-0.285, 4.42, -0.2]);
-      t.a.box(1.62, 0.07, 0.02, '#ffffff', [-1.1, 4.7, 0.512]);
+    build: ({ b, g, a }) => {
+      // segundo convés de comando sobre a torre: bloco menor com a faixa de vidro e a laje
+      const [x, y, z] = HQ_ANCHORS.towerRoof;
+      b.box(0.92, 0.36, 0.92, C.concreteLight, [x, y + 0.18, z]);
+      for (const s of [-1, 1]) {
+        g.box(0.8, 0.14, 0.02, '#ffffff', [x, y + 0.22, z + s * 0.465]);
+        g.box(0.02, 0.14, 0.8, '#ffffff', [x + s * 0.465, y + 0.22, z]);
+      }
+      b.box(1.04, 0.07, 1.04, C.concreteDark, [x, y + 0.4, z]);
+      a.box(0.93, 0.05, 0.02, '#ffffff', [x, y + 0.33, z + 0.466]);
     },
   },
   {
     level: 6,
     spec: 'admin',
     build: (t) => {
-      for (const z of [-0.2, 0.55, 1.3]) {
-        t.b.cyl(0.025, 0.03, 2.4, C.steel, [2.62, 1.36, z], undefined, 6);
-        t.a.box(0.5, 0.3, 0.02, '#ffffff', [2.62 - 0.26, 2.35, z], [0, Math.PI / 2, 0]);
-      }
-      // átrio envidraçado na entrada
-      t.g.box(1.25, 0.72, 0.03, '#ffffff', [-0.2, 0.55, 2.86]);
-      t.g.box(0.03, 0.72, 0.6, '#ffffff', [-0.82, 0.55, 2.56]);
-      t.g.box(0.03, 0.72, 0.6, '#ffffff', [0.42, 0.55, 2.56]);
-      dish(t, -0.6, 2.48, 1.7, 0.35, 0.4);
+      // estandartes da nação nas pilastras da fachada e fileira de bandeiras no pátio
+      for (const x of [-1.1, 1.1]) t.a.box(0.16, 1.1, 0.02, '#ffffff', [x, HQ_PODIUM + 1.65, 1.62]);
+      onPodium(t, (u) => {
+        for (const x of [1.85, 2.15, 2.45]) {
+          u.b.cyl(0.02, 0.025, 1.5, C.steel, [x, 0.16 + 0.75, 1.75], undefined, 6);
+          u.a.box(0.26, 0.17, 0.015, '#ffffff', [x + 0.14, 0.16 + 1.37, 1.75]);
+        }
+      });
     },
   },
   {
     level: 6,
     spec: 'logistics_hub',
-    build: (t) => {
-      container(t, 2.5, 0.16, -0.25, '#5b6f7e', 1.0, Math.PI / 2);
-      container(t, 2.5, 0.16, 0.9, '#8a4b32', 1.0, Math.PI / 2);
-      container(t, 2.5, 0.6, 0.35, '#6d7a45', 1.0, Math.PI / 2);
-      tank(t, 0.12, -2.55, 0.28, 0.9, C.white);
-      tank(t, -0.55, -2.65, 0.22, 0.7, C.white, 0.16, false);
-    },
+    build: (t) =>
+      onPodium(t, (u) => {
+        container(u, 0.5, 0.16, -2.15, '#5b6f7e', 0.95);
+        container(u, 0.5, 0.6, -2.15, '#6d7a45', 0.95);
+        drums(u, 1.85, 1.6, 4, '#3f5a4a', 0.16);
+        drums(u, -2.2, 1.6, 4, '#7a5a3a', 0.16);
+      }),
   },
   {
     level: 6,
     spec: 'fortified',
     build: (t) => {
-      sandbags(t, 2.6, -0.7, 2.6, 2.05);
-      sandbags(t, -2.75, -1.0, -2.75, 2.2);
-      // casamata com seteira e segunda torre de defesa
-      t.b.box(0.85, 0.5, 0.7, C.concreteDark, [0.0, 0.41, -2.45]);
-      t.b.box(0.5, 0.06, 0.04, '#1b1a18', [0.0, 0.52, -2.09]);
-      t.b.cyl(0.26, 0.3, 0.24, C.metalDark, [0.0, 0.78, -2.45], undefined, 10);
-      t.b.box(0.7, 0.09, 0.09, C.metalDark, [0.0, 0.84, -2.1], [0, Math.PI / 2, 0]);
-      // persianas blindadas nas janelas da fachada
-      for (const x of [-2.0, -1.28, -0.56, 0.16, 0.88, 1.6]) t.b.box(0.32, 0.08, 0.05, C.metalDark, [x, 1.92, 2.25]);
+      // persianas de aço nas janelas das alas e sacos de areia na frente do pódio
+      const y = HQ_PODIUM + 0.92;
+      for (const x of [-1.9, 1.9]) t.b.box(1.3, 0.12, 0.05, C.oliveDark, [x, y, 1.47]);
+      for (const s of [-1, 1]) t.b.box(0.05, 0.12, s < 0 ? 2.8 : 1.8, C.oliveDark, [s * 2.74, y, s < 0 ? -0.2 : 0.3]);
+      onPodium(t, (u) => {
+        sandbags(u, 1.65, 2.38, 2.35, 2.38);
+        sandbags(u, -2.35, 2.38, -1.65, 2.38);
+      });
+      for (const x of [-1.9, 1.9]) jersey(t, x, 2.82, 0, 0.5);
     },
   },
-  { level: 7, height: 6.6, build: (t) => mast(t, 2.6, -0.45, 4.6) },
+  {
+    level: 7,
+    height: 6.6,
+    build: ({ b }) => {
+      // extensão do mastro: verga com dipolos e chicotes no alto
+      const [x, y, z] = HQ_ANCHORS.mastTop;
+      b.box(0.7, 0.025, 0.025, C.steel, [x, y + 0.2, z]);
+      for (const dx of [-0.3, 0.3]) b.cyl(0.008, 0.008, 0.36, C.steel, [x + dx, y + 0.38, z], undefined, 3);
+      b.cyl(0.01, 0.01, 0.6, C.steel, [x + 0.08, y + 0.5, z + 0.05], undefined, 3);
+    },
+  },
   {
     level: 8,
     detail: true,
-    build: (t) => {
-      pad(t, -2.7, 0.65, 0.5, 3.2, false);
-      fence(t, -2.9, -2.9, -1.8, -2.9);
-      fence(t, 0.6, -2.95, 2.9, -2.95);
-      lamp(t, 2.72, 1.7, 1.4, Math.PI);
-    },
+    build: (t) =>
+      onPodium(t, (u) => {
+        // cerca do heliponto e biruta
+        fence(u, 1.15, -2.45, 2.55, -2.45, 0.3);
+        fence(u, 2.6, -2.45, 2.6, -1.05, 0.3);
+        u.b.cyl(0.015, 0.02, 0.9, C.steel, [2.55, 0.16 + 0.45, -1.0], undefined, 5);
+        u.b.cyl(0.06, 0.03, 0.26, C.red, [2.55, 0.16 + 0.86, -0.86], [Math.PI / 2 - 0.2, 0, 0], 6);
+      }),
   },
-  { level: 9, height: 6.9, build: (t) => radome(t, -1.1, 4.86, -0.2, 0.42) },
+  { level: 9, height: 6.6, build: (t) => radome(t, HQ_ANCHORS.towerRoof[0], HQ_ANCHORS.towerRoof[1] + 0.44, HQ_ANCHORS.towerRoof[2], 0.36) },
   {
     level: 10,
-    height: 6.9,
+    height: 6.6,
     build: (t) => {
-      t.a.box(2.6, 0.42, 0.03, '#ffffff', [-0.2, 2.02, 2.245]);
-      floodMast(t, 2.75, 2.75, 2.6);
-      floodMast(t, -2.75, -2.75, 2.6);
+      // faixa da nação em volta da viseira da torre e torres de holofote nos cantos da frente
+      const [x, , z] = HQ_ANCHORS.towerRoof;
+      const y = HQ_ANCHORS.towerRoof[1] - 0.16;
+      for (const s of [-1, 1]) {
+        t.a.box(2.0, 0.06, 0.02, '#ffffff', [x, y, z + s * 1.0]);
+        t.a.box(0.02, 0.06, 2.0, '#ffffff', [x + s * 1.0, y, z]);
+      }
+      onPodium(t, (u) => {
+        floodMast(u, 2.58, 1.62, 2.2);
+        floodMast(u, -2.58, 1.62, 2.2);
+      });
     },
   },
 ];

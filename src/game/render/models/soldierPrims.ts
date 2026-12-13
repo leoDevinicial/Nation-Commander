@@ -152,6 +152,9 @@ export const SURFACE = {
   deck: [0.12, -0.1],
   /** tinta antivegetativa das obras vivas e faixa da linha d'água */
   antifoul: [0.04, -0.08],
+  /** edifícios (14/12): concreto aparente (fosco) e aço pintado (acetinado) */
+  concrete: [0.08, -0.08],
+  painted: [-0.12, 0.02],
 } as const satisfies Record<string, readonly [number, number]>;
 export type Surface = keyof typeof SURFACE;
 
