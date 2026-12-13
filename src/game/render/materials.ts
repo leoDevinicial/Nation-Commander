@@ -325,7 +325,9 @@ export function withSurf<T extends THREE.Material>(m: T): T {
  * na era, mas o desgaste e a lama usam a posição da peça no modelo (a matriz da instância), não a da peça sozinha.
  */
 export const unitPartMaterial = (era: number): THREE.Material => {
-  const d = UNIT_ERA_BODY[era];
+  // Futuro Próximo (13/12): o compósito dos veículos deixava os soldados quase pretos; no tecido, tom mais claro e
+  // menos metal (os veículos seguem com UNIT_ERA_BODY[4])
+  const d = era === 4 ? { color: '#aeb6c1', roughness: 0.55, metalness: 0.28 } : UNIT_ERA_BODY[era];
   const m = cached(
     `unit-part-e${d ? era : 0}`,
     () => {
