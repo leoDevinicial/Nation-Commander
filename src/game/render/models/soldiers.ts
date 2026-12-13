@@ -334,9 +334,9 @@ function buildTorso(u: Uniform, look: Look, extras: (b: PartBuilder, a: PartBuil
     b,
     [
       [0, 0.29, 0],
-      [0.006, 0.33, 0],
+      [0.006, 0.342, 0],
     ],
-    [0.062, 0.048],
+    [0.062, 0.046],
     u.clothDark,
     7,
     1,
@@ -346,7 +346,11 @@ function buildTorso(u: Uniform, look: Look, extras: (b: PartBuilder, a: PartBuil
   band(b, 0.084, 0.038, 0.12, 0.034, u.webbing);
   box(b, 0.008, 0.026, 0.04, HARDWARE, [0.084, 0.034, 0]);
   slab(b, 0.08, 0.05, 0.036, pouch, [-0.098, 0.028, 0]);
-  if (look.vest !== 'sf') cyl(b, 0.025, 0.025, 0.064, pouch, [-0.05, 0.012, 0.126], undefined, 7);
+  // bolsa utilitária presa no cinto, do lado (13/12: era um cilindro solto atrás), com a aba e a fivela
+  if (look.vest !== 'sf') {
+    slab(b, 0.05, 0.058, 0.03, pouch, [-0.04, 0.012, 0.13], undefined, 0.3);
+    slab(b, 0.054, 0.016, 0.034, u.webbing, [-0.04, 0.038, 0.131], undefined, 0.2);
+  }
   vest(b, a, u, look, pouch);
   if (look.pack) {
     // mochila de assalto: corpo chanfrado com o topo arredondado, bolso da frente, tiras de compressão e as alças
@@ -437,6 +441,9 @@ function vest(b: PartBuilder, a: PartBuilder, u: Uniform, look: Look, pouch: str
   // a placa de trás some atrás da mochila
   if (!look.pack || F) plate(b, PLATE_CUT, -0.064, -0.064 - thick, 0.12, u.vest, 0.05, [-0.08, 0.19]);
   band(b, 0.09, 0.08, 0.124, 0.13, u.vest);
+  // trama de fixação nas costas (onde não há mochila) e fivelas da faixa lateral (13/12)
+  if (!look.pack && F) for (const y of [0.13, 0.17, 0.21]) box(b, 0.006, 0.008, 0.16, u.webbing, [-0.064 - thick - 0.002, y, 0]);
+  for (const s of [-1, 1]) box(b, 0.03, 0.02, 0.008, HARDWARE, [0.03, 0.13, s * 0.128]);
   for (const s of [-1, 1]) slab(b, 0.024, 0.08, 0.075, u.vest, [-0.004, 0.14, s * 0.124]);
   // alças acolchoadas dos ombros
   for (const s of [-1, 1])
@@ -542,17 +549,22 @@ function buildArms(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b
     bones.push({ shoulder: sh, elbow: el, wrist, upper: L1, fore: L2 });
     // braço: deltoide no ombro e a manga até o cotovelo (ao longo de +x; z = lado de fora)
     const ua = layers();
-    egg(ua.body, [0, 0, 0], [0.048, 0.05, 0.044], u.cloth, 6);
-    if (pads) egg(ua.body, [0.004, 0.01, s * 0.008], [0.05, 0.036, 0.054], u.vest, 6);
-    tube(ua.body, [[0, 0, 0], [L1, 0, 0]], [0.042, 0.039, 0.031], u.cloth, 7, 2, { caps: false });
+    // ombro (13/12): o deltoide é uma capa achatada que desce pelo braço (antes uma bola), e o braço afina do bíceps
+    // até o cotovelo, um pouco achatado de frente (não é um cano)
+    egg(ua.body, [L1 * 0.12, 0.004, s * 0.004], [0.06, 0.044, 0.043], u.cloth, 6);
+    if (pads) egg(ua.body, [L1 * 0.1, 0.012, s * 0.01], [0.052, 0.03, 0.048], u.vest, 6);
+    tube(ua.body, [[0, 0, 0], [L1 * 0.45, 0, 0], [L1, 0, 0]], [0.04, 0.041, 0.03], u.cloth, F ? 7 : 6, F ? 3 : 1, { caps: false, ref: [0, 1, 0], ell: [1, 0.9] });
+    // dobra da manga na parte de dentro do cotovelo (só nos detalhes altos)
+    if (F) tube(ua.body, [[L1 * 0.8, -0.002, 0], [L1 * 0.98, -0.002, 0]], [0.033, 0.031], u.clothDark, 6, 1, { caps: false });
     if (patch) ua.accent.add(new THREE.BoxGeometry(0.036, 0.03, 0.004), '#ffffff', { pos: [L1 * 0.32, 0, s * 0.042] });
     const upperOut = ua.build();
     finishSoldierPart(upperOut.body);
     upper.push(upperOut);
     // antebraço: bola do cotovelo, manga e o punho da manga por cima da luva (até o pulso)
     const fa = layers();
-    egg(fa.body, [0, 0, 0], [0.031, 0.029, 0.031], u.pad, 5);
-    tube(fa.body, [[0, 0, 0], [L2, 0, 0]], [0.032, 0.03, 0.025], u.cloth, 7, 2, { caps: false });
+    // cotovelo menor (cotoveleira só quando o kit tem) e o antebraço mais cheio perto do cotovelo, afinando no pulso
+    egg(fa.body, [0, 0, 0], [0.029, 0.027, 0.029], pads ? u.pad : u.cloth, 5);
+    tube(fa.body, [[0, 0, 0], [L2 * 0.35, 0, 0], [L2, 0, 0]], [0.031, 0.033, 0.025], u.cloth, F ? 7 : 6, F ? 3 : 1, { caps: false, ref: [0, 1, 0], ell: [1, 0.88] });
     tube(fa.body, [[L2 * 0.875, 0, 0], [L2, 0, 0]], [0.029, 0.028], u.clothDark, 6, 1, { caps: false });
     const foreOut = fa.build();
     finishSoldierPart(foreOut.body);
@@ -584,15 +596,16 @@ function buildLegs(u: Uniform, tactical = true): LegParts {
       [0.006, -0.12, 0],
       [0.006, -LEG.thigh - 0.004, 0],
     ],
-    [0.064, 0.056, 0.044],
+    [0.066, 0.059, 0.045],
     u.cloth,
     7,
     3,
     { ref: [1, 0, 0], ell: [1, 0.9] },
   );
   if (tactical) {
-    slab(t, 0.058, 0.07, 0.016, u.clothDark, [0.054, -0.152, 0], [0, 0, -0.03]);
-    if (F) slab(t, 0.062, 0.02, 0.02, u.clothDark, [0.056, -0.116, 0], [0, 0, -0.03]);
+    // bolso da coxa (13/12): do tom da calça, colado à perna e um pouco para o lado; só a aba é mais escura
+    slab(t, 0.05, 0.062, 0.012, u.cloth, [0.05, -0.15, 0.012], [0, 0.25, -0.03], 0.2);
+    slab(t, 0.054, 0.016, 0.016, u.clothDark, [0.052, -0.118, 0.012], [0, 0.25, -0.03], 0.2);
   }
   const s = new PartBuilder();
   tube(
@@ -609,8 +622,8 @@ function buildLegs(u: Uniform, tactical = true): LegParts {
     { ref: [1, 0, 0], ell: [1, 0.92] },
   );
   if (tactical) {
-    // joelheira rígida com a tira atrás do joelho
-    egg(s, [0.034, -0.016, 0], [0.018, 0.036, 0.034], u.pad, 5);
+    // joelheira rígida (13/12): capa arredondada sobre a rótula, na junta, com a tira atrás do joelho
+    egg(s, [0.036, -0.006, 0], [0.022, 0.036, 0.036], u.pad, 5);
     if (F) ring(s, [0.004, -0.03, 0], 0.046, 0.046, 0.16, u.webbing, 0, 9);
     // barra da calça presa sobre o cano da bota
     tube(
@@ -833,12 +846,14 @@ function lookFor(kit: Kit, slot: number): Look {
  * sem levar o tronco junto. Fica no tronco (no referencial do quadril) em `NECK`.
  */
 export const NECK: V3 = [0, 0.33, 0];
+const HEAD_LIFT = 0.012;
 
 function headPart(look: HeadLook): ModelLayers {
   const l = layers();
   buildHead({ b: l.body, a: l.accent, g: l.glass }, look);
   const out = l.build();
-  for (const g of [out.body, out.accent, out.glass]) if (g.getAttribute('position')) g.translate(-NECK[0], -NECK[1], -NECK[2]);
+  // a cabeça sobe 1,2 cm sobre o pivô (13/12): aparece o pescoço entre a gola e a cobertura
+  for (const g of [out.body, out.accent, out.glass]) if (g.getAttribute('position')) g.translate(-NECK[0], -NECK[1] + HEAD_LIFT, -NECK[2]);
   finishSoldierPart(out.body);
   return out;
 }

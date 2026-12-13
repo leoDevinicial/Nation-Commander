@@ -380,3 +380,25 @@ instância, estado de cada um num `WalkerState` do agente, sem alocação por qu
 
 Teste: `src/test/caminhantes.test.ts` (marcham sem pular e sem escorregar o pé; parado não sai do lugar).
 
+
+## 12. Acabamento dos soldados (13/12, 1.8.18)
+
+Revisão de forma dentro do low poly, sem mudar rig, regras nem o tamanho das peças que a animação usa
+(`render/models/soldiers.ts`):
+
+- **Ombro e braço:** o deltoide virou uma capa achatada deslocada para o braço (era uma esfera no pivô); o braço
+  tem três anéis (ombro, bíceps, cotovelo) levemente achatados de frente, e o antebraço é mais cheio perto do
+  cotovelo. Cotoveleira só quando o kit tem (`pads`). Dobra da manga só no Ultra/Cinema.
+- **Pescoço:** a gola sobe até 0,342 e a cabeça é desenhada 1,2 cm acima do pivô (`HEAD_LIFT`); o pivô `NECK` não
+  mudou (o teste dos braços e o giro da cabeça seguem iguais).
+- **Pernas:** coxa um pouco mais cheia; o bolso da coxa é do tom da calça, inclinado para o lado, e só a aba é
+  escura (antes lia como um quadrado preto); a joelheira é uma capa sobre a rótula, na junta.
+- **Cinto:** o cilindro solto atrás do quadril virou uma bolsa utilitária presa no cinto, com aba.
+- **Colete:** fivelas da faixa lateral; trama de fixação nas costas quando não há mochila (Ultra/Cinema).
+- **Lama:** `mudHeight` 0,1 e `mudAmount` 0,12 no material das tropas (as solas deixaram de ler como bloco cinza).
+
+Triângulos no detalhe padrão (`npx tsx scripts/tris-tropas.ts`): infantaria 6206, antitanque 6274, forças especiais
+6400, engenheiro 6440 (antes 6266–6524; limite do teste 7200): no padrão os tubos do braço têm 6 lados e um anel por trecho.
+
+Limites conhecidos: as mãos continuam sendo as luvas da peça da arma; as poses de cada posição da esquadra não
+mudaram; a vista de costas contra o sol segue escura (é a luz da cena, não o modelo).

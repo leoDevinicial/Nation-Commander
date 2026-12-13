@@ -337,7 +337,7 @@ export const unitPartMaterial = (era: number): THREE.Material => {
     },
     // com a posição da peça no modelo, a poeira do chão fica nas botas (14/12: só até o cano; antes subia até o quadril
     // e deixava a calça toda bege); desgaste em manchas leves (sem os escorridos das chapas): tecido sujo, não metal
-    d ? { weather: 0.45, mudHeight: 0.16, mudAmount: 0.2 } : { weather: 0.55, mudHeight: 0.16, mudAmount: 0.2 },
+    d ? { weather: 0.45, mudHeight: 0.1, mudAmount: 0.12 } : { weather: 0.55, mudHeight: 0.1, mudAmount: 0.12 },
   );
   return withSurf(m);
 };

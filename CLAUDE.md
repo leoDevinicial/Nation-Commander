@@ -186,6 +186,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Armas refeitas (13/12, seção 9) em `render/models/weapons.ts`: BREN 2 e HK416 pelas fotos e lança-rojão de desenho
   próprio (`launcher`, não é mais o RPG-7); material por superfície (`gunmetal`, `polymer`, `grip`, `lens`); mãos e
   boca no mesmo lugar (teste `src/test/armas.test.ts`).
+  Acabamento (13/12, seção 12): ombro em capa, braço afinando, pescoço (`HEAD_LIFT`), bolso e joelheira, bolsa no cinto.
   Rig (13/12, seção 10): braço e antebraço em ossos com IK (`render/armRig.ts`, `poseArm`; pulso preso na peça da arma,
   ossos de tamanho fixo), cabeça própria no pescoço (`NECK`, `headPart`), quadril que divide o giro da mira, passos ao
   virar no lugar e `personaOf` (variação por soldado); teste `src/test/bracos.test.ts`.

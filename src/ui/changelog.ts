@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.18',
+    date: '13/12/2026',
+    items: [
+      "Soldados mais bem acabados, no mesmo estilo: o ombro deixou de ser uma bola e desce pelo braço, braço e antebraço afinam até o cotovelo e o pulso, o pescoço aparece entre a gola e o capacete, a joelheira assenta no joelho, o bolso da coxa é do tom da calça (só a aba mais escura), o cantil solto nas costas virou uma bolsa presa no cinto e as solas não clareiam mais de lama.",
+    ],
+  },
+  {
     version: '1.8.17',
     date: '13/12/2026',
     items: [
