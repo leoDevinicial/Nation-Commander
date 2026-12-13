@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { FOG_GLSL, GRADE_GLSL, fogUniforms } from './materials.ts';
 import { SKY } from './Sky.ts';
+import { WATER, disturbGlsl, wavesGlsl } from './water/waves.ts';
+import { WATER_SUBS, waterField } from './water/WaterField.ts';
 
 /**
  * Superfície da água com reflexo.
@@ -14,8 +16,8 @@ import { SKY } from './Sky.ts';
 export type WaterReflection = 'planar' | 'sky';
 
 /** Faixa de altura do solo codificada na textura (o relevo decorativo fica entre -0,7 e 0,9). */
-export const GROUND_MIN = -0.9;
-export const GROUND_MAX = 1.1;
+export const GROUND_MIN = WATER.ground.min;
+export const GROUND_MAX = WATER.ground.max;
 
 export interface GroundHeight {
   texture: THREE.DataTexture;
@@ -43,8 +45,6 @@ export function groundHeightTexture(heights: ArrayLike<number>, nx: number, nz: 
  * fundo real além da margem) e as cáusticas só no raso.
  */
 export const SHORE_CELLS = 30;
-/** Navios que deixam rastro de espuma na água (os mais perto da câmera). */
-export const WAKE_SHIPS = 12;
 /** Incêndios refletidos na água (os mais perto da câmera; ver `FireLayer`). */
 export const WATER_FIRES = 8;
 /**
@@ -105,6 +105,9 @@ const vertexShader = /* glsl */ `
   uniform sampler2D uGround;
   uniform vec2 uGroundRes;
   uniform vec2 uFogSize;
+  uniform float uSea;
+  uniform sampler2D uShore;
+  uniform float uHasShore;
   varying vec4 vReflUv;
   varying vec3 vWorld;
   varying vec2 vFogXZ;
@@ -112,36 +115,26 @@ const vertexShader = /* glsl */ `
   varying float vCrest;
   #include <fog_pars_vertex>
   ${GROUND_GLSL}
-  // Ondas de Gerstner: cada onda tem direção, comprimento L e amplitude A; a frequência sai da
-  // relação de dispersão de águas profundas, w = sqrt(g k), com k = 2 pi / L.
-  const float G = 3.27; // 9,81 m/s² com ~3 m por unidade do mapa
-  void gerstner(vec2 dir, float L, float A, float Q, vec2 p, inout vec3 off, inout vec3 n) {
-    float k = 6.2831853 / L;
-    float w = sqrt(G * k);
-    vec2 d = normalize(dir);
-    float f = k * dot(d, p) - w * uTime;
-    float c = cos(f);
-    float s = sin(f);
-    off.xz += Q * A * d * c;
-    off.y += A * s;
-    n.xz -= d * k * A * c;
-    n.y -= Q * k * A * s;
-  }
+  // ondas e perturbações geradas de water/waves.ts: as mesmas que o jogo consulta (WaterField)
+  ${wavesGlsl()}
+  ${disturbGlsl()}
   void main() {
     vReflUv = textureMatrix * vec4(position, 1.0);
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vec3 off = vec3(0.0);
     vec3 n = vec3(0.0, 1.0, 0.0);
     if (uWaves > 0.5) {
-      gerstner(vec2(1.0, 0.35), 5.5, 0.05, 0.6, wp.xz, off, n);
-      gerstner(vec2(-0.4, 1.0), 3.1, 0.03, 0.5, wp.xz, off, n);
-      gerstner(vec2(0.8, -0.7), 1.7, 0.016, 0.4, wp.xz, off, n);
-      gerstner(vec2(-1.0, -0.2), 0.9, 0.008, 0.3, wp.xz, off, n);
-      // ondas morrem no raso: na margem a superfície fica parada e a linha d'água não sobe nem
-      // desce pelo barranco (nem anda por cima do solo)
-      float calm = smoothstep(0.03, 0.4, wp.y - groundHeight(wp.xz));
-      off *= calm;
-      n = mix(vec3(0.0, 1.0, 0.0), n, calm);
+      // ondas morrem no raso (a linha d'água não sobe nem desce pelo barranco), crescem em mar aberto e com o tempo
+      float calm = smoothstep(${WATER.calm.from.toFixed(3)}, ${WATER.calm.to.toFixed(3)}, wp.y - groundHeight(wp.xz));
+      float offs = uHasShore > 0.5 ? texture2D(uShore, wp.xz / uFogSize).r : 0.6;
+      float scale = calm * mix(${WATER.openSea.near.toFixed(3)}, ${WATER.openSea.far.toFixed(3)}, smoothstep(0.0, 0.5, offs)) * uSea;
+      waterWaves(wp.xz, scale, off, n);
+      // perturbações locais (explosões, borrifos, submarinos): só altura, na posição de repouso como o jogo consulta
+      float e = 0.2;
+      float h0 = disturbH(wp.xz);
+      off.y += h0;
+      n.x -= (disturbH(wp.xz + vec2(e, 0.0)) - h0) / e;
+      n.z -= (disturbH(wp.xz + vec2(0.0, e)) - h0) / e;
     }
     wp.xyz += off;
     vWaveN = normalize(n);
@@ -173,9 +166,13 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uMid;
   uniform float uNatural;
   uniform vec3 uAbyss;
-  uniform vec4 uShips[${WAKE_SHIPS}];
-  uniform vec2 uShipK[${WAKE_SHIPS}];
-  uniform int uShipCount;
+  uniform sampler2D uFoamMap;
+  uniform float uFoamOn;
+  uniform vec2 uFoamTexel;
+  uniform float uSea;
+  uniform vec4 uSubs[${WATER_SUBS}];
+  uniform vec3 uSubK[${WATER_SUBS}];
+  uniform int uSubCount;
   uniform vec4 uFires[${WATER_FIRES}];
   uniform int uFireCount;
   varying vec4 vReflUv;
@@ -254,35 +251,19 @@ const fragmentShader = /* glsl */ `
     float hz = fbm(a + vec2(0.0, e)) + 0.45 * fbm(b + vec2(0.0, e));
     return vec3((h0 - hx) * 1.9, h0, (h0 - hz) * 1.9);
   }
-  // rastro dos navios: esteira de espuma atrás da popa que abre em "V" e some com a distância, e a onda da proa
-  float wake(vec2 p) {
-    float f = 0.0;
-    for (int i = 0; i < ${WAKE_SHIPS}; i++) {
-      if (i >= uShipCount) break;
-      vec4 sh = uShips[i];
-      float spd = uShipK[i].x;
-      float len = uShipK[i].y;
-      vec2 d = p - sh.xy;
-      float along = -dot(d, sh.zw);
-      float side = abs(d.x * sh.w - d.y * sh.z);
-      float behind = along - len * 0.5;
-      float tail = len * (1.6 + 2.4 * spd);
-      if (behind > -len * 1.2 && behind < tail) {
-        float t = clamp(behind / tail, 0.0, 1.0);
-        // ruído esticado no sentido do navio: a espuma sai em listras, não em nuvem
-        float n = smoothstep(0.3, 0.75, wNoise(vec2(along * 0.9 + uTime * 1.5, side * 5.0)));
-        // esteira central (turbilhão da hélice), mais larga com a distância
-        float width = len * 0.12 + max(behind, 0.0) * 0.05;
-        float core = (1.0 - smoothstep(width * 0.3, width, side)) * step(0.0, behind) * (1.0 - t) * (1.0 - t);
-        // braços do "V" (ondas de Kelvin, ~19°)
-        float arm = abs(side - max(behind, 0.0) * 0.34 - len * 0.2);
-        float kel = (1.0 - smoothstep(0.0, 0.1 + t * 0.25, arm)) * step(0.0, behind) * (1.0 - t) * (1.0 - t) * 0.45;
-        // onda da proa: espuma junto do casco na frente
-        float bow = (1.0 - smoothstep(0.0, len * 0.25, abs(along + len * 0.45))) * (1.0 - smoothstep(len * 0.12, len * 0.3, side));
-        f = max(f, ((core * (0.4 + 0.5 * n)) + kel * n + bow * 0.6) * clamp(spd, 0.0, 1.0) * 0.85);
-      }
+  // submarinos submersos (14/12): quanto da água por cima de um casco (elipse no rumo, 0–1)
+  float subWindow(vec2 p) {
+    float m = 0.0;
+    for (int i = 0; i < ${WATER_SUBS}; i++) {
+      if (i >= uSubCount) break;
+      vec4 sb = uSubs[i];
+      vec3 k = uSubK[i];
+      vec2 d = p - sb.xy;
+      float along = dot(d, sb.zw) / (k.x * 0.55);
+      float side = (d.x * sb.w - d.y * sb.z) / (k.y * 0.8);
+      m = max(m, (1.0 - smoothstep(0.1, 1.0, along * along + side * side)) * k.z);
     }
-    return clamp(f, 0.0, 1.0);
+    return m;
   }
   void main() {
     // superfície facetada (low poly): a normal vem do triângulo, com só um pouco da ondulação fina por cima
@@ -294,6 +275,16 @@ const fragmentShader = /* glsl */ `
     if (uNatural > 0.5) {
       sw = swell(vWorld.xz);
       n = normalize(vec3(sw.x * 0.26 + rip.x * 0.05 + vWaveN.x * 0.45, 1.0, sw.z * 0.26 + rip.z * 0.05 + vWaveN.z * 0.45));
+    }
+    // espuma e água mexida (FoamField): esteiras, anéis, fervura; a agitação entorta a normal do reflexo
+    vec2 fuv = vWorld.xz / uFogSize;
+    vec4 fm = uFoamOn > 0.5 ? texture2D(uFoamMap, fuv) : vec4(0.0);
+    if (uFoamOn > 0.5 && fm.g > 0.004) {
+      float gx = texture2D(uFoamMap, fuv + vec2(uFoamTexel.x, 0.0)).g - texture2D(uFoamMap, fuv - vec2(uFoamTexel.x, 0.0)).g;
+      float gz = texture2D(uFoamMap, fuv + vec2(0.0, uFoamTexel.y)).g - texture2D(uFoamMap, fuv - vec2(0.0, uFoamTexel.y)).g;
+      // agitação fina: ruído rápido onde a água está mexida (picado, não liso)
+      vec2 chop = vec2(wNoise(vWorld.xz * 6.0 + uTime * 2.3), wNoise(vWorld.xz * 6.0 - uTime * 2.1 + 5.0)) - 0.5;
+      n = normalize(n + vec3(gx * 1.6 + chop.x * fm.g * 0.9, 0.0, gz * 1.6 + chop.y * fm.g * 0.9));
     }
     vec3 v = normalize(cameraPosition - vWorld);
     float fres = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
@@ -393,10 +384,8 @@ const fragmentShader = /* glsl */ `
       float flowN = fbm(vWorld.xz * 2.4 + vec2(uTime * 0.5, -uTime * 0.35));
       float reachN = 0.09 + 0.04 * sin(uTime * 1.1 + vWorld.x * 0.6 + vWorld.z * 0.45) + flowN * 0.06;
       float edgeN = smoothstep(0.0, 0.02, depth) * (1.0 - smoothstep(reachN * 0.45, reachN, depth));
-      float crestN = smoothstep(0.085, 0.105, vCrest) * smoothstep(0.5, 0.7, flowN);
+      float crestN = smoothstep(0.1, 0.13, vCrest / max(uSea, 0.5)) * smoothstep(0.55, 0.75, flowN);
       float foamN = clamp(edgeN * smoothstep(0.35, 0.55, flowN + 0.15) + crestN * 0.3, 0.0, 1.0);
-      float wk = uShipCount > 0 ? wake(vWorld.xz) : 0.0;
-      foamN = max(foamN, wk);
       col = mix(col, vec3(0.9, 0.94, 0.94), foamN * 0.85);
       alpha = max(alpha, foamN);
     } else if (uWaves > 0.5) {
@@ -410,6 +399,31 @@ const fragmentShader = /* glsl */ `
       float foam = clamp(edge * smoothstep(0.12, 0.38, flow) + crest * 0.35, 0.0, 1.0);
       col = mix(col, vec3(0.86, 0.9, 0.9), foam * 0.75);
       alpha = max(alpha, foam);
+    }
+    // mar grosso (chuva e tempestade): água mais cinza e cristas de espuma partidas pelo vento
+    float rough = clamp((uSea - 0.9) / 0.85, 0.0, 1.0);
+    if (rough > 0.0) {
+      col = mix(col, col * vec3(0.78, 0.84, 0.86) + vec3(0.03, 0.035, 0.04), rough * 0.6);
+      // carneiros: só nas cristas mais altas, em fiapos (ruído fino), e nunca cobrindo o mar
+      float caps = smoothstep(0.1, 0.16, vCrest) * smoothstep(0.62, 0.85, wNoise(vWorld.xz * 1.7 + uTime * 0.4)) * smoothstep(0.35, 0.7, wNoise(vWorld.xz * 6.5 - uTime * 0.8));
+      col = mix(col, vec3(0.86, 0.9, 0.9), caps * rough * 0.55);
+    }
+    if (uFoamOn > 0.5) {
+      // espuma em placas e fios recortados pelo ruído em três escalas (nunca faixa branca lisa): muita espuma fica
+      // quase toda branca com furos; pouca vira só flocos
+      float fr = fm.r;
+      float fn = wNoise(vWorld.xz * 2.3 + vec2(uTime * 0.12, -uTime * 0.09)) * 0.5 + wNoise(vWorld.xz * 5.7 - uTime * 0.05) * 0.3 + wNoise(vWorld.xz * 13.0) * 0.2;
+      float fa = smoothstep(0.5, 0.74, fr * 0.8 + 0.25 * fr + (fn - 0.5) * 0.95);
+      // água aerada por baixo: turquesa clara onde a esteira mexeu, antes de ficar branca
+      col = mix(col, col * 1.1 + vec3(0.05, 0.11, 0.1), smoothstep(0.04, 0.5, fr) * 0.4);
+      col = mix(col, vec3(0.84, 0.9, 0.9), fa * 0.85);
+      alpha = max(alpha, fa * 0.92);
+    }
+    // submarino submerso: a água por cima fica mais rala e o casco aparece como sombra escura esverdeada
+    if (uSubCount > 0) {
+      float sw = subWindow(vWorld.xz);
+      alpha *= 1.0 - sw * 0.5;
+      col = mix(col, col * vec3(0.85, 0.96, 0.96), sw * 0.25);
     }
     // borda suave exatamente onde a água encontra o solo (sem serrilhado nem corte seco)
     alpha *= smoothstep(0.0, 0.035, depth);
@@ -435,9 +449,10 @@ function uniforms(): Record<string, THREE.IUniform> {
     uDeep: { value: new THREE.Color('#0f355c') },
     /** Mar aberto, longe de qualquer costa (03/11, pedido do usuário: "quanto mais profundo mais escuro"). */
     uAbyss: { value: new THREE.Color('#061a33') },
-    uShips: { value: Array.from({ length: WAKE_SHIPS }, () => new THREE.Vector4()) },
-    uShipK: { value: Array.from({ length: WAKE_SHIPS }, () => new THREE.Vector2()) },
-    uShipCount: { value: 0 },
+    uFoamMap: { value: null },
+    uFoamOn: { value: 0 },
+    uFoamTexel: { value: new THREE.Vector2(1 / 512, 1 / 512) },
+    ...waterField.uniforms,
     uFires: fireUniforms.uFires,
     uFireCount: fireUniforms.uFireCount,
     uMid: { value: new THREE.Color('#1f73a0') },
@@ -474,16 +489,8 @@ export interface WaterHandle {
    * `uWaves`). Null fora do Ultra. KAICS Adaptables+ · K-09.
    */
   waves: { readonly on: boolean; set(on: boolean): void } | null;
-  /** Navios para o rastro de espuma (posição, rumo em radianos no plano x-z e comprimento); a velocidade sai daqui. */
-  setShips(ships: readonly WakeShip[], time: number): void;
-}
-
-export interface WakeShip {
-  id: number;
-  x: number;
-  z: number;
-  heading: number;
-  length: number;
+  /** Mapa de espuma e agitação (`FoamField`): esteiras, anéis e fervura presos à superfície. */
+  setFoam(texture: THREE.Texture | null, width: number, height: number): void;
 }
 
 export interface WaterOptions {
@@ -551,6 +558,9 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
   material.uniforms.uFogSize = fogUniforms.uFogSize;
   material.uniforms.uFires = fireUniforms.uFires;
   material.uniforms.uFireCount = fireUniforms.uFireCount;
+  // estado do mar, perturbações e submarinos: os mesmos objetos que o jogo consulta (WaterField)
+  Object.assign(material.uniforms, waterField.uniforms);
+  waterField.attach({ W, H, wavesOn: !!opts.waves, ground: opts.ground?.texture ?? null, groundRes: opts.ground?.res, shore: opts.shore ?? null });
   if (opts.waves) material.uniforms.uWaves!.value = 1;
   if (opts.ground) {
     material.uniforms.uGround!.value = opts.ground.texture;
@@ -574,42 +584,25 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
         set: (on) => {
           mesh.geometry = on ? geo : flat;
           material.uniforms.uWaves!.value = on ? 1 : 0;
+          waterField.wavesOn = on;
         },
       }
     : null;
-  // velocidade de cada navio (unidades/s, suavizada) a partir da posição entre os quadros
-  const track = new Map<number, { x: number; z: number; t: number; v: number }>();
-  const setShips = (ships: readonly WakeShip[], time: number): void => {
+  const setFoam = (texture: THREE.Texture | null, width: number, height: number): void => {
     const u = material.uniforms;
-    const pos = u.uShips!.value as THREE.Vector4[];
-    const k = u.uShipK!.value as THREE.Vector2[];
-    let n = 0;
-    const seen = new Set<number>();
-    for (const sh of ships) {
-      seen.add(sh.id);
-      const prev = track.get(sh.id);
-      let v = 0;
-      if (prev) {
-        const dt = time - prev.t;
-        const inst = dt > 0 ? Math.hypot(sh.x - prev.x, sh.z - prev.z) / dt : prev.v;
-        v = prev.v + ((inst > 20 ? prev.v : inst) - prev.v) * Math.min(1, Math.max(0, dt) * 2);
-      }
-      track.set(sh.id, { x: sh.x, z: sh.z, t: time, v });
-      if (n >= WAKE_SHIPS || v < 0.15) continue;
-      pos[n]!.set(sh.x, sh.z, Math.cos(sh.heading), Math.sin(sh.heading));
-      // força 0..1 pela velocidade (os navios andam ~1,5 a 4 unidades/s)
-      k[n]!.set(Math.min(1, v / 3), sh.length);
-      n++;
-    }
-    for (const id of track.keys()) if (!seen.has(id)) track.delete(id);
-    u.uShipCount!.value = n;
+    u.uFoamMap!.value = texture;
+    u.uFoamOn!.value = texture ? 1 : 0;
+    (u.uFoamTexel!.value as THREE.Vector2).set(1 / Math.max(1, width), 1 / Math.max(1, height));
   };
   return {
     mesh,
     reflection,
     waves,
-    setShips,
-    update: (time) => (material.uniforms.uTime!.value = time),
+    setFoam,
+    update: (time) => {
+      material.uniforms.uTime!.value = time;
+      waterField.endFrame();
+    },
     dispose: () => {
       geo.dispose();
       flat?.dispose();

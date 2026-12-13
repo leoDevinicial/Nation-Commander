@@ -3,7 +3,10 @@ import type { GameSpeed, MatchStartInfo, ServerMessage } from '../../shared/prot
 import type { Command, SandboxToggle } from '../../shared/sim/commands.ts';
 import { classifyGpu, gpuLabel } from '../lib/gpuInfo.ts';
 import { BUILDINGS, CITIZEN, CITY, REPAIR, MILITARY_RESEARCH, MILITARY_RESEARCH_IDS, RECRUIT, RESOURCE_TYPES, ROAD, HIGHWAY, TUNNEL_TERRAIN, SERVICES, TICK_RATE, UNITS, emptyStockpile, type BuildingType, type MilitaryResearchId, type Terrain, type UnitType } from '../../shared/sim/config.ts';
-import { WAKE_SHIPS, type WakeShip } from './render/Water.ts';
+import { waterField } from './render/water/WaterField.ts';
+import { FoamField } from './render/water/FoamField.ts';
+import { WaterFx } from './render/water/WaterFx.ts';
+import { WaterDebug } from './render/water/WaterDebug.ts';
 import { THREAT, ThreatTracker } from './audio/threat.ts';
 import { MOD_IDS, MODS, checkModernize, pickRefitFacility, type FacilityInfo, type ModId, type ModernizeCheck } from '../../shared/sim/modernization.ts';
 import { anchorForCursor, placementError } from '../../shared/sim/placement.ts';
@@ -494,6 +497,8 @@ export class GameRuntime {
     this.scene.add(this.cargo.group);
     this.effects = new Effects(this.scene, opts.profile.maxEffects, opts.profile.dynamicLights, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic');
     this.effects.onExplosion = (at, big) => this.blastShake(at, big);
+    // água interativa: precisa do terreno (setupScene) e dos efeitos
+    this.setupWater();
     this.fires = new FireLayer(this.scene, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic', Math.min(4, Math.floor(opts.profile.dynamicLights / 2)));
     this.airLayer = new AirLayer(this.effects, this.mySlot, (id) => this.positionOf(id), opts.profile.maxEffects > 60 ? 140 : 60);
     this.fpv = new DroneFpv(container);
@@ -1388,6 +1393,22 @@ export class GameRuntime {
             attacker.visual.onFire();
             this.projectiles.fire(kind, { x: tp.x + jitter(), y: ty, z: tp.y + jitter() }, (pos, dir) => attacker.visual.fireGun(pos, dir));
           }, delay);
+    } else if (e.type === 'shot' && this.units.get(e.attackerId) && UNITS[this.units.get(e.attackerId)!.visual.type].naval) {
+      // marinha (14/12): o submarino lança torpedo (rastro de bolhas correndo até o alvo e explosão submersa, ~1 s,
+      // no tempo do som); a fragata atira granada em arco, que levanta a coluna d'água junto do navio alvo
+      const attacker = this.units.get(e.attackerId)!;
+      const target = this.units.get(e.targetId);
+      const tp = target ? target.visual.renderPos : new THREE.Vector2(e.to.x, e.to.y);
+      attacker.visual.onFire();
+      if (UNITS[attacker.visual.type].submarine) {
+        const from = attacker.visual.renderPos;
+        const fc = Math.cos(attacker.visual.facing);
+        const fs = Math.sin(attacker.visual.facing);
+        if (this.waterFx) this.waterFx.torpedo(from.x + fc * 1.2, from.y + fs * 1.2, tp.x, tp.y, 1, null);
+      } else {
+        const jitter = () => (Math.random() - 0.5) * 1.2;
+        this.projectiles.fire('howitzer', { x: tp.x + jitter(), y: 0.5, z: tp.y + jitter() }, (pos, dir) => attacker.visual.fireGun(pos, dir));
+      }
     } else if (e.type === 'shot') {
       const attacker = this.units.get(e.attackerId);
       const heavy = attacker ? attacker.visual.type === 'tank' : true;
@@ -1409,9 +1430,17 @@ export class GameRuntime {
     } else if (e.type === 'destroyed') {
       this.gatlingAt.delete(e.id);
       const heavy = e.entity === 'building' || e.entityType === 'tank' || e.entityType === 'mbt';
-      this.effects.explosion(new THREE.Vector3(e.pos.x, 0, e.pos.y), heavy);
+      const ship = e.entity === 'unit' ? (UNITS as Record<string, { naval?: boolean; submarine?: boolean }>)[e.entityType] : undefined;
+      if (ship?.submarine && this.waterFx) {
+        // submarino: explosão submersa, sem fogo (o ar e o óleo sobem por muito tempo)
+        this.waterFx.underwaterBlast(e.pos.x, e.pos.y, 1.5);
+      } else if (ship?.naval && this.waterFx) {
+        // navio: fogo no convés e a água em volta levantada pela explosão do casco
+        this.effects.explosion(new THREE.Vector3(e.pos.x, 0.6, e.pos.y), true);
+        this.waterFx.surfaceBlast(e.pos.x, e.pos.y, 1.3);
+      } else this.effects.explosion(new THREE.Vector3(e.pos.x, 0, e.pos.y), heavy);
       // veículo destruído: os destroços queimam e soltam uma coluna de fumaça escura
-      if (e.entity === 'unit' && (UNITS as Record<string, { armor: string }>)[e.entityType]?.armor === 'vehicle')
+      if (e.entity === 'unit' && (UNITS as Record<string, { armor: string }>)[e.entityType]?.armor === 'vehicle' && !ship?.submarine)
         this.effects.plume(new THREE.Vector3(e.pos.x, 0.4, e.pos.y), { count: 7, size: 1.3, rise: 5, life: 6.5, spread: 0.6, tone: 0.25, delay: 0.15 });
     } else if (e.type === 'air_strike') {
       if (e.bombers) {
@@ -1732,6 +1761,8 @@ export class GameRuntime {
     this.renderer.info.reset();
     const dt = Math.min(interval / 1000, 0.1); // limita delta após perder foco
     this.lastFrame = now;
+    // relógio da água: o mesmo para o shader e para os navios deste quadro
+    waterField.time = now / 1000;
 
     // pilotando o drone, WASD e as setas são o manche (a câmera do mapa não anda)
     if (!this.fpv.active) this.updateCameraFromKeys(dt);
@@ -1874,8 +1905,8 @@ export class GameRuntime {
       }
       this.sky.position.copy(this.camera.position);
       (this.sky.material as THREE.ShaderMaterial).uniforms.uTime!.value = now / 1000;
-      this.terrain.update(now / 1000);
-      this.feedWakes(now / 1000);
+      this.terrain.update(waterField.time);
+      this.updateWater(dt);
       this.updateThreat(now);
       // vento das folhas (movimento reduzido: parado)
       windUniforms.uWindTime.value = useSettingsStore.getState().reducedMotion || prefersReducedMotion() ? 0 : now / 1000;
@@ -2051,7 +2082,12 @@ export class GameRuntime {
       emergencyFloor: 0,
       helps: ['gpu', 'cpu'],
       stepCost: (from) => (from === 2 ? 2 : 4),
-      apply: (l) => this.effects.setBudget(fxLevels[l]!, fxSmoke(l)),
+      apply: (l) => {
+        this.effects.setBudget(fxLevels[l]!, fxSmoke(l));
+        // a água segue o mesmo orçamento: menos borrifo e menos espuma nova (a que existe termina)
+        if (this.waterFx) this.waterFx.budget = fxLevels[l]!;
+        if (this.foam) this.foam.budget = Math.max(0.4, fxLevels[l]!);
+      },
       read: () => {
         const l = fxLevels.findIndex((f) => Math.abs(f - this.effects.budget) < 1e-6);
         return l >= 0 && this.effects.smoke === fxSmoke(l) ? l : -1;
@@ -3695,20 +3731,62 @@ export class GameRuntime {
     warn('Demolir: clique numa construção ou estrada sua');
   }
 
-  /** Navios para o rastro de espuma na água (03/11): os visíveis mais perto do centro da câmera. */
-  private readonly wakeShips: WakeShip[] = [];
-  private feedWakes(time: number): void {
-    const list = this.wakeShips;
-    list.length = 0;
-    const t = this.cameraCtl.target;
-    for (const tu of this.units.values()) {
-      const v = tu.visual;
-      const def = UNITS[v.type];
-      if (!def.naval || !v.group.visible) continue;
-      list.push({ id: v.id, x: v.renderPos.x, z: v.renderPos.y, heading: v.facing, length: def.radius * 2 });
+  /**
+   * Água interativa (14/12, docs/AGUA_INTERATIVA.md): o campo do mar (consulta das ondas), o mapa de espuma, os
+   * borrifos e o painel de depuração. Tamanhos pelo preset; o mapa de espuma cobre o mapa inteiro.
+   */
+  private foam: FoamField | null = null;
+  private waterFx: WaterFx | null = null;
+  private waterDebug: WaterDebug | null = null;
+  private setupWater(): void {
+    const W = this.map.width * this.map.cellSize;
+    const H = this.map.height * this.map.cellSize;
+    const p = this.opts.profile;
+    waterField.setMap(this.map, T.Water);
+    const hasSea = this.map.terrain.some((t) => t === T.Water);
+    if (!hasSea) return;
+    const res = p.cinematic ? 2048 : p.ultra || p.terrain === 'high' ? 1024 : 512;
+    this.foam = new FoamField(W, H, res, p.terrain === 'low' ? 1536 : p.cinematic ? 6144 : 4096);
+    this.terrain.setFoam(this.foam.texture, this.foam.target.width, this.foam.target.height);
+    this.waterFx = new WaterFx(this.scene, waterField, this.foam, this.effects, p.terrain === 'low' ? 160 : p.cinematic ? 900 : 600);
+    waterField.fx = this.waterFx;
+    // explosão que cai no mar vira explosão na água (coluna, anel, espuma; sem cratera nem poeira de terra)
+    this.effects.water = {
+      isWater: (x, z) => waterField.isWater(x, z) && waterField.groundAt(x, z) < -0.3,
+      blast: (at, scale) => this.waterFx?.surfaceBlast(at.x, at.z, scale),
+      level: (x, z) => waterField.height(x, z),
+    };
+    if (WaterDebug.enabled()) {
+      this.waterDebug = new WaterDebug(waterField);
+      this.scene.add(this.waterDebug.group);
     }
-    if (list.length > WAKE_SHIPS) list.sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z));
-    this.terrain.setShips(list, time);
+  }
+
+  private disposeWater(): void {
+    this.waterFx?.dispose();
+    this.foam?.dispose();
+    this.waterDebug?.dispose();
+    this.waterFx = null;
+    this.foam = null;
+    this.waterDebug = null;
+    waterField.fx = null;
+    waterField.clearDisturbances();
+    this.effects.water = null;
+  }
+
+  /** Um quadro da água: estado do mar pelo tempo, borrifos, espuma redesenhada para o shader. */
+  private updateWater(dt: number): void {
+    const fx = this.waterFx;
+    if (!fx) return;
+    const w = this.weather?.state;
+    waterField.setWeather(w?.rain ?? 0, w?.storm ?? 0, dt);
+    fx.setView(this.cameraCtl.target.x, this.cameraCtl.target.z);
+    fx.update(this.paused ? 0 : dt);
+    this.foam?.render(this.renderer, waterField.time);
+    if (this.waterDebug) {
+      this.waterDebug.setCenter(this.cameraCtl.target.x, this.cameraCtl.target.z);
+      this.waterDebug.update();
+    }
   }
 
   centerOnHQ(): void {
@@ -5001,6 +5079,7 @@ export class GameRuntime {
       this.trackMarks.dispose();
       this.projectiles.dispose();
       for (const v of this.dying.splice(0)) v.dispose();
+      this.disposeWater();
       this.terrain.dispose();
       this.territoryLayer.dispose();
       this.mineLayer.dispose();
@@ -5048,6 +5127,7 @@ export class GameRuntime {
     weatherUniforms.uPanes.value = null;
     this.weather?.dispose();
     this.skyEnv?.dispose();
+    this.disposeWater();
     this.terrain.dispose();
     this.territoryLayer.dispose();
     this.mineLayer.dispose();

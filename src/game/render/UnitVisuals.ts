@@ -9,6 +9,8 @@ import { footAt, gaitFor, hipReach, smoothstep, solveLeg, spring, type FootPose,
 import type { ModId } from '../../../shared/sim/modernization.ts';
 import { factionColor, sharedGeometry, sharedMaterial } from './palette.ts';
 import type { TrackMarks } from './TrackMarks.ts';
+import { ShipFloat } from './water/ShipFloat.ts';
+import { waterField } from './water/WaterField.ts';
 
 const tmpM = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion();
@@ -282,7 +284,8 @@ export class UnitVisual {
   private recoil = 0;
   private bob = Math.random() * 10;
   /** Tempo das ondas sob o navio de transporte. */
-  private swell = 0;
+  /** Navio: flutuação na onda desenhada e esteira (14/12, `water/ShipFloat.ts`). */
+  private float: ShipFloat | null = null;
   /** Tampa do tubo de mísseis (Submarino Lançador): dobradiça, abertura atual (0..1) e a pedida. */
   private tube: THREE.Group | null = null;
   private tubeOpen = 0;
@@ -985,6 +988,27 @@ export class UnitVisual {
     if (!d) return false;
     d.t += dt;
     const vehicle = UNITS[this.type].armor === 'vehicle';
+    if (UNITS[this.type].naval) {
+      // naufrágio (14/12): aderna, embica e afunda devagar; a água ferve com o ar saindo e a espuma fica no lugar
+      const k = Math.min(1, d.t / 2.5);
+      const ease = 1 - (1 - k) * (1 - k);
+      this.body.rotation.x = d.side * d.tilt * 0.9 * ease;
+      this.body.rotation.z = d.side * 0.14 * ease;
+      const sink = Math.max(0, d.t - 1) * 0.2 * (1 + Math.max(0, d.t - 4) * 0.25);
+      this.body.position.y = -sink;
+      const fx = waterField.fx;
+      const L = this.float?.hull.length ?? 2;
+      if (fx && d.t < 8 && Math.random() < dt * 5) {
+        const c = Math.cos(this.facing);
+        const s2 = Math.sin(this.facing);
+        const along = (Math.random() - 0.5) * L * 0.8;
+        const x = this.renderPos.x + c * along;
+        const z = this.renderPos.y + s2 * along;
+        fx.bubbles(x, z, 3, 0.3);
+        fx.stamp({ x, z, life: 6, r0: 0.25, r1: 0.8, foam: 0.5, rough: 0.7 });
+      }
+      return d.t < 9;
+    }
     if (vehicle) {
       // tomba de lado, a torre fica torta e os destroços afundam no fim
       const k = Math.min(1, d.t / 0.6);
@@ -1007,10 +1031,14 @@ export class UnitVisual {
    * suspensão, torre, recuo, barra de vida) fica para o próximo, com o tempo acumulado.
    */
   update(dt: number, moving: boolean, aimAngle: number | null, hpFraction: number, showHp: boolean, camera: THREE.Camera, deployed = false, animate = true): void {
-    // navio (03/11): flutua na linha d'água (a superfície do mar fica em y = -0,25) e balança nas ondas
+    // navio (14/12): senta na onda desenhada (sondagem do casco no WaterField), com inércia e esteira
     const naval = UNITS[this.type].naval;
-    if (naval) this.swell += dt;
-    this.group.position.set(this.renderPos.x, (naval ? -0.25 + Math.sin(this.swell * 1.4 + this.id) * 0.035 : 0) + this.airborne, this.renderPos.y);
+    const fp = naval ? this.floatPose(dt) : null;
+    this.group.position.set(this.renderPos.x, (fp ? fp.y : 0) + this.airborne, this.renderPos.y);
+    if (fp && this.death === null) {
+      this.body.rotation.x = fp.roll;
+      this.body.rotation.z = fp.pitch + this.kickAngle();
+    }
     if (this.tube) {
       // a tampa gira na dobradiça até ficar quase de pé
       this.tubeOpen += ((this.tubeWant ? 1 : 0) - this.tubeOpen) * Math.min(1, dt * 3);
@@ -1124,12 +1152,36 @@ export class UnitVisual {
       this.fireKick *= Math.exp(-dt * 6);
       // mola amortecida: afunda a traseira no tiro e volta passando um pouco do ponto
       const kick = this.fireKick * Math.sin((1 - this.fireKick) * Math.PI * 1.6) * 0.035;
-      this.body.rotation.x = this.roll + (naval ? Math.sin(this.swell * 1.1 + this.id) * 0.03 : 0);
-      this.body.rotation.z = this.pitchTilt + (naval ? Math.sin(this.swell * 0.8 + this.id * 2) * 0.015 : rumble) + kick;
+      if (!fp) {
+        this.body.rotation.x = this.roll;
+        this.body.rotation.z = this.pitchTilt + rumble + kick;
+      }
     }
     this.hp.set(hpFraction);
     this.hp.group.visible = showHp;
     if (showHp) this.hp.face(camera);
+  }
+
+  /** Navio: cria a flutuação na primeira vez (casco medido pelo modelo) e avança um quadro. */
+  private floatPose(dt: number): ReturnType<ShipFloat['update']> {
+    if (!this.float) {
+      // medidas do casco pelo modelo (sem rumo), antes de qualquer giro
+      const box = new THREE.Box3().setFromObject(this.body);
+      const size = box.getSize(new THREE.Vector3());
+      this.float = new ShipFloat({ length: Math.max(0.6, size.x), beam: Math.max(0.3, size.z) }, !!UNITS[this.type].submarine);
+      // guinada por fora, depois jogo no eixo do casco e caturro: o navio não "roda" em torno do x do mundo
+      this.body.rotation.order = 'YXZ';
+    }
+    const fl = this.float;
+    if (this.death !== null) return fl.pose;
+    const pose = fl.update(dt, this.renderPos.x, this.renderPos.y, this.facing);
+    if (fl.submarine && pose.depth > 0.02) waterField.markSub(this.renderPos.x, this.renderPos.y, this.facing, fl.hull.length, fl.hull.beam, pose.depth);
+    return pose;
+  }
+
+  /** Coice do tiro no casco (mola amortecida), o mesmo dos veículos. */
+  private kickAngle(): number {
+    return this.fireKick * Math.sin((1 - this.fireKick) * Math.PI * 1.6) * 0.035 * 0.5;
   }
 
   dispose(): void {

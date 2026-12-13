@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { waterField } from './water/WaterField.ts';
 import { TICK_RATE } from '../../../shared/sim/config.ts';
 import type { AirView } from '../../../shared/sim/snapshot.ts';
 import type { Effects } from './Effects.ts';
@@ -1405,6 +1406,8 @@ export class AirLayer {
 
   /** Borrifo da saída: coluna de água, anel de espuma rente ao mar e vapor. */
   private splash(x: number, z: number): void {
+    // a água sente a saída (14/12): anel, domo e espuma na superfície, no mesmo lugar do borrifo
+    waterField.fx?.splash(x, z, 'large');
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
       const v = 2.2 + Math.random() * 1.2;

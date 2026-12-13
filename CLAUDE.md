@@ -190,6 +190,11 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   elétrica em P), lote nunca na célula que a estrada diagonal corta (`crossedByDiagonal`), espião articulado e cogumelo
   nuclear em anel que rola (`NuclearBlast`).
 
+- Água interativa (`docs/AGUA_INTERATIVA.md`, 14/12): ondas num modelo único (`render/water/waves.ts`, gera o GLSL) e
+  consulta do jogo em `waterField` (`WaterField.height`, a mesma onda desenhada; teste em `src/test/agua.test.ts`);
+  navios flutuam por sondagem do casco (`ShipFloat`), esteira e anéis num mapa de espuma (`FoamField`), borrifo,
+  coluna, bolhas, torpedo e explosão submersa em `WaterFx`; explosão rente ao chão no mar vira explosão na água
+  (`Effects.water`). Só visual. Depuração: `localStorage.ncWaterDebug = '1'` (só dev).
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886
   e SeaMan (nicks exatos); cívicas, uma de cada por nação; atraem casas/comércio e, na área (`Simulation.honorCovers`),
   quartel/fábrica/porto produzem 20% mais rápido, 30% mais barato e com +10% de vida (`ProduceContext.honor`).

@@ -190,8 +190,8 @@ export interface TerrainHandle {
   reflection: WaterHandle['reflection'];
   /** Ondas da água (Alto e acima), que o KGPS pode trocar por um plano simples. */
   waves: WaterHandle['waves'];
-  /** Rastro de espuma dos navios (ver `WaterHandle.setShips`). */
-  setShips: WaterHandle['setShips'];
+  /** Mapa de espuma da água (ver `WaterHandle.setFoam`). */
+  setFoam: WaterHandle['setFoam'];
   /**
    * Esconde árvores, arbustos e pedras decorativos que ficam sob construções (retângulos em
    * coordenadas de mundo) e devolve os que voltaram a ficar livres. Retorna true se algo mudou.
@@ -609,7 +609,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
     update: water.update,
     reflection: water.reflection,
     waves: water.waves,
-    setShips: water.setShips,
+    setFoam: water.setFoam,
     clearUnder,
     markDepleted,
     repaint,

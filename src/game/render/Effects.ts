@@ -13,6 +13,18 @@ interface Effect {
   dispose: () => void;
 }
 
+/**
+ * Ligação com a água (14/12): explosão que cai no mar vira explosão na água (coluna, anel e espuma do `WaterFx`), sem
+ * cratera nem poeira de terra. O runtime liga quando o mapa tem mar.
+ */
+export interface WaterHook {
+  isWater(x: number, z: number): boolean;
+  /** Explosão na superfície; `scale` 1 = explosão comum. */
+  blast(at: THREE.Vector3, scale: number): void;
+  /** Altura da superfície no ponto (a mesma das ondas desenhadas). */
+  level(x: number, z: number): number;
+}
+
 /** Luz pontual reaproveitada (o número de luzes é fixo para não recompilar shaders). */
 interface PooledLight {
   light: THREE.PointLight;
@@ -217,9 +229,33 @@ export class Effects {
    * as explosões dentro dos impactos de míssil e das ignições (o tremor tem teto, não soma além dele).
    */
   onExplosion: ((at: THREE.Vector3, big: boolean) => void) | null = null;
+  /** Água do mapa (null sem mar). */
+  water: WaterHook | null = null;
+
+  /** O ponto, rente ao chão (não no convés de um navio nem no ar), cai no mar. */
+  private wet(at: { x: number; z: number; y?: number }): boolean {
+    return !!this.water && (at.y ?? 0) < 0.3 && this.water.isWater(at.x, at.z);
+  }
+
+  /**
+   * Explosão no mar: o fogo é só um clarão rente à água (não há o que queimar); a água faz o resto (coluna, coroa,
+   * névoa, espuma e anéis), na altura da onda desenhada.
+   */
+  private wetExplosion(at: THREE.Vector3, big: boolean): void {
+    const y = this.water!.level(at.x, at.z);
+    const p = new THREE.Vector3(at.x, y, at.z);
+    this.glow(p, '#ff9a4a', big ? 110 : 40, big ? 14 : 8, big ? 0.5 : 0.3);
+    this.lensFlare(new THREE.Vector3(at.x, y + 0.5, at.z), big ? 9 : 5, '#ffd2a0', big ? 0.4 : 0.25, 0.7);
+    this.flash(new THREE.Vector3(at.x, y + 0.35, at.z), big ? 1.5 : 0.8, '#ffc27a', big ? 0.22 : 0.14);
+    this.water!.blast(p, big ? 1.5 : 0.8);
+  }
 
   explosion(at: THREE.Vector3, big: boolean): void {
     this.onExplosion?.(at, big);
+    if (this.wet(at)) {
+      this.wetExplosion(at, big);
+      return;
+    }
     this.glow(at, '#ff8a3a', big ? 160 : 60, big ? 18 : 10, big ? 0.9 : 0.5);
     this.lensFlare(new THREE.Vector3(at.x, at.y + (big ? 1.2 : 0.7), at.z), big ? 14 : 7, '#ffc68a', big ? 0.7 : 0.4);
     if (this.smokeMode === 'cinematic') this.fireball(at, big);
@@ -486,6 +522,8 @@ export class Effects {
 
   /** Marca escura de queimado no chão, que esmaece devagar. */
   scorch(at: { x: number; y: number }, radius: number, life: number): void {
+    // água não queima: sem marca no mar
+    if (this.wet({ x: at.x, z: at.y })) return;
     const material = new THREE.MeshBasicMaterial({ map: glowTexture(), color: '#000000', transparent: true, depthWrite: false, opacity: 0 });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
     m.rotation.x = -Math.PI / 2;
@@ -531,6 +569,9 @@ export class Effects {
 
   /** Impacto do míssil: clarão cegante, bola de fogo, cogumelo de fumaça, poeira e queimado. */
   missileImpact(at: THREE.Vector3, radius: number): void {
+    // no mar: coluna d'água grande, anéis largos e vapor no lugar da poeira; sem cratera
+    const wet = this.wet(at);
+    if (wet) this.water!.blast(new THREE.Vector3(at.x, this.water!.level(at.x, at.z), at.z), Math.min(3.2, 1.2 + radius * 0.35));
     this.light(at, '#fff0c8', 520, radius * 9, 1.8);
     this.softFlash(at.clone().setY(3), radius * 9, '#ffffff', 0.45);
     this.softFlash(at.clone().setY(2), radius * 4, '#ffd28a', 1.2);
@@ -539,7 +580,7 @@ export class Effects {
     // cogumelo: haste escura que sobe e um chapéu que abre no alto
     this.plume(at, { count: 10, size: radius * 1.1, rise: radius * 3.2, life: 10, spread: radius * 0.4, tone: 0.35 });
     this.plume(at, { count: 14, size: radius * 1.4, rise: radius * 3.8, life: 12, spread: radius * 1.5, cap: true, tone: 0.5, delay: 0.04 });
-    this.plume(at, { count: 18, size: radius * 1, rise: 1, life: 6.5, spread: radius * 2.8, ground: true, tone: 0.8 });
+    this.plume(at, { count: 18, size: radius * 1, rise: 1, life: 6.5, spread: radius * 2.8, ground: true, tone: wet ? 1.6 : 0.8 });
     this.scorch({ x: at.x, y: at.z }, radius, 40);
   }
 
@@ -556,7 +597,7 @@ export class Effects {
       const r = radius * (0.7 + Math.random() * 0.35);
       this.explosion(new THREE.Vector3(at.x + Math.cos(a) * r, 0, at.z + Math.sin(a) * r), i % 2 === 0);
     }
-    this.plume(at, { count: 22, size: radius * 1.1, rise: 1.4, life: 9, spread: radius * 3.8, ground: true, tone: 0.75, delay: 0.08 });
+    this.plume(at, { count: 22, size: radius * 1.1, rise: 1.4, life: 9, spread: radius * 3.8, ground: true, tone: this.wet(at) ? 1.6 : 0.75, delay: 0.08 });
     for (let i = 0; i < 16; i++) {
       if (this.items.length >= this.cap) return;
       const m = new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffa648', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
