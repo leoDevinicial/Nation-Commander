@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.14',
+    date: '13/12/2026',
+    items: [
+      "Infantaria corrigida: os três soldados da esquadra agora carregam o mesmo fuzil HK416 (um deles aparecia com a metralhadora das forças especiais).",
+      "Navios redesenhados: cascos com proa, costado e popa de verdade, convés, casco pintado abaixo da linha d'água e luzes de navegação à noite. Cada classe se move do seu jeito: a lancha é ágil, e o porta-aviões vira devagar.",
+      "Centro de Comando redesenhado em todas as eras (pódio, alas, bloco central, torre de comando e mastro) e mais resistente: 1850 de vida (era 1500).",
+      "Força aérea redesenhada: caças, bombardeiro, drones e cargueiros ganharam modelos novos, com asas de perfil real, camuflagem e trem de pouso (estacionados, agora apoiam nas rodas). O C-5 tem modelo próprio, e cada classe voa do seu jeito: o caça vira rápido e inclina muito, e os pesados têm inércia.",
+    ],
+  },
+  {
     version: '1.8.13',
     date: '13/12/2026',
     items: [
