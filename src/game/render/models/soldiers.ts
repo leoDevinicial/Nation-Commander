@@ -240,12 +240,37 @@ function machineGun(b: PartBuilder, o: V3): V3 {
   return at(0.71, 0);
 }
 
-/** Arma pendurada nas costas (fuzil de lado, na diagonal), para quem leva outra coisa nas mãos. */
-function slungRifle(b: PartBuilder): void {
+/**
+ * Fuzil pendurado nas costas (13/12, refeito), para quem leva outra coisa nas mãos. O mesmo HK416 das mãos, sem mudar
+ * nada nele: deitado de lado sobre as costas (a face lateral virada para trás), na diagonal, com a coronha alta atrás do
+ * ombro direito e o cano descendo para o quadril esquerdo, e encostado por fora do que houver nas costas (colete,
+ * mochila ou rádio: a superfície é medida nas peças já montadas, então nunca atravessa). Vai fundido na peça do
+ * tronco, então acompanha o corpo em toda animação. A bandoleira sai da coronha, passa sobre o ombro direito, cruza o
+ * peito até o quadril esquerdo e volta à argola da frente do fuzil.
+ */
+function slungRifle(b: PartBuilder, strap: string): void {
+  const tilt = 0.44;
+  const c = Math.cos(tilt);
+  const s = Math.sin(tilt);
+  // eixos do fuzil no tronco: cano (x do fuzil) descendo para a esquerda, topo (y) para a direita, lateral (z) para trás
+  const along = new THREE.Vector3(0, -c, -s);
+  const top = new THREE.Vector3(0, -s, c);
+  const side = new THREE.Vector3().crossVectors(along, top);
+  const butt = new THREE.Vector3(0, 0.37, 0.1);
+  // costas medidas ao longo do caminho do fuzil (ombro direito até o quadril esquerdo), mais a meia-espessura da arma
+  const back = b.backAt(-0.05, 0.38, 0.16);
+  butt.x = (Number.isFinite(back) ? back : -0.11) - 0.03;
   const g = new PartBuilder();
-  hk416(g, [-0.27, 0, 0]);
-  const m = new THREE.Matrix4().compose(new THREE.Vector3(-0.19, 0.17, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0.15, 0.9, 'XYZ')), new THREE.Vector3(1, 1, 1));
+  hk416(g, [0, 0, 0]);
+  const m = new THREE.Matrix4().makeBasis(along, top, side).setPosition(butt);
   b.merge(g.build(), m);
+  // bandoleira: argola da coronha → sobre o ombro direito → peito → quadril esquerdo → argola da frente
+  const at = (t: number, up = 0): V3 => {
+    const p = butt.clone().addScaledVector(along, t).addScaledVector(top, up);
+    return [p.x, p.y, p.z];
+  };
+  const pts: V3[] = [at(0.04, -0.02), [-0.06, 0.345, 0.118], [0.03, 0.33, 0.12], [0.1, 0.2, 0.03], [0.09, 0.07, -0.1], [-0.04, 0.03, -0.14], at(0.48, -0.02)];
+  for (let i = 0; i < pts.length - 1; i++) limb(b, pts[i]!, pts[i + 1]!, 0.009, 0.009, strap);
 }
 
 // ------------------------------------------------------------------ peças do corpo
@@ -872,7 +897,7 @@ function kitBase(kit: Kit, slot: number): Omit<KitDef, 'head'> {
         torso: torsoKey,
         arms: 'detector',
         carry: 0,
-        buildTorso: () => buildTorso(u, look, (b) => slungRifle(b)),
+        buildTorso: () => buildTorso(u, look, (b) => slungRifle(b, u.webbing)),
         // detector de minas: haste até o chão, à frente, e o prato rente ao solo
         buildArms: () =>
           armsWith(u, { r: [0.12, -0.13, 0.08], l: [0.22, -0.18, 0.01], er: [0.03, -0.15, 0.19], el: [0.13, -0.15, -0.08] }, (b) => {
@@ -929,7 +954,7 @@ function kitBase(kit: Kit, slot: number): Omit<KitDef, 'head'> {
             box(b, 0.03, 0.05, 0.06, HARDWARE, [-0.205, 0.26, 0.03]);
             limb(b, [-0.18, 0.3, 0.06], [-0.2, 0.95, 0.06], 0.006, 0.004, GUN_METAL);
             box(a, 0.04, 0.04, 0.04, '#ffffff', [-0.2, 0.96, 0.06]);
-            slungRifle(b);
+            slungRifle(b, u.webbing);
           }),
         buildArms: () =>
           armsWith(u, { r: [0.1, 0.105, 0.05], l: [0.1, 0.105, -0.05], er: [0.03, -0.15, 0.17], el: [0.03, -0.15, -0.17] }, (b) => {

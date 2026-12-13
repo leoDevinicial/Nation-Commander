@@ -40,6 +40,23 @@ export class PartBuilder {
   private readonly parts: THREE.BufferGeometry[] = [];
   private readonly tmpColor = new THREE.Color();
 
+  /**
+   * O ponto mais atrás (menor x) das peças já juntadas dentro da faixa de altura e de largura dada: a superfície das
+   * costas onde algo vai ser encostado (fuzil pendurado sobre o colete, a mochila ou o rádio, 13/12).
+   */
+  backAt(yMin: number, yMax: number, zAbs: number): number {
+    let min = Infinity;
+    for (const g of this.parts) {
+      const p = g.getAttribute('position');
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i);
+        if (y < yMin || y > yMax || Math.abs(p.getZ(i)) > zAbs) continue;
+        min = Math.min(min, p.getX(i));
+      }
+    }
+    return min;
+  }
+
   add(source: THREE.BufferGeometry, color: THREE.ColorRepresentation, o: PartOpts = {}): this {
     const g = source.index ? source.toNonIndexed() : source.clone();
     g.deleteAttribute('uv');
