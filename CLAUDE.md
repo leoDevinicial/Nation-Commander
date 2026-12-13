@@ -208,6 +208,10 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   (`hull`, `deck`, `antifoul` no `SURFACE`, `withSurf` no material naval); perfis de movimento por classe
   (`SHIP_PROFILES`, `shipClass`), guinada com inércia (`UnitVisual.drawnFacing`: use-o, não `facing`, em tudo que sai do
   navio), mergulho em smoothstep e luzes de navegação (`navLights`) à noite. Teste em `src/test/navios.test.ts`.
+- Força aérea (`docs/FORCA_AEREA_REDESENHO.md`, 13/12): aeronaves em `render/models/aircraft.ts` sobre o kit
+  `render/models/aeroKit.ts` (fuselagem por seções, asa com perfil, pintura por face); `airframe(kind)` dá camadas, trem
+  e âncoras (bocais, ponta da asa, deriva, `gearDrop`), e a `AirLayer` usa só as âncoras. Voo por classe em
+  `FLIGHT_PROFILE`; o C-5 (`airlifter`) tem modelo próprio. Teste em `src/test/aeronaves.test.ts`.
 - Centro de Comando (`docs/CENTRO_DE_COMANDO.md`, 14/12): 1850 de vida; modelo próprio em `render/models/hq.ts`
   (pódio, alas, bloco central, torre de comando, mastro); peças de era e módulos de melhoria usam `HQ_ANCHORS` e
   `onPodium`, nunca a amostragem do telhado. Teste em `src/test/hq.test.ts`.

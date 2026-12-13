@@ -155,6 +155,11 @@ export const SURFACE = {
   /** edifícios (14/12): concreto aparente (fosco) e aço pintado (acetinado) */
   concrete: [0.08, -0.08],
   painted: [-0.12, 0.02],
+  /** aeronaves (14/12): tinta fosca da fuselagem, compósito do radome e das carenagens, metal quente dos bocais e pneus */
+  airframe: [0.06, -0.15],
+  composite: [0.14, -0.2],
+  exhaust: [-0.18, 0.42],
+  tire: [0.3, -0.25],
 } as const satisfies Record<string, readonly [number, number]>;
 export type Surface = keyof typeof SURFACE;
 
@@ -199,11 +204,12 @@ export function finishSoldierPart(g: THREE.BufferGeometry): THREE.BufferGeometry
     // oclusão: até 22% mais escuro nas faces viradas para baixo; tom com ±3% de variação lenta (só nos tecidos)
     const ny = nor.getY(i);
     let k = 1 - 0.22 * Math.max(0, -ny) * Math.max(0, -ny);
-    if (s === 'fabric' || s === 'knit') {
+    if (s === 'fabric' || s === 'knit' || s === 'airframe') {
       const x = pos.getX(i);
       const y = pos.getY(i);
       const z = pos.getZ(i);
-      k *= 1 + 0.03 * Math.sin(x * 41 + y * 23) * Math.cos(z * 37 - y * 17);
+      // aeronaves: manchas maiores e mais leves (retoques de tinta entre painéis, sem sujeira)
+      k *= s === 'airframe' ? 1 + 0.035 * Math.sin(x * 9 + z * 3) * Math.cos(z * 11 - x * 4) : 1 + 0.03 * Math.sin(x * 41 + y * 23) * Math.cos(z * 37 - y * 17);
     }
     // desgaste das armas (13/12): faces de cima do metal e do polímero um pouco mais claras (quina gasta pelo uso)
     if (s === 'gunmetal' || s === 'polymer') k *= 1 + (s === 'gunmetal' ? 0.12 : 0.07) * Math.max(0, ny) ** 3;

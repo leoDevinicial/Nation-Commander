@@ -301,7 +301,7 @@ export const bodyMaterial = () =>
  * cada superfície (tecido, borracha, metal das armas; costado, convés e obras vivas dos navios); sem o atributo, fica
  * como era.
  */
-function withSurf<T extends THREE.Material>(m: T): T {
+export function withSurf<T extends THREE.Material>(m: T): T {
   if (m.userData.surf) return m;
   m.userData.surf = true;
   const fogCompile = m.onBeforeCompile.bind(m);
@@ -422,3 +422,11 @@ export function disposeMaterials(): void {
   for (const m of cache.values()) m.dispose();
   cache.clear();
 }
+
+/**
+ * Corpo das aeronaves (14/12): tinta fosca com o acabamento por superfície (`aSurf`: fuselagem, compósito, bocais,
+ * pneus). Sem a névoa de guerra do mapa (a aeronave nossa sobre área inexplorada continua visível).
+ */
+let airBody: THREE.Material | null = null;
+export const aircraftBodyMaterial = (): THREE.Material =>
+  (airBody ??= withSurf(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0.28, envMapIntensity: 0.9 })));

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { C, layers, type ModelLayers, type PartBuilder } from './kit.ts';
 import { railing, strut } from './rigging.ts';
+import { ATTACK_DRONE_PROP_X, BOMBER_WING, buildAttackDrone, buildBomber, buildDeltaFighter, buildHeavyCargo, buildLightFighter, buildReconUav, buildStrategicAirlifter, buildTurbopropCargo, scaled, type AircraftBuild } from './aircraft.ts';
 import type { BuildingModel, ModelAnim } from './buildingModels.ts';
 
 /**
@@ -26,432 +27,11 @@ function lathe(b: PartBuilder, prof: [number, number][], color: string, at: V3, 
   b.add(g, color, { pos: at, scale: [1, squash[0], squash[1]] });
 }
 
-/** Ângulos do torno (após girar para +x): topo, lados e barriga da fuselagem. */
-const TOP = Math.PI * 1.5;
 
-/** Planta espelhada em z (asa, canard, estabilizador): pontos (x, z) só do lado +z. */
-function mirrored(b: PartBuilder, half: [number, number][], thick: number, color: string, at: V3): void {
-  const pts: [number, number][] = [...half, ...half.slice(1, -1).reverse().map(([x, z]) => [x, -z] as [number, number])];
-  b.plan(pts, thick, color, at);
-}
-
-/** Míssil ar-ar na ponta da asa (Sidewinder/IRIS-T): corpo branco, ogiva e aletas. */
-function wingtipMissile(b: PartBuilder, x: number, y: number, z: number, s: number): void {
-  b.cyl(0.018 * s, 0.018 * s, 0.5 * s, '#dcdcd6', [x, y, z], [0, 0, Math.PI / 2], 8);
-  b.cyl(0, 0.018 * s, 0.07 * s, '#5b6066', [x + 0.285 * s, y, z], [0, 0, -Math.PI / 2], 8);
-  for (const r of [0, Math.PI / 2]) b.box(0.07 * s, 0.006 * s, 0.09 * s, '#b9bab4', [x - 0.2 * s, y, z], [r, 0, 0]);
-  for (const r of [0, Math.PI / 2]) b.box(0.05 * s, 0.006 * s, 0.07 * s, '#b9bab4', [x + 0.16 * s, y, z], [r, 0, 0]);
-}
-
-const F5 = { base: '#a2aaa3', green: '#5b6f50', dark: '#3e4f3d', metal: '#3a3d40' };
-
-/**
- * F-5EM Tiger II da FAB (nariz para +x): fuselagem fina e longa com nariz pontudo, asa trapezoidal
- * baixa com mísseis nas pontas, estabilizadores baixos, deriva única, dois bocais, tanque ventral
- * e camuflagem em verde e cinza.
- */
-function fighter(b: PartBuilder, a: PartBuilder, g: PartBuilder, at: V3, s = 1): void {
-  const [x, y, z] = at;
-  const P = (dx: number, dy: number, dz: number): V3 => [x + dx * s, y + dy * s, z + dz * s];
-  const body: [number, number][] = [
-    [-1.0, 0.07],
-    [-0.94, 0.1],
-    [-0.6, 0.12],
-    [-0.2, 0.13],
-    [0.15, 0.125],
-    [0.45, 0.105],
-    [0.7, 0.075],
-    [0.9, 0.042],
-    [1.07, 0.012],
-    [1.12, 0],
-  ];
-  lathe(b, body, F5.base, at, s, [0.95, 0.85]);
-  // camuflagem: manchas verdes sobre o dorso e os flancos
-  const patch = (x0: number, x1: number, a0: number, len: number, color: string) =>
-    lathe(
-      b,
-      body.filter(([px]) => px >= x0 && px <= x1).map(([px, r]) => [px, r * 1.02] as [number, number]),
-      color,
-      at,
-      s,
-      [0.95, 0.85],
-      [a0, len],
-    );
-  patch(-0.94, -0.2, TOP - 0.9, 1.4, F5.green);
-  patch(-0.6, 0.15, 0.3, 1.1, F5.dark);
-  patch(0.15, 0.7, TOP - 0.2, 1.3, F5.dark);
-  patch(-0.2, 0.45, Math.PI + 0.2, 1.0, F5.green);
-  // cabine em gota e moldura
-  g.sphere(0.08 * s, '#ffffff', P(0.47, 0.105, 0), [2.4, 0.95, 0.85], 10);
-  b.box(0.03 * s, 0.07 * s, 0.13 * s, F5.metal, P(0.33, 0.1, 0));
-  b.box(0.3 * s, 0.05 * s, 0.1 * s, F5.base, P(0.18, 0.1, 0));
-  // entradas de ar laterais (com a boca escura) e LERX
-  for (const sz of [1, -1]) {
-    b.box(0.42 * s, 0.11 * s, 0.07 * s, F5.base, P(0.0, -0.005, sz * 0.12));
-    b.box(0.02 * s, 0.09 * s, 0.055 * s, '#1c1e20', P(0.215, -0.005, sz * 0.125));
-  }
-  mirrored(
-    b,
-    [
-      [0.55, 0],
-      [0.22, 0.17],
-      [0.0, 0.12],
-    ],
-    0.012 * s,
-    F5.base,
-    P(0, -0.01, 0),
-  );
-  // asa trapezoidal enflechada, com mísseis nas pontas
-  const wing: [number, number][] = [
-    [0.22 * s, 0],
-    [-0.31 * s, 0.78 * s],
-    [-0.47 * s, 0.78 * s],
-    [-0.42 * s, 0],
-  ];
-  mirrored(b, wing, 0.024 * s, F5.base, P(0, -0.045, 0));
-  // manchas nas asas
-  for (const sz of [1, -1]) {
-    b.plan(
-      [
-        [0.05 * s, 0.18 * s * sz],
-        [-0.18 * s, 0.55 * s * sz],
-        [-0.36 * s, 0.5 * s * sz],
-        [-0.25 * s, 0.2 * s * sz],
-      ],
-      0.004 * s,
-      sz > 0 ? F5.green : F5.dark,
-      P(0, -0.02, 0),
-    );
-    wingtipMissile(b, x - 0.33 * s, y - 0.045 * s, z + 0.8 * s * sz, s);
-    // cocar nacional na asa
-    a.cyl(0.07 * s, 0.07 * s, 0.006 * s, '#ffffff', P(-0.28, -0.017, 0.48 * sz), undefined, 14);
-  }
-  // estabilizadores horizontais baixos e deriva enflechada
-  mirrored(
-    b,
-    [
-      [-0.72, 0],
-      [-0.9, 0.36],
-      [-0.99, 0.36],
-      [-0.96, 0],
-    ].map((p) => [p[0]! * s, p[1]! * s] as [number, number]),
-    0.016 * s,
-    F5.green,
-    P(0, -0.03, 0),
-  );
-  b.side(
-    [
-      [-1.0 * s, 0.07 * s],
-      [-0.6 * s, 0.07 * s],
-      [-0.86 * s, 0.5 * s],
-      [-1.0 * s, 0.5 * s],
-    ],
-    0.022 * s,
-    F5.green,
-    P(0, 0, 0),
-  );
-  b.side(
-    [
-      [-0.88 * s, 0.3 * s],
-      [-0.74 * s, 0.3 * s],
-      [-0.82 * s, 0.44 * s],
-      [-0.94 * s, 0.44 * s],
-    ],
-    0.026 * s,
-    F5.dark,
-    P(0, 0, 0),
-  );
-  a.box(0.1 * s, 0.07 * s, 0.03 * s, '#ffffff', P(-0.92, 0.42, 0));
-  // dois bocais e tanque ventral
-  for (const sz of [1, -1]) b.cyl(0.05 * s, 0.045 * s, 0.1 * s, F5.metal, P(-1.02, -0.005, 0.045 * sz), [0, 0, Math.PI / 2], 10);
-  lathe(
-    b,
-    [
-      [-0.42, 0],
-      [-0.35, 0.045],
-      [0.05, 0.06],
-      [0.3, 0.045],
-      [0.42, 0],
-    ],
-    '#b4bbb5',
-    P(-0.1, -0.17, 0),
-    s,
-  );
-  b.box(0.2 * s, 0.06 * s, 0.015 * s, F5.base, P(-0.1, -0.12, 0));
-  // tubo de pitot no nariz
-  b.cyl(0.006 * s, 0.006 * s, 0.14 * s, F5.metal, P(1.18, 0, 0), [0, 0, Math.PI / 2], 4);
-}
-
-const GRIPEN = { base: '#8e979d', light: '#a4acb1', metal: '#3a3e42' };
-
-/**
- * F-39 Gripen E (nariz para +x): asa em delta com canards à frente, entradas de ar em "D" ao lado
- * da cabine, deriva grande e enflechada, um bocal largo e mísseis nas pontas — cinza uniforme.
- */
-function gripen(b: PartBuilder, a: PartBuilder, g: PartBuilder, at: V3, s = 1): void {
-  const [x, y, z] = at;
-  const P = (dx: number, dy: number, dz: number): V3 => [x + dx * s, y + dy * s, z + dz * s];
-  lathe(
-    b,
-    [
-      [-1.1, 0.1],
-      [-0.95, 0.14],
-      [-0.4, 0.15],
-      [0.1, 0.14],
-      [0.5, 0.115],
-      [0.8, 0.08],
-      [1.03, 0.04],
-      [1.2, 0.01],
-      [1.22, 0],
-    ],
-    GRIPEN.base,
-    at,
-    s,
-    [1, 0.9],
-  );
-  // dorso mais claro (espinha) e cabine em bolha
-  lathe(
-    b,
-    [
-      [-0.85, 0.145],
-      [-0.2, 0.15],
-      [0.3, 0.13],
-    ].map((p) => [p[0]!, p[1]! * 1.02] as [number, number]),
-    GRIPEN.light,
-    at,
-    s,
-    [1, 0.9],
-    [TOP - 0.5, 1.0],
-  );
-  g.sphere(0.085 * s, '#ffffff', P(0.6, 0.11, 0), [2.5, 1.05, 0.9], 12);
-  b.box(0.03 * s, 0.08 * s, 0.14 * s, GRIPEN.metal, P(0.42, 0.11, 0));
-  // entradas de ar em "D" e canards
-  for (const sz of [1, -1]) {
-    b.box(0.5 * s, 0.15 * s, 0.08 * s, GRIPEN.base, P(0.2, -0.01, sz * 0.15));
-    b.box(0.02 * s, 0.12 * s, 0.065 * s, '#1c1e20', P(0.455, -0.01, sz * 0.155));
-  }
-  mirrored(
-    b,
-    [
-      [0.62, 0],
-      [0.38, 0.42],
-      [0.3, 0.42],
-      [0.3, 0],
-    ].map((p) => [p[0]! * s, p[1]! * s] as [number, number]),
-    0.014 * s,
-    GRIPEN.base,
-    P(0, 0.05, 0),
-  );
-  // asa em delta com pontas cortadas (trilhos de míssil)
-  mirrored(
-    b,
-    [
-      [0.15, 0],
-      [-0.62, 0.78],
-      [-0.84, 0.78],
-      [-0.92, 0],
-    ].map((p) => [p[0]! * s, p[1]! * s] as [number, number]),
-    0.026 * s,
-    GRIPEN.base,
-    P(0, -0.04, 0),
-  );
-  for (const sz of [1, -1]) {
-    wingtipMissile(b, x - 0.62 * s, y - 0.04 * s, z + 0.8 * s * sz, s);
-    // cabides sob a asa com mísseis de médio alcance
-    b.box(0.2 * s, 0.04 * s, 0.02 * s, GRIPEN.metal, P(-0.45, -0.07, 0.42 * sz));
-    b.cyl(0.02 * s, 0.02 * s, 0.55 * s, '#cfd0ca', P(-0.4, -0.11, 0.42 * sz), [0, 0, Math.PI / 2], 8);
-    a.cyl(0.06 * s, 0.06 * s, 0.006 * s, '#ffffff', P(-0.62, -0.012, 0.55 * sz), undefined, 14);
-  }
-  // deriva grande e enflechada, com farol na ponta
-  b.side(
-    [
-      [-1.08 * s, 0.1 * s],
-      [-0.52 * s, 0.1 * s],
-      [-0.86 * s, 0.64 * s],
-      [-1.04 * s, 0.64 * s],
-    ],
-    0.024 * s,
-    GRIPEN.base,
-    P(0, 0, 0),
-  );
-  b.box(0.2 * s, 0.03 * s, 0.035 * s, GRIPEN.metal, P(-0.95, 0.65, 0));
-  a.box(0.12 * s, 0.07 * s, 0.03 * s, '#ffffff', P(-0.92, 0.5, 0));
-  // bocal único, largo, com anel interno escuro
-  b.cyl(0.11 * s, 0.095 * s, 0.16 * s, GRIPEN.metal, P(-1.16, 0, 0), [0, 0, Math.PI / 2], 14);
-  b.cyl(0.075 * s, 0.075 * s, 0.17 * s, '#141516', P(-1.17, 0, 0), [0, 0, Math.PI / 2], 12);
-  // tubo de pitot longo
-  b.cyl(0.006 * s, 0.006 * s, 0.2 * s, GRIPEN.metal, P(1.31, 0, 0), [0, 0, Math.PI / 2], 4);
-}
-
-/**
- * Avião de reconhecimento: drone de vigilância de longa autonomia (nariz para +x). Fuselagem longa e fina com a corcova
- * da antena de satélite no nariz, asa reta muito comprida (alto alongamento) no meio do corpo, duas vigas de cauda com
- * derivas inclinadas para fora e o estabilizador entre elas, hélice propulsora atrás, mastro com a antena de enlace,
- * torreta da câmera sob o nariz e trem de pouso fixo. Cinza-claro; faixas das derivas e pontas das asas na cor da nação.
- */
-function reconPlane(b: PartBuilder, a: PartBuilder, g: PartBuilder, at: V3, s = 1): void {
-  const [x0, y0, z0] = at;
-  const P = (x: number, y: number, z: number): V3 => [x0 + x * s, y0 + y * s, z0 + z * s];
-  const S = (pts: [number, number][]) => pts.map(([x, z]) => [x0 + x * s, z0 + z * s] as [number, number]);
-  const X: V3 = [0, 0, Math.PI / 2];
-  const grey = '#b8bfc5';
-  const light = '#c9cfd4';
-  const dark = '#3a3e42';
-  // fuselagem: corpo fino que afina para trás, e a corcova grande da antena de satélite no nariz
-  lathe(b, [[-0.62, 0.02], [-0.5, 0.05], [-0.1, 0.065], [0.35, 0.075], [0.55, 0.085], [0.75, 0.08], [0.88, 0.06], [0.96, 0.03], [0.99, 0]], grey, P(0, 0, 0), s, [1, 1], undefined, 12);
-  // corcova da antena de satélite: domo que nasce e morre dentro do corpo (sobe só por cima)
-  lathe(b, [[0.25, 0], [0.38, 0.045], [0.56, 0.075], [0.72, 0.068], [0.84, 0.045], [0.93, 0]], light, P(0, 0.03, 0), s, [1.05, 0.95], undefined, 12);
-  b.cyl(0.003 * s, 0.003 * s, 0.1 * s, dark, P(1.01, 0, 0), X, 4);
-  // asa reta muito comprida, um pouco afilada, e as pontas na cor da nação
-  mirrored(b, S([[0.12, 0], [0.12, 0.08], [0.08, 1.15], [0.0, 1.17], [-0.06, 1.15], [-0.04, 0.08], [-0.04, 0]]), 0.018 * s, grey, P(0, 0.03, 0));
-  for (const sz of [-1, 1]) {
-    a.box(0.1 * s, 0.022 * s, 0.07 * s, '#ffffff', P(0.02, 0.039, sz * 1.13));
-    // casulos sob a asa (sensores e rádio) e as carenagens do trem principal
-    b.cyl(0.018 * s, 0.018 * s, 0.22 * s, light, P(0.03, 0.0, sz * 0.62), X, 8);
-    strut(b, P(0.0, 0.02, sz * 0.12), P(-0.02, -0.17, sz * 0.2), 0.012 * s, dark, true);
-    b.cyl(0.035 * s, 0.035 * s, 0.025 * s, '#1b1c1e', P(-0.02, -0.18, sz * 0.21), [Math.PI / 2, 0, 0], 10);
-  }
-  // duas vigas de cauda saindo da asa, com as derivas inclinadas para fora e as faixas da nação
-  for (const sz of [-1, 1]) {
-    b.cyl(0.018 * s, 0.022 * s, 1.0 * s, grey, P(-0.45, 0.03, sz * 0.3), X, 8);
-    const fin: [number, number][] = [
-      [-1.0 * s, 0],
-      [-0.78 * s, 0],
-      [-0.92 * s, 0.32 * s],
-      [-1.02 * s, 0.32 * s],
-    ];
-    b.side(fin, 0.014 * s, grey, P(0, 0.035, sz * 0.3), [sz * 0.32, 0, 0]);
-    a.side(
-      [
-        [-1.012 * s, 0.24 * s],
-        [-0.895 * s, 0.24 * s],
-        [-0.915 * s, 0.3 * s],
-        [-1.017 * s, 0.3 * s],
-      ],
-      0.018 * s,
-      '#ffffff',
-      P(0, 0.035, sz * 0.3),
-      [sz * 0.32, 0, 0],
-    );
-  }
-  b.box(0.1 * s, 0.012 * s, 0.6 * s, grey, P(-0.95, 0.06, 0));
-  // hélice propulsora de três pás atrás da fuselagem
-  b.cyl(0.0, 0.03 * s, 0.06 * s, dark, P(-0.66, 0, 0), [0, 0, Math.PI / 2], 8);
-  for (let k = 0; k < 3; k++) {
-    const ang = (k / 3) * Math.PI * 2;
-    b.box(0.008 * s, 0.2 * s, 0.03 * s, dark, P(-0.64, Math.cos(ang) * 0.1, Math.sin(ang) * 0.1), [ang, 0, 0.15]);
-  }
-  // mastro da antena de enlace (haste com o prato achatado)
-  b.box(0.06 * s, 0.24 * s, 0.025 * s, light, P(0.12, 0.18, 0), [0, 0, 0.12]);
-  b.sphere(0.045 * s, light, P(0.1, 0.31, 0), [1.5, 0.4, 1.1], 10);
-  // torreta da câmera sob o nariz (bola com a janela escura) e o trem do nariz
-  b.sphere(0.04 * s, light, P(0.72, -0.08, 0), [1, 1, 1], 10);
-  g.box(0.012 * s, 0.03 * s, 0.03 * s, '#ffffff', P(0.758, -0.085, 0));
-  strut(b, P(0.82, -0.04, 0), P(0.82, -0.17, 0), 0.01 * s, dark, true);
-  b.cyl(0.025 * s, 0.025 * s, 0.02 * s, '#1b1c1e', P(0.82, -0.18, 0), [Math.PI / 2, 0, 0], 10);
-  // antenas pequenas do dorso
-  for (const x of [-0.2, 0.35]) b.box(0.03 * s, 0.05 * s, 0.006 * s, dark, P(x, 0.08, 0), [0, 0, -0.4]);
-}
-
-/**
- * Drone de ataque (nariz para +x), com as proporções de um drone armado de longa autonomia (referência: envergadura
- * ~1,8× o comprimento, cauda em "borboleta" com a quilha ventral que protege a hélice, hélice propulsora de quatro
- * pás atrás de um turboélice). Em low poly:
- * - fuselagem fina e longa com a cúpula da antena de satélite no nariz, o cone traseiro do motor e a saída do escape
- *   dos dois lados, tomadas de ar NACA no dorso;
- * - asa reta de alto alongamento, levemente afilada e com um pouco de diedro;
- * - quatro cabides: dois mísseis guiados por dentro e duas bombas guiadas por fora;
- * - torreta de sensores (bola giroestabilizada) sob o nariz, antenas, pitot, trem de pouso com rodas e a quilha.
- * A hélice é desenhada à parte (`droneProp`) para girar. Cinza-claro; pontas das derivas, faixa do dorso e o anel da
- * torreta na cor da nação.
- */
-export const DRONE_PROP_X = -1.06;
+/** Drone de ataque: o modelo novo está em `aircraft.ts` (`buildAttackDrone`); a hélice gira à parte (`droneProp`). */
+export const DRONE_PROP_X = ATTACK_DRONE_PROP_X;
 export function droneModel(s = 1): ModelLayers {
-  const l = layers();
-  const { body: b, accent: a, glass: g } = l;
-  const P = (x: number, y: number, z: number): V3 => [x * s, y * s, z * s];
-  const S = (pts: [number, number][]) => pts.map(([x, z]) => [x * s, z * s] as [number, number]);
-  const X: V3 = [0, 0, Math.PI / 2];
-  const grey = '#a3aab0';
-  const light = '#b6bcc1';
-  const panel = '#8f979e';
-  const dark = '#33373b';
-  // fuselagem: corpo fino que afina para o motor atrás; o nariz é a cúpula da antena de satélite (bulbo alto)
-  lathe(b, [[-1.0, 0.035], [-0.92, 0.055], [-0.6, 0.068], [-0.1, 0.075], [0.3, 0.078], [0.6, 0.08], [0.82, 0.07], [0.94, 0.045], [1.0, 0.012], [1.01, 0]], grey, [0, 0, 0], s, [1, 0.92], undefined, 12);
-  lathe(b, [[0.2, 0], [0.34, 0.06], [0.52, 0.095], [0.7, 0.095], [0.84, 0.07], [0.95, 0.03], [0.99, 0]], light, P(0, 0.03, 0), s, [1.1, 0.95], undefined, 14);
-  // painéis na barriga e as tomadas de ar NACA no dorso, o escape dos dois lados
-  b.box(1.1 * s, 0.012 * s, 0.09 * s, panel, P(-0.15, -0.07, 0));
-  for (const sz of [-1, 1]) {
-    b.box(0.12 * s, 0.006 * s, 0.03 * s, dark, P(-0.42, 0.064, sz * 0.03), [0, sz * 0.25, 0]);
-    b.cyl(0.018 * s, 0.022 * s, 0.07 * s, dark, P(-0.82, 0.0, sz * 0.058), [0, sz * 0.5, Math.PI / 2], 8);
-  }
-  // asa reta muito longa (envergadura ~1,8× o comprimento), afilada e com um pouco de diedro
-  const wing: [number, number][] = [[0.13, 0], [0.13, 0.1], [0.07, 1.72], [0.0, 1.75], [-0.04, 1.72], [-0.07, 0.1], [-0.07, 0]];
-  for (const sz of [-1, 1]) {
-    const half = S(wing.map(([x, z]) => [x, z * sz] as [number, number]));
-    b.add(planWing(half, 0.022 * s, 0.09 * sz), grey, { pos: P(0, 0.05, 0) });
-    a.box(0.09 * s, 0.026 * s, 0.06 * s, '#ffffff', P(0.03, 0.05 + 1.7 * 0.09, sz * 1.7), [sz * 0.09, 0, 0]);
-  }
-  // cauda em borboleta (as duas derivas para cima, abertas) e a quilha ventral que protege a hélice
-  for (const sz of [-1, 1]) {
-    b.side([[-1.0 * s, 0], [-0.74 * s, 0], [-0.9 * s, 0.4 * s], [-1.01 * s, 0.4 * s]], 0.02 * s, grey, P(0, 0.025, sz * 0.02), [sz * 0.68, 0, 0]);
-    a.side([[-1.006 * s, 0.31 * s], [-0.866 * s, 0.31 * s], [-0.9 * s, 0.39 * s], [-1.009 * s, 0.39 * s]], 0.024 * s, '#ffffff', P(0, 0.025, sz * 0.02), [sz * 0.68, 0, 0]);
-  }
-  b.side([[-1.02 * s, 0], [-0.78 * s, 0], [-0.94 * s, -0.27 * s], [-1.04 * s, -0.27 * s]], 0.02 * s, grey, P(0, -0.03, 0));
-  b.cyl(0.006 * s, 0.006 * s, 0.07 * s, dark, P(-1.0, -0.33, 0), X, 4);
-  // cone do motor atrás e o cubo da hélice (as pás giram em `droneProp`)
-  b.cyl(0.04 * s, 0.052 * s, 0.07 * s, panel, P(-1.0, 0, 0), X, 12);
-  b.cyl(0.0, 0.04 * s, 0.07 * s, dark, P(DRONE_PROP_X - 0.04, 0, 0), [0, 0, Math.PI / 2], 10);
-  // torreta de sensores giroestabilizada sob o nariz: suporte, bola, janelas escuras e o anel na cor da nação
-  b.cyl(0.03 * s, 0.035 * s, 0.04 * s, panel, P(0.66, -0.085, 0), undefined, 10);
-  b.sphere(0.055 * s, light, P(0.66, -0.13, 0), [1, 1, 1], 12);
-  g.box(0.014 * s, 0.03 * s, 0.05 * s, '#ffffff', P(0.712, -0.13, 0));
-  g.box(0.012 * s, 0.018 * s, 0.018 * s, '#ffffff', P(0.705, -0.165, 0.02));
-  a.cyl(0.057 * s, 0.057 * s, 0.012 * s, '#ffffff', P(0.66, -0.1, 0), undefined, 12);
-  // pitot e antenas (lâmina no dorso, chicotes na barriga)
-  b.cyl(0.004 * s, 0.004 * s, 0.12 * s, dark, P(1.06, -0.01, 0.0), X, 4);
-  b.box(0.05 * s, 0.07 * s, 0.006 * s, dark, P(0.1, 0.13, 0), [0, 0, -0.35]);
-  for (const x of [-0.25, 0.25]) b.box(0.025 * s, 0.05 * s, 0.006 * s, dark, P(x, -0.1, 0), [0, 0, 0.4]);
-  // cabides: míssil guiado por dentro, bomba guiada por fora
-  for (const sz of [-1, 1]) {
-    for (const [zz, kind] of [
-      [0.5, 'missile'],
-      [0.85, 'bomb'],
-    ] as const) {
-      const y = 0.05 + zz * 0.09;
-      b.box(0.14 * s, 0.035 * s, 0.016 * s, dark, P(0.05, y - 0.03, sz * zz));
-      if (kind === 'missile') {
-        b.cyl(0.02 * s, 0.02 * s, 0.32 * s, '#5d6267', P(0.07, y - 0.07, sz * zz), X, 8);
-        b.cyl(0, 0.02 * s, 0.05 * s, '#3c4044', P(0.255, y - 0.07, sz * zz), [0, 0, -Math.PI / 2], 8);
-        for (const r of [0, Math.PI / 2]) b.box(0.045 * s, 0.003 * s, 0.065 * s, '#5d6267', P(-0.07, y - 0.07, sz * zz), [r, 0, 0]);
-      } else {
-        lathe(b, [[-0.17, 0.01], [-0.12, 0.034], [0.08, 0.036], [0.15, 0.022], [0.19, 0]], '#6b7066', P(0.05, y - 0.075, sz * zz), s, [1, 1], undefined, 10);
-        for (const r of [0, Math.PI / 2]) b.box(0.05 * s, 0.003 * s, 0.08 * s, '#6b7066', P(-0.1, y - 0.075, sz * zz), [r, 0, 0]);
-      }
-    }
-  }
-  // trem de pouso: o do nariz e os principais saindo da fuselagem, mais altos (a hélice precisa de folga)
-  strut(b, P(0.76, -0.07, 0), P(0.76, -0.25, 0), 0.011 * s, dark, true);
-  b.cyl(0.032 * s, 0.032 * s, 0.024 * s, '#1b1c1e', P(0.76, -0.26, 0), [Math.PI / 2, 0, 0], 10);
-  for (const sz of [-1, 1]) {
-    strut(b, P(0.0, -0.05, sz * 0.06), P(-0.06, -0.25, sz * 0.27), 0.013 * s, dark, true);
-    b.cyl(0.042 * s, 0.042 * s, 0.028 * s, '#1b1c1e', P(-0.06, -0.26, sz * 0.28), [Math.PI / 2, 0, 0], 10);
-  }
-  // faixa da nação no dorso
-  a.box(0.34 * s, 0.006 * s, 0.035 * s, '#ffffff', P(-0.38, 0.07, 0));
-  return l.build();
-}
-
-/** Asa em planta com diedro: o perfil (x, z) extrudado em altura e inclinado `dihedral` (rad) para cima na ponta. */
-function planWing(pts: [number, number][], h: number, dihedral: number): THREE.BufferGeometry {
-  const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
-  const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
-  g.rotateX(-Math.PI / 2);
-  // diedro: sobe proporcional à distância do eixo
-  const pos = g.getAttribute('position');
-  for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + Math.abs(pos.getZ(i)) * Math.abs(dihedral));
-  g.computeVertexNormals();
-  return g;
+  return s === 1 ? buildAttackDrone() : scaled(buildAttackDrone(), s);
 }
 
 /** Hélice propulsora do drone: quatro pás largas e torcidas em volta do eixo x (girar o grupo em x). */
@@ -465,105 +45,6 @@ export function droneProp(s = 1): ModelLayers {
   return l.build();
 }
 
-const CARGO = { white: '#eceff1', belly: '#cfd4d8', dark: '#2b2e31', metal: '#9aa0a6', prop: '#1d1f22' };
-
-/** Hélice de seis pás com o cubo (cone) na frente da nacele. */
-function propeller(b: PartBuilder, x: number, y: number, z: number, r: number, s: number): void {
-  b.cyl(0, 0.04 * s, 0.09 * s, CARGO.prop, [x + 0.045 * s, y, z], [0, 0, -Math.PI / 2], 10);
-  for (let k = 0; k < 6; k++) {
-    const ang = (k / 6) * Math.PI * 2 + 0.3;
-    b.box(0.01 * s, r * s, 0.05 * s, CARGO.prop, [x, y + Math.cos(ang) * r * 0.5 * s, z + Math.sin(ang) * r * 0.5 * s], [ang, 0, 0.12]);
-  }
-}
-
-/**
- * Cargueiro turboélice das primeiras eras (Guerra Fria e Pós-Guerra Fria), nariz para +x: fuselagem fina e longa com
- * nariz arredondado e cauda que sobe, asa alta reta e comprida, dois turboélices com hélice de seis pás, carenagens do
- * trem de pouso na barriga e cauda em T. Branco; a deriva, o estabilizador e a faixa da traseira vão na cor da nação.
- */
-function cargoTurboprop(b: PartBuilder, a: PartBuilder, g: PartBuilder, s = 1): void {
-  const P = (x: number, y: number, z: number): V3 => [x * s, y * s, z * s];
-  const X: V3 = [0, 0, Math.PI / 2];
-  const S = (pts: [number, number][]) => pts.map(([x, z]) => [x * s, z * s] as [number, number]);
-  // fuselagem: corpo, nariz e cone de cauda levantado
-  b.cyl(0.11 * s, 0.11 * s, 1.25 * s, CARGO.white, P(0.17, 0, 0), X, 14);
-  lathe(b, [[0.79, 0.11], [0.93, 0.098], [1.03, 0.068], [1.09, 0.028], [1.11, 0]], CARGO.white, [0, 0, 0], s, [1, 1], undefined, 14);
-  b.cyl(0.03 * s, 0.11 * s, 0.62 * s, CARGO.white, P(-0.75, 0.035, 0), [0, 0, Math.PI / 2 + 0.11], 14);
-  b.box(1.5 * s, 0.03 * s, 0.17 * s, CARGO.belly, P(0.1, -0.095, 0));
-  // cabine: para-brisa em faixas e as janelas laterais
-  g.box(0.08 * s, 0.035 * s, 0.17 * s, '#ffffff', P(0.98, 0.058, 0), [0, 0, -0.55]);
-  for (const sz of [-1, 1]) g.box(0.09 * s, 0.03 * s, 0.006 * s, '#ffffff', P(0.92, 0.05, sz * 0.096));
-  // porta de carga dianteira (contorno)
-  for (const sz of [-1, 1]) b.box(0.2 * s, 0.13 * s, 0.004 * s, '#c4c9cd', P(0.6, 0.0, sz * 0.111));
-  // carenagens do trem de pouso
-  for (const sz of [-1, 1]) b.box(0.32 * s, 0.07 * s, 0.07 * s, CARGO.white, P(0.05, -0.08, sz * 0.12));
-  // asa alta reta e longa, com o bordo de ataque escuro (degelo) e as pontas
-  mirrored(b, S([[0.24, 0], [0.24, 0.2], [0.19, 1.28], [0.1, 1.3], [0.02, 1.28], [-0.02, 0.2], [-0.02, 0]]), 0.03 * s, CARGO.white, P(0, 0.105, 0));
-  mirrored(b, S([[0.245, 0], [0.245, 0.2], [0.195, 1.27], [0.17, 1.27], [0.215, 0.2], [0.215, 0]]), 0.032 * s, CARGO.dark, P(0, 0.104, 0));
-  b.box(0.22 * s, 0.07 * s, 0.24 * s, CARGO.white, P(0.11, 0.13, 0));
-  // turboélices: nacele sob a asa, escape e hélice
-  for (const sz of [-1, 1]) {
-    b.cyl(0.055 * s, 0.045 * s, 0.42 * s, CARGO.white, P(0.12, 0.07, sz * 0.4), X, 10);
-    b.cyl(0.035 * s, 0.02 * s, 0.12 * s, CARGO.dark, P(-0.13, 0.07, sz * 0.4), X, 8);
-    b.box(0.16 * s, 0.015 * s, 0.03 * s, CARGO.dark, P(0.0, 0.03, sz * 0.4));
-    propeller(b, 0.34 * s, 0.07 * s, sz * 0.4 * s, 0.2, s);
-  }
-  // cauda em T: deriva enflechada e estabilizador no topo, na cor da nação
-  a.side([[-1.07 * s, 0.07 * s], [-0.68 * s, 0.07 * s], [-0.92 * s, 0.47 * s], [-1.08 * s, 0.47 * s]], 0.03 * s, '#ffffff', P(0, 0, 0));
-  a.plan(S([[-0.92, 0], [-0.95, 0.4], [-1.06, 0.4], [-1.09, 0], [-1.06, -0.4], [-0.95, -0.4]]), 0.02 * s, '#ffffff', P(0, 0.46, 0));
-  // faixa da nação na traseira (a parte de baixo do cone)
-  a.box(0.5 * s, 0.07 * s, 0.2 * s, '#ffffff', P(-0.62, -0.03, 0), [0, 0, 0.11]);
-}
-
-/**
- * Cargueiro pesado das eras modernas (Era Digital e Futuro Próximo), nariz para +x: fuselagem larga e longa com o
- * nariz rombudo (porta de carga que levanta) e a cabine elevada, asa alta enflechada com quatro turbofans em pilones,
- * carenagens grossas do trem de pouso com muitas rodas, cauda alta enflechada com o estabilizador embaixo. Branco com
- * a barriga cinza; a faixa ao longo da fuselagem e a deriva vão na cor da nação.
- */
-function cargoHeavy(b: PartBuilder, a: PartBuilder, g: PartBuilder, s = 1): void {
-  const P = (x: number, y: number, z: number): V3 => [x * s, y * s, z * s];
-  const X: V3 = [0, 0, Math.PI / 2];
-  const S = (pts: [number, number][]) => pts.map(([x, z]) => [x * s, z * s] as [number, number]);
-  b.cyl(0.2 * s, 0.2 * s, 1.55 * s, CARGO.white, P(0.1, 0, 0), X, 16);
-  lathe(b, [[0.87, 0.2], [1.02, 0.19], [1.14, 0.15], [1.22, 0.09], [1.26, 0]], CARGO.white, [0, 0, 0], s, [0.95, 1], undefined, 16);
-  b.cyl(0.04 * s, 0.2 * s, 0.75 * s, CARGO.white, P(-1.02, 0.07, 0), [0, 0, Math.PI / 2 + 0.13], 16);
-  // barriga cinza e a corcova da cabine elevada
-  b.box(1.9 * s, 0.05 * s, 0.3 * s, CARGO.belly, P(0.05, -0.18, 0));
-  lathe(b, [[0.55, 0.0], [0.65, 0.07], [0.95, 0.08], [1.08, 0.04], [1.12, 0]], CARGO.white, P(0, 0.17, 0), s, [0.8, 1.4], undefined, 12);
-  g.box(0.07 * s, 0.035 * s, 0.17 * s, '#ffffff', P(1.06, 0.205, 0), [0, 0, -0.6]);
-  for (const sz of [-1, 1]) g.box(0.12 * s, 0.03 * s, 0.006 * s, '#ffffff', P(0.95, 0.2, sz * 0.092));
-  // faixa larga da nação ao longo da fuselagem (o lugar das cores da referência, sem bandeira)
-  for (const sz of [-1, 1]) {
-    a.box(1.85 * s, 0.07 * s, 0.006 * s, '#ffffff', P(0.05, -0.07, sz * 0.2));
-    a.box(0.4 * s, 0.07 * s, 0.006 * s, '#ffffff', P(1.0, -0.07, sz * 0.185), [0, sz * 0.3, 0]);
-  }
-  // carenagens do trem de pouso e as rodas em fila
-  for (const sz of [-1, 1]) {
-    b.box(0.95 * s, 0.1 * s, 0.09 * s, CARGO.white, P(-0.05, -0.15, sz * 0.2));
-    for (let k = 0; k < 5; k++) b.cyl(0.04 * s, 0.04 * s, 0.05 * s, CARGO.dark, P(-0.4 + k * 0.18, -0.21, sz * 0.21), [Math.PI / 2, 0, 0], 8);
-  }
-  // asa alta enflechada
-  const wing: [number, number][] = [[0.35, 0], [0.35, 0.18], [-0.38, 1.62], [-0.52, 1.64], [-0.33, 0.18], [-0.33, 0]];
-  mirrored(b, S(wing), 0.04 * s, CARGO.white, P(0, 0.16, 0));
-  b.box(0.7 * s, 0.08 * s, 0.4 * s, CARGO.white, P(0.0, 0.2, 0));
-  // quatro turbofans em pilones, com a entrada de ar escura e o cone de saída
-  for (const sz of [-1, 1])
-    for (const zz of [0.5, 0.95]) {
-      const lead = 0.35 - (zz - 0.18) * (0.73 / 1.44);
-      const ex = lead - 0.02;
-      b.box(0.24 * s, 0.08 * s, 0.025 * s, CARGO.white, P(ex - 0.08, 0.1, sz * zz));
-      b.cyl(0.085 * s, 0.075 * s, 0.4 * s, CARGO.white, P(ex - 0.02, 0.0, sz * zz), X, 12);
-      b.cyl(0.07 * s, 0.07 * s, 0.02 * s, CARGO.dark, P(ex + 0.185, 0.0, sz * zz), X, 12);
-      b.cyl(0.02 * s, 0.05 * s, 0.1 * s, CARGO.metal, P(ex - 0.26, 0.0, sz * zz), X, 10);
-      a.cyl(0.087 * s, 0.087 * s, 0.03 * s, '#ffffff', P(ex + 0.13, 0.0, sz * zz), X, 12);
-    }
-  // cauda: deriva alta enflechada (na cor da nação na parte de cima) e estabilizador baixo enflechado
-  b.side([[-1.4 * s, 0.12 * s], [-0.85 * s, 0.12 * s], [-1.22 * s, 0.82 * s], [-1.4 * s, 0.82 * s]], 0.035 * s, CARGO.white, P(0, 0, 0));
-  a.side([[-1.395 * s, 0.5 * s], [-1.05 * s, 0.5 * s], [-1.22 * s, 0.82 * s], [-1.395 * s, 0.82 * s]], 0.039 * s, '#ffffff', P(0, 0, 0));
-  mirrored(b, S([[-0.95, 0], [-0.95, 0.06], [-1.25, 0.66], [-1.36, 0.66], [-1.28, 0.06], [-1.28, 0]]), 0.025 * s, CARGO.white, P(0, 0.12, 0));
-}
-
 /**
  * Vagas de estacionamento das aeronaves no pátio da Base Aérea (referencial do modelo = mundo, centrado no edifício):
  * posição e rumo (rad, nariz para +z, voltado para a pista). Uma por vaga do hangar (`AIR.hangarPerBase`); as aeronaves
@@ -574,139 +55,8 @@ export const AIRBASE_RUNWAY = { z: 3.45, x0: -4.1, x1: 4.0 };
 
 export const AIRBASE_SLOTS: { x: number; z: number; heading: number }[] = [-3.3, -1.1, 1.1, 3.3].map((x) => ({ x, z: 0.85, heading: -Math.PI / 2 }));
 
-const BOMBER = { body: '#2f353b', panel: '#3b424a', belly: '#464e56', dark: '#1d2125', nozzle: '#121416', radome: '#262a2e' };
-
-/** Raio da fuselagem do bombardeiro em cada estação x (da cauda ao nariz), antes do achatamento. */
-const BOMBER_BODY: [number, number][] = [
-  [-1.3, 0.015],
-  [-1.2, 0.055],
-  [-0.95, 0.105],
-  [-0.45, 0.145],
-  [0.15, 0.16],
-  [0.65, 0.145],
-  [0.98, 0.115],
-  [1.22, 0.075],
-  [1.4, 0.035],
-  [1.5, 0.004],
-];
-const bomberR = (x: number): number => {
-  for (let i = 1; i < BOMBER_BODY.length; i++) {
-    const [x1, r1] = BOMBER_BODY[i]!;
-    const [x0, r0] = BOMBER_BODY[i - 1]!;
-    if (x <= x1) return r0 + ((r1 - r0) * (x - x0)) / (x1 - x0);
-  }
-  return 0;
-};
-/** Achatamento da fuselagem: mais larga que alta, fundida com a raiz da asa. */
-const BOMBER_SQUASH: [number, number] = [0.78, 1.18];
-/** Asa em flecha média (meio caminho da geometria variável): bordo de ataque da raiz à ponta. */
-const BOMBER_WING = { rootX: 0.08, rootZ: 0.36, tipX: -0.64, tipZ: 1.24, chordRoot: 0.5, chordTip: 0.17 };
+/** Bordo de ataque da asa do bombardeiro em z (as bombas ficam sob ela). */
 const wingLeadX = (z: number) => BOMBER_WING.rootX + ((BOMBER_WING.tipX - BOMBER_WING.rootX) * (z - BOMBER_WING.rootZ)) / (BOMBER_WING.tipZ - BOMBER_WING.rootZ);
-
-/**
- * Bombardeiro estratégico de asa em flecha (nariz para +x), em low poly: fuselagem longa e achatada fundida às luvas
- * da asa, nariz afilado com radome, para-brisa facetado, quatro motores em duas naceles sob a raiz, deriva alta com o
- * estabilizador embaixo e cauda em ferrão. Cinza-chumbo com painéis em tom mais claro; a cor da nação (camada
- * `accent`) vai na faixa do dorso, nos painéis das luvas, na ponta da deriva e nas pontas das asas. As bombas sob as
- * asas ficam num modelo à parte (`bomberStoresModel`), para sumirem depois do ataque.
- */
-function bomberPlane(b: PartBuilder, a: PartBuilder, g: PartBuilder, at: V3, s = 1): void {
-  const [x, y, z] = at;
-  const P = (dx: number, dy: number, dz: number): V3 => [x + dx * s, y + dy * s, z + dz * s];
-  const sc = (pts: [number, number][]) => pts.map(([px, pz]) => [x + px * s, z + pz * s] as [number, number]);
-  const X: V3 = [0, 0, Math.PI / 2];
-  const top = (px: number) => bomberR(px) * BOMBER_SQUASH[0];
-  // fuselagem torneada e achatada; barriga em tom mais claro (meia casca de baixo)
-  lathe(b, BOMBER_BODY, BOMBER.body, P(0, 0, 0), s, BOMBER_SQUASH, undefined, 14);
-  lathe(b, BOMBER_BODY.map(([px, r]) => [px, r * 1.01] as [number, number]), BOMBER.belly, P(0, -0.004, 0), s, BOMBER_SQUASH, [Math.PI * 0.15, Math.PI * 0.7], 14);
-  // radome escuro no nariz e tubo de reabastecimento
-  lathe(b, [[1.3, 0.056], [1.4, 0.036], [1.5, 0.006]], BOMBER.radome, P(0.002, 0, 0), s, BOMBER_SQUASH, undefined, 14);
-  b.cyl(0.005 * s, 0.005 * s, 0.14 * s, BOMBER.dark, P(1.56, 0, 0), X, 4);
-  // luvas da asa fundidas ao corpo (planta em diamante achatado) e quilha dorsal até a deriva
-  mirrored(b, sc([[0.95, 0], [0.55, 0.17], [0.0, 0.4], [-0.62, 0.38], [-0.98, 0.15], [-1.05, 0]]), 0.07 * s, BOMBER.body, P(0, -0.045, 0));
-  mirrored(b, sc([[0.62, 0], [0.3, 0.12], [-0.2, 0.26], [-0.7, 0.2], [-0.95, 0]]), 0.012 * s, BOMBER.panel, P(0, 0.026, 0));
-  // asas em flecha: planta trapezoidal, bordo de ataque em tom claro e farol na ponta
-  const W = BOMBER_WING;
-  for (const sz of [1, -1]) {
-    const wing: [number, number][] = [
-      [W.rootX, sz * W.rootZ],
-      [W.tipX, sz * W.tipZ],
-      [W.tipX - W.chordTip, sz * W.tipZ],
-      [W.rootX - W.chordRoot, sz * W.rootZ],
-    ];
-    b.plan(sc(sz > 0 ? wing : [...wing].reverse()), 0.026 * s, BOMBER.body, P(0, -0.012, 0));
-    const lead: [number, number][] = [
-      [W.rootX + 0.005, sz * W.rootZ],
-      [W.tipX + 0.005, sz * W.tipZ],
-      [W.tipX - 0.035, sz * W.tipZ],
-      [W.rootX - 0.04, sz * W.rootZ],
-    ];
-    b.plan(sc(sz > 0 ? lead : [...lead].reverse()), 0.03 * s, BOMBER.belly, P(0, -0.014, 0));
-    // flapes (faixa escura no bordo de fuga)
-    const flap: [number, number][] = [
-      [W.rootX - W.chordRoot + 0.07, sz * (W.rootZ + 0.05)],
-      [W.tipX - W.chordTip + 0.04, sz * (W.tipZ - 0.12)],
-      [W.tipX - W.chordTip - 0.002, sz * (W.tipZ - 0.12)],
-      [W.rootX - W.chordRoot - 0.002, sz * (W.rootZ + 0.05)],
-    ];
-    b.plan(sc(sz > 0 ? flap : [...flap].reverse()), 0.03 * s, BOMBER.panel, P(0, -0.013, 0));
-    // ponta da asa na cor da nação
-    const tip: [number, number][] = [
-      [W.tipX + 0.004, sz * W.tipZ],
-      [W.tipX - W.chordTip - 0.004, sz * W.tipZ],
-      [W.tipX - W.chordTip + 0.012, sz * (W.tipZ - 0.1)],
-      [wingLeadX(W.tipZ - 0.1), sz * (W.tipZ - 0.1)],
-    ];
-    a.plan(sc(sz > 0 ? tip.reverse() : tip), 0.032 * s, '#ffffff', P(0, -0.015, 0));
-    // painel de identificação na luva (o "letreiro" amarelo da referência), em flecha com a asa
-    a.box(0.26 * s, 0.006 * s, 0.07 * s, '#ffffff', P(-0.18, 0.028, sz * 0.27), [0, sz * 0.55, 0]);
-    a.box(0.12 * s, 0.006 * s, 0.04 * s, '#ffffff', P(0.12, 0.028, sz * 0.2), [0, sz * 0.55, 0]);
-    // nacele dupla sob a raiz: tomada de ar escura na frente, dois bocais atrás
-    b.box(0.6 * s, 0.11 * s, 0.27 * s, BOMBER.panel, P(-0.6, -0.1, sz * 0.31));
-    b.box(0.08 * s, 0.09 * s, 0.25 * s, BOMBER.nozzle, P(-0.28, -0.1, sz * 0.31));
-    for (const e of [0.24, 0.38]) {
-      b.cyl(0.05 * s, 0.056 * s, 0.12 * s, BOMBER.dark, P(-0.95, -0.1, sz * e), X, 10);
-      b.cyl(0.04 * s, 0.04 * s, 0.125 * s, BOMBER.nozzle, P(-0.955, -0.1, sz * e), X, 10);
-    }
-    // estabilizador horizontal na base da deriva, em flecha
-    b.plan(sc(sz > 0 ? [[-0.98, 0.04], [-1.16, 0.46], [-1.27, 0.46], [-1.22, 0.04]] : [[-1.22, -0.04], [-1.27, -0.46], [-1.16, -0.46], [-0.98, -0.04]]), 0.022 * s, BOMBER.body, P(0, 0.05, 0));
-  }
-  // faixa da nação ao longo do dorso, acompanhando a curva da fuselagem (do para-brisa à deriva)
-  for (let px = 0.86; px > -0.98; px -= 0.16) a.box(0.17 * s, 0.01 * s, 0.05 * s, '#ffffff', P(px, top(px) + 0.002, 0), [0, 0, (top(px + 0.08) - top(px - 0.08)) / 0.16]);
-  // cabine: para-brisa facetado em V e janelas laterais
-  for (const sz of [1, -1]) {
-    g.box(0.15 * s, 0.006 * s, 0.075 * s, '#ffffff', P(1.12, top(1.12) - 0.005, sz * 0.035), [sz * 0.32, 0, -0.42]);
-    g.box(0.1 * s, 0.035 * s, 0.006 * s, '#ffffff', P(1.0, top(1.0) - 0.035, sz * bomberR(1.0) * BOMBER_SQUASH[1] * 0.86), [0, sz * 0.2, 0]);
-  }
-  b.box(0.08 * s, 0.03 * s, 0.012 * s, BOMBER.dark, P(1.17, top(1.17) - 0.004, 0), [0, 0, -0.42]);
-  // deriva alta inclinada, com faixa da nação no topo e farol
-  b.side(
-    [
-      [-1.27 * s, 0.03 * s],
-      [-0.78 * s, 0.03 * s],
-      [-1.06 * s, 0.6 * s],
-      [-1.26 * s, 0.6 * s],
-    ],
-    0.03 * s,
-    BOMBER.body,
-    P(0, 0, 0),
-  );
-  a.side(
-    [
-      [-1.255 * s, 0.5 * s],
-      [-0.985 * s, 0.5 * s],
-      [-1.055 * s, 0.6 * s],
-      [-1.255 * s, 0.6 * s],
-    ],
-    0.034 * s,
-    '#ffffff',
-    P(0, 0, 0),
-  );
-  // ferrão da cauda (contramedidas)
-  b.cyl(0.008 * s, 0.03 * s, 0.22 * s, BOMBER.dark, P(-1.38, 0.0, 0), [0, 0, -Math.PI / 2], 8);
-  // portas do compartimento de bombas
-  for (const dz of [-0.045, 0.045]) b.box(0.7 * s, 0.01 * s, 0.075 * s, BOMBER.dark, P(0.1, -bomberR(0.1) * BOMBER_SQUASH[0] + 0.003, dz));
-}
 
 /**
  * Bombas guiadas sob as asas e sob as luvas do bombardeiro (nariz para +x, mesmo referencial e escala de
@@ -999,22 +349,60 @@ export function buildMissileSiloModel(): Built {
 /** Aumento dos caças em voo em relação ao tamanho original (no pátio, a camada aérea desfaz para caber na vaga). */
 export const FIGHTER_SCALE = 1.45;
 
+export type AirKind = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'transport' | 'transport2' | 'airlifter';
+
+/** Modelo completo de uma aeronave: camadas, trem de pouso, âncoras e a escala de voo. */
+export interface Airframe extends AircraftBuild {
+  /** escala aplicada ao modelo desenhado (as âncoras já vêm nela) */
+  scale: number;
+  /** ponta da asa (x, y), do vértice mais afastado do eixo: luzes de navegação */
+  tipX: number;
+  tipY: number;
+}
+
+const airframes = new Map<AirKind, Airframe>();
+/** Desenho de cada aeronave (`aircraft.ts`) e a escala de voo (o tamanho dos modelos anteriores). */
+const AIRFRAMES: Record<AirKind, { build: () => AircraftBuild; scale: number }> = {
+  fighter: { build: buildLightFighter, scale: 0.85 * FIGHTER_SCALE },
+  gripen: { build: buildDeltaFighter, scale: 0.82 * FIGHTER_SCALE },
+  recon: { build: buildReconUav, scale: 1 },
+  bomber: { build: buildBomber, scale: 1.3 },
+  transport: { build: buildTurbopropCargo, scale: 1.7 },
+  transport2: { build: buildHeavyCargo, scale: 2.0 },
+  airlifter: { build: buildStrategicAirlifter, scale: 2.0 },
+};
+
+/** Aeronave completa, em cache (a mesma geometria para todas as instâncias). */
+export function airframe(kind: AirKind): Airframe {
+  let f = airframes.get(kind);
+  if (!f) {
+    const n = AIRFRAMES[kind];
+    const m = n.build();
+    const k = n.scale;
+    const sc = (v: [number, number, number]): [number, number, number] => [v[0] * k, v[1] * k, v[2] * k];
+    f = {
+      layers: scaled(m.layers, k),
+      gear: scaled(m.gear, k),
+      anchors: { nozzles: m.anchors.nozzles.map(sc), tipZ: m.anchors.tipZ * k, fin: sc(m.anchors.fin), gearDrop: m.anchors.gearDrop * k },
+      scale: k,
+      tipX: 0,
+      tipY: 0,
+    };
+    // x da ponta da asa (o vértice mais afastado do eixo): onde vão as luzes de navegação
+    const pos = f.layers.body.getAttribute('position');
+    let far = -1;
+    for (let i = 0; i < pos.count; i++) {
+      const z = Math.abs(pos.getZ(i));
+      if (z > far) [far, f.tipX, f.tipY] = [z, pos.getX(i), pos.getY(i)];
+    }
+    airframes.set(kind, f);
+  }
+  return f;
+}
+
 /** Aeronave em voo (nariz para +x), com a cor da nação nas marcas. */
-export function aircraftModel(type: 'fighter' | 'gripen' | 'bomber' | 'recon' | 'transport' | 'transport2'): ModelLayers {
-  const l = layers();
-  const { body: b, accent: a, glass: g } = l;
-  // caças 45% maiores que no começo (presença em tela), com a mesma proporção entre os dois modelos
-  if (type === 'fighter') fighter(b, a, g, [0, 0, 0], 0.85 * FIGHTER_SCALE);
-  else if (type === 'gripen') gripen(b, a, g, [0, 0, 0], 0.82 * FIGHTER_SCALE);
-  else if (type === 'bomber') bomberPlane(b, a, g, [0, 0, 0], 1.3);
-  else if (type === 'recon') reconPlane(b, a, g, [0, 0, 0], 1.0);
-  // cargueiro: turboélice nas eras 1 e 2; o pesado de quatro motores nas eras 3 e 4
-  else if (type === 'transport') cargoTurboprop(b, a, g, 1.7);
-  else cargoHeavy(b, a, g, 2.0);
-  const built = l.build();
-  // o cargueiro pesado é longo: estica a fuselagem (e tudo junto) no comprimento
-  if (type === 'transport2') for (const geo of [built.body, built.accent, built.glass]) if (geo.getAttribute('position')) geo.scale(1.22, 1, 1);
-  return built;
+export function aircraftModel(type: AirKind): ModelLayers {
+  return airframe(type).layers;
 }
 
 /**

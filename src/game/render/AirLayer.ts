@@ -5,12 +5,13 @@ import type { AirView } from '../../../shared/sim/snapshot.ts';
 import type { Effects } from './Effects.ts';
 import { factionColor } from './palette.ts';
 import type { ModelLayers } from './models/kit.ts';
-import { AIRBASE_RUNWAY, AIRBASE_SLOTS, DRONE_PROP_X, FIGHTER_SCALE, aircraftModel, bomberStoresModel, cruiseMissileModel, droneModel, droneProp, missileModel } from './models/military.ts';
+import { AIRBASE_RUNWAY, AIRBASE_SLOTS, DRONE_PROP_X, FIGHTER_SCALE, airframe, bomberStoresModel, type AirKind, cruiseMissileModel, droneModel, droneProp, missileModel } from './models/military.ts';
+import { aircraftBodyMaterial } from './materials.ts';
 import { glowTexture, softShadowTexture, volumetricSmokeTexture } from './textures.ts';
 
 type Flight = AirView['flights'][number];
 type Launch = AirView['launches'][number];
-type Kind = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'transport' | 'transport2' | 'missile' | 'missile2' | 'stores' | 'drone' | 'droneProp' | 'cruise' | 'cruiseBooster';
+type Kind = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'missile' | 'missile2' | 'stores' | 'drone' | 'droneProp' | 'cruise' | 'cruiseBooster';
 type DroneView = AirView['drones'][number];
 
 /** Altitude de cruzeiro (03/11: subiu de 7 para 10; o C-5 voa ainda mais alto, ver `TRANSPORT_EXTRA`). */
@@ -67,6 +68,8 @@ interface Plane {
   sway: number;
   /** Rolagem própria: os alas seguem a do líder com um pequeno atraso (a esquadrilha rola em cascata). */
   roll: number;
+  /** Trem de pouso (14/12): aparece perto do chão (corrida, pouso) e recolhe no ar. */
+  gear: THREE.Group | null;
 }
 
 /** Fitas de rastro: um ponto novo a cada RIB_STEP segundos. */
@@ -230,11 +233,35 @@ interface GunBurst {
 }
 
 /** Corrida de decolagem na pista (s) e o intervalo entre os aviões da esquadrilha. */
-/** Bocais dos quatro motores do bombardeiro (referencial do modelo, escala de `aircraftModel('bomber')`). */
-const BOMBER_NOZZLES = [0.31, -0.31, 0.49, -0.49].map((z) => new THREE.Vector3(-1.33, -0.13, z));
 /** O bombardeiro pesado faz curvas bem mais abertas e inclina menos que o caça. */
 const BOMBER_TURN = 2.1;
 const BOMBER_MAX_BANK = 0.55;
+
+/**
+ * Perfil de voo por classe (só visual): quanto a curva abre, quanto e com que pressa rola,
+ * quanto o nariz acompanha a subida, o espaçamento da formação e a turbulência das alas.
+ * Caça responde rápido e inclina muito; o delta é ainda mais vivo; o avião de reconhecimento
+ * voa estável e manso; bombardeiro e C-5 têm inércia (o C-5 mais ainda, de asa longa e carregada).
+ */
+interface FlightProfile {
+  /** raio de curva em múltiplos de `TURN_RADIUS` e taxa mínima de curva (rad/s) */
+  turnK: number;
+  turnMin: number;
+  maxBank: number;
+  /** velocidade com que a rolagem alcança a inclinação pedida (1/s) */
+  bankRate: number;
+  /** quanto o nariz segue o ângulo de subida */
+  pitchGain: number;
+  /** turbulência das alas em voo de cruzeiro (1 = a do caça) */
+  sway: number;
+}
+const FLIGHT_PROFILE: Record<'fighter' | 'gripen' | 'bomber' | 'recon' | 'airlifter', FlightProfile> = {
+  fighter: { turnK: 1, turnMin: 1.2, maxBank: 1.25, bankRate: 3, pitchGain: 1.3, sway: 1 },
+  gripen: { turnK: 0.9, turnMin: 1.35, maxBank: 1.35, bankRate: 3.6, pitchGain: 1.35, sway: 1 },
+  recon: { turnK: 1.5, turnMin: 0.8, maxBank: 0.6, bankRate: 1.5, pitchGain: 0.9, sway: 0.5 },
+  bomber: { turnK: BOMBER_TURN, turnMin: 0.5, maxBank: BOMBER_MAX_BANK, bankRate: 1.1, pitchGain: 0.8, sway: 0.4 },
+  airlifter: { turnK: 2.5, turnMin: 0.42, maxBank: 0.42, bankRate: 0.85, pitchGain: 0.65, sway: 0.35 },
+};
 /** Raio (do centro da esquadrilha até a base) em que começa a aproximação final para o pouso. */
 const LAND_RADIUS = 18;
 /** Ponto da aproximação: a final começa a 15 da cabeceira; o toque é em `RUNWAY_X0` (k = 0,64). */
@@ -251,7 +278,13 @@ const RUNWAY_X1 = AIRBASE_RUNWAY.x1;
  * esquadrilha o persegue com curvas de raio limitado, inclina nas curvas, decola e pousa, entra em
  * fila e mergulha sobre o alvo, e os alas trocam de lado e fazem tonneaux — tudo cosmético.
  */
+/** Topo do pátio e da pista da base aérea (as rodas encostam aqui). */
+const APRON_Y = 0.075;
+const RUNWAY_Y = 0.08;
+
 interface TrackedFlight {
+  /** Altura do centro do avião sobre o chão quando está nas rodas (pista). */
+  ride: number;
   snap: Flight;
   planes: Plane[];
   prev: THREE.Vector2;
@@ -430,7 +463,7 @@ const models = new Map<Kind, ModelLayers>();
 function model(kind: Kind): ModelLayers {
   let m = models.get(kind);
   if (!m) {
-    m = kind === 'cruise' ? cruiseMissileModel(false) : kind === 'cruiseBooster' ? cruiseMissileModel(true) : kind === 'missile' ? missileModel(1) : kind === 'missile2' ? missileModel(2) : kind === 'stores' ? bomberStoresModel() : kind === 'drone' ? droneModel(1) : kind === 'droneProp' ? droneProp(1) : aircraftModel(kind);
+    m = kind === 'cruise' ? cruiseMissileModel(false) : kind === 'cruiseBooster' ? cruiseMissileModel(true) : kind === 'missile' ? missileModel(1) : kind === 'missile2' ? missileModel(2) : kind === 'stores' ? bomberStoresModel() : kind === 'drone' ? droneModel(1) : kind === 'droneProp' ? droneProp(1) : airframe(kind as AirKind).layers;
     models.set(kind, m);
   }
   return m;
@@ -453,7 +486,7 @@ function mat(key: string, make: () => THREE.Material): THREE.Material {
 function meshes(l: ModelLayers, owner: number, shadow: boolean): THREE.Group {
   const g = new THREE.Group();
   for (const [geo, m] of [
-    [l.body, mat('body', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 }))],
+    [l.body, aircraftBodyMaterial()],
     [l.accent, mat(`accent-${owner}`, () => new THREE.MeshStandardMaterial({ color: factionColor(owner), roughness: 0.5, metalness: 0.2 }))],
     [l.glass, mat('glass', () => new THREE.MeshStandardMaterial({ color: '#3d4f5c', emissive: '#0b141a', roughness: 0.1, metalness: 0.7 }))],
   ] as const) {
@@ -647,7 +680,7 @@ export class AirLayer {
       let t = this.flights.get(f.id);
       const p = new THREE.Vector2(f.x, f.y);
       if (!t) {
-        t = { snap: f, planes: [], prev: p.clone(), curr: p.clone(), lastC: null, pos: p.clone(), heading: f.heading, turn: 0, speed: 0, alt: 0, t: 0, phase: (f.id * 2.399) % 6.283, bank: 0, takeoff: -1, flareArmed: false, nextFlare: 3, landDir: 0, snapT: this.droneClock.server };
+        t = { snap: f, planes: [], prev: p.clone(), curr: p.clone(), lastC: null, ride: 0.24, pos: p.clone(), heading: f.heading, turn: 0, speed: 0, alt: 0, t: 0, phase: (f.id * 2.399) % 6.283, bank: 0, takeoff: -1, flareArmed: false, nextFlare: 3, landDir: 0, snapT: this.droneClock.server };
         // decolando: a esquadrilha começa na cabeceira da pista e corre um avião de cada vez, se ainda estiver perto da
         // base na saída
         // (a base de um voo inimigo só vem quando o jogador a enxerga: sem ela, o voo já aparece no ar)
@@ -770,7 +803,7 @@ export class AirLayer {
       perBase.set(a.baseId, n + 1);
       keep.add(a.id);
       // cargueiro: turboélice nas eras 1 e 2, o pesado de quatro motores a partir da Era Digital
-      const kind: Kind = a.type === 'fighter' ? (a.gen >= 2 ? 'gripen' : 'fighter') : a.type === 'airlifter' || (a.type === 'transport' && this.era >= 3) ? 'transport2' : a.type;
+      const kind: Kind = a.type === 'fighter' ? (a.gen >= 2 ? 'gripen' : 'fighter') : a.type === 'airlifter' ? 'airlifter' : a.type === 'transport' && this.era >= 3 ? 'transport2' : a.type;
       let p = this.parked.get(a.id);
       if (p && p.kind !== kind) {
         p.group.removeFromParent();
@@ -778,13 +811,16 @@ export class AirLayer {
       }
       if (!p) {
         p = { group: meshes(model(kind), this.mySlot, true), kind };
+        // trem de pouso: o avião parado assenta nas rodas
+        const af = kind === 'drone' ? null : airframe(kind);
+        if (af?.gear.body.getAttribute('position')) p.group.add(meshes(af.gear, this.mySlot, true));
         // bombardeiro no pátio já armado, com as bombas sob as asas
         if (kind === 'bomber') p.group.add(meshes(model('stores'), this.mySlot, true));
         // o bombardeiro e o cargueiro são maiores que a vaga de caça
         if (kind === 'bomber') p.group.scale.setScalar(0.65);
         // os cargueiros voam grandes; no pátio encolhem para caber na vaga sem encostar na vizinha
         else if (kind === 'transport') p.group.scale.setScalar(0.44);
-        else if (kind === 'transport2') p.group.scale.setScalar(0.34);
+        else if (kind === 'transport2' || kind === 'airlifter') p.group.scale.setScalar(0.34);
         else if (kind === 'drone') p.group.scale.setScalar(0.6);
         // no voo os caças são maiores; no pátio voltam ao tamanho da vaga
         else if (kind === 'fighter' || kind === 'gripen') p.group.scale.setScalar(1 / FIGHTER_SCALE);
@@ -792,7 +828,9 @@ export class AirLayer {
         this.group.add(p.group);
         this.parked.set(a.id, p);
       }
-      p.group.position.set(at.x + slot.x, 0.24, at.y + slot.z);
+      // com trem de pouso, a altura sai das rodas (pátio a 0,075); os modelos antigos seguem na altura de antes
+      const af = p.kind === 'drone' ? null : airframe(p.kind as AirKind);
+      p.group.position.set(at.x + slot.x, af?.gear.body.getAttribute('position') ? APRON_Y + af.anchors.gearDrop * p.group.scale.y : 0.24, at.y + slot.z);
     }
     for (const [id, p] of this.parked)
       if (!keep.has(id)) {
@@ -804,38 +842,50 @@ export class AirLayer {
   private rebuildPlanes(t: TrackedFlight, f: Flight): void {
     for (const pl of t.planes) this.disposePlane(pl, true);
     t.planes = [];
-    const kind: Kind = f.kind === 'recon' ? 'recon' : f.plane === 'airlifter' ? 'transport2' : f.plane === 'bomber' ? 'bomber' : f.gen >= 2 ? 'gripen' : 'fighter';
-    const big = kind === 'bomber';
+    const kind: Kind = f.kind === 'recon' ? 'recon' : f.plane === 'airlifter' ? 'airlifter' : f.plane === 'bomber' ? 'bomber' : f.gen >= 2 ? 'gripen' : 'fighter';
+    // pesados de quatro motores: um brilho e uma trilha por bocal, balanço lento no ar
+    const big = kind === 'bomber' || kind === 'airlifter';
     const m = model(kind);
     if (!m.body.boundingBox) m.body.computeBoundingBox();
     const bb = m.body.boundingBox!;
-    const tipZ = bb.max.z * 0.96;
-    const tail = kind === 'bomber' ? -0.8 : kind === 'gripen' ? -1.1 * FIGHTER_SCALE : kind === 'fighter' ? -0.95 * FIGHTER_SCALE : -0.95;
+    const af = airframe(kind as AirKind);
+    const tipZ = af.anchors.tipZ;
+    const tail = af.anchors.nozzles.reduce((x, n) => Math.min(x, n[0]), 0);
+    // bocais (o bombardeiro tem quatro: um brilho e uma trilha de condensação por motor)
+    const NOZ = af.anchors.nozzles.map((n) => new THREE.Vector3(...n));
+    t.ride = af.gear.body.getAttribute('position') ? RUNWAY_Y + af.anchors.gearDrop : 0.24;
     for (let i = 0; i < Math.min(4, f.count); i++) {
       const group = new THREE.Group();
       group.add(meshes(m, f.owner, false));
+      let gear: THREE.Group | null = null;
+      if (af.gear.body.getAttribute('position')) {
+        gear = meshes(af.gear, f.owner, false);
+        group.add(gear);
+      }
       // brilho do motor atrás de cada avião
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffb46a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-      glow.position.set(big ? BOMBER_NOZZLES[0]!.x : tail, big ? BOMBER_NOZZLES[0]!.y : 0, big ? BOMBER_NOZZLES[0]!.z : 0);
+      glow.position.set(big ? NOZ[0]!.x : tail, big ? NOZ[0]!.y : 0, big ? NOZ[0]!.z : 0);
       glow.scale.setScalar(big ? 0.3 : 0.45);
       group.add(glow);
       // bombardeiro: um brilho por bocal (quatro motores) e a carga de bombas sob as asas
       const nozzles: THREE.Sprite[] = [];
       let stores: THREE.Group | null = null;
       if (big) {
-        for (const at of BOMBER_NOZZLES.slice(1)) {
+        for (const at of NOZ.slice(1)) {
           const sp = new THREE.Sprite(glow.material);
           sp.position.copy(at);
           sp.scale.setScalar(0.3);
           group.add(sp);
           nozzles.push(sp);
         }
-        stores = meshes(model('stores'), f.owner, false);
-        group.add(stores);
+        if (kind === 'bomber') {
+          stores = meshes(model('stores'), f.owner, false);
+          group.add(stores);
+        }
       }
       // pós-combustor: o cone de chama dos caças (aceso na decolagem, no mergulho e no combate)
       let flame: THREE.Group | null = null;
-      if (!big && kind !== 'recon') {
+      if (kind === 'fighter' || kind === 'gripen') {
         flame = flameMesh();
         flame.position.set(tail + 0.12, 0, 0);
         flame.visible = false;
@@ -847,25 +897,24 @@ export class AirLayer {
         [tipZ, 1],
       ] as const) {
         const sp = new THREE.Sprite(navMaterial(k));
-        sp.position.set(big ? -0.95 : bb.min.x * 0.1, 0.02, z);
+        sp.position.set(af.tipX, af.tipY + 0.02, z);
         sp.scale.setScalar(big ? 0.32 : 0.2);
         group.add(sp);
       }
       const strobe = new THREE.Sprite(navMaterial(2));
-      if (big) strobe.position.set(-1.62, 0.8, 0);
-      else strobe.position.set(bb.min.x * 0.92, bb.max.y * 0.95, 0);
+      strobe.position.set(...af.anchors.fin);
       strobe.scale.setScalar(big ? 0.55 : 0.38);
       group.add(strobe);
       this.group.add(group);
       // fitas: condensação dos motores internos no bombardeiro; vapor das pontas das asas no caça
       // bombardeiro: uma trilha de condensação por motor (quatro), que se junta em duas faixas largas mais atrás
-      const ribbonAt = big ? BOMBER_NOZZLES.map((v) => v.clone().setX(v.x - 0.05)) : [new THREE.Vector3(bb.min.x * 0.2, 0, -tipZ), new THREE.Vector3(bb.min.x * 0.2, 0, tipZ)];
+      const ribbonAt = big ? NOZ.map((v) => v.clone().setX(v.x - 0.05)) : [new THREE.Vector3(bb.min.x * 0.2, 0, -tipZ), new THREE.Vector3(bb.min.x * 0.2, 0, tipZ)];
       const ribbons = ribbonAt.map(() => (big ? new Ribbon(6, 0.05, 0.75, [1, 1, 1], 0.42, 0.12) : new Ribbon(0.8, 0.035, 0.16, [1, 1, 1], 0.7)));
       for (const r of ribbons) this.group.add(r.mesh);
       const shadow = new THREE.Mesh(shadowGeometry(), shadowMaterial());
       shadow.renderOrder = 1;
       this.group.add(shadow);
-      t.planes.push({ group, glow, prevLat: 0, prevAlt: 0, trailAcc: Math.random() * 0.1, flame, strobe, ribbons, ribbonAt, shadow, shadowSize: [(bb.max.x - bb.min.x) * 0.85, tipZ * 1.25], big, blink: Math.random() * 1.3, stores, nozzles, sway: Math.random() * 10, roll: 0 });
+      t.planes.push({ group, glow, prevLat: 0, prevAlt: 0, trailAcc: Math.random() * 0.1, flame, strobe, ribbons, ribbonAt, shadow, shadowSize: [(bb.max.x - bb.min.x) * 0.85, tipZ * 1.25], big, blink: Math.random() * 1.3, stores, nozzles, sway: Math.random() * 10, roll: 0, gear });
     }
   }
 
@@ -910,6 +959,7 @@ export class AirLayer {
     if (t.lastC && dt > 0) t.speed += (Math.hypot(cx - t.lastC.x, cy - t.lastC.y) / dt - t.speed) * Math.min(1, dt * 3);
     t.lastC = (t.lastC ?? new THREE.Vector2()).set(cx, cy);
     const bomber = f.plane === 'bomber';
+    const prof = FLIGHT_PROFILE[f.kind === 'recon' ? 'recon' : f.plane === 'airlifter' ? 'airlifter' : bomber ? 'bomber' : f.gen >= 2 ? 'gripen' : 'fighter'];
     // base do voo: a de um voo inimigo só vem quando está à vista do jogador (névoa no servidor)
     const hasBase = f.bx !== undefined && f.by !== undefined;
     const bx = f.bx ?? 0;
@@ -952,7 +1002,7 @@ export class AirLayer {
       const want = Math.hypot(ax, ay) > 0.3 ? Math.atan2(ay, ax) : f.heading;
       v = Math.min(t.speed * 2.4 + 3, t.speed + dist * 1.3);
       // logo depois de sair do chão a curva é aberta (o avião ainda ganha velocidade)
-      const maxTurn = (bomber ? Math.max(0.5, v / (TURN_RADIUS * BOMBER_TURN)) : Math.max(1.2, v / TURN_RADIUS)) * (t.takeoff >= 0 ? 0.45 : 1);
+      const maxTurn = Math.max(prof.turnMin, v / (TURN_RADIUS * prof.turnK)) * (t.takeoff >= 0 ? 0.45 : 1);
       const d = angDiff(want, t.heading);
       const step = Math.max(-maxTurn * dt, Math.min(maxTurn * dt, d));
       t.heading += step;
@@ -974,17 +1024,17 @@ export class AirLayer {
     else t.alt += (Math.max(targetAlt, t.takeoff >= 0 ? 0.3 + (t.takeoff - TAKEOFF_ROLL) * 1.6 : 0) - t.alt) * Math.min(1, dt * 1.6);
     const climb = dt > 0 ? (t.alt - prevAlt) / dt : 0;
     const groundSpeed = Math.max(4, t.speed, v);
-    const pitch = Math.atan2(climb, groundSpeed) * (bomber ? 0.8 : 1.3);
+    const pitch = Math.atan2(climb, groundSpeed) * prof.pitchGain;
     // curva coordenada: a inclinação vem da velocidade e da taxa de curva (tan φ = v·ω/g), com a rolagem limitada
-    const maxBank = bomber ? BOMBER_MAX_BANK : 1.25;
+    const maxBank = prof.maxBank;
     let bankWant = Math.max(-maxBank, Math.min(maxBank, Math.atan((t.turn * groundSpeed) / 5)));
     // corrida de bombardeio: asas niveladas e rumo firme sobre o alvo
     const run = bomber && f.kind === 'strike' && f.state === 'outbound' && f.tx !== undefined && f.ty !== undefined ? smooth(ATTACK_RADIUS * 1.2, ATTACK_RADIUS * 0.5, Math.hypot(t.pos.x - f.tx, t.pos.y - f.ty)) : 0;
     bankWant *= 1 - run * 0.85;
     // o pesado rola devagar (inércia); o caça responde rápido
-    t.bank += (bankWant - t.bank) * Math.min(1, dt * (bomber ? 1.1 : 3));
+    t.bank += (bankWant - t.bank) * Math.min(1, dt * prof.bankRate);
     // flares: na recuperação do mergulho de ataque e de vez em quando no combate aéreo
-    if (!bomber) {
+    if (f.plane === 'fighter') {
       if (dive > 0.85) t.flareArmed = true;
       else if (t.flareArmed && dive < 0.55) {
         t.flareArmed = false;
@@ -1005,8 +1055,8 @@ export class AirLayer {
     const landK = hasBase && f.state === 'returning' && t.takeoff < 0 && !f.engaged ? smooth(LAND_RADIUS, 0, toBase) : 0;
     if (landK <= 0) t.landDir = 0;
     else if (t.landDir === 0) t.landDir = t.pos.x - bx < 0 ? 1 : -1;
-    const cruise = bomber ? 0.4 : nearBase * (1 - dive);
-    const spread = bomber ? 2.5 : f.kind === 'recon' ? 1 : FIGHTER_SCALE;
+    const cruise = prof.sway * nearBase * (1 - dive);
+    const spread = bomber ? 2.5 : f.plane === 'airlifter' ? 3.4 : f.kind === 'recon' ? 1 : FIGHTER_SCALE;
     // potência do motor (pós-combustor dos caças): decolagem, subida, mergulho e combate
     const thrBase = Math.max(t.takeoff >= 0 ? 1 : 0, dive * 0.9, f.engaged ? 0.85 : 0, Math.min(1, Math.max(0, climb) * 0.5));
     for (let i = 0; i < n; i++) {
@@ -1047,18 +1097,18 @@ export class AirLayer {
         if (tr < 0) {
           // na fila da cabeceira, motor acelerando
           rx = RUNWAY_X0 - (i >= 2 ? 0.5 : 0);
-          ralt = 0.24 + g;
+          ralt = t.ride + g;
           thr = 0.3;
         } else if (tr < TAKEOFF_ROLL) {
           rx = RUNWAY_X0 + 0.5 * acc * tr * tr;
           const lift = smooth(TAKEOFF_ROLL * 0.7, TAKEOFF_ROLL, tr);
-          ralt = 0.24 + g + lift * 0.35;
+          ralt = t.ride + g + lift * 0.35;
           rp = 0.22 * lift;
           thr = 1;
         } else {
           const e = tr - TAKEOFF_ROLL;
           rx = RUNWAY_X1 + acc * TAKEOFF_ROLL * e;
-          ralt = 0.59 + g + 1.5 * e;
+          ralt = t.ride + 0.35 + g + 1.5 * e;
           rp = 0.28;
           thr = 1;
         }
@@ -1080,7 +1130,7 @@ export class AirLayer {
         const g = this.ground(bx, by);
         const glide = Math.min(1, k / touch);
         // rampa de descida com arredondamento no fim (flare)
-        const ralt = k < touch ? 0.24 + g + (ALTITUDE * 0.55 - 0.24) * (1 - glide) ** 1.6 : 0.24 + g;
+        const ralt = k < touch ? t.ride + g + (ALTITUDE * 0.55 - t.ride) * (1 - glide) ** 1.6 : t.ride + g;
         const rx = bx + dir * xr;
         const ry = by + RUNWAY_Z + (i % 2 ? 0.35 : -0.35) * smooth(touch, 1, k);
         const w = smooth(0, 0.45, k);
@@ -1129,6 +1179,8 @@ export class AirLayer {
       // sombra no chão, mais larga e mais fraca com a altura
       const gy = this.ground(x, y);
       const h = Math.max(0, alt - gy);
+      // trem de pouso: baixado perto do chão (corrida e pouso), recolhido no ar
+      if (pl.gear) pl.gear.visible = h < t.ride + 0.45;
       pl.shadow.position.set(x, gy + 0.06, y);
       pl.shadow.rotation.y = -yaw;
       // o sol está longe: a sombra não cresce com a altura, só fica um pouco mais difusa (um pouco maior)
