@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.13',
+    date: '13/12/2026',
+    items: [
+      "Soldados redesenhados: sem rosto à mostra, cada um com máscara ou balaclava, capacetes e coberturas variados, roupa em camadas e materiais diferentes (tecido, borracha, placas rígidas e metal).",
+      "Espião com chapéu no tamanho certo e um andar furtivo novo: joelhos dobrados, passos curtos e macios, sempre olhando por cima dos ombros.",
+      "Armas refeitas a partir de fotos: CZ BREN 2 das forças especiais com mira holográfica e lupa, HK416 da infantaria com guarda-mão de fendas e miras rebatíveis, e um lança-rojão novo de desenho próprio no antitanque (o municiador leva os rojões em estojos selados). Metal, polímero e borracha agora se distinguem.",
+    ],
+  },
+  {
     version: '1.8.12',
     date: '13/12/2026',
     items: [
