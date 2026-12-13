@@ -20,6 +20,8 @@ import { renderThumbnails } from './render/Thumbnails.ts';
 import { CameraController, blastShakeAmount } from './render/CameraController.ts';
 import { Effects } from './render/Effects.ts';
 import { FireLayer, fireLevel, type FireSite } from './render/FireLayer.ts';
+import { heatSources } from './render/vfx/heat.ts';
+import { airExplosion, buildingExplosion, vehicleExplosion } from './render/vfx/explosions.ts';
 import { disposeSharedResources } from './render/palette.ts';
 import { RIPPLE, RocketLayer } from './render/RocketLayer.ts';
 import { useLangStore } from '../i18n/index.ts';
@@ -145,6 +147,14 @@ const PERF_HUD_INTERVAL_MS = 500;
 const MIN_PIXEL_RATIO = 0.7;
 /** Ultra+: quanto as sombras de nuvens escurecem a luz direta do sol (0–1). */
 const CLOUD_SHADOW_STRENGTH = 0.42;
+/** Peça que tapa o flare: malha opaca e visível (nem sprite, nem vidro, nem brilho). */
+function solidHit(o: THREE.Object3D): boolean {
+  if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || !o.visible) return false;
+  const m = o.material as THREE.Material | THREE.Material[];
+  return !(Array.isArray(m) ? m.every((x) => x.transparent) : m.transparent);
+}
+/** Rumo do raio de oclusão do flare (sem alocar a cada teste). */
+const tmpFlareDir = new THREE.Vector3();
 /** Ultra+: velocidade das nuvens em coordenadas de textura por segundo (≈2,4 unidades/s). */
 const CLOUD_DRIFT = 0.011;
 const DRAG_THRESHOLD = 6;
@@ -499,7 +509,11 @@ export class GameRuntime {
     this.effects.onExplosion = (at, big) => this.blastShake(at, big);
     // água interativa: precisa do terreno (setupScene) e dos efeitos
     this.setupWater();
-    this.fires = new FireLayer(this.scene, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic', Math.min(4, Math.floor(opts.profile.dynamicLights / 2)));
+    this.fires = new FireLayer(this.scene, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic', Math.min(4, Math.floor(opts.profile.dynamicLights / 2)), this.effects.smokeField);
+    // as explosões deixam fogo para trás (carcaça, ruína, destroços)
+    this.effects.fires = this.fires;
+    // o flare dos lançamentos some quando o terreno ou um prédio tapa a fonte
+    this.effects.flares.occluder = (from, to) => this.flareBlocked(from, to);
     this.airLayer = new AirLayer(this.effects, this.mySlot, (id) => this.positionOf(id), opts.profile.maxEffects > 60 ? 140 : 60);
     this.fpv = new DroneFpv(container);
     // Esc do navegador solta o cursor travado: o drone volta ao piloto automático
@@ -1370,7 +1384,7 @@ export class GameRuntime {
         for (let i = 0; i < Math.min(6, e.rockets); i++) {
           const a = Math.random() * Math.PI * 2;
           const r = Math.sqrt(Math.random()) * e.radius * 0.85;
-          this.effects.explosion(new THREE.Vector3(e.pos.x + Math.cos(a) * r, 0, e.pos.y + Math.sin(a) * r), i === 0);
+          this.effects.burst(new THREE.Vector3(e.pos.x + Math.cos(a) * r, 0, e.pos.y + Math.sin(a) * r), 'salvo');
         }
       this.effects.scorch(e.pos, e.radius * 0.8, 25);
       this.shakeNear(e.pos, 0.18);
@@ -1417,7 +1431,9 @@ export class GameRuntime {
       const tp = target ? target.visual.renderPos : new THREE.Vector2(e.to.x, e.to.y);
       const from = attacker ? attacker.visual.muzzleWorld() : new THREE.Vector3(e.from.x, 2, e.from.y);
       const to = new THREE.Vector3(tp.x, target ? 0.7 : 1.4, tp.y);
-      if (heavy) this.effects.tracer(from, to, true);
+      // antitanque: foguete da bazuca com sopro traseiro e o impacto compacto próprio
+      if (attacker?.visual.type === 'at_infantry') this.effects.rocketShot(from, to, Math.random() * 0.15);
+      else if (heavy) this.effects.tracer(from, to, true);
       else {
         // rajada curta de 2 a 3 tiros, com atraso inicial próprio e um pouco de dispersão no alvo
         const n = 2 + (Math.random() < 0.4 ? 1 : 0);
@@ -1438,10 +1454,16 @@ export class GameRuntime {
         // navio: fogo no convés e a água em volta levantada pela explosão do casco
         this.effects.explosion(new THREE.Vector3(e.pos.x, 0.6, e.pos.y), true);
         this.waterFx.surfaceBlast(e.pos.x, e.pos.y, 1.3);
-      } else this.effects.explosion(new THREE.Vector3(e.pos.x, 0, e.pos.y), heavy);
-      // veículo destruído: os destroços queimam e soltam uma coluna de fumaça escura
-      if (e.entity === 'unit' && (UNITS as Record<string, { armor: string }>)[e.entityType]?.armor === 'vehicle' && !ship?.submarine)
-        this.effects.plume(new THREE.Vector3(e.pos.x, 0.4, e.pos.y), { count: 7, size: 1.3, rise: 5, life: 6.5, spread: 0.6, tone: 0.25, delay: 0.15 });
+      } else {
+        // pacote de efeitos (13/12): prédio pelo tamanho, veículo pelo tipo; o preset já deixa o fogo do rescaldo
+        const at = new THREE.Vector3(e.pos.x, 0, e.pos.y);
+        if (e.entity === 'building') {
+          const def = (BUILDINGS as Record<string, { size?: number }>)[e.entityType];
+          const size = this.buildings.get(e.id)?.visual.footprint ?? (def?.size ?? 2) * this.map.cellSize;
+          this.effects.burst(at, buildingExplosion(size));
+        } else if ((UNITS as Record<string, { armor: string }>)[e.entityType]?.armor === 'vehicle') this.effects.burst(at, vehicleExplosion(e.entityType));
+        else this.effects.explosion(at, heavy);
+      }
     } else if (e.type === 'air_strike') {
       if (e.bombers) {
         // bombardeio em tapete: as fileiras de bombas caem e explodem em sequência pelo rumo da passagem
@@ -1489,8 +1511,7 @@ export class GameRuntime {
       const at = new THREE.Vector3(e.pos.x, Math.max(0.2, e.alt ?? 0), e.pos.y);
       if (e.phase === 'shot_down') {
         // derrubado no ar: estouro pequeno e os destroços soltando fumaça
-        this.effects.flash(at, 0.9, '#ffd38a', 0.25);
-        this.effects.plume(at, { count: 2, size: 0.6, rise: 1.5, life: 2.5, spread: 0.3, tone: 0.3 });
+        this.effects.burst(at, 'air_drone');
       } else {
         // a ogiva: bola de fogo, clarão, fumaça e um tremor leve perto da câmera
         this.effects.explosion(at.setY(0.2), true);
@@ -1507,8 +1528,7 @@ export class GameRuntime {
     } else if (e.type === 'aircraft_lost') {
       // abatida em voo: explosão no ar (no combate aéreo, onde estava o avião; o destroço cai)
       const at = e.air ? this.airLayer.planeDown(e.pos, e.owner) : new THREE.Vector3(e.pos.x, 6.5, e.pos.y);
-      this.effects.explosion(at, false);
-      this.effects.flash(at, 1.1, '#ffd38a', 0.4);
+      this.effects.burst(at, airExplosion(e.aircraftType));
     } else if (e.type === 'mine' && e.state === 'blast') {
       // mina antitanque: explosão no chão, cratera e coluna de terra
       const at = new THREE.Vector3(e.pos.x, 0, e.pos.y);
@@ -1635,13 +1655,56 @@ export class GameRuntime {
     if (text) useHudStore.getState().pushEvent({ tick: e.tick, text: text.text, tone: text.tone });
   }
 
+  private flareRay = new THREE.Raycaster();
+  private flareTerrain: THREE.Object3D[] | null = null;
+  private readonly flareHits: THREE.Intersection[] = [];
+  private readonly flareCandidates: THREE.Object3D[] = [];
+
+  /**
+   * Oclusão do flare (VFX, 13/12): um raio da câmera até a fonte contra o chão do terreno (sem água nem decoração em
+   * lote) e os prédios perto da linha. Poucas vezes por segundo, pelo `LensFlares`.
+   */
+  private flareBlocked(from: THREE.Vector3, to: THREE.Vector3): boolean {
+    if (!this.flareTerrain) {
+      const list: THREE.Object3D[] = [];
+      this.terrain.group.traverse((o) => {
+        if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o !== this.terrain.water) list.push(o);
+      });
+      this.flareTerrain = list;
+    }
+    const dir = tmpFlareDir.subVectors(to, from);
+    const far = dir.length() - 0.8;
+    if (far <= 0) return false;
+    dir.normalize();
+    this.flareRay.set(from, dir);
+    this.flareRay.far = far;
+    // os prédios têm sprites (brilhos, placas): o raio precisa da câmera para eles, e só o sólido tapa
+    this.flareRay.camera = this.camera;
+    // prédios: só os que passam perto da linha (distância do centro ao raio)
+    const cands = this.flareCandidates;
+    cands.length = 0;
+    for (const b of this.buildings.values()) {
+      const g = b.visual.group;
+      if (this.flareRay.ray.distanceSqToPoint(g.position) < (b.visual.footprint + 2) ** 2) cands.push(g);
+    }
+    for (const list of [cands, this.flareTerrain]) {
+      this.flareHits.length = 0;
+      this.flareRay.intersectObjects(list, true, this.flareHits);
+      for (const h of this.flareHits) if (solidHit(h.object)) return true;
+    }
+    return false;
+  }
+
   /** Lançamentos do Programa Espacial: luz da chama (reserva do Effects) e tremor contínuo pela proximidade da câmera. */
   private launchRumble(dt: number): void {
     for (const t of this.buildings.values()) {
       if (t.snap.type !== 'space_center') continue;
       // luz da chama do lançamento, pela reserva de luzes (renovada a cada quadro enquanto queima)
       const power = t.visual.launchFlame(this.launchLightAt);
-      if (power > 0) this.effects.light(this.launchLightAt, '#ffc98a', (380 + Math.random() * 90) * power, 40, 0.15);
+      if (power > 0) {
+        this.effects.light(this.launchLightAt, '#ffc98a', (380 + Math.random() * 90) * power, 40, 0.15);
+        this.effects.flares.feed(`space:${t.snap.id}`, 'space', this.launchLightAt, power);
+      }
       if (this.suspended || useSettingsStore.getState().reducedMotion || prefersReducedMotion()) continue;
       const r = t.visual.launchRumble;
       if (r < 0.01) continue;
@@ -1852,6 +1915,7 @@ export class GameRuntime {
     }
     this.updateRouteInspection();
     this.animateTutorialMarks();
+    if (this.weather) this.effects.storm = this.weather.state.storm;
     this.effects.update(dt);
     this.launchRumble(dt);
     for (let i = this.nukes.length - 1; i >= 0; i--)
@@ -1918,8 +1982,11 @@ export class GameRuntime {
         this.shadowDirty = false;
       }
       this.frameNo++;
+      this.effects.flares.update(this.paused ? 0 : dt, this.camera, climateUniforms.uNight.value);
       if (this.postFx && this.postFxOn && this.postFx.needed) this.postFx.render();
       else this.renderer.render(this.scene, this.camera);
+      // ar quente: o pós-processamento já leu (ou não está ligado); o próximo quadro começa vazio
+      heatSources.length = 0;
       // medições extras depois do quadro principal (o mapa de sombra já existe e está atualizado)
       // pilotando o drone: a câmera anda o tempo todo, e a sonda de reflexos (6 renderizações + filtro a cada 2,5 s) e a
       // medição de exposição (cena inteira de novo a cada 0,6 s) davam engasgos periódicos; ficam congeladas no voo

@@ -316,9 +316,8 @@ export class RocketLayer {
 
   private land(r: Rocket): void {
     const at = r.p2;
-    this.effects.explosion(new THREE.Vector3(at.x, 0, at.z), false);
-    this.effects.light(at, '#ff9a48', 70, 8, 0.35);
-    this.emit(tmpB.set(at.x, 0.4, at.z), { life: 3.4, size0: 1.2, size1: 3.6, peak: 0.6, tone: 0.55, vy: 0.5 });
+    // impacto do lança-foguetes (13/12): chafariz de terra, bola de fogo achatada e saia de poeira (preset `salvo`)
+    this.effects.burst(new THREE.Vector3(at.x, 0, at.z), 'salvo');
     this.shake({ x: at.x, y: at.z }, 0.09);
     this.onImpact(at.x, at.z);
   }

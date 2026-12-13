@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.15',
+    date: '13/12/2026',
+    items: [
+      "Fogo novo: chamas que tremulam de forma irregular e se inclinam com o vento, fumaça separada da chama (escura e oleosa nos veículos, cinza nas ruínas) e o ar quente ondulando de leve acima do fogo. Veículos destruídos, ruínas e destroços de avião continuam queimando por um tempo e se apagam aos poucos.",
+      "Explosões redesenhadas, cada uma do seu jeito: prédios pequenos, médios e grandes (clarão, bola de fogo, poeira de concreto, entulho e ruína em chamas), veículos leves e pesados (o tanque solta um jato de fogo), o lança-foguetes com a munição estourando em sequência, a salva com terra para o alto, o rojão da bazuca com rastro e explosão curta, e drones, aviões e bombardeiros abatidos no ar.",
+      "Lançamentos com flare de lente: o míssil do silo acende um flare quente e forte na ignição, e o foguete do Programa Espacial, um flare frio e longo, com anel e reflexos azulados. O flare só aparece com o lançamento na tela, some quando um prédio ou o terreno tapa a chama e é mais discreto de dia.",
+    ],
+  },
+  {
     version: '1.8.14',
     date: '13/12/2026',
     items: [

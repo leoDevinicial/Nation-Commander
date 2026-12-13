@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { climateUniforms } from './materials.ts';
-import { cinematicSmokeTexture, glowTexture, streakTexture, volumetricSmokeTexture } from './textures.ts';
+import type { FireLayer } from './FireLayer.ts';
+import { glowTexture, streakTexture } from './textures.ts';
+import { EXPLOSIONS, spawnExplosion, type ExplosionName, type ExplosionPreset } from './vfx/explosions.ts';
+import { addHeat, stepHeat } from './vfx/heat.ts';
+import { LensFlares } from './vfx/LensFlares.ts';
+import { ParticleField } from './vfx/ParticleField.ts';
+import { stepWind } from './vfx/wind.ts';
 
 /** Qualidade da fumaça das explosões (ver `SmokeMode` em BuildingVisuals). */
 export type ExplosionSmoke = 'basic' | 'volumetric' | 'cinematic';
@@ -41,6 +47,19 @@ export class Effects {
   private readonly lights: PooledLight[] = [];
   private readonly items: Effect[] = [];
   private readonly sphereGeo = new THREE.SphereGeometry(1, 10, 8);
+  /**
+   * Pacote de efeitos (13/12): todo o fogo de explosão num desenho instanciado e toda a fumaça, poeira e destroço
+   * noutro (ver `vfx/ParticleField.ts`). O `FireLayer` solta a fumaça dos incêndios no mesmo campo.
+   */
+  readonly fire: ParticleField;
+  readonly smokeField: ParticleField;
+  /** Fogo que fica depois das explosões (o runtime liga). */
+  fires: FireLayer | null = null;
+  /** Flare de lente dos lançamentos (silo e Programa Espacial), preso à câmera; o runtime o avança antes de desenhar. */
+  readonly flares: LensFlares;
+  /** Tempestade (0..1): vento mais forte. O runtime atualiza pelo clima. */
+  storm = 0;
+  private time = 0;
   private readonly lineMatLight = new THREE.LineBasicMaterial({ color: '#ffe7a3', transparent: true });
   private readonly lineMatHeavy = new THREE.LineBasicMaterial({ color: '#ffb36b', transparent: true });
   private readonly maxItems: number;
@@ -61,6 +80,11 @@ export class Effects {
   ) {
     this.maxItems = maxItems;
     this.smokeMode = topSmoke;
+    const cap = topSmoke === 'cinematic' ? 1 : topSmoke === 'volumetric' ? 0.7 : 0.45;
+    this.fire = new ParticleField('fire', Math.round(1400 * cap));
+    this.smokeField = new ParticleField('smoke', Math.round(2600 * cap));
+    scene.add(this.fire.mesh, this.smokeField.mesh);
+    this.flares = new LensFlares(scene);
     for (let i = 0; i < dynamicLights; i++) {
       const light = new THREE.PointLight('#ffb36b', 0, 10, 2);
       light.castShadow = false;
@@ -250,139 +274,112 @@ export class Effects {
     this.water!.blast(p, big ? 1.5 : 0.8);
   }
 
+  /** Densidade das partículas pela qualidade da fumaça e pelo orçamento do KGPS (mesmas formas, menos peças). */
+  private get density(): number {
+    const q = this.smokeMode === 'cinematic' ? 1 : this.smokeMode === 'volumetric' ? 0.75 : 0.5;
+    return q * (0.4 + 0.6 * this.budgetFrac);
+  }
+
+  /** Explosão genérica (bomba, mina, granada, carga): `big` escolhe entre os presets `big` e `small`. */
   explosion(at: THREE.Vector3, big: boolean): void {
-    this.onExplosion?.(at, big);
-    if (this.wet(at)) {
-      this.wetExplosion(at, big);
-      return;
-    }
-    this.glow(at, '#ff8a3a', big ? 160 : 60, big ? 18 : 10, big ? 0.9 : 0.5);
-    this.lensFlare(new THREE.Vector3(at.x, at.y + (big ? 1.2 : 0.7), at.z), big ? 14 : 7, '#ffc68a', big ? 0.7 : 0.4);
-    if (this.smokeMode === 'cinematic') this.fireball(at, big);
-    else this.fireCore(at, big);
-    if (this.smokeMode === 'cinematic') {
-      const n = big ? 18 : 9;
-      const map = cinematicSmokeTexture();
-      for (let i = 0; i < n; i++) this.smokePuff(at, big, map, i / n, false);
-      // poeira levantada pelo impacto: anel rasteiro que se abre e assenta
-      if (big) for (let i = 0; i < 7; i++) this.smokePuff(at, big, map, (i / 7) * 0.15, true, (i / 7) * Math.PI * 2);
-      return;
-    }
-    if (this.smokeMode === 'volumetric') {
-      // coluna de fumaça: partículas que sobem, abrem e escurecem/clareiam, cada uma com giro próprio
-      const n = big ? 9 : 5;
-      for (let i = 0; i < n; i++) {
-        const m = new THREE.SpriteMaterial({ map: volumetricSmokeTexture(), color: '#3c3a37', transparent: true, depthWrite: false, opacity: 0 });
-        const sp = new THREE.Sprite(m);
-        const ox = (Math.random() - 0.5) * (big ? 1.6 : 0.8);
-        const oz = (Math.random() - 0.5) * (big ? 1.6 : 0.8);
-        const spin = (Math.random() - 0.5) * 1.2;
-        const rise = (big ? 5 : 2.6) * (0.7 + Math.random() * 0.6);
-        const sz = (big ? 2.2 : 1.1) * (0.8 + Math.random() * 0.5);
-        const delay = (i / n) * 0.25;
-        sp.position.copy(at);
-        this.add(sp, big ? 4 : 2.4, (t) => {
-          const k = Math.max(0, (t - delay) / (1 - delay));
-          sp.position.set(at.x + ox * (1 + k) + k * k * 1.5, at.y + 0.6 + Math.sqrt(k) * rise, at.z + oz * (1 + k));
-          sp.scale.setScalar(sz * (0.5 + k * 1.8));
-          m.rotation += spin * 0.016;
-          const c = 0.22 + k * 0.3;
-          m.color.setRGB(c, c * 0.98, c * 0.95);
-          m.opacity = Math.min(1, k * 10) * Math.pow(1 - k, 1.4) * 0.8;
-        }, () => m.dispose());
-      }
-      return;
-    }
-    const smoke = new THREE.MeshStandardMaterial({ color: '#6b6a66', transparent: true, depthWrite: false, roughness: 1 });
-    const puff = new THREE.Mesh(this.sphereGeo, smoke);
-    const smokeSize = big ? 1.6 : 0.7;
-    puff.position.copy(at).setY(at.y + 1);
-    this.add(puff, big ? 2.2 : 1.2, (t) => {
-      puff.scale.setScalar(smokeSize * (0.6 + t));
-      puff.position.y = at.y + 1.2 + t * (big ? 4 : 2);
-      smoke.opacity = 0.4 * (1 - t) * (1 - t);
-    }, () => smoke.dispose());
-  }
-
-  /** Núcleo de fogo simples (esfera que cresce e esfria). */
-  private fireCore(at: THREE.Vector3, big: boolean): void {
-    const fire = new THREE.MeshBasicMaterial({ color: '#ff8a3a', transparent: true, depthWrite: false });
-    const core = new THREE.Mesh(this.sphereGeo, fire);
-    core.position.copy(at).setY(at.y + 0.6);
-    const size = big ? 3.2 : 1.2;
-    this.add(core, big ? 0.9 : 0.5, (t) => {
-      core.scale.setScalar(size * (0.3 + t));
-      fire.opacity = 1 - t;
-      fire.color.setRGB(1, 0.55 - t * 0.4, 0.2 - t * 0.2);
-    }, () => fire.dispose());
+    this.burst(at, big ? 'big' : 'small');
   }
 
   /**
-   * Bola de fogo do Ultra+: várias partículas de brilho aditivo, sem contorno, que se expandem,
-   * sobem e esfriam do branco-amarelo ao vermelho escuro (o bloom faz o resto).
+   * Explosão por categoria (`vfx/explosions.ts`): prédio, veículo, aéreo, lança-foguetes, bazuca... Cada preset tem
+   * clarão, fogo, fumaça, poeira, destroços, luz e rescaldo próprios. `dir` orienta as explosões direcionais
+   * (bazuca); `scale` ajusta o tamanho.
    */
-  private fireball(at: THREE.Vector3, big: boolean): void {
-    const n = big ? 7 : 4;
-    const map = glowTexture();
-    for (let i = 0; i < n; i++) {
-      if (this.items.length >= this.cap) return;
-      const m = new THREE.SpriteMaterial({ map, color: '#ffd28a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
-      const sp = new THREE.Sprite(m);
-      const r = big ? 1.1 : 0.5;
-      const ox = (Math.random() - 0.5) * r;
-      const oz = (Math.random() - 0.5) * r;
-      const up = (big ? 1.6 : 0.8) * (0.5 + Math.random());
-      const sz = (big ? 3.4 : 1.5) * (0.7 + Math.random() * 0.5);
-      const delay = (i / n) * 0.2;
-      sp.position.copy(at);
-      this.add(sp, big ? 1.1 : 0.6, (t) => {
-        const k = Math.max(0, (t - delay) / (1 - delay));
-        sp.position.set(at.x + ox * (1 + k), at.y + 0.5 + k * up, at.z + oz * (1 + k));
-        sp.scale.setScalar(sz * (0.35 + Math.pow(k, 0.5) * 0.9));
-        // esfria: branco-amarelo → laranja → vermelho
-        m.color.setRGB(1, Math.max(0.25, 0.85 - k * 0.7), Math.max(0.05, 0.55 - k * 0.6));
-        m.opacity = Math.min(1, k * 14) * Math.pow(1 - k, 1.3) * 0.9;
-      }, () => m.dispose());
+  burst(at: THREE.Vector3, name: ExplosionName, o: { scale?: number; dir?: THREE.Vector3 } = {}): void {
+    const p: ExplosionPreset = EXPLOSIONS[name]!;
+    this.onExplosion?.(at, p.big);
+    if (!p.air && this.wet(at)) {
+      this.wetExplosion(at, p.big);
+      return;
     }
+    const sc = o.scale ?? 1;
+    // explosão no chão nasce no chão (nada flutua sobre a tropa); no ar, onde está
+    const y = p.air ? at.y : Math.max(0, at.y);
+    spawnExplosion({ fire: this.fire, smoke: this.smokeField }, at.x, y, at.z, p, this.density, sc, o.dir);
+    const L = p.light;
+    this.glow(new THREE.Vector3(at.x, y + L.y * sc - 0.8, at.z), L.color, L.peak * sc, L.range * Math.sqrt(sc), L.life);
+    if (p.lens) this.lensFlare(new THREE.Vector3(at.x, y + p.flash.y * sc + 0.2, at.z), p.lens.width * sc, '#ffc68a', p.lens.life, p.lens.strength);
+    if (p.scorch && !p.air) this.scorch({ x: at.x, y: at.z }, p.scorch * sc, 30);
+    if (p.heat) addHeat(at.x, y + 0.6 * sc, at.z, p.heat.radius * sc, p.heat.strength, p.heat.life);
+    if (p.residual && !p.air && this.fires) this.fires.ignite(at.x, at.z, p.residual.fire as never, p.residual.life * (0.85 + Math.random() * 0.3), p.residual.size * sc, (p.residual.height ?? 0.25) * sc);
   }
 
   /**
-   * Uma partícula de fumaça do Ultra+. A coluna sobe, abre e é deitada pelo vento; a poeira
-   * (`ground`) corre rente ao chão na direção `angle` e assenta.
+   * Foguete da bazuca: sai do tubo com clarão e sopro para trás (poeira e fumaça clara atrás do atirador), voa
+   * rápido deixando um rastro fino de fumaça e explode no alvo com o preset compacto `bazooka`.
    */
-  private smokePuff(at: THREE.Vector3, big: boolean, map: THREE.Texture, delay: number, ground: boolean, angle = 0): void {
+  rocketShot(from: THREE.Vector3, to: THREE.Vector3, delay = 0): void {
     if (this.items.length >= this.cap) return;
-    const m = new THREE.SpriteMaterial({ map, color: '#3a3835', transparent: true, depthWrite: false, opacity: 0 });
-    const sp = new THREE.Sprite(m);
-    const spread = big ? 1.8 : 0.9;
-    const ox = (Math.random() - 0.5) * spread;
-    const oz = (Math.random() - 0.5) * spread;
-    const spin = (Math.random() - 0.5) * 0.8;
-    const rise = (big ? 7.5 : 3.6) * (0.65 + Math.random() * 0.7);
-    const sz = (big ? 2.6 : 1.3) * (0.8 + Math.random() * 0.5);
-    const wind = (big ? 4 : 2.2) * (0.7 + Math.random() * 0.6);
-    const reach = (big ? 3.6 : 1.8) * (0.8 + Math.random() * 0.4);
-    sp.position.copy(at);
-    this.add(sp, ground ? (big ? 3 : 2) : big ? 6.5 : 3.5, (t) => {
-      const k = Math.max(0, (t - delay) / (1 - delay));
-      if (ground) {
-        const r = reach * (1 - Math.pow(1 - k, 2.2));
-        sp.position.set(at.x + Math.cos(angle) * r + k * 0.6, at.y + 0.25 + k * 0.5, at.z + Math.sin(angle) * r + k * 0.2);
-        sp.scale.setScalar(sz * (0.5 + k * 1.3));
-        const c = 0.42 + k * 0.12;
-        m.color.setRGB(c, c * 0.93, c * 0.82);
-        m.opacity = Math.min(1, k * 12) * Math.pow(1 - k, 1.8) * 0.55;
-      } else {
-        const d = Math.pow(k, 1.5) * wind;
-        sp.position.set(at.x + ox * (1 + k * 1.6) + d * 0.94, at.y + 0.6 + Math.pow(k, 0.5) * rise, at.z + oz * (1 + k * 1.6) + d * 0.34);
-        sp.scale.setScalar(sz * (0.5 + k * 2.6));
-        // núcleo escuro de fuligem que clareia e se dilui ao subir
-        const c = 0.18 + k * 0.38;
-        m.color.setRGB(c, c * 0.98, c * 0.96);
-        m.opacity = Math.min(1, k * 9) * Math.pow(1 - k, 1.5) * 0.62;
-      }
-      m.rotation += spin * 0.016;
-    }, () => m.dispose());
+    const dir = new THREE.Vector3().subVectors(to, from);
+    const dist = dir.length();
+    dir.normalize();
+    const flight = Math.max(0.12, dist / 26);
+    const m = new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffd08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+    const head = new THREE.Sprite(m);
+    head.scale.setScalar(0.32);
+    const pos = new THREE.Vector3();
+    let launched = false;
+    let trail = 0;
+    let last = 0;
+    const life = delay + flight;
+    this.add(
+      head,
+      life,
+      (t) => {
+        const el = t * life - delay;
+        if (el < 0) return;
+        if (!launched) {
+          launched = true;
+          this.muzzleFlash(from, dir, 0.32);
+          // sopro traseiro: fumaça clara e poeira que saem para trás do tubo
+          const q = this.density;
+          for (let i = 0, n = Math.max(2, Math.round(6 * q)); i < n; i++) {
+            const v = 2.5 + Math.random() * 2.5;
+            this.smokeField.emit({
+              x: from.x - dir.x * 0.3,
+              y: from.y,
+              z: from.z - dir.z * 0.3,
+              vx: (-dir.x + (Math.random() - 0.5) * 0.7) * v,
+              vy: 0.3 + Math.random() * 0.6,
+              vz: (-dir.z + (Math.random() - 0.5) * 0.7) * v,
+              life: 1.2 + Math.random() * 0.8,
+              s0: 0.25,
+              s1: 1 + Math.random() * 0.5,
+              grow: 0.5,
+              drag: 3,
+              windK: 0.7,
+              r: 0.62,
+              g: 0.6,
+              b: 0.56,
+              r1: 0.72,
+              g1: 0.7,
+              b1: 0.66,
+              alpha: 0.55,
+            });
+          }
+          this.glow(from, '#ffd59a', 25, 6, 0.1);
+        }
+        const k = Math.min(1, el / flight);
+        pos.lerpVectors(from, to, k);
+        pos.y += Math.sin(k * Math.PI) * dist * 0.025;
+        head.position.copy(pos);
+        m.opacity = k < 1 ? 1 : 0;
+        // rastro: um sopro a cada ~2 cm de voo, fino e claro, que o vento desfaz
+        trail += el - last;
+        last = el;
+        while (trail > 0.018) {
+          trail -= 0.018;
+          this.smokeField.emit({ x: pos.x, y: pos.y, z: pos.z, life: 0.8 + Math.random() * 0.5, s0: 0.1, s1: 0.45, grow: 0.5, drag: 1, vy: 0.15, windK: 0.6, r: 0.7, g: 0.69, b: 0.66, r1: 0.8, g1: 0.79, b1: 0.76, alpha: 0.45 });
+        }
+        if (t >= 1) this.burst(to, 'bazooka', { dir });
+      },
+      () => m.dispose(),
+    );
   }
 
   // ------------------------------------------------------------ míssil balístico (cinematográfico)
@@ -397,38 +394,64 @@ export class Effects {
    * em anel; senão sobe em coluna e, no topo (`cap`), abre para os lados como um cogumelo.
    */
   plume(at: THREE.Vector3, o: { count: number; size: number; rise: number; life: number; spread: number; ground?: boolean; cap?: boolean; tone?: number; delay?: number }): void {
-    const map = this.smokeMode === 'cinematic' ? cinematicSmokeTexture() : volumetricSmokeTexture();
-    for (let i = 0; i < o.count; i++) {
-      if (this.items.length >= this.cap) return;
-      const m = new THREE.SpriteMaterial({ map, color: '#3a3835', transparent: true, depthWrite: false, opacity: 0 });
-      const sp = new THREE.Sprite(m);
-      const angle = (i / o.count) * Math.PI * 2 + Math.random() * 0.6;
+    const n = Math.max(1, Math.round(o.count * (0.5 + this.density * 0.5)));
+    const tone = o.tone ?? 0.5;
+    for (let i = 0; i < n; i++) {
+      const angle = (i / n) * Math.PI * 2 + Math.random() * 0.6;
       const reach = o.spread * (0.6 + Math.random() * 0.5);
       const rise = o.rise * (0.75 + Math.random() * 0.5);
+      const life = o.life * (0.85 + Math.random() * 0.3);
       const sz = o.size * (0.75 + Math.random() * 0.5);
-      const spin = (Math.random() - 0.5) * 0.6;
-      const delay = (o.delay ?? 0) + (i / o.count) * 0.12;
-      const tone = o.tone ?? 0.5;
-      sp.position.copy(at);
-      this.add(sp, o.life * (0.85 + Math.random() * 0.3), (t) => {
-        const k = Math.max(0, (t - delay) / (1 - delay));
-        const out = 1 - Math.pow(1 - k, 2.5);
-        if (o.ground) {
-          sp.position.set(at.x + Math.cos(angle) * reach * out, at.y + 0.3 + k * 0.8, at.z + Math.sin(angle) * reach * out);
-        } else if (o.cap) {
-          // sobe e, já no alto, abre para fora (o "chapéu" do cogumelo)
-          const up = Math.pow(Math.min(1, k * 1.6), 0.6);
-          const side = Math.max(0, k * 1.6 - 0.6) * reach;
-          sp.position.set(at.x + Math.cos(angle) * side + k * 1.2, at.y + rise * up, at.z + Math.sin(angle) * side + k * 0.4);
-        } else {
-          sp.position.set(at.x + Math.cos(angle) * reach * 0.3 * out + k * 0.8, at.y + 0.5 + Math.pow(k, 0.55) * rise, at.z + Math.sin(angle) * reach * 0.3 * out);
-        }
-        sp.scale.setScalar(sz * (0.45 + k * 1.9));
-        const c = tone * 0.45 + k * 0.32;
-        m.color.setRGB(c, c * 0.97, c * 0.93);
-        m.opacity = Math.min(1, k * 8) * Math.pow(1 - k, 1.2) * 0.88;
-        m.rotation += spin * 0.016;
-      }, () => m.dispose());
+      const delay = ((o.delay ?? 0) + (i / n) * 0.12) * life;
+      let vx: number;
+      let vy: number;
+      let vz: number;
+      let drag = 0.9;
+      if (o.ground) {
+        // anel rente ao chão que se abre e perde força
+        vx = Math.cos(angle) * reach * 2.4;
+        vz = Math.sin(angle) * reach * 2.4;
+        vy = 0.15 + rise * 0.2;
+        drag = 2.4;
+      } else if (o.cap) {
+        // sobe e, já no alto, abre para fora (o "chapéu" do cogumelo)
+        vy = rise * 1.2;
+        vx = Math.cos(angle) * reach * 0.55;
+        vz = Math.sin(angle) * reach * 0.55;
+        drag = 1.1;
+      } else {
+        vy = rise * 0.95;
+        vx = Math.cos(angle) * reach * 0.3;
+        vz = Math.sin(angle) * reach * 0.3;
+      }
+      const c0 = tone * 0.45;
+      const c1 = c0 + 0.32;
+      this.smokeField.emit({
+        x: at.x,
+        y: at.y + (o.ground ? 0.3 : 0.5),
+        z: at.z,
+        vx,
+        vy,
+        vz,
+        life,
+        delay,
+        s0: sz * 0.45,
+        s1: sz * 2.35,
+        grow: 0.55,
+        drag,
+        lift: 0.05,
+        windK: 0.7,
+        r: c0,
+        g: c0 * 0.97,
+        b: c0 * 0.93,
+        r1: c1,
+        g1: c1 * 0.97,
+        b1: c1 * 0.93,
+        alpha: 0.88,
+        fadeIn: 0.1,
+        fadeOut: 1.2,
+        h0: tone < 0.6 ? 0.25 : 0,
+      });
     }
   }
 
@@ -497,26 +520,38 @@ export class Effects {
     });
   }
 
-  /** Bola de fogo aditiva (todos os presets; no Ultra+ o brilho ainda passa pelo bloom). */
+  /** Bola de fogo aditiva (ignições e impactos de míssil): bolas irregulares que crescem, sobem e esfriam. */
   blast(at: THREE.Vector3, size: number, life: number, count = 8): void {
-    const map = glowTexture();
-    for (let i = 0; i < count; i++) {
-      if (this.items.length >= this.cap) return;
-      const m = new THREE.SpriteMaterial({ map, color: '#fff2c8', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
-      const sp = new THREE.Sprite(m);
-      const ox = (Math.random() - 0.5) * size * 0.5;
-      const oz = (Math.random() - 0.5) * size * 0.5;
-      const up = size * (0.4 + Math.random() * 0.6);
+    const n = Math.max(2, Math.round(count * (0.5 + this.density * 0.5)));
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * size * 0.25;
       const sz = size * (0.8 + Math.random() * 0.6);
-      const delay = (i / count) * 0.15;
-      sp.position.copy(at);
-      this.add(sp, life * (0.8 + Math.random() * 0.4), (t) => {
-        const k = Math.max(0, (t - delay) / (1 - delay));
-        sp.position.set(at.x + ox * (1 + k), at.y + 0.6 + k * up, at.z + oz * (1 + k));
-        sp.scale.setScalar(sz * (0.3 + Math.pow(k, 0.45)));
-        m.color.setRGB(1, Math.max(0.2, 0.95 - k * 0.8), Math.max(0.04, 0.75 - k * 0.85));
-        m.opacity = Math.min(1, k * 16) * Math.pow(1 - k, 1.1);
-      }, () => m.dispose());
+      this.fire.emit({
+        x: at.x + Math.cos(a) * r,
+        y: at.y + 0.6,
+        z: at.z + Math.sin(a) * r,
+        vx: Math.cos(a) * size * 0.6,
+        vy: size * (0.5 + Math.random() * 0.7),
+        vz: Math.sin(a) * size * 0.6,
+        life: life * (0.8 + Math.random() * 0.4),
+        delay: (i / n) * 0.15 * life,
+        s0: sz * 0.3,
+        s1: sz * 1.3,
+        grow: 0.4,
+        drag: 1.6,
+        lift: 0.6,
+        windK: 0.3,
+        r: 1,
+        g: 1,
+        b: 1,
+        alpha: 0.95,
+        fadeIn: 0.05,
+        fadeOut: 1.1,
+        h0: 1,
+        h1: 0.15,
+        ext: 0.85 + Math.random() * 0.3,
+      });
     }
   }
 
@@ -642,6 +677,13 @@ export class Effects {
   }
 
   update(dt: number): void {
+    this.time += dt;
+    stepWind(dt, this.storm);
+    stepHeat(dt);
+    // a fumaça escurece à noite (a luz do fogo por baixo continua)
+    this.smokeField.material.uniforms.uDay!.value = 1 - climateUniforms.uNight.value * 0.72;
+    this.fire.update(dt, this.time);
+    this.smokeField.update(dt, this.time);
     for (const l of this.lights) {
       if (l.age >= l.life) continue;
       l.age += dt;
@@ -668,6 +710,9 @@ export class Effects {
       e.dispose();
     }
     this.items.length = 0;
+    this.fire.dispose();
+    this.smokeField.dispose();
+    this.flares.dispose();
     for (const l of this.lights) l.light.removeFromParent();
     this.lights.length = 0;
     this.sphereGeo.dispose();

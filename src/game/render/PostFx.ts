@@ -5,6 +5,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { FinishPass, type FinishFlags } from './FinishPass.ts';
+import { heatSources, projectHeat } from './vfx/heat.ts';
 import { hideNonSolid, LightShaftsPass, LocalExposurePass } from './UltraPasses.ts';
 
 /**
@@ -55,7 +56,12 @@ export class PostFx {
   private readonly groups: Group[] = [];
   private kgpsLevel: number;
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, opts: PostFxOptions) {
+  constructor(
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    private readonly camera: THREE.PerspectiveCamera,
+    opts: PostFxOptions,
+  ) {
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: opts.samples });
     this.composer = new EffectComposer(renderer, target);
     this.composer.addPass(new RenderPass(scene, camera));
@@ -137,6 +143,7 @@ export class PostFx {
 
   /** Há algo a desenhar além da cena (se não, o jogo desenha direto, sem o custo do compositor). */
   get needed(): boolean {
+    if (this.kgpsLevel >= 1 && heatSources.length > 0) return true;
     return this.kgpsLevel > 1 || (this.kgpsLevel === 1 && (this.groups.length > 1 || this.finish.active));
   }
 
@@ -150,7 +157,15 @@ export class PostFx {
     this.composer.setSize(w, h);
   }
 
+  /** Projeta o ar quente do quadro no passe de acabamento (só com o acabamento ligado pelo KGPS). */
+  private heat(): void {
+    const n = this.kgpsLevel >= 1 ? projectHeat(this.camera, this.camera.aspect, this.finish.heatSlots) : 0;
+    if (this.kgpsLevel < 1) heatSources.length = 0;
+    this.finish.setHeat(n, performance.now() / 1000);
+  }
+
   render(): void {
+    this.heat();
     this.composer.render();
   }
 

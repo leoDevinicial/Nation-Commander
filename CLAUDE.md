@@ -215,6 +215,11 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Centro de Comando (`docs/CENTRO_DE_COMANDO.md`, 14/12): 1850 de vida; modelo próprio em `render/models/hq.ts`
   (pódio, alas, bloco central, torre de comando, mastro); peças de era e módulos de melhoria usam `HQ_ANCHORS` e
   `onPodium`, nunca a amostragem do telhado. Teste em `src/test/hq.test.ts`.
+- Fogo, explosões e flare (`docs/VFX_FOGO_EXPLOSOES.md`, 13/12, 1.8.15): partículas em malha instanciada
+  (`render/vfx/ParticleField.ts`, `Effects.fire`/`smokeField`), explosões por preset (`vfx/explosions.ts`,
+  `Effects.burst`; prédio pelo tamanho, veículo e aeronave pelo tipo), fogos que ficam depois (`FireLayer.ignite`),
+  vento (`vfx/wind.ts`), ar quente no `FinishPass` (`vfx/heat.ts`) e flare de lente do silo e do espaço
+  (`vfx/LensFlares.ts`, `Effects.flares.feed` a cada quadro; sem renovação, apaga). Só visual; teste em `src/test/vfx.test.ts`.
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886
   e SeaMan (nicks exatos); cívicas, uma de cada por nação; atraem casas/comércio e, na área (`Simulation.honorCovers`),
   quartel/fábrica/porto produzem 20% mais rápido, 30% mais barato e com +10% de vida (`ProduceContext.honor`).

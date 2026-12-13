@@ -549,6 +549,7 @@ const MISSILE2_SCALE = 3;
 const MISSILE2_BASE = 0.64;
 const tmpA = new THREE.Vector3();
 const tmpB = new THREE.Vector3();
+const tmpC = new THREE.Vector3();
 const tmpRib = new THREE.Vector3();
 /**
  * Força aérea e mísseis no mapa (Fase 7): aeronaves em formação na altitude de voo, com a cor da
@@ -1393,6 +1394,8 @@ export class AirLayer {
         }
         if (pre === 0) this.emit(tmpA.set(l.fx + 0.2, 0.3 + len * 0.6, l.fy + 0.1), { life: 1.8, size0: 0.35, size1: 1.4, peak: 0.45, tone: 1.05, vx: 0.6, vy: -0.3 });
       }
+      // flare de lente do silo: pico forte na ignição (o `LensFlares` dá o tranco inicial)
+      if (pre > 0) this.effects.flares.feed(`silo:${l.id}`, 'silo', tmpA.set(l.fx, 0.9, l.fy), Math.min(1, pre * 1.4));
       if (pre > 0) {
         m.lightAcc += dt;
         if (m.lightAcc > 0.12) {
@@ -1417,6 +1420,7 @@ export class AirLayer {
       const v = 1.4 + Math.random() * 1.4 + pre * 2;
       this.emit(tmpA.set(l.fx, 0.25, l.fy + 0.1), { life: 1.6 + pre, size0: 0.8, size1: 3 + pre * 2.5, peak: 0.7, tone: 1, vx: Math.cos(a) * v, vy: 0.4 + pre, vz: Math.sin(a) * v });
     }
+    if (pre > 0) this.effects.flares.feed(`silo:${l.id}`, 'silo', tmpA.set(l.fx, 0.6, l.fy), Math.min(1, pre * 1.2));
     if (pre > 0) {
       m.lightAcc += dt;
       if (m.lightAcc > 0.15) {
@@ -1524,6 +1528,9 @@ export class AirLayer {
     m.glow.scale.setScalar(1.6 + reentry * 1.8 + Math.random() * 0.3);
     const gm = m.glow.material as THREE.SpriteMaterial;
     gm.color.set(reentry > 0 ? '#fff1d6' : '#ffb36b');
+    // o flare acompanha a subida e se apaga conforme o míssil se afasta (some de vez antes do meio do voo)
+    const climb = 1 - Math.min(1, k / 0.3);
+    if (climb > 0) this.effects.flares.feed(`silo:${l.id}`, 'silo', m.glow.getWorldPosition(tmpC), climb * climb);
     gm.opacity = 0.8 + Math.sin(this.time * 40) * 0.2;
     // rastro por distância percorrida: contínuo mesmo com quadros lentos
     const tail = pos.clone().addScaledVector(dir, -0.9 * m.group.scale.x);
@@ -1991,6 +1998,9 @@ export class AirLayer {
       if (w.smokeAcc > 0.07) {
         w.smokeAcc = 0;
         this.emit(w.group.position, { life: 2.6, size0: 0.4, size1: 1.8, peak: 0.85, tone: 0.22 });
+        // o destroço cai queimando: línguas de fogo que ficam para trás e esfriam no rastro de fumaça
+        const p = w.group.position;
+        this.effects.fire.emit({ x: p.x, y: p.y, z: p.z, vx: -w.vel.x * 0.15, vy: 0.4, vz: -w.vel.z * 0.15, life: 0.35 + Math.random() * 0.2, s0: 0.35, s1: 0.7, grow: 0.5, drag: 2, windK: 0.3, r: 1, g: 1, b: 1, alpha: 0.85, fadeIn: 0.05, h0: 0.95, h1: 0.25, ext: 1.2 });
       }
       if (w.plane) {
         w.plane.glow.scale.setScalar(0.9 + Math.random() * 0.5);
@@ -1999,7 +2009,8 @@ export class AirLayer {
         for (let k = 0; k < w.plane.ribbons.length; k++) w.plane.ribbons[k]!.step(dt, tmpRib.copy(w.plane.ribbonAt[k]!).applyMatrix4(w.group.matrixWorld), 1);
       }
       if (w.group.position.y <= 0.2) {
-        this.effects.explosion(w.group.position.clone().setY(0), false);
+        // queda: o avião bate e arrasta fogo pelo chão; os destroços ficam queimando (preset `air_crash`)
+        this.effects.burst(w.group.position.clone().setY(0), 'air_crash', { scale: w.plane?.big ? 1.35 : 1 });
         if (w.plane) this.disposePlane(w.plane);
         else w.group.removeFromParent();
         this.wrecks.splice(i, 1);

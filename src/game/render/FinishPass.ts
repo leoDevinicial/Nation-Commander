@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
+import { MAX_HEAT } from './vfx/heat.ts';
 
 /**
  * Acabamento da imagem (06/12): um passe só, depois do OutputPass (imagem já em sRGB), com quatro efeitos opcionais
@@ -33,19 +34,44 @@ export class FinishPass extends Pass {
         uSharpen: { value: 0 },
         uTilt: { value: 0 },
         uTiltRadius: { value: 3 },
+        uHeat: { value: Array.from({ length: MAX_HEAT }, () => new THREE.Vector4()) },
+        uHeatN: { value: 0 },
+        uTime: { value: 0 },
       },
       vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D tDiffuse;
         uniform vec2 uTexel;
-        uniform float uAspect, uGrade, uVignette, uSharpen, uTilt, uTiltRadius;
+        uniform float uAspect, uGrade, uVignette, uSharpen, uTilt, uTiltRadius, uTime;
+        uniform vec4 uHeat[${MAX_HEAT}];
+        uniform int uHeatN;
         varying vec2 vUv;
 
         float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
         float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
         void main() {
-          vec3 c = texture2D(tDiffuse, vUv).rgb;
+          // ar quente (VFX, 13/12): ondulação fina numa coluna acima de cada fogo, de no máximo ~2 pixels
+          vec2 uv = vUv;
+          if (uHeatN > 0) {
+            vec2 off = vec2(0.0);
+            for (int i = 0; i < ${MAX_HEAT}; i++) {
+              if (i >= uHeatN) break;
+              vec4 h = uHeat[i];
+              vec2 d = (vUv - h.xy) * vec2(uAspect, 1.0);
+              d.y = d.y > 0.0 ? d.y * 0.5 : d.y * 1.8;
+              float f = 1.0 - smoothstep(0.0, h.z, length(d));
+              if (f > 0.0) {
+                float w = sin(vUv.y * 230.0 - uTime * 7.0 + vUv.x * 41.0) * 0.6 + sin(vUv.y * 137.0 + uTime * 5.3 + vUv.x * 73.0) * 0.4;
+                off += vec2(w, w * 0.45) * f * f * h.w;
+              }
+            }
+            // várias fontes sobrepostas nunca somam mais que o teto (~2 pixels)
+            float m = length(off);
+            if (m > 1.0) off /= m;
+            uv += off * uTexel * 2.2;
+          }
+          vec3 c = texture2D(tDiffuse, uv).rgb;
 
           // miniatura: raio do desfoque cresce do centro (faixa nítida de ~40% da altura) para o alto e a base
           if (uTilt > 0.5) {
@@ -114,7 +140,24 @@ export class FinishPass extends Pass {
     u.uVignette!.value = f.vignette ? 1 : 0;
     u.uSharpen!.value = f.sharpen ? 0.9 : 0;
     u.uTilt!.value = f.tiltShift ? 1 : 0;
-    this.enabled = f.grade || f.vignette || f.sharpen || f.tiltShift;
+    this.flagsOn = f.grade || f.vignette || f.sharpen || f.tiltShift;
+    this.enabled = this.flagsOn || this.heatN > 0;
+  }
+
+  private flagsOn = false;
+  private heatN = 0;
+
+  /** Ar quente do quadro (ver `vfx/heat.ts`): `n` fontes já projetadas em `uHeat`. */
+  setHeat(n: number, time: number): void {
+    this.heatN = n;
+    this.material.uniforms.uHeatN!.value = n;
+    this.material.uniforms.uTime!.value = time;
+    this.enabled = this.flagsOn || n > 0;
+  }
+
+  /** Vetores onde o projetor escreve as fontes. */
+  get heatSlots(): THREE.Vector4[] {
+    return this.material.uniforms.uHeat!.value as THREE.Vector4[];
   }
 
   get active(): boolean {
