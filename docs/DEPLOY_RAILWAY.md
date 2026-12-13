@@ -42,3 +42,14 @@ muda código do servidor (`server/`, `shared/`, dependências): mudança só no 
 - Logs e uso: painel do serviço (*Deployments*, *Metrics*). O `/health` mostra salas e partidas.
 - Partidas em andamento são gravadas no Supabase a cada 30 s e no desligamento (cada deploy): voltam sozinhas.
 - O Render pode ficar ligado em paralelo até a troca ser confirmada; depois, desligar para não haver dois servidores.
+
+## Contas e GitHub (13/12)
+
+- O `grateful-balance` fica no workspace **Hobby** do Railway (não na conta trial que entra pelo GitHub nem na conta
+  `nationscommander` criada em 13/12, que estão vazias ou só com o projeto de teste `poetic-creativity`).
+- Em 13/12 o Railway perdeu o acesso ao GitHub ("Could not load branches") e deixou de receber as publicações (o servidor
+  ficou no `8702170` enquanto a branch já estava na 1.8.13). Conserto: desinstalar o *Railway App* no GitHub, instalar
+  de novo a partir da conta Hobby (*Connect Repo → Configure GitHub App*), religar o repositório e a branch
+  `claude/serene-bell-7cjnhp` e clicar em *Deploy*. **Redeploy** só repete a versão antiga.
+- Conferir depois de publicar: `https://nation-commander-server-production.up.railway.app/health` mostra `"version"`.
+- O conector do Railway no Claude ainda não enxerga o workspace Hobby: o deploy é feito pelo painel.
