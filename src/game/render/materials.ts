@@ -295,6 +295,30 @@ export const bodyMaterial = () =>
   cached('body', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.12, envMapIntensity: 0.7 }), { weather: 0.9, seams: true });
 
 /**
+ * Material por vértice (14/12): `aSurf` (gravado por `finishSoldierPart`/`finishPart`) desvia a aspereza e o metal de
+ * cada superfície (tecido, borracha, metal das armas; costado, convés e obras vivas dos navios); sem o atributo, fica
+ * como era.
+ */
+function withSurf<T extends THREE.Material>(m: T): T {
+  if (m.userData.surf) return m;
+  m.userData.surf = true;
+  const fogCompile = m.onBeforeCompile.bind(m);
+  const fogKey = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (shader, renderer) => {
+    fogCompile(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 aSurf;\nvarying vec2 vSurf;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = aSurf;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vSurf;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + vSurf.x, 0.08, 1.0);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(metalnessFactor + vSurf.y, 0.0, 1.0);');
+  };
+  m.customProgramCacheKey = () => fogKey() + '-surf1';
+  return m;
+}
+
+/**
  * Corpo de uma peça desenhada em lote dentro de um modelo (soldados articulados, 06/12): o mesmo material da tropa
  * na era, mas o desgaste e a lama usam a posição da peça no modelo (a matriz da instância), não a da peça sozinha.
  */
@@ -313,25 +337,7 @@ export const unitPartMaterial = (era: number): THREE.Material => {
     // e deixava a calça toda bege); desgaste em manchas leves (sem os escorridos das chapas): tecido sujo, não metal
     d ? { weather: 0.45, mudHeight: 0.16, mudAmount: 0.2 } : { weather: 0.55, mudHeight: 0.16, mudAmount: 0.2 },
   );
-  if (!m.userData.surf) {
-    // material por vértice (14/12): `aSurf` (gravado por `finishSoldierPart`) desvia a aspereza e o metal de cada
-    // superfície do soldado (tecido, malha, borracha, couro, rígido, metal); sem o atributo, fica como era
-    m.userData.surf = true;
-    const fogCompile = m.onBeforeCompile.bind(m);
-    const fogKey = m.customProgramCacheKey.bind(m);
-    m.onBeforeCompile = (shader, renderer) => {
-      fogCompile(shader, renderer);
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 aSurf;\nvarying vec2 vSurf;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = aSurf;');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vSurf;')
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + vSurf.x, 0.08, 1.0);')
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(metalnessFactor + vSurf.y, 0.0, 1.0);');
-    };
-    m.customProgramCacheKey = () => fogKey() + '-surf1';
-  }
-  return m;
+  return withSurf(m);
 };
 
 /** Vidros escuros e reflexivos (refletem o céu pelo mapa de ambiente). */
@@ -389,10 +395,12 @@ export const eraUnitBodyMaterial = (era: number, naval = false) => {
   const d = UNIT_ERA_BODY[era];
   // navios (03/11): pintura naval lisa; o desgaste das tropas sujava de bege os cascos grandes e curvos
   if (naval)
-    return cached(
-      `unit-body-naval-e${era}`,
-      () => new THREE.MeshStandardMaterial({ vertexColors: true, color: d?.color ?? '#ffffff', roughness: d ? d.roughness + 0.1 : 0.78, metalness: d?.metalness ?? 0.15, envMapIntensity: 0.7 }),
-      { weather: 0.15, mud: false },
+    return withSurf(
+      cached(
+        `unit-body-naval-e${era}`,
+        () => new THREE.MeshStandardMaterial({ vertexColors: true, color: d?.color ?? '#ffffff', roughness: d ? d.roughness + 0.1 : 0.78, metalness: d?.metalness ?? 0.15, envMapIntensity: 0.7 }),
+        { weather: 0.15, mud: false },
+      ),
     );
   if (!d) return bodyMaterial();
   return cached(`unit-body-e${era}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, color: d.color, roughness: d.roughness, metalness: d.metalness, envMapIntensity: 0.8 }), { weather: 0.7, seams: true });

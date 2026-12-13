@@ -146,6 +146,12 @@ export const SURFACE = {
   grip: [0.06, -0.1],
   /** lentes das miras: lisas, refletem o ambiente */
   lens: [-0.72, 0.2],
+  /** navios (14/12): costado e superestrutura pintados (acetinado, pouco metal aparente) */
+  hull: [-0.14, 0.04],
+  /** convés antiderrapante e madeira do convés: o mais fosco do navio */
+  deck: [0.12, -0.1],
+  /** tinta antivegetativa das obras vivas e faixa da linha d'água */
+  antifoul: [0.04, -0.08],
 } as const satisfies Record<string, readonly [number, number]>;
 export type Surface = keyof typeof SURFACE;
 
@@ -198,12 +204,20 @@ export function finishSoldierPart(g: THREE.BufferGeometry): THREE.BufferGeometry
     }
     // desgaste das armas (13/12): faces de cima do metal e do polímero um pouco mais claras (quina gasta pelo uso)
     if (s === 'gunmetal' || s === 'polymer') k *= 1 + (s === 'gunmetal' ? 0.12 : 0.07) * Math.max(0, ny) ** 3;
+    // navios (14/12): o costado escurece um pouco perto da linha d'água (sujeira do mar), sem mancha
+    if (s === 'hull') {
+      const y = pos.getY(i);
+      k *= 0.9 + 0.1 * Math.min(1, Math.max(0, y / 0.32));
+    }
     col.setXYZ(i, r * k, gg * k, bb * k);
   }
   g.setAttribute('aSurf', new THREE.BufferAttribute(out, 2));
   col.needsUpdate = true;
   return g;
 }
+
+/** O mesmo acabamento para as outras peças com superfícies (navios, 14/12). */
+export const finishPart = finishSoldierPart;
 
 // ------------------------------------------------------------------ ajudas de forma
 

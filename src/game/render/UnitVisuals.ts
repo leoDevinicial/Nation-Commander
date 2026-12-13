@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../shared/sim/config.ts';
 import { HealthBar, selectionRing } from './HealthBar.ts';
-import { accentMaterial, bodyMaterial, eraUnitBodyMaterial, glassMaterial, unitPartMaterial } from './materials.ts';
+import { accentMaterial, bodyMaterial, climateUniforms, eraUnitBodyMaterial, glassMaterial, unitPartMaterial } from './materials.ts';
 import { layers, type ModelLayers } from './models/kit.ts';
 import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts';
 import { LEG, LEG_SIDE, type SoldierMotion, type SoldierPose } from './models/soldiers.ts';
@@ -9,7 +9,7 @@ import { footAt, gaitFor, hipReach, smoothstep, solveLeg, spring, type FootPose,
 import type { ModId } from '../../../shared/sim/modernization.ts';
 import { factionColor, sharedGeometry, sharedMaterial } from './palette.ts';
 import type { TrackMarks } from './TrackMarks.ts';
-import { ShipFloat } from './water/ShipFloat.ts';
+import { SHIP_PROFILES, ShipFloat, type ShipClass } from './water/ShipFloat.ts';
 import { waterField } from './water/WaterField.ts';
 
 const tmpM = new THREE.Matrix4();
@@ -286,6 +286,10 @@ export class UnitVisual {
   /** Tempo das ondas sob o navio de transporte. */
   /** Navio: flutuação na onda desenhada e esteira (14/12, `water/ShipFloat.ts`). */
   private float: ShipFloat | null = null;
+  /** Navio: rumo desenhado (mola atrás do rumo da simulação: inércia na guinada) e luzes de navegação. */
+  private yawS: { x: number; v: number } | null = null;
+  private navLights: THREE.Group | null = null;
+  private navLevel = -1;
   /** Tampa do tubo de mísseis (Submarino Lançador): dobradiça, abertura atual (0..1) e a pedida. */
   private tube: THREE.Group | null = null;
   private tubeOpen = 0;
@@ -300,6 +304,11 @@ export class UnitVisual {
   readonly renderPos = new THREE.Vector2();
   facing = 0;
   turretAngle = 0;
+
+  /** Rumo desenhado: no navio, segue o da simulação com inércia; nas outras tropas, é o mesmo. */
+  get drawnFacing(): number {
+    return this.yawS ? this.yawS.x : this.facing;
+  }
   private equipment = new THREE.Group();
   /** Equipamento montado na torre (mira térmica, direção de tiro). */
   private readonly turretEquipment = new THREE.Group();
@@ -913,7 +922,7 @@ export class UnitVisual {
     if (!this.guns.length) {
       this.recoil = 1;
       this.muzzleWorld(outPos);
-      outDir.set(Math.cos(this.facing), 0, Math.sin(this.facing)).normalize();
+      outDir.set(Math.cos(this.drawnFacing), 0, Math.sin(this.drawnFacing)).normalize();
       return;
     }
     const g = this.guns[this.nextGun % this.guns.length]!;
@@ -934,7 +943,7 @@ export class UnitVisual {
     const pod = this.model.pod;
     if (!this.pod || !pod) {
       this.muzzleWorld(outPos);
-      outDir.set(Math.cos(this.facing), 0.6, Math.sin(this.facing)).normalize();
+      outDir.set(Math.cos(this.drawnFacing), 0.6, Math.sin(this.drawnFacing)).normalize();
       return;
     }
     this.pod.updateWorldMatrix(true, false);
@@ -1008,8 +1017,8 @@ export class UnitVisual {
       const fx = waterField.fx;
       const L = this.float?.hull.length ?? 2;
       if (fx && d.t < 8 && Math.random() < dt * 5) {
-        const c = Math.cos(this.facing);
-        const s2 = Math.sin(this.facing);
+        const c = Math.cos(this.drawnFacing);
+        const s2 = Math.sin(this.drawnFacing);
         const along = (Math.random() - 0.5) * L * 0.8;
         const x = this.renderPos.x + c * along;
         const z = this.renderPos.y + s2 * along;
@@ -1042,6 +1051,7 @@ export class UnitVisual {
   update(dt: number, moving: boolean, aimAngle: number | null, hpFraction: number, showHp: boolean, camera: THREE.Camera, deployed = false, animate = true): void {
     // navio (14/12): senta na onda desenhada (sondagem do casco no WaterField), com inércia e esteira
     const naval = UNITS[this.type].naval;
+    if (naval && this.death === null) this.steer(dt);
     const fp = naval ? this.floatPose(dt) : null;
     this.group.position.set(this.renderPos.x, (fp ? fp.y : 0) + this.airborne, this.renderPos.y);
     if (fp && this.death === null) {
@@ -1055,7 +1065,7 @@ export class UnitVisual {
     }
     if (!animate) {
       // soldados: o rumo desenhado segue com atraso (poseSquad); não volta ao da tropa nos quadros sem animação
-      if (!this.squad) this.body.rotation.y = -this.facing;
+      if (!this.squad) this.body.rotation.y = -this.drawnFacing;
       this.skippedDt += dt;
       return;
     }
@@ -1068,14 +1078,14 @@ export class UnitVisual {
       this.group.scale.setScalar(0.78 + 0.22 * e);
     }
     // facing da simulação: ângulo no plano (x, y) → rotação em torno do eixo Y (x, z)
-    this.body.rotation.y = -this.facing;
+    this.body.rotation.y = -this.drawnFacing;
     if (this.aimHold) {
       aimAngle = this.aimHold.angle;
       this.aimHold.left -= dt;
       if (this.aimHold.left <= 0) this.aimHold = null;
     }
     if (this.turret) {
-      const target = aimAngle === null ? 0 : -(aimAngle - this.facing);
+      const target = aimAngle === null ? 0 : -(aimAngle - this.drawnFacing);
       let diff = target - this.turretAngle;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       this.turretAngle += diff * Math.min(1, dt * (this.model.turretSlew ?? 5));
@@ -1177,15 +1187,64 @@ export class UnitVisual {
       // medidas do casco pelo modelo (sem rumo), antes de qualquer giro
       const box = new THREE.Box3().setFromObject(this.body);
       const size = box.getSize(new THREE.Vector3());
-      this.float = new ShipFloat({ length: Math.max(0.6, size.x), beam: Math.max(0.3, size.z) }, !!UNITS[this.type].submarine);
+      this.float = new ShipFloat({ length: Math.max(0.6, size.x), beam: Math.max(0.3, size.z) }, !!UNITS[this.type].submarine, waterField, shipClass(this.type));
       // guinada por fora, depois jogo no eixo do casco e caturro: o navio não "roda" em torno do x do mundo
       this.body.rotation.order = 'YXZ';
     }
     const fl = this.float;
     if (this.death !== null) return fl.pose;
-    const pose = fl.update(dt, this.renderPos.x, this.renderPos.y, this.facing);
-    if (fl.submarine && pose.depth > 0.02) waterField.markSub(this.renderPos.x, this.renderPos.y, this.facing, fl.hull.length, fl.hull.beam, pose.depth);
+    const yaw = this.drawnFacing;
+    const pose = fl.update(dt, this.renderPos.x, this.renderPos.y, yaw);
+    if (fl.submarine && pose.depth > 0.02) waterField.markSub(this.renderPos.x, this.renderPos.y, yaw, fl.hull.length, fl.hull.beam, pose.depth);
+    this.updateNavLights(pose.depth);
     return pose;
+  }
+
+  /**
+   * Guinada com inércia (14/12): o rumo desenhado persegue o da simulação numa mola (rápida no barco, lenta e sem
+   * passar do ponto no porta-aviões). O navio gira em arco em vez de virar no lugar.
+   */
+  private steer(dt: number): void {
+    const P = SHIP_PROFILES[shipClass(this.type)];
+    if (!this.yawS) this.yawS = { x: this.facing, v: 0 };
+    const y = this.yawS;
+    const diff = Math.atan2(Math.sin(this.facing - y.x), Math.cos(this.facing - y.x));
+    spring(y, y.x + diff, 4 / P.yawTime, P.yawDamp, dt);
+    // mantém o ângulo perto de zero (sem acumular voltas)
+    if (Math.abs(y.x) > Math.PI * 4) y.x = Math.atan2(Math.sin(y.x), Math.cos(y.x));
+  }
+
+  /** Luzes de navegação: acendem com a noite (e no submarino, só na superfície). */
+  private updateNavLights(depth: number): void {
+    const defs = this.model.navLights;
+    if (!defs?.length) return;
+    if (!this.navLights) {
+      this.navLights = new THREE.Group();
+      for (const d of defs) {
+        const halo = new THREE.Sprite(navHaloMaterial(d.color));
+        halo.position.set(...d.at);
+        halo.scale.setScalar(0.42);
+        halo.renderOrder = 3;
+        const core = new THREE.Mesh(
+          sharedGeometry('nav-core', () => new THREE.SphereGeometry(0.022, 6, 4)),
+          sharedMaterial(`nav-core-${d.color}`, () => new THREE.MeshBasicMaterial({ color: d.color, toneMapped: false })),
+        );
+        core.position.set(...d.at);
+        this.navLights.add(core, halo);
+      }
+      this.body.add(this.navLights);
+    }
+    // degraus de 1/8 (o brilho não muda a cada quadro por um fio)
+    const on = Math.round(THREE.MathUtils.smoothstep(climateUniforms.uNight.value, 0.12, 0.55) * 8) / 8;
+    const level = depth > 0.3 ? 0 : on;
+    if (level === this.navLevel) return;
+    this.navLevel = level;
+    for (const o of this.navLights.children) {
+      if ((o as THREE.Sprite).isSprite) {
+        o.visible = level > 0;
+        o.scale.setScalar(0.25 + 0.2 * level);
+      } else o.visible = depth <= 0.3;
+    }
   }
 
   /** Coice do tiro no casco (mola amortecida), o mesmo dos veículos. */
@@ -1201,6 +1260,37 @@ export class UnitVisual {
     this.reloadBar?.dispose();
     this.group.removeFromParent();
   }
+}
+
+/** Classe de movimento do navio (perfil em `SHIP_PROFILES`). */
+export function shipClass(type: UnitType): ShipClass {
+  if (UNITS[type].submarine) return 'sub';
+  if (type === 'aircraft_carrier') return 'carrier';
+  if (type === 'fishing_boat') return 'boat';
+  return 'ship';
+}
+
+let navHalo: THREE.DataTexture | null = null;
+
+/** Halo das luzes de navegação: mancha radial aditiva (textura gerada, sem arquivo). */
+function navHaloMaterial(color: string): THREE.SpriteMaterial {
+  return sharedMaterial(`nav-halo-${color}`, () => {
+    if (!navHalo) {
+      const n = 32;
+      const data = new Uint8Array(n * n * 4);
+      for (let y = 0; y < n; y++)
+        for (let x = 0; x < n; x++) {
+          const r = Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2);
+          const a = Math.max(0, 1 - r) ** 2.2;
+          const i = (y * n + x) * 4;
+          data[i] = data[i + 1] = data[i + 2] = 255;
+          data[i + 3] = Math.round(a * 255);
+        }
+      navHalo = new THREE.DataTexture(data, n, n);
+      navHalo.needsUpdate = true;
+    }
+    return new THREE.SpriteMaterial({ map: navHalo, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  }) as THREE.SpriteMaterial;
 }
 
 /** Altura (mundo) de onde as tropas saem do C-5. */

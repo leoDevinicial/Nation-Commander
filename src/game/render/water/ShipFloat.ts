@@ -17,7 +17,42 @@ import { StampKind } from './FoamField.ts';
  *   navio não deixa rastro novo e o que ficou se desfaz devagar.
  * - Submarino: na superfície flutua mais baixo e mais pesado que um navio; andando desce à cota de periscópio (só a
  *   vela fica fora) e, parado, volta à superfície, com espuma, bolhas e o domo de água de cada transição.
+ * - Perfil por classe (14/12, `SHIP_PROFILES`): o barco é leve (mola rápida e pouco amortecida, proa que sobe, aderna
+ *   na curva e balança parado), o navio é o meio-termo, o porta-aviões é contido (quase não aderna nem balança) e o
+ *   submarino é pesado e liso. O mergulho e a subida andam em curva suave (devagar no começo e no fim), e a proa
+ *   embica pela velocidade da descida, não pela distância que falta.
  */
+
+/** Classe de movimento do casco. */
+export type ShipClass = 'boat' | 'ship' | 'carrier' | 'sub';
+
+export interface ShipProfile {
+  /** Multiplica a frequência das molas (mais = responde mais rápido). */
+  freq: number;
+  /** Amortecimento das molas (1 = crítico; abaixo passa do ponto e assenta). */
+  damp: number;
+  /** Quanto o casco sente a inclinação da onda (0–1+). */
+  wave: number;
+  /** Multiplicadores da proa que sobe, do adernar na curva e do caturro na aceleração. */
+  squat: number;
+  heel: number;
+  surge: number;
+  /** Balanço parado (rad) e o período dele (s): o mar nunca está liso de todo. */
+  idle: number;
+  idlePeriod: number;
+  /** Tempo do rumo desenhado alcançar o da simulação (s) e amortecimento do giro: inércia na guinada. */
+  yawTime: number;
+  yawDamp: number;
+  /** Espuma da esteira (multiplica a intensidade). */
+  wake: number;
+}
+
+export const SHIP_PROFILES: Record<ShipClass, ShipProfile> = {
+  boat: { freq: 1.2, damp: 0.42, wave: 1.1, squat: 1.8, heel: 1.5, surge: 1.4, idle: 0.018, idlePeriod: 3.2, yawTime: 0.35, yawDamp: 0.8, wake: 0.85 },
+  ship: { freq: 1, damp: 0.55, wave: 1, squat: 1, heel: 1, surge: 1, idle: 0.008, idlePeriod: 5.5, yawTime: 0.7, yawDamp: 0.95, wake: 1 },
+  carrier: { freq: 0.8, damp: 0.8, wave: 0.6, squat: 0.45, heel: 0.45, surge: 0.5, idle: 0.003, idlePeriod: 9, yawTime: 1.3, yawDamp: 1, wake: 1.25 },
+  sub: { freq: 0.85, damp: 0.72, wave: 0.9, squat: 0.6, heel: 0.6, surge: 0.7, idle: 0.004, idlePeriod: 7, yawTime: 0.95, yawDamp: 1, wake: 0.9 },
+};
 
 export interface FloatPose {
   /** Altura do casco (y da origem do modelo, que fica na linha d'água). */
@@ -72,6 +107,11 @@ export class ShipFloat {
   private movingFor = 0;
   private stillFor = 10;
   private side = 1;
+  private clock = Math.random() * 20;
+  /** Submarino: profundidade sem a curva (anda em linha) e a velocidade da descida (para o embicar). */
+  private depthLin = 0;
+  private depthRate = 0;
+  readonly profile: ShipProfile;
   private lastX = NaN;
   private lastZ = NaN;
   readonly pose: FloatPose = { y: WATER.level, pitch: 0, roll: 0, depth: 0 };
@@ -80,7 +120,10 @@ export class ShipFloat {
     readonly hull: HullSize,
     readonly submarine: boolean,
     private readonly field: WaterField = waterField,
-  ) {}
+    cls: ShipClass = submarine ? 'sub' : 'ship',
+  ) {
+    this.profile = SHIP_PROFILES[cls];
+  }
 
   /** Submarino submerso agora (para o rastro, a mira e a janela de água). */
   get submerged(): number {
@@ -125,6 +168,8 @@ export class ShipFloat {
     const dbg = f.debugProbes;
     if (dbg) dbg.push(x + c * a, hBow, z + s * a, x - c * a, hStern, z - s * a, x - s * b, hStar, z + c * b, x + s * b, hPort, z - c * b);
     const sz = Math.sqrt(Math.max(0.6, L));
+    const P = this.profile;
+    this.clock += dt;
     // submarino: decide a cota pela marcha (andando mergulha, parado sobe)
     const v = Math.abs(this.speed);
     if (this.submarine) this.updateDepth(dt, v, x, z, facing);
@@ -136,20 +181,25 @@ export class ShipFloat {
     const deepY = WATER.level - FLOAT.sub.depth + (mean - WATER.level) * 0.25;
     const wantY = surfaceY + (deepY - surfaceY) * d;
     if (Number.isNaN(this.heave.x)) this.heave.x = wantY;
-    spring(this.heave, wantY, FLOAT.heaveFreq / sz, FLOAT.heaveDamp + d * 0.4, dt);
+    spring(this.heave, wantY, (FLOAT.heaveFreq * P.freq) / sz, P.damp * (FLOAT.heaveDamp / 0.55) + d * 0.3, dt);
     // ângulos: da superfície, mais o comportamento de quem anda
-    const wavePitch = Math.atan2(hBow - hStern, 2 * a) * (1 - d * 0.85);
-    const waveRoll = Math.atan2(hPort - hStar, 2 * b) * 0.85 * (1 - d * 0.9);
-    const squat = (FLOAT.squat * v) / sz;
+    const wavePitch = Math.atan2(hBow - hStern, 2 * a) * (1 - d * 0.85) * P.wave;
+    const waveRoll = Math.atan2(hPort - hStar, 2 * b) * 0.85 * (1 - d * 0.9) * P.wave;
+    const squat = (FLOAT.squat * v * P.squat) / sz;
     // curva para boreste (rumo crescendo): o casco aderna para fora, bombordo desce (jogo negativo)
-    const heel = -this.turn * v * FLOAT.heel * (this.submarine ? 0.5 : 1);
-    const surge = -this.accel * FLOAT.surge;
-    // submarino: a proa aponta para onde vai (desce mergulhando, sobe emergindo)
-    const plane = this.submarine ? (d - this.depthWant) * 0.12 : 0;
-    const wantPitch = clamp(wavePitch + squat + surge + plane, FLOAT.maxPitch);
-    const wantRoll = clamp(waveRoll + heel, FLOAT.maxRoll);
-    spring(this.pitchS, wantPitch, FLOAT.angleFreq / sz, FLOAT.angleDamp + d * 0.4, dt);
-    spring(this.rollS, wantRoll, (FLOAT.angleFreq * 0.85) / sz, FLOAT.angleDamp + d * 0.4, dt);
+    const heel = -this.turn * v * FLOAT.heel * P.heel;
+    const surge = -this.accel * FLOAT.surge * P.surge;
+    // submarino: a proa embica pela velocidade da descida (para baixo mergulhando, para cima emergindo)
+    const plane = this.submarine ? -this.depthRate * FLOAT.sub.dive * 0.09 : 0;
+    // balanço parado: duas ondas lentas fora de fase, some com a marcha e no fundo
+    const calm = (1 - Math.min(1, v / 1.5)) * (1 - d);
+    const w = (Math.PI * 2) / P.idlePeriod;
+    const idleRoll = P.idle * calm * Math.sin(this.clock * w);
+    const idlePitch = P.idle * 0.45 * calm * Math.sin(this.clock * w * 0.71 + 1.3);
+    const wantPitch = clamp(wavePitch + squat + surge + plane + idlePitch, FLOAT.maxPitch);
+    const wantRoll = clamp(waveRoll + heel + idleRoll, FLOAT.maxRoll);
+    spring(this.pitchS, wantPitch, (FLOAT.angleFreq * P.freq) / sz, P.damp * (FLOAT.angleDamp / 0.55) + d * 0.3, dt);
+    spring(this.rollS, wantRoll, (FLOAT.angleFreq * 0.85 * P.freq) / sz, P.damp * (FLOAT.angleDamp / 0.55) + d * 0.3, dt);
     this.pose.y = this.heave.x;
     this.pose.pitch = clamp(this.pitchS.x, FLOAT.maxPitch);
     this.pose.roll = clamp(this.rollS.x, FLOAT.maxRoll);
@@ -175,10 +225,14 @@ export class ShipFloat {
       if (this.depthWant === 1) fx.diving(x, z, facing, this.hull.length);
       else fx.surfacing(x, z, facing, this.hull.length, S.dive);
     }
-    // descida e subida suaves (devagar no começo e no fim)
+    // descida e subida suaves: a fração anda em linha e a cota segue a curva (devagar no começo e no fim)
     const step = dt / S.dive;
     const prev = this.depth;
-    this.depth = this.depth < this.depthWant ? Math.min(this.depthWant, this.depth + step) : Math.max(this.depthWant, this.depth - step);
+    const lin = this.depthLin;
+    this.depthLin = lin < this.depthWant ? Math.min(this.depthWant, lin + step) : Math.max(this.depthWant, lin - step);
+    const t = this.depthLin;
+    this.depth = t * t * (3 - 2 * t);
+    this.depthRate = (this.depth - prev) / dt;
     // a vela rompe a superfície: espuma e bolhas enquanto desce
     if (fx && this.depth > 0 && this.depth < 1 && prev !== this.depth && Math.random() < dt * 6) {
       fx.bubbles(x + (Math.random() - 0.5) * this.hull.length * 0.6, z + (Math.random() - 0.5) * this.hull.beam, 1);
@@ -208,7 +262,7 @@ export class ShipFloat {
     const spacing = Math.min(0.7, Math.max(0.22, L * 0.07)) * (d > 0.6 ? 0.6 : 1);
     if (this.travel < spacing) return;
     this.travel %= spacing;
-    const k = Math.min(1, v / 4);
+    const k = Math.min(1, v / 4) * this.profile.wake;
     const dir = Math.sign(this.speed) || 1;
     const back = -dir;
     if (d > 0.6) {

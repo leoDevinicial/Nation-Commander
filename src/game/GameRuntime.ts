@@ -1402,8 +1402,8 @@ export class GameRuntime {
       attacker.visual.onFire();
       if (UNITS[attacker.visual.type].submarine) {
         const from = attacker.visual.renderPos;
-        const fc = Math.cos(attacker.visual.facing);
-        const fs = Math.sin(attacker.visual.facing);
+        const fc = Math.cos(attacker.visual.drawnFacing);
+        const fs = Math.sin(attacker.visual.drawnFacing);
         if (this.waterFx) this.waterFx.torpedo(from.x + fc * 1.2, from.y + fs * 1.2, tp.x, tp.y, 1, null);
       } else {
         const jitter = () => (Math.random() - 0.5) * 1.2;

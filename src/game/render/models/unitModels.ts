@@ -42,6 +42,8 @@ export interface UnitModel {
   glow?: { at: V3; normal: V3; r: number; color: string | 'faction' }[];
   /** Bocas dos tubos de mísseis interceptadores (referencial da torre, apontando para +x elevado). */
   launchers?: V3[];
+  /** Luzes de navegação dos navios (referencial do casco): acendem ao anoitecer (`UnitVisual`). */
+  navLights?: { at: V3; color: string }[];
 }
 
 type V3 = [number, number, number];
