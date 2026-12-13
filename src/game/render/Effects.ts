@@ -27,6 +27,11 @@ export interface WaterHook {
   isWater(x: number, z: number): boolean;
   /** Explosão na superfície; `scale` 1 = explosão comum. */
   blast(at: THREE.Vector3, scale: number): void;
+  /**
+   * Impacto de míssil no mar (13/12): reação da superfície, coluna em lóbulos, gotas, renda de espuma, ondas, névoa e
+   * a água que volta ao normal devagar. Só aparência, disparada pelo evento de impacto que o jogo já tem.
+   */
+  strike(at: THREE.Vector3, scale: number): void;
   /** Altura da superfície no ponto (a mesma das ondas desenhadas). */
   level(x: number, z: number): number;
 }
@@ -53,6 +58,8 @@ export class Effects {
    */
   readonly fire: ParticleField;
   readonly smokeField: ParticleField;
+  /** Névoa d'água (borrifo fino e vapor das explosões no mar), separada da fumaça (13/12). */
+  readonly mistField: ParticleField;
   /** Fogo que fica depois das explosões (o runtime liga). */
   fires: FireLayer | null = null;
   /** Flare de lente dos lançamentos (silo e Programa Espacial), preso à câmera; o runtime o avança antes de desenhar. */
@@ -83,7 +90,8 @@ export class Effects {
     const cap = topSmoke === 'cinematic' ? 1 : topSmoke === 'volumetric' ? 0.7 : 0.45;
     this.fire = new ParticleField('fire', Math.round(1400 * cap));
     this.smokeField = new ParticleField('smoke', Math.round(2600 * cap));
-    scene.add(this.fire.mesh, this.smokeField.mesh);
+    this.mistField = new ParticleField('mist', Math.round(900 * cap));
+    scene.add(this.fire.mesh, this.smokeField.mesh, this.mistField.mesh);
     this.flares = new LensFlares(scene);
     for (let i = 0; i < dynamicLights; i++) {
       const light = new THREE.PointLight('#ffb36b', 0, 10, 2);
@@ -604,9 +612,18 @@ export class Effects {
 
   /** Impacto do míssil: clarão cegante, bola de fogo, cogumelo de fumaça, poeira e queimado. */
   missileImpact(at: THREE.Vector3, radius: number): void {
-    // no mar: coluna d'água grande, anéis largos e vapor no lugar da poeira; sem cratera
-    const wet = this.wet(at);
-    if (wet) this.water!.blast(new THREE.Vector3(at.x, this.water!.level(at.x, at.z), at.z), Math.min(3.2, 1.2 + radius * 0.35));
+    // no mar (13/12): a água faz o efeito (coluna, gotas, espuma, ondas, névoa); o fogo é só o clarão inicial e uma
+    // fumaça curta e clara. Sem bola de fogo no chão, explosões secundárias, poeira nem cratera.
+    if (this.wet(at)) {
+      const lv = this.water!.level(at.x, at.z);
+      this.water!.strike(new THREE.Vector3(at.x, lv, at.z), Math.min(3.2, 1.2 + radius * 0.35));
+      this.light(at.clone().setY(lv + 1), '#fff0c8', 420, radius * 8, 1.3);
+      this.softFlash(at.clone().setY(lv + 2), radius * 6, '#ffffff', 0.35);
+      this.softFlash(at.clone().setY(lv + 1), radius * 2.6, '#ffd28a', 0.7);
+      this.plume(at, { count: 6, size: radius * 0.9, rise: radius * 2.4, life: 6, spread: radius * 0.5, tone: 0.45, delay: 0.05 });
+      this.onExplosion?.(at, true);
+      return;
+    }
     this.light(at, '#fff0c8', 520, radius * 9, 1.8);
     this.softFlash(at.clone().setY(3), radius * 9, '#ffffff', 0.45);
     this.softFlash(at.clone().setY(2), radius * 4, '#ffd28a', 1.2);
@@ -615,7 +632,7 @@ export class Effects {
     // cogumelo: haste escura que sobe e um chapéu que abre no alto
     this.plume(at, { count: 10, size: radius * 1.1, rise: radius * 3.2, life: 10, spread: radius * 0.4, tone: 0.35 });
     this.plume(at, { count: 14, size: radius * 1.4, rise: radius * 3.8, life: 12, spread: radius * 1.5, cap: true, tone: 0.5, delay: 0.04 });
-    this.plume(at, { count: 18, size: radius * 1, rise: 1, life: 6.5, spread: radius * 2.8, ground: true, tone: wet ? 1.6 : 0.8 });
+    this.plume(at, { count: 18, size: radius * 1, rise: 1, life: 6.5, spread: radius * 2.8, ground: true, tone: 0.8 });
     this.scorch({ x: at.x, y: at.z }, radius, 40);
   }
 
@@ -625,6 +642,11 @@ export class Effects {
    */
   heavyMissileImpact(at: THREE.Vector3, radius: number): void {
     this.missileImpact(at, radius);
+    // no mar, o pesado é o mesmo impacto na água com um segundo clarão (sem anel de explosões nem brasas)
+    if (this.wet(at)) {
+      this.softFlash(at.clone().setY(5), radius * 9, '#fff8ea', 0.5);
+      return;
+    }
     this.softFlash(at.clone().setY(5), radius * 12, '#fff8ea', 0.7);
     this.light(at, '#ffd08a', 400, radius * 12, 2.6);
     for (let i = 0; i < 8; i++) {
@@ -632,7 +654,7 @@ export class Effects {
       const r = radius * (0.7 + Math.random() * 0.35);
       this.explosion(new THREE.Vector3(at.x + Math.cos(a) * r, 0, at.z + Math.sin(a) * r), i % 2 === 0);
     }
-    this.plume(at, { count: 22, size: radius * 1.1, rise: 1.4, life: 9, spread: radius * 3.8, ground: true, tone: this.wet(at) ? 1.6 : 0.75, delay: 0.08 });
+    this.plume(at, { count: 22, size: radius * 1.1, rise: 1.4, life: 9, spread: radius * 3.8, ground: true, tone: 0.75, delay: 0.08 });
     for (let i = 0; i < 16; i++) {
       if (this.items.length >= this.cap) return;
       const m = new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffa648', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -682,6 +704,8 @@ export class Effects {
     stepHeat(dt);
     // a fumaça escurece à noite (a luz do fogo por baixo continua)
     this.smokeField.material.uniforms.uDay!.value = 1 - climateUniforms.uNight.value * 0.72;
+    this.mistField.material.uniforms.uDay!.value = this.smokeField.material.uniforms.uDay!.value;
+    this.mistField.update(dt, this.time);
     this.fire.update(dt, this.time);
     this.smokeField.update(dt, this.time);
     for (const l of this.lights) {
@@ -712,6 +736,7 @@ export class Effects {
     this.items.length = 0;
     this.fire.dispose();
     this.smokeField.dispose();
+    this.mistField.dispose();
     this.flares.dispose();
     for (const l of this.lights) l.light.removeFromParent();
     this.lights.length = 0;

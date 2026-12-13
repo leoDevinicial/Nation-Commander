@@ -89,7 +89,8 @@ const fragmentShader = /* glsl */ `
       m = smoothstep(0.35, 0.75, n2(vQ * 5.0 + vSeed * 9.0)) * (1.0 - smoothstep(0.5, 1.0, r));
     } else if (vC.z > 0.5) {
       // anel: faixa estreita perto da borda, partida pelo ruído
-      float band = exp(-pow((r - 0.86) / 0.09, 2.0));
+      float bq = (r - 0.86) / 0.09;
+      float band = exp(-bq * bq);
       m = band * (0.55 + 0.45 * n2(np * 2.0));
     } else {
       m = (1.0 - smoothstep(0.25, 1.0, r)) * (0.45 + 0.55 * n2(np));

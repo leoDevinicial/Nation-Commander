@@ -8,6 +8,9 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
       "Bateria Antiaérea redesenhada: lançador maior com seis mísseis, protegido por um talude com sacos de areia, e radar próprio num reboque no canto (o radar não aparece mais dentro do lançador).",
       "Obstáculos antitanque redesenhados: ouriços tchecos de verdade, de pé sobre três pontas, atrás de uma fileira dupla de dentes de dragão de concreto e de uma cerca de arame farpado.",
       "Cabeça e quadril se movem à parte: o soldado olha para o alvo antes de virar o corpo, encosta a cabeça na coronha ao mirar, dá passos ao virar no lugar e cada um tem um jeito próprio de postura e de andar.",
+      "Mar mais vivo: as ondas chegam em grupos (umas séries maiores, outras quase lisas), o vento risca a água em manchas mais crespas e mais calmas que andam com ele, e à noite o mar escurece de verdade.",
+      "Navios empurram a água: onda na proa, cavado nos costados e o V da esteira na escala de cada casco; a espuma virou uma renda que se desfaz aos poucos, sem as faixas brancas chapadas.",
+      "Míssil caindo no mar: clarão que acende a água, coluna d'água em massas que sobem, se abrem e desabam, gotas de vários tamanhos, renda de espuma, ondas de impacto e de recaída, névoa clara (diferente da fumaça) e o mar voltando ao normal devagar. Só aparência, ligada ao impacto que o jogo já tinha.",
     ],
   },
   {

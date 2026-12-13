@@ -127,3 +127,45 @@ calcula (a malha deve passar por eles), sondas dos cascos em vermelho e a frente
 - Dinâmica de fluidos de verdade (a água não é simulada em grade): ondas analíticas + perturbações + carimbos.
 - Mudar a regra (o submarino submerso já é invisível para quem não é submarino na simulação; o mergulho aqui é só
   a leitura visual disso).
+
+## 11. Revisão de 13/12: superfície, cascos e impacto de míssil no mar
+
+Auditoria na bancada (mar 64×64 com ilha, câmera do RTS, média, perto e rasante, dia e noite): a superfície lia lisa
+e uniforme de longe, o mar ficava claro e saturado à noite, a esteira era uma faixa branca chapada, o casco não
+deformava a água e o impacto de míssil no mar era o impacto de terra (bola de fogo, fumaça escura, quatro
+explosões, poeira) com uma coluna pequena e um disco branco de espuma. Tudo melhorado no sistema que já existia,
+sem trocar a arquitetura.
+
+- **Grupos de ondas** (`WATER.groups`, `groupFactor` em `waves.ts`): cada onda tem a amplitude modulada por um
+  envelope que anda na velocidade de grupo (metade da de fase) e por uma variação lateral. Fica uma série alta,
+  outra quase lisa, sem repetição visível. O mesmo fator entra no GLSL gerado e no `gerstnerOffset` da CPU (o
+  teste "altura consultada = vértice desenhado" continua valendo).
+- **Vento na superfície** (`Water.ts`): manchas de rajada (`fbm` levado pelo vento de `vfx/wind.ts`) deixam a água
+  mais crespa (`chopK` nas normais de ondulação), um pouco mais escura e com mais brilho de sol; nas calmas, mais
+  lisa e mais espelhada.
+- **Noite** (`climateUniforms.uNight` no shader da água): a cor de base cai para 26–42% (raso mais escuro), sem
+  cáusticas, crista discreta e espuma azulada no lugar do branco.
+- **Cascos que empurram a água** (`shipsGlsl` em `waves.ts`, `WaterField.markShip`, até `WATER_SHIPS = 12` por quadro,
+  os mais perto da câmera primeiro): onda de proa, cavado nos costados e na popa e os braços de Kelvin (inclinação
+  ~19,5°), na escala do comprimento e da boca de cada navio e só andando. Entra na altura e na normal do vértice, não
+  na crista (para a proa não virar mancha de espuma). Use `sq()` e nunca `pow()` com base que pode ser negativa: no
+  GLSL é indefinido e a deformação sumia (o mesmo erro estava no anel do `FoamField`).
+- **Espuma em renda** (`Water.ts`): Voronoi em duas escalas; a densidade do mapa de espuma decide a largura dos fios,
+  e só a espuma muito densa vira mancha cheia. A esteira da hélice carimba metade da espuma de antes.
+- **Impacto de míssil no mar** (`WaterHook.strike`, `WaterFx.strike`, ramo molhado de `Effects.missileImpact`):
+  clarão na água (`WaterField.flash`, até `WATER_FLASHES = 4`, luz quente que some em ~0,4 s e reflete conforme o brilho
+  e a espuma do lugar); perturbação `impact` (cratera rasa que se abre); coluna em **lóbulos** (icosaedros que incham,
+  se deformam e vão do quente ao branco-azulado), jatos e gotas de vários tamanhos; ao cair de volta, cada lóbulo
+  carimba espuma e solta névoa; perturbação `collapse` quando a coluna desaba (1,1–1,4 s), fervura tardia, véu de
+  névoa (`Effects.mistField`, partícula própria, azulada e macia, diferente da fumaça) e anel rente à água. O fogo no
+  mar fica no clarão inicial e numa fumaça curta e clara; sem bola de fogo no chão, explosões secundárias, poeira nem
+  queimado. O míssil pesado só soma um segundo clarão. **Só aparência**, disparada pelo evento de impacto que o jogo
+  já tinha; nada muda na regra.
+- **Peças em dois lotes** (`Pool` no `WaterFx`): gotas e jatos (icosaedro simples) e lóbulos (15% da capacidade,
+  icosaedro subdividido), com estado em arrays fixos, sem alocação por quadro. O emissivo das peças cai à noite.
+
+Desempenho: com 12 navios marcados e um impacto a cada meio segundo, o `WaterFx.update` + `endFrame` gasta
+~0,05 ms por quadro na CPU. Na GPU, o laço dos cascos roda só no vértice, a renda só onde há espuma e o clarão é um
+laço de 4. Testes novos em `agua.test.ts` (14 no total): grupos de ondas, vagas e prioridade dos cascos, GLSL sem
+`pow()`, impacto com clarão, as duas perturbações, espuma, peças dentro do limite que somem sozinhas.
+

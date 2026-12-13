@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
-import { FOG_GLSL, GRADE_GLSL, fogUniforms } from './materials.ts';
+import { FOG_GLSL, GRADE_GLSL, climateUniforms, fogUniforms } from './materials.ts';
 import { SKY } from './Sky.ts';
-import { WATER, disturbGlsl, wavesGlsl } from './water/waves.ts';
-import { WATER_SUBS, waterField } from './water/WaterField.ts';
+import { WATER, disturbGlsl, shipsGlsl, wavesGlsl } from './water/waves.ts';
+import { WATER_FLASHES, WATER_SHIPS, WATER_SUBS, waterField } from './water/WaterField.ts';
+import { wind } from './vfx/wind.ts';
 
 /**
  * Superfície da água com reflexo.
@@ -118,6 +119,7 @@ const vertexShader = /* glsl */ `
   // ondas e perturbações geradas de water/waves.ts: as mesmas que o jogo consulta (WaterField)
   ${wavesGlsl()}
   ${disturbGlsl()}
+  ${shipsGlsl(WATER_SHIPS)}
   void main() {
     vReflUv = textureMatrix * vec4(position, 1.0);
     vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -131,14 +133,20 @@ const vertexShader = /* glsl */ `
       waterWaves(wp.xz, scale, off, n);
       // perturbações locais (explosões, borrifos, submarinos): só altura, na posição de repouso como o jogo consulta
       float e = 0.2;
-      float h0 = disturbH(wp.xz);
+      // e a água empurrada pelos cascos (onda de proa, cavado, braços do "V"), só no desenho
+      float hs = shipH(wp.xz);
+      float h0 = disturbH(wp.xz) + hs;
       off.y += h0;
-      n.x -= (disturbH(wp.xz + vec2(e, 0.0)) - h0) / e;
-      n.z -= (disturbH(wp.xz + vec2(0.0, e)) - h0) / e;
+      // a crista que acende espuma é só a do mar (a espuma da proa vem dos carimbos do casco)
+      off.y -= hs;
+      vCrest = off.y;
+      off.y += hs;
+      n.x -= (disturbH(wp.xz + vec2(e, 0.0)) + shipH(wp.xz + vec2(e, 0.0)) - h0) / e;
+      n.z -= (disturbH(wp.xz + vec2(0.0, e)) + shipH(wp.xz + vec2(0.0, e)) - h0) / e;
     }
     wp.xyz += off;
     vWaveN = normalize(n);
-    vCrest = off.y;
+    if (uWaves < 0.5) vCrest = off.y;
     vWorld = wp.xyz;
     vFogXZ = wp.xz;
     vec4 mvPosition = viewMatrix * wp;
@@ -175,6 +183,8 @@ const fragmentShader = /* glsl */ `
   uniform int uSubCount;
   uniform vec4 uFires[${WATER_FIRES}];
   uniform int uFireCount;
+  uniform float uNight;
+  uniform vec4 uFlash[${WATER_FLASHES}];
   varying vec4 vReflUv;
   varying vec3 vWorld;
   varying vec2 vFogXZ;
@@ -266,15 +276,21 @@ const fragmentShader = /* glsl */ `
     return m;
   }
   void main() {
+    // rajadas (13/12): manchas largas de água mais crespa que andam com o vento (mais ondulação, menos reflexo do
+    // céu, mais cintilação) entre trechos lisos; o domínio torcido evita manchas redondas iguais
+    vec2 windDir = vec2(${wind.x.toFixed(3)}, ${wind.z.toFixed(3)});
+    vec2 gp = vWorld.xz * 0.045 - windDir * uTime * 0.04;
+    float gust = smoothstep(0.36, 0.7, fbm(gp + vec2(fbm(vWorld.xz * 0.017 + 4.1), fbm(vWorld.xz * 0.017 - 2.3)) * 1.8));
+    float chopK = mix(0.55, 1.55, gust);
     // superfície facetada (low poly): a normal vem do triângulo, com só um pouco da ondulação fina por cima
     vec3 fa1 = facet(vWorld.xz * 0.42);
     vec3 fa2 = facet(vWorld.xz * 0.95 + 3.7);
     vec3 rip = ripples(vWorld.xz);
-    vec3 n = normalize(vec3(fa1.x * 0.085 + fa2.x * 0.035 + rip.x * 0.2 + vWaveN.x, 1.0, fa1.y * 0.085 + fa2.y * 0.035 + rip.z * 0.2 + vWaveN.z));
+    vec3 n = normalize(vec3((fa1.x * 0.085 + fa2.x * 0.035 + rip.x * 0.2) * chopK + vWaveN.x, 1.0, (fa1.y * 0.085 + fa2.y * 0.035 + rip.z * 0.2) * chopK + vWaveN.z));
     vec3 sw = vec3(0.0);
     if (uNatural > 0.5) {
       sw = swell(vWorld.xz);
-      n = normalize(vec3(sw.x * 0.26 + rip.x * 0.05 + vWaveN.x * 0.45, 1.0, sw.z * 0.26 + rip.z * 0.05 + vWaveN.z * 0.45));
+      n = normalize(vec3((sw.x * 0.26 + rip.x * 0.05) * chopK + vWaveN.x * 0.45, 1.0, (sw.z * 0.26 + rip.z * 0.05) * chopK + vWaveN.z * 0.45));
     }
     // espuma e água mexida (FoamField): esteiras, anéis, fervura; a agitação entorta a normal do reflexo
     vec2 fuv = vWorld.xz / uFogSize;
@@ -322,20 +338,24 @@ const fragmentShader = /* glsl */ `
     float fa = fa1.z * 0.65 + fa2.z * 0.35;
     // natural: manchas largas de cor (vento, profundidade) no lugar dos triângulos
     base *= uNatural > 0.5 ? 0.88 + 0.22 * smoothstep(0.25, 0.75, sw.y) : 0.86 + 0.28 * fa;
+    // rajada: água crespa um pouco mais escura e azulada; noite: a cor própria da água quase some (fica o reflexo)
+    base *= mix(1.07, 0.84, gust);
+    base *= mix(1.0, mix(0.26, 0.42, smoothstep(0.0, 0.2, off)), uNight);
     // reflexo visível mesmo na câmera alta do RTS (fator mínimo), mais forte rente ao horizonte
     // reflexo bem presente mesmo na câmera alta do RTS (planar mais forte), e quase espelho
     // rente ao horizonte (Fresnel)
-    vec3 col = mix(base, refl, clamp((uPlanar > 0.5 ? 0.3 : 0.16) + fres * (uNatural > 0.5 ? 1.0 : 0.85), 0.0, 0.9));
+    // a água crespa espelha menos o céu (o reflexo se parte nas ondulações)
+    vec3 col = mix(base, refl, clamp(((uPlanar > 0.5 ? 0.3 : 0.16) + fres * (uNatural > 0.5 ? 1.0 : 0.85)) * mix(1.03, 0.8, gust), 0.0, 0.9));
     float sd = max(dot(r, uSunDir), 0.0);
     if (uNatural > 0.5) {
       // cáusticas macias só no raso: duas camadas de ruído cruzadas, sem o mosaico de células
       float c1 = 1.0 - abs(fbm(vWorld.xz * 1.1 + vec2(uTime * 0.18, uTime * 0.11)) * 2.0 - 1.0);
       float c2 = 1.0 - abs(fbm(vWorld.xz * 1.3 - vec2(uTime * 0.13, -uTime * 0.16) + 4.0) * 2.0 - 1.0);
       float caustN = pow(c1 * c2, 6.0);
-      col += vec3(0.6, 0.9, 0.9) * caustN * mix(0.14, 0.0, smoothstep(0.0, 0.12, off));
-      // sol: faixa de brilho larga e cintilação nas pontas das ondulações
+      col += vec3(0.6, 0.9, 0.9) * caustN * mix(0.14, 0.0, smoothstep(0.0, 0.12, off)) * (1.0 - uNight);
+      // sol: faixa de brilho larga e cintilação nas pontas das ondulações (mais nas rajadas)
       col += uSunColor * (pow(sd, 90.0) * 0.3 + pow(sd, 12.0) * 0.035);
-      col += uSunColor * smoothstep(0.992, 1.0, sd) * step(0.7, wNoise(vWorld.xz * 9.0 + uTime * 2.0)) * 0.5;
+      col += uSunColor * smoothstep(0.992, 1.0, sd) * step(0.7, wNoise(vWorld.xz * 9.0 + uTime * 2.0)) * 0.5 * mix(0.5, 1.6, gust);
     } else {
       // linhas de luz das cáusticas, mais fortes no raso e fracas em mar aberto
       float edgeC = cells(vWorld.xz * 0.5);
@@ -345,7 +365,7 @@ const fragmentShader = /* glsl */ `
       col += uSunColor * (pow(sd, 120.0) * 0.6 + pow(sd, 20.0) * 0.06);
     }
     // cristas das ondulações um pouco mais claras: a superfície "mexe" mesmo vista de cima
-    col += vec3(0.05, 0.06, 0.06) * smoothstep(0.2, 0.6, n.x + n.z);
+    col += vec3(0.05, 0.06, 0.06) * smoothstep(0.2, 0.6, n.x + n.z) * (1.0 - uNight * 0.7);
     // incêndios (08/12): o reflexo de cada chama se parte nas ondulações numa faixa tremida que vem na direção da
     // câmera (especular estreito e cintilação), e a superfície perto do fogo pega um brilho laranja
     if (uFireCount > 0) {
@@ -373,6 +393,8 @@ const fragmentShader = /* glsl */ `
       col = col * (1.0 - fireA) + fireC;
     }
     float alpha = 0.9;
+    // espuma: branca de dia, cinza-azulada à noite (não acende sozinha no escuro)
+    vec3 foamW = mix(vec3(1.0), vec3(0.34, 0.4, 0.5), uNight);
     // profundidade real até o solo neste ponto (a margem é onde ela chega a zero)
     float depth = vWorld.y - groundHeight(vWorld.xz);
     float shallow = 1.0 - smoothstep(0.0, 0.3, depth);
@@ -386,7 +408,7 @@ const fragmentShader = /* glsl */ `
       float edgeN = smoothstep(0.0, 0.02, depth) * (1.0 - smoothstep(reachN * 0.45, reachN, depth));
       float crestN = smoothstep(0.1, 0.13, vCrest / max(uSea, 0.5)) * smoothstep(0.55, 0.75, flowN);
       float foamN = clamp(edgeN * smoothstep(0.35, 0.55, flowN + 0.15) + crestN * 0.3, 0.0, 1.0);
-      col = mix(col, vec3(0.9, 0.94, 0.94), foamN * 0.85);
+      col = mix(col, vec3(0.9, 0.94, 0.94) * foamW, foamN * 0.85);
       alpha = max(alpha, foamN);
     } else if (uWaves > 0.5) {
       alpha = mix(0.92, 0.72, shallow);
@@ -397,7 +419,7 @@ const fragmentShader = /* glsl */ `
       float edge = smoothstep(0.0, 0.025, depth) * (1.0 - smoothstep(reach * 0.5, reach, depth));
       float crest = smoothstep(0.075, 0.1, vCrest) * smoothstep(0.35, 0.6, flow);
       float foam = clamp(edge * smoothstep(0.12, 0.38, flow) + crest * 0.35, 0.0, 1.0);
-      col = mix(col, vec3(0.86, 0.9, 0.9), foam * 0.75);
+      col = mix(col, vec3(0.86, 0.9, 0.9) * foamW, foam * 0.75);
       alpha = max(alpha, foam);
     }
     // mar grosso (chuva e tempestade): água mais cinza e cristas de espuma partidas pelo vento
@@ -406,18 +428,38 @@ const fragmentShader = /* glsl */ `
       col = mix(col, col * vec3(0.78, 0.84, 0.86) + vec3(0.03, 0.035, 0.04), rough * 0.6);
       // carneiros: só nas cristas mais altas, em fiapos (ruído fino), e nunca cobrindo o mar
       float caps = smoothstep(0.1, 0.16, vCrest) * smoothstep(0.62, 0.85, wNoise(vWorld.xz * 1.7 + uTime * 0.4)) * smoothstep(0.35, 0.7, wNoise(vWorld.xz * 6.5 - uTime * 0.8));
-      col = mix(col, vec3(0.86, 0.9, 0.9), caps * rough * 0.55);
+      col = mix(col, vec3(0.86, 0.9, 0.9) * foamW, caps * rough * 0.55);
     }
-    if (uFoamOn > 0.5) {
-      // espuma em placas e fios recortados pelo ruído em três escalas (nunca faixa branca lisa): muita espuma fica
-      // quase toda branca com furos; pouca vira só flocos
+    if (uFoamOn > 0.5 && fm.r > 0.008) {
+      // espuma (13/12): renda de bolhas em duas escalas (bordas de células), com densidade que varia em placas e
+      // falhas. Pouca espuma é só fio fino nas bordas das células; muita engrossa os fios até encher as células e
+      // sobrar só furos. Assim ela nunca é um disco ou uma faixa branca lisa, e ao dissipar se desfaz em fios.
       float fr = fm.r;
-      float fn = wNoise(vWorld.xz * 2.3 + vec2(uTime * 0.12, -uTime * 0.09)) * 0.5 + wNoise(vWorld.xz * 5.7 - uTime * 0.05) * 0.3 + wNoise(vWorld.xz * 13.0) * 0.2;
-      float fa = smoothstep(0.5, 0.74, fr * 0.8 + 0.25 * fr + (fn - 0.5) * 0.95);
-      // água aerada por baixo: turquesa clara onde a esteira mexeu, antes de ficar branca
-      col = mix(col, col * 1.1 + vec3(0.05, 0.11, 0.1), smoothstep(0.04, 0.5, fr) * 0.4);
-      col = mix(col, vec3(0.84, 0.9, 0.9), fa * 0.85);
-      alpha = max(alpha, fa * 0.92);
+      float fn = wNoise(vWorld.xz * 1.3 + vec2(uTime * 0.08, -uTime * 0.06)) * 0.55 + wNoise(vWorld.xz * 3.1 - uTime * 0.05) * 0.3 + wNoise(vWorld.xz * 7.0) * 0.15;
+      float dens = clamp(fr * 1.1 + (fn - 0.5) * 0.75, 0.0, 1.0);
+      float e1 = cells(vWorld.xz * 2.6 + fn * 0.8);
+      float e2 = cells(vWorld.xz * 6.3 - 3.1);
+      float wdt = mix(0.012, 0.5, dens * dens);
+      float lace = max(1.0 - smoothstep(0.0, wdt, e1), (1.0 - smoothstep(0.0, wdt * 0.8, e2)) * 0.75);
+      float fa = lace * smoothstep(0.03, 0.28, dens);
+      // água aerada por baixo: turquesa clara onde a esteira mexeu, antes e depois da espuma
+      col = mix(col, col * 1.1 + vec3(0.05, 0.11, 0.1) * (1.0 - uNight * 0.7), smoothstep(0.02, 0.45, fr) * 0.45);
+      col = mix(col, vec3(0.86, 0.92, 0.92) * foamW, fa * mix(0.5, 0.9, dens));
+      alpha = max(alpha, fa * 0.9);
+    }
+    // clarão de explosão (13/12): a superfície em volta pega luz quente que apaga em ~1 s; acende mais a espuma e o
+    // reflexo do clarão cintila nas ondulações (nada de disco brilhante: cai com a distância e com a idade)
+    for (int i = 0; i < ${WATER_FLASHES}; i++) {
+      vec4 fl = uFlash[i];
+      float age = uTime - fl.z;
+      if (fl.w <= 0.0 || age < 0.0 || age > 3.5) continue;
+      float d = distance(vWorld.xz, fl.xy);
+      float R = 2.0 + 3.0 * fl.w;
+      float k = fl.w * exp(-age * 2.6) / (1.0 + d * d / (R * R) * 3.0);
+      vec3 L = normalize(vec3(fl.x, ${WATER.level.toFixed(2)} + 1.2 + fl.w, fl.y) - vWorld);
+      float spec = pow(max(dot(r, L), 0.0), 40.0);
+      float lit = 0.3 + spec * 1.6 + fm.r * 0.5;
+      col += vec3(1.0, 0.7, 0.4) * k * lit * mix(0.8, 1.4, uNight);
     }
     // submarino submerso: a água por cima fica mais rala e o casco aparece como sombra escura esverdeada
     if (uSubCount > 0) {
@@ -455,6 +497,8 @@ function uniforms(): Record<string, THREE.IUniform> {
     ...waterField.uniforms,
     uFires: fireUniforms.uFires,
     uFireCount: fireUniforms.uFireCount,
+    uNight: climateUniforms.uNight,
+    uFlash: waterField.uniforms.uFlash,
     uMid: { value: new THREE.Color('#1f73a0') },
     /** Água natural estilizada (opção 2): ondulação suave, cáusticas macias, raso transparente e espuma recortada. */
     uNatural: { value: 1 },
@@ -558,6 +602,7 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
   material.uniforms.uFogSize = fogUniforms.uFogSize;
   material.uniforms.uFires = fireUniforms.uFires;
   material.uniforms.uFireCount = fireUniforms.uFireCount;
+  material.uniforms.uNight = climateUniforms.uNight;
   // estado do mar, perturbações e submarinos: os mesmos objetos que o jogo consulta (WaterField)
   Object.assign(material.uniforms, waterField.uniforms);
   waterField.attach({ W, H, wavesOn: !!opts.waves, ground: opts.ground?.texture ?? null, groundRes: opts.ground?.res, shore: opts.shore ?? null });

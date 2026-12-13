@@ -205,7 +205,41 @@ const smokeFragment = /* glsl */ `
     #include <fog_fragment>
   }`;
 
-export type FieldKind = 'fire' | 'smoke';
+/**
+ * Névoa d'água (13/12): borrifo fino e vapor de uma explosão no mar. Diferente da fumaça de propósito: clara e
+ * azulada, rala (nunca opaca), com fiapos esticados em vez de rolos, sem o brilho do fogo por baixo e que se dissolve
+ * rente à água. Escurece à noite como a fumaça (`uDay`).
+ */
+const mistFragment = /* glsl */ `
+  uniform float uTime;
+  uniform float uDay;
+  varying vec2 vUv;
+  varying vec4 vC;
+  varying vec4 vM;
+  varying float vGround;
+  #include <fog_pars_fragment>
+  ${noiseGlsl}
+  void main() {
+    if (vC.a <= 0.001) discard;
+    vec2 p = vUv - 0.5;
+    float seed = vM.y;
+    // fiapos: ruído esticado na horizontal que corre devagar, sobre uma borda macia e larga
+    vec2 q = vec2(p.x * 1.6, p.y * 3.4);
+    float n = vFbm(q * 2.2 + vec2(seed * 11.0 + uTime * 0.12, seed * 5.0 - uTime * 0.05));
+    float d = length(p) * 2.0;
+    float a = (1.0 - smoothstep(0.15, 1.0, d + (n - 0.5) * 0.7)) * (0.35 + 0.65 * smoothstep(0.3, 0.75, n));
+    a *= smoothstep(-0.2, 0.8, vGround);
+    if (a <= 0.004) discard;
+    // claro em cima, um pouco mais azul embaixo (a água por baixo)
+    float lit = mix(0.82, 1.08, clamp(vUv.y + (n - 0.5) * 0.4, 0.0, 1.0));
+    vec3 col = vC.rgb * lit * mix(0.32, 1.0, uDay) * mix(vec3(0.92, 0.97, 1.03), vec3(1.0), vUv.y);
+    gl_FragColor = vec4(col, a * vC.a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }`;
+
+export type FieldKind = 'fire' | 'smoke' | 'mist';
 
 export class ParticleField {
   readonly mesh: THREE.Mesh;
@@ -241,7 +275,7 @@ export class ParticleField {
     this.material = new THREE.ShaderMaterial({
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uDay: { value: 1 }, uStretch: { value: fire ? 1 : 0 } }]),
       vertexShader: vertex,
-      fragmentShader: fire ? fireFragment : smokeFragment,
+      fragmentShader: fire ? fireFragment : kind === 'mist' ? mistFragment : smokeFragment,
       transparent: true,
       depthWrite: false,
       fog: true,

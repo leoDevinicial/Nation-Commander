@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { WATER, disturbanceHeight, gerstnerOffset, wavesGlsl } from '../game/render/water/waves.ts';
-import { WaterField } from '../game/render/water/WaterField.ts';
+import { WATER, disturbanceHeight, gerstnerOffset, shipsGlsl, wavesGlsl } from '../game/render/water/waves.ts';
+import { WATER_FLASHES, WATER_SHIPS, WaterField } from '../game/render/water/WaterField.ts';
 import { ShipFloat, FLOAT } from '../game/render/water/ShipFloat.ts';
 import { WaterFx } from '../game/render/water/WaterFx.ts';
 import type { FoamField, Stamp } from '../game/render/water/FoamField.ts';
@@ -215,5 +215,61 @@ describe('água: efeitos com limite', () => {
     expect(hit).toBe(true);
     expect(stamps.some((s) => s.x > 10 && s.x < 20)).toBe(true);
     expect(f.activeDisturbances().some((d) => d.def === WATER.disturbance.underwater)).toBe(true);
+  });
+});
+
+describe('água: superfície, navios e impacto no mar (13/12)', () => {
+  it('as ondas andam em grupos: a mesma onda é alta num lugar e baixa noutro', () => {
+    const off = { x: 0, y: 0, z: 0 };
+    let lo = Infinity;
+    let hi = 0;
+    for (let i = 0; i < 400; i++) {
+      // amplitude local: o maior pico de altura num pequeno trecho de tempo
+      let peak = 0;
+      for (let j = 0; j < 24; j++) {
+        gerstnerOffset((i % 20) * 9.1, Math.floor(i / 20) * 9.1, 100 + j * 0.21, 1, off);
+        peak = Math.max(peak, Math.abs(off.y));
+      }
+      lo = Math.min(lo, peak);
+      hi = Math.max(hi, peak);
+    }
+    expect(hi / lo).toBeGreaterThan(1.6);
+  });
+
+  it('o casco empurra a água só andando, com vagas limitadas e o mais perto da câmera primeiro', () => {
+    const f = sea();
+    f.viewX = 0;
+    f.viewZ = 0;
+    f.markShip(10, 10, 0, 3, 0.6, 0);
+    f.endFrame();
+    expect(f.uniforms.uShipCount.value).toBe(0);
+    for (let i = 0; i < WATER_SHIPS + 5; i++) f.markShip(40 - i, 40 - i, 0, 3, 0.6, 3);
+    f.markShip(1, 1, 0, 3, 0.6, 3);
+    expect(f.uniforms.uShips.value.slice(0, WATER_SHIPS).some((v: THREE.Vector4) => v.x === 1 && v.y === 1)).toBe(true);
+    f.endFrame();
+    expect(f.uniforms.uShipCount.value).toBe(WATER_SHIPS);
+    // sem pow() de base negativa (indefinido no GLSL: a deformação sumia)
+    expect(shipsGlsl(WATER_SHIPS)).not.toMatch(/pow\(/);
+  });
+
+  it('impacto no mar: clarão na água, ondas de impacto e de recaída, espuma, peças com limite que somem', () => {
+    const f = sea();
+    const { foam, stamps } = foamSink();
+    const fx = new WaterFx(new THREE.Scene(), f, foam, null, 200);
+    fx.setView(20, 20);
+    for (let i = 0; i < WATER_FLASHES + 2; i++) fx.strike(20, 20, 2.5);
+    expect(f.uniforms.uFlash.value.filter((v: THREE.Vector4) => v.w > 0).length).toBe(WATER_FLASHES);
+    expect(f.activeDisturbances().some((d) => d.def === WATER.disturbance.impact)).toBe(true);
+    expect(stamps.length).toBeGreaterThan(6);
+    let collapse = false;
+    for (let i = 0; i < 60 * 14; i++) {
+      f.time += 1 / 60;
+      fx.update(1 / 60);
+      expect(fx.alive).toBeLessThanOrEqual(200);
+      collapse ||= f.activeDisturbances().some((d) => d.def === WATER.disturbance.collapse);
+    }
+    expect(collapse).toBe(true);
+    expect(fx.alive).toBe(0);
+    fx.dispose();
   });
 });

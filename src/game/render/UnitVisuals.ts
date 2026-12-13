@@ -1276,6 +1276,8 @@ export class UnitVisual {
     const yaw = this.drawnFacing;
     const pose = fl.update(dt, this.renderPos.x, this.renderPos.y, yaw);
     if (fl.submarine && pose.depth > 0.02) waterField.markSub(this.renderPos.x, this.renderPos.y, yaw, fl.hull.length, fl.hull.beam, pose.depth);
+    // casco na superfície: a água em volta se deforma (o submarino submerso só risca a água com a vela)
+    if (pose.depth < 0.5) waterField.markShip(this.renderPos.x, this.renderPos.y, yaw, fl.hull.length, fl.hull.beam * (1 - pose.depth), fl.velocity * (1 - pose.depth * 2));
     this.updateNavLights(pose.depth);
     return pose;
   }

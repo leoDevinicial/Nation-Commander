@@ -95,6 +95,10 @@ export class ShipFloat {
   private readonly pitchS = { x: 0, v: 0 };
   private readonly rollS = { x: 0, v: 0 };
   private speed = 0;
+  /** Velocidade atual do casco (u/s, com sinal), medida pelo caminho desenhado. */
+  get velocity(): number {
+    return this.speed;
+  }
   private lastSpeed = 0;
   private accel = 0;
   private turn = 0;
@@ -277,7 +281,9 @@ export class ShipFloat {
     // turbilhão da hélice atrás da popa: largo, forte e que se abre
     const px = x - c * dir * L * 0.5;
     const pz = z - s * dir * L * 0.5;
-    fx.stamp({ x: px, z: pz, vx: c * back * v * 0.25, vz: s * back * v * 0.25, life, r0: B * 0.35, r1: B * (0.9 + 0.8 * k), foam: 0.3 * k + 0.08, rough: 0.7 * k, stretch: 1.4 });
+    // os carimbos se somam pelo caminho: cada um leva pouca espuma, então o miolo é denso perto da popa e se
+    // desfaz em fios mais atrás (13/12)
+    fx.stamp({ x: px, z: pz, vx: c * back * v * 0.25, vz: s * back * v * 0.25, life, r0: B * 0.35, r1: B * (0.9 + 0.8 * k), foam: 0.15 * k + 0.04, rough: 0.7 * k, stretch: 1.4 });
     // ondas de Kelvin: espuma nascida nos ombros da proa, empurrada para fora e para trás (braços do "V")
     if (d < 0.3) {
       const bx = x + c * dir * L * 0.32;

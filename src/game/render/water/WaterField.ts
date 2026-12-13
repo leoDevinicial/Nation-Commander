@@ -22,6 +22,10 @@ const v3 = { x: 0, y: 0, z: 0 };
 
 /** Submarinos que abrem a "janela" na água (os primeiros do quadro; o runtime manda os mais perto da câmera). */
 export const WATER_SUBS = 8;
+/** Clarões de explosão que iluminam a superfície ao mesmo tempo. */
+export const WATER_FLASHES = 4;
+/** Navios que deformam a malha (onda de proa, cavado, braços de Kelvin): os mais perto da câmera. */
+export const WATER_SHIPS = 12;
 
 export class WaterField {
   /** Relógio da água (s): o mesmo `uTime` do shader. */
@@ -38,8 +42,21 @@ export class WaterField {
     uSubs: { value: Array.from({ length: WATER_SUBS }, () => new THREE.Vector4()) },
     uSubK: { value: Array.from({ length: WATER_SUBS }, () => new THREE.Vector3()) },
     uSubCount: { value: 0 },
+    /** Cascos na superfície (13/12): x, z, cos e sen do rumo; e comprimento, boca, marcha (0–1) e amplitude. */
+    uShips: { value: Array.from({ length: WATER_SHIPS }, () => new THREE.Vector4()) },
+    uShipK: { value: Array.from({ length: WATER_SHIPS }, () => new THREE.Vector4()) },
+    uShipCount: { value: 0 },
+    /** Clarões sobre a água (13/12): x, z, nascimento e força; a superfície acende e apaga em ~1 s. */
+    uFlash: { value: Array.from({ length: WATER_FLASHES }, () => new THREE.Vector4()) },
   };
+  private flashNext = 0;
   private subN = 0;
+  private shipN = 0;
+  /** Distância de cada casco marcado até o centro da vista (o mais longe cede a vaga). */
+  private readonly shipD = new Float32Array(WATER_SHIPS);
+  /** Centro da vista (a câmera do RTS olha para cá); os cascos mais perto dele deformam a água. */
+  viewX = 0;
+  viewZ = 0;
   /** Sem malha de ondas: fração das ondas que o casco ainda sente (o barco não fica duro num plano). */
   static readonly flatFactor = 0.3;
   /** Depuração: sondas dos cascos deste quadro (x, y, z em sequência); null com a depuração desligada. */
@@ -163,10 +180,41 @@ export class WaterField {
     this.subN++;
   }
 
-  /** Fecha o quadro: o shader recebe os submarinos marcados e a lista recomeça. */
+  /**
+   * Casco na superfície neste quadro (13/12): a água em volta dele se deforma no shader (lombada na proa, cavado no
+   * costado e na popa, cristas do "V" de Kelvin), mais com a marcha e com o tamanho. Só desenho: a flutuação dos
+   * navios continua lendo `height`, sem a deformação do próprio casco.
+   */
+  markShip(x: number, z: number, facing: number, length: number, beam: number, speed: number): void {
+    const v = Math.min(1, Math.abs(speed) / 4);
+    if (v < 0.03) return;
+    const dist = Math.hypot(x - this.viewX, z - this.viewZ);
+    let i = this.shipN;
+    if (i >= WATER_SHIPS) {
+      // cheio: troca o mais longe da vista, se este estiver mais perto
+      let far = 0;
+      for (let j = 1; j < WATER_SHIPS; j++) if (this.shipD[j]! > this.shipD[far]!) far = j;
+      if (this.shipD[far]! <= dist) return;
+      i = far;
+    } else this.shipN++;
+    this.shipD[i] = dist;
+    this.uniforms.uShips.value[i]!.set(x, z, Math.cos(facing), Math.sin(facing));
+    // amplitude cresce com a boca (o porta-aviões empurra muito mais água que o pesqueiro)
+    this.uniforms.uShipK.value[i]!.set(length, beam, v, 0.036 + 0.05 * Math.sqrt(beam));
+  }
+
+  /** Fecha o quadro: o shader recebe os submarinos e os cascos marcados e as listas recomeçam. */
   endFrame(): void {
     this.uniforms.uSubCount.value = this.subN;
     this.subN = 0;
+    this.uniforms.uShipCount.value = this.shipN;
+    this.shipN = 0;
+  }
+
+  /** Clarão de explosão sobre a água em (x, z): a superfície em volta pega a luz e apaga devagar (só desenho). */
+  flash(x: number, z: number, strength: number): void {
+    this.uniforms.uFlash.value[this.flashNext]!.set(x, z, this.time, strength);
+    this.flashNext = (this.flashNext + 1) % WATER_FLASHES;
   }
 
   // ------------------------------------------------------------------ perturbações
@@ -201,6 +249,7 @@ export class WaterField {
   clearDisturbances(): void {
     this.dist.fill(null);
     for (const v of this.uniforms.uDist.value) v.set(0, 0, 0, 0);
+    for (const v of this.uniforms.uFlash.value) v.set(0, 0, 0, 0);
   }
 }
 

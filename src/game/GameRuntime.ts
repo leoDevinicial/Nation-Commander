@@ -3821,6 +3821,7 @@ export class GameRuntime {
     this.effects.water = {
       isWater: (x, z) => waterField.isWater(x, z) && waterField.groundAt(x, z) < -0.3,
       blast: (at, scale) => this.waterFx?.surfaceBlast(at.x, at.z, scale),
+      strike: (at, scale) => this.waterFx?.strike(at.x, at.z, scale),
       level: (x, z) => waterField.height(x, z),
     };
     if (WaterDebug.enabled()) {
@@ -3848,6 +3849,8 @@ export class GameRuntime {
     const w = this.weather?.state;
     waterField.setWeather(w?.rain ?? 0, w?.storm ?? 0, dt);
     fx.setView(this.cameraCtl.target.x, this.cameraCtl.target.z);
+    waterField.viewX = this.cameraCtl.target.x;
+    waterField.viewZ = this.cameraCtl.target.z;
     fx.update(this.paused ? 0 : dt);
     this.foam?.render(this.renderer, waterField.time);
     if (this.waterDebug) {

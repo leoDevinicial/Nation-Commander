@@ -206,6 +206,10 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   navios flutuam por sondagem do casco (`ShipFloat`), esteira e anéis num mapa de espuma (`FoamField`), borrifo,
   coluna, bolhas, torpedo e explosão submersa em `WaterFx`; explosão rente ao chão no mar vira explosão na água
   (`Effects.water`). Só visual. Depuração: `localStorage.ncWaterDebug = '1'` (só dev).
+  13/12 (seção 11): grupos de ondas (`WATER.groups`, mesmo fator na CPU e no GLSL), rajadas e noite no shader, cascos
+  que empurram a água (`shipsGlsl`, `markShip`; no GLSL use `sq()`, nunca `pow()` de base negativa), espuma em renda e
+  impacto de míssil no mar (`WaterHook.strike` → `WaterFx.strike`: clarão na água, coluna em lóbulos, `impact`/`collapse`,
+  névoa em `Effects.mistField`).
 - Reforma naval (`docs/NAVIOS_REDESENHO.md`, 14/12): cascos em seções (`render/models/navalKit.ts`, `shipHull` com
   `Lines`: proa, flare, tosamento, popa, quina furtiva, tumblehome) em vez do polígono extrudado; material por superfície
   (`hull`, `deck`, `antifoul` no `SURFACE`, `withSurf` no material naval); perfis de movimento por classe
