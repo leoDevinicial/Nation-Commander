@@ -252,6 +252,15 @@ caixas, o capacete tem 8 lados e tiras escondidas saem; no Ultra só as placas g
 distância da câmera do jogo, à noite e na era 4. O teste `src/test/soldados.test.ts` falha nos modelos antigos e passa
 nos novos: sem cor de pele, troncos diferentes na esquadra, `aSurf` em toda peça, sola no chão e o orçamento.
 
+**Espião (14/12, segunda rodada):** chapéu no tamanho da cabeça (a aba tinha quase a largura dos ombros; agora
+0,2 de diâmetro, um pouco caída na frente) e andar furtivo (`SoldierPose.stealth`, `gaitFor(v, out, stealth)`):
+joelhos dobrados e tronco mais inclinado, passos mais curtos e rápidos, o pé pousando macio (calcanhar 65% menor),
+quase sem quicar (sobe-e-desce 80% menor) e pouco balanço de quadril e ombros; vira em arco e arranca e para sem
+tranco (rumo, ritmo e inclinação em molas mais lentas); parado fica meio agachado e olha por cima dos ombros mais vezes,
+e andando dá uma olhada para trás de vez em quando; a maleta balança contida. A ideia (agente urbano discreto, de
+sobretudo) foi a do pedido; a aparência e os movimentos são do jogo, sem copiar personagem de outro jogo. O pé de apoio
+continua sem escorregar (teste "espião anda furtivo").
+
 **Fora do escopo:** armas e animação das armas; cabeça como peça separada (giraria sozinha, mas custa chamadas de
 desenho); perna esquerda e direita diferentes (o bolso da coxa fica na frente porque as duas pernas usam a mesma peça).
 

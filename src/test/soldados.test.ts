@@ -4,6 +4,7 @@ import { setModelDetail, type ModelDetail } from '../game/render/models/kit.ts';
 import { LEG } from '../game/render/models/soldiers.ts';
 import { disposeUnitModels, unitModel } from '../game/render/models/unitModels.ts';
 import type { UnitType } from '../../shared/sim/config.ts';
+import { gaitFor } from '../game/render/squadGait.ts';
 
 /** Redesenho dos soldados (14/12): sem rosto, máscaras variadas, materiais por superfície e orçamento de triângulos. */
 
@@ -92,5 +93,22 @@ describe('soldados: sem rosto, variados e enxutos', () => {
         expect(n, t).toBeLessThan(7200);
       }
     });
+  });
+
+  it('espião anda furtivo: mais baixo, sem quicar, pé macio e sem escorregar', () => {
+    for (const v of [1.2, 2.5, 4.4]) {
+      const tropa = gaitFor(v, undefined, 0);
+      const esp = gaitFor(v, undefined, 1);
+      expect(esp.crouch).toBeGreaterThan(tropa.crouch);
+      expect(esp.lean).toBeGreaterThan(tropa.lean);
+      expect(Math.abs(esp.bob)).toBeLessThan(Math.abs(tropa.bob) * 0.3 + 1e-9);
+      expect(esp.heelStrike).toBeLessThan(tropa.heelStrike);
+      expect(esp.lift).toBeLessThan(tropa.lift);
+      // pé plantado: no apoio o tornozelo anda exatamente o que o corpo anda (contato = passada × apoio)
+      const stride = v / esp.cadence;
+      expect(esp.contact).toBeCloseTo(stride * esp.duty, 6);
+    }
+    expect(unitModel('spy').motion.soldiers!.soldiers[0]!.stealth).toBe(1);
+    expect(unitModel('infantry').motion.soldiers!.soldiers.every((s) => s.stealth === 0)).toBe(true);
   });
 });

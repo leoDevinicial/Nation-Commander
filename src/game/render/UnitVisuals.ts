@@ -717,16 +717,18 @@ export class UnitVisual {
     if (!sq) return;
     sq.clock += dt;
     // rumo do corpo: segue o da tropa com atraso (a simulação vira de uma vez); a velocidade de giro inclina na curva
+    // furtivo (espião, 14/12): tudo mais macio (vira em arco, arranca e para sem tranco)
+    const sneak = sq.men[0]?.def.stealth ?? 0;
     const wantYaw = -this.facing;
     const dYaw = Math.atan2(Math.sin(wantYaw - sq.yaw), Math.cos(wantYaw - sq.yaw));
-    const yawStep = dt > 0 ? dYaw * (1 - Math.exp(-dt * 9)) : dYaw;
+    const yawStep = dt > 0 ? dYaw * (1 - Math.exp(-dt * (9 - 4.5 * sneak))) : dYaw;
     sq.yaw += yawStep;
     if (dt > 0) sq.turn += (yawStep / dt - sq.turn) * (1 - Math.exp(-dt * 6));
     this.body.rotation.y = sq.yaw;
     if (dt > 0) {
       // ritmo suavizado: a passada segue a velocidade média, não cada tranco da interpolação entre snapshots
       const before = sq.pace;
-      sq.pace += (step / dt - sq.pace) * (1 - Math.exp(-dt * 5));
+      sq.pace += (step / dt - sq.pace) * (1 - Math.exp(-dt * (5 - 2 * sneak)));
       if (!moving && Math.abs(step) < 1e-4) sq.pace *= Math.exp(-dt * 6);
       sq.accel += ((sq.pace - before) / dt - sq.accel) * (1 - Math.exp(-dt * 8));
     }
@@ -746,7 +748,7 @@ export class UnitVisual {
     this.body.position.z = sq.sy - this.renderPos.y;
     const v = Math.abs(sq.pace);
     const dir = sq.pace < 0 ? -1 : 1;
-    const g = gaitFor(v, gait);
+    const g = gaitFor(v, gait, sneak);
     sq.phase = (sq.phase + g.cadence * dt) % 1;
     // peso da marcha: 0 parado, 1 andando (os pés vão da base parada para o ciclo)
     const gw = smoothstep(0.04, 0.5, v);
@@ -762,7 +764,7 @@ export class UnitVisual {
       man.stance += (wantStance - man.stance) * (1 - Math.exp(-dt * 5));
       const st = man.stance;
       // troca de apoio parado: o quadril vai devagar de uma perna para a outra
-      const shift = Math.sin(sq.clock * 0.31 + man.seed) * 0.011 * (1 - gw) * (1 - st);
+      const shift = Math.sin(sq.clock * 0.31 + man.seed) * 0.011 * (1 - gw) * (1 - st) * (1 - 0.5 * sneak);
       for (let j = 0; j < 2; j++) {
         const f = feet[j]!;
         footAt(g, (phase + j * 0.5) % 1, dir, f);
@@ -775,7 +777,8 @@ export class UnitVisual {
       // quadril: desce com a velocidade (joelhos dobrados) e na base de tiro; sobe e desce pouco no ciclo; nunca
       // acima do que os pés de apoio alcançam
       const mid = (phase - g.duty / 2) * Math.PI * 4;
-      let hy = d.hip[1] - g.crouch * gw - 0.004 * (1 - gw) - 0.022 * st + Math.cos(mid) * g.bob * gw;
+      // furtivo parado: joelhos um pouco dobrados, pronto para sair
+      let hy = d.hip[1] - g.crouch * gw - (0.004 + 0.018 * sneak) * (1 - gw) - 0.022 * st + Math.cos(mid) * g.bob * gw;
       hy += Math.sin(sq.clock * 1.6 + man.seed) * 0.0025 * (1 - gw);
       for (const f of feet) if (f.planted || gw < 1) hy = Math.min(hy, hipReach(f.x, f.y));
       // aceleração vertical do quadril (empurra a arma: a massa à frente do ombro balança com o corpo)
@@ -785,7 +788,7 @@ export class UnitVisual {
       man.hyVel = hyVel;
       const hx = d.hip[0];
       // no passo, o quadril passa para o lado da perna de apoio
-      const hz = d.hip[2] + LEG_SIDE[0]! * Math.cos((phase - g.duty / 2) * Math.PI * 2) * 0.16 * gw * (1 - g.run) + shift;
+      const hz = d.hip[2] + LEG_SIDE[0]! * Math.cos((phase - g.duty / 2) * Math.PI * 2) * 0.16 * gw * (1 - g.run) * (1 - 0.6 * sneak) + shift;
       const thighs = sq.thighs[d.legs]!;
       const shins = sq.shins[d.legs]!;
       const footMesh = sq.feet[d.legs]!;
@@ -804,12 +807,18 @@ export class UnitVisual {
       }
       // tronco: inclina com a velocidade e a base de tiro, mais ao arrancar e para trás ao frear (mola que assenta);
       // gira para o alvo; parado sem alvo, olha em volta devagar; ombros contra o passo
-      const leanWant = g.lean * gw + 0.13 * st + THREE.MathUtils.clamp(sq.accel * 0.03 * dir, -0.12, 0.16);
-      spring(man.lean, leanWant, 7, 0.65, dt);
-      const look = aimRel === null ? Math.sin(sq.clock * 0.23 + man.seed * 1.7) * 0.32 * (1 - gw) * Math.max(0, Math.sin(sq.clock * 0.11 + man.seed)) : 0;
+      const leanWant = g.lean * gw + 0.13 * st + 0.06 * sneak * (1 - gw) + THREE.MathUtils.clamp(sq.accel * 0.03 * dir, -0.12, 0.16) * (1 - 0.5 * sneak);
+      spring(man.lean, leanWant, 7 - 2.5 * sneak, 0.65 + 0.2 * sneak, dt);
+      // parado sem alvo olha em volta; o furtivo olha mais e mais vezes (por cima de um ombro, depois do outro), e
+      // andando dá uma olhada para trás de vez em quando
+      const look =
+        aimRel === null
+          ? Math.sin(sq.clock * (0.23 + 0.2 * sneak) + man.seed * 1.7) * (0.32 + 0.3 * sneak) * (1 - gw) * Math.max(0, Math.sin(sq.clock * (0.11 + 0.1 * sneak) + man.seed)) +
+            sneak * gw * 0.35 * Math.max(0, Math.sin(sq.clock * 0.45 + man.seed)) ** 6
+          : 0;
       const aimYaw = aimRel === null ? look : THREE.MathUtils.clamp(aimRel, -0.9, 0.9);
       spring(man.aim, aimYaw, 5.5, 0.9, dt);
-      const swing = Math.sin(phase * Math.PI * 2) * (0.07 + 0.06 * g.run) * gw;
+      const swing = Math.sin(phase * Math.PI * 2) * (0.07 + 0.06 * g.run) * gw * (1 - 0.55 * sneak);
       spring(man.twist, swing, 18, 0.8, dt);
       const breath = Math.sin(sq.clock * 1.6 + man.seed) * 0.01 * (1 - gw);
       tmpE.set(roll + shift * 1.5, man.aim.x - man.twist.x * 0.6, -man.lean.x + breath, 'YZX');

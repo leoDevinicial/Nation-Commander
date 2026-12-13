@@ -122,6 +122,8 @@ export interface SoldierPose {
   delay: number;
   /** Como a arma (com os braços) responde ao corpo: peso, amortecimento, coice e pose parada. */
   weapon: WeaponProfile;
+  /** Jeito de andar: 1 = furtivo (espião: baixo, macio, sem quicar), 0 = de tropa. */
+  stealth: number;
 }
 
 /**
@@ -148,7 +150,8 @@ export const WEAPON_PROFILES = {
   at: { freq: 7.5, damp: 0.85, heave: 0.6, kick: 5.5, back: 0.06, rest: 0.85 },
   binoculars: { freq: 11, damp: 0.9, heave: 0.5, kick: 0, back: 0, rest: 1 },
   detector: { freq: 9, damp: 0.8, heave: 0.8, kick: 0, back: 0, rest: 0 },
-  briefcase: { freq: 6, damp: 0.35, heave: 2.4, kick: 0, back: 0, rest: 0 },
+  // maleta (espião, 14/12): balanço macio e contido, sem chacoalhar (andar furtivo)
+  briefcase: { freq: 5, damp: 0.62, heave: 1.1, kick: 0, back: 0, rest: 0 },
 } satisfies Record<string, WeaponProfile>;
 
 export interface LegParts {
@@ -1293,7 +1296,7 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
     c.legs.push(buildLegs(UNIFORMS[def.uniform], def.uniform !== 'spy'));
     c.legKeys.set(def.uniform, legs);
   }
-  c.soldiers.push({ hip, torso, arms, legs, shoulder: SHOULDER, carry: def.carry, delay, weapon: WEAPON_PROFILES[def.arms] });
+  c.soldiers.push({ hip, torso, arms, legs, shoulder: SHOULDER, carry: def.carry, delay, weapon: WEAPON_PROFILES[def.arms], stealth: kit === 'spy' ? 1 : 0 });
   return muzzleOf(hip, muzzle);
 }
 

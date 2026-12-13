@@ -466,26 +466,29 @@ function hood(h: HeadLayers, look: HeadLook): void {
 
 /** Chapéu de aba do espião: copa com o vinco, aba e a faixa da nação. */
 function fedora(h: HeadLayers, look: HeadLook): void {
+  // 14/12: no tamanho da cabeça (antes a aba tinha o dobro da largura dos ombros vista de frente); assenta na testa,
+  // com a aba um pouco caída na frente, o que esconde ainda mais o rosto coberto
   const C = paint(look.helmetColor, 'fabric');
   const seg = more(12, 2, 4);
-  cyl(h.b, 0.14, 0.14, 0.012, C, [0, 0.47, 0], undefined, seg);
+  const at: V3 = [0.004, 0.466, 0];
+  h.b.add(new THREE.CylinderGeometry(0.098, 0.104, 0.01, seg), C, { pos: at, rot: [0, 0, -0.08], scale: [1.08, 1, 1] });
   h.b.add(
     new THREE.LatheGeometry(
       (
         [
-          [0.08, 0],
-          [0.078, 0.06],
-          [0.066, 0.084],
-          [0.04, 0.078],
-          [0, 0.082],
+          [0.067, 0],
+          [0.066, 0.046],
+          [0.056, 0.064],
+          [0.034, 0.06],
+          [0, 0.063],
         ] as [number, number][]
       ).map(([r, y]) => new THREE.Vector2(r, y)),
       seg,
     ),
     C,
-    { pos: [0, 0.474, 0], scale: [1.1, 1, 0.95] },
+    { pos: [at[0], at[1] + 0.003, 0], rot: [0, 0, -0.05], scale: [1.08, 1, 0.96] },
   );
-  h.a.add(new THREE.CylinderGeometry(0.0885, 0.0885, 0.022, seg, 1, true), '#ffffff', { pos: [0, 0.488, 0], scale: [1.1, 1, 0.95] });
+  h.a.add(new THREE.CylinderGeometry(0.0675, 0.0675, 0.016, seg, 1, true), '#ffffff', { pos: [at[0], at[1] + 0.014, 0], rot: [0, 0, -0.05], scale: [1.08, 1, 0.96] });
 }
 
 // ------------------------------------------------------------------ montagem

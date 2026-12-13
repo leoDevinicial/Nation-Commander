@@ -41,22 +41,26 @@ export const smoothstep = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** Parâmetros da passada para a velocidade `v` (u/s, sem sinal). */
-export function gaitFor(v: number, out: Gait = {} as Gait): Gait {
+/**
+ * Parâmetros da passada para a velocidade `v` (u/s, sem sinal). `stealth` (0–1, espião; 14/12): andar furtivo, de
+ * joelhos dobrados e tronco baixo, passos mais curtos e rápidos, o pé pousando macio (quase sem calcanhar), sem
+ * quicar: o corpo desliza. O pé de apoio continua plantado (o contato sai da mesma conta).
+ */
+export function gaitFor(v: number, out: Gait = {} as Gait, stealth = 0): Gait {
   const run = smoothstep(0.9, 2.4, v);
-  const sprint = smoothstep(3.6, 5, v);
+  const sprint = smoothstep(3.6, 5, v) * (1 - stealth);
   out.run = run;
-  out.cadence = v < 1e-3 ? 0 : 0.9 + 0.1 * v + 0.55 * run;
+  out.cadence = v < 1e-3 ? 0 : (0.9 + 0.1 * v + 0.55 * run) * (1 + 0.2 * stealth);
   const stride = out.cadence > 0 ? v / out.cadence : 0;
   const duty0 = 0.62 - 0.3 * run;
   out.contact = Math.min(stride * duty0, 0.46 - 0.12 * run);
   out.duty = stride > 1e-6 ? Math.max(0.12, Math.min(duty0, out.contact / stride)) : duty0;
-  out.lift = 0.04 + 0.1 * run + 0.03 * sprint;
-  out.crouch = 0.03 - 0.008 * run + 0.012 * sprint;
-  out.lean = 0.05 + 0.1 * run + 0.08 * sprint;
-  out.heelStrike = 0.24 - 0.12 * run;
-  out.toeOff = 0.5 + 0.15 * run;
-  out.bob = 0.006 - 0.014 * run;
+  out.lift = (0.04 + 0.1 * run + 0.03 * sprint) * (1 - 0.4 * stealth);
+  out.crouch = 0.03 - 0.008 * run + 0.012 * sprint + 0.026 * stealth;
+  out.lean = 0.05 + 0.1 * run + 0.08 * sprint + 0.13 * stealth;
+  out.heelStrike = (0.24 - 0.12 * run) * (1 - 0.65 * stealth);
+  out.toeOff = (0.5 + 0.15 * run) * (1 - 0.3 * stealth);
+  out.bob = (0.006 - 0.014 * run) * (1 - 0.8 * stealth);
   return out;
 }
 
