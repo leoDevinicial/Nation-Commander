@@ -8,7 +8,7 @@ import { tubeGeo, type Radius } from './sculpt.ts';
  * sem mudar nada no resultado das armas) e o acabamento por superfície: cada cor do equipamento é registrada com o
  * material que representa (tecido, malha, borracha, couro, rígido, metal) e `finishSoldierPart` grava na peça o desvio
  * de aspereza e de metal de cada vértice (atributo `aSurf`, lido por `unitPartMaterial`) e uma oclusão suave nas
- * faces viradas para baixo. Cores não registradas (as das armas) ficam como estavam.
+ * faces viradas para baixo. As armas (13/12, `weapons.ts`) registram as delas: metal fosco, polímero, empunhadura e lente.
  *
  * Referencial: frente = +x, cima = +y, direita do soldado = +z.
  */
@@ -136,8 +136,16 @@ export const SURFACE = {
   leather: [-0.04, -0.08],
   /** casco do capacete, placas rígidas, joelheiras e cotoveleiras */
   rigid: [-0.24, -0.05],
-  /** fivelas, filtros, suportes e conectores */
+  /** fivelas, filtros, suportes e conectores; ferragens pequenas das armas (seletor, quebra-chamas) */
   metal: [-0.36, 0.34],
+  /** metal fosco das armas (caixas, cano, trilhos): menos brilho que as ferragens (13/12) */
+  gunmetal: [-0.28, 0.26],
+  /** polímero das armas (coronha, carregador): liso, sem metal */
+  polymer: [-0.2, -0.08],
+  /** empunhadura texturizada: a mais fosca das armas */
+  grip: [0.06, -0.1],
+  /** lentes das miras: lisas, refletem o ambiente */
+  lens: [-0.72, 0.2],
 } as const satisfies Record<string, readonly [number, number]>;
 export type Surface = keyof typeof SURFACE;
 
@@ -188,6 +196,8 @@ export function finishSoldierPart(g: THREE.BufferGeometry): THREE.BufferGeometry
       const z = pos.getZ(i);
       k *= 1 + 0.03 * Math.sin(x * 41 + y * 23) * Math.cos(z * 37 - y * 17);
     }
+    // desgaste das armas (13/12): faces de cima do metal e do polímero um pouco mais claras (quina gasta pelo uso)
+    if (s === 'gunmetal' || s === 'polymer') k *= 1 + (s === 'gunmetal' ? 0.12 : 0.07) * Math.max(0, ny) ** 3;
     col.setXYZ(i, r * k, gg * k, bb * k);
   }
   g.setAttribute('aSurf', new THREE.BufferAttribute(out, 2));

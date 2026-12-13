@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { buildHead, HEAD_COLORS, type HeadLook } from './headgear.ts';
 import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
-import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, lathe, limb, paint, plate, ring, slab, tube, type V3 } from './soldierPrims.ts';
+import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, plate, ring, slab, tube, type V3 } from './soldierPrims.ts';
+import { bren2, GUN_METAL, hk416, launcher, LENS, POLYMER, rocketCase, RPG_Y, RPG_Z } from './weapons.ts';
 
 /**
  * Soldados articulados (06/12). Cada soldado é montado em quatro peças que a animação move à parte:
@@ -102,9 +103,6 @@ const SHIRT = paint('#cfcdc5', 'fabric');
 const CHARGE = paint('#8a7f55', 'rigid');
 const RADIO = paint('#56603f', 'rigid');
 
-const POLYMER = '#2b2d2c';
-const GUN_METAL = '#35383b';
-const LENS = '#5d7c8e';
 
 /** Um soldado da unidade: onde fica o quadril e quais peças usa. */
 export interface SoldierPose {
@@ -200,271 +198,9 @@ export function disposeSoldierMotion(m: SoldierMotion | null): void {
   }
 }
 
-// ------------------------------------------------------------------ armas (ao longo de +x, a partir da coronha)
+// ------------------------------------------------------------------ armas
 //
-// Medidas: o soldado tem 1,07 de altura (≈ 1,75 m), então 1 m ≈ 0,61; as armas ganham ~5% para ler de longe.
-// A origem `o` fica na chapa da coronha, na altura do cano (linha de mira logo acima).
-
-/**
- * Fuzil de assalto da infantaria. Referência de forma: HK416 A5 (13/12, redesenho a partir da foto lateral): coronha
- * de polímero grande e angulosa sobre o tubo do amortecedor, com a chapa da soleira estriada e o painel diagonal
- * estriado do lado; caixa superior com o trilho contínuo do fim da coronha até a boca do guarda-mão; caixa inferior com
- * o poço do carregador, guarda-mato largo e empunhadura comprida inclinada; carregador de polímero curvo para a frente;
- * guarda-mão longo e alto com duas fileiras de fendas e furos no meio; cano curto com quebra-chamas; massas de mira
- * rebatíveis erguidas (a de trás sobre a caixa, a da frente na ponta do guarda-mão). ≈ 0,51 de comprimento (0,84 m na
- * escala do soldado). Devolve a boca do cano.
- */
-function hk416(b: PartBuilder, o: V3): V3 {
-  const [x, y, z] = o;
-  const at = (dx: number, dy: number, dz = 0): V3 => [x + dx, y + dy, z + dz];
-  const poly = '#262827';
-  const recv = '#2b2d2f';
-  const rail = '#1c1e1f';
-  const slot = '#111213';
-  const fine = modelDetail() !== 'standard';
-  // coronha (perfil: em cima reta, embaixo descendo até a soleira alta), soleira estriada e painel diagonal
-  b.side(
-    [
-      [0.004, -0.074],
-      [0.004, 0.008],
-      [0.014, 0.0105],
-      [0.127, 0.0105],
-      [0.127, -0.022],
-      [0.098, -0.03],
-      [0.04, -0.074],
-    ],
-    0.028,
-    poly,
-    at(0, 0),
-  );
-  box(b, 0.009, 0.084, 0.03, '#171819', at(0.0045, -0.032));
-  box(b, 0.07, 0.01, 0.0292, '#1b1c1d', at(0.07, -0.038), [0, 0, 0.62]);
-  if (fine) box(b, 0.034, 0.006, 0.0292, slot, at(0.048, -0.004));
-  // tubo do amortecedor, porca e chapa traseira
-  cyl(b, 0.0115, 0.0115, 0.03, GUN_METAL, at(0.141, -0.004), [0, 0, Math.PI / 2], 7);
-  // caixa superior (com a alavanca de manejo atrás) e trilho contínuo até a ponta do guarda-mão
-  box(b, 0.13, 0.027, 0.025, recv, at(0.219, -0.0005));
-  box(b, 0.32, 0.006, 0.017, rail, at(0.3, 0.016));
-  box(b, 0.014, 0.006, 0.02, rail, at(0.158, 0.011));
-  box(b, 0.02, 0.012, 0.004, GUN_METAL, at(0.215, 0.0, 0.0135));
-  // caixa inferior, poço do carregador e guarda-mato largo com o gatilho
-  box(b, 0.125, 0.02, 0.024, recv, at(0.219, -0.024));
-  b.convex(
-    [
-      [0.235, -0.03, -0.014],
-      [0.235, -0.03, 0.014],
-      [0.283, -0.03, -0.014],
-      [0.283, -0.03, 0.014],
-      [0.236, -0.057, -0.015],
-      [0.236, -0.057, 0.015],
-      [0.282, -0.057, -0.015],
-      [0.282, -0.057, 0.015],
-    ].map(([px, py, pz]) => at(px!, py!, pz!)),
-    recv,
-  );
-  box(b, 0.05, 0.005, 0.012, recv, at(0.21, -0.062));
-  box(b, 0.005, 0.03, 0.012, recv, at(0.188, -0.048));
-  box(b, 0.005, 0.016, 0.004, GUN_METAL, at(0.213, -0.044), [0, 0, 0.3]);
-  // empunhadura comprida, inclinada para trás
-  b.side(
-    [
-      [0, 0],
-      [0.038, 0],
-      [0.028, -0.05],
-      [0.022, -0.09],
-      [0.016, -0.1],
-      [-0.012, -0.1],
-      [-0.01, -0.072],
-    ],
-    0.026,
-    poly,
-    at(0.15, -0.034),
-  );
-  // carregador de polímero curvo para a frente, com a base mais larga
-  b.side(
-    [
-      [0, 0],
-      [0.045, 0],
-      [0.054, -0.05],
-      [0.058, -0.1],
-      [0.014, -0.104],
-      [0.008, -0.052],
-    ],
-    0.024,
-    poly,
-    at(0.237, -0.04),
-  );
-  box(b, 0.05, 0.008, 0.027, '#1b1c1d', at(0.272, -0.146));
-  // guarda-mão longo e alto: duas fileiras de fendas e os furos no meio (atravessam, aparecem dos dois lados)
-  box(b, 0.17, 0.04, 0.034, recv, at(0.37, -0.004));
-  const slots = fine ? [0.315, 0.355, 0.395, 0.432] : [0.322, 0.372, 0.422];
-  for (const dy of [0.007, -0.017]) for (const dx of slots) box(b, fine ? 0.026 : 0.032, 0.005, 0.0345, slot, at(dx, dy));
-  if (fine) for (const dx of [0.325, 0.365, 0.405]) box(b, 0.008, 0.008, 0.0345, slot, at(dx, -0.005));
-  // cano curto e quebra-chamas
-  cyl(b, 0.0075, 0.0075, 0.04, GUN_METAL, at(0.475, -0.002), [0, 0, Math.PI / 2], 6);
-  lathe(
-    b,
-    [
-      [0.492, 0.0085],
-      [0.494, 0.0095],
-      [0.512, 0.0095],
-      [0.514, 0.007],
-    ],
-    rail,
-    at(0, -0.002),
-    6,
-  );
-  // massas de mira rebatíveis erguidas: alça com a janela atrás e a massa na ponta do guarda-mão
-  box(b, 0.03, 0.01, 0.018, rail, at(0.185, 0.024));
-  box(b, 0.007, 0.022, 0.014, rail, at(0.178, 0.039));
-  box(b, 0.016, 0.01, 0.018, rail, at(0.44, 0.024));
-  box(b, 0.005, 0.03, 0.005, rail, at(0.443, 0.042));
-  return at(0.514, -0.002);
-}
-
-/**
- * Fuzil das forças especiais. Referência de forma: CZ BREN 2 (13/12, redesenho a partir da foto lateral): coronha
- * dobrável esqueletada (chapa alta de borracha, apoio de rosto reto em cima e a barra de baixo subindo na diagonal até
- * a dobradiça, com o vão aberto), caixa superior de alumínio com o trilho contínuo do fim da coronha até o fim do
- * guarda-mão, guarda-mão quadrado M-LOK com as fendas nos lados, alavanca de manejo do lado esquerdo, caixa inferior
- * de polímero com o guarda-mato em ângulo emendado no poço do carregador, empunhadura com sulcos, carregador de
- * polímero quase reto com a janela, cano exposto com quebra-chamas, luneta de aumento variável (ocular larga atrás,
- * objetiva na frente, torres em cima e do lado) numa base de duas argolas e as massas de mira rebatidas no trilho.
- * ≈ 0,47 de comprimento (0,77 m na escala do soldado, +5% para ler de longe). Devolve a boca do cano.
- */
-function bren2(b: PartBuilder, o: V3): V3 {
-  const [x, y, z] = o;
-  const at = (dx: number, dy: number, dz = 0): V3 => [x + dx, y + dy, z + dz];
-  const poly = '#222423';
-  const alu = '#2d3031';
-  const rail = '#1b1d1e';
-  const slot = '#121314';
-  const glassMag = '#3a3f3b';
-  const optic = '#1d1f20';
-  // coronha esqueletada (perfil com o vão) e chapa de borracha
-  const stock = new THREE.Shape(
-    (
-      [
-        [0.008, -0.05],
-        [0.008, 0.017],
-        [0.02, 0.021],
-        [0.092, 0.021],
-        [0.1, 0.014],
-        [0.1, -0.012],
-        [0.09, -0.019],
-        [0.026, -0.05],
-      ] as [number, number][]
-    ).map(([px, py]) => new THREE.Vector2(px, py)),
-  );
-  stock.holes.push(
-    new THREE.Path(
-      (
-        [
-          [0.026, -0.027],
-          [0.076, -0.007],
-          [0.082, 0.007],
-          [0.026, 0.007],
-        ] as [number, number][]
-      ).map(([px, py]) => new THREE.Vector2(px, py)),
-    ),
-  );
-  const sg = new THREE.ExtrudeGeometry(stock, { depth: 0.022, bevelEnabled: false });
-  sg.translate(0, 0, -0.011);
-  b.add(sg, poly, { pos: at(0, 0) });
-  box(b, 0.01, 0.072, 0.027, '#161718', at(0.004, -0.016));
-  // dobradiça e caixa superior de alumínio com o trilho contínuo; janela de ejeção à direita e alavanca à esquerda
-  box(b, 0.014, 0.034, 0.026, GUN_METAL, at(0.107, -0.002));
-  box(b, 0.15, 0.022, 0.025, alu, at(0.189, 0.006));
-  box(b, 0.28, 0.006, 0.017, rail, at(0.252, 0.02));
-  box(b, 0.012, 0.007, 0.012, GUN_METAL, at(0.236, 0.01, -0.017));
-  // guarda-mão quadrado M-LOK com duas fendas de cada lado e o batente da mão embaixo
-  box(b, 0.13, 0.031, 0.03, '#272a2a', at(0.327, -0.001));
-  for (const dx of [0.3, 0.352]) box(b, 0.026, 0.006, 0.0312, slot, at(dx, 0.001));
-  box(b, 0.012, 0.012, 0.012, poly, at(0.36, -0.022));
-  // caixa inferior de polímero, poço do carregador alargado e guarda-mato em ângulo até o poço
-  box(b, 0.13, 0.02, 0.027, poly, at(0.18, -0.014));
-  b.convex(
-    [
-      [0.205, -0.004, -0.016],
-      [0.205, -0.004, 0.016],
-      [0.25, -0.004, -0.016],
-      [0.25, -0.004, 0.016],
-      [0.2, -0.036, -0.017],
-      [0.2, -0.036, 0.017],
-      [0.252, -0.036, -0.017],
-      [0.252, -0.036, 0.017],
-    ].map(([px, py, pz]) => at(px!, py!, pz!)),
-    poly,
-  );
-  box(b, 0.048, 0.005, 0.008, poly, at(0.181, -0.04), [0, 0, 0.29]);
-  box(b, 0.005, 0.016, 0.004, GUN_METAL, at(0.17, -0.031), [0, 0, 0.25]);
-  // empunhadura inclinada com sulcos (perfil) e carregador com a base mais larga
-  b.side(
-    [
-      [0.0, 0.0],
-      [0.03, 0.0],
-      [0.022, -0.026],
-      [0.018, -0.036],
-      [0.014, -0.05],
-      [-0.006, -0.05],
-      [-0.006, -0.042],
-      [0.0, -0.03],
-    ],
-    0.024,
-    poly,
-    at(0.128, -0.022),
-  );
-  b.side(
-    [
-      [0, 0],
-      [0.042, 0],
-      [0.05, -0.06],
-      [0.012, -0.064],
-    ],
-    0.022,
-    glassMag,
-    at(0.206, -0.034),
-  );
-  box(b, 0.044, 0.008, 0.026, poly, at(0.237, -0.1));
-  box(b, 0.026, 0.03, 0.0225, '#4c5550', at(0.226, -0.06));
-  // cano exposto e quebra-chamas
-  cyl(b, 0.0055, 0.0055, 0.06, GUN_METAL, at(0.42, 0), [0, 0, Math.PI / 2], 6);
-  lathe(
-    b,
-    [
-      [0.447, 0.0075],
-      [0.472, 0.0065],
-    ],
-    rail,
-    at(0, 0),
-    6,
-  );
-  // luneta de aumento variável numa base de duas argolas
-  box(b, 0.07, 0.006, 0.014, GUN_METAL, at(0.188, 0.026));
-  for (const dx of [0.165, 0.21]) box(b, 0.008, 0.018, 0.02, GUN_METAL, at(dx, 0.034));
-  lathe(
-    b,
-    [
-      [0.128, 0.0125],
-      [0.152, 0.0125],
-      [0.16, 0.0085],
-      [0.218, 0.0085],
-      [0.23, 0.0115],
-      [0.244, 0.0115],
-    ],
-    optic,
-    at(0, 0.042),
-    7,
-  );
-  cyl(b, 0.006, 0.006, 0.012, optic, at(0.188, 0.055), undefined, 5);
-  if (modelDetail() !== 'standard') cyl(b, 0.006, 0.006, 0.012, optic, at(0.188, 0.042, -0.012), [Math.PI / 2, 0, 0], 5);
-  box(b, 0.002, 0.022, 0.022, LENS, at(0.129, 0.042));
-  box(b, 0.002, 0.02, 0.02, LENS, at(0.243, 0.042));
-  // massas de mira rebatidas (atrás e na frente do trilho) e lanterna à direita
-  box(b, 0.014, 0.012, 0.014, rail, at(0.382, 0.028));
-  cyl(b, 0.0065, 0.0075, 0.034, '#1a1b1c', at(0.355, 0.004, 0.024), [0, 0, Math.PI / 2], 6);
-  return at(0.472, 0);
-}
+// Fuzis e lança-rojão em `weapons.ts` (13/12). A metralhadora continua aqui.
 
 /** Metralhadora de apoio (caixa de munição, camisa do cano furada, bipé recolhido). Devolve a boca do cano. */
 function machineGun(b: PartBuilder, o: V3): V3 {
@@ -495,56 +231,6 @@ function machineGun(b: PartBuilder, o: V3): V3 {
   cyl(b, 0.02, 0.018, 0.04, '#1e2022', at(0.69, 0), [0, 0, Math.PI / 2], 6);
   for (const dz of [-0.018, 0.018]) box(b, 0.18, 0.01, 0.01, GUN_METAL, at(0.5, -0.035, dz));
   return at(0.71, 0);
-}
-
-/** Altura e afastamento do tubo do lança-rojão: apoiado no alto do ombro direito, ao lado do capacete. */
-const RPG_Y = 0.062;
-const RPG_Z = 0.105;
-
-/**
- * Lança-rojão no ombro direito. Referência de forma: RPG-7 com a granada PG-7 (tubo fino de aço, bocal traseiro em
- * sino, protetor de calor de madeira no meio, empunhadura do gatilho e empunhadura da frente embaixo, luneta do
- * lado esquerdo e a ogiva em fuso, bem mais larga que o tubo). ≈ 1,4 m com a granada. Devolve a ponta da ogiva.
- */
-function rpg7(b: PartBuilder): V3 {
-  const y = RPG_Y;
-  const z = RPG_Z;
-  const steel = '#30332d';
-  // bocal traseiro em sino, tubo e anel da boca
-  lathe(b, [[-0.25, 0.032], [-0.215, 0.024], [-0.19, 0.017], [-0.17, 0.016]], steel, [0, y, z], 9);
-  cyl(b, 0.016, 0.016, 0.5, steel, [0.08, y, z], [0, 0, Math.PI / 2], 8);
-  cyl(b, 0.019, 0.019, 0.022, steel, [0.32, y, z], [0, 0, Math.PI / 2], 8);
-  // protetor de calor de madeira (onde o tubo apoia no ombro)
-  cyl(b, 0.024, 0.024, 0.15, C.wood, [0.015, y, z], [0, 0, Math.PI / 2], 8);
-  // empunhadura do gatilho (com o guarda-mato) e empunhadura da frente
-  box(b, 0.024, 0.062, 0.022, '#2a2622', [0.118, y - 0.052, z], [0, 0, -0.22]);
-  box(b, 0.034, 0.006, 0.01, steel, [0.14, y - 0.04, z]);
-  box(b, 0.022, 0.05, 0.022, '#2a2622', [0.19, y - 0.044, z]);
-  // alças de mira (atrás e na boca) e luneta do lado esquerdo, presa num suporte
-  box(b, 0.012, 0.016, 0.012, steel, [0.1, y + 0.022, z]);
-  box(b, 0.008, 0.022, 0.008, steel, [0.3, y + 0.024, z]);
-  box(b, 0.03, 0.014, 0.024, steel, [0.13, y + 0.006, z - 0.026]);
-  box(b, 0.085, 0.026, 0.024, '#24272a', [0.13, y + 0.024, z - 0.04]);
-  cyl(b, 0.014, 0.011, 0.024, '#161718', [0.077, y + 0.026, z - 0.04], [0, 0, Math.PI / 2], 7);
-  box(b, 0.004, 0.016, 0.016, LENS, [0.174, y + 0.026, z - 0.04]);
-  // granada: motor fino saindo da boca e a ogiva em fuso, mais larga que o tubo, com a espoleta na ponta
-  lathe(
-    b,
-    [
-      [0.33, 0.013],
-      [0.37, 0.013],
-      [0.39, 0.024],
-      [0.44, 0.034],
-      [0.475, 0.034],
-      [0.54, 0.016],
-      [0.59, 0.004],
-      [0.605, 0],
-    ],
-    '#56593c',
-    [0, y, z],
-    9,
-  );
-  return [0.605, y, z];
 }
 
 /** Arma pendurada nas costas (fuzil de lado, na diagonal), para quem leva outra coisa nas mãos. */
@@ -1108,7 +794,7 @@ function kitDef(kit: Kit, slot: number): KitDef {
         // marcha: o tubo vai apoiado no ombro, apontado para o alto
         carry: 0.38,
         buildTorso: plain,
-        buildArms: () => armsWith(u, RPG_HANDS, (b) => rpg7(b)),
+        buildArms: () => armsWith(u, RPG_HANDS, (b) => launcher(b)),
       };
     case 'loader':
       return {
@@ -1119,11 +805,8 @@ function kitDef(kit: Kit, slot: number): KitDef {
         // dois rojões de reserva presos nas costas, no suporte de tiras
         buildTorso: () =>
           buildTorso(u, look, (b) => {
-            // granadas PG-7 em pé, a ogiva em fuso para cima (as mesmas do lança-rojão)
-            for (const dz of [-0.05, 0.05]) {
-              cyl(b, 0.013, 0.013, 0.12, GUN_METAL, [-0.2, 0.17, dz], undefined, 6);
-              lathe(b, [[0.23, 0.013], [0.25, 0.024], [0.3, 0.034], [0.335, 0.034], [0.4, 0.016], [0.45, 0.004], [0.465, 0]], '#56593c', [-0.2, 0, dz], 7, true);
-            }
+            // rojões de reserva nos estojos selados, em pé (os mesmos do lança-rojão)
+            for (const dz of [-0.05, 0.05]) rocketCase(b, [-0.2, 0.1, dz]);
             slab(b, 0.15, 0.2, 0.03, u.webbing, [-0.15, 0.17, 0]);
             for (const y of [0.13, 0.24]) box(b, 0.022, 0.018, 0.15, u.webbing, [-0.19, y, 0]);
           }),

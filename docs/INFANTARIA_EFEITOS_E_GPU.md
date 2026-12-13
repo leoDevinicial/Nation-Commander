@@ -261,8 +261,47 @@ e andando dá uma olhada para trás de vez em quando; a maleta balança contida.
 sobretudo) foi a do pedido; a aparência e os movimentos são do jogo, sem copiar personagem de outro jogo. O pé de apoio
 continua sem escorregar (teste "espião anda furtivo").
 
-**Fora do escopo:** armas e animação das armas; cabeça como peça separada (giraria sozinha, mas custa chamadas de
+**Fora do escopo:** armas (refeitas na seção 9) e animação das armas; cabeça como peça separada (giraria sozinha, mas custa chamadas de
 desenho); perna esquerda e direita diferentes (o bolso da coxa fica na frente porque as duas pernas usam a mesma peça).
+
+## 9. Armas refeitas: BREN 2, HK416 e lança-rojão próprio (13/12)
+
+Pedido do responsável pelo projeto, com duas fotos de referência: CZ BREN 2 para as forças especiais e HK416 (A5)
+para a infantaria comum, e um lança-rojão de desenho próprio no lugar do RPG-7. Só visual: mãos, coronha, boca do cano,
+poses, tiro, som e recuo não mudaram (teste da boca em `src/test/armas.test.ts`).
+
+**Onde:** as armas saíram de `soldiers.ts` para `render/models/weapons.ts` (`hk416`, `bren2`, `launcher`, `rocketCase`
+e `weaponGeometry`, a arma sozinha com o acabamento, para testes e inspeção). A metralhadora continua em `soldiers.ts`,
+com as cores novas.
+
+- **BREN 2:** coronha esqueletada dobrável com apoio de rosto e soleira de borracha, dobradiça, caixa superior de
+  alumínio (janela à direita, alavanca à esquerda), trilho de cima contínuo, guarda-mão com trilhos estriados nos lados e
+  embaixo, bloco de gases com a massa alta, freio de boca com janelas, painel do seletor com o ponto laranja, empunhadura
+  angulosa com sulcos, carregador curvo fumê com a janela, mira holográfica de janela aberta e lupa rebatível atrás.
+- **HK416:** coronha A5 grande e angulosa com o painel diagonal estriado e a soleira serrilhada, alavanca em T,
+  ferrolho auxiliar e defletor, empunhadura ergonômica (dedo e palma), carregador curvo com estrias embaixo, guarda-mão
+  alto com fendas ovais e furos no meio, miras rebatíveis erguidas e quebra-chamas com fendas. Sem luneta: a silhueta
+  (mais comprida, miras em pé) separa da BREN 2 de longe.
+- **Lança-rojão:** tubo grosso de compósito verde-oliva com o rojão dentro, cintas, bocal traseiro em cone com a
+  abertura escura, almofada de ombro e apoio de rosto, empunhaduras num trilho, mira de dia em bloco à esquerda, alça
+  de transporte, quadro de mira rebatível e boca alargada com a ponta cega do rojão. Desenho do jogo, sem copiar
+  nenhuma arma real; a boca fica no mesmo lugar da antiga (0,605). O municiador leva dois estojos selados do mesmo rojão
+  nas costas (`rocketCase`).
+
+**Material:** quatro superfícies novas em `SURFACE` (`gunmetal` metal fosco, `polymer`, `grip` texturizada, `lens`),
+mais `rubber` na soleira e `metal` nas ferragens pequenas. `finishSoldierPart` clareia de leve as faces de cima do
+metal e do polímero (desgaste das quinas). Nada de preto único: cada peça tem cor e aspereza próprias.
+
+**Detalhe por preset:** padrão com a forma e as cores (mira holográfica vira bloco, sem dentes do trilho); Ultra com
+chanfro nas peças grandes (`sideC`), fendas ovais, estrias e o sulco do trilho; Ultra+ com os dentes do trilho e as
+soleiras serrilhadas.
+
+**Orçamento** (por arma, `weaponGeometry`): padrão HK416 470, BREN 2 500, lança-rojão 488 (antes 432 / 490 / 400);
+Ultra 1.072 / 1.032 / 852; Ultra+ 1.576 / 1.604 / 956. Por esquadra no padrão: infantaria 6.096, antitanque 6.358,
+forças especiais 6.448, engenheiros 6.380 (antes 6.020 / 6.192 / 6.418 / 6.266); Ultra ≈ 11–11,8 mil; Ultra+ ≈ 16–17,7 mil.
+
+**Validação:** bancada com cada arma de perfil, dos dois lados, de três quartos e de frente (antes e depois) e as
+esquadras na distância do jogo.
 
 ## Testes
 
@@ -272,3 +311,5 @@ desenho); perna esquerda e direita diferentes (o bolso da coxa fica na frente po
   interpolação, o quadril varia menos de 0,02 e sempre há um pé no chão.
 - `src/test/soldados.test.ts` (14/12): soldados sem rosto, troncos diferentes na esquadra, material por superfície,
   sola no chão e orçamento de triângulos no padrão.
+- `src/test/armas.test.ts` (13/12): boca das armas no lugar de antes, material separado, orçamento por preset e HK416
+  diferente da BREN 2.
