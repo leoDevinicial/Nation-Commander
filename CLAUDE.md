@@ -12,7 +12,8 @@ Supabase para contas e histórico). O jogo é todo em português.
 > **Outra conta assumindo?** Siga a seção "00. Checklist de chegada" do handoff: a branch nova parte da
 > `claude/brave-albattani-1o66ak` (a mais nova), nunca de uma branch antiga.
 > **Publicar** (só quando o usuário disser "publica"): fast-forward da `claude/serene-bell-7cjnhp` até a branch de
-> trabalho, seção 0.0 do handoff.
+> trabalho, seção 0.0 do handoff. **O Railway não se atualiza sozinho:** depois de publicar, pedir autorização ao
+> usuário para atualizar o servidor no Railway.
 
 ## Regras de trabalho
 - Responder em português.

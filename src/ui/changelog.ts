@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.12',
+    date: '13/12/2026',
+    items: [
+      'Mar vivo: os navios agora flutuam de verdade nas ondas, subindo e descendo com o mar, inclinando nas curvas, e os grandes balançam menos que os pequenos. O mar fica mais calmo perto da costa e mais bravo em alto-mar, na chuva e na tempestade.',
+      'Esteira de espuma que segue a rota do navio, faz a curva junto com ele e some aos poucos, com as ondas em V dos lados. Submarinos mergulham e emergem: submersos aparecem como uma sombra com rastro de bolhas, e ao subir a água ferve em volta.',
+      "Explosões no mar viram explosões na água: coluna de água, borrifo e anéis na superfície; debaixo d'água, a superfície estufa antes da coluna branca subir. Submarinos disparam torpedos com rastro, e navios destruídos adernam e afundam.",
+      'Soldados com animação nova: a passada acompanha a velocidade, o pé fica plantado no chão e a arma balança com o corpo. Bonecos de formas mais lisas e fuzis HK416 e CZ BREN 2 refeitos a partir de fotos.',
+    ],
+  },
+  {
     version: '1.8.11',
     date: '10/12/2026',
     items: [
