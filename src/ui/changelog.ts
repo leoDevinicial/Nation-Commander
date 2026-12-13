@@ -5,6 +5,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     date: '13/12/2026',
     items: [
       "Cidadãos e recrutas andam como os soldados: passada de verdade, com o pé firme no chão (sem os pulinhos), cabeça que olha em volta e braços com articulação. O cidadão anda mais solto, com os braços balançando ao lado do corpo e o construtor batendo na obra; o recruta marcha com o fuzil baixo.",
+      "Cidadãos e recrutas mais organizados: os recrutas ficam em forma, em fileiras diante do quartel, e os cidadãos à toa se espalham em volta das casas, sem amontoar na porta.",
     ],
   },
   {

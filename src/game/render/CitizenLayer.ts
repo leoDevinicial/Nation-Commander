@@ -335,6 +335,17 @@ export class CitizenLayer {
     a.path.push(to);
   }
 
+  /** Lugar do recruta na formação diante do quartel: fileiras de 5, lado a lado, na frente (+y) do prédio. */
+  private formationSlot(a: CitizenAgent, site: Site): THREE.Vector2 {
+    const n = Number(a.job.key.slice(4)) || 0;
+    const barracks = [...this.sites.values()].filter((s) => s.type === 'barracks' && s.done).length || 1;
+    const k = Math.floor(n / barracks);
+    const cs = this.map.cellSize;
+    const col = k % 5;
+    const row = Math.floor(k / 5);
+    return new THREE.Vector2(site.x + (col - 2) * 0.62, (site.cy + site.size) * cs + 0.9 + row * 0.7);
+  }
+
   /** Decide o próximo destino quando o cidadão termina a espera. */
   private plan(a: CitizenAgent): void {
     const site = a.job.buildingId !== null ? this.sites.get(a.job.buildingId) : undefined;
@@ -361,10 +372,35 @@ export class CitizenLayer {
       this.route(a, new THREE.Vector2(a.hold.x + (Math.random() - 0.5) * cs * 1.5, a.hold.y + (Math.random() - 0.5) * cs * 1.5));
       return;
     }
+    if (a.job.kind === 'recruit' && site) {
+      // recrutas em forma (13/12): fileiras alinhadas diante do quartel, todos virados para o mesmo lado, em vez de
+      // um bolo em volta da porta; cada um vai para o seu lugar e fica lá
+      const slot = this.formationSlot(a, site);
+      if (a.pos.distanceTo(slot) > 0.15) this.route(a, slot);
+      else {
+        a.heading = -Math.PI / 2;
+        a.wait = 6 + Math.random() * 6;
+      }
+      return;
+    }
     const anchor = site ?? this.nearestHome(null);
     if (!anchor) {
       a.wait = 2;
       return;
+    }
+    if (a.job.kind === 'idle') {
+      // ociosos espalhados (13/12): cada um tem o seu canto num anel em volta de casa (ângulo e raio pelo id), e passeia
+      // só um pouco em volta dele, sem amontoar na porta
+      const cs = this.map.cellSize;
+      const ang = a.id * 2.39996;
+      const rad = (anchor.size / 2 + 1.2 + (a.id % 3) * 0.9) * cs;
+      const cx = anchor.x + Math.cos(ang) * rad + (Math.random() - 0.5) * cs * 0.8;
+      const cy = anchor.y + Math.sin(ang) * rad + (Math.random() - 0.5) * cs * 0.8;
+      const cell = { cx: Math.floor(cx / cs), cy: Math.floor(cy / cs) };
+      if (this.grid.isPassable(cell.cx, cell.cy)) {
+        this.route(a, new THREE.Vector2(cx, cy));
+        return;
+      }
     }
     // ocioso: passeio curto em volta de casa; recruta: em volta do quartel
     this.route(a, this.doorPoint(anchor, { x: anchor.x + (Math.random() - 0.5) * 8, y: anchor.y + (Math.random() - 0.5) * 8 }));
@@ -461,7 +497,7 @@ export class CitizenLayer {
               this.selected.delete(a.id);
               continue;
             }
-            a.wait = a.job.kind === 'build' ? 3 + Math.random() * 4 : a.hold ? 4 + Math.random() * 6 : 2 + Math.random() * 6;
+            a.wait = a.job.kind === 'recruit' ? 0.3 : a.job.kind === 'build' ? 3 + Math.random() * 4 : a.hold ? 4 + Math.random() * 6 : 2 + Math.random() * 6;
           }
         } else {
           a.pos.x += (dx / d) * step;
