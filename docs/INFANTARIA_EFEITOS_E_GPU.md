@@ -105,6 +105,48 @@ As fotos servem de referência de forma e proporção; o desenho é nosso, no es
   agora ganham poucas. Esquadra: 3,4–3,9 mil triângulos no padrão, 4,4–5 mil no Ultra e 5,2–6 mil no Ultra+ (antes até
   6,6 mil), mesmas chamadas de desenho.
 
+## 5. Bonecos mais realistas e BREN 2 refeita (13/12)
+
+Pedido do Leo, com um print das forças especiais, a foto lateral da CZ BREN 2 e a imagem de um soldado de jogo como
+referência de nível de realismo ("bonecos mais realistas, quase como no estilo da terceira imagem"). As referências servem
+de forma e proporção; o desenho é nosso e segue com cores chapadas por camada.
+
+- **Corpo liso** (`soldiers.ts`, ferramentas em `render/models/sculpt.ts`, que saíram das estátuas sem mudar o resultado
+  delas): quadril e tronco num volume só (cintura marcada, peito mais largo), trapézio até os ombros (Ultra e Ultra+),
+  pescoço, crânio e queixo em elipsoides, nariz e orelhas; braço com deltoide, bíceps, cotoveleira e antebraço afinando
+  até a luva (com polegar no Ultra+); coxa e canela com panturrilha, joelheira e bolso lateral; bota de cano com o pé
+  arredondado e a sola. O espião usa a cabeça nova, calça sem bolsos e sapato baixo.
+- **Equipamento:** óculos balísticos envolventes em todos (dão a frente do rosto de longe); capacete torneado com a borda
+  (corte comum no exército, corte alto nas forças especiais, com fone do rádio e microfone, trilhos, contrapeso e visão
+  noturna erguida); jugular no Ultra+; colete porta-placas (placas chanfradas na frente e atrás, faixa na cintura, alças
+  nos ombros, porta-carregadores com abas no Ultra+, bolsa administrativa e rádio); cinto com fivela; nas forças
+  especiais, antena do rádio, coldre e bolsas extras; mochila chanfrada com bolsas e saco de dormir.
+- **Cor da nação:** faixa do capacete, bandeira no colete (bolsa administrativa), bandeira no alto dos dois braços e aba
+  da mochila. De longe, a faixa do capacete e as bandeiras dos braços continuam a leitura da nação.
+- **BREN 2 (`bren2`)**, redesenhada pela foto lateral: coronha esqueletada com o vão (perfil com furo), chapa de borracha
+  alta, dobradiça; caixa superior de alumínio com o trilho contínuo até o fim do guarda-mão; guarda-mão quadrado M-LOK
+  com fendas, batente da mão e lanterna; alavanca de manejo à esquerda; caixa inferior de polímero, poço do carregador
+  alargado, guarda-mato em ângulo e gatilho; empunhadura com sulcos; carregador com janela e base larga; cano exposto
+  com quebra-chamas (a foto não tem supressor, que saiu); luneta de aumento variável em base de duas argolas (torre de
+  cima; a do lado no Ultra e Ultra+) e massa de mira rebatida. A arma subiu um pouco no ombro (`BREN_BUTT`) para o olho
+  ficar atrás da ocular; as mãos acompanham (`BREN_HANDS`).
+- **Orçamento** (`npx tsx scripts/tris-tropas.ts`, esquadra inteira):
+
+  | Tropa | Padrão antes → agora | Ultra | Ultra+ |
+  |---|---|---|---|
+  | Infantaria | 3.368 → 5.366 | 4.421 → 7.208 | 5.198 → 9.242 |
+  | Antitanque | 3.864 → 5.862 | 5.013 → 7.800 | 5.950 → 9.994 |
+  | Forças especiais | 3.768 → 6.168 | 4.941 → 8.058 | 5.814 → 10.182 |
+  | Engenheiros | 3.628 → 5.626 | 4.713 → 7.500 | 5.506 → 9.550 |
+  | Espião | 760 → 1.036 | 1.008 → 1.300 | 1.176 → 1.768 |
+
+  No detalhe padrão (o do celular), as esquadras ficam na faixa de ~6 mil da diretriz, como as estátuas. No Ultra e no
+  Ultra+ o soldado liso custa mais (até ~10 mil por esquadra), escolha dos presets de placa forte; mesmas chamadas de
+  desenho por esquadra (as peças continuam em lote). Se faltar fôlego em partidas grandes, o primeiro corte é o Ultra+
+  (`more()` em `soldiers.ts`).
+- **Não visto ainda:** uma partida real no navegador com dezenas de esquadras (custo de quadro) e a marcha animada com
+  as peças novas; as imagens de conferência foram feitas com a montagem parada do modelo.
+
 ## Testes
 
 - `src/test/gpuInfo.test.ts`: classificação das placas, nomes, `presetFx`/`resolveFx` e leitura do `imageFx` salvo.

@@ -172,6 +172,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `FinishPass`); todo contexto WebGL pede `'high-performance'` e `lib/gpuInfo.ts` avisa da placa integrada.
   07/12 (1.8.7): marcha sem pulo (`SQUAD_STRIDE`, perna de apoio por cinemática inversa; teste "marcham sem pular") e
   armas com referência de forma real (HK416 `hk416`, CZ BREN 2 `bren2`, RPG-7 `rpg7`, 1 m ≈ 0,61).
+  13/12: bonecos de formas lisas (tubos e elipsoides de `render/models/sculpt.ts`; equipamento de quinas) e BREN 2 refeita
+  pela foto; triângulos por esquadra em `npx tsx scripts/tris-tropas.ts` (padrão ~5,4–6,2 mil; seção 5 do doc).
 - Som e fogo (`docs/SOM_FLARE_E_INCENDIO.md`, 08/12, 1.8.8): tiros e explosões tratados pela distância (`combatPost`:
   ar, reverberação, eco `echoBus`, atraso e subgrave; o `combatGlue` desfaz o ganho automático do compressor do Web Audio),
   flare nos clarões (`Effects.lensFlare`) e prédios abaixo de 60% da vida pegando fogo (`render/FireLayer.ts`, luz própria
