@@ -256,9 +256,9 @@ function squadUnit(kits: [Kit, Kit, Kit]): BuiltUnit {
   return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle };
 }
 
-/** Infantaria: dois fuzileiros e um metralhador. */
+/** Infantaria: três fuzileiros com o HK416 (13/12: o do meio levava a metralhadora). */
 function buildInfantry(): BuiltUnit {
-  return squadUnit(['rifle', 'mg', 'rifle']);
+  return squadUnit(['rifle', 'rifle', 'rifle']);
 }
 
 /** Antitanque: dois atiradores de lança-rojão e o municiador com rojões de reserva nas costas. */

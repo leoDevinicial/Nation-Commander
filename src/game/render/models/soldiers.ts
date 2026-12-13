@@ -740,6 +740,8 @@ const SPY_LOOK: HeadLook = { mask: 'neoprene', maskColor: SCARF, helmet: 'fedora
 function lookFor(kit: Kit, slot: number): Look {
   switch (kit) {
     case 'rifle':
+      // 13/12: a esquadra toda leva o HK416; a posição do meio guarda a aparência do antigo metralhador
+      if (slot === 1) return { head: { mask: 'respirator', maskColor: K.knitCharcoal, helmet: 'combat', helmetColor: ARMY_HELMET_B, eyes: 'goggles', scrim: true }, vest: 'heavy', pack: false };
       return slot === 2
         ? { head: { mask: 'shemagh', maskColor: K.knitCoyote, helmet: 'combat', helmetColor: ARMY_HELMET, eyes: 'glasses', earPro: true }, vest: 'plate', pack: true, pouch: COYOTE }
         : { head: { mask: 'balaclava', maskColor: K.knitOlive, helmet: 'combat', helmetColor: ARMY_HELMET, eyes: 'goggles' }, vest: 'plate', pack: true };
