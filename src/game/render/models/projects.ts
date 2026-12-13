@@ -583,19 +583,52 @@ export function buildSpaceCenter(): Built {
 
 /** Obstáculo antitanque (1×1): três ouriços de aço e uma mureta de sacos de areia. */
 export function buildTankTrap(): Built {
+  // 13/12: ouriços tchecos de verdade (três cantoneiras perpendiculares, de pé sobre três pontas, com chapas de união
+  // no cruzamento) atrás de uma fileira dupla de dentes de dragão de concreto, com estacas e arame
   const l = layers();
   const { body: b } = l;
-  for (const [x, z] of [
-    [-0.45, -0.35],
-    [0.4, -0.3],
-    [0, 0.4],
+  const tilt = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 1, 1).normalize(), new THREE.Vector3(0, 1, 0));
+  const axes = [new THREE.Quaternion(), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0))];
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const off = new THREE.Vector3();
+  const L = 0.95;
+  const cy = L / 2 / Math.sqrt(3);
+  for (const [x, z, yaw, color] of [
+    [-0.52, -0.55, 0.3, '#4f4a44'],
+    [0.5, -0.5, 1.2, '#5a4f45'],
+    [-0.02, 0.0, 2.1, '#4a4d50'],
   ] as const) {
-    // ouriço tcheco: três vigas cruzadas
-    b.box(0.08, 0.08, 0.85, '#4a4d50', [x, 0.32, z], [0.7, 0, 0]);
-    b.box(0.08, 0.08, 0.85, '#4a4d50', [x, 0.32, z], [-0.7, 0, 0]);
-    b.box(0.85, 0.08, 0.08, '#4a4d50', [x, 0.32, z], [0, 0, 0.7]);
+    const hog = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw).multiply(tilt);
+    for (const ax of axes) {
+      q.copy(hog).multiply(ax);
+      e.setFromQuaternion(q);
+      const rot: [number, number, number] = [e.x, e.y, e.z];
+      // cantoneira em L: duas abas finas ao longo da viga
+      for (const [w, h, d, oy, oz] of [
+        [L, 0.022, 0.09, -0.034, 0],
+        [L, 0.09, 0.022, 0, -0.034],
+      ] as const) {
+        off.set(0, oy, oz).applyQuaternion(q);
+        b.box(w, h, d, color, [x + off.x, cy + off.y, z + off.z], rot);
+      }
+    }
+    // chapas de união no cruzamento
+    b.box(0.13, 0.13, 0.13, '#3c3a37', [x, cy, z], [e.x, e.y, e.z]);
   }
-  for (let i = 0; i < 5; i++) b.box(0.32, 0.14, 0.2, C.sandbag, [-0.66 + i * 0.33, 0.08, 0.82]);
-  for (let i = 0; i < 4; i++) b.box(0.32, 0.14, 0.2, C.sandbag, [-0.5 + i * 0.33, 0.21, 0.82]);
+  // dentes de dragão: pirâmides de concreto truncadas em duas fileiras desencontradas
+  for (const [row, n, z0] of [
+    [0, 5, 0.6],
+    [1, 4, 0.82],
+  ] as const)
+    for (let i = 0; i < n; i++) {
+      const x = -0.72 + i * 0.36 + row * 0.18;
+      const h = 0.26 + ((i * 7 + row * 3) % 4) * 0.02;
+      b.cyl(0.07, 0.16, h, i % 2 ? '#a5a49b' : '#999890', [x, h / 2, z0], [0, Math.PI / 4, 0], 4);
+      b.cyl(0.075, 0.075, 0.02, '#b3b2a9', [x, h + 0.01, z0], [0, Math.PI / 4, 0], 4);
+    }
+  // estacas com arame farpado na frente dos ouriços
+  for (const x of [-0.85, -0.3, 0.25, 0.8]) strut(b, [x, 0, 0.43], [x, 0.3, 0.43], 0.014, '#5b4a36');
+  for (const y of [0.12, 0.24]) strut(b, [-0.85, y, 0.43], [0.8, y, 0.43], 0.005, '#6d6a66', true);
   return { base: l.build(), moving: null, height: 0.7 };
 }
