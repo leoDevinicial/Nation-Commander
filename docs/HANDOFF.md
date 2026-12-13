@@ -71,6 +71,9 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
 - **05–08/11/2026 — mesma conta e branch:** interface "Sala de Situação", diplomacia no mapa, painel de números,
   trailer, lotes de som 33–39 (ElevenLabs), tutorial narrado e duas rodadas de feedback. Publicado em `1a42a6d`;
   745 testes (85 arquivos).
+- **13/12/2026 — sessão nova:** branch `claude/brave-albattani-1o66ak`, no mesmo commit da
+  `claude/friendly-maxwell-ssxv7n` e da publicada `claude/serene-bell-7cjnhp` (`8702170`, versão 1.8.11); `npm ci`,
+  905 testes (113 arquivos), lint e typecheck limpos. A partir daqui a branch de trabalho é esta.
 - Próxima conta: acrescente uma linha aqui (data, branch, commit de partida, testes).
 
 ## 0.2 Infraestrutura e coisas que só o usuário faz
