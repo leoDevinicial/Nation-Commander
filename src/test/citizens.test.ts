@@ -131,5 +131,28 @@ describe('cidadãos visíveis', () => {
       expect(l.count).toBe(0);
       expect(l.selected.size).toBe(0);
     });
+    it('prédio cercado (lotes em todo o anel): ninguém aparece nem fica dentro dele', () => {
+      const l = layer();
+      const fx = 16;
+      const lots = new Set<number>();
+      for (let y = fx - 1; y <= fx + 3; y++) for (let x = fx - 1; x <= fx + 3; x++) if (x < fx || y < fx || x > fx + 2 || y > fx + 2) lots.add(y * W + x);
+      const inside = (x: number, y: number) => Math.floor(x) >= fx && Math.floor(x) < fx + 3 && Math.floor(y) >= fx && Math.floor(y) < fx + 3;
+      const obra = { ...b(2, 'factory', 0, 0.5, fx, fx), builders: 3, builderTarget: 4 } as BuildingSnapshot;
+      l.sync([hq, obra], [hq, obra], 2, 0, lots);
+      for (let t = 0; t < 20; t += 0.1) {
+        l.update(0.1);
+        for (const v of l.visible()) expect(inside(v.x, v.y), `obra t=${t.toFixed(1)}`).toBe(false);
+      }
+      const pronta = b(2, 'factory', 3, 1, fx, fx);
+      l.sync([hq, pronta], [hq, pronta], 2, 0, lots);
+      step(l, 20);
+      // os trabalhadores perdem o posto e saem do prédio
+      const vazia = b(2, 'factory', 0, 1, fx, fx);
+      l.sync([hq, vazia], [hq, vazia], 5, 0, lots);
+      for (let t = 0; t < 20; t += 0.1) {
+        l.update(0.1);
+        for (const v of l.visible()) expect(inside(v.x, v.y), `saída t=${t.toFixed(1)}`).toBe(false);
+      }
+    });
   });
 });

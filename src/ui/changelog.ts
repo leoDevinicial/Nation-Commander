@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.30',
+    date: '15/12/2026',
+    items: [
+      "Cidadãos não aparecem mais dentro dos prédios: quem sai do trabalho ou chega para construir num prédio cercado por lotes e outros prédios agora sai pela célula livre mais próxima, em vez de surgir no meio dele (como no portão da fábrica).",
+    ],
+  },
+  {
     version: '1.8.29',
     date: '15/12/2026',
     items: [

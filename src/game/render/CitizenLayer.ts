@@ -392,7 +392,12 @@ export class CitizenLayer {
           best = [wx, wy];
         }
       }
-    if (!best) return new THREE.Vector2(s.x, s.y);
+    if (!best) {
+      // 16/12: anel todo tomado (lotes e prédios encostados): a célula livre mais perto, nunca o centro do prédio
+      const near = this.grid.nearestPassable({ cx: s.cx + Math.floor(s.size / 2), cy: s.cy + Math.floor(s.size / 2) }, s.size + 8);
+      if (!near) return new THREE.Vector2(s.x, s.y);
+      best = [(near.cx + 0.5) * cs, (near.cy + 0.5) * cs];
+    }
     return new THREE.Vector2(best[0] + (Math.random() - 0.5) * cs * 0.7, best[1] + (Math.random() - 0.5) * cs * 0.7);
   }
 
@@ -421,7 +426,14 @@ export class CitizenLayer {
       return;
     }
     const cells = findPath(this.grid, start, goal, { maxExpanded: 6000 });
-    if (!cells) return this.stay(a);
+    if (!cells) {
+      // preso dentro de um prédio sem caminho até o destino: sai para a célula livre mais perto em vez de ficar lá dentro
+      if (!this.grid.isPassable(start.cx, start.cy)) {
+        const out = this.grid.nearestPassable(start, 8);
+        if (out) a.pos.set((out.cx + 0.5) * cs, (out.cy + 0.5) * cs);
+      }
+      return this.stay(a);
+    }
     a.path = cells.slice(1, -1).map((c) => new THREE.Vector2((c.cx + 0.5) * cs, (c.cy + 0.5) * cs));
     // saindo de dentro de um prédio (ou de um que acabou de surgir em cima dele): primeiro para a célula livre
     if (!this.grid.isPassable(start.cx, start.cy) && cells.length > 1) {
