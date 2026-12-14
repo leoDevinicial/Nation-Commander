@@ -43,18 +43,16 @@ export function barracksDetail(b: PartBuilder, g: PartBuilder): void {
 // ------------------------------------------------------------------ fábrica
 
 export function factoryDetail(b: PartBuilder, g: PartBuilder): void {
-  // pilastras de concreto na fachada e nas laterais
-  for (const x of [-1.72, -1.27, 0.07, 0.75, 1.25, 1.72]) b.box(0.08, 1.6, 0.06, C.concrete, [x, 0.95, 1.48]);
-  for (const z of [-1.4, -0.67, 0, 0.67, 1.4]) for (const s of [-1, 1]) b.box(0.06, 1.6, 0.08, C.concrete, [s * 1.78, 0.95, z]);
-  // marquise metálica sobre o portão com mãos-francesas
-  b.box(1.4, 0.05, 0.28, C.metal, [-0.6, 1.4, 1.61]);
-  for (const x of [-1.2, 0.0]) strut(b, [x, 1.18, 1.48], [x, 1.38, 1.72], 0.03, C.metalDark);
-  // porta de pessoal, faixa de segurança no piso e luminárias
-  b.box(0.22, 0.45, 0.03, '#5d6b74', [0.6, 0.38, 1.47]);
-  g.box(0.12, 0.1, 0.02, '#ffffff', [0.6, 0.48, 1.49]);
-  for (let i = 0; i < 6; i++) b.box(0.14, 0.012, 0.08, i % 2 ? C.yellow : '#2a2a2a', [-1.2 + i * 0.24, 0.165, 1.62]);
-  wallLight(b, -1.45, 1.3, 1.48);
-  wallLight(b, 0.25, 1.3, 1.48);
+  // luz sobre a porta de pessoal
+  g.box(0.16, 0.04, 0.03, '#ffffff', [0.8, 0.85, 1.48]);
+  // (14/12) pilastras do anexo e da lateral direita; a nave tem os pilares no próprio modelo
+  for (const x of [0.62, 1.15, 1.72]) b.box(0.08, 1.6, 0.06, C.concrete, [x, 0.95, 1.48]);
+  for (const z of [-1.4, -0.67, 0, 0.67, 1.4]) b.box(0.06, 1.6, 0.08, C.concrete, [1.78, 0.95, z]);
+  // faixa de segurança junto da porta de pessoal e luminárias da fachada
+  for (let i = 0; i < 4; i++) b.box(0.14, 0.012, 0.08, i % 2 ? C.yellow : '#2a2a2a', [0.75 + i * 0.24, 0.165, 1.62]);
+  wallLight(b, -1.62, 2.2, 1.45);
+  wallLight(b, 0.42, 2.2, 1.45);
+  wallLight(b, 1.45, 1.3, 1.48);
 }
 
 // ------------------------------------------------------------------ silo de comida

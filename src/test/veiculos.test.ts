@@ -220,6 +220,31 @@ describe('veículos: movimento', () => {
     }
   });
 
+  it('saída da fábrica: nasce atrás do portão, sai em linha reta, contorna a quina e chega no lugar da simulação', () => {
+    // fábrica com centro em (0, 0), meia largura 2; portão em x = −0,6 na face +z; a tropa nasce do lado direito
+    const spawn: [number, number] = [3, 1];
+    for (const [type, era] of ROSTER) {
+      const vm = motionFor(type, era);
+      vm.rollOut(-0.6, 0.45 - 1.65, Math.PI / 2, [{ x: -0.6, z: 3.5 }, { x: 3.2, z: 3.5 }], 2, FLAT_GROUND);
+      let leftDoor = false;
+      let maxSide = 0;
+      let inside = 0;
+      drive(vm, 12, () => spawn, () => 0, FLAT_GROUND, 0, true, () => {
+        const { x, z } = vm.pose;
+        // pelo portão: em linha reta (rumo +z, x parado) até sair da laje
+        if (vm.rollingOut && !leftDoor && z < 2) maxSide = Math.max(maxSide, Math.abs(x + 0.6), Math.abs(vm.pose.yaw - Math.PI / 2));
+        else leftDoor = true;
+        // nunca atravessa o anexo da direita nem a quina (x > 0,55 dentro do prédio)
+        if (x > 0.6 && z < 1.6 && z > -1.6 && x < 2.2) inside++;
+      });
+      expect(leftDoor, `${type}@${era}`).toBe(true);
+      expect(maxSide, `${type}@${era} reto no portão`).toBeLessThan(0.02);
+      expect(inside, `${type}@${era} atravessou o anexo`).toBe(0);
+      expect(vm.rollingOut).toBe(false);
+      expect(Math.hypot(vm.pose.x - spawn[0], vm.pose.z - spawn[1]), `${type}@${era} chegou`).toBeLessThan(0.15);
+    }
+  });
+
   it('na lama afunda um pouco e levanta respingo; parado não solta poeira', () => {
     const mud: VehicleGround = { height: () => -0.08, surface: () => 'mud' };
     const vm = motionFor('apc', 1);

@@ -1333,6 +1333,28 @@ export class UnitVisual {
   }
   private readonly drawnV = new THREE.Vector2();
 
+  /**
+   * Veículo novo saindo da fábrica (14/12): nasce atrás do portão e sai dirigindo (`VehicleMotion.rollOut`), sem o
+   * "crescer" da entrada em cena. Pontos no plano x, y da simulação. Sem motorista (não é veículo), nada muda.
+   */
+  rollOut(from: { x: number; y: number }, heading: number, waypoints: readonly { x: number; y: number }[], speed: number): boolean {
+    if (!this.vm) return false;
+    this.vm.rollOut(
+      from.x,
+      from.y,
+      heading,
+      waypoints.map((w) => ({ x: w.x, z: w.y })),
+      speed,
+      this.ground,
+    );
+    this.appear = 1;
+    this.group.scale.setScalar(1);
+    this.vmOffX = from.x - this.renderPos.x;
+    this.vmOffZ = from.y - this.renderPos.y;
+    this.body.rotation.y = -heading;
+    return true;
+  }
+
   /** Folga do veículo desenhado em relação à posição da simulação (motorista). */
   private vmOffX = 0;
   private vmOffZ = 0;

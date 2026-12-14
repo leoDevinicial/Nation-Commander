@@ -648,6 +648,10 @@ const BARRACKS: UpgradeModule[] = [
   },
 ];
 
+/** Teto da fábrica (14/12): nave alta de teto plano à esquerda (x de −1,75 a 0,55), anexo em dente de serra à direita. */
+const FACTORY_NAVE_TOP = 2.81;
+const factoryRoof = (x: number, low: number): number => (x <= 0.55 ? FACTORY_NAVE_TOP : low);
+
 const FACTORY: UpgradeModule[] = [
   {
     level: 2,
@@ -660,22 +664,24 @@ const FACTORY: UpgradeModule[] = [
   {
     level: 3,
     build: (t) => {
-      for (const x of [-1.15, 0, 1.15]) {
-        t.b.cyl(0.13, 0.15, 0.2, C.metal, [x - 0.3, 2.42, 0.9], undefined, 10);
-        t.b.cyl(0.16, 0.16, 0.03, C.metalDark, [x - 0.3, 2.53, 0.9], undefined, 10);
+      // exaustores: dois no teto da nave, um no anexo
+      for (const x of [-1.25, -0.05, 1.15]) {
+        const y = factoryRoof(x, 2.3);
+        t.b.cyl(0.13, 0.15, 0.2, C.metal, [x, y + 0.1, 0.6], undefined, 10);
+        t.b.cyl(0.16, 0.16, 0.03, C.metalDark, [x, y + 0.21, 0.6], undefined, 10);
       }
     },
   },
   { level: 4, build: (t) => tank(t, 1.5, -1.74, 0.2, 1.0, C.white, 0.16, false) },
   {
     level: 5,
-    height: 3.0,
+    height: 3.4,
     build: (t) => {
-      // pórtico rolante sobre o pátio
-      for (const x of [-1.85, 0.6]) t.b.box(0.1, 2.1, 0.1, C.yellow, [x, 1.21, 1.8]);
-      t.b.box(2.6, 0.14, 0.14, C.yellow, [-0.62, 2.28, 1.8]);
-      t.b.box(0.25, 0.2, 0.25, C.metalDark, [-0.9, 2.12, 1.8]);
-      t.b.cyl(0.01, 0.01, 1.1, C.steel, [-0.9, 1.5, 1.8], undefined, 4);
+      // pórtico rolante sobre o pátio, alto o bastante para o veículo passar por baixo
+      for (const x of [-1.85, 0.62]) t.b.box(0.1, 2.85, 0.1, C.yellow, [x, 1.58, 1.82]);
+      t.b.box(2.62, 0.14, 0.14, C.yellow, [-0.62, 3.02, 1.82]);
+      t.b.box(0.25, 0.2, 0.25, C.metalDark, [-1.2, 2.86, 1.82]);
+      t.b.cyl(0.01, 0.01, 0.5, C.steel, [-1.2, 2.5, 1.82], undefined, 4);
     },
   },
   {
@@ -689,7 +695,7 @@ const FACTORY: UpgradeModule[] = [
     level: 6,
     spec: 'energy',
     build: (t) => {
-      for (const x of [-1.15, 0, 1.15]) solar(t, x - 0.15, 1.95, -0.6, 1, 2, 0.5, 0.36, 0);
+      for (const x of [-1.15, 0, 1.15]) solar(t, x - 0.15, factoryRoof(x - 0.15, 1.95), -0.6, 1, 2, 0.5, 0.36, 0);
       // turbina eólica de pequeno porte
       t.b.cyl(0.04, 0.06, 2.6, C.white, [-0.4, 1.46, -1.78], undefined, 8);
       for (let k = 0; k < 3; k++) t.b.box(0.06, 0.7, 0.02, C.white, [-0.4 + Math.sin((k * 2 * Math.PI) / 3) * 0.33, 2.8 + Math.cos((k * 2 * Math.PI) / 3) * 0.33, -1.72], [0, 0, -(k * 2 * Math.PI) / 3]);
@@ -699,11 +705,9 @@ const FACTORY: UpgradeModule[] = [
     level: 6,
     spec: 'advanced',
     build: (t) => {
-      // blindado em teste no pátio e radar de ensaio
-      t.b.box(0.8, 0.22, 0.42, C.olive, [1.3, 0.42, 1.38]);
-      t.b.box(0.4, 0.14, 0.3, C.oliveDark, [1.25, 0.6, 1.38]);
-      t.b.cyl(0.02, 0.025, 0.55, C.metalDark, [1.6, 0.6, 1.38], [0, 0, Math.PI / 2], 6);
-      for (const s of [-1, 1]) t.b.box(0.82, 0.12, 0.08, C.track, [1.3, 0.25, 1.38 + s * 0.2]);
+      // rampa de ensaio no pátio (os veículos de verdade saem pelo portão) e radar de ensaio no anexo
+      t.b.box(0.9, 0.04, 0.42, C.asphalt, [1.2, 0.2, 1.75], [0, 0, 0.12]);
+      for (const s of [-1, 1]) t.b.box(0.9, 0.05, 0.03, C.yellow, [1.2, 0.23, 1.75 + s * 0.2], [0, 0, 0.12]);
       dish(t, 0.9, 2.3, -0.4, 0.32, 0);
     },
   },
@@ -712,23 +716,23 @@ const FACTORY: UpgradeModule[] = [
     level: 8,
     detail: true,
     build: (t) => {
-      pad(t, -0.6, 1.72, 1.4, 0.45);
+      pad(t, -0.6, 1.72, 1.9, 0.45);
       fence(t, 1.92, -1.9, 1.92, 1.0);
     },
   },
   {
     level: 9,
     build: (t) => {
-      acUnit(t, -1.45, 2.3, -0.9, 0.8);
-      acUnit(t, -0.3, 2.3, -0.9, 0.8);
-      acUnit(t, 0.85, 2.3, -0.9, 0.8);
+      acUnit(t, -1.25, FACTORY_NAVE_TOP, -0.9, 0.8);
+      acUnit(t, -0.1, FACTORY_NAVE_TOP, -0.9, 0.8);
+      acUnit(t, 1.15, 2.3, -0.9, 0.8);
     },
   },
   {
     level: 10,
     height: 3.5,
     build: (t) => {
-      t.a.box(2.2, 0.36, 0.03, '#ffffff', [0.2, 1.45, 1.475]);
+      t.a.box(1.1, 0.3, 0.03, '#ffffff', [1.15, 1.42, 1.475]);
       floodMast(t, 1.86, 0.4, 2.6);
     },
   },

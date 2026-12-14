@@ -50,6 +50,7 @@ import { PowerGridLayer } from './render/PowerGridLayer.ts';
 import { RoadLayer } from './render/RoadLayer.ts';
 import { LotLayer, ZoneOverlay } from './render/ZoneLayers.ts';
 import { ZONING, type ZoneKind } from '../../shared/sim/zoning.ts';
+import { FACTORY_BAY } from './render/models/buildingModels.ts';
 import { TerritoryLayer } from './render/TerritoryLayer.ts';
 import { createSky, environmentFromSky, SKY } from './render/Sky.ts';
 import { cloudShadowTexture, disposeTextures, grimeTexture, windowTexture } from './render/textures.ts';
@@ -1353,6 +1354,43 @@ export class GameRuntime {
     audio.setThreat(level);
     this.fights = this.fights.filter((f) => now - f.t < 8);
     audio.warAt(this.fights, level === 'massive');
+  }
+
+  /**
+   * Veículo novo (14/12, `docs/FABRICA_DE_VEICULOS.md`): em vez de aparecer pronto ao lado da fábrica, nasce lá dentro,
+   * atrás do portão da nave (`FACTORY_BAY`), sai em linha reta pela pista e, se o lugar dele na simulação fica do lado
+   * ou atrás do prédio, contorna a quina antes de seguir. Só visual: a tropa já está no lugar da simulação.
+   */
+  private rollOutOfFactory(e: Extract<SimEvent, { type: 'unit_produced' }>): void {
+    if (UNITS[e.unitType].producedBy !== 'factory') return;
+    const unit = this.units.get(e.id);
+    if (!unit) return;
+    const cs = this.map.cellSize;
+    let best: { x: number; y: number; half: number } | null = null;
+    let bd = Infinity;
+    for (const t of this.buildings.values()) {
+      const b = t.snap;
+      if (b.type !== 'factory' || b.owner !== e.owner) continue;
+      const size = BUILDINGS.factory.size;
+      const x = (b.cx + size / 2) * cs;
+      const y = (b.cy + size / 2) * cs;
+      const d = (x - e.pos.x) ** 2 + (y - e.pos.y) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = { x, y, half: (size * cs) / 2 };
+      }
+    }
+    // a fábrica precisa estar perto (o veículo nasce no anel em volta dela)
+    if (!best || bd > (best.half + 6 * cs) ** 2) return;
+    const F = FACTORY_BAY;
+    const doorX = best.x + F.doorX;
+    // começa com a frente no fundo escuro do vão, virado para fora (+y da simulação = +z do modelo)
+    const from = { x: doorX, y: best.y + F.back - 1.65 };
+    const out = best.y + best.half + 1.5;
+    const way = [{ x: doorX, y: out }];
+    // lugar ao lado ou atrás do prédio: contorna pela frente, longe da quina, antes de ir até ele
+    if (e.pos.y < out - 0.8) way.push({ x: best.x + (e.pos.x < doorX ? -1 : 1) * (best.half + 1.2), y: out });
+    unit.visual.rollOut(from, Math.PI / 2, way, Math.min(2.6, Math.max(1.4, UNITS[e.unitType].speed * 0.5)));
   }
 
   private handleEvent(e: SimEvent): void {
@@ -4115,6 +4153,7 @@ export class GameRuntime {
         if (mine(e.owner)) audio.ui('success');
         break;
       case 'unit_produced':
+        this.rollOutOfFactory(e);
         // navio novo saindo do porto: um apito (o pesqueiro, civil e automático, sai calado)
         if (UNITS[e.unitType].naval && e.unitType !== 'fishing_boat' && e.unitType !== 'submarine' && e.unitType !== 'missile_submarine') audio.shipHorn(e.pos.x, e.pos.y);
         // tropa nossa pronta: resposta pelo rádio (o pesqueiro é civil e sai calado)

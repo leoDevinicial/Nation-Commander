@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.25',
+    date: '14/12/2026',
+    items: [
+      "Fábrica de veículos nova: nave de montagem alta com portão do tamanho dos tanques, e sem as miniaturas de veículos no pátio. O veículo produzido não aparece mais pronto ao lado: ele sai de dentro da fábrica pelo portão, desce a pista e contorna o prédio até o lugar dele.",
+    ],
+  },
+  {
     version: '1.8.24',
     date: '14/12/2026',
     items: [

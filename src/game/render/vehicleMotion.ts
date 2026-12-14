@@ -220,6 +220,8 @@ const ARRIVE_IN = 0.12;
 const ARRIVE_OUT = 0.3;
 const REVERSE_ANGLE = 2.3;
 const REVERSE_DIST = 0.9;
+/** Distância em que um ponto da manobra de saída conta como alcançado. */
+const SCRIPT_REACH = 0.5;
 
 export class VehicleMotion {
   readonly profile: VehicleProfile;
@@ -247,6 +249,12 @@ export class VehicleMotion {
   private turnErr = 0;
   private lagAllow = 0;
   private cruise = 0;
+  /**
+   * Saída da fábrica (14/12): pontos a seguir antes de ir atrás da simulação (o primeiro, em linha reta pelo portão)
+   * e a velocidade da manobra. Enquanto houver pontos, não há teto de folga.
+   */
+  private script: { x: number; z: number }[] = [];
+  private scriptSpeed = 0;
   private clock = Math.random() * 10;
   /** Poeira pendente (puffs) a emitir pela `UnitVisual`. */
   dustDue = 0;
@@ -307,12 +315,14 @@ export class VehicleMotion {
     if (dt <= 0) return this.pose;
     const P = this.profile;
     const pose = this.pose;
-    const tdx = x - this.lastX;
-    const tdz = z - this.lastZ;
+    const fresh = Number.isNaN(this.lastX);
+    const tdx = fresh ? 0 : x - this.lastX;
+    const tdz = fresh ? 0 : z - this.lastZ;
     this.lastX = x;
     this.lastZ = z;
     // salto (reposicionamento, volta de queda): assenta de novo em vez de "voar" até lá
-    if (tdx * tdx + tdz * tdz > 9 || (x - pose.x) ** 2 + (z - pose.z) ** 2 > 25) {
+    if (tdx * tdx + tdz * tdz > 9 || (!this.script.length && (x - pose.x) ** 2 + (z - pose.z) ** 2 > 25)) {
+      this.script.length = 0;
       this.place(x, z, heading, ground);
       return pose;
     }
@@ -325,7 +335,17 @@ export class VehicleMotion {
     const z0 = pose.z;
     const n = Math.max(1, Math.ceil(dt / MAX_STEP));
     const h = dt / n;
-    for (let i = 0; i < n; i++) this.drive(h, x, z, heading);
+    for (let i = 0; i < n; i++) {
+      const w = this.script[0];
+      if (w) {
+        this.drive(h, w.x, w.z, heading, this.scriptSpeed);
+        if ((w.x - pose.x) ** 2 + (w.z - pose.z) ** 2 < SCRIPT_REACH * SCRIPT_REACH) {
+          this.script.shift();
+          // fim da manobra: a folga que sobrou só encolhe daqui em diante
+          if (!this.script.length) this.lagAllow = Math.hypot(x - pose.x, z - pose.z);
+        }
+      } else this.drive(h, x, z, heading);
+    }
     // nunca longe demais da posição real (clique, tiro e seleção continuam valendo nela): o resto vem de lado
     const ex = x - pose.x;
     const ez = z - pose.z;
@@ -336,7 +356,7 @@ export class VehicleMotion {
     // a folga ganha na manobra só encolhe quando o veículo de fato alcança (nunca é tirada de lado)
     this.lagAllow = base >= this.lagAllow ? base : Math.max(base, Math.min(this.lagAllow, lag));
     const maxLag = this.lagAllow;
-    if (lag > maxLag) {
+    if (!this.script.length && lag > maxLag) {
       const k = (lag - maxLag) / lag;
       pose.x += ex * k;
       pose.z += ez * k;
@@ -411,19 +431,37 @@ export class VehicleMotion {
   }
 
   /**
+   * Veículo novo saindo da fábrica (14/12): começa parado em (x, z) com o rumo `heading` (lá dentro, atrás do portão),
+   * passa pelos `waypoints` a `speed` unidades/s e depois vai atrás da posição da simulação como sempre.
+   */
+  rollOut(x: number, z: number, heading: number, waypoints: readonly { x: number; z: number }[], speed: number, ground: VehicleGround): void {
+    this.place(x, z, heading, ground);
+    // a posição da simulação ainda não é conhecida aqui: o primeiro passo não conta como salto
+    this.lastX = Number.NaN;
+    this.script = waypoints.map((w) => ({ x: w.x, z: w.z }));
+    this.scriptSpeed = Math.max(0.5, speed);
+    this.arrived = false;
+  }
+
+  /** Ainda na manobra de saída da fábrica. */
+  get rollingOut(): boolean {
+    return this.script.length > 0;
+  }
+
+  /**
    * Motorista (14/12): um subpasso dirigindo a posição desenhada até a da simulação. O carro de esteira gira no lugar
    * até apontar e só então acelera; o de rodas precisa rolar para virar (raio mínimo `TURN_RADIUS`), então faz a
    * curva andando devagar. Perto do destino, para e assume o rumo da simulação (mira, desdobramento). Alvo logo atrás:
    * ré curta, sem dar a volta.
    */
-  private drive(h: number, x: number, z: number, heading: number): void {
+  private drive(h: number, x: number, z: number, heading: number, scripted = 0): void {
     const P = this.profile;
     const pose = this.pose;
     const tracks = P.drive === 'tracks';
     const ex = x - pose.x;
     const ez = z - pose.z;
     const dist = Math.hypot(ex, ez);
-    if (this.arrived ? dist > ARRIVE_OUT : dist > ARRIVE_IN) this.arrived = false;
+    if (scripted || (this.arrived ? dist > ARRIVE_OUT : dist > ARRIVE_IN)) this.arrived = false;
     else this.arrived = true;
     let dir = 1;
     let err: number;
@@ -442,9 +480,10 @@ export class VehicleMotion {
         err = wrap(err + Math.PI);
       }
       this.turnErr = Math.abs(err);
-      const vMax = Math.max(this.cruise * 1.25, 0.8);
+      const vMax = scripted || Math.max(this.cruise * 1.25, 0.8);
       const align = Math.max(0, Math.cos(err));
-      const want = Math.min(vMax, dist * FOLLOW_GAIN);
+      // na manobra de saída não freia nos pontos do caminho (só segue para o próximo)
+      const want = scripted ? vMax : Math.min(vMax, dist * FOLLOW_GAIN);
       vCmd = want * align * align * align;
       // rodas: sem rolar não vira (curva andando devagar)
       if (!tracks) vCmd = Math.max(vCmd, want * 0.45);

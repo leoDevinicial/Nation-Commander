@@ -345,92 +345,131 @@ function buildBarracks(): Omit<BuildingModel, 'detail'> {
   return { base: l.build(), moving: null, height: 2.6 };
 }
 
+/**
+ * Fábrica de veículos (14/12): nave de montagem alta à esquerda, com o portão do tamanho dos veículos (`FACTORY_BAY`;
+ * é por ele que o veículo novo sai, ver `GameRuntime.rollOut`), e anexo baixo de telhado em dente de serra à direita,
+ * com o escritório. Sem miniaturas de veículos: os de verdade saem pelo portão.
+ */
+export const FACTORY_BAY = {
+  /** Nave: de x0 a x1, paredes até `top` (teto plano com platibanda). */
+  x0: -1.75,
+  x1: 0.55,
+  top: 2.75,
+  /** Portão: centro em x, largura, altura (do piso) e a face da fachada (z). */
+  doorX: -0.6,
+  doorW: 1.98,
+  doorH: 2.5,
+  front: 1.45,
+  /** Fundo escuro do vão (o veículo que ainda está lá dentro fica atrás dele). */
+  back: 0.45,
+} as const;
+
 function buildFactory(): Omit<BuildingModel, 'detail'> {
   const l = layers();
   const { body: b, accent: a, glass: g } = l;
+  const F = FACTORY_BAY;
+  const navW = F.x1 - F.x0;
+  const navX = (F.x0 + F.x1) / 2;
+  const wallH = F.top - 0.16;
   slab(b, 4);
-  b.box(3.5, 1.6, 2.9, C.concreteDark, [0, 0.95, 0]);
-  // telhado em dente de serra com claraboias
-  for (let i = 0; i < 3; i++) {
-    const x = -1.15 + i * 1.15;
+  // nave: bloco do fundo (até o fundo do vão) e, na frente, os batentes e a verga em volta do portão
+  const backD = F.back + 1.45;
+  b.box(navW, wallH, backD, C.concreteDark, [navX, 0.16 + wallH / 2, -1.45 + backD / 2]);
+  const frontD = F.front - F.back;
+  const fz = F.back + frontD / 2;
+  const jambL = F.doorX - F.doorW / 2 - F.x0;
+  const jambR = F.x1 - (F.doorX + F.doorW / 2);
+  b.box(jambL, wallH, frontD, C.concreteDark, [F.x0 + jambL / 2, 0.16 + wallH / 2, fz]);
+  b.box(jambR, wallH, frontD, C.concreteDark, [F.x1 - jambR / 2, 0.16 + wallH / 2, fz]);
+  const lintel = F.top - (0.16 + F.doorH);
+  b.box(F.doorW, lintel, frontD, C.concreteDark, [F.doorX, F.top - lintel / 2, fz]);
+  // vão: fundo escuro, paredes e teto internos claros e a luz da linha de montagem
+  b.box(F.doorW, F.doorH, 0.03, '#141517', [F.doorX, 0.16 + F.doorH / 2, F.back + 0.015]);
+  for (const s of [-1, 1]) b.box(0.02, F.doorH, frontD - 0.03, '#5b5852', [F.doorX + s * (F.doorW / 2 - 0.01), 0.16 + F.doorH / 2, fz + 0.015]);
+  b.box(F.doorW, 0.02, frontD - 0.03, '#4a4843', [F.doorX, 0.16 + F.doorH - 0.01, fz + 0.015]);
+  for (let i = 0; i < 3; i++) g.box(0.5, 0.03, 0.08, '#ffffff', [F.doorX - 0.62 + i * 0.62, 0.16 + F.doorH - 0.04, F.back + 0.25 + (i % 2) * 0.35]);
+  // portão de enrolar recolhido (tambor em cima) e trilhos laterais
+  b.cyl(0.1, 0.1, F.doorW + 0.1, C.metal, [F.doorX, 0.16 + F.doorH + 0.06, F.front + 0.08], [0, 0, Math.PI / 2], 10);
+  b.box(F.doorW + 0.14, 0.1, 0.06, C.metalDark, [F.doorX, 0.16 + F.doorH + 0.2, F.front + 0.05]);
+  // batentes com faixa zebrada (onde o veículo raspa) e balizadores
+  for (const s of [-1, 1]) {
+    const x = F.doorX + s * (F.doorW / 2 + 0.05);
+    b.box(0.1, F.doorH, 0.04, '#2a2a2a', [x, 0.16 + F.doorH / 2, F.front + 0.02]);
+    for (let k = 0; k < 6; k++) b.box(0.1, 0.16, 0.045, C.yellow, [x, 0.3 + k * 0.4, F.front + 0.022], [0, 0, 0.5]);
+    b.cyl(0.07, 0.07, 0.5, C.yellow, [F.doorX + s * (F.doorW / 2 + 0.22), 0.41, F.front + 0.32], undefined, 8);
+  }
+  // pista de saída pintada no pátio, do portão até a borda da laje
+  b.box(F.doorW - 0.1, 0.012, 1.95 - F.front, C.asphalt, [F.doorX, 0.166, (F.front + 1.95) / 2]);
+  for (const s of [-1, 1]) b.box(0.06, 0.014, 1.95 - F.front, C.yellow, [F.doorX + s * (F.doorW / 2 - 0.1), 0.168, (F.front + 1.95) / 2]);
+  // platibanda, faixa da nação e o letreiro de chapa sobre o portão
+  b.box(navW + 0.06, 0.12, 2.96, C.concrete, [navX, F.top + 0.06, 0]);
+  b.box(navW - 0.1, 0.02, 2.8, C.roof, [navX, F.top + 0.02, 0]);
+  a.box(navW + 0.02, 0.14, 0.02, '#ffffff', [navX, F.top - 0.05, F.front + 0.012]);
+  // costado da nave: chapa nervurada no alto, janelas altas e pilares
+  for (let z = -1.3; z <= 1.3; z += 0.13) b.box(0.02, 0.7, 0.03, '#5e6368', [F.x0 - 0.008, F.top - 0.45, z]);
+  g.box(0.02, 0.16, 2.4, '#ffffff', [F.x0 - 0.012, F.top - 0.95, 0]);
+  for (const z of [-1.4, -0.47, 0.47, 1.4]) b.box(0.08, wallH, 0.08, C.concrete, [F.x0 - 0.02, 0.16 + wallH / 2, z]);
+  for (let x = F.x0 + 0.1; x <= F.x1 - 0.05; x += 0.13) b.box(0.03, 0.7, 0.02, '#5e6368', [x, F.top - 0.45, -1.458]);
+  // ponte rolante: viga amarela que aparece no alto do vão
+  b.box(F.doorW - 0.05, 0.1, 0.1, C.yellow, [F.doorX, 0.16 + F.doorH - 0.12, F.back + 0.15]);
+  b.box(0.2, 0.12, 0.14, C.metalDark, [F.doorX + 0.4, 0.16 + F.doorH - 0.24, F.back + 0.15]);
+
+  // anexo baixo à direita: telhado em dente de serra, escritório na frente
+  const ax0 = F.x1;
+  const ax1 = 1.75;
+  const annexW = ax1 - ax0;
+  const annexX = (ax0 + ax1) / 2;
+  b.box(annexW, 1.6, 2.9, C.concreteDark, [annexX, 0.95, 0]);
+  for (const x of [annexX - annexW / 4, annexX + annexW / 4]) {
     b.side(
       [
-        [-0.58, 0],
-        [0.58, 0],
-        [0.58, 0.55],
+        [-annexW / 4, 0],
+        [annexW / 4, 0],
+        [annexW / 4, 0.42],
       ],
       2.9,
       C.roof,
       [x, 1.75, 0],
     );
-    g.box(0.04, 0.5, 2.7, '#ffffff', [x + 0.56, 2.02, 0]);
+    g.box(0.04, 0.38, 2.7, '#ffffff', [x + annexW / 4 - 0.02, 1.96, 0]);
   }
-  // portão principal aberto: interior iluminado, ponte rolante e um tanque saindo da linha de montagem
-  b.box(1.2, 1.1, 0.4, '#2c2a27', [-0.6, 0.72, 1.28]);
-  b.box(1.2, 0.02, 0.4, '#5a5650', [-0.6, 0.175, 1.28]);
-  for (let i = 0; i < 3; i++) b.box(0.24, 0.06, 0.02, '#e9dfb8', [-0.95 + i * 0.35, 1.2, 1.1]);
-  b.cyl(0.1, 0.1, 1.24, C.metal, [-0.6, 1.33, 1.5], [0, 0, Math.PI / 2], 8);
-  b.box(1.16, 0.08, 0.08, C.yellow, [-0.6, 1.12, 1.3]);
-  b.box(0.16, 0.1, 0.12, C.metalDark, [-0.45, 1.04, 1.3]);
-  strut(b, [-0.45, 1.0, 1.3], [-0.45, 0.62, 1.3], 0.008, C.metalDark);
-  for (const s of [-1, 1]) b.box(0.06, 1.12, 0.08, C.yellow, [-0.6 + s * 0.62, 0.72, 1.49]);
-  // o tanque: casco, lagartas, torre e canhão apontando para fora
-  const [tx, tz] = [-0.6, 1.62];
-  b.box(0.58, 0.2, 0.86, C.oliveDark, [tx, 0.32, tz]);
-  b.box(0.6, 0.06, 0.3, C.olive, [tx, 0.43, tz + 0.3], [0.35, 0, 0]);
-  for (const s of [-1, 1]) {
-    b.box(0.14, 0.17, 0.92, '#2a2b28', [tx + s * 0.32, 0.25, tz]);
-    for (let k = 0; k < 4; k++) b.cyl(0.06, 0.06, 0.03, '#4a4c47', [tx + s * 0.4, 0.24, tz - 0.33 + k * 0.22], [0, 0, Math.PI / 2], 8);
-  }
-  b.box(0.38, 0.14, 0.42, C.olive, [tx, 0.49, tz - 0.05]);
-  b.cyl(0.025, 0.03, 0.62, C.oliveDark, [tx, 0.5, tz + 0.43], [Math.PI / 2, 0, 0], 6);
-  a.box(0.2, 0.03, 0.2, '#ffffff', [tx, 0.57, tz - 0.05]);
-  // escritório: duas fileiras de janelas à direita
-  windows(b, g, 'z', 1.47, 0.5, 1.5, 1.2, 3, 0.26, 0.32);
-  windows(b, g, 'z', 1.47, 1.05, 1.5, 0.68, 2, 0.26, 0.28);
-  // chapa nervurada na parte alta das laterais e do fundo, e faixa de janelas alta
-  for (let z = -1.3; z <= 1.3; z += 0.13) for (const s of [-1, 1]) b.box(0.02, 0.5, 0.03, '#5e6368', [s * 1.758, 1.45, z]);
-  for (let x = -1.6; x <= 1.6; x += 0.13) b.box(0.03, 0.5, 0.02, '#5e6368', [x, 1.45, -1.458]);
-  for (const s of [-1, 1]) g.box(0.02, 0.12, 2.2, '#ffffff', [s * 1.762, 1.62, 0]);
-  // exaustores no telhado
-  for (const x of [-1.5, -0.35, 0.8]) for (const z of [-0.8, 0.8]) {
-    b.cyl(0.11, 0.11, 0.12, C.metal, [x, 1.81, z], undefined, 8);
-    b.cyl(0.13, 0.13, 0.03, C.metalDark, [x, 1.88, z], undefined, 8);
-  }
-  // blindado pronto estacionado na frente
-  const [vx, vz] = [1.1, 1.78];
-  b.box(0.72, 0.2, 0.3, C.olive, [vx, 0.38, vz]);
-  b.box(0.3, 0.1, 0.24, C.oliveDark, [vx - 0.05, 0.52, vz]);
-  b.cyl(0.018, 0.02, 0.35, C.oliveDark, [vx + 0.25, 0.53, vz], [0, 0, Math.PI / 2], 6);
-  for (let k = 0; k < 4; k++) for (const s of [-1, 1]) b.cyl(0.07, 0.07, 0.05, C.rubber, [vx - 0.27 + k * 0.18, 0.24, vz + s * 0.15], [Math.PI / 2, 0, 0], 8);
+  windows(b, g, 'z', 1.47, ax0 + 0.25, ax1 - 0.2, 1.25, 3, 0.24, 0.3);
+  windows(b, g, 'z', 1.47, ax0 + 0.6, ax1 - 0.2, 0.62, 2, 0.24, 0.28);
+  // porta de pessoal com marquise
+  b.box(0.24, 0.5, 0.03, '#5d6b74', [ax0 + 0.25, 0.41, 1.465]);
+  g.box(0.12, 0.1, 0.02, '#ffffff', [ax0 + 0.25, 0.52, 1.482]);
+  b.box(0.4, 0.03, 0.2, C.metal, [ax0 + 0.25, 0.72, 1.55]);
+  a.box(annexW - 0.04, 0.1, 0.02, '#ffffff', [annexX, 1.62, 1.462]);
+  for (let z = -1.3; z <= 1.3; z += 0.13) b.box(0.02, 0.5, 0.03, '#5e6368', [ax1 + 0.008, 1.45, z]);
   windows(b, g, 'x', 1.77, -1.0, 1.0, 1.2, 4, 0.28, 0.32);
-  // chaminés listradas
+  for (const z of [-0.8, 0.8]) {
+    b.cyl(0.11, 0.11, 0.12, C.metal, [annexX - 0.1, 1.81 + 0.12, z], undefined, 8);
+    b.cyl(0.13, 0.13, 0.03, C.metalDark, [annexX - 0.1, 1.88 + 0.12, z], undefined, 8);
+  }
+  // chaminés listradas atrás do anexo
   for (const [x, z, h] of [
-    [1.25, -1.05, 2.6],
-    [0.7, -1.15, 2.1],
+    [1.3, -1.05, 2.9],
+    [0.85, -1.15, 2.4],
   ] as const) {
     b.cyl(0.16, 0.2, h, C.concreteLight, [x, h / 2 + 0.2, z], undefined, 10);
     a.cyl(0.165, 0.165, 0.2, '#ffffff', [x, h - 0.1, z], undefined, 10);
     b.cyl(0.18, 0.18, 0.18, C.red, [x, h * 0.6, z], undefined, 10);
   }
-  // tubulação externa, exaustores e calhas
-  b.cyl(0.06, 0.06, 2.6, C.steel, [0, 1.35, -1.52], [0, 0, Math.PI / 2], 8);
-  for (const x of [-1.1, 0.2]) b.box(0.08, 0.1, 0.1, C.metalDark, [x, 1.35, -1.5]);
-  b.cyl(0.06, 0.06, 1.2, C.steel, [1.3, 0.75, -1.52], undefined, 8);
-  downpipe(b, -1.72, 1.48, 1.75);
-  downpipe(b, 1.72, 1.48, 1.75);
-  // pátio com contêiner
+  // tubulação no fundo, calhas e o pátio de contêineres
+  b.cyl(0.06, 0.06, 3.3, C.steel, [0, 1.35, -1.52], [0, 0, Math.PI / 2], 8);
+  for (const x of [-1.1, 0.2, 1.2]) b.box(0.08, 0.1, 0.1, C.metalDark, [x, 1.35, -1.5]);
+  downpipe(b, F.x0 - 0.04, 1.48, F.top);
+  downpipe(b, 1.79, 1.48, 1.75);
   container(b, [-1.25, 0.16, -1.72], '#5b6f7e', 1.1);
   container(b, [-1.25, 0.6, -1.72], '#8a4b32', 1.1);
-  a.box(3.52, 0.14, 0.02, '#ffffff', [0, 1.6, 1.46]);
   factoryDetail(b, g);
   return {
     base: l.build(),
     moving: null,
-    height: 2.8,
+    height: 3.1,
     smoke: [
-      [1.25, 2.85, -1.05],
-      [0.7, 2.35, -1.15],
+      [1.3, 3.15, -1.05],
+      [0.85, 2.65, -1.15],
     ],
   };
 }

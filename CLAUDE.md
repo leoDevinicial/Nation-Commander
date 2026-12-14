@@ -251,6 +251,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   (`render/caravanDock.ts`, `dockPose`; modelo `loadingBay`) do lado da estrada no QG e na prefeitura, nunca dentro do
   prédio; a simulação segue do centro ao centro. Recrutas formam no lado livre do quartel (`formationSlots`); civis nunca andam em linha reta sem caminho e desviam
   dos lotes do zoneamento (`Grid.blocker`, 1.8.23). Só visual.
+- Fábrica de veículos (`docs/FABRICA_DE_VEICULOS.md`, 14/12, 1.8.25): nave alta com portão do tamanho dos veículos
+  (`FACTORY_BAY`; módulos usam `factoryRoof`), sem miniaturas; o veículo produzido sai pelo portão
+  (`GameRuntime.rollOutOfFactory` → `UnitVisual.rollOut` → `VehicleMotion.rollOut`). Só visual.
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886
   e SeaMan (nicks exatos); cívicas, uma de cada por nação; atraem casas/comércio e, na área (`Simulation.honorCovers`),
   quartel/fábrica/porto produzem 20% mais rápido, 30% mais barato e com +10% de vida (`ProduceContext.honor`).
