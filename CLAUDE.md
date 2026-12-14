@@ -258,7 +258,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Dano nos prédios (`docs/DANO_EM_PREDIOS.md`, 15/12, 1.8.28): deterioração a cada 25% de vida perdida
   (`render/buildingDamage.ts`, `damageStage`), assentada no lado dos impactos vistos (`BuildingVisual.noteHit`, raio
   contra o modelo) e variação pela semente do prédio (`seedOf`/`rngOf`); um prédio monta por quadro (`damageBudget`).
-  Só visual; teste em `src/test/danoPredios.test.ts`.
+  1.8.29: pedaços com física (`render/vfx/RubbleField.ts`) e desabamento com ruína (`render/vfx/Collapse.ts`, seções 5–6).
+  Só visual; testes em `src/test/danoPredios.test.ts` e `src/test/destruicao.test.ts`.
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886
   e SeaMan (nicks exatos); cívicas, uma de cada por nação; atraem casas/comércio e, na área (`Simulation.honorCovers`),
   quartel/fábrica/porto produzem 20% mais rápido, 30% mais barato e com +10% de vida (`ProduceContext.honor`).

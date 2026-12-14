@@ -1,4 +1,4 @@
-import { BuildingDamage, damageBudget, damageStage } from './buildingDamage.ts';
+import { BuildingDamage, damageBudget, damageStage, type Break } from './buildingDamage.ts';
 import { eucalyptusCell } from './models/production.ts';
 import * as THREE from 'three';
 import { BUILDINGS, type BuildingType } from '../../../shared/sim/config.ts';
@@ -235,6 +235,28 @@ export class BuildingVisual {
         return height();
       },
     });
+  }
+
+  /** Peças do corpo do modelo (cores do prédio para o entulho). */
+  get bodyParts(): THREE.Object3D {
+    return this.parts;
+  }
+
+  /** Pontos que um estágio novo de dano acabou de quebrar (de onde caem pedaços), ou null. */
+  takeBreaks(): Break[] | null {
+    return this.damage?.takeBreaks() ?? null;
+  }
+
+  /**
+   * Entrega o modelo (com o dano que tinha) para o desabamento (`vfx/Collapse.ts`): sai daqui sem ser descartado (as
+   * geometrias do modelo são compartilhadas; as do dano passam a ser do desabamento).
+   */
+  detachForCollapse(): { model: THREE.Group; extras: THREE.Mesh[]; dir: number | null; height: number } {
+    this.model.removeFromParent();
+    const extras = this.damage?.detachMeshes() ?? [];
+    for (const e of extras) e.removeFromParent();
+    const dir = this.damage?.lastAngle ?? null;
+    return { model: this.model, extras, dir, height: this.height };
   }
 
   /** Estágio de dano desenhado (0 a 3). */

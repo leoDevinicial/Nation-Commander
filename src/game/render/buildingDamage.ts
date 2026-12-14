@@ -72,7 +72,7 @@ export interface DamageHost {
   readonly roofHeight: number;
 }
 
-const C = {
+export const C = {
   soot: [0.035, 0.032, 0.03],
   sootEdge: [0.11, 0.1, 0.09],
   void: [0.035, 0.035, 0.04],
@@ -81,13 +81,15 @@ const C = {
   brick: [0.42, 0.28, 0.22],
   rust: [0.42, 0.22, 0.12],
   dust: [0.4, 0.37, 0.31],
+  exposed: [0.62, 0.6, 0.56],
+  exposedEdge: [0.5, 0.48, 0.45],
   crack: [0.06, 0.055, 0.05],
 } as const;
 
-type Rgb = readonly [number, number, number];
+export type Rgb = readonly [number, number, number];
 
 let material: THREE.MeshStandardMaterial | null = null;
-function damageMaterial(): THREE.MeshStandardMaterial {
+export function damageMaterial(): THREE.MeshStandardMaterial {
   material ??= new THREE.MeshStandardMaterial({
     vertexColors: true,
     flatShading: true,
@@ -101,7 +103,7 @@ function damageMaterial(): THREE.MeshStandardMaterial {
 }
 
 /** Acumula triângulos com cor chapada (coordenadas do grupo do prédio). */
-class Mesher {
+export class Mesher {
   readonly pos: number[] = [];
   readonly col: number[] = [];
   tri(
@@ -130,7 +132,10 @@ class Mesher {
 }
 
 /** Base local de uma superfície: normal `n`, tangentes `t` e `b`. */
-function basis(n: THREE.Vector3): { t: THREE.Vector3; b: THREE.Vector3 } {
+export function basis(n: THREE.Vector3): {
+  t: THREE.Vector3;
+  b: THREE.Vector3;
+} {
   const ref =
     Math.abs(n.y) > 0.9
       ? new THREE.Vector3(1, 0, 0)
@@ -140,18 +145,19 @@ function basis(n: THREE.Vector3): { t: THREE.Vector3; b: THREE.Vector3 } {
   return { t, b };
 }
 
-const jitter = (rgb: Rgb, r: () => number, k = 0.12): Rgb => {
+export const jitter = (rgb: Rgb, r: () => number, k = 0.12): Rgb => {
   const f = 1 + (r() - 0.5) * 2 * k;
   return [rgb[0] * f, rgb[1] * f, rgb[2] * f];
 };
 
 /** Mancha de fuligem de contorno irregular, deitada na superfície. */
-function scorch(
+export function scorch(
   m: Mesher,
   p: THREE.Vector3,
   n: THREE.Vector3,
   rad: number,
   r: () => number,
+  cols: { edge: Rgb; mid: Rgb } = { edge: C.sootEdge, mid: C.soot },
 ): void {
   const { t, b } = basis(n);
   const k = 7 + Math.floor(r() * 4);
@@ -168,8 +174,8 @@ function scorch(
         .addScaledVector(b, Math.sin(a) * rr * (0.75 + r() * 0.35)),
     );
   }
-  const edge = jitter(C.sootEdge, r);
-  const mid = jitter(C.soot, r);
+  const edge = jitter(cols.edge, r);
+  const mid = jitter(cols.mid, r);
   // borda mais clara e miolo escuro: dois anéis
   const inner = ring.map((v) =>
     c.clone().lerp(v, 0.55).addScaledVector(n, 0.003),
@@ -183,7 +189,7 @@ function scorch(
 }
 
 /** Caixa pequena girada (lasca de concreto, pedaço de entulho, vergalhão). */
-function chunk(
+export function chunk(
   m: Mesher,
   center: THREE.Vector3,
   sx: number,
@@ -367,7 +373,7 @@ function crack(
 }
 
 /** Entulho no chão: pedaços de concreto e tijolo e uma mancha de poeira. */
-function rubble(
+export function rubble(
   m: Mesher,
   p: THREE.Vector3,
   spread: number,
@@ -412,11 +418,30 @@ function rubble(
   }
 }
 
+/** Ponto da superfície do prédio (coordenadas do grupo), a normal e a claridade da parede ali. */
+interface Surface {
+  p: THREE.Vector3;
+  n: THREE.Vector3;
+  lum: number;
+}
+
+/** Ponto em que um estágio novo quebrou a parede (mundo): de onde caem os pedaços. */
+export interface Break {
+  x: number;
+  y: number;
+  z: number;
+  nx: number;
+  ny: number;
+  nz: number;
+  stage: number;
+}
+
 /**
  * Dano de um prédio: uma malha por estágio, montada na primeira vez em que o prédio chega nele e refeita igual quando
  * o modelo muda (`refresh`).
  */
 export class BuildingDamage {
+  private breaks: Break[] = [];
   private readonly meshes: (THREE.Mesh | null)[] = [null, null, null, null];
   /** Impactos usados por estágio (guardados para refazer o mesmo dano). */
   private readonly used: (Impact[] | null)[] = [null, null, null, null];
@@ -427,6 +452,30 @@ export class BuildingDamage {
   private readonly ray = new THREE.Raycaster();
 
   constructor(private readonly host: DamageHost) {}
+
+  /** Pontos quebrados desde a última leitura (o `GameRuntime` solta pedaços deles). */
+  takeBreaks(): Break[] | null {
+    if (!this.breaks.length) return null;
+    const b = this.breaks;
+    this.breaks = [];
+    return b;
+  }
+
+  /** De que lado veio o último impacto (para onde o prédio tomba ao cair), ou null. */
+  get lastAngle(): number | null {
+    return this.last?.ang ?? null;
+  }
+
+  /** Entrega as malhas do dano (o desabamento as leva junto) e esquece-as aqui. */
+  detachMeshes(): THREE.Mesh[] {
+    const out: THREE.Mesh[] = [];
+    for (let k = 1; k <= 3; k++) {
+      const m = this.meshes[k];
+      if (m) out.push(m);
+      this.meshes[k] = null;
+    }
+    return out;
+  }
 
   get current(): number {
     return this.stage;
@@ -467,7 +516,7 @@ export class BuildingDamage {
             ? [this.last]
             : [];
       }
-      this.buildStage(k);
+      this.buildStage(k, true);
     }
     for (let k = s + 1; k <= 3; k++) {
       this.clearStage(k);
@@ -500,7 +549,7 @@ export class BuildingDamage {
     h: number,
     off: number,
     roof: boolean,
-  ): { p: THREE.Vector3; n: THREE.Vector3 } | null {
+  ): Surface | null {
     const g = this.host.group;
     g.updateMatrixWorld(true);
     const half = this.host.footprint / 2;
@@ -539,7 +588,15 @@ export class BuildingDamage {
     if (n.dot(this.ray.ray.direction) > 0) n.negate();
     // parede: só em face de pé (num telhado curvo, a mancha plana sairia para fora como uma lâmina)
     if (!roof && Math.abs(n.y) > 0.35) return null;
+    // claridade da parede no ponto (cor por vértice da face atingida)
+    const colors = (hit.object as THREE.Mesh).geometry?.getAttribute("color");
+    const lum = colors
+      ? 0.3 * colors.getX(hit.face.a) +
+        0.59 * colors.getY(hit.face.a) +
+        0.11 * colors.getZ(hit.face.a)
+      : 0.5;
     return {
+      lum,
       p: g.worldToLocal(hit.point.clone()),
       n: n
         .transformDirection(new THREE.Matrix4().copy(g.matrixWorld).invert())
@@ -551,7 +608,7 @@ export class BuildingDamage {
    * Maior raio (até `rad`) em que a marca cabe na superfície: sondas em volta do ponto precisam achar a parede logo
    * atrás. Assim a mancha plana não passa da borda de uma parede curva ou estreita.
    */
-  private fit(at: { p: THREE.Vector3; n: THREE.Vector3 }, rad: number): number {
+  private fit(at: Surface, rad: number): number {
     const g = this.host.group;
     const { t, b } = basis(at.n);
     const back = at.n.clone().negate();
@@ -574,7 +631,7 @@ export class BuildingDamage {
     return rad * 0.15;
   }
 
-  private buildStage(k: number): void {
+  private buildStage(k: number, fresh = false): void {
     this.clearStage(k);
     const host = this.host;
     const s = Math.min(1.7, Math.max(0.65, host.footprint / 4));
@@ -598,10 +655,34 @@ export class BuildingDamage {
         Math.cos(imp.ang),
         0,
         Math.sin(imp.ang),
-      ).multiplyScalar(half + 0.35 + ri() * 0.4);
+      ).multiplyScalar(half * 0.9 + ri() * 0.3);
+      if (at && fresh) {
+        const w = host.group.localToWorld(at.p.clone());
+        this.breaks.push({
+          x: w.x,
+          y: w.y,
+          z: w.z,
+          nx: at.n.x,
+          ny: at.n.y,
+          nz: at.n.z,
+          stage: k,
+        });
+      }
+      // parede escura: a marca que se vê é o concreto claro exposto, não a fuligem
+      const mark =
+        at && at.lum < 0.22
+          ? { edge: C.exposedEdge, mid: C.exposed }
+          : undefined;
       if (k === 1) {
         if (at) {
-          scorch(m, at.p, at.n, this.fit(at, (0.32 + ri() * 0.28) * s), ri);
+          scorch(
+            m,
+            at.p,
+            at.n,
+            this.fit(at, (0.32 + ri() * 0.28) * s),
+            ri,
+            mark,
+          );
           hole(m, at.p, at.n, this.fit(at, (0.1 + ri() * 0.08) * s), ri);
         }
         for (let j = 0; j < 2; j++) {
@@ -623,7 +704,7 @@ export class BuildingDamage {
         if (!imp.roof) rubble(m, base, 0.35 * s, 3, ri);
       } else if (k === 2) {
         if (at) {
-          scorch(m, at.p, at.n, this.fit(at, (0.6 + ri() * 0.3) * s), ri);
+          scorch(m, at.p, at.n, this.fit(at, (0.6 + ri() * 0.3) * s), ri, mark);
           hole(m, at.p, at.n, this.fit(at, (0.25 + ri() * 0.15) * s), ri);
           for (let j = 0; j < 2; j++)
             crack(m, at.p, at.n, (0.5 + ri() * 0.4) * s, ri);
@@ -647,7 +728,14 @@ export class BuildingDamage {
         rubble(m, base, 0.55 * s, 6, ri);
       } else {
         if (at) {
-          scorch(m, at.p, at.n, this.fit(at, (0.85 + ri() * 0.35) * s), ri);
+          scorch(
+            m,
+            at.p,
+            at.n,
+            this.fit(at, (0.85 + ri() * 0.35) * s),
+            ri,
+            mark,
+          );
           hole(
             m,
             at.p,

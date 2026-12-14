@@ -20,7 +20,9 @@ import { renderThumbnails } from './render/Thumbnails.ts';
 import { CameraController, blastShakeAmount } from './render/CameraController.ts';
 import { Effects } from './render/Effects.ts';
 import { FireLayer, fireLevel, type FireSite } from './render/FireLayer.ts';
-import { damageBudget } from './render/buildingDamage.ts';
+import { damageBudget, rngOf, seedOf, C as DAMAGE_COLORS, type Break } from './render/buildingDamage.ts';
+import { RubbleField } from './render/vfx/RubbleField.ts';
+import { BuildingCollapse, paletteOf } from './render/vfx/Collapse.ts';
 import { heatSources } from './render/vfx/heat.ts';
 import { airExplosion, buildingExplosion, vehicleExplosion } from './render/vfx/explosions.ts';
 import { disposeSharedResources } from './render/palette.ts';
@@ -255,6 +257,20 @@ export class GameRuntime {
   private readonly effects: Effects;
   /** Incêndio dos prédios danificados (08/12). */
   private readonly fires: FireLayer;
+  /** Pedaços de prédio com física, desabamentos em curso e as ruínas que ficam (só visual; `docs/DANO_EM_PREDIOS.md`). */
+  private readonly rubble = new RubbleField();
+  private collapses: BuildingCollapse[] = [];
+  /** Apoio dos pedaços: o chão, o telhado dos prédios e o monte das ruínas. */
+  private readonly rubbleGround = (x: number, z: number): number => {
+    let g = this.groundHeight(x, z);
+    for (const t of this.buildings.values()) {
+      const c = t.visual.group.position;
+      const h = t.visual.footprint * 0.42;
+      if (Math.abs(x - c.x) < h && Math.abs(z - c.z) < h && t.snap.progress >= 1) g = Math.max(g, t.visual.roofHeight * 0.85);
+    }
+    for (const c of this.collapses) g = Math.max(g, c.groundAt(x, z));
+    return g;
+  };
   private readonly fireSites: FireSite[] = [];
   private readonly units = new Map<number, TrackedUnit>();
   /** Veículos de carga do comércio (Fase 6) e a rota inspecionada. */
@@ -936,6 +952,9 @@ export class GameRuntime {
       if (!t) {
         const size = BUILDINGS[b.type].size;
         const center = new THREE.Vector2((b.cx + size / 2) * this.map.cellSize, (b.cy + size / 2) * this.map.cellSize);
+        // obra nova sobre uma ruína: o entulho sai
+        if (this.collapses.length)
+          this.collapses = this.collapses.filter((c) => !c.covers(center.x, center.y, (size * this.map.cellSize) / 2) || (c.dispose(), false));
         const visual = new BuildingVisual(b.id, b.type, b.owner, b.owner === this.mySlot, {
           center,
           cellSize: this.map.cellSize,
@@ -995,8 +1014,12 @@ export class GameRuntime {
       me?.population?.recruits ?? 0,
       this.lotCells,
     );
+    // prédio destruído à vista: desaba em vez de sumir
+    const fell = new Set<number>();
+    for (const e of s.events) if (e.type === 'destroyed' && e.entity === 'building') fell.add(e.id);
     for (const [id, t] of this.buildings) {
       if (!seenB.has(id)) {
+        if (fell.has(id) && !t.visual.remembered && t.snap.progress >= 1) this.collapseBuilding(t);
         t.visual.dispose();
         this.buildings.delete(id);
         this.selection.delete(id);
@@ -1434,6 +1457,56 @@ export class GameRuntime {
     // o portão sobe, o veículo espera ele abrir, sai, e o portão desce de novo (se houver mais na fila)
     const wait = best.visual.openShutter(4.2) + 0.15;
     unit.visual.rollOut(from, Math.PI / 2, way, speed, wait);
+  }
+
+  /** Desabamento do prédio destruído: o modelo sai do visual e desce tombando, com pedaços e poeira; fica a ruína. */
+  private collapseBuilding(t: TrackedBuilding): void {
+    const v = t.visual;
+    const c = v.group.position;
+    const { model, extras, dir, height } = v.detachForCollapse();
+    const col = new BuildingCollapse({
+      id: t.snap.id,
+      x: c.x,
+      z: c.z,
+      size: v.footprint,
+      height,
+      dir,
+      model,
+      extras,
+      rubble: this.rubble,
+      dust: (x, z, size) => this.effects.plume(new THREE.Vector3(x, 0.2, z), { count: Math.round(3 + size), size: 0.6 + size * 0.22, rise: 1.2, life: 3.5, spread: size * 0.45, ground: true, tone: 0.72 }),
+    });
+    this.scene.add(col.group);
+    this.collapses.push(col);
+    // sem limite de ruínas, uma guerra longa encheria o mapa: as mais antigas saem primeiro
+    while (this.collapses.length > 40) this.collapses.shift()!.dispose();
+  }
+
+  /** Estágio novo de dano: pedaços se soltam do ponto quebrado e caem com física. */
+  private dropChunks(t: TrackedBuilding, breaks: Break[]): void {
+    const r = rngOf(seedOf(t.snap.id, 515, breaks.length, breaks[0]!.stage));
+    const palette = paletteOf(t.visual.bodyParts, r, 6);
+    for (const b of breaks) {
+      const n = 2 + b.stage * 3;
+      for (let i = 0; i < n; i++) {
+        const out = 0.5 + r() * 1.2;
+        const c = r() < 0.5 ? DAMAGE_COLORS.concrete : palette[Math.floor(r() * palette.length)]!;
+        this.rubble.spawn(
+          {
+            x: b.x + b.nx * 0.12 + (r() - 0.5) * 0.3,
+            y: b.y + (r() - 0.5) * 0.3,
+            z: b.z + b.nz * 0.12 + (r() - 0.5) * 0.3,
+            vx: b.nx * out + (r() - 0.5) * 1.2,
+            vy: 0.6 + r() * 2,
+            vz: b.nz * out + (r() - 0.5) * 1.2,
+            size: 0.08 + r() * (0.08 + b.stage * 0.05),
+            color: new THREE.Color(c[0], c[1], c[2]),
+            rest: 20 + r() * 10,
+          },
+          r,
+        );
+      }
+    }
   }
 
   /**
@@ -2034,6 +2107,8 @@ export class GameRuntime {
       t.visual.setSelected(selected);
       const rally = t.snap.rally ? new THREE.Vector2(t.snap.rally.x, t.snap.rally.y) : null;
       t.visual.update(dt, t.snap.progress, frac, (selected || frac < 0.999 || t.snap.progress < 1 || upgrading) && !this.cameraCtl.closeUp, this.camera, rally, selected && t.snap.owner === this.mySlot, upgrading, t.snap.status === undefined || t.snap.status === 'ok');
+      const breaks = t.visual.takeBreaks();
+      if (breaks) this.dropChunks(t, breaks);
       // prédio pronto e muito danificado pega fogo antes de cair (o lembrado na névoa, não: não se vê o agora)
       const level = t.snap.progress >= 1 && !t.visual.remembered ? fireLevel(frac) : 0;
       if (level > 0) sites.push({ id: t.snap.id, x: t.visual.group.position.x, z: t.visual.group.position.z, size: t.visual.footprint, height: t.visual.roofHeight, level });
@@ -2070,6 +2145,8 @@ export class GameRuntime {
     this.animateTutorialMarks();
     if (this.weather) this.effects.storm = this.weather.state.storm;
     this.effects.update(dt);
+    this.rubble.update(dt, this.rubbleGround);
+    if (this.collapses.length) this.collapses = this.collapses.filter((c) => c.update(dt) || (c.dispose(), false));
     this.launchRumble(dt);
     for (let i = this.nukes.length - 1; i >= 0; i--)
       if (!this.nukes[i]!.update(this.paused ? 0 : dt)) {
@@ -2514,6 +2591,7 @@ export class GameRuntime {
    */
   private prewarm(): void {
     this.scene.add(this.effects.keepers());
+    this.scene.add(this.rubble.mesh);
     const heavy = this.opts.preset === 'high' || this.opts.preset === 'ultra' || this.opts.preset === 'ultraplus';
     let off = false;
     try {
@@ -5281,6 +5359,9 @@ export class GameRuntime {
     for (const t of this.units.values()) t.visual.dispose();
     for (const t of this.buildings.values()) t.visual.dispose();
     this.effects.dispose();
+    for (const c of this.collapses) c.dispose();
+    this.collapses = [];
+    this.rubble.dispose();
     this.fires.dispose();
     for (const n of this.nukes) n.dispose();
     this.nukes.length = 0;

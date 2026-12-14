@@ -34,3 +34,17 @@ quebram diferente. Os ids são os da partida (iguais para todos os jogadores).
 ## 4. Custo
 Até ~1.200 triângulos no estágio 3 (teste: abaixo de 2.500). Montar um estágio leva ~2–11 ms (raios contra o modelo);
 `damageBudget` deixa um prédio montar por quadro, e um bombardeio largo se espalha por alguns quadros.
+
+## 5. Pedaços que caem (física, 15/12, 1.8.29)
+Cada estágio novo solta pedaços do ponto onde o dano apareceu (`BuildingDamage.takeBreaks` → `GameRuntime.dropChunks`, 2 + 3×estágio).
+Eles vivem em `render/vfx/RubbleField.ts`: uma malha instanciada (até 480 pedaços, os mais antigos são reaproveitados) com
+gravidade, arrasto, quique com perda (0,3), atrito no chão, rotação que freia ao rolar e repouso. Parado, o pedaço deita na
+face, espera e afunda no chão. O chão é o terreno, o telhado dos prédios prontos (`rubbleGround`) e o monte das ruínas.
+Paredes escuras mostram o concreto claro por baixo da marca de fogo (`Surface.lum`), para o dano aparecer em prédio escuro.
+
+## 6. Desabamento e ruína
+O prédio pronto que cai (evento `destroyed`) não some mais: `render/vfx/Collapse.ts` (`BuildingCollapse`) separa o modelo
+(`BuildingVisual.detachForCollapse`), treme, tomba para o lado de onde veio o último golpe (pivô na base), afunda e achata em
+2–3 s, solta pedaços com a cor do próprio prédio (`paletteOf`) e levanta poeira em três ondas. No lugar fica uma ruína
+determinística (`ruinGeometry`: chão queimado, monte de entulho, tocos de parede de topo serrilhado e ferragem; menos de 3 mil
+triângulos) por 150 s, que afunda e some; obra nova no lugar a remove na hora. Só visual; teste em `src/test/destruicao.test.ts`.

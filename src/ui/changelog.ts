@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.29',
+    date: '15/12/2026',
+    items: [
+      "Prédios agora desabam: ao cair, o prédio treme, tomba para o lado de onde veio o golpe e afunda numa nuvem de poeira, e no lugar fica uma ruína com tocos de parede e entulho por um tempo. Os pedaços que se soltam com o dano caem de verdade: quicam, rolam, param no chão ou no telhado e somem aos poucos. Prédios escuros mostram melhor o estrago.",
+    ],
+  },
+  {
     version: '1.8.28',
     date: '15/12/2026',
     items: [
