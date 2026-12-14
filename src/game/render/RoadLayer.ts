@@ -37,9 +37,40 @@ const PLATE_SEG = 4;
  * contínua, sem placas flutuando nem enterradas. O asfalto é uma placa subdividida para acompanhar a curva dentro
  * da célula.
  */
-/** Largura da pista diagonal (fração da célula) e altura da placa (um pouco acima da calçada das peças retas). */
-const DIAG_WIDTH = 0.62;
-const DIAG_Y = 0.064;
+/** Meio-fio: largura (mundo) e alturas da calçada e do meio-fio (as mesmas das peças retas). */
+const CURB_W = 0.05;
+const WALK_H = 0.06;
+const CURB_H = 0.07;
+
+/** Saída de uma célula desenhada em faixa (16/12): direção unitária no plano xz e comprimento do centro até a borda. */
+interface RibbonExit {
+  ux: number;
+  uz: number;
+  len: number;
+}
+
+/** Ponto onde a borda (deslocada `r`) da saída `i` encontra a da saída seguinte `j` (no sentido do ângulo). */
+function miter(i: RibbonExit, j: RibbonExit, r: number): [number, number] {
+  // lado "para a frente" de i: normal +90°; lado "para trás" de j: normal −90°
+  const ax = -i.uz * r;
+  const az = i.ux * r;
+  const bx = j.uz * r;
+  const bz = -j.ux * r;
+  const det = i.ux * -j.uz - i.uz * -j.ux;
+  if (Math.abs(det) < 1e-6) return [ax, az];
+  // a + t·ui = b + s·uj
+  const dx = bx - ax;
+  const dz = bz - az;
+  const t = (dx * -j.uz - dz * -j.ux) / det;
+  return [ax + i.ux * t, az + i.uz * t];
+}
+
+/** Polígono (x, z) do mundo em geometria deitada: placa (altura 0) ou bloco de altura `h`. */
+function flat(points: readonly (readonly [number, number])[], h: number): THREE.BufferGeometry {
+  const shape = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const g = h > 0 ? new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }) : new THREE.ShapeGeometry(shape);
+  return g.rotateX(-Math.PI / 2);
+}
 
 /**
  * Saídas na diagonal (23/11): vizinha pela quina que não está ligada por nenhum dos dois lados (senão a ligação já
@@ -153,13 +184,14 @@ export class RoadLayer {
       }
       const d = { nw: road(cx - 1, cy - 1), ne: road(cx + 1, cy - 1), sw: road(cx - 1, cy + 1), se: road(cx + 1, cy + 1) };
       const diag = diagonalExits(c, d);
-      if (diag.length && !c.n && !c.s && !c.w && !c.e) {
-        diagonalOnly.add(i);
-        this.diagonalTile(b, cx, cy, diag);
+      if (diag.length) {
+        // com saída pela quina, a célula inteira vira uma faixa contínua (pista, calçada e meio-fio do mesmo
+        // corte das retas, emendados em esquadro): a diagonal não é mais uma placa por cima da peça reta
+        if (!c.n && !c.s && !c.w && !c.e) diagonalOnly.add(i);
+        this.ribbonTile(b, cx, cy, c, diag);
         continue;
       }
       this.tile(b, cx, cy, c, d);
-      for (const [dx, dy] of diag) this.diagonalArm(b, cx, cy, dx, dy);
     }
     // a rodovia não leva energia: sem postes nas células dela
     this.lampAt = [];
@@ -266,43 +298,64 @@ export class RoadLayer {
   }
 
   /**
-   * Estrada na diagonal (23/11): células que só se tocam pela quina viram uma pista inclinada, de quina a quina, com
-   * calçada dos dois lados e a faixa tracejada no meio. Cada saída diagonal é um braço do centro até a quina; o braço
-   * da vizinha começa na mesma quina, então a pista segue reta e contínua de uma célula para a outra.
+   * Célula com estrada na diagonal (16/12; antes, 23/11, uma placa inclinada por cima da peça reta): a pista é desenhada
+   * como faixa a partir do centro até cada saída (meio da borda nas retas, quina nas diagonais), com o mesmo corte da
+   * peça reta (pista de 70% da célula, calçada de 15% e meio-fio de cada lado). Entre duas saídas vizinhas, calçada e
+   * meio-fio dobram em esquadro (ponto de encontro das bordas); a vizinha pela quina começa na mesma quina com o mesmo
+   * corte, então a diagonal segue contínua, e a vizinha reta encaixa na borda como em qualquer peça reta.
    */
-  private diagonalTile(b: PartBuilder, cx: number, cy: number, exits: readonly (readonly [number, number])[]): void {
+  private ribbonTile(b: PartBuilder, cx: number, cy: number, c: { n: boolean; s: boolean; w: boolean; e: boolean }, diag: readonly (readonly [number, number])[]): void {
     const cs = this.cellSize;
     const x = (cx + 0.5) * cs;
     const z = (cy + 0.5) * cs;
-    const w = cs * DIAG_WIDTH;
-    // miolo: um losango de pista no centro, para as junções em V ficarem fechadas
-    b.add(new THREE.PlaneGeometry(w, w, 2, 2).rotateX(-Math.PI / 2).rotateY(Math.PI / 4), ASPHALT, { pos: [x, DIAG_Y, z] });
-    for (const [dx, dy] of exits) this.diagonalArm(b, cx, cy, dx, dy, true);
-  }
-
-  /** Braço de pista diagonal do centro da célula até a quina (dx, dy); `walks` põe a calçada dos lados. */
-  private diagonalArm(b: PartBuilder, cx: number, cy: number, dx: number, dy: number, walks = false): void {
-    const cs = this.cellSize;
-    const x = (cx + 0.5) * cs;
-    const z = (cy + 0.5) * cs;
-    const len = (cs * Math.SQRT2) / 2;
-    const w = cs * DIAG_WIDTH;
-    const ang = -Math.atan2(dy, dx);
-    const mx = x + (dx * cs) / 4;
-    const mz = z + (dy * cs) / 4;
-    // a placa sai um pouco além da quina: as duas metades se sobrepõem e não fica fresta
-    b.add(new THREE.PlaneGeometry(len + 0.04, w, PLATE_SEG, 2).rotateX(-Math.PI / 2), ASPHALT, { pos: [mx, DIAG_Y, mz], rot: [0, ang, 0] });
-    // faixa central tracejada (dois traços por braço)
-    for (const t of [0.3, 0.75]) b.box(cs * 0.2, 0.01, 0.07, PAINT, [x + dx * (cs / 2) * t, DIAG_Y + 0.012, z + dy * (cs / 2) * t], [0, ang, 0]);
-    if (!walks) return;
-    // calçada com meio-fio dos dois lados da pista
-    const px = -dy / Math.SQRT2;
-    const pz = dx / Math.SQRT2;
     const sw = cs * SIDEWALK_FRAC;
-    for (const side of [-1, 1]) {
-      const off = w / 2 + sw / 2;
-      b.box(len, 0.06, sw, SIDEWALK, [mx + px * off * side, 0.03, mz + pz * off * side], [0, ang, 0]);
-      b.box(len, 0.07, 0.05, CURB, [mx + px * (w / 2) * side, 0.035, mz + pz * (w / 2) * side], [0, ang, 0]);
+    const a = cs / 2 - sw;
+    const exits: RibbonExit[] = [];
+    if (c.n) exits.push({ ux: 0, uz: -1, len: cs / 2 });
+    if (c.s) exits.push({ ux: 0, uz: 1, len: cs / 2 });
+    if (c.w) exits.push({ ux: -1, uz: 0, len: cs / 2 });
+    if (c.e) exits.push({ ux: 1, uz: 0, len: cs / 2 });
+    for (const [dx, dy] of diag) exits.push({ ux: dx / Math.SQRT2, uz: dy / Math.SQRT2, len: (cs * Math.SQRT2) / 2 });
+    exits.sort((p, q) => Math.atan2(p.uz, p.ux) - Math.atan2(q.uz, q.ux));
+    // fim de linha: um toco do outro lado, fechado por calçada
+    const dead = exits.length === 1 ? exits[0]! : null;
+    if (dead) exits.push({ ux: -dead.ux, uz: -dead.uz, len: 0 });
+    const n = exits.length;
+    const end = (e: RibbonExit, r: number, side: 1 | -1): [number, number] => [x + e.ux * e.len - e.uz * r * side, z + e.uz * e.len + e.ux * r * side];
+    const at = (p: [number, number]): [number, number] => [x + p[0], z + p[1]];
+    // pista: as bordas de cada saída e os cantos entre elas
+    const pave: [number, number][] = [];
+    for (let k = 0; k < n; k++) {
+      const e = exits[k]!;
+      const next = exits[(k + 1) % n]!;
+      pave.push(end(e, a, -1), end(e, a, 1), at(miter(e, next, a)));
+    }
+    b.add(flat(pave, 0), ASPHALT, { pos: [0, 0.002, 0] });
+    // calçada e meio-fio entre cada par de saídas vizinhas
+    const band = (e: RibbonExit, next: RibbonExit, r1: number, r2: number): [number, number][] => [end(e, r1, 1), at(miter(e, next, r1)), end(next, r1, -1), end(next, r2, -1), at(miter(e, next, r2)), end(e, r2, 1)];
+    for (let k = 0; k < n; k++) {
+      const e = exits[k]!;
+      const next = exits[(k + 1) % n]!;
+      b.add(flat(band(e, next, a, a + sw), WALK_H), SIDEWALK);
+      b.add(flat(band(e, next, a, a + CURB_W), CURB_H), CURB);
+    }
+    if (dead) {
+      // toco: calçada de ponta a ponta atrás do centro
+      const o = exits[1]!;
+      const px = -o.uz;
+      const pz = o.ux;
+      const R = a + sw;
+      const q = (r: number, t: number): [number, number] => [x + px * r + o.ux * t, z + pz * r + o.uz * t];
+      b.add(flat([q(-R, 0), q(R, 0), q(R, sw), q(-R, sw)], WALK_H), SIDEWALK);
+      b.add(flat([q(-a, 0), q(a, 0), q(a, CURB_W), q(-a, CURB_W)], CURB_H), CURB);
+    }
+    // faixa central tracejada em cada saída (nas retas, no mesmo lugar das peças retas)
+    for (const e of exits) {
+      if (!e.len) continue;
+      const ang = -Math.atan2(e.uz, e.ux);
+      // reta: um traço no meio da meia-célula (como a peça reta); diagonal: dois ao longo da meia-diagonal
+      const marks = e.len > cs * 0.6 ? [0.3, 0.75] : [0.5];
+      for (const t of marks) b.box(cs * 0.2, 0.01, 0.07, PAINT, [x + e.ux * e.len * t, 0.014, z + e.uz * e.len * t], [0, ang, 0]);
     }
   }
 

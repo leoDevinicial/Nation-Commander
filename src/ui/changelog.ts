@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.37',
+    date: '16/12/2026',
+    items: [
+      "Estradas na diagonal refeitas: agora seguem contínuas, com a mesma largura das retas e calçada e meio-fio dobrando certinho na emenda, sem a pista estreita colada por cima da reta.",
+    ],
+  },
+  {
     version: '1.8.36',
     date: '16/12/2026',
     items: [

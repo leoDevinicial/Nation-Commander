@@ -3447,7 +3447,7 @@ export class GameRuntime {
 
   /**
    * Caminho de `a` até `b`. Reto ou quase reto: em L (primeiro o eixo mais longo). Na diagonal (23/11): uma linha de
-   * células que se tocam pela quina, desenhada como pista inclinada (`RoadLayer.diagonalTile`).
+   * células que se tocam pela quina, desenhada como pista inclinada (`RoadLayer.ribbonTile`).
    */
   private roadPath(a: { cx: number; cy: number }, b: { cx: number; cy: number }): { cx: number; cy: number }[] {
     const dx = Math.abs(b.cx - a.cx);

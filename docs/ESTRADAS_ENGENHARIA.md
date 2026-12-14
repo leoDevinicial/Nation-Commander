@@ -164,3 +164,11 @@ remove. Os engenheiros também acompanham as ondas e detectam as minas pelo cami
   célula fértil ao alcance; salvamentos antigos são limpos ao carregar.
 - **Poça de petróleo sobre a estrada:** a decoração da jazida (`TerrainFactory`, `buildOil`) some quando uma estrada,
   lote ou construção passa por cima do centro dela.
+
+## Diagonal em faixa contínua (16/12, 1.8.37)
+Feedback com imagem: a pista diagonal era uma placa mais estreita (62% da célula) posta por cima da peça reta, com a
+calçada e o meio-fio da reta cruzando por baixo e as pontas soltas na emenda. Agora toda célula com saída pela quina é
+desenhada por `RoadLayer.ribbonTile`: faixa do centro até cada saída (meio da borda nas retas, quina nas diagonais) com
+o mesmo corte da peça reta (pista de 70%, calçada de 15% e meio-fio de cada lado); entre saídas vizinhas, calçada e
+meio-fio dobram em esquadro (`miter`), e o fim de linha fecha com calçada. A vizinha reta encaixa na borda como sempre.
+Só visual; teste em `src/test/estradaDiagonal.test.ts`.
