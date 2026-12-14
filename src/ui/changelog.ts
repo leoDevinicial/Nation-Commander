@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.32',
+    date: '15/12/2026',
+    items: [
+      "Destruição mais satisfatória: os blocos que se soltam dos prédios não param mais no ar. Eles caem na superfície de verdade (telhado, laje ou chão), quicam tombando, deslizam e rolam antes de parar, levantam uma baforada de pó e soltam lascas no choque, e voltam a cair se o prédio de baixo desabar. O prédio que desaba termina com tremor e estrondo.",
+    ],
+  },
+  {
     version: '1.8.31',
     date: '15/12/2026',
     items: [

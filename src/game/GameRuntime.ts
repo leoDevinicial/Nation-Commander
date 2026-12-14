@@ -261,17 +261,34 @@ export class GameRuntime {
   /** Pedaços de prédio com física, desabamentos em curso e as ruínas que ficam (só visual; `docs/DANO_EM_PREDIOS.md`). */
   private readonly rubble = new RubbleField();
   private collapses: BuildingCollapse[] = [];
-  /** Apoio dos pedaços: o chão, o telhado dos prédios e o monte das ruínas. */
-  private readonly rubbleGround = (x: number, z: number): number => {
+  /**
+   * Apoio dos pedaços: o chão, a superfície real dos prédios prontos (grade de raios, `SurfaceField`) e o monte das
+   * ruínas. 16/12: antes era uma caixa na altura do tipo (no QG, 5,1) e os blocos paravam no ar.
+   */
+  private readonly rubbleGround = (x: number, z: number, y = Infinity): number => {
     let g = this.groundHeight(x, z);
+    // só conta a superfície que está embaixo do pedaço (com folga para o passo que acabou de afundar nela)
+    const reach = y + 0.25;
     for (const t of this.buildings.values()) {
+      if (t.snap.progress < 1) continue;
       const c = t.visual.group.position;
-      const h = t.visual.footprint * 0.42;
-      if (Math.abs(x - c.x) < h && Math.abs(z - c.z) < h && t.snap.progress >= 1) g = Math.max(g, t.visual.roofHeight * 0.85);
+      const h = t.visual.footprint / 2;
+      if (Math.abs(x - c.x) >= h || Math.abs(z - c.z) >= h) continue;
+      const ready = t.visual.hasSurface;
+      const s = t.visual.surfaceAt(x, z, this.surfaceBudget > 0);
+      if (!ready && s !== null) this.surfaceBudget--;
+      // grade ainda por montar (orçamento do quadro gasto): só o chão neste quadro
+      if (s !== null && s <= reach) g = Math.max(g, s);
     }
-    for (const c of this.collapses) g = Math.max(g, c.groundAt(x, z));
+    for (const c of this.collapses) {
+      const r = c.groundAt(x, z);
+      if (r <= reach) g = Math.max(g, r);
+    }
     return g;
   };
+  private lastImpactAt = 0;
+  /** Grades de altura de prédio que ainda podem ser montadas neste quadro (~5–9 ms cada). */
+  private surfaceBudget = 1;
   /** Apoio dos fogos no chão (16/12): terreno, monte das ruínas e carcaças dos veículos destruídos. */
   private readonly fireSupport = (x: number, z: number): number => {
     let g = this.groundHeight(x, z);
@@ -1491,7 +1508,14 @@ export class GameRuntime {
       model,
       extras,
       rubble: this.rubble,
-      dust: (x, z, size, wave, toward) => this.effects.dust(x, z, size, { toward, strength: wave === 0 ? 0.6 : wave === 1 ? 0.8 : 1.1 }),
+      dust: (x, z, size, wave, toward) => {
+        this.effects.dust(x, z, size, { toward, strength: wave === 0 ? 0.6 : wave === 1 ? 0.8 : 1.1 });
+        // o prédio bate no chão: tremor e estrondo grave, maiores nos prédios grandes
+        if (wave === 2) {
+          this.blastShake(new THREE.Vector3(x, 0, z), size > 4);
+          audio.playWide('carpet_rumble', x, z, Math.min(0.35, 0.12 + size * 0.03));
+        }
+      },
     });
     this.scene.add(col.group);
     this.collapses.push(col);
@@ -2134,7 +2158,11 @@ export class GameRuntime {
       const rally = t.snap.rally ? new THREE.Vector2(t.snap.rally.x, t.snap.rally.y) : null;
       t.visual.update(dt, t.snap.progress, frac, (selected || frac < 0.999 || t.snap.progress < 1 || upgrading) && !this.cameraCtl.closeUp, this.camera, rally, selected && t.snap.owner === this.mySlot, upgrading, t.snap.status === undefined || t.snap.status === 'ok');
       const breaks = t.visual.takeBreaks();
-      if (breaks) this.dropChunks(t, breaks);
+      if (breaks) {
+        // os pedaços vão cair também neste prédio: a superfície dele precisa existir já
+        if (!t.visual.hasSurface) t.visual.surfaceAt(0, 0, true);
+        this.dropChunks(t, breaks);
+      }
       // prédio pronto e muito danificado pega fogo antes de cair (o lembrado na névoa, não: não se vê o agora)
       const level = t.snap.progress >= 1 && !t.visual.remembered ? fireLevel(frac) : 0;
       if (level > 0) {
@@ -2186,6 +2214,7 @@ export class GameRuntime {
     this.animateTutorialMarks();
     if (this.weather) this.effects.storm = this.weather.state.storm;
     this.effects.update(dt);
+    this.surfaceBudget = 1;
     this.rubble.update(dt, this.rubbleGround);
     if (this.collapses.length) this.collapses = this.collapses.filter((c) => c.update(dt) || (this.endCollapse(c), false));
     this.launchRumble(dt);
@@ -2633,6 +2662,20 @@ export class GameRuntime {
   private prewarm(): void {
     this.scene.add(this.effects.keepers());
     this.scene.add(this.rubble.mesh);
+    // choque forte de um pedaço: baforada de pó e duas lascas (no máximo ~8 por segundo)
+    this.rubble.onImpact = (x, y, z, speed, size) => {
+      const now = performance.now();
+      if (now - this.lastImpactAt < 120 || size < 0.16) return;
+      this.lastImpactAt = now;
+      this.effects.puff(x, y, z, size);
+      if (size < 0.22 || speed < 3.4) return;
+      for (let i = 0; i < 2; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const out = 0.8 + Math.random() * 1.2;
+        const c = DAMAGE_COLORS.concrete;
+        this.rubble.spawn({ x, y: y + 0.1, z, vx: Math.cos(a) * out, vy: 1.2 + Math.random() * 1.4, vz: Math.sin(a) * out, size: size * (0.3 + Math.random() * 0.15), color: new THREE.Color(c[0], c[1], c[2]), rest: 8 + Math.random() * 6 });
+      }
+    };
     const heavy = this.opts.preset === 'high' || this.opts.preset === 'ultra' || this.opts.preset === 'ultraplus';
     let off = false;
     try {

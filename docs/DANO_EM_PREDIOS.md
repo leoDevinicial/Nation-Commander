@@ -48,3 +48,23 @@ O prédio pronto que cai (evento `destroyed`) não some mais: `render/vfx/Collap
 2–3 s, solta pedaços com a cor do próprio prédio (`paletteOf`) e levanta poeira em três ondas. No lugar fica uma ruína
 determinística (`ruinGeometry`: chão queimado, monte de entulho, tocos de parede de topo serrilhado e ferragem; menos de 3 mil
 triângulos) por 150 s, que afunda e some; obra nova no lugar a remove na hora. Só visual; teste em `src/test/destruicao.test.ts`.
+
+## 7. Apoio real dos pedaços e queda com peso (16/12, 1.8.32)
+**Blocos no ar.** O apoio dos pedaços era uma caixa invisível em 42% do lado do prédio a 85% da altura do tipo: no QG
+(altura 6) o "telhado" ficava a 5,1, acima das alas, e os blocos paravam no ar ao lado da torre. Além disso, um
+pedaço parado nunca conferia o apoio de novo: se o prédio de baixo caía, ele ficava flutuando.
+
+- `render/vfx/surfaceField.ts` (`SurfaceField`): grade de raios verticais (5×5 a 9×9) contra o próprio modelo, feita
+  uma vez por modelo (`BuildingVisual.surfaceAt`; uma por quadro no `rubbleGround`, e já no quadro em que o prédio
+  solta pedaços).
+- O apoio depende da altura do pedaço (`Ground(x, z, y)`): só conta a superfície que está embaixo dele. Quem vem de
+  cima pousa no telhado; quem está ao lado da parede cai até o chão.
+- Parado, o pedaço confere o apoio a cada 0,3 s e volta a cair se ele sumiu; deita na face em 0,35 s, sem tranco.
+- Contato: quica com perda e sai tombando de novo (giro novo a cada quique); no chão desliza freando (atrito pelo
+  tempo) e rola (giro acompanha o deslocamento) antes de parar.
+- Choque forte (`RubbleField.onImpact`): baforada de pó (`Effects.puff`) e, nos pedaços grandes, duas lascas; no
+  máximo ~8 por segundo.
+- Fim da queda do prédio (última onda de poeira): tremor de câmera e estrondo grave (`carpet_rumble`) pelo tamanho.
+
+Conferido: 200 pedaços sobre QG, quartel e prefeitura, todos parados rente à superfície (vão máximo 0,000). Testes
+em `src/test/destruicao.test.ts`.

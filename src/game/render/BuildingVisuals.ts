@@ -14,6 +14,7 @@ import type { SpecId } from '../../../shared/sim/upgrades.ts';
 import { C, PartBuilder, type ModelLayers } from './models/kit.ts';
 import { box, cyl, factionColor, mat, mesh, sharedMaterial } from './palette.ts';
 import { findFireAnchors, type FireAnchor } from './vfx/fireAnchors.ts';
+import { SurfaceField } from './vfx/surfaceField.ts';
 
 function layerMeshes(l: ModelLayers, owner: number, era = 1): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
@@ -273,6 +274,27 @@ export class BuildingVisual {
    * começa com o prédio a 60% de vida, então o lado atingido já é conhecido). Com `allow` falso e nada guardado, não
    * calcula (o `GameRuntime` deixa um cálculo por quadro: ~2–6 ms cada).
    */
+  /** Altura real do topo (16/12), para os pedaços que caem no prédio; refeita quando o modelo muda. */
+  private surface: SurfaceField | null = null;
+
+  /**
+   * Altura do modelo em (x, z) no mundo: -1 fora do prédio; null se a grade ainda não existe e `allow` é falso (o
+   * `GameRuntime` deixa montar uma por quadro, ~5–9 ms).
+   */
+  surfaceAt(x: number, z: number, allow: boolean): number | null {
+    if (!this.surface) {
+      if (!allow) return null;
+      this.group.updateMatrixWorld(true);
+      this.surface = SurfaceField.build(this.parts, this.group.position, this.size, this.height);
+    }
+    return this.surface.at(x, z);
+  }
+
+  /** A grade de altura já existe para o modelo atual. */
+  get hasSurface(): boolean {
+    return this.surface !== null;
+  }
+
   /** Os pontos do fogo já foram calculados para o modelo atual. */
   get hasFireAnchors(): boolean {
     return this.anchors !== null;
@@ -459,6 +481,7 @@ export class BuildingVisual {
   private applyModel(def: BuildingModel): void {
     // as geometrias são compartilhadas (cache por nível/especialização): só os meshes são trocados
     this.anchors = null;
+    this.surface = null;
     this.parts.clear();
     this.detail.clear();
     for (const m of layerMeshes(def.base, this.owner, this.era)) this.parts.add(m);

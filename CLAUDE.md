@@ -263,6 +263,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   (`render/buildingDamage.ts`, `damageStage`), assentada no lado dos impactos vistos (`BuildingVisual.noteHit`, raio
   contra o modelo) e variação pela semente do prédio (`seedOf`/`rngOf`); um prédio monta por quadro (`damageBudget`).
   1.8.29: pedaços com física (`render/vfx/RubbleField.ts`) e desabamento com ruína (`render/vfx/Collapse.ts`, seções 5–6).
+  1.8.32 (seção 7): apoio dos pedaços pela superfície real (`vfx/surfaceField.ts`, `BuildingVisual.surfaceAt`; `Ground(x, z, y)`
+  só conta o que está embaixo), pedaço parado que volta a cair, deslize e rolamento, poeira e lascas no choque.
   Só visual; testes em `src/test/danoPredios.test.ts` e `src/test/destruicao.test.ts`.
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886
   e SeaMan (nicks exatos); cívicas, uma de cada por nação; atraem casas/comércio e, na área (`Simulation.honorCovers`),

@@ -479,6 +479,39 @@ export class Effects {
     }
   }
 
+  /** Baforada de pó de um pedaço que bate no chão: pequena, baixa e curta (sem empurrar o resto do ar). */
+  puff(x: number, y: number, z: number, size: number): void {
+    const n = this.density > 0.6 ? 3 : 2;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const c = 0.52 + Math.random() * 0.1;
+      const sz = size * (1.2 + Math.random() * 0.8);
+      this.smokeField.emit({
+        x: x + Math.cos(a) * size * 0.3,
+        y: y + 0.05,
+        z: z + Math.sin(a) * size * 0.3,
+        vx: Math.cos(a) * (0.5 + Math.random() * 0.6),
+        vy: 0.25 + Math.random() * 0.3,
+        vz: Math.sin(a) * (0.5 + Math.random() * 0.6),
+        life: 1.4 + Math.random() * 0.8,
+        s0: sz * 0.5,
+        s1: sz * 2.2,
+        grow: 0.35,
+        drag: 2.6,
+        lift: -0.08,
+        windK: 0.4,
+        r: c * 1.02,
+        g: c * 0.97,
+        b: c * 0.88,
+        alpha: 0.55,
+        fadeIn: 0.04,
+        fadeOut: 1.4,
+        h0: 0,
+        h1: 0,
+      });
+    }
+  }
+
   /** Clarões de explosão no flare de lente (no máximo 2 ao mesmo tempo: não vira um flare por estouro). */
   private readonly blasts: { key: string; pos: THREE.Vector3; t: number; life: number; peak: number }[] = [];
   private blastSeq = 0;
