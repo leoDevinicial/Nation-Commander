@@ -341,7 +341,7 @@ describe('GameClient: ordens numeradas e reenvio na volta (KNPS Fase 3)', () => 
     const { c, lost } = await connect();
     FakeWs.all[0]!.onclose?.({ code: 1006, reason: '' });
     c.send(move(1));
-    await vi.advanceTimersByTimeAsync(9000);
+    await vi.advanceTimersByTimeAsync(11_000);
     c.send(move(2));
     const i = FakeWs.all.length - 1;
     await FakeWs.all[i]!.accept({ orderSeq: true });

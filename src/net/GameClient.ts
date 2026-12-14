@@ -35,15 +35,22 @@ const PING_MS = 2500;
  * proxy cortou). Conta pings, e não tempo, porque o navegador atrasa os relógios da aba em segundo plano.
  */
 const DEAD_AFTER_PINGS = 3;
+/**
+ * Na partida (snapshots chegando 10 por segundo), 2 pings seguidos sem nenhuma mensagem de volta já são queda (13/12):
+ * com 3, a conexão que morre calada levava ~9 s para ser percebida (medido de ponta a ponta), e as ordens dadas nesse
+ * tempo passavam do prazo de reenvio.
+ */
+const DEAD_AFTER_PINGS_IN_MATCH = 2;
 /** Mensagens que só o servidor remoto atende (o servidor local da partida contra a IA não tem rede nem banco). */
 const REMOTE_ONLY = new Set<ClientMessage['t']>(['feedback', 'client_diag', 'community_join', 'community_leave', 'community_say', 'community_report', 'community_mod', 'list_rooms', 'join_room', 'local_match']);
 /** Abrir a conexão e receber o `welcome` não pode passar disso (ms). */
 const OPEN_TIMEOUT_MS = 9000;
 /**
  * KNPS Fase 3 (13/12): ordens dadas há até este tempo (ms) são reenviadas na volta de uma queda; as mais velhas viram
- * aviso. Cobre a conexão que morre sem avisar: o navegador só percebe depois de 2 pings sem resposta (~5 a 7,5 s).
+ * aviso. Cobre a conexão que morre sem avisar: na partida, o navegador percebe depois de 2 pings sem resposta (5 a
+ * 7,5 s), mais a volta.
  */
-export const ORDER_RESEND_MS = 8000;
+export const ORDER_RESEND_MS = 10_000;
 /** Ordens guardadas no máximo (as mais velhas saem primeiro). */
 const ORDER_OUTBOX_MAX = 32;
 /** Ordem já entregue ao socket é esquecida depois disso (ms): bem depois de uma queda silenciosa ser percebida. */
@@ -104,6 +111,8 @@ export class GameClient {
   readonly stats = new NetStats();
   /** KNPS Fase 3: o servidor desta conexão numera as ordens (`orderSeq` no `welcome`). */
   private orderSeqOn = false;
+  /** Esta conexão já recebeu snapshot (está numa partida): a queda calada é percebida mais cedo. */
+  private snapshotsFlowing = false;
   private orderSeq = 0;
   private outbox: PendingOrder[] = [];
   /** Conexão nova esperando o `orders_seen`: ordens novas aguardam, para irem depois das reenviadas. */
@@ -343,6 +352,7 @@ export class GameClient {
     if (this.ws !== ws) return;
     this.unanswered = 0;
     this.stats.message(bytes, msg.t === 'snapshot');
+    if (msg.t === 'snapshot') this.snapshotsFlowing = true;
     if (msg.t === 'welcome') {
       this.clearOpenTimer();
       this.attempts = 0;
@@ -399,6 +409,7 @@ export class GameClient {
     this.inbox = Promise.resolve();
     this.pendingBinary = 0;
     this.unanswered = 0;
+    this.snapshotsFlowing = false;
     this.stats.reset();
     // conexão que não abre nem responde ao hello (rede presa): desiste desta e tenta outra
     this.clearOpenTimer();
@@ -512,7 +523,7 @@ export class GameClient {
   private startPing(): void {
     this.stopPing();
     this.pingTimer = setInterval(() => {
-      if (this.unanswered >= DEAD_AFTER_PINGS) {
+      if (this.unanswered >= (this.snapshotsFlowing ? DEAD_AFTER_PINGS_IN_MATCH : DEAD_AFTER_PINGS)) {
         this.dropDead();
         return;
       }

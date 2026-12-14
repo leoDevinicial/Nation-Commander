@@ -98,7 +98,7 @@ o Mali também teve uma perda de contexto gráfico de verdade, que voltou sozinh
 
 ## 13/12 — ordens dadas na queda (KNPS Fase 3)
 
-As ordens têm número (`seq`) e o navegador guarda as de até 8 s. Na volta, o servidor diz a última que recebeu
+As ordens têm número (`seq`) e o navegador guarda as de até 10 s. Na volta, o servidor diz a última que recebeu
 (`orders_seen`) e o navegador reenvia só as seguintes; as mais velhas viram aviso e entram em "Ordens não enviadas" no
 painel de conexão. Detalhes em [`knps/KNPS_FASE0_13_12.md`](knps/KNPS_FASE0_13_12.md#9-fases-2a-2c-3-e-5-1312).
 

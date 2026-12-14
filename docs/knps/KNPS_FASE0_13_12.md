@@ -403,7 +403,7 @@ partida de 515 entidades).
   Não numerados: a pilotagem do drone e as ordens da batalha local das operações.
 - **Navegador (`GameClient`):** toda ordem numerada fica guardada (até 32). Na volta:
   - já chegou (número até o `orders_seen`): descartada;
-  - dada há até 8 s (`ORDER_RESEND_MS`): reenviada, na ordem, antes das novas (as novas esperam o `orders_seen`);
+  - dada há até 10 s (`ORDER_RESEND_MS`): reenviada, na ordem, antes das novas (as novas esperam o `orders_seen`);
   - mais velha: aviso "Ordens dadas durante a queda da conexão não chegaram ao servidor…" e entra na conta "Ordens não
     enviadas" do painel.
   O prazo é 8 s, e não os 3 s do plano, porque uma conexão que morre sem avisar só é percebida depois de 2 pings sem
@@ -440,6 +440,29 @@ Testes:
 
 Suíte: 997 testes passam; lint, typecheck e build do navegador sem erro. `ordem` depois das mudanças: p50 25 ms, p95
 48,5 ms (igual à linha de base).
+
+### Teste de ponta a ponta (13/12, servidor real + proxy TCP + navegador)
+
+Servidor de verdade (`server/index.ts`), um proxy TCP no meio que derruba (`reset`) ou cala a conexão sem fechar
+(`mute`), o `GameClient` real em Node e o Chromium pelo menu do jogo, contra a IA:
+
+| Cenário | Resultado |
+|---|---|
+| Sem queda: 20 ordens | 20 aplicadas, 0 repetidas |
+| Queda com reset no meio de 15 ordens | 15 aplicadas, 0 repetidas |
+| Conexão calada (sem aviso) no meio de 7 ordens | **antes da correção: 5 perdidas**; depois: 7 aplicadas |
+| Queda de 11 s | 2 vencidas, aviso e contador "Ordens não enviadas" = 2 |
+| Governo (orçamento) ida e volta, sem queda e depois de uma queda | 682/819 ms (p50/p95, código antigo) → 21/53 ms; 47–52 ms depois da queda |
+| Laço parado com salvamento a cada 2 s, 504 tropas (sonda externa) | 47 → 20 ms |
+| Navegador: queda calada | percebida em ~5,4 s; a tropa chegou ao destino; queda de 12 s mostra o aviso e o painel |
+
+O teste achou um problema: a conexão calada só era percebida em ~9 s (3 pings), depois da janela de reenvio de 8 s, e
+as ordens vencidas se perdiam. Correção: na partida (snapshots chegando) a conexão é dada como morta depois de 2 pings
+sem resposta (`DEAD_AFTER_PINGS_IN_MATCH`, ~5,4–6,6 s medidos) e a janela de reenvio subiu para 10 s.
+
+No navegador sem placa de vídeo (swiftshader) o governo levou ~0,7–0,9 s, contra 4–50 ms do mesmo servidor com o
+cliente em Node: provavelmente o quadro lento do renderizador por software atrasando a leitura da mensagem (não
+medido em máquina com GPU).
 
 ### O que falta para dizer "validado"
 
