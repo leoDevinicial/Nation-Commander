@@ -1,6 +1,6 @@
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { gunzipSync, gzip, gzipSync } from 'node:zlib';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RoomSave } from './Room.ts';
 import { log } from './logger.ts';
@@ -35,6 +35,15 @@ export const MAX_SAVE_AGE_MS = 12 * 60 * 60_000;
 
 export function encodeSave(save: RoomSave): string {
   return gzipSync(Buffer.from(JSON.stringify(save))).toString('base64');
+}
+
+/**
+ * Igual ao `encodeSave`, mas a compressão roda fora do laço (no pool de threads do Node): o laço das partidas não fica
+ * parado esperando o gzip (KNPS Fase 2c, 13/12). O resultado é o mesmo texto.
+ */
+export function encodeSaveAsync(save: RoomSave): Promise<string> {
+  const raw = Buffer.from(JSON.stringify(save));
+  return new Promise((resolve, reject) => gzip(raw, (err, out) => (err ? reject(err) : resolve(out.toString('base64')))));
 }
 
 export function decodeSave(blob: string): RoomSave {

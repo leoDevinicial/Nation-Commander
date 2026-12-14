@@ -195,6 +195,13 @@ export class Room {
    */
   private readonly orderQueued = new Map<Slot, number>();
   private readonly orderApplied = new Map<Slot, number>();
+  /**
+   * KNPS Fase 3 (13/12): última ordem numerada (`seq`) recebida de cada jogador nesta partida. Repetida ou mais velha é
+   * ignorada; na volta de uma queda, o jogador recebe esse número (`orders_seen`) e reenvia só as seguintes. Não vai no
+   * salvamento: depois de um reinício do servidor, as ordens dos últimos segundos reenviadas valem (o estado voltou ao
+   * salvamento, de antes delas).
+   */
+  private readonly orderSeq = new Map<Slot, number>();
   paused = false;
   pausedBy: string | null = null;
   speed: GameSpeed = 1;
@@ -657,6 +664,7 @@ export class Room {
     this.reportSamples = [this.sampleReport()];
     this.applyNationalModifiers();
     this.status = 'playing';
+    this.orderSeq.clear();
     this.startedAt = this.now();
     this.paused = false;
     this.speed = 1;
@@ -1149,6 +1157,9 @@ export class Room {
     if (!national || !sim) return;
     national.registerTacticalEvents(tickEvents);
     let diplomacyChanged = false;
+    // KNPS Fase 2a (13/12): quem mexeu no orçamento ou na pesquisa recebe o estado novo já neste tick (antes esperava a
+    // virada do dia, até 1 s, e o painel voltava ao valor antigo nesse meio-tempo)
+    const decided = new Set<Slot>();
     for (const { slot, cmd, conn } of this.pendingNational.splice(0, this.pendingNational.length)) {
       const err =
         cmd.type === 'set_budget'
@@ -1164,11 +1175,14 @@ export class Room {
                 : national.diplomaticAction(slot, cmd.action);
       if (err) conn?.send({ t: 'cmd_rejected', reason: err });
       else if (cmd.type === 'diplomacy' || cmd.type === 'decree' || cmd.type === 'request_respond') diplomacyChanged = true;
+      else if (conn) decided.add(slot);
       if (!err && (cmd.type === 'decree' || cmd.type === 'set_areas' || cmd.type === 'set_budget')) this.applyNationalModifiers();
     }
     if (sim.tick % TICKS_PER_DAY !== 0) {
       // decisões diplomáticas (contato, guerra, tratados) aparecem na hora, sem esperar o dia virar
       if (diplomacyChanged) this.broadcastNational();
+      // só para quem decidiu e sem eventos (eles continuam na fila e vão no próximo envio a todos, sem repetir)
+      else for (const slot of decided) this.playerBySlot(slot)?.conn?.send(this.nationalMessage(slot, [], false));
       return;
     }
     // Sandbox com a IA pausada: o governo inimigo também não mexe em orçamento nem diplomacia
@@ -1261,9 +1275,10 @@ export class Room {
       }));
   }
 
-  nationalCommand(conn: Connection, cmd: NationalCommand): void {
+  nationalCommand(conn: Connection, cmd: NationalCommand, seq?: number): void {
     const p = this.playerOf(conn);
     if (!p || this.status !== 'playing' || !this.national) return;
+    if (seq !== undefined && !this.freshOrder(p, seq, `national:${cmd.type}`)) return;
     // KAC-11: a mesma regra da pausa vale para as decisões nacionais (orçamento, pesquisa, diplomacia, decretos)
     if (this.paused && this.competitive) {
       conn.send({ t: 'cmd_rejected', reason: 'A partida está pausada.' });
@@ -1283,9 +1298,24 @@ export class Room {
     this.pendingNational.push({ slot: p.slot, cmd, conn });
   }
 
-  command(conn: Connection, cmd: Command, scope?: 'battle'): void {
+  /**
+   * KNPS Fase 3: a ordem numerada é nova? A repetida (reenvio de algo que já tinha chegado) é ignorada sem resposta: o
+   * jogador já recebeu o resultado da primeira. O número vale ao chegar, mesmo que a ordem seja recusada depois.
+   */
+  private freshOrder(p: RoomPlayer, seq: number, what: string): boolean {
+    const last = this.orderSeq.get(p.slot) ?? 0;
+    if (seq <= last) {
+      this.kac({ category: 'protocol.order_repeated', severity: 'info', user: p.userId ?? undefined, detail: `${what} seq ${seq} <= ${last}` });
+      return false;
+    }
+    this.orderSeq.set(p.slot, seq);
+    return true;
+  }
+
+  command(conn: Connection, cmd: Command, scope?: 'battle', seq?: number): void {
     const p = this.playerOf(conn);
     if (!p || this.status !== 'playing' || !this.sim) return;
+    if (seq !== undefined && scope !== 'battle' && !this.freshOrder(p, seq, cmd.type)) return;
     // KAC-02: ordens com o jogo pausado não entram na fila nas partidas entre humanos (sem planejar com o tempo parado)
     if (this.paused && this.competitive) {
       conn.send({ t: 'cmd_rejected', reason: 'A partida está pausada.' });
@@ -1618,6 +1648,8 @@ export class Room {
       this.broadcastRoom();
       this.resync(p, conn);
     }
+    // KNPS Fase 3: a última ordem numerada que chegou dele (0 fora da partida); o navegador reenvia só as seguintes
+    conn.send({ t: 'orders_seen', seq: this.status === 'playing' ? (this.orderSeq.get(p.slot) ?? 0) : 0 });
     return true;
   }
 

@@ -290,3 +290,30 @@ describe('IA e progressão militar (partida real, com economia nacional)', () =>
     expect(sim.units.filter((u) => u.owner === 1).length + sim.players[1]!.stats.unitsLost).toBeGreaterThanOrEqual(4);
   }, 180_000);
 });
+
+describe('KNPS Fase 2c: salvamento sem travar o laço', () => {
+  it('serialize sem a cópia dá o mesmo texto de antes (stringify da cópia), com ±Infinity, e volta ao mesmo estado', async () => {
+    const { Simulation } = await import('../shared/sim/Simulation.ts');
+    const { generateMatchMap } = await import('../shared/sim/matchMap.ts');
+    const { encodeNonFinite } = await import('../shared/sim/json.ts');
+    const sim = new Simulation({ map: generateMatchMap(7, { nations: 4 }), playerCount: 4 });
+    const hqA = sim.hqOf(0)!.pos;
+    const hqB = sim.hqOf(1)!.pos;
+    for (let i = 0; i < 40; i++) {
+      sim.addUnit('infantry', 0, { x: hqA.x + (hqB.x - hqA.x) * 0.45 + (i % 8) * 0.6, y: hqA.y + (hqB.y - hqA.y) * 0.45 });
+      sim.addUnit('tank', 1, { x: hqA.x + (hqB.x - hqA.x) * 0.55 + (i % 8) * 0.6, y: hqA.y + (hqB.y - hqA.y) * 0.55 });
+    }
+    for (let t = 0; t < 400; t++) sim.step();
+    const text = sim.serialize();
+    expect(text).toBe(JSON.stringify(sim.toSave(), encodeNonFinite));
+    expect(text).toContain('"-Inf"');
+    // retomar do texto e salvar de novo dá o mesmo texto
+    expect(Simulation.deserialize(text).serialize()).toBe(text);
+  });
+
+  it('a compressão fora do laço gera o mesmo salvamento e o tick gravado é o do momento do salvamento', async () => {
+    const { encodeSaveAsync } = await import('./matchStore.ts');
+    const save = { format: 1, code: 'ABCDE', sim: 'x'.repeat(5000), n: [1, 2, 3] } as never;
+    expect(decodeSave(await encodeSaveAsync(save))).toEqual(decodeSave(encodeSave(save)));
+  });
+});

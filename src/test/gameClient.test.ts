@@ -20,10 +20,10 @@ class FakeWs {
   close(): void {
     this.readyState = 3;
   }
-  async accept(): Promise<void> {
+  async accept(extra: object = {}): Promise<void> {
     this.readyState = 1;
     await this.onopen?.();
-    this.recv({ t: 'welcome', user: { id: 'x', name: 'x', guest: true }, serverVersion: '1' });
+    this.recv({ t: 'welcome', user: { id: 'x', name: 'x', guest: true }, serverVersion: '1', ...extra });
   }
   recv(msg: object): void {
     this.onmessage?.({ data: JSON.stringify(msg) });
@@ -64,7 +64,7 @@ describe('GameClient: reconexão', () => {
   it('na reconexão, nada além do hello sai antes do welcome (o servidor tirava da conta; 22/11)', async () => {
     const c = await connect();
     FakeWs.all[0]!.onclose?.({ code: 1006, reason: '' });
-    await vi.advanceTimersByTimeAsync(260);
+    await vi.advanceTimersByTimeAsync(300);
     const ws = FakeWs.all[1]!;
     ws.readyState = 1;
     await ws.onopen?.();
@@ -90,10 +90,11 @@ describe('GameClient: reconexão', () => {
     const c = await connect();
     FakeWs.all[0]!.onclose?.({ code: 1006, reason: '' });
     expect(c.status).toBe('reconnecting');
-    await vi.advanceTimersByTimeAsync(260);
+    // 250 ms ±20% (Fase 5): até 300
+    await vi.advanceTimersByTimeAsync(300);
     expect(FakeWs.all.length).toBe(2);
     FakeWs.all[1]!.onclose?.({ code: 1006, reason: '' });
-    await vi.advanceTimersByTimeAsync(760);
+    await vi.advanceTimersByTimeAsync(900);
     expect(FakeWs.all.length).toBe(3);
   });
 
@@ -279,3 +280,152 @@ describe('GameClient: formato binário e retomada (21/11)', () => {
   });
 });
 
+describe('GameClient: ordens numeradas e reenvio na volta (KNPS Fase 3)', () => {
+  beforeEach(() => {
+    FakeWs.all = [];
+    vi.stubGlobal('WebSocket', FakeWs);
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  type Sent = { t: string; seq?: number; cmd?: { x?: number } };
+  const move = (x: number) => ({ t: 'cmd' as const, cmd: { type: 'move' as const, unitIds: [1], x, y: 0 } });
+  const orders = (ws: FakeWs) => (ws.sent as Sent[]).filter((m) => m.t === 'cmd').map((m) => [m.seq, m.cmd!.x]);
+  /** Conecta a um servidor que numera as ordens; `seen`: o que ele diz já ter recebido. */
+  const connect = async (seen = 0) => {
+    const c = new GameClient('ws://x');
+    c.now = () => Date.now();
+    const lost: number[] = [];
+    c.onOrdersLost((n) => lost.push(n));
+    c.connect({ getToken: async () => null, guestId: 'g' });
+    await FakeWs.all[0]!.accept({ orderSeq: true });
+    FakeWs.all[0]!.recv({ t: 'orders_seen', seq: seen });
+    return { c, lost };
+  };
+  const reconnect = async (i: number, seen: number) => {
+    await vi.advanceTimersByTimeAsync(300);
+    await FakeWs.all[i]!.accept({ orderSeq: true });
+    FakeWs.all[i]!.recv({ t: 'orders_seen', seq: seen });
+  };
+
+  it('numera as ordens (não a pilotagem do drone nem a batalha local)', async () => {
+    const { c } = await connect();
+    c.send(move(1));
+    c.send({ t: 'cmd', cmd: { type: 'drone_steer', droneId: 1, turn: 0, climb: 0, throttle: 1 } });
+    c.send({ t: 'cmd', cmd: { type: 'stop', unitIds: [1] }, scope: 'battle' });
+    c.send({ t: 'national', cmd: { type: 'set_research', techId: null } });
+    expect((FakeWs.all[0]!.sent as Sent[]).filter((m) => m.t === 'cmd' || m.t === 'national').map((m) => m.seq)).toEqual([1, undefined, undefined, 2]);
+  });
+
+  it('queda: as ordens que não chegaram saem de novo, na ordem, antes das novas; as que chegaram não', async () => {
+    const { c, lost } = await connect();
+    c.send(move(1));
+    c.send(move(2)); // entregue ao socket, mas ele já estava morto
+    FakeWs.all[0]!.onclose?.({ code: 1006, reason: '' });
+    c.send(move(3)); // dada durante a queda
+    await reconnect(1, 1); // o servidor tinha recebido só a 1
+    c.send(move(4));
+    expect(orders(FakeWs.all[1]!)).toEqual([
+      [2, 2],
+      [3, 3],
+      [4, 4],
+    ]);
+    expect(lost).toEqual([]);
+    expect(c.stats.summary().unsentOrders).toBe(0);
+  });
+
+  it('ordem velha demais para reenviar vira aviso e entra na conta de não enviadas', async () => {
+    const { c, lost } = await connect();
+    FakeWs.all[0]!.onclose?.({ code: 1006, reason: '' });
+    c.send(move(1));
+    await vi.advanceTimersByTimeAsync(9000);
+    c.send(move(2));
+    const i = FakeWs.all.length - 1;
+    await FakeWs.all[i]!.accept({ orderSeq: true });
+    FakeWs.all[i]!.recv({ t: 'orders_seen', seq: 0 });
+    expect(orders(FakeWs.all[i]!)).toEqual([[2, 2]]);
+    expect(lost).toEqual([1]);
+    expect(c.stats.summary().unsentOrders).toBe(1);
+  });
+
+  it('página recarregada: segue a numeração do servidor (senão as ordens novas seriam ignoradas lá)', async () => {
+    const { c } = await connect(57);
+    c.send(move(1));
+    expect(orders(FakeWs.all[0]!)).toEqual([[58, 1]]);
+  });
+
+  it('ordem dada antes do orders_seen espera e ganha número novo se o servidor já passou dele', async () => {
+    const c = new GameClient('ws://x');
+    c.now = () => Date.now();
+    c.connect({ getToken: async () => null, guestId: 'g' });
+    await FakeWs.all[0]!.accept({ orderSeq: true });
+    c.send(move(1));
+    expect(orders(FakeWs.all[0]!)).toEqual([]);
+    FakeWs.all[0]!.recv({ t: 'orders_seen', seq: 9 });
+    expect(orders(FakeWs.all[0]!)).toEqual([[10, 1]]);
+  });
+
+  it('sem orders_seen em 5 s, reenvia o que está no prazo com o mesmo número (o servidor ignora repetidas)', async () => {
+    const c = new GameClient('ws://x');
+    c.now = () => Date.now();
+    c.connect({ getToken: async () => null, guestId: 'g' });
+    await FakeWs.all[0]!.accept({ orderSeq: true });
+    c.send(move(1));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(orders(FakeWs.all[0]!)).toEqual([[1, 1]]);
+  });
+
+  it('servidor antigo (sem orderSeq): ordens sem número, como antes', async () => {
+    const c = new GameClient('ws://x');
+    c.connect({ getToken: async () => null, guestId: 'g' });
+    await FakeWs.all[0]!.accept();
+    c.send(move(1));
+    expect(orders(FakeWs.all[0]!)).toEqual([[undefined, 1]]);
+  });
+
+  it('fora de sala na volta (a partida acabou na queda): as guardadas são descartadas sem aviso', async () => {
+    const { c, lost } = await connect();
+    FakeWs.all[0]!.onclose?.({ code: 1006, reason: '' });
+    c.send(move(1));
+    await vi.advanceTimersByTimeAsync(300);
+    await FakeWs.all[1]!.accept({ orderSeq: true });
+    FakeWs.all[1]!.recv({ t: 'room', room: null });
+    expect(orders(FakeWs.all[1]!)).toEqual([]);
+    expect(lost).toEqual([]);
+  });
+});
+
+describe('GameClient: espera antes de reconectar (KNPS Fase 5)', () => {
+  beforeEach(() => {
+    FakeWs.all = [];
+    vi.stubGlobal('WebSocket', FakeWs);
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('varia ±20% para os navegadores não voltarem todos juntos depois de um reinício do servidor', async () => {
+    for (const [r, wait, opened] of [
+      [0, 199, false],
+      [0, 201, true],
+      [0.99, 290, false],
+      [0.99, 300, true],
+    ] as const) {
+      FakeWs.all = [];
+      vi.spyOn(Math, 'random').mockReturnValue(r);
+      const c = new GameClient('ws://x');
+      c.connect({ getToken: async () => null, guestId: 'g' });
+      await FakeWs.all[0]!.accept();
+      FakeWs.all[0]!.onclose?.({ code: 1012, reason: '' });
+      await vi.advanceTimersByTimeAsync(wait);
+      expect(FakeWs.all.length > 1).toBe(opened);
+      c.disconnect();
+    }
+  });
+});

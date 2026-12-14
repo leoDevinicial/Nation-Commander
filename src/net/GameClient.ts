@@ -39,6 +39,31 @@ const DEAD_AFTER_PINGS = 3;
 const REMOTE_ONLY = new Set<ClientMessage['t']>(['feedback', 'client_diag', 'community_join', 'community_leave', 'community_say', 'community_report', 'community_mod', 'list_rooms', 'join_room', 'local_match']);
 /** Abrir a conexão e receber o `welcome` não pode passar disso (ms). */
 const OPEN_TIMEOUT_MS = 9000;
+/**
+ * KNPS Fase 3 (13/12): ordens dadas há até este tempo (ms) são reenviadas na volta de uma queda; as mais velhas viram
+ * aviso. Cobre a conexão que morre sem avisar: o navegador só percebe depois de 2 pings sem resposta (~5 a 7,5 s).
+ */
+export const ORDER_RESEND_MS = 8000;
+/** Ordens guardadas no máximo (as mais velhas saem primeiro). */
+const ORDER_OUTBOX_MAX = 32;
+/** Ordem já entregue ao socket é esquecida depois disso (ms): bem depois de uma queda silenciosa ser percebida. */
+const ORDER_KEEP_MS = 15_000;
+/** Na volta, esperar o `orders_seen` por no máximo isso (ms); sem ele, reenvia o que está no prazo (o servidor ignora repetidas). */
+const ORDER_HOLD_MS = 5000;
+
+type OrderMsg = Extract<ClientMessage, { t: 'cmd' } | { t: 'national' }>;
+interface PendingOrder {
+  seq: number;
+  msg: OrderMsg;
+  at: number;
+  /** Já entregue a um socket aberto (pode ter se perdido se ele estava morto). */
+  sent: boolean;
+}
+
+/** Ordem que entra na numeração: tudo do jogador, menos a pilotagem do drone (10/s) e a batalha local das operações. */
+function isNumberedOrder(msg: ClientMessage): msg is OrderMsg {
+  return (msg.t === 'cmd' && !msg.scope && msg.cmd.type !== 'drone_steer') || msg.t === 'national';
+}
 
 /**
  * Conexão WebSocket com o servidor de jogo. Reconecta com backoff exponencial e repete o
@@ -77,6 +102,16 @@ export class GameClient {
   rtt = 0;
   /** KNPS: ping, jitter, pings sem resposta e cadência dos snapshots (ver netStats.ts). */
   readonly stats = new NetStats();
+  /** KNPS Fase 3: o servidor desta conexão numera as ordens (`orderSeq` no `welcome`). */
+  private orderSeqOn = false;
+  private orderSeq = 0;
+  private outbox: PendingOrder[] = [];
+  /** Conexão nova esperando o `orders_seen`: ordens novas aguardam, para irem depois das reenviadas. */
+  private holdOrders = false;
+  private holdTimer: ReturnType<typeof setTimeout> | null = null;
+  private lostListeners = new Set<(n: number) => void>();
+  /** Relógio das ordens (substituível nos testes). */
+  now: () => number = () => performance.now();
 
   constructor(private url: string) {}
 
@@ -186,6 +221,10 @@ export class GameClient {
 
   disconnect(): void {
     this.manualClose = true;
+    this.outbox = [];
+    this.holdOrders = false;
+    if (this.holdTimer) clearTimeout(this.holdTimer);
+    this.holdTimer = null;
     this.clearOpenTimer();
     this.stopPing();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
@@ -194,11 +233,79 @@ export class GameClient {
     this.setStatus('idle');
   }
 
+  /**
+   * Manda uma mensagem. Ordem do jogador, com o servidor numerando (Fase 3): ganha um número e fica guardada alguns
+   * segundos; se a conexão cair, é reenviada na volta (o servidor ignora as que já tinham chegado) ou, velha demais,
+   * vira aviso. Devolve se saiu agora.
+   */
   send(msg: ClientMessage): boolean {
+    if (this.orderSeqOn && isNumberedOrder(msg)) return this.sendOrder(msg);
     const ok = this.trySend(msg);
     // KNPS Fase 1 (13/12): ordem que não saiu fica contada no painel de conexão (a pilotagem do drone, 10/s, fica fora)
     if (!ok && ((msg.t === 'cmd' && msg.cmd.type !== 'drone_steer') || msg.t === 'national')) this.stats.orderUnsent();
     return ok;
+  }
+
+  /** Avisa quando ordens dadas na queda não chegaram ao servidor (velhas demais para reenviar). */
+  onOrdersLost(fn: (n: number) => void): () => void {
+    this.lostListeners.add(fn);
+    return () => this.lostListeners.delete(fn);
+  }
+
+  private sendOrder(msg: OrderMsg): boolean {
+    const now = this.now();
+    this.pruneOrders(now);
+    const seq = ++this.orderSeq;
+    const order: PendingOrder = { seq, msg: { ...msg, seq }, at: now, sent: false };
+    this.outbox.push(order);
+    if (this.outbox.length > ORDER_OUTBOX_MAX) this.lose(this.outbox.splice(0, this.outbox.length - ORDER_OUTBOX_MAX).filter((o) => !o.sent).length);
+    if (this.holdOrders) return false;
+    order.sent = this.trySend(order.msg);
+    return order.sent;
+  }
+
+  /** Esquece as ordens entregues há bastante tempo (com a conexão de pé, chegaram). */
+  private pruneOrders(now: number): void {
+    if (this.status !== 'connected' || this.holdOrders) return;
+    if (this.outbox.length && now - this.outbox[0]!.at > ORDER_KEEP_MS) this.outbox = this.outbox.filter((o) => !o.sent || now - o.at <= ORDER_KEEP_MS);
+  }
+
+  private lose(n: number): void {
+    if (n <= 0) return;
+    for (let i = 0; i < n; i++) this.stats.orderUnsent();
+    for (const l of this.lostListeners) l(n);
+  }
+
+  /**
+   * Na volta (ou no fim da espera), decide cada ordem guardada: já chegou (número até `seen`), reenvia (no prazo) ou
+   * perdida (aviso). `seen` null: o servidor não respondeu; reenvia o que está no prazo com o mesmo número (a repetida
+   * é ignorada lá).
+   */
+  private releaseOrders(seen: number | null): void {
+    if (this.holdTimer) clearTimeout(this.holdTimer);
+    this.holdTimer = null;
+    this.holdOrders = false;
+    // página recarregada (contagem do zero) ou partida restaurada: segue a numeração do servidor
+    if (seen !== null) this.orderSeq = Math.max(this.orderSeq, seen);
+    const now = this.now();
+    const keep: PendingOrder[] = [];
+    let lost = 0;
+    for (const o of this.outbox) {
+      if (seen !== null && o.sent && o.seq <= seen) continue;
+      if (now - o.at > ORDER_RESEND_MS) {
+        lost++;
+        continue;
+      }
+      // nunca saiu e o número já foi usado do lado de lá (recarga): ganha um novo
+      if (seen !== null && o.seq <= seen) {
+        o.seq = ++this.orderSeq;
+        o.msg = { ...o.msg, seq: o.seq };
+      }
+      o.sent = this.trySend(o.msg);
+      keep.push(o);
+    }
+    this.outbox = keep;
+    this.lose(lost);
   }
 
   private trySend(msg: ClientMessage): boolean {
@@ -241,6 +348,25 @@ export class GameClient {
       this.attempts = 0;
       this.setStatus('connected');
       this.startPing();
+      // KNPS Fase 3: com numeração, as ordens novas esperam o `orders_seen` (logo depois) para sair atrás das reenviadas
+      const wasOn = this.orderSeqOn;
+      this.orderSeqOn = msg.orderSeq === true;
+      if (this.orderSeqOn) {
+        this.holdOrders = true;
+        if (this.holdTimer) clearTimeout(this.holdTimer);
+        this.holdTimer = setTimeout(() => this.releaseOrders(null), ORDER_HOLD_MS);
+      } else if (wasOn) {
+        // servidor antigo: não dá para saber o que chegou; as guardadas que nunca saíram viram aviso
+        this.lose(this.outbox.filter((o) => !o.sent).length);
+        this.outbox = [];
+      }
+    } else if (msg.t === 'orders_seen') {
+      this.releaseOrders(msg.seq);
+      return;
+    } else if (msg.t === 'room' && msg.room === null && this.holdOrders) {
+      // fora de qualquer sala (a partida acabou durante a queda): as ordens guardadas não têm mais para onde ir
+      this.outbox = [];
+      this.releaseOrders(0);
     } else if (msg.t === 'net') {
       this.stats.network(msg.rtt, msg.region);
     } else if (msg.t === 'pong') {
@@ -362,7 +488,8 @@ export class GameClient {
       return;
     }
     this.setStatus('reconnecting', detail ?? this.lastDetail);
-    const delay = RETRY_DELAYS[Math.min(this.attempts - 1, RETRY_DELAYS.length - 1)]!;
+    // ±20% de sorte (KNPS Fase 5, 13/12): depois de um reinício do servidor, os navegadores não voltam todos no mesmo instante
+    const delay = Math.round(RETRY_DELAYS[Math.min(this.attempts - 1, RETRY_DELAYS.length - 1)]! * (0.8 + Math.random() * 0.4));
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = setTimeout(() => this.open(), delay);
   }

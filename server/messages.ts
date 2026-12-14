@@ -136,43 +136,18 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     }
     case 'cmd': {
       const cmd = parseCommand(data.cmd);
-      return cmd ? (data.scope === 'battle' ? { t: 'cmd', cmd, scope: 'battle' } : { t: 'cmd', cmd }) : null;
+      if (!cmd) return null;
+      // ordem da batalha local não é numerada (fila própria, sem reenvio)
+      if (data.scope === 'battle') return { t: 'cmd', cmd, scope: 'battle' };
+      const seq = orderSeq(data.seq);
+      if (seq === null) return null;
+      return seq === undefined ? { t: 'cmd', cmd } : { t: 'cmd', cmd, seq };
     }
     case 'national': {
-      const cmd = isObj(data.cmd) ? data.cmd : null;
-      if (!cmd) return null;
-      if (cmd.type === 'set_budget' && isObj(cmd.budget)) {
-        const budget = {} as Budget;
-        for (const k of BUDGET_KEYS) {
-          const v = cmd.budget[k];
-          if (typeof v !== 'number' || !Number.isFinite(v)) return null;
-          budget[k] = v;
-        }
-        return { t: 'national', cmd: { type: 'set_budget', budget } };
-      }
-      if (cmd.type === 'set_areas' && isObj(cmd.areas)) {
-        const areas: Partial<Areas> = {};
-        for (const k of AREA_KEYS) {
-          const v = cmd.areas[k];
-          if (v === undefined) continue;
-          if (typeof v !== 'number' || !Number.isFinite(v)) return null;
-          areas[k] = v;
-        }
-        return Object.keys(areas).length ? { t: 'national', cmd: { type: 'set_areas', areas } } : null;
-      }
-      if (cmd.type === 'diplomacy') {
-        const action = parseDiplomaticAction(cmd.action);
-        return action ? { t: 'national', cmd: { type: 'diplomacy', action } } : null;
-      }
-      if (cmd.type === 'decree') return isDecreeId(cmd.id) && typeof cmd.active === 'boolean' ? { t: 'national', cmd: { type: 'decree', id: cmd.id, active: cmd.active } } : null;
-      if (cmd.type === 'request_respond') return typeof cmd.accept === 'boolean' ? { t: 'national', cmd: { type: 'request_respond', accept: cmd.accept } } : null;
-      if (cmd.type === 'set_research') {
-        if (cmd.techId === null) return { t: 'national', cmd: { type: 'set_research', techId: null } };
-        if (typeof cmd.techId === 'string' && Object.hasOwn(TECHNOLOGIES, cmd.techId)) {
-          return { t: 'national', cmd: { type: 'set_research', techId: cmd.techId as TechId } };
-        }
-      }
-      return null;
+      const seq = orderSeq(data.seq);
+      if (seq === null) return null;
+      const n = parseNational(data);
+      return n && seq !== undefined ? { ...n, seq } : n;
     }
     case 'set_balance':
       // 16/11: só paridade (a "Escala real" saiu); o pedido antigo vira paridade
@@ -326,4 +301,48 @@ export function parseVoiceSignal(raw: unknown): VoiceSignal | null {
     return { candidate: { candidate: c.candidate, sdpMid: mid, sdpMLineIndex: idx } };
   }
   return null;
+}
+
+/** Decisão do governo (`national`), já validada; null se inválida. */
+function parseNational(data: Record<string, unknown>): Extract<ClientMessage, { t: 'national' }> | null {
+  const cmd = isObj(data.cmd) ? data.cmd : null;
+  if (!cmd) return null;
+  if (cmd.type === 'set_budget' && isObj(cmd.budget)) {
+    const budget = {} as Budget;
+    for (const k of BUDGET_KEYS) {
+      const v = cmd.budget[k];
+      if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+      budget[k] = v;
+    }
+    return { t: 'national', cmd: { type: 'set_budget', budget } };
+  }
+  if (cmd.type === 'set_areas' && isObj(cmd.areas)) {
+    const areas: Partial<Areas> = {};
+    for (const k of AREA_KEYS) {
+      const v = cmd.areas[k];
+      if (v === undefined) continue;
+      if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+      areas[k] = v;
+    }
+    return Object.keys(areas).length ? { t: 'national', cmd: { type: 'set_areas', areas } } : null;
+  }
+  if (cmd.type === 'diplomacy') {
+    const action = parseDiplomaticAction(cmd.action);
+    return action ? { t: 'national', cmd: { type: 'diplomacy', action } } : null;
+  }
+  if (cmd.type === 'decree') return isDecreeId(cmd.id) && typeof cmd.active === 'boolean' ? { t: 'national', cmd: { type: 'decree', id: cmd.id, active: cmd.active } } : null;
+  if (cmd.type === 'request_respond') return typeof cmd.accept === 'boolean' ? { t: 'national', cmd: { type: 'request_respond', accept: cmd.accept } } : null;
+  if (cmd.type === 'set_research') {
+    if (cmd.techId === null) return { t: 'national', cmd: { type: 'set_research', techId: null } };
+    if (typeof cmd.techId === 'string' && Object.hasOwn(TECHNOLOGIES, cmd.techId)) {
+      return { t: 'national', cmd: { type: 'set_research', techId: cmd.techId as TechId } };
+    }
+  }
+  return null;
+}
+
+/** `seq` da ordem: ausente (undefined), inteiro de 1 a 2^31-1, ou inválido (null, a mensagem é recusada). */
+function orderSeq(v: unknown): number | undefined | null {
+  if (v === undefined) return undefined;
+  return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 0x7fffffff ? v : null;
 }

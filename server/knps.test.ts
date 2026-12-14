@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import type { ServerMessage } from '../shared/protocol.ts';
 import { PROTOCOL_VERSION } from '../shared/version.ts';
 import { Connection } from './Connection.ts';
-import { handleMessage, type HandlerDeps } from './handler.ts';
+import { handleClose, handleMessage, type HandlerDeps } from './handler.ts';
 import { NetworkGuard } from './kac/network.ts';
 import { KNPS_DEFLATE, KNPS_SEND_QUEUE_LIMIT } from './knps/transport.ts';
 import { RollingSamples, noteRateLimited, rateLimited } from './knps/stats.ts';
@@ -251,6 +251,115 @@ describe('KNPS Fase 1: ordem → resultado e fila de saída', () => {
     r.ws.bufferedAmount = 0;
     expect((r.room as unknown as { orderApplied: Map<number, number> }).orderApplied.size).toBe(0);
     expect(orders()).toBe(0);
+  });
+});
+
+describe('KNPS Fase 2a: decisão do governo aparece no tick seguinte', () => {
+  it('orçamento aplicado fora da virada do dia volta só para quem decidiu, já no tick seguinte e sem eventos', async () => {
+    const r = room();
+    await r.send({ t: 'hello', protocol: PROTOCOL_VERSION, token: 'ana' });
+    await r.send({ t: 'create_room', mode: 'vs_ai', countryId: 'BRA' });
+    await r.send({ t: 'start' });
+    // fica num tick que não é virada do dia (20 ticks por dia)
+    do r.room.advance();
+    while (r.room.tick % 20 === 19 || r.room.tick % 20 === 0);
+    const nationals = () => r.sent.filter((m): m is Extract<ServerMessage, { t: 'national' }> => m.t === 'national');
+    const before = nationals().length;
+    const areas = { defense: 100, infrastructure: 100, education: 73, health: 100, security: 100, research: 100, welfare: 100 };
+    await r.send({ t: 'national', cmd: { type: 'set_areas', areas } });
+    r.room.advance();
+    const got = nationals().slice(before);
+    expect(got.length).toBe(1);
+    expect(got[0]!.events).toEqual([]);
+    expect(got[0]!.nations.find((n) => n.slot === 0)!.areas!.education).toBe(73);
+    // sem decisão nova, nada sai até a virada do dia
+    r.room.advance();
+    if (r.room.tick % 20 !== 0) expect(nationals().length).toBe(before + 1);
+  });
+});
+
+describe('KNPS Fase 3: ordens numeradas', () => {
+  /** Partida contra a IA e um jeito de abrir outra conexão da mesma conta (a volta de uma queda). */
+  async function match() {
+    const sent: ServerMessage[] = [];
+    const rooms = new RoomManager({ reconnectGraceMs: 60_000, record: async () => true, autoLoop: false, seed: 3, now: () => 0 }, 10);
+    const deps: HandlerDeps = { rooms, allowGuests: false, sessions: new Map(), network: new NetworkGuard(), verify: async (t) => ({ id: t, name: t }) };
+    const open = () => {
+      const dec = decodedMessages<ServerMessage>();
+      const mine: ServerMessage[] = [];
+      const ws = { readyState: 1, OPEN: 1, bufferedAmount: 0, send: (x: string) => void ((m) => m && (mine.push(m), sent.push(m)))(dec(JSON.parse(x) as ServerMessage)), close: () => {} };
+      const conn = new Connection(ws as unknown as WebSocket);
+      return { conn, mine, send: (raw: object) => handleMessage(conn, parseClientMessage(JSON.stringify(raw))!, deps) };
+    };
+    const a = open();
+    await a.send({ t: 'hello', protocol: PROTOCOL_VERSION, token: 'ana' });
+    await a.send({ t: 'create_room', mode: 'vs_ai', countryId: 'BRA' });
+    await a.send({ t: 'start' });
+    const room = [...(rooms as unknown as { rooms: Map<string, Room> }).rooms.values()][0]!;
+    room.advance();
+    const sim = (room as unknown as { sim: { applyCommand: (...a: unknown[]) => unknown; units: { id: number; owner: number }[] } }).sim;
+    const unit = sim.units.find((u) => u.owner === 0)!.id;
+    const applied: number[] = [];
+    const real = sim.applyCommand.bind(sim);
+    sim.applyCommand = (slot: unknown, cmd: unknown) => {
+      if (slot === 0) applied.push((cmd as { x?: number }).x ?? -1);
+      return real(slot, cmd);
+    };
+    const move = (x: number, seq?: number) => ({ t: 'cmd', cmd: { type: 'move', unitIds: [unit], x, y: 40 }, ...(seq !== undefined ? { seq } : {}) });
+    return { a, open, room, applied, move, deps };
+  }
+
+  it('o servidor anuncia a numeração e ignora a ordem repetida ou mais velha; sem número, como antes', async () => {
+    const { a, room, applied, move } = await match();
+    expect(a.mine.find((m) => m.t === 'welcome')).toMatchObject({ orderSeq: true });
+    await a.send(move(41, 1));
+    await a.send(move(42, 1)); // repetida
+    await a.send(move(43, 3));
+    await a.send(move(44, 2)); // mais velha que a última
+    await a.send(move(45)); // navegador antigo
+    room.advance();
+    expect(applied).toEqual([41, 43, 45]);
+    // número inválido: a mensagem inteira é recusada na leitura
+    expect(parseClientMessage(JSON.stringify(move(46, 0)))).toBeNull();
+    expect(parseClientMessage(JSON.stringify(move(46, 1.5)))).toBeNull();
+    expect(parseClientMessage(JSON.stringify(move(46, 2 ** 31)))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'national', cmd: { type: 'set_research', techId: null }, seq: 'x' }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'national', cmd: { type: 'set_research', techId: null }, seq: 9 }))).toMatchObject({ seq: 9 });
+  });
+
+  it('queda no meio de uma rajada: na volta o servidor diz a última recebida e cada ordem é aplicada uma vez só', async () => {
+    const { a, open, room, applied, move, deps } = await match();
+    for (let s = 1; s <= 5; s++) await a.send(move(40 + s, s));
+    room.advance();
+    // a conexão cai; o navegador não sabe quais chegaram e reenvia da 3 em diante, mais as novas
+    handleClose(a.conn, deps);
+    const b = open();
+    await b.send({ t: 'hello', protocol: PROTOCOL_VERSION, token: 'ana' });
+    expect(b.mine.filter((m) => m.t === 'orders_seen').at(-1)).toEqual({ t: 'orders_seen', seq: 5 });
+    for (let s = 3; s <= 7; s++) await b.send(move(40 + s, s));
+    room.advance();
+    room.advance();
+    expect(applied).toEqual([41, 42, 43, 44, 45, 46, 47]);
+  });
+
+  it('decisão do governo numerada também não se repete', async () => {
+    const { a, room } = await match();
+    const nat = (education: number, seq: number) => ({
+      t: 'national',
+      cmd: { type: 'set_areas', areas: { defense: 100, infrastructure: 100, education, health: 100, security: 100, research: 100, welfare: 100 } },
+      seq,
+    });
+    await a.send(nat(70, 1));
+    room.advance();
+    await a.send(nat(80, 1));
+    room.advance();
+    const n = (room as unknown as { national: { nation: (s: number) => { areas: { education: number } } } }).national;
+    expect(n.nation(0).areas.education).toBe(70);
+  });
+
+  it('uma partida nova começa a contagem do zero no servidor', async () => {
+    const { room } = await match();
+    expect((room as unknown as { orderSeq: Map<number, number> }).orderSeq.size).toBe(0);
   });
 });
 

@@ -662,7 +662,16 @@ export class Simulation {
 
   /** Cópia serializável (JSON) de todo o estado — não compartilha referências com a simulação. */
   toSave(): SimulationSave {
-    const data: SimulationSave = {
+    return JSON.parse(JSON.stringify(this.saveData(), encodeNonFinite), decodeNonFinite) as SimulationSave;
+  }
+
+  /**
+   * O estado salvo, ainda apontando para os objetos vivos da simulação: só para ser lido na hora (texto). O `toSave`
+   * devolve uma cópia; o `serialize` não precisa dela (KNPS Fase 2c, 13/12: a cópia era ~3/4 do custo do salvamento,
+   * quase tudo no `parse` com reviver, e o texto sai idêntico).
+   */
+  private saveData(): SimulationSave {
+    return {
       version: 1,
       map: this.map,
       tick: this.tick,
@@ -708,12 +717,11 @@ export class Simulation {
       ...(this.countries.length ? { countries: [...this.countries] } : {}),
       ...(this.sandbox ? { sandbox: { ...this.sandbox, slots: [...this.sandbox.slots] } } : {}),
     };
-    return JSON.parse(JSON.stringify(data, encodeNonFinite), decodeNonFinite) as SimulationSave;
   }
 
-  /** Texto JSON do estado (para gravar em disco, banco ou enviar pela rede). */
+  /** Texto JSON do estado (para gravar em disco, banco ou enviar pela rede). Igual a `stringify(toSave())`. */
   serialize(): string {
-    return JSON.stringify(this.toSave(), encodeNonFinite);
+    return JSON.stringify(this.saveData(), encodeNonFinite);
   }
 
   static deserialize(text: string): Simulation {

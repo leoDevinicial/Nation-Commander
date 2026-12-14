@@ -247,13 +247,13 @@ Cada etapa é pequena, entra com teste, e o critério é medido com o mesmo scri
 | Fase | O que | Hipótese | Critério de aceite |
 |---|---|---|---|
 | 1 (feita 13/12, seção 8) | P5: medições no `/health` e no painel | sem elas nada se prova em produção | campos no `/health`, testados; custo do tick igual (±3%) |
-| 2a | P3: `national` imediato para quem decidiu | a espera é só da cadência | `nacional` p95 ≤ 100 ms |
-| 2b | P4: laço agendado na hora do tick | os 0–10 ms são só da sondagem | `ordem` p50 −4 ms ou mais; 20,0 ticks/s em 0,5×, 1× e 2× |
-| 2c | P2: salvamento sem travar | o custo está no `serialize` | `salvamento 250` < 15 ms; salvar e retomar idêntico; hash igual |
-| 3 e 5 | P1: `seq`, confirmação no snapshot, fila limitada e reenvio | as ordens perdidas são as da queda | queda simulada: cada ordem exatamente uma vez; replay ignorado; cliente antigo igual |
-| 5 | reconexão com aleatoriedade | — | testes do `GameClient` |
-| 4 | delta da `national` | só se o tráfego voltar a pesar | reavaliar com o `trafego` |
-| 6 | regiões | depende do ping real dos jogadores (`rttBuckets`) | decisão de infraestrutura |
+| 2a (feita 13/12, seção 9) | P3: `national` imediato para quem decidiu | a espera é só da cadência | `nacional` p95 ≤ 100 ms |
+| 2b (não será feita: decisão de 13/12) | P4: laço agendado na hora do tick | os 0–10 ms são só da sondagem | `ordem` p50 −4 ms ou mais; 20,0 ticks/s em 0,5×, 1× e 2× |
+| 2c (feita 13/12, seção 9) | P2: salvamento sem travar | o custo está no `serialize` | `salvamento 250` < 15 ms; salvar e retomar idêntico; hash igual |
+| 3 e 5 (feitas 13/12, seção 9) | P1: `seq`, confirmação na volta, fila limitada e reenvio | as ordens perdidas são as da queda | queda simulada: cada ordem exatamente uma vez; replay ignorado; cliente antigo igual |
+| 5 (feita 13/12, seção 9) | reconexão com aleatoriedade | — | testes do `GameClient` |
+| 4 (não será feita: decisão de 13/12) | delta da `national` | só se o tráfego voltar a pesar | reavaliar com o `trafego` |
+| 6 (não será feita agora: decisão de 13/12) | regiões | depende do ping real dos jogadores (`rttBuckets`) | decisão de infraestrutura |
 | 7–8 | conferência KAC, KGPS e KAICS; ativação | — | `server/kac.test.ts`; uma etapa por vez, com reversão (cada etapa pode ser desligada por variável de ambiente) |
 
 Não estão no plano, por não terem evidência de benefício:
@@ -347,4 +347,104 @@ novo por tick são algumas operações de `Map` por jogador, uma leitura de `buf
 Publicar só com "publica" e então ler o `/health` de produção (o proxy desta sessão recusa o endereço do Railway; o
 usuário consegue abrir no navegador). Fase 2 (2a `national` imediato, 2b laço agendado, 2c salvamento sem travar) só
 com a aprovação.
+
+## 9. Fases 2a, 2c, 3 e 5 (13/12)
+
+Decisão do responsável em 13/12: fazer só as importantes (2a, 2c, 3+5 e a espera aleatória da reconexão) e **não** fazer
+a 2b (laço agendado: até 10 ms por ordem, imperceptível), a 4 (delta da `national`: o tráfego já é baixo) e a 6
+(regiões: depende do ping real em produção).
+
+Estado: **implementadas e testadas**. **Não validadas em produção.**
+
+### 2a — decisão do governo na hora (P3)
+
+- `Room.advanceNational`: depois de `set_areas`, `set_budget` ou `set_research` aceito fora da virada do dia, quem
+  decidiu recebe o `national` já naquele tick, só ele e sem eventos (os eventos seguem na fila e vão no próximo envio a
+  todos, sem repetir). O navegador já guardava o histórico quando ele vem sem (`applyNationalMessage`).
+- Medido (`knps-fase0.ts nacional`, relógio em ticks): antes, p50 750 ms e p95 950 ms; agora a mensagem sai no tick
+  seguinte à decisão (0 tick de espera na medida; no relógio real, até 50 ms a 1× mais o atraso do laço). Critério
+  (p95 ≤ 100 ms) atendido.
+- Teste: `server/knps.test.ts` "orçamento aplicado fora da virada do dia…"; sem a mudança, ele falha.
+
+### 2c — salvamento sem travar (P2)
+
+Medição antes de mexer: o `Simulation.serialize()` fazia `stringify(toSave())`, e o `toSave()` já fazia uma cópia por
+`stringify` + `parse` com reviver. O `parse` com reviver era quase todo o custo (12,9 ms contra 0,8 ms sem ele, numa
+partida de 515 entidades).
+
+- `Simulation.serialize()` agora faz o texto direto do estado (`saveData`, sem a cópia). O texto sai **idêntico**
+  (teste: `serialize() === stringify(toSave())`, com `-Infinity` no meio, e retomar e salvar de novo dá o mesmo texto).
+  O `toSave()` continua devolvendo uma cópia para quem precisa do objeto.
+- A compressão do salvamento roda fora do laço (`encodeSaveAsync`, `zlib.gzip` no pool de threads do Node; o mesmo
+  formato). O `persistAll` guarda o tick de antes da compressão, para uma sala que avança durante ela não ficar sem
+  salvar o último estado. A partida local continua com o próprio codec (sem gzip).
+- Medido (`knps-fase0.ts salvamento 250`, 505 tropas depois de 1 min de batalha):
+
+| | antes | depois |
+|---|---|---|
+| `sim.serialize` | 38–42 ms | 7 ms |
+| `Room.toSave` | 40–49 ms | 10 ms |
+| gzip | 6 ms no laço | fora do laço |
+| laço parado no salvamento | ~50 ms | p50 11 ms, maior 14,1 ms |
+
+  Critério (< 15 ms) atendido nesta bancada.
+- Os testes de "Salvar e sair" (`savedMatches.test.ts`) passam a usar o codec síncrono: eles esperam uma volta do laço
+  (`flush`) e o gzip no pool de threads pode levar mais. O assíncrono tem teste próprio (mesmo salvamento).
+
+### 3 e 5 — ordens que não se perdem nas quedas curtas (P1)
+
+- **Protocolo (compatível):** `cmd` e `national` ganham `seq` opcional; o `welcome` anuncia `orderSeq: true`; na volta
+  de uma queda, o servidor manda `orders_seen` com a última ordem numerada que recebeu do jogador nesta partida.
+  Servidor antigo: o navegador não numera (como antes). Navegador antigo: manda sem `seq` e o servidor aplica como
+  antes. O `PROTOCOL_VERSION` não mudou.
+- **Servidor (`Room.freshOrder`):** ordem com número igual ou menor que o último recebido é ignorada (registro
+  `protocol.order_repeated`, só informativo). O número vale ao chegar, mesmo que a ordem seja recusada depois (pausa
+  entre humanos, recursos): o jogador já recebeu a recusa. A contagem zera em cada partida e não vai no salvamento.
+  Não numerados: a pilotagem do drone e as ordens da batalha local das operações.
+- **Navegador (`GameClient`):** toda ordem numerada fica guardada (até 32). Na volta:
+  - já chegou (número até o `orders_seen`): descartada;
+  - dada há até 8 s (`ORDER_RESEND_MS`): reenviada, na ordem, antes das novas (as novas esperam o `orders_seen`);
+  - mais velha: aviso "Ordens dadas durante a queda da conexão não chegaram ao servidor…" e entra na conta "Ordens não
+    enviadas" do painel.
+  O prazo é 8 s, e não os 3 s do plano, porque uma conexão que morre sem avisar só é percebida depois de 2 pings sem
+  resposta (5 a 7,5 s); com 3 s, justamente essas quedas perderiam tudo.
+- **Página recarregada:** o navegador segue a numeração do servidor (`max(local, orders_seen)`), e a ordem que nunca
+  saiu ganha número novo; sem isso, as ordens novas seriam ignoradas como repetidas.
+- **Sem resposta em 5 s:** reenvia o que está no prazo com o mesmo número (o servidor ignora as repetidas).
+- **Fora de sala na volta** (a partida acabou durante a queda): as guardadas são descartadas sem aviso.
+- **Não feito:** a marca "enviando" na tela enquanto a ordem espera. A ordem da queda agora é reenviada sozinha, e a
+  que não dá para reenviar vira aviso; a marca fica para se aparecer necessidade.
+- **KAC:** o número protege contra a repetição honesta (reenvio, socket velho). Não é defesa contra trapaça: o número
+  é opcional por compatibilidade, e repetir as próprias ordens não dá vantagem (cada uma passa pela mesma validação).
+  O dono continua vindo da conexão.
+- **Reconexão (Fase 5):** a espera de cada tentativa varia ±20% (`Math.random`), para os navegadores não voltarem todos
+  no mesmo instante depois de um reinício do servidor.
+
+Testes:
+- `server/knps.test.ts`:
+  - anúncio no `welcome`;
+  - repetida e mais velha ignoradas; sem número, como antes;
+  - número inválido recusado na leitura;
+  - queda no meio de uma rajada: 7 ordens, reenvio de 3 a 7 numa conexão nova, cada uma aplicada uma vez;
+  - decisão do governo numerada não se repete.
+- `src/test/gameClient.test.ts`:
+  - quem é numerado;
+  - reenvio na ordem, antes das novas;
+  - a vencida vira aviso;
+  - página recarregada;
+  - ordem antes do `orders_seen`;
+  - espera de 5 s;
+  - servidor antigo;
+  - fora de sala;
+  - espera aleatória da reconexão.
+
+Suíte: 997 testes passam; lint, typecheck e build do navegador sem erro. `ordem` depois das mudanças: p50 25 ms, p95
+48,5 ms (igual à linha de base).
+
+### O que falta para dizer "validado"
+
+- Publicar e acompanhar no `/health` o `knps` (o maior atraso do laço deve cair) e, nas partidas com queda, o registro
+  `protocol.order_repeated` (mostra reenvios que chegaram em dobro e foram ignorados).
+- Uma queda real no navegador (desligar o Wi-Fi por 1–2 s no meio de uma ordem) para ver a tropa obedecer depois da
+  volta.
 

@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.20',
+    date: '13/12/2026',
+    items: [
+      "Quedas curtas de conexão não engolem mais as ordens: as ordens dadas nos segundos da queda são enviadas sozinhas quando a conexão volta (sem repetir as que já tinham chegado), e as que ficaram velhas demais aparecem num aviso para você repetir.",
+      "Decisões do governo aparecem na hora: orçamento e pesquisa aplicados não voltam mais ao valor antigo por um instante antes de mudar.",
+      "Servidor mais liso em partidas grandes: o salvamento automático, que a cada 30 s travava o jogo por um instante, ficou cerca de quatro vezes mais rápido.",
+    ],
+  },
+  {
     version: '1.8.19',
     date: '13/12/2026',
     items: [

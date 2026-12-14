@@ -14,7 +14,7 @@ import type { WebSocket } from 'ws';
 import { Connection } from '../server/Connection.ts';
 import { handleMessage, type HandlerDeps } from '../server/handler.ts';
 import { NetworkGuard } from '../server/kac/network.ts';
-import { encodeSave } from '../server/matchStore.ts';
+import { encodeSave, encodeSaveAsync } from '../server/matchStore.ts';
 import { parseClientMessage } from '../server/messages.ts';
 import type { Room } from '../server/Room.ts';
 import { RoomManager } from '../server/RoomManager.ts';
@@ -152,6 +152,8 @@ if (mode === 'salvamento') {
   const toSave: number[] = [];
   const encode: number[] = [];
   const serialize: number[] = [];
+  // Fase 2c (13/12): o que o servidor faz agora (gzip fora do laço); "laço" é o tempo que a sala fica parada
+  const loop: number[] = [];
   let kb = 0;
   for (let i = 0; i < 8; i++) {
     const t0 = performance.now();
@@ -164,9 +166,13 @@ if (mode === 'salvamento') {
     encode.push(performance.now() - t2);
     toSave.push(t2 - t1);
     void s;
+    const t3 = performance.now();
+    const pending = encodeSaveAsync(room.toSave()!);
+    loop.push(performance.now() - t3);
+    await pending;
   }
   // a primeira volta aquece o JIT: fica de fora
-  console.log(JSON.stringify({ tropas: sim.units.length, simSerializeMs: quant(serialize.slice(1)), toSaveMs: quant(toSave.slice(1)), gzipBase64Ms: quant(encode.slice(1)), salvamentoKB: kb }));
+  console.log(JSON.stringify({ tropas: sim.units.length, simSerializeMs: quant(serialize.slice(1)), toSaveMs: quant(toSave.slice(1)), gzipBase64Ms: quant(encode.slice(1)), salvamentoKB: kb, lacoParadoMs: quant(loop.slice(1)) }));
   process.exit(0);
 }
 

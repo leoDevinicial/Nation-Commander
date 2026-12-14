@@ -6,7 +6,7 @@ import { PROTOCOL_VERSION } from '../shared/version.ts';
 import { Connection } from './Connection.ts';
 import { handleClose, handleMessage, type HandlerDeps } from './handler.ts';
 import { NetworkGuard } from './kac/network.ts';
-import { MemoryMatchStore } from './matchStore.ts';
+import { MemoryMatchStore, decodeSave, encodeSave } from './matchStore.ts';
 import { parseClientMessage } from './messages.ts';
 import type { Room } from './Room.ts';
 import { RoomManager } from './RoomManager.ts';
@@ -25,7 +25,11 @@ function fakeConn() {
 }
 
 function server(store: MemoryMatchStore | null, now: { t: number }) {
-  const rooms = new RoomManager({ reconnectGraceMs: 1000, record: async () => true, autoLoop: false, seed: 11, now: () => now.t }, 10, store);
+  // codec síncrono: os testes esperam uma volta do laço (`flush`); o gzip fora do laço (Fase 2c) tem teste próprio
+  const rooms = new RoomManager({ reconnectGraceMs: 1000, record: async () => true, autoLoop: false, seed: 11, now: () => now.t }, 10, store, {
+    encode: encodeSave,
+    decode: decodeSave,
+  });
   const deps: HandlerDeps = {
     rooms,
     allowGuests: false,

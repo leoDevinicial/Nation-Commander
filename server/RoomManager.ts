@@ -4,7 +4,7 @@ import { isSuspendedKey, suspendedKey } from './savedKeys.ts';
 import { GAME_VERSION } from '../shared/version.ts';
 import type { Connection } from './Connection.ts';
 import { log } from './logger.ts';
-import { decodeSave, encodeSave, MAX_SAVE_AGE_MS, type MatchStore } from './matchStore.ts';
+import { decodeSave, encodeSaveAsync, MAX_SAVE_AGE_MS, type MatchStore } from './matchStore.ts';
 import { Room, type RoomDeps, type RoomSave } from './Room.ts';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem caracteres ambíguos
@@ -32,7 +32,7 @@ export class RoomManager {
     private readonly maxRooms: number,
     private readonly store: MatchStore | null = null,
     /** Formato do salvamento: gzip + base64 no servidor; JSON puro na partida local do navegador (22/11). */
-    private readonly codec: { encode: (save: RoomSave) => string; decode: (blob: string) => RoomSave } = { encode: encodeSave, decode: decodeSave },
+    private readonly codec: { encode: (save: RoomSave) => string | Promise<string>; decode: (blob: string) => RoomSave } = { encode: encodeSaveAsync, decode: decodeSave },
   ) {
     this.roomDeps = {
       ...deps,
@@ -138,7 +138,7 @@ export class RoomManager {
     const save = room.toSave();
     if (!save) return false;
     delete save.suspendWait;
-    await this.store.save(suspendedKey(room.code), room.userIds(), this.codec.encode(save));
+    await this.store.save(suspendedKey(room.code), room.userIds(), await this.codec.encode(save));
     await this.store.remove(room.code).catch(() => undefined);
     log.info('Partida salva pelos jogadores', { room: room.code, tick: room.tick });
     room.notifySuspended();
@@ -215,7 +215,7 @@ export class RoomManager {
     await this.store.remove(row.code);
     // grava já como partida em andamento: um reinício agora não a perde
     const now2 = room.toSave();
-    if (now2) await this.store.save(room.code, room.userIds(), this.codec.encode(now2)).catch(() => undefined);
+    if (now2) await this.store.save(room.code, room.userIds(), await this.codec.encode(now2)).catch(() => undefined);
     log.info('Partida salva reaberta', { room: room.code, from: code, tick: room.tick });
     return room;
   }
@@ -238,10 +238,12 @@ export class RoomManager {
       if (room.status !== 'playing') continue;
       if (!force && this.savedTick.get(room.code) === room.tick) continue;
       try {
+        // o tick do que foi salvo: com a compressão fora do laço (Fase 2c), a sala pode avançar antes de ela terminar
+        const tick = room.tick;
         const save = room.toSave();
         if (!save) continue;
-        await this.store.save(room.code, room.userIds(), this.codec.encode(save));
-        this.savedTick.set(room.code, room.tick);
+        await this.store.save(room.code, room.userIds(), await this.codec.encode(save));
+        this.savedTick.set(room.code, tick);
         n++;
       } catch (err) {
         log.error('Falha ao salvar partida', { room: room.code, err: String(err) });

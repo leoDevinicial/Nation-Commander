@@ -244,8 +244,12 @@ export type ClientMessage =
   | { t: 'set_ready'; ready: boolean }
   | { t: 'start' }
   /** `scope: 'battle'`: ordem às tropas na batalha local de uma operação (Fase 8). */
-  | { t: 'cmd'; cmd: Command; scope?: 'battle' }
-  | { t: 'national'; cmd: NationalCommand }
+  /**
+   * `seq` (KNPS Fase 3, 13/12): número crescente da ordem, para o servidor ignorar a repetida e dizer, na volta de uma
+   * queda, a última que recebeu (`orders_seen`). Opcional: o navegador só manda com o servidor anunciando `orderSeq`.
+   */
+  | { t: 'cmd'; cmd: Command; scope?: 'battle'; seq?: number }
+  | { t: 'national'; cmd: NationalCommand; seq?: number }
   | { t: 'set_balance'; mode: BalanceMode }
   | { t: 'set_difficulty'; difficulty: Difficulty }
   /** Anfitrião: número de nações da sala e tipo de mapa. */
@@ -314,7 +318,10 @@ export const SAVED_MATCHES = {
 } as const;
 
 export type ServerMessage =
-  | { t: 'welcome'; user: PublicUser; serverVersion: string }
+  /** `orderSeq`: o servidor numera as ordens e reenviadas não se repetem (KNPS Fase 3); ausente nos servidores antigos. */
+  | { t: 'welcome'; user: PublicUser; serverVersion: string; orderSeq?: true }
+  /** Última ordem numerada recebida deste jogador na partida (na volta de uma queda); o navegador reenvia as seguintes. */
+  | { t: 'orders_seen'; seq: number }
   /** KNPS: ping de rede medido pelo servidor (ms) e a região deste servidor (vazia sem configuração). */
   | { t: 'net'; rtt: number; region: string }
   | { t: 'error'; code: string; message: string }

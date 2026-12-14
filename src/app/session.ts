@@ -24,6 +24,8 @@ export function wireGameClient(): void {
     const m = useAppStore.getState().match;
     return m ? String(m.seed) : null;
   };
+  // KNPS Fase 3 (13/12): ordens da queda velhas demais para reenviar (as recentes voltam a ser mandadas sozinhas)
+  gameClient.onOrdersLost(() => useAppStore.getState().pushToast('error', 'Ordens dadas durante a queda da conexão não chegaram ao servidor. Confira as tropas e repita as ordens.'));
   gameClient.on((msg) => {
     const app = useAppStore.getState();
     applyOpsMessage(msg);

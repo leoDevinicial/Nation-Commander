@@ -17,6 +17,11 @@ export type KacCategory =
   | 'protocol.malformed'
   /** Conexão acima do limite de mensagens por segundo. */
   | 'protocol.rate_limited'
+  /**
+   * Ordem numerada (`seq`) repetida ou mais velha que a última recebida: ignorada (KNPS Fase 3). Acontece sem trapaça
+   * (reenvio depois de uma queda que já tinha chegado); só registro.
+   */
+  | 'protocol.order_repeated'
   /** `hello` de convidado com o id público de outra pessoa (tentativa de assumir a vaga dela). */
   | 'identity.guest_impersonation'
   /** Comando recusado pela simulação (dono, recursos, regra); a maioria é engano normal de interface. */
@@ -38,6 +43,7 @@ export type KacCategory =
 export const KAC_CATEGORIES = [
   'protocol.malformed',
   'protocol.rate_limited',
+  'protocol.order_repeated',
   'identity.guest_impersonation',
   'command.rejected',
   'match.command_while_paused',

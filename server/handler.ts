@@ -113,7 +113,8 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
     }
     deps.sessions.set(conn.user.id, conn);
     // KAC-05: o cliente conhece só o próprio id público (o mesmo que aparece para os outros na sala)
-    conn.send({ t: 'welcome', user: { ...conn.user, id: publicId(conn.user.id) }, serverVersion: GAME_VERSION });
+    // KNPS Fase 3 (13/12): anuncia que numera as ordens (o navegador antigo ignora o campo)
+    conn.send({ t: 'welcome', user: { ...conn.user, id: publicId(conn.user.id) }, serverVersion: GAME_VERSION, orderSeq: true });
     // em memória ou, depois de um reinício do servidor, retomada do salvamento
     conn.binary = msg.bin === true;
     conn.resume = msg.resume ?? null;
@@ -286,10 +287,10 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
       return;
     }
     case 'cmd':
-      room?.command(conn, msg.cmd, msg.scope);
+      room?.command(conn, msg.cmd, msg.scope, msg.seq);
       return;
     case 'national':
-      room?.nationalCommand(conn, msg.cmd);
+      room?.nationalCommand(conn, msg.cmd, msg.seq);
       return;
     case 'set_balance':
       room?.setBalance(conn, msg.mode);

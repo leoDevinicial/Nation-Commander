@@ -86,6 +86,10 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Fase 1 (13/12, seção 8 do mesmo doc): `/health` → `knps` com ordem → resultado (`orderP50Ms/P95/Max`), maior atraso
   do laço, fila de saída (`queueP95Bytes/MaxBytes`) e mensagens barradas pelo ritmo (`rateLimitedMsgs`); painel de
   conexão com "Ordens não enviadas" (`NetStats.orderUnsent`). Só mede; validar em produção depois de publicar.
+  Fases 2a, 2c, 3 e 5 (13/12, seção 9; a 2b, a 4 e a 6 não serão feitas): orçamento e pesquisa voltam no tick seguinte;
+  `Simulation.serialize` sem cópia e gzip fora do laço (`encodeSaveAsync`); ordens `cmd`/`national` com `seq` (o
+  servidor ignora repetida, `Room.freshOrder`; `orders_seen` na volta; o `GameClient` reenvia até 8 s e avisa as
+  vencidas; drone e batalha local não numerados); reconexão com espera ±20%.
 - Construtores (`BUILDERS`, `docs/CONSTRUTORES.md`): toda obra usa até 4 cidadãos (25% da velocidade cada; sem nenhum,
   para). Testes de regra antigos rodam sem eles (`shared/test/setup.ts`), como a rede elétrica.
 - Caixa do país (`shared/strategic/treasury.ts`, `docs/CAIXA_DO_PAIS.md`): `works.fundUsd` recebe produção, impostos

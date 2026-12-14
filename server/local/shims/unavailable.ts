@@ -9,6 +9,7 @@ const nope = (name: string) => () => {
 
 export const deflateRawSync = nope('deflateRawSync');
 export const gzipSync = nope('gzipSync');
+export const gzip = nope('gzip');
 export const gunzipSync = nope('gunzipSync');
 export const mkdir = nope('mkdir');
 export const readdir = nope('readdir');
