@@ -1,3 +1,4 @@
+import { BuildingDamage, damageBudget, damageStage } from './buildingDamage.ts';
 import { eucalyptusCell } from './models/production.ts';
 import * as THREE from 'three';
 import { BUILDINGS, type BuildingType } from '../../../shared/sim/config.ts';
@@ -210,6 +211,36 @@ export class BuildingVisual {
   private readonly size: number;
   private readonly lod: number;
   remembered = false;
+  /** Deterioração por estágio (a cada 25% de vida perdida), assentada no lado dos impactos; ver `buildingDamage.ts`. */
+  private damage: BuildingDamage | null = null;
+  private damageStage = 0;
+
+  /** Impacto no prédio vindo de (x, z) no mundo; `roof` quando caiu de cima (bomba, míssil). */
+  noteHit(x: number, z: number, roof = false): void {
+    (this.damage ??= this.newDamage()).noteHit(x, z, roof);
+  }
+
+  private newDamage(): BuildingDamage {
+    // altura lida na hora: o telhado muda com o nível
+    const size = () => this.size;
+    const height = () => this.height;
+    return new BuildingDamage({
+      id: this.id,
+      group: this.group,
+      targets: this.parts,
+      get footprint() {
+        return size();
+      },
+      get roofHeight() {
+        return height();
+      },
+    });
+  }
+
+  /** Estágio de dano desenhado (0 a 3). */
+  get damageLevel(): number {
+    return this.damageStage;
+  }
 
   /** Lado do prédio no mundo (para o incêndio, ver `FireLayer`). */
   get footprint(): number {
@@ -399,6 +430,8 @@ export class BuildingVisual {
       }
     this.height = def.height;
     this.hp.group.position.y = def.height + 0.6;
+    // modelo novo (nível, era): o mesmo dano assentado de novo na forma nova
+    this.damage?.refresh();
     // peças da era acompanham o novo telhado do modelo (forma e altura mudam com o nível)
     if (this.era > 1 && this.eraProps) this.rebuildEraProps();
     const key = JSON.stringify(def.smoke ?? []);
@@ -591,6 +624,14 @@ export class BuildingVisual {
       const k = 1 + Math.sin(this.eraFlash * Math.PI) * 0.06;
       this.model.scale.x = this.model.scale.z = k;
     }
+    // deterioração: só no prédio pronto (na obra, o andaime já diz o estado)
+    const stage = done ? damageStage(hpFraction, this.damageStage) : 0;
+    // subir de estágio monta peças (um prédio por quadro); descer só tira
+    if (stage !== this.damageStage && (stage < this.damageStage || damageBudget.left-- > 0)) {
+      this.damage ??= this.newDamage();
+      this.damage.setStage(stage);
+      this.damageStage = stage;
+    }
     this.hp.set(hpFraction);
     this.hp.group.visible = showHp && !this.remembered;
     if (showHp) this.hp.face(camera);
@@ -652,6 +693,7 @@ export class BuildingVisual {
   dispose(): void {
     this.setCity(undefined);
     this.hp.dispose();
+    this.damage?.dispose();
     this.smoke?.dispose();
     // sequência do lançamento espacial: foguete, luz e as centenas de partículas de fumaça
     this.launch?.dispose();

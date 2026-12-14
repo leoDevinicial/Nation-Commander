@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.28',
+    date: '15/12/2026',
+    items: [
+      "Prédios se deterioram com o dano: a cada 25% de vida perdida aparecem marcas de fogo, buracos, rachaduras, ferragem exposta, telhado afundado e entulho no chão. O estrago fica no lado de onde vieram os tiros, as bombas e os mísseis, e cada prédio quebra do seu jeito. Reparado, ele volta a ficar inteiro.",
+    ],
+  },
+  {
     version: '1.8.27',
     date: '15/12/2026',
     items: [

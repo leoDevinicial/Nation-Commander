@@ -20,6 +20,7 @@ import { renderThumbnails } from './render/Thumbnails.ts';
 import { CameraController, blastShakeAmount } from './render/CameraController.ts';
 import { Effects } from './render/Effects.ts';
 import { FireLayer, fireLevel, type FireSite } from './render/FireLayer.ts';
+import { damageBudget } from './render/buildingDamage.ts';
 import { heatSources } from './render/vfx/heat.ts';
 import { airExplosion, buildingExplosion, vehicleExplosion } from './render/vfx/explosions.ts';
 import { disposeSharedResources } from './render/palette.ts';
@@ -1435,7 +1436,35 @@ export class GameRuntime {
     unit.visual.rollOut(from, Math.PI / 2, way, speed, wait);
   }
 
+  /**
+   * Deterioração dos prédios (`render/buildingDamage.ts`): de que lado veio cada impacto. Tiro direto no prédio, tiro
+   * com área, salva, bomba e míssil (estes dois caem de cima). Só visual.
+   */
+  private noteBuildingHits(e: SimEvent): void {
+    if (e.type === 'shot') {
+      const t = e.targetId ? this.buildings.get(e.targetId) : undefined;
+      if (t) t.visual.noteHit(e.from.x, e.from.y);
+      else if (!e.targetId) this.blastNearBuildings(e.to, e.from, false);
+    } else if (e.type === 'salvo_impact') this.blastNearBuildings(e.pos, null, false, e.radius);
+    else if (e.type === 'air_strike') this.blastNearBuildings(e.pos, null, true);
+    else if (e.type === 'missile' && e.state === 'impact') this.blastNearBuildings(e.target, null, true, 4);
+  }
+
+  /** Explosão em `pos`: prédios a até `radius` do terreno recebem o impacto (de `from`, ou do ponto da explosão). */
+  private blastNearBuildings(pos: { x: number; y: number }, from: { x: number; y: number } | null, roof: boolean, radius = 1.5): void {
+    for (const t of this.buildings.values()) {
+      const c = t.visual.group.position;
+      const half = t.visual.footprint / 2;
+      if (Math.max(Math.abs(pos.x - c.x), Math.abs(pos.y - c.z)) > half + radius) continue;
+      const inside = Math.max(Math.abs(pos.x - c.x), Math.abs(pos.y - c.z)) < half;
+      // caiu dentro do terreno: de cima; ao lado: vem do lado da explosão (ou de quem atirou)
+      if (from && !inside) t.visual.noteHit(from.x, from.y);
+      else t.visual.noteHit(pos.x, pos.y, roof || inside);
+    }
+  }
+
   private handleEvent(e: SimEvent): void {
+    this.noteBuildingHits(e);
     this.noteThreat(e);
     // tiros fortes, explosões e bombas assustam os pássaros e as manadas por perto
     if (e.type === 'destroyed' || e.type === 'air_strike' || e.type === 'caravan_lost' || (e.type === 'mine' && e.state === 'blast')) this.ambient.disturb(e.pos.x, e.pos.y, e.type === 'air_strike' ? 22 : 14);
@@ -1997,6 +2026,7 @@ export class GameRuntime {
     }
     const sites = this.fireSites;
     sites.length = 0;
+    damageBudget.left = 1;
     for (const t of this.buildings.values()) {
       const frac = t.snap.hp / t.snap.maxHp;
       const selected = this.selection.has(t.snap.id);

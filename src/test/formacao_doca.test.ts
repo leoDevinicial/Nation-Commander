@@ -113,8 +113,9 @@ describe("doca de carga das caravanas", () => {
       )
         throw new Error(`dentro do prédio: sim ${x} ${h} desenho ${JSON.stringify(p)}`);
       if (
-        Math.abs(p.x - mem.bay?.x) < 1e-6 &&
-        Math.abs(p.y - mem.bay?.y) < 1e-6
+        mem.bay &&
+        Math.abs(p.x - mem.bay.x) < 1e-6 &&
+        Math.abs(p.y - mem.bay.y) < 1e-6
       )
         parked = true;
       if (prev) {
