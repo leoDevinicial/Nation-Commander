@@ -121,9 +121,9 @@ export function renderThumbnails(renderer: THREE.WebGLRenderer, slot: number): P
         mesh.position.set(...at);
         g.add(mesh);
       };
-      if (m.motion.treads) {
-        still(m.motion.treads.top);
-        still(m.motion.treads.bottom);
+      for (const l of m.motion.treads?.links ?? []) {
+        still(l.top);
+        still(l.bottom);
       }
       for (const w of m.motion.wheels) for (const at of w.at) still(w.geo, at);
       // soldados parados, com a arma à frente

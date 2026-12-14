@@ -401,6 +401,20 @@ export class Effects {
    * Nuvem de fumaça grande e lenta (ignição e cogumelo do impacto). `ground` espalha rente ao chão
    * em anel; senão sobe em coluna e, no topo (`cap`), abre para os lados como um cogumelo.
    */
+  /**
+   * Poeira levantada por rodas e esteiras (14/12, `docs/VEICULOS_ANIMACAO.md`): um sopro baixo, claro e lento que o
+   * vento leva; na lama, um respingo escuro que cai logo. `strength` 0..1 pela velocidade. Respeita a densidade.
+   */
+  vehicleDust(x: number, y: number, z: number, strength: number, mud: boolean): void {
+    if (Math.random() > 0.35 + this.density * 0.65) return;
+    const k = 0.4 + 0.6 * strength;
+    if (mud) {
+      this.smokeField.emit({ x, y, z, vx: (Math.random() - 0.5) * 0.4, vy: 0.5 + Math.random() * 0.3, vz: (Math.random() - 0.5) * 0.4, life: 0.5, s0: 0.05, s1: 0.16 * k, grow: 0.6, drag: 1.5, lift: -2.2, windK: 0.1, r: 0.24, g: 0.19, b: 0.13, r1: 0.3, g1: 0.25, b1: 0.18, alpha: 0.55 });
+      return;
+    }
+    this.smokeField.emit({ x, y, z, vx: (Math.random() - 0.5) * 0.3, vy: 0.12 + Math.random() * 0.1, vz: (Math.random() - 0.5) * 0.3, life: 1.6 + Math.random() * 0.8, s0: 0.15 * k, s1: 0.75 * k, grow: 0.45, drag: 1.2, windK: 0.7, r: 0.62, g: 0.55, b: 0.44, r1: 0.7, g1: 0.65, b1: 0.56, alpha: 0.26 * k });
+  }
+
   plume(at: THREE.Vector3, o: { count: number; size: number; rise: number; life: number; spread: number; ground?: boolean; cap?: boolean; tone?: number; delay?: number }): void {
     const n = Math.max(1, Math.round(o.count * (0.5 + this.density * 0.5)));
     const tone = o.tone ?? 0.5;

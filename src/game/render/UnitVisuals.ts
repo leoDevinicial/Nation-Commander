@@ -12,12 +12,15 @@ import { factionColor, sharedGeometry, sharedMaterial } from './palette.ts';
 import type { TrackMarks } from './TrackMarks.ts';
 import { SHIP_PROFILES, ShipFloat, type ShipClass } from './water/ShipFloat.ts';
 import { waterField } from './water/WaterField.ts';
+import { contactsFor, FLAT_GROUND, VEHICLE_PROFILES, VehicleMotion, vehicleClass, type VehicleGround } from './vehicleMotion.ts';
 
 const tmpM = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion();
 const tmpV = new THREE.Vector3();
 const ONE = new THREE.Vector3(1, 1, 1);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const steerQ = new THREE.Quaternion();
 /** Comprimento de um ciclo de passada dos soldados (unidades do mundo). */
 const STRIDE = 1.1;
 /** Rascunhos da pose dos soldados (sem criar objetos a cada quadro). A passada sai da velocidade: `squadGait.ts`. */
@@ -240,8 +243,9 @@ function equipmentFit(type: UnitType, era = 1): EquipmentFit {
   let tracks: EquipmentFit['tracks'] = null;
   const tr = model.motion.treads;
   if (tr) {
-    tr.top.computeBoundingBox();
-    tracks = { gauge: tr.gauge, width: tr.width, height: (tr.top.boundingBox?.max.y ?? 0.47) - 0.016, length: tr.length };
+    const top = tr.links[0]!.top;
+    top.computeBoundingBox();
+    tracks = { gauge: tr.gauge, width: tr.width, height: (top.boundingBox?.max.y ?? 0.47) - 0.016, length: tr.length };
   }
   let turretTop: [number, number, number] | null = null;
   if (model.turret?.body.getAttribute('position')) {
@@ -326,10 +330,21 @@ export class UnitVisual {
   facing = 0;
   turretAngle = 0;
 
-  /** Rumo desenhado: no navio, segue o da simulação com inércia; nas outras tropas, é o mesmo. */
+  /** Rumo desenhado: no navio e nos veículos, segue o da simulação com inércia; na infantaria, é o mesmo. */
   get drawnFacing(): number {
-    return this.yawS ? this.yawS.x : this.facing;
+    return this.yawS ? this.yawS.x : this.vm ? this.vm.pose.yaw : this.facing;
   }
+  /**
+   * Veículo motorizado (14/12, `vehicleMotion.ts`): rumo com inércia, chassi em molas, suspensão por roda, esteira
+   * por lado e esterço. Null na infantaria, nos navios e nas aeronaves.
+   */
+  private vm: VehicleMotion | null = null;
+  /** Rodas na ordem dos contatos do `vm` (índice do primeiro contato de cada conjunto). */
+  private contactBase: number[] = [];
+  /** Chão consultado pelos veículos (altura do terreno desenhado e superfície); o jogo troca pelo do mapa. */
+  ground: VehicleGround = FLAT_GROUND;
+  /** Poeira e respingo dos veículos (o jogo liga nos efeitos): posição no mundo, intensidade e se é lama. */
+  dust: ((x: number, y: number, z: number, strength: number, mud: boolean) => void) | null = null;
   private equipment = new THREE.Group();
   /** Equipamento montado na torre (mira térmica, direção de tiro). */
   private readonly turretEquipment = new THREE.Group();
@@ -337,9 +352,8 @@ export class UnitVisual {
   private readonly refitRing: THREE.Mesh;
   private refitPulse = 0;
   /** Esteiras, rodas e pernas (giram/balançam com a distância percorrida). */
-  private treadTop: THREE.Mesh | null = null;
-  private treadBottom: THREE.Mesh | null = null;
-  private readonly wheelSets: { mesh: THREE.InstancedMesh; at: [number, number, number][]; r: number }[] = [];
+  private readonly treadSets: { top: THREE.Mesh; bottom: THREE.Mesh; positive: boolean }[] = [];
+  private readonly wheelSets: { mesh: THREE.InstancedMesh; at: [number, number, number][]; r: number; kind: 'road' | 'drive' | 'tire' }[] = [];
   /**
    * Soldados articulados (06/12, `models/soldiers.ts`): uma malha em lote por peça (tronco, braços com a arma, coxa,
    * canela) e, por soldado, a vaga de cada peça e o estado da pose (arma baixa ou à frente, giro do tronco, coice).
@@ -649,20 +663,29 @@ export class UnitVisual {
 
   private buildMotion(motion: ReturnType<typeof unitModel>['motion']): void {
     const mat = bodyMaterial();
-    if (motion.treads) {
-      this.treadTop = new THREE.Mesh(motion.treads.top, mat);
-      this.treadBottom = new THREE.Mesh(motion.treads.bottom, mat);
-      for (const m of [this.treadTop, this.treadBottom]) {
+    for (const l of motion.treads?.links ?? []) {
+      const top = new THREE.Mesh(l.top, mat);
+      const bottom = new THREE.Mesh(l.bottom, mat);
+      for (const m of [top, bottom]) {
         m.castShadow = true;
         this.body.add(m);
       }
+      this.treadSets.push({ top, bottom, positive: l.z > 0 });
     }
+    const contacts: { x: number; z: number }[] = [];
     for (const w of motion.wheels) {
       const mesh = new THREE.InstancedMesh(w.geo, mat, w.at.length);
       mesh.castShadow = true;
       mesh.frustumCulled = false;
       this.body.add(mesh);
-      this.wheelSets.push({ mesh, at: w.at, r: w.r });
+      this.wheelSets.push({ mesh, at: w.at, r: w.r, kind: w.kind });
+      this.contactBase.push(contacts.length);
+      if (w.kind !== 'drive') for (const a of w.at) contacts.push({ x: a[0], z: a[2] });
+    }
+    const cls = vehicleClass(this.type, this.era);
+    if (cls && contacts.length) {
+      const prof = VEHICLE_PROFILES[cls];
+      this.vm = new VehicleMotion(prof, contactsFor(contacts, prof.steerAxles), motion.treads?.gauge ?? 0);
     }
     if (motion.soldiers) this.buildSquad(motion.soldiers);
     this.poseMotion();
@@ -675,12 +698,31 @@ export class UnitVisual {
    */
   private poseMotion(): void {
     const pitch = this.model.motion.treads?.pitch ?? 1;
-    const shift = ((this.travel % pitch) + pitch) % pitch;
-    if (this.treadTop) this.treadTop.position.x = shift;
-    if (this.treadBottom) this.treadBottom.position.x = -shift;
-    for (const w of this.wheelSets) {
-      tmpQ.setFromAxisAngle(Z_AXIS, -this.travel / w.r);
-      for (let i = 0; i < w.at.length; i++) w.mesh.setMatrixAt(i, tmpM.compose(tmpV.set(...w.at[i]!), tmpQ, ONE));
+    const vp = this.vm?.pose;
+    for (const t of this.treadSets) {
+      // cada lado anda o seu tanto (no giro no lugar, um para a frente e o outro para trás)
+      const d = vp ? (t.positive ? vp.travelPos : vp.travelNeg) : this.travel;
+      const shift = ((d % pitch) + pitch) % pitch;
+      t.top.position.x = shift;
+      t.bottom.position.x = -shift;
+    }
+    const contacts = this.vm ? this.vm.contactList : null;
+    for (let k = 0; k < this.wheelSets.length; k++) {
+      const w = this.wheelSets[k]!;
+      const base = this.contactBase[k] ?? 0;
+      for (let i = 0; i < w.at.length; i++) {
+        const at = w.at[i]!;
+        const d = vp ? (at[2] > 0 ? vp.travelPos : vp.travelNeg) : this.travel;
+        tmpQ.setFromAxisAngle(Z_AXIS, -d / w.r);
+        tmpV.set(at[0], at[1], at[2]);
+        if (vp && contacts && w.kind !== 'drive') {
+          // suspensão (a roda sobe e desce no eixo) e esterço dos eixos da frente (giro em torno do vertical)
+          const c = contacts[base + i];
+          tmpV.y += vp.wheelY[base + i] ?? 0;
+          if (c && c.steer > 0) tmpQ.premultiply(steerQ.setFromAxisAngle(Y_AXIS, -vp.steer * c.steer));
+        }
+        w.mesh.setMatrixAt(i, tmpM.compose(tmpV, tmpQ, ONE));
+      }
       w.mesh.instanceMatrix.needsUpdate = true;
     }
   }
@@ -1133,7 +1175,7 @@ export class UnitVisual {
     const naval = UNITS[this.type].naval;
     if (naval && this.death === null) this.steer(dt);
     const fp = naval ? this.floatPose(dt) : null;
-    this.group.position.set(this.renderPos.x, (fp ? fp.y : 0) + this.airborne, this.renderPos.y);
+    this.group.position.set(this.renderPos.x, (fp ? fp.y : this.vm ? this.vmY : 0) + this.airborne, this.renderPos.y);
     if (fp && this.death === null) {
       this.body.rotation.x = fp.roll;
       this.body.rotation.z = fp.pitch + this.kickAngle();
@@ -1151,6 +1193,8 @@ export class UnitVisual {
     }
     dt += this.skippedDt;
     this.skippedDt = 0;
+    // veículo: rumo com inércia e chassi nas molas (antes de tudo que usa o rumo desenhado)
+    const vp = this.vm && this.death === null ? this.vm.step(dt, this.renderPos.x, this.renderPos.y, this.facing, moving, this.ground) : null;
     // entrada em cena: cresce um pouco ao sair da fábrica ou aparecer na visão
     if (this.appear < 1) {
       this.appear = Math.min(1, this.appear + dt * 3.2);
@@ -1206,18 +1250,22 @@ export class UnitVisual {
     }
     this.lastPos.copy(this.renderPos);
     const treads = this.model.motion.treads;
+    if (vp) step = vp.speed * dt;
     if (treads && this.treadMarks && step !== 0) {
       // um par de marcas a cada trecho do comprimento de uma "pegada" da esteira
       this.markAcc += Math.abs(step);
       const spacing = 0.34;
       if (this.markAcc >= spacing) {
         this.markAcc %= spacing;
-        this.treadMarks.add(this.renderPos.x, this.renderPos.y, this.facing, treads.gauge, treads.width * 0.95, spacing * 1.08);
+        this.treadMarks.add(this.renderPos.x, this.renderPos.y, this.drawnFacing, treads.gauge, treads.width * 0.95, spacing * 1.08);
       }
     }
     const going = moving && Math.abs(step) > 1e-4;
     this.gait += ((going ? 1 : 0) - this.gait) * Math.min(1, dt * 8);
-    if (step !== 0 || this.gait > 0.01) {
+    if (vp) {
+      if (vp.changed) this.poseMotion();
+    }
+    else if (step !== 0 || this.gait > 0.01) {
       this.travel += step;
       this.poseMotion();
     }
@@ -1229,6 +1277,16 @@ export class UnitVisual {
       const stride = (this.travel / STRIDE) * Math.PI * 2;
       this.body.position.y = Math.abs(Math.sin(stride)) * 0.06 * this.gait;
       this.body.rotation.z = -0.08 * this.gait;
+    } else if (vp && this.vm) {
+      // veículo (14/12): pose das molas + vibração do motor e da marcha + coice do tiro (rodas)
+      const vib = this.vm.vibration();
+      this.fireKick *= Math.exp(-dt * 6);
+      const kick = this.fireKick * Math.sin((1 - this.fireKick) * Math.PI * 1.6) * 0.035;
+      this.vmY = vp.y + vib.y;
+      this.group.position.y = this.vmY + this.airborne;
+      this.body.rotation.x = vp.roll;
+      this.body.rotation.z = vp.pitch + vib.pitch + kick;
+      this.emitDust(vp.speed);
     } else {
       // suspensão: o chassi inclina para fora nas curvas, afunda a traseira ao acelerar e a
       // frente ao frear; tudo amortecido (mola), mais um leve balanço do terreno em movimento
@@ -1259,6 +1317,29 @@ export class UnitVisual {
     this.hp.set(hpFraction);
     this.hp.group.visible = showHp;
     if (showHp) this.hp.face(camera);
+  }
+
+  /** Altura do chassi do veículo (chão + mola), mantida nos quadros sem animação. */
+  private vmY = 0;
+
+  /** Poeira (ou respingo na lama) atrás das rodas/esteiras, no ritmo do andado (ver `VehicleMotion.dustDue`). */
+  private emitDust(speed: number): void {
+    const vm = this.vm;
+    if (!vm || !this.dust || vm.dustDue < 1) return;
+    const n = Math.min(3, Math.floor(vm.dustDue));
+    vm.dustDue -= n;
+    const back = speed >= 0 ? -1 : 1;
+    const half = (this.model.motion.treads?.length ?? 1.6) / 2;
+    const gauge = this.model.motion.treads?.gauge ?? 0.5;
+    const c = Math.cos(this.drawnFacing);
+    const sn = Math.sin(this.drawnFacing);
+    const strength = Math.min(1, Math.abs(speed) / 3);
+    for (let i = 0; i < n; i++) {
+      // atrás de uma das esteiras/rodas de trás, alternando o lado
+      const lz = (i % 2 === 0 ? 1 : -1) * gauge * (0.9 + Math.random() * 0.2);
+      const lx = back * half * (0.9 + Math.random() * 0.15);
+      this.dust(this.renderPos.x + lx * c - lz * sn, this.vmY + 0.08, this.renderPos.y + lx * sn + lz * c, strength, vm.surface === 'mud');
+    }
   }
 
   /** Navio: cria a flutuação na primeira vez (casco medido pelo modelo) e avança um quadro. */
@@ -1336,6 +1417,7 @@ export class UnitVisual {
 
   dispose(): void {
     for (const w of this.wheelSets) w.mesh.dispose();
+    this.dust = null;
     this.noses?.dispose();
     if (this.squad) for (const m of [...this.squad.parts.flat(), ...this.squad.thighs, ...this.squad.shins, ...this.squad.feet]) m.dispose();
     this.hp.dispose();

@@ -48,12 +48,20 @@ export interface UnitModel {
 
 type V3 = [number, number, number];
 
-/** Peças animadas pelo deslocamento; cada geometria usa o material do corpo (cores de vértice). */
+/**
+ * Peças animadas pelo deslocamento; cada geometria usa o material do corpo (cores de vértice).
+ * Veículos (14/12, `docs/VEICULOS_ANIMACAO.md`): toda roda que encosta no chão ou na esteira é peça própria, com o
+ * pivô no eixo (`at`), para girar, subir na suspensão e esterçar; a esteira tem um par de ramos por lado (os dois
+ * lados andam em sentidos opostos quando o carro gira no lugar).
+ */
 export interface UnitMotion {
-  /** Elos da esteira: ramo superior (corre para a frente) e inferior (para trás); passo dos elos. */
-  treads: { top: THREE.BufferGeometry; bottom: THREE.BufferGeometry; pitch: number; gauge: number; width: number; length: number } | null;
-  /** Rodas que giram: raios das rodas de apoio (veículos de esteira) ou a roda inteira (rodas). */
-  wheels: { geo: THREE.BufferGeometry; at: V3[]; r: number }[];
+  /** Elos da esteira, por lado (`z` do centro da esteira): ramo superior (corre para a frente) e inferior (para trás). */
+  treads: { links: { z: number; top: THREE.BufferGeometry; bottom: THREE.BufferGeometry }[]; pitch: number; gauge: number; width: number; length: number } | null;
+  /**
+   * Rodas que giram, com o pivô no eixo. `kind`: `road` = roda de apoio da esteira (gira e sobe na suspensão),
+   * `drive` = motriz e tensora (giram presas ao casco), `tire` = roda de veículo sobre rodas (gira, sobe e esterça).
+   */
+  wheels: { geo: THREE.BufferGeometry; at: V3[]; r: number; kind: 'road' | 'drive' | 'tire' }[];
   /** Soldados articulados (tronco, braços com a arma, coxas e canelas; ver `soldiers.ts`). */
   soldiers: SoldierMotion | null;
 }
@@ -61,35 +69,68 @@ export interface UnitMotion {
 /** Coleta as peças animadas enquanto um modelo é montado (ver `tracks`, `roadWheels`, `soldier`). */
 interface Rig {
   treads: { length: number; z: number; height: number; width: number }[];
-  spokes: Map<number, V3[]>;
+  /** Rodas de apoio por raio, largura e cor (a cor é a do casco ou borracha). */
+  road: Map<string, { r: number; w: number; color: string; at: V3[] }>;
+  /** Motriz (dentada, atrás) e tensora (na frente) de cada esteira. */
+  sprockets: V3[];
+  idlers: V3[];
   rolling: Map<string, { r: number; w: number; at: V3[] }>;
 }
 let rig: Rig | null = null;
 
 const LINK_PITCH = 0.09;
 
+/** Raio de rolamento da motriz e da tensora (giram junto com a esteira). */
+const SPROCKET_R = 0.16;
+const IDLER_R = 0.13;
+
 function finishRig(r: Rig): UnitMotion {
   let treads: UnitMotion['treads'] = null;
   if (r.treads.length) {
-    const top = new PartBuilder();
-    const bottom = new PartBuilder();
+    const links: NonNullable<UnitMotion['treads']>['links'] = [];
     for (const t of r.treads) {
+      const top = new PartBuilder();
+      const bottom = new PartBuilder();
       const L = t.length / 2;
       for (let x = -L + 0.04; x <= L - 0.04 - LINK_PITCH; x += LINK_PITCH) {
         top.box(0.035, 0.02, t.width + 0.012, C.rubber, [x, t.height + 0.006, t.z]);
         bottom.box(0.035, 0.03, t.width + 0.03, C.rubber, [x, 0.06, t.z]);
       }
+      links.push({ z: t.z, top: top.build(), bottom: bottom.build() });
     }
     // bitola (centro → esteira), largura e comprimento: o desenho dos rastros no chão
     const t0 = r.treads[0]!;
-    treads = { top: top.build(), bottom: bottom.build(), pitch: LINK_PITCH, gauge: Math.abs(t0.z), width: t0.width, length: t0.length };
+    treads = { links, pitch: LINK_PITCH, gauge: Math.abs(t0.z), width: t0.width, length: t0.length };
   }
   const wheels: UnitMotion['wheels'] = [];
-  for (const [rad, at] of r.spokes) {
-    // raios sobre o cubo da roda de apoio: o giro fica visível
+  for (const { r: rad, w, color, at } of r.road.values()) {
+    // roda de apoio inteira (aro, cubo e três raios), com o pivô no eixo: gira e sobe na suspensão
     const g = new PartBuilder();
-    for (let k = 0; k < 3; k++) g.box(rad * 1.5, 0.028, 0.014, C.metalDark, [0, 0, 0], [0, 0, (k * Math.PI) / 3]);
-    wheels.push({ geo: g.build(), at, r: rad });
+    g.cyl(rad, rad, w, color, [0, 0, 0], [Math.PI / 2, 0, 0], 10);
+    g.cyl(rad * 0.45, rad * 0.45, w + 0.02, C.metal, [0, 0, 0], [Math.PI / 2, 0, 0], 8);
+    for (const sz of [1, -1]) for (let k = 0; k < 3; k++) g.box(rad * 1.5, 0.028, 0.014, C.metalDark, [0, 0, sz * (w / 2 + 0.018)], [0, 0, (k * Math.PI) / 3]);
+    wheels.push({ geo: g.build(), at, r: rad, kind: 'road' });
+  }
+  if (r.sprockets.length) {
+    // roda motriz dentada (atrás) e o cubo: gira com a esteira, presa ao casco
+    const g = new PartBuilder();
+    g.cyl(0.15, 0.15, 0.05, C.metalDark, [0, 0, 0], [Math.PI / 2, 0, 0], 8);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      g.box(0.05, 0.05, 0.04, C.metalDark, [Math.cos(a) * 0.16, Math.sin(a) * 0.16, 0], [0, 0, a]);
+    }
+    g.cyl(0.04, 0.04, 0.09, C.steel, [0, 0, 0], [Math.PI / 2, 0, 0], 6);
+    wheels.push({ geo: g.build(), at: r.sprockets, r: SPROCKET_R, kind: 'drive' });
+  }
+  if (r.idlers.length) {
+    // tensora: aro liso com três furos escuros (o giro fica visível)
+    const g = new PartBuilder();
+    g.cyl(0.13, 0.13, 0.05, C.metal, [0, 0, 0], [Math.PI / 2, 0, 0], 10);
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2;
+      g.box(0.04, 0.04, 0.056, C.metalDark, [Math.cos(a) * 0.07, Math.sin(a) * 0.07, 0]);
+    }
+    wheels.push({ geo: g.build(), at: r.idlers, r: IDLER_R, kind: 'drive' });
   }
   for (const { r: rad, w, at } of r.rolling.values()) {
     const g = new PartBuilder();
@@ -104,7 +145,7 @@ function finishRig(r: Rig): UnitMotion {
       const a = (k / 10) * Math.PI * 2;
       g.box(0.05, 0.03, w + 0.01, '#1c1d1e', [Math.cos(a) * rad, Math.sin(a) * rad, 0], [0, 0, a]);
     }
-    wheels.push({ geo: g.build(), at, r: rad });
+    wheels.push({ geo: g.build(), at, r: rad, kind: 'tire' });
   }
   return { treads, wheels, soldiers: null };
 }
@@ -143,7 +184,7 @@ export function unitModel(type: UnitType, era = 1): UnitModel {
   const key = unitModelKey(type, era);
   let m = cache.get(key);
   if (!m) {
-    rig = { treads: [], spokes: new Map(), rolling: new Map() };
+    rig = { treads: [], road: new Map(), sprockets: [], idlers: [], rolling: new Map() };
     beginSoldiers();
     const v = eraVariant(type, era);
     let built: BuiltUnit;
@@ -163,8 +204,10 @@ export function unitModel(type: UnitType, era = 1): UnitModel {
 export function disposeUnitModels(): void {
   for (const m of cache.values()) {
     for (const l of [m.hull, m.turret, m.pod?.layers, ...(m.guns ?? []).map((g) => g.layers)]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
-    m.motion.treads?.top.dispose();
-    m.motion.treads?.bottom.dispose();
+    for (const l of m.motion.treads?.links ?? []) {
+      l.top.dispose();
+      l.bottom.dispose();
+    }
     for (const w of m.motion.wheels) w.geo.dispose();
     disposeSoldierMotion(m.motion.soldiers);
   }
@@ -302,14 +345,17 @@ function buildScout(): BuiltUnit {
 // ------------------------------------------------------------------ veículos
 
 function roadWheels(b: PartBuilder, xs: number[], y: number, z: number, r: number, width: number, color: string): void {
+  if (rig) {
+    // peça animada (pivô no eixo): gira com a esteira e sobe na suspensão (ver `finishRig`)
+    const key = `${r}|${width}|${color}`;
+    const e = rig.road.get(key) ?? { r, w: width, color, at: [] };
+    for (const x of xs) e.at.push([x, y, z]);
+    rig.road.set(key, e);
+    return;
+  }
   for (const x of xs) {
     b.cyl(r, r, width, color, [x, y, z], [Math.PI / 2, 0, 0], 10);
     b.cyl(r * 0.45, r * 0.45, width + 0.02, C.metal, [x, y, z], [Math.PI / 2, 0, 0], 8);
-    if (rig) {
-      const list = rig.spokes.get(r) ?? [];
-      list.push([x, y, z + Math.sign(z) * (width / 2 + 0.018)]);
-      rig.spokes.set(r, list);
-    }
   }
 }
 
@@ -343,14 +389,16 @@ function trackDetail(b: PartBuilder, length: number, z: number, height: number, 
     b.box(0.018, 0.035, width + 0.01, C.rubber, [-L - 0.08, y, z], [0, 0, 0.6]);
   }
   const side = Math.sign(z) * (width / 2 + 0.02);
-  // roda motriz (traseira) com dentes e tensora (frente)
-  b.cyl(0.15, 0.15, 0.05, C.metalDark, [-L + 0.02, height * 0.62, z + side], [Math.PI / 2, 0, 0], 8);
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2;
-    b.box(0.05, 0.05, 0.04, C.metalDark, [-L + 0.02 + Math.cos(a) * 0.16, height * 0.62 + Math.sin(a) * 0.16, z + side]);
+  // roda motriz (traseira) com dentes e tensora (frente): peças animadas quando há rig (giram com a esteira)
+  const sprocket: V3 = [-L + 0.02, height * 0.62, z + side];
+  const idler: V3 = [L - 0.02, height * 0.6, z + side];
+  if (rig) {
+    rig.sprockets.push(sprocket);
+    rig.idlers.push(idler);
+  } else {
+    b.cyl(0.15, 0.15, 0.05, C.metalDark, sprocket, [Math.PI / 2, 0, 0], 8);
+    b.cyl(0.13, 0.13, 0.05, C.metal, idler, [Math.PI / 2, 0, 0], 10);
   }
-  b.cyl(0.04, 0.04, 0.06, C.steel, [-L + 0.02, height * 0.62, z + side * 1.2], [Math.PI / 2, 0, 0], 6);
-  b.cyl(0.13, 0.13, 0.05, C.metal, [L - 0.02, height * 0.6, z + side], [Math.PI / 2, 0, 0], 10);
   for (const x of [-L * 0.45, L * 0.35]) b.cyl(0.05, 0.05, 0.05, C.metal, [x, height - 0.06, z + side * 0.6], [Math.PI / 2, 0, 0], 6);
 }
 

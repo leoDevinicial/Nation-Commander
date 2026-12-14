@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.21',
+    date: '14/12/2026',
+    items: [
+      "Veículos com peso de verdade: tanques, blindados, artilharia, lança-foguetes, antiaéreas e o Phalanx móvel aceleram e freiam com o chassi afundando e assentando, inclinam para fora nas curvas, viram com inércia (sem girar de uma vez no lugar) e acompanham o chão: sobem a rampa inclinados, afundam um pouco na lama e não flutuam mais sobre ela.",
+      "Rodas e esteiras ligadas ao movimento: cada roda sobe e desce sozinha na suspensão, as rodas da frente dos veículos sobre rodas esterçam na curva, e nas esteiras as rodas de apoio, a roda dentada e a tensora giram junto. No giro parado, uma esteira anda para a frente e a outra para trás.",
+      "Cada classe tem o seu jeito de andar (o carro de combate pesado e firme, o blindado leve mais vivo, o caminhão do lança-foguetes balançando mais), o motor vibra de leve com o veículo parado, e os veículos levantam poeira na terra seca e respingam lama no barro.",
+    ],
+  },
+  {
     version: '1.8.20',
     date: '13/12/2026',
     items: [

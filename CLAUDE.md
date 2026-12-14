@@ -240,6 +240,12 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `Effects.burst`; prédio pelo tamanho, veículo e aeronave pelo tipo), fogos que ficam depois (`FireLayer.ignite`),
   vento (`vfx/wind.ts`), ar quente no `FinishPass` (`vfx/heat.ts`) e flare de lente do silo e do espaço
   (`vfx/LensFlares.ts`, `Effects.flares.feed` a cada quadro; sem renovação, apaga). Só visual; teste em `src/test/vfx.test.ts`.
+- Veículos motorizados (`docs/VEICULOS_ANIMACAO.md`, 14/12, 1.8.21): `render/vehicleMotion.ts` (perfil por classe em
+  `VEHICLE_PROFILES`, `vehicleClass(type, era)`; rumo com inércia, chassi em molas sobre o plano do chão, suspensão por
+  roda, esteira por lado, esterço e vibração), aplicado pela `UnitVisual` (`vm`, `drawnFacing` dos veículos é o rumo
+  desenhado) com o chão do mapa (`GameRuntime.vehicleGround`, `wireUnit`) e poeira (`Effects.vehicleDust`). Rodas de
+  apoio, motriz e tensora são peças com pivô no eixo (`UnitMotion.wheels[].kind`), elos por lado (`treads.links`).
+  Só visual; teste em `src/test/veiculos.test.ts`.
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886
   e SeaMan (nicks exatos); cívicas, uma de cada por nação; atraem casas/comércio e, na área (`Simulation.honorCovers`),
   quartel/fábrica/porto produzem 20% mais rápido, 30% mais barato e com +10% de vida (`ProduceContext.honor`).

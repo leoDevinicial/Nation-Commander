@@ -28,6 +28,7 @@ import { useLangStore } from '../i18n/index.ts';
 import { TrackMarks } from './render/TrackMarks.ts';
 import { Projectiles } from './render/Projectiles.ts';
 import { BIOME_TINT, buildTerrain, type TerrainHandle } from './render/TerrainFactory.ts';
+import type { VehicleGround } from './render/vehicleMotion.ts';
 import { climateUniforms, cloudUniforms, disposeMaterials, fogUniforms, setCloudShadows, weatherUniforms, windUniforms } from './render/materials.ts';
 import { disposeBuildingModels } from './render/models/buildingModels.ts';
 import { disposeCitizenModel, disposeUnitModels, unitModel, unitModelKey } from './render/models/unitModels.ts';
@@ -698,6 +699,31 @@ export class GameRuntime {
   /** Profundidade das montanhas (calculada uma vez: rocha e minério não mudam na partida). */
   private relief: Uint8Array | null = null;
 
+  /**
+   * Chão dos veículos (14/12, `render/vehicleMotion.ts`): a mesma altura do terreno desenhado (lama afunda, costa
+   * desce) e a superfície da célula (estrada lisa, lama, grama ou terra seca, que levanta mais poeira).
+   */
+  private readonly vehicleGround: VehicleGround = {
+    height: (x, z) => this.groundHeight(x, z),
+    surface: (x, z) => {
+      const cs = this.map.cellSize;
+      const cx = Math.min(this.map.width - 1, Math.max(0, Math.floor(x / cs)));
+      const cy = Math.min(this.map.height - 1, Math.max(0, Math.floor(z / cs)));
+      const t = this.map.terrain[cy * this.map.width + cx];
+      if (t === T.Road) return 'road';
+      if (t === T.Mud) return 'mud';
+      if (this.map.kind === 'desert' || this.opts.battle?.biome === 'arid' || t === T.Fertile) return 'dry';
+      return 'grass';
+    },
+  };
+
+  /** Liga um visual de tropa ao chão e aos efeitos (veículos: suspensão, poeira; ver `UnitVisual.ground`). */
+  private wireUnit(visual: UnitVisual): void {
+    visual.treadMarks = this.trackMarks;
+    visual.ground = this.vehicleGround;
+    visual.dust = (x, y, z, strength, mud) => this.effects.vehicleDust(x, y, z, strength, mud);
+  }
+
   /** Depósitos esgotados já conhecidos (as pedras ficam gastas e a prévia recusa coleta nova ali). */
   private readonly depletedSeen = new Set<number>();
 
@@ -799,7 +825,7 @@ export class GameRuntime {
       let t = this.units.get(u.id);
       if (!t) {
         const visual = new UnitVisual(u.id, u.type, u.owner, u.owner === this.mySlot, u.era ?? 1);
-        visual.treadMarks = this.trackMarks;
+        this.wireUnit(visual);
         const p = new THREE.Vector2(u.x, u.y);
         t = { visual, prev: p.clone(), curr: p.clone(), prevFacing: u.facing, currFacing: u.facing, snap: u };
         visual.renderPos.copy(p);
@@ -818,7 +844,7 @@ export class GameRuntime {
         if (unitModelKey(u.type, u.era ?? 1) !== t.visual.modelKey) {
           const old = t.visual;
           const visual = new UnitVisual(u.id, u.type, u.owner, u.owner === this.mySlot, u.era ?? 1);
-          visual.treadMarks = this.trackMarks;
+          this.wireUnit(visual);
           visual.renderPos.copy(old.renderPos);
           visual.facing = old.facing;
           old.dispose();
