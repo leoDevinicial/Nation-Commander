@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.36',
+    date: '16/12/2026',
+    items: [
+      "O jogo agora mede o FPS de cada partida (média, 1% mais lento e engasgos) e manda junto com o ping no relatório de diagnóstico, para encontrarmos onde ele roda mal e otimizar para esses aparelhos.",
+    ],
+  },
+  {
     version: '1.8.35',
     date: '16/12/2026',
     items: [

@@ -3,6 +3,7 @@ import type { ClientDevice, ClientDiagKind } from '../../shared/protocol.ts';
 import { gameClient } from '../net/client.ts';
 import { useAppStore } from '../state/useAppStore.ts';
 import { useSettingsStore } from '../state/useSettingsStore.ts';
+import { FrameMeter } from './frameMeter.ts';
 import type { GraphicsPreset } from './graphics.ts';
 
 /**
@@ -167,10 +168,47 @@ export function wasAbruptEnd(m: SessionMark | null, now: number): boolean {
   return !!m && m.inMatch && m.visible && now - m.at < ABRUPT_WINDOW_MS;
 }
 
+/** Quadros da partida (16/12): FPS medido no aparelho, mandado ao fim e a cada `PERF_EVERY_MS` (`perf`). */
+const PERF_EVERY_MS = 10 * 60_000;
+const meter = new FrameMeter();
+let perfRaf = 0;
+let perfLast = 0;
+let perfSent = 0;
+
+function perfFrame(t: number): void {
+  if (perfLast) meter.add(t - perfLast);
+  perfLast = t;
+  perfRaf = requestAnimationFrame(perfFrame);
+  if (Date.now() - perfSent > PERF_EVERY_MS) sendPerf(false);
+}
+
+/** Relatório de FPS da partida (com o ping e a qualidade); `final` ao sair dela. */
+function sendPerf(final: boolean): void {
+  perfSent = Date.now();
+  const rep = meter.report();
+  meter.reset();
+  if (!rep) return;
+  const net = gameClient.stats.summary();
+  const s = useSettingsStore.getState();
+  reportDiag('perf', JSON.stringify({ ...rep, final, quality: s.quality, shadows: s.shadows, pingP50: net.rttP50, pingP95: net.rttP95, unsent: net.unsentOrders }));
+}
+
 /** A partida começou ou terminou nesta página (a tela de jogo avisa). */
 export function setInMatch(v: boolean): void {
+  const was = inMatch;
+  if (was && !v) {
+    // o relatório final ainda conta como da partida
+    sendPerf(true);
+    cancelAnimationFrame(perfRaf);
+  }
   inMatch = v;
   if (!v) useGfxHealth.setState({ failed: false });
+  if (v && !was && typeof requestAnimationFrame === 'function') {
+    meter.reset();
+    perfLast = 0;
+    perfSent = Date.now();
+    perfRaf = requestAnimationFrame(perfFrame);
+  }
   mark();
 }
 

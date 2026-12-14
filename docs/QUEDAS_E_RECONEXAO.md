@@ -102,3 +102,28 @@ As ordens têm número (`seq`) e o navegador guarda as de até 10 s. Na volta, o
 (`orders_seen`) e o navegador reenvia só as seguintes; as mais velhas viram aviso e entram em "Ordens não enviadas" no
 painel de conexão. Detalhes em [`knps/KNPS_FASE0_13_12.md`](knps/KNPS_FASE0_13_12.md#9-fases-2a-2c-3-e-5-1312).
 
+
+## 16/12 — FPS e quedas: o que os dados dizem (1.8.36)
+**FPS no relatório do navegador.** `src/lib/frameMeter.ts` (`FrameMeter`) mede os quadros da partida num histograma de
+1 ms (memória fixa; quadro de mais de 1 s não conta). Ao sair da partida e a cada 10 min, `clientDiag.setInMatch` manda
+um `client_diag` do tipo `perf` com `detail` em JSON: `avgFps`, `low1Fps` (média do 1% de quadros mais lentos),
+`worstMs`, `hitchesPerMin` (quadros acima de 50 ms), `secs`, qualidade, sombras, ping p50/p95 e ordens não enviadas;
+o aparelho (placa, memória, núcleos, tela) vai em `device`. Migração `20261216000000_client_diagnostics_perf.sql`
+(aplicada em 16/12). Consulta:
+
+```sql
+select created_at::date, device->>'gpu' gpu, (detail::jsonb->>'avgFps')::numeric fps,
+       (detail::jsonb->>'low1Fps')::numeric low1, detail::jsonb->>'quality' q
+from client_diagnostics where kind = 'perf' order by created_at desc;
+```
+
+**Quedas (matches.report.connection, 40 dias até 16/12).** 28 "conexão perdida" em 12 partidas, mas:
+- 7 dessas partidas são contra a IA de 1–5 min com 1 queda e 0 s fora (20–22/11): a página fechada no fim, antes de a
+  partida contra a IA ir para o navegador (22/11). Não é lag.
+- 2 partidas com 8 quedas (20/11 e 22/11) vieram com a página morrendo por gráficos (`abrupt_end`, `error`): o caso que
+  originou o modo leve automático.
+- Desde 27/11: 21 partidas, 10 com registro de conexão e **1** com perda (09/12, PvP, 9 s fora), junto de `context_lost`
+  no mesmo aparelho: os gráficos travaram a página e o socket caiu junto.
+
+Conclusão: hoje as quedas vêm de aparelho no limite (placa de vídeo), não da rede nem do servidor. O FPS por partida
+diz quais aparelhos e em que qualidade; as melhorias da Fase 3 (reenvio de ordens) cobrem as quedas curtas que sobram.

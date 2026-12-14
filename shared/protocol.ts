@@ -39,7 +39,7 @@ export const REPORT_REASONS: readonly ReportReason[] = ['offense', 'hate', 'spam
  * Diagnóstico do navegador (21/11): o que aconteceu com os gráficos ou a página de um jogador, para entender quedas
  * que o servidor só vê como "conexão perdida". Nada de identidade além da conta (o servidor põe o id pela conexão).
  */
-export const CLIENT_DIAG_KINDS = ['abrupt_end', 'context_lost', 'context_restored', 'context_failed', 'error', 'safe_mode'] as const;
+export const CLIENT_DIAG_KINDS = ['abrupt_end', 'context_lost', 'context_restored', 'context_failed', 'error', 'safe_mode', 'perf'] as const;
 export type ClientDiagKind = (typeof CLIENT_DIAG_KINDS)[number];
 export interface ClientDevice {
   /** Placa de vídeo informada pelo navegador (pode vir vazia). */
