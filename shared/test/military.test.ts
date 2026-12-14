@@ -377,6 +377,35 @@ describe('progressão militar — tropas novas em combate', () => {
     expect(a2.maxHp - a2.hp).toBeGreaterThan(UNITS.rocket_artillery.weapon.damage * 0.9);
   });
 
+  it('lança-foguetes: recua uma vez de quem persegue, não foge sem fim; com "Parar", fica', () => {
+    const { sim } = setup();
+    const rl = sim.spawnUnitNear(sim.hqOf(0)!, 'rocket_artillery')!;
+    const a = sim.spawnUnitNear(sim.hqOf(1)!, 'infantry')!;
+    a.order = { kind: 'idle' };
+    const start = { ...rl.pos };
+    let far = 0;
+    for (let i = 0; i < TICK_RATE * 30; i++) {
+      // infantaria colada atrás do lançador o tempo todo
+      a.pos = { x: rl.pos.x + 3, y: rl.pos.y };
+      a.hp = a.maxHp;
+      sim.step();
+      far = Math.max(far, Math.hypot(rl.pos.x - start.x, rl.pos.y - start.y));
+    }
+    // um recuo só (~alcance mínimo + folga), não 30 s correndo
+    expect(far).toBeGreaterThan(1);
+    expect(far).toBeLessThan(UNITS.rocket_artillery.weapon.minRange! + 8);
+    // "Parar": nem esse recuo
+    const rl2 = sim.spawnUnitNear(sim.hqOf(0)!, 'rocket_artillery')!;
+    expect(sim.applyCommand(0, { type: 'stop', unitIds: [rl2.id] })).toBeNull();
+    const s2 = { ...rl2.pos };
+    for (let i = 0; i < TICK_RATE * 5; i++) {
+      a.pos = { x: rl2.pos.x + 3, y: rl2.pos.y };
+      a.hp = a.maxHp;
+      sim.step();
+    }
+    expect(Math.hypot(rl2.pos.x - s2.x, rl2.pos.y - s2.y)).toBeLessThan(0.5);
+  });
+
   it('lança-foguetes: não atira dentro do alcance mínimo (recua) nem se aproxima das construções inimigas', () => {
     const { sim } = setup();
     const rl = sim.spawnUnitNear(sim.hqOf(0)!, 'rocket_artillery')!;

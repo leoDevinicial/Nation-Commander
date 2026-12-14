@@ -1500,6 +1500,8 @@ export class Simulation {
             u.sabotage = undefined;
             u.engageId = null;
             u.replans = 0;
+            u.fled = null;
+            u.hold = false;
             if (!this.planPath(u, target)) u.order = { kind: 'idle' };
           } finally {
             this.grid.naval = false;
@@ -1518,6 +1520,8 @@ export class Simulation {
         for (const u of units) {
           u.order = { kind: 'attack', targetId: target.id };
           u.engageId = null;
+          u.fled = null;
+          u.hold = false;
           u.path = [];
           u.repathTimer = 0;
           u.replans = 0;
@@ -1590,7 +1594,10 @@ export class Simulation {
       case 'stop': {
         const units = this.ownUnits(slot, cmd.unitIds, true);
         if (units.length === 0) return 'Nenhuma unidade válida';
-        for (const u of units) this.setIdle(u);
+        for (const u of units) {
+          this.setIdle(u);
+          u.hold = true;
+        }
         return null;
       }
       case 'build': {
@@ -3717,7 +3724,14 @@ export class Simulation {
             u.engageId = target.id;
             u.repathTimer = 0;
           }
-          this.engage(u, target);
+          if (this.engage(u, target, true)) return;
+          // lança-foguetes com o alvo colado depois de já recuar: segue a marcha sem fugir de novo
+          u.activity = 'moving';
+          if (u.pathIndex >= u.path.length && !this.planPath(u, u.order.target)) {
+            this.setIdle(u);
+            return;
+          }
+          if (this.followPath(u)) this.setIdle(u);
           return;
         }
         if (u.engageId !== null) {
@@ -3749,7 +3763,7 @@ export class Simulation {
           u.engageId = target.id;
           u.repathTimer = 0;
         }
-        this.engage(u, target);
+        this.engage(u, target, true);
         return;
       }
     }
@@ -3819,15 +3833,39 @@ export class Simulation {
     this.spatialLive = true;
   }
 
-  private engage(u: Unit, target: Entity): void {
+  /**
+   * `auto`: alvo achado sozinho (parado ou avançando atacando), não por ordem de atacar. Retorna false quando o
+   * lança-foguetes não recua de novo de um alvo colado (já recuou dele, ou recebeu "Parar"): a unidade fica.
+   */
+  private engage(u: Unit, target: Entity, auto = false): boolean {
     const weapon = UNITS[u.type].weapon;
     // armamento conforme o equipamento instalado nesta unidade
     const fx = combineMods(u.mods);
     const d = this.distanceToEdge(u.pos, target);
     // alcance mínimo (lança-foguetes): perto demais, recua para a distância de tiro
     if (weapon.minRange !== undefined && d < weapon.minRange) {
-      this.backOff(u, target, weapon.minRange);
-      return;
+      const retreating = u.fled === target.id && u.pathIndex < u.path.length && u.activity === 'moving';
+      if (!auto && u.fled === target.id && !retreating) {
+        // ordem de atacar um alvo que segue colado depois do recuo: a ordem acaba (sem tiro possível daqui)
+        this.setIdle(u);
+        u.fled = target.id;
+        return true;
+      }
+      if (auto && (u.hold || (u.fled === target.id && !retreating))) {
+        if (u.order.kind === 'idle') {
+          u.activity = 'idle';
+          u.path = [];
+          u.pathIndex = 0;
+        }
+        return false;
+      }
+      // um recuo só por alvo (um caminho, sem refazer): quem persegue não transforma o recuo numa fuga sem fim
+      if (u.fled !== target.id) {
+        u.fled = target.id;
+        u.repathTimer = 0;
+      }
+      this.backOff(u, target, weapon.minRange, true);
+      return true;
     }
     if (d <= weapon.range + fx.rangeAdd) {
       // lança-foguetes: ao parar, baixa os macacos e ergue o casulo antes da primeira salva
@@ -3838,7 +3876,7 @@ export class Simulation {
       // veterania: cada patente soma dano aos pacotes instalados
       const dmgMul = fx.damageMul * rankDamageMul(u.rank ?? 0);
       if (u.cooldown <= 0) this.fire(u, target, weapon.damage * dmgMul * targetMultiplier(weapon, target), weapon.cooldown * fx.cooldownMul, weapon.splash ? { radius: weapon.splash, weapon, base: weapon.damage * dmgMul } : undefined);
-      return;
+      return true;
     }
     u.activity = 'chasing';
     u.repathTimer--;
@@ -3848,7 +3886,7 @@ export class Simulation {
         // inalcançável: desiste do alvo
         if (u.order.kind === 'attack') this.setIdle(u);
         else u.engageId = null;
-        return;
+        return true;
       }
     }
     if (this.followPath(u) && u.path.length === 0 && u.halt === 'standoff') {
@@ -3857,6 +3895,7 @@ export class Simulation {
       if (u.order.kind === 'attack') this.setIdle(u);
       else u.engageId = null;
     }
+    return true;
   }
 
   // ---------------------------------------------------------------- navio de transporte (03/11)
@@ -4278,11 +4317,12 @@ export class Simulation {
   }
 
   /** Recuo do lançador quando o alvo está dentro do alcance mínimo. */
-  private backOff(u: Unit, target: Entity, minRange: number): void {
+  private backOff(u: Unit, target: Entity, minRange: number, once = false): void {
     u.activity = 'moving';
     u.repathTimer--;
-    if (u.repathTimer <= 0 || u.pathIndex >= u.path.length) {
-      u.repathTimer = CHASE_REPATH_TICKS;
+    // `once` (recuo sem ordem): um caminho só, sem refazer pelo relógio (o alvo que persegue não vira uma fuga sem fim)
+    if (once ? u.repathTimer === -1 : u.repathTimer <= 0 || u.pathIndex >= u.path.length) {
+      u.repathTimer = once ? Number.MAX_SAFE_INTEGER : CHASE_REPATH_TICKS;
       let dx = u.pos.x - target.pos.x;
       let dy = u.pos.y - target.pos.y;
       const len = Math.hypot(dx, dy) || 1;
@@ -5064,6 +5104,8 @@ export class Simulation {
   private setIdle(u: Unit): void {
     u.order = { kind: 'idle' };
     u.engageId = null;
+    u.fled = null;
+    u.hold = false;
     u.path = [];
     u.pathIndex = 0;
     u.activity = 'idle';

@@ -220,6 +220,36 @@ describe('veículos: movimento', () => {
     }
   });
 
+  it('parado atirando e empurrado pelos vizinhos: ajeita no lugar, sem girar nem dar voltas', () => {
+    for (const [type, era] of ROSTER) {
+      const vm = motionFor(type, era);
+      vm.place(0, 0, 0.4, FLAT_GROUND);
+      // a simulação fica parada, mas a cada meio segundo um empurrão de até 0,5 desloca a unidade para um lado qualquer
+      let seed = 7;
+      const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      let jx = 0;
+      let jz = 0;
+      let next = 0;
+      let turned = 0;
+      let prev = vm.pose.yaw;
+      drive(vm, 10, (t) => {
+        if (t >= next) {
+          next = t + 0.5;
+          const a = r() * Math.PI * 2;
+          const d = r() * 0.5;
+          jx = Math.cos(a) * d;
+          jz = Math.sin(a) * d;
+        }
+        return [jx, jz];
+      }, () => 0.4, FLAT_GROUND, 0, false, () => {
+        turned += Math.abs(Math.atan2(Math.sin(vm.pose.yaw - prev), Math.cos(vm.pose.yaw - prev)));
+        prev = vm.pose.yaw;
+      });
+      expect(turned, `${type}@${era} giro total`).toBeLessThan(0.3);
+      expect(Math.abs(vm.pose.yaw - 0.4), `${type}@${era} rumo`).toBeLessThan(0.05);
+    }
+  });
+
   it('saída da fábrica: nasce atrás do portão, sai em linha reta, contorna a quina e chega no lugar da simulação', () => {
     // fábrica com centro em (0, 0), meia largura 2; portão em x = −0,575 na face +z (espera 0,8 s o portão subir)
     const spawn: [number, number] = [3, 1];

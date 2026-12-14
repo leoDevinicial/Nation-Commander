@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.35',
+    date: '16/12/2026',
+    items: [
+      "Veículos mais obedientes: o Lança-Foguetes recua uma vez de um inimigo colado nele, em vez de fugir e girar sem parar; com \"Parar\" ele fica onde está, e uma ordem de atacar alguém colado termina depois do recuo. Veículos parados atirando não giram mais nem dão voltas quando são empurrados pelos vizinhos: ajeitam a posição no lugar.",
+    ],
+  },
+  {
     version: '1.8.34',
     date: '16/12/2026',
     items: [

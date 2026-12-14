@@ -217,8 +217,11 @@ const TURN_RADIUS = 1.1;
 const WHEEL_CREEP_TURN = 0.6;
 /** Chegou (com folga para não ficar indo e voltando) e ré curta para alvo logo atrás. */
 const ARRIVE_IN = 0.12;
-const ARRIVE_OUT = 0.3;
 const REVERSE_ANGLE = 2.3;
+/** Simulação quase parada (unidades/s): desvios até `NUDGE_OUT` são ajeitados no lugar (chega de novo abaixo de `NUDGE_IN`). */
+const NUDGE_SPEED = 0.6;
+const NUDGE_OUT = 0.9;
+const NUDGE_IN = 0.6;
 const REVERSE_DIST = 0.9;
 /** Distância em que um ponto da manobra de saída conta como alcançado. */
 const SCRIPT_REACH = 0.5;
@@ -466,7 +469,12 @@ export class VehicleMotion {
     const ex = x - pose.x;
     const ez = z - pose.z;
     const dist = Math.hypot(ex, ez);
-    if (scripted || (this.arrived ? dist > ARRIVE_OUT : dist > ARRIVE_IN)) this.arrived = false;
+    // simulação parada (atirando, empurrada pelos vizinhos): desvio curto é ajeitado no lugar, sem manobra; senão o
+    // veículo girava e dava voltas atrás de cada empurrão de poucos centímetros (16/12)
+    // (parado, só sai do lugar quando a simulação se afasta mais que `NUDGE_OUT`: um empurrão rápido não vira manobra)
+    const slow = this.tSpeed < NUDGE_SPEED;
+    const inR = slow ? NUDGE_IN : ARRIVE_IN;
+    if (scripted || (this.arrived ? dist > NUDGE_OUT : dist > inR)) this.arrived = false;
     else this.arrived = true;
     let dir = 1;
     let err: number;
@@ -474,7 +482,8 @@ export class VehicleMotion {
     if (this.arrived) {
       this.turnErr = 0;
       // parado: encosta na posição real sem pressa (diferença pequena) e gira para o rumo dela
-      const k = 1 - Math.exp(-h * 2.5);
+      // (com a simulação andando rápido, espera: ou ela volta, ou passa de `NUDGE_OUT` e a manobra começa)
+      const k = (1 - Math.exp(-h * 2.5)) * clamp(1 - this.tSpeed / 2, 0, 1);
       pose.x += ex * k;
       pose.z += ez * k;
       err = wrap(heading - pose.yaw);

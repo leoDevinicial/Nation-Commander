@@ -251,6 +251,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   apoio, motriz e tensora são peças com pivô no eixo (`UnitMotion.wheels[].kind`), elos por lado (`treads.links`).
   Motorista (1.8.24): a posição desenhada dirige atrás da simulação (vira e depois anda, `VehicleMotion.drive`,
   `pose.x/z`); tiro e clique usam `UnitVisual.drawnXY`. Só visual; teste em `src/test/veiculos.test.ts`.
+  1.8.35: recuo do lança-foguetes uma vez por alvo (`Unit.fled`; "Parar" = `Unit.hold`, sem recuo) e empurrão curto
+  ajeitado no lugar no desenho (`NUDGE_*`).
 - Vaga de carga e formação (`docs/GARAGEM_E_FORMACAO.md`, 14/12, 1.8.22): o caminhão da caravana é desenhado numa vaga
   (`render/caravanDock.ts`, `dockPose`; modelo `loadingBay`) numa célula livre ao lado da estrada que encosta no QG ou na prefeitura (`chooseBay`, `Dock.roads`/`free`; sem chão livre, sobre a estrada; 1.8.27), nunca dentro do
   prédio; a simulação segue do centro ao centro. Recrutas formam no lado livre do quartel (`formationSlots`); civis nunca andam em linha reta sem caminho e desviam

@@ -65,6 +65,13 @@ export interface Unit {
   repathTimer: number;
   /** Por que o último caminho parou antes do fim (lança-foguetes perto de construções inimigas). */
   halt?: 'standoff' | null;
+  /**
+   * Lança-foguetes (16/12): alvo de quem já recuou uma vez sem ordem (parado ou avançando atacando). Se o alvo segue
+   * colado depois do recuo (infantaria que persegue), não foge de novo: fica, em vez de girar e correr sem parar.
+   */
+  fled?: EntityId | null;
+  /** "Parar" (16/12): parada sem recuo automático até a próxima ordem. */
+  hold?: boolean;
   /** Sofrendo atrito em território inimigo neste momento (sem linha de suprimento). */
   attrition: boolean;
   /** Abates desta unidade e patente atual (veterania; ausentes = 0). */

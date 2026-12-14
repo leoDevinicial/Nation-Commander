@@ -150,3 +150,13 @@ Agora a posição desenhada também é do `VehicleMotion` (`pose.x`, `pose.z`, m
 
 Medido (`5 u/s`, ordem a 90° e 180°): deslize de lado 1–9% do andado (antes, quase tudo no começo da manobra),
 chegada cerca de 1 s depois da simulação. Teste "ordem para o lado" em `src/test/veiculos.test.ts`.
+
+## Obediência e giro parado (16/12, 1.8.35)
+Feedback em vídeo: o Lança-Foguetes com um soldado inimigo colado girava e corria sem parar, mesmo depois de "Parar".
+
+- **Regra (simulação):** o recuo do alcance mínimo é um caminho só por alvo (`Simulation.backOff(..., once)`, `Unit.fled`):
+  quem persegue não transforma o recuo numa fuga sem fim. Depois do recuo, parado ele fica; avançando atacando ele segue
+  a marcha; com ordem de atacar, a ordem termina. "Parar" (`Unit.hold`) não recua até a próxima ordem. Teste
+  "recua uma vez de quem persegue" em `shared/test/military.test.ts`.
+- **Desenho:** parado, o motorista só manobra quando a simulação se afasta mais de `NUDGE_OUT` (0,9); empurrões curtos dos
+  vizinhos são ajeitados no lugar (`NUDGE_*` em `vehicleMotion.ts`). Teste "parado atirando e empurrado pelos vizinhos".
