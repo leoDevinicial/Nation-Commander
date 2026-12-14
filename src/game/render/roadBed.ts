@@ -1,6 +1,6 @@
 /**
- * Leito das estradas (16/12, 1.8.38; pedido do usuário: "a estrada entra na areia da costa e fica tudo jogado
- * esquisito na ilhota com poça de petróleo").
+ * Leito das estradas (16/12, 1.8.38; pedido do usuário: 'a estrada entra na areia da costa e fica tudo jogado
+ * esquisito na ilhota com poça de petróleo').
  *
  * Perto da água o chão desenhado segue a costa orgânica (`coast.ts`): desce em rampa até o fundo, e o ruído da margem
  * chega a pôr parte de uma célula de terra abaixo da linha d'água. A estrada, por sua vez, era assentada numa conta de
@@ -55,7 +55,7 @@ export function bedTargets(
   cells: Iterable<number>,
   w: number,
   cellSize: number,
-  grid: Pick<GroundGrid, "nx" | "nz" | "step">,
+  grid: Pick<GroundGrid, 'nx' | 'nz' | 'step'>,
 ): Map<number, number> {
   const out = new Map<number, number>();
   const reach = MARGIN * cellSize;
