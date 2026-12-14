@@ -40,8 +40,27 @@ function layerMeshes(l: ModelLayers, owner: number, era = 1): THREE.Mesh[] {
  * de acordo com o ângulo entre o sol, o painel e a câmera (reflexo especular), sem textura fotográfica.
  */
 function solarPanelMaterial(): THREE.Material {
-  return sharedMaterial('solar-panel', () => withFog(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14, metalness: 0.45, envMapIntensity: 1.3 })));
+  return sharedMaterial('solar-panel', () => {
+    const m = withFog(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.14, metalness: 0.45, envMapIntensity: 1.3 }));
+    // reflexo 15% mais fraco (16/12): o brilho do sol no painel ofuscava a usina de perto
+    const fog = m.onBeforeCompile.bind(m);
+    m.onBeforeCompile = (shader, renderer) => {
+      fog(shader, renderer);
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        reflectedLight.directSpecular *= ${SOLAR_GLARE.toFixed(2)};
+        reflectedLight.indirectSpecular *= ${SOLAR_GLARE.toFixed(2)};`,
+      );
+    };
+    const key = m.customProgramCacheKey.bind(m);
+    m.customProgramCacheKey = () => key() + '-solar' + SOLAR_GLARE;
+    return m;
+  });
 }
+
+/** Força do reflexo do painel solar (1 = vidro liso; 0,85 desde 16/12). */
+export const SOLAR_GLARE = 0.85;
 
 export interface BuildingVisualOptions {
   center: THREE.Vector2;

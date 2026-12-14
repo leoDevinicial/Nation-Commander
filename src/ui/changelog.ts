@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.34',
+    date: '16/12/2026',
+    items: [
+      "Usina solar: o reflexo do sol nos painéis ficou 15% mais fraco e não ofusca mais a vista de perto.",
+    ],
+  },
+  {
     version: '1.8.33',
     date: '16/12/2026',
     items: [
