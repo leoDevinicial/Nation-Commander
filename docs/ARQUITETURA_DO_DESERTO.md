@@ -1,0 +1,70 @@
+# Arquitetura do mapa Deserto (16/12, 1.8.39)
+
+Pedido do responsável: "SOMENTE NO MAPA DESERTO... influências tajiques, árabes do golfo pérsico para as builds no
+mapa deserto, detalhe extremamente importante, quero algo que respeite as culturas completamente, não pode haver algo
+genérico ou desrespeitoso".
+
+Código: `src/game/render/models/desertStyle.ts`. Teste: `src/test/arquiteturaDeserto.test.ts`. Só visual.
+
+## Regra de base: uma tradição inteira por nação
+
+Misturar as duas tradições no mesmo prédio seria justamente o "genérico" (um "Oriente" inventado). Por isso cada nação
+segue **uma** tradição do começo ao fim: o **Golfo** nas nações de vaga par e a **tajique** nas de vaga ímpar
+(`traditionFor`). Numa partida de duas nações, uma de cada.
+
+Fora do mapa Deserto nada muda (`GameRuntime.desertTradition` devolve `null`).
+
+## O que muda
+
+| Prédio | Golfo | Tajique |
+| --- | --- | --- |
+| Lote residencial (zoneamento, nível 1) | casa de pátio de coral e gesso com barjeel; casa térrea com a sala de verão de palha (arish) | havli com aivan, latada de uva, kat e damasqueiro; casa pamiri com a claraboia chorkhona |
+| Casa (1×1) | casa de pátio com barjeel | havli com aivan |
+| Residencial (2×2) | casa de família em L, dois barjeels, varanda de madeira (rawshan), tamareiras | havli de dois andares com as duas galerias de colunas entalhadas |
+| Prefeitura (2×2) | forte-palácio no feitio do Qasr Al Hosn (sede de governo em Abu Dhabi): muralha branca, torre redonda, torre quadrada | bloco com portal pishtaq de azulejo e alas em aivan de colunas altas, como os salões e casas de chá de Dushanbe e Istaravshan |
+| Quartel (2×2) | forte de barro quadrado com torres redondas na diagonal (Al Jahili, os murabba) | recinto de tijolo cru com a portaria no feitio da Fortaleza de Hisor |
+| Mercado (3×3) | suq coberto de esteiras de palha sobre vigas de mangue, lojas de portas de madeira, torre de vento | bazar de bancas em fileiras com a rua do meio, portão de madeira entalhada e a choikhona (casa de chá) com kats |
+
+O resto (indústria, energia, defesa, escola, hospital, universidade, Centro de Comando...) fica como é. Pôr ameias e
+frisos por cima dos modelos de agora foi testado e descartado: numa prefeitura neoclássica ou numa escola de tijolo com
+relógio, vira pastiche. Os próximos prédios entram com modelo próprio, nunca com enfeite colado.
+
+Esses modelos não desenham os módulos de melhoria (o nível continua no painel). As peças de era (radar, painéis, LED)
+se apoiam no telhado real, como em qualquer prédio.
+
+## Elementos e de onde vêm
+
+**Golfo Pérsico** (Emirados, Catar, Bahrein, Kuwait; casas do Bastakiya/Al Fahidi em Dubai, Muharraq no Bahrein,
+Al Zubarah no Catar; fortes Al Jahili, Al Fahidi e Qasr Al Hosn):
+- *Barjeel* (torre de vento): fuste fechado, parte alta aberta nos quatro lados, divisórias internas em X que descem o
+  vento, varas de mangue atravessando o alto.
+- *Sharafat*: ameias pontudas na platibanda dos telhados planos.
+- *Danchal*: pontas das vigas de mangue que sustentam o telhado, saindo da parede em fileira.
+- Nichos verticais rebaixados nas paredes de coral e gesso (alívio de peso e sombra).
+- Porta de madeira com cravos de latão; pátio interno (*hawsh*) com tamareira; *arish* (sala de palha de palmeira).
+- *Rawshan*: varanda de madeira saliente com treliça, no andar de cima.
+- Fortes de barro com torres redondas afuniladas, seteiras e gárgulas de madeira.
+
+**Tajique** (Istaravshan, Khujand, Dushanbe, o Pamir; a Fortaleza de Hisor):
+- *Aivan*: varanda coberta de colunas de madeira com base em vaso (*kursi*), fuste fino e capital em degraus, viga
+  pintada.
+- Paredes caiadas de *ganch*, soco de adobe, telhado plano de terra com beiral de vigas.
+- Madeira das portas e janelas pintada de azul, comum nas casas de pátio (*havli*).
+- Latada de uva sobre o pátio, *kat* (estrado de madeira para o chá) e árvore de fruta.
+- *Chorkhona*: a claraboia da casa pamiri (*chid*), quadrados que giram 45° a cada degrau.
+- *Pishtaq*: portal alto com moldura de azulejo turquesa e nicho em arco quebrado, em edifício civil.
+- Portaria de Hisor: duas torres redondas de tijolo cru ladeando o portão em arco.
+- *Choikhona*: casa de chá com aivan e kats, ponto de encontro do bazar.
+
+## O que fica de fora, de propósito
+
+- **Nada religioso**: mesquitas, minaretes, cúpulas, crescentes, mirabes. Prédios do jogo são bombardeados e caem.
+- **Nenhuma escrita**: nem árabe, nem persa, nem caligrafia de enfeite. Letra inventada desrespeita a escrita de verdade.
+- **Nenhum clichê**: tapete voador, cúpula "de cebola", camelos de enfeite, "palácio das mil e uma noites".
+- **Não misturar** as duas tradições num prédio, nem com o Magrebe ou o Levante.
+- A cor da nação vai só em bandeira, toldo, manta e pano (nunca no lugar do azulejo ou da madeira pintada, que são
+  parte da tradição).
+
+## Orçamento
+
+Entre ~480 e ~6.200 triângulos por modelo (teste), dentro do limite do projeto. Os lotes ficam abaixo de 2.500.

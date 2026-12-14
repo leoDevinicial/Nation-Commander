@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.39',
+    date: '16/12/2026',
+    items: [
+      "Mapa Deserto com arquitetura própria: cada nação segue uma tradição inteira, a do Golfo Pérsico (casas de pátio de coral e gesso com torres de vento, ameias, vigas de mangue, um forte-palácio de governo e o suq coberto de palha) ou a tajique (casas de pátio com aivan de colunas de madeira entalhada, latada de uva, a claraboia da casa pamiri, portal de azulejo turquesa, a portaria da Fortaleza de Hisor e o bazar com casa de chá). Só no mapa Deserto.",
+    ],
+  },
+  {
     version: '1.8.38',
     date: '16/12/2026',
     items: [

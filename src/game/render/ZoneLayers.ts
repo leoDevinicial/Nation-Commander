@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { accentMaterial, bodyMaterial, glassMaterial } from './materials.ts';
 import { lotBackModel, lotModel, type LotKind } from './models/zoneLots.ts';
+import { desertLotModel, type DesertTradition } from './models/desertStyle.ts';
 
 /** Giro do lote (frente +z) para o lado da rua: sul, norte, leste, oeste. */
 const FACE_ROT = [0, Math.PI, Math.PI / 2, -Math.PI / 2];
@@ -83,6 +84,8 @@ export class LotLayer {
     private readonly width: number,
     _height: number,
     private readonly heightAt: (x: number, z: number) => number,
+    /** Mapa Deserto (16/12): casas térreas da tradição da nação dona (`models/desertStyle.ts`). */
+    private readonly tradition: (owner: number) => DesertTradition | null = () => null,
   ) {
     void _height;
     this.group.name = 'zone-lots';
@@ -114,7 +117,13 @@ export class LotLayer {
     const scale = new THREE.Vector3(cs / 2, cs / 2, cs / 2);
     const pos = new THREE.Vector3();
     for (const e of groups.values()) {
-      const model = e.back ? lotBackModel(e.kind, e.variant, e.level) : lotModel(e.kind, e.variant, e.level);
+      // no Deserto, a casa térrea vira casa de pátio da tradição (no lote fundo, a outra casa da mesma tradição atrás)
+      const style = e.kind === 'res' && e.level < 2 ? this.tradition(e.owner) : null;
+      const model = style
+        ? desertLotModel(style, e.variant + (e.back ? 1 : 0), e.back)
+        : e.back
+          ? lotBackModel(e.kind, e.variant, e.level)
+          : lotModel(e.kind, e.variant, e.level);
       const parts: [THREE.BufferGeometry, THREE.Material][] = [[model.body, bodyMaterial()]];
       if (!e.abandoned) parts.push([model.accent, accentMaterial(e.owner)], [model.glass, glassMaterial()]);
       for (const [geo, mat] of parts) {

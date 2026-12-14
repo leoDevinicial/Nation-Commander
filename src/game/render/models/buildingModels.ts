@@ -18,6 +18,7 @@ import { buildMarketModel, buildPortModel, buildRailStationModel } from './logis
 import { buildAaBatteryModel, buildAirbaseModel, buildMissileSiloModel, buildResearchCenterModel } from './military.ts';
 import { buildCityHallModel } from './civic.ts';
 import { buildHq } from './hq.ts';
+import { desertModel, forgetDesertModels, type DesertTradition } from './desertStyle.ts';
 import { buildHonorCommander, buildHonorKnight, buildHonorSeaman } from './statues.ts';
 
 /**
@@ -164,7 +165,17 @@ function mergeLayer(base: THREE.BufferGeometry, extra: THREE.BufferGeometry): TH
  * base; acima disso, os módulos de melhoria entram na mesma geometria, e as peças pequenas numa
  * camada de detalhe separada (LOD).
  */
-export function buildingModel(type: BuildingType, level = 1, spec: SpecId | null = null): BuildingModel {
+export function buildingModel(type: BuildingType, level = 1, spec: SpecId | null = null, tradition: DesertTradition | null = null): BuildingModel {
+  // mapa Deserto (16/12): casa, residencial, prefeitura, quartel e mercado no modelo da tradição da nação, sem módulos
+  if (tradition) {
+    const d = desertModel(type, tradition);
+    if (d) {
+      const key = `desert|${type}|${tradition}`;
+      let m = variants.get(key);
+      if (!m) variants.set(key, (m = { base: d.base, detail: null, moving: null, height: d.height }));
+      return m;
+    }
+  }
   const base = baseModel(type);
   const mods = modulesFor(type, level, spec);
   if (!mods.length) return base;
@@ -216,6 +227,7 @@ export function disposeBuildingModels(): void {
     for (const l of [m.base, m.detail]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
   }
   variants.clear();
+  forgetDesertModels();
   for (const m of cache.values()) {
     for (const l of [m.base, m.moving?.layers, m.pump?.crank, m.pump?.pitman, m.pump?.rod, ...(m.anims ?? []).map((x) => x.layers)])
       if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();

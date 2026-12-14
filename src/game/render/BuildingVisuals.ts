@@ -10,6 +10,7 @@ import { animRestPivot, buildingModel, type BuildingModel, type ModelAnim } from
 import { PUMP, pumpPose } from './models/pumpjack.ts';
 import { cropCell } from './models/crops.ts';
 import { buildEraProps, roofSampler, type EraProps } from './models/eraProps.ts';
+import type { DesertTradition } from './models/desertStyle.ts';
 import { SpaceLaunch } from './SpaceLaunch.ts';
 import type { SpecId } from '../../../shared/sim/upgrades.ts';
 import { C, PartBuilder, type ModelLayers } from './models/kit.ts';
@@ -83,6 +84,8 @@ export interface BuildingVisualOptions {
   lodDistance?: number;
   /** Giro do modelo em torno de y (ex.: porto com o cais virado para a água). */
   facing?: number;
+  /** Mapa Deserto (16/12): tradição arquitetônica da nação dona (`models/desertStyle.ts`); fora dele, nada. */
+  tradition?: DesertTradition | null;
 }
 
 /** Distância padrão do LOD dos módulos de melhoria. */
@@ -368,7 +371,7 @@ export class BuildingVisual {
     this.level = opts.level ?? 1;
     this.spec = opts.spec ?? null;
     this.era = opts.era ?? 1;
-    const def = buildingModel(type, this.level, this.spec);
+    const def = buildingModel(type, this.level, this.spec, opts.tradition ?? null);
     if (def.moving) {
       this.moving = new THREE.Group();
       this.moving.position.set(...def.moving.pivot);
@@ -508,7 +511,7 @@ export class BuildingVisual {
     if (level === this.level && spec === this.spec) return;
     this.level = level;
     this.spec = spec;
-    this.applyModel(buildingModel(this.type, level, spec));
+    this.applyModel(buildingModel(this.type, level, spec, this.opts.tradition ?? null));
   }
 
   private applyModel(def: BuildingModel): void {
@@ -931,7 +934,7 @@ export class PlacementGhost {
   private readonly mats: THREE.MeshStandardMaterial[];
   private valid = true;
 
-  constructor(type: BuildingType, cellSize: number, owner: number) {
+  constructor(type: BuildingType, cellSize: number, owner: number, tradition: DesertTradition | null = null) {
     const s = BUILDINGS[type].size * cellSize;
     this.base = new THREE.Mesh(new THREE.BoxGeometry(s, 0.08, s), mat.ghostOk());
     this.base.position.y = 0.05;
@@ -942,7 +945,7 @@ export class PlacementGhost {
     const accent = new THREE.MeshStandardMaterial({ ...look, color: factionColor(owner), emissive: '#2f9a52' });
     const glass = new THREE.MeshStandardMaterial({ ...look, color: '#4d6270', emissive: '#2f9a52' });
     this.mats = [body, accent, glass];
-    const model = buildingModel(type);
+    const model = buildingModel(type, 1, null, tradition);
     const parts: [ModelLayers, [number, number, number] | null][] = [[model.base, null]];
     if (model.detail) parts.push([model.detail, null]);
     if (model.moving) parts.push([model.moving.layers, model.moving.pivot]);

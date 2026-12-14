@@ -51,6 +51,7 @@ import { Terrain as T } from '../../shared/sim/config.ts';
 import { MineLayer } from './render/MineLayer.ts';
 import { RoadPreview } from './render/RoadPreview.ts';
 import { PowerGridLayer } from './render/PowerGridLayer.ts';
+import { traditionFor, type DesertTradition } from './render/models/desertStyle.ts';
 import { RoadLayer } from './render/RoadLayer.ts';
 import { LotLayer, ZoneOverlay } from './render/ZoneLayers.ts';
 import { ZONING, type ZoneKind } from '../../shared/sim/zoning.ts';
@@ -550,7 +551,7 @@ export class GameRuntime {
     this.scene.add(this.traffic.group);
     this.zoneOverlay = new ZoneOverlay(this.map.cellSize, this.map.width, (x, z) => this.groundHeight(x, z));
     this.scene.add(this.zoneOverlay.mesh);
-    this.lotLayer = new LotLayer(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.groundHeight(x, z) + 0.04);
+    this.lotLayer = new LotLayer(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.groundHeight(x, z) + 0.04, (owner) => this.desertTradition(owner));
     this.scene.add(this.lotLayer.group);
     this.citizens = new CitizenLayer(this.map, this.mySlot, (x, z) => this.groundHeight(x, z));
     this.scene.add(this.citizens.group);
@@ -745,6 +746,10 @@ export class GameRuntime {
     // nível da estrada, por baixo da malha da montanha, e as tropas lá dentro somem de vista (23/11)
     this.relief ??= mountainDepth({ ...this.map, terrain: this.baseTerrain });
     return reliefHeight(this.map, this.relief, x, z);
+  }
+  /** Arquitetura regional (16/12): só no mapa Deserto, uma tradição inteira por nação (`models/desertStyle.ts`). */
+  private desertTradition(owner: number): DesertTradition | null {
+    return this.map.kind === 'desert' && owner >= 0 ? traditionFor(owner) : null;
   }
   /** Profundidade das montanhas (calculada uma vez: rocha e minério não mudam na partida). */
   private relief: Uint8Array | null = null;
@@ -1026,6 +1031,7 @@ export class GameRuntime {
           level: b.level,
           spec: b.spec,
           era: s.players.find((p) => p.slot === b.owner)?.era ?? 1,
+          tradition: this.desertTradition(b.owner),
           // celular: os detalhes pequenos das melhorias somem mais cedo ao afastar a câmera
           lodDistance: this.opts.profile.terrain === 'low' ? 50 : 80,
           ...(b.type === 'port' ? { facing: this.waterFacing(b.cx, b.cy, size) } : {}),
@@ -3566,7 +3572,7 @@ export class GameRuntime {
   startPlacement(type: BuildingType): void {
     this.setMode({ kind: 'place', buildingType: type, valid: false, reason: null, yield: null });
     this.ghost?.dispose();
-    this.ghost = new PlacementGhost(type, this.map.cellSize, this.mySlot);
+    this.ghost = new PlacementGhost(type, this.map.cellSize, this.mySlot, this.desertTradition(this.mySlot));
     this.scene.add(this.ghost.group);
     this.showPowerArea(type);
     if (useHudStore.getState().touchUi || (this.ghostAt.x === 0 && this.ghostAt.y === 0)) {
