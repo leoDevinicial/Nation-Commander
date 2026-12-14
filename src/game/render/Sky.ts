@@ -14,6 +14,17 @@ export const SKY = {
   sunColor: new THREE.Color('#fff0d8'),
 };
 
+/** Céu padrão (guardado para voltar a ele depois de uma partida no Deserto, que troca as cores). */
+const SKY_DEFAULT = { zenith: SKY.zenith.clone(), horizon: SKY.horizon.clone(), haze: SKY.haze.clone(), sunColor: SKY.sunColor.clone() };
+
+/** Põe o céu da partida: o padrão ou um tema (o Deserto, `desertScape.DESERT_SKY`). Antes de criar o clima. */
+export function applySkyTheme(theme?: { zenith: string; horizon: string; haze: string; sunColor: string }): void {
+  SKY.zenith.set(theme?.zenith ?? SKY_DEFAULT.zenith);
+  SKY.horizon.set(theme?.horizon ?? SKY_DEFAULT.horizon);
+  SKY.haze.set(theme?.haze ?? SKY_DEFAULT.haze);
+  SKY.sunColor.set(theme?.sunColor ?? SKY_DEFAULT.sunColor);
+}
+
 /** Estado do céu controlado pelo clima e pela hora (`WeatherSystem`): noite, nuvens fechadas e clarão de raio. */
 export const skyUniforms = {
   uNight: { value: 0 },

@@ -78,3 +78,18 @@ Dushanbe de hoje: paredes brancas, telhados baixos de quatro águas em chapa ver
 prefeitura é uma sede de governo (hukumat) de três andares com entrada de colunas e praça na frente: eixo central,
 mastro alto sobre base redonda, canteiros de grama com arbustos, três chafarizes octogonais e postes. Sem escrita nem
 símbolo; a bandeira usa a cor da nação.
+
+## Paisagem do deserto (1.8.41)
+
+A pedido do responsável, para casar com a trilha do Norte da África, o mapa Deserto deixou de ser só um chão de areia
+(`render/desertScape.ts`, só visual; nenhuma regra nem altura muda):
+- Chão (`DESERT_GROUND_GLSL`, ruído próprio no shader, sem textura nova): erg (dunas transversais ao vento em dente de
+  serra, com ondulações finas), reg (cascalho avermelhado com pintas), sebkha (crosta de sal rara) e oásis
+  (`oasisWeights`: floresta, solo fértil, lama e beira da água ficam verdes, com terra úmida em volta). Estrada e rocha
+  seguem com suas texturas; a rocha e as pedras ficam em arenito (`DESERT_ROCK`).
+- Vegetação (`desertDecor`): tamareiras no lugar das árvores (três alturas, coroa balançando), acácias de copa chata,
+  moitas secas, tufos de halfa e pedregulhos, todos registrados no `track` (somem sob construções e o KGPS rareia).
+  Os arbustos verdes do Nature Kit não entram no Deserto.
+- Céu (`DESERT_SKY`, `Sky.applySkyTheme`): zênite azul lavado, horizonte e névoa de poeira dourada, sol quente e luz
+  rebatida do chão. O tema volta ao padrão na partida seguinte. Batalhas locais seguem o bioma da região.
+Teste em `src/test/paisagemDeserto.test.ts`.

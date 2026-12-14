@@ -57,7 +57,8 @@ import { LotLayer, ZoneOverlay } from './render/ZoneLayers.ts';
 import { ZONING, type ZoneKind } from '../../shared/sim/zoning.ts';
 import { FACTORY_BAY, FACTORY_SLAB_HALF, FACTORY_SLAB_TOP } from './render/models/buildingModels.ts';
 import { TerritoryLayer } from './render/TerritoryLayer.ts';
-import { createSky, environmentFromSky, SKY } from './render/Sky.ts';
+import { applySkyTheme, createSky, environmentFromSky, SKY } from './render/Sky.ts';
+import { DESERT_SKY } from './render/desertScape.ts';
 import { cloudShadowTexture, disposeTextures, grimeTexture, windowTexture } from './render/textures.ts';
 import { disposeEquipmentModels, UnitVisual } from './render/UnitVisuals.ts';
 import { PostFx } from './render/PostFx.ts';
@@ -677,15 +678,18 @@ export class GameRuntime {
 
   private setupScene(W: number, H: number): void {
     // céu com nuvens, neblina de distância no tom do horizonte e reflexos vindos do céu
+    // mapa Deserto (1.8.41): céu de poeira dourada, sol quente e chão que rebate luz (`desertScape.ts`)
+    const desertSky = this.map.kind === 'desert' && !this.opts.battle;
+    applySkyTheme(desertSky ? DESERT_SKY : undefined);
     this.sky = createSky(480);
     this.scene.add(this.sky);
     this.scene.background = SKY.haze;
-    this.scene.fog = new THREE.Fog(SKY.haze, 150, 470);
+    this.scene.fog = new THREE.Fog(SKY.haze, desertSky ? DESERT_SKY.fogNear : 150, desertSky ? DESERT_SKY.fogFar : 470);
     this.skyEnv = environmentFromSky(this.renderer);
     this.scene.environment = this.skyEnv;
     weatherUniforms.uGrime.value = grimeTexture(this.opts.profile.terrain === 'high' ? 512 : 256);
     weatherUniforms.uPanes.value = windowTexture();
-    this.hemi = new THREE.HemisphereLight('#c9dcec', '#5b5340', 0.85);
+    this.hemi = desertSky ? new THREE.HemisphereLight(DESERT_SKY.hemiSky, DESERT_SKY.hemiGround, 0.9) : new THREE.HemisphereLight('#c9dcec', '#5b5340', 0.85);
     this.scene.add(this.hemi);
     const sun = new THREE.DirectionalLight(SKY.sunColor, 2.6);
     this.sun = sun;
@@ -724,7 +728,7 @@ export class GameRuntime {
     this.scene.add(this.weather.group);
     // mapa do tipo Deserto: tons áridos no teatro (as batalhas locais usam o bioma da região)
     const tint = this.opts.battle?.biome ? BIOME_TINT[this.opts.battle.biome] : this.map.kind === 'desert' ? BIOME_TINT.arid : undefined;
-    this.terrain = buildTerrain(this.map, this.opts.profile.terrain, this.opts.profile.reflections, this.opts.profile.ultra, this.opts.profile.cinematic, tint, this.opts.profile.waterWaves);
+    this.terrain = buildTerrain(this.map, this.opts.profile.terrain, this.opts.profile.reflections, this.opts.profile.ultra, this.opts.profile.cinematic, tint, this.opts.profile.waterWaves, desertSky);
     this.scene.add(this.terrain.group);
     this.sharpenTextures(this.terrain.group);
     // modelos do Nature Kit chegam depois; até lá, vegetação procedural

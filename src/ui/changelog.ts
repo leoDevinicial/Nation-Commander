@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.41',
+    date: '16/12/2026',
+    items: [
+      "Mapa Deserto com paisagem de verdade, no clima das músicas: dunas de areia dourada com ondulações de vento, planícies de cascalho, crostas de sal, oásis verdes de tamareiras na beira da água e no solo fértil, acácias, moitas secas, tufos de capim e pedras de arenito. O céu ficou quente e empoeirado, com horizonte dourado. Só visual.",
+    ],
+  },
+  {
     version: '1.8.40',
     date: '16/12/2026',
     items: [

@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { Terrain } from '../../shared/sim/config.ts';
+import { generateMatchMap } from '../../shared/sim/matchMap.ts';
+import { desertDecor, oasisWeights } from '../game/render/desertScape.ts';
+
+/** Paisagem do mapa Deserto (16/12, 1.8.41, `render/desertScape.ts`): só visual. */
+describe('paisagem do deserto', () => {
+  const map = generateMatchMap(7, { nations: 2, type: 'desert' });
+
+  it('o oásis verdeja na floresta, no solo fértil e na beira da água, e o resto fica seco', () => {
+    const w = oasisWeights(map);
+    let dry = 0;
+    map.terrain.forEach((t, i) => {
+      if (t === Terrain.Forest) expect(w[i * 4]).toBe(255);
+      if (t === Terrain.Plains && w[i * 4] === 0) dry++;
+    });
+    expect(dry).toBeGreaterThan(map.terrain.filter((t) => t === Terrain.Plains).length * 0.6);
+  });
+
+  it('tamareiras nos oásis e vegetação seca esparsa, tudo registrado para sumir sob construções', () => {
+    const tracked: number[] = [];
+    const disposables: { dispose: () => void }[] = [];
+    const g = desertDecor(map, 'high', () => 0, (mesh, items) => tracked.push(items.length, mesh.count), disposables);
+    const meshes = g.children as THREE.InstancedMesh[];
+    expect(meshes.length).toBeGreaterThanOrEqual(5);
+    expect(tracked.length).toBe(meshes.length * 2);
+    const forest = map.terrain.filter((t) => t === Terrain.Forest).length;
+    const palms = meshes.slice(0, 3).reduce((n, m) => n + m.count, 0);
+    expect(palms).toBeGreaterThanOrEqual(forest * 3);
+    const total = meshes.reduce((n, m) => n + m.count, 0);
+    expect(total).toBeLessThan(map.width * map.height * 0.4);
+    for (const d of disposables) d.dispose();
+  });
+});

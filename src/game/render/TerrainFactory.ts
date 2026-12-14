@@ -12,11 +12,14 @@ import { detailedTrees } from './Trees.ts';
 import { proceduralRocks, type RockInstance } from './Rocks.ts';
 import { cellHeight, mountainDepth, snowAt } from './relief.ts';
 import { coastField, coastHeight, sandWeight } from './coast.ts';
+import { DESERT_GROUND_GLSL, DESERT_NOISE_GLSL, desertDecor, oasisWeights } from './desertScape.ts';
 import { bedTargets, surfaceAt, type GroundGrid } from './roadBed.ts';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
 
 /** Tom aplicado sobre a textura de cada terreno (1 = textura pura). */
 /** Cor do cume nevado (clareia a textura de rocha). */
+/** Tom das rochas no Deserto (arenito avermelhado). */
+const DESERT_ROCK = new THREE.Color(2.3, 1.5, 1.0);
 const SNOW_TINT = new THREE.Color(1.45, 1.45, 1.5);
 
 const TERRAIN_COLORS: Record<Terrain, THREE.Color> = {
@@ -51,6 +54,7 @@ function groundMaterial(
   quality: 'low' | 'high',
   disposables: { dispose: () => void }[],
   tint: [number, number, number] = [1, 1, 1],
+  desert = false,
 ): { mat: THREE.MeshStandardMaterial; repaint: (cells: readonly number[], look?: (i: number) => Terrain | undefined) => void } {
   const data = new Uint8Array(map.width * map.height * 4);
   // biomas secos trocam parte da grama por solo exposto (o tom vem de `tint`)
@@ -69,17 +73,27 @@ function groundMaterial(
   const size = quality === 'high' ? 512 : 256;
   const tex = { uGrass: grassTexture(size), uDirt: dirtTexture(size), uAsphalt: asphaltTexture(size), uRock: rockTexture(size) };
   const mat = withFog(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.35 }));
+  // mapa Deserto (1.8.41): dunas, cascalho, sal e oásis pintados no chão (`desertScape.ts`)
+  let oasis: THREE.DataTexture | null = null;
+  if (desert) {
+    oasis = new THREE.DataTexture(oasisWeights(map), map.width, map.height, THREE.RGBAFormat);
+    oasis.magFilter = THREE.LinearFilter;
+    oasis.minFilter = THREE.LinearFilter;
+    oasis.needsUpdate = true;
+    disposables.push(oasis);
+  }
   const fogCompile = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     fogCompile.call(mat, shader, renderer);
     shader.uniforms.uSplat = { value: splat };
     shader.uniforms.uTint = { value: new THREE.Vector3(...tint) };
     shader.uniforms.uMapSize = { value: new THREE.Vector2(map.width * map.cellSize, map.height * map.cellSize) };
+    if (oasis) shader.uniforms.uOasis = { value: oasis };
     for (const [k, t] of Object.entries(tex)) shader.uniforms[k] = { value: t };
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform vec3 uTint; uniform sampler2D uSplat; uniform vec2 uMapSize; uniform sampler2D uGrass; uniform sampler2D uDirt; uniform sampler2D uAsphalt; uniform sampler2D uRock;',
+        '#include <common>\nuniform vec3 uTint; uniform sampler2D uSplat; uniform vec2 uMapSize; uniform sampler2D uGrass; uniform sampler2D uDirt; uniform sampler2D uAsphalt; uniform sampler2D uRock;' + (oasis ? '\nuniform sampler2D uOasis;' + DESERT_NOISE_GLSL : ''),
       )
       .replace(
         '#include <color_fragment>',
@@ -95,6 +109,7 @@ function groundMaterial(
         // variação em grande escala para não denunciar a repetição
         float macro = texture2D(uGrass, vFogXZ * 0.013 + 0.37).g;
         diffuseColor.rgb = ground * vColor.rgb * uTint * (0.86 + 0.28 * macro);
+        ${oasis ? DESERT_GROUND_GLSL : ''}
         // areia da praia (03/11): tom claro e chapado com o grão da textura de terra; não cobre estrada nem ponte
         float sandK = vSand * (1.0 - sw.b / sum);
         vec3 sandCol = vec3(0.93, 0.84, 0.63) * (0.86 + 0.2 * texture2D(uDirt, tuv * 1.9).r) * (0.94 + 0.12 * macro);
@@ -105,7 +120,7 @@ function groundMaterial(
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSand = aSand;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSand;');
   };
-  mat.customProgramCacheKey = () => 'nc-ground-v3';
+  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v3-desert' : 'nc-ground-v3');
   // células que mudaram de terreno durante a partida (estradas construídas pelos jogadores)
   const repaint = (cells: readonly number[], look?: (i: number) => Terrain | undefined) => {
     for (const i of cells) paint(i, look?.(i));
@@ -266,7 +281,7 @@ interface DecorTrack {
 /** Folga em volta do terreno da construção: a copa ou o arbusto não invade a borda do prédio. */
 const DECOR_MARGIN = 0.35;
 
-export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: WaterReflection = 'sky', ultra = false, cinematic = false, tint: [number, number, number] = [1, 1, 1], waves = ultra): TerrainHandle {
+export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: WaterReflection = 'sky', ultra = false, cinematic = false, tint: [number, number, number] = [1, 1, 1], waves = ultra, desert = false): TerrainHandle {
   const group = new THREE.Group();
   group.name = 'terrain';
   const W = map.width * map.cellSize;
@@ -332,7 +347,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('aSand', new THREE.BufferAttribute(sand, 1));
   geo.computeVertexNormals();
-  const { mat: groundMat, repaint } = groundMaterial(map, quality, disposables, tint);
+  const { mat: groundMat, repaint } = groundMaterial(map, quality, disposables, tint, desert);
   const ground = new THREE.Mesh(geo, groundMat);
   ground.receiveShadow = true;
   ground.name = 'ground';
@@ -416,6 +431,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
       const t = map.terrain[cy * map.width + cx];
       const bx = cx * map.cellSize;
       const bz = cy * map.cellSize;
+      if (desert && t !== Terrain.Rock && t !== Terrain.Ore) continue;
       if (t === Terrain.Forest) {
         const n = quality === 'high' ? 2 : 1;
         for (let k = 0; k < n; k++) trees.push({ x: bx + 0.3 + rng.next() * 1.4, z: bz + 0.3 + rng.next() * 1.4, s: 0.8 + rng.next() * 0.5, r: rng.next() * 6.28, v: rng.next() });
@@ -514,6 +530,11 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   const rockTracks: DecorTrack[] = [];
   decor.add(
     proceduralRocks(rocks, (mesh, items) => {
+      // Deserto: arenito e granito ocre em vez da rocha cinza
+      if (desert && mesh.instanceColor) {
+        const c = new THREE.Color();
+        for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, mesh.getColorAt(i, c).multiply(DESERT_ROCK));
+      }
       track(mesh, items);
       rockTracks.push(tracks[tracks.length - 1]!);
     }),
@@ -538,6 +559,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
     return changed;
   };
   group.add(decor);
+  if (desert) group.add(desertDecor(map, quality, heightAt, track, disposables));
 
   // veios de minério: blocos ferruginosos entre as rochas da montanha
   const ore = new PartBuilder();
