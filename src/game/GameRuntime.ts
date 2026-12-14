@@ -50,7 +50,7 @@ import { PowerGridLayer } from './render/PowerGridLayer.ts';
 import { RoadLayer } from './render/RoadLayer.ts';
 import { LotLayer, ZoneOverlay } from './render/ZoneLayers.ts';
 import { ZONING, type ZoneKind } from '../../shared/sim/zoning.ts';
-import { FACTORY_BAY } from './render/models/buildingModels.ts';
+import { FACTORY_BAY, FACTORY_SLAB_HALF, FACTORY_SLAB_TOP } from './render/models/buildingModels.ts';
 import { TerritoryLayer } from './render/TerritoryLayer.ts';
 import { createSky, environmentFromSky, SKY } from './render/Sky.ts';
 import { cloudShadowTexture, disposeTextures, grimeTexture, windowTexture } from './render/textures.ts';
@@ -706,7 +706,12 @@ export class GameRuntime {
    * desce) e a superfície da célula (estrada lisa, lama, grama ou terra seca, que levanta mais poeira).
    */
   private readonly vehicleGround: VehicleGround = {
-    height: (x, z) => this.groundHeight(x, z),
+    // (14/12) dentro da laje da fábrica o veículo anda sobre ela, não afundado no concreto
+    height: (x, z) => {
+      const h = this.groundHeight(x, z);
+      for (const f of this.factorySlabs) if (Math.abs(x - f.x) < FACTORY_SLAB_HALF && Math.abs(z - f.y) < FACTORY_SLAB_HALF) return h + FACTORY_SLAB_TOP;
+      return h;
+    },
     surface: (x, z) => {
       const cs = this.map.cellSize;
       const cx = Math.min(this.map.width - 1, Math.max(0, Math.floor(x / cs)));
@@ -718,6 +723,9 @@ export class GameRuntime {
       return 'grass';
     },
   };
+
+  /** Centros das fábricas de veículos (laje onde os veículos novos andam ao sair). */
+  private factorySlabs: { x: number; y: number }[] = [];
 
   /** Liga um visual de tropa ao chão e aos efeitos (veículos: suspensão, poeira; ver `UnitVisual.ground`). */
   private wireUnit(visual: UnitVisual): void {
@@ -886,6 +894,7 @@ export class GameRuntime {
     }
 
     const seenB = new Set<number>();
+    const slabs: { x: number; y: number }[] = [];
     for (const b of s.buildings) {
       seenB.add(b.id);
       let t = this.buildings.get(b.id);
@@ -941,6 +950,7 @@ export class GameRuntime {
       t.visual.setCity(b.city);
       t.visual.setUnpowered(b.owner === this.mySlot && b.unpowered === true);
       t.visual.setProducing(b.queue.length > 0);
+      if (b.type === 'factory') slabs.push({ x: (b.cx + BUILDINGS.factory.size / 2) * this.map.cellSize, y: (b.cy + BUILDINGS.factory.size / 2) * this.map.cellSize });
       t.visual.setClaims(b.claims);
       // o modelo acompanha o nível e a especialização registrados na simulação
       t.visual.setVariant(b.level, b.spec);
@@ -948,6 +958,7 @@ export class GameRuntime {
       t.visual.setEra(s.players.find((p) => p.slot === b.owner)?.era ?? 1);
       if (b.type === 'space_center') t.visual.setLaunch(b.launch, !!s.players.find((p) => p.slot === b.owner)?.satellite);
     }
+    this.factorySlabs = slabs;
     const me = s.players.find((p) => p.slot === this.mySlot);
     this.citizens.sync(
       s.buildings,

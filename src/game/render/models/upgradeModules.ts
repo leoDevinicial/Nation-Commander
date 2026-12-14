@@ -649,10 +649,10 @@ const BARRACKS: UpgradeModule[] = [
 ];
 
 /**
- * Teto da fábrica (14/12): três dentes de serra de x −1,85 a 1,6 (base 2,68, altura 0,72; `FACTORY_TEETH`) e uma
+ * Teto da fábrica (14/12): três dentes de serra de x −1,85 a 1,6 (base 3,21, altura 0,72; `FACTORY_TEETH`) e uma
  * faixa plana no fundo (z < −1,45) para o equipamento. Mesmos números de `buildFactory`.
  */
-const FAC_BASE = 2.68;
+const FAC_BASE = 3.21;
 const FAC_TOOTH_H = 0.72;
 const FAC_LEAN = 0.22;
 const FAC_X0 = -1.85;
@@ -697,17 +697,17 @@ const FACTORY: UpgradeModule[] = [
     level: 5,
     build: (t) => {
       // talha que corre na viga do pórtico amarelo
-      t.b.box(0.3, 0.16, 0.26, C.metalDark, [-1.05, 2.42, 1.77]);
-      t.b.cyl(0.008, 0.008, 0.3, C.steel, [-1.05, 2.2, 1.77], undefined, 4);
-      t.b.box(0.08, 0.06, 0.05, C.yellow, [-1.05, 2.04, 1.77]);
+      t.b.box(0.3, 0.16, 0.26, C.metalDark, [-1.05, 2.98, 1.77]);
+      t.b.cyl(0.008, 0.008, 0.3, C.steel, [-1.05, 2.76, 1.77], undefined, 4);
+      t.b.box(0.08, 0.06, 0.05, C.yellow, [-1.05, 2.6, 1.77]);
     },
   },
   {
     level: 6,
     spec: 'volume',
-    height: 3.6,
-    smoke: [[0.1, 3.75, -1.56]],
-    build: (t) => chimney(t, 0.1, -1.56, 3.6, 0.13),
+    height: 4.2,
+    smoke: [[0.1, 4.35, -1.56]],
+    build: (t) => chimney(t, 0.1, -1.56, 4.2, 0.13),
   },
   { level: 6, spec: 'energy', build: (t) => toothPanels(t) },
   {
@@ -736,10 +736,10 @@ const FACTORY: UpgradeModule[] = [
   },
   {
     level: 10,
-    height: 3.7,
+    height: 4.2,
     build: (t) => {
-      t.a.box(0.5, 0.22, 0.02, '#ffffff', [1.3, 2.25, 1.69]);
-      floodMast(t, -1.92, -1.0, 2.8);
+      t.a.box(0.5, 0.22, 0.02, '#ffffff', [1.3, 2.6, 1.69]);
+      floodMast(t, -1.92, -1.0, 3.1);
     },
   },
 ];

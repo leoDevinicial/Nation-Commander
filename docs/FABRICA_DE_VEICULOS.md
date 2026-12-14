@@ -32,11 +32,11 @@ Teste: "saída da fábrica" em `src/test/veiculos.test.ts` (reto no portão, nã
 ## Refeita pela imagem de referência (14/12, mesma versão)
 
 O responsável mandou uma imagem de como quer a fábrica, e o modelo foi refeito por ela (`buildFactory`):
-- Bloco único de concreto escuro (`FACTORY_BAY`: x de −1,85 a 1,6, z ±1,65, paredes até 2,72) sobre laje de borda
+- Bloco único de concreto escuro (`FACTORY_BAY`: x de −1,85 a 1,6, z ±1,65, paredes até 3,25) sobre laje de borda
   chanfrada; pilastras com capitel na frente e nos lados; faixa da nação no alto das paredes; platibanda.
 - Telhado com três dentes de serra grandes (`FACTORY_TEETH`: sobem da esquerda, face íngreme clara à direita) com um
   respiro redondo deitado em cada metade; faixa plana no fundo para o equipamento; chaminé de canto com faixa.
-- Portão à esquerda (1,95 × 2,15; o Phalanx raspa o mastro na verga por um instante), com pórtico amarelo (colunas
+- Portão à esquerda (1,95 × 2,72; passa até o mastro do Phalanx), com pórtico amarelo (colunas
   com placa de base e viga sob a platibanda), faixa, marquise escura e luminárias; interior claro com piso de
   concreto, luzes e treliça. Escritório à direita: janelas azuis com moldura, a estreita do canto e a porta de pessoal.
   Lateral direita com tubulação, quadros e caixas de máquinas.
@@ -46,4 +46,6 @@ O responsável mandou uma imagem de como quer a fábrica, e o modelo foi refeito
   O veículo nasce com a frente logo atrás do portão fechado (escondido dentro do bloco).
 - Módulos de melhoria refeitos para o telhado novo (exaustores, ar-condicionado e radar na faixa do fundo, painéis
   solares deitados nos dentes, talha no pórtico, letreiro no escritório, mastro de luz no lado esquerdo).
-- Altura sólida para o drone (`BUILDING_SOLID_HEIGHT.factory`) passou de 2,8 para 3,3, acompanhando o modelo.
+- Altura sólida para o drone (`BUILDING_SOLID_HEIGHT.factory`) passou de 2,8 para 3,85, acompanhando o modelo.
+
+- Ajuste: o veículo anda sobre a laje da fábrica (`FACTORY_SLAB_TOP`, somado no chão de `GameRuntime.vehicleGround` dentro de `FACTORY_SLAB_HALF`), sem afundar no concreto.

@@ -10,7 +10,7 @@ import type { BuildingType } from './config.ts';
 export const BUILDING_SOLID_HEIGHT: Record<BuildingType, number> = {
   hq: 6,
   barracks: 2.6,
-  factory: 3.3,
+  factory: 3.85,
   farm: 0.6,
   sawmill: 2.5,
   quarry: 2.4,

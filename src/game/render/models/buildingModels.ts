@@ -344,18 +344,18 @@ export const FACTORY_BAY = {
   x0: -1.85,
   x1: 1.6,
   depth: 1.65,
-  top: 2.72,
+  top: 3.25,
   /** Portão: centro em x, largura, altura (do piso), face da fachada (z). */
   doorX: -0.575,
   doorW: 1.95,
-  doorH: 2.15,
+  doorH: 2.72,
   front: 1.65,
   /** Onde fica a frente do veículo novo lá dentro, logo atrás do portão fechado. */
   back: 1.5,
 } as const;
 
 /** Dentes de serra do telhado: base, altura, largura de cada dente (de x0 a x1) e a meia profundidade. */
-export const FACTORY_TEETH = { base: 2.68, h: 0.72, n: 3, halfZ: 1.45, lean: 0.22 } as const;
+export const FACTORY_TEETH = { base: 3.21, h: 0.72, n: 3, halfZ: 1.45, lean: 0.22 } as const;
 
 /** Altura do telhado da fábrica em x (no plano inclinado do dente de serra). */
 export function factoryRoofAt(x: number): number {
@@ -367,6 +367,10 @@ export function factoryRoofAt(x: number): number {
   const f = u <= ridge ? u / ridge : (w - u) / FACTORY_TEETH.lean;
   return FACTORY_TEETH.base + FACTORY_TEETH.h * Math.min(1, Math.max(0, f));
 }
+
+/** Laje da fábrica: meia largura e altura do topo (o veículo que sai anda sobre ela, `GameRuntime.vehicleGround`). */
+export const FACTORY_SLAB_HALF = 1.95;
+export const FACTORY_SLAB_TOP = 0.165;
 
 const FAC_WALL = '#33363a';
 const FAC_PILLAR = '#55585b';
