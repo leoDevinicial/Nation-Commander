@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { UnitVisual } from '../game/render/UnitVisuals.ts';
+import { UnitVisual, WRECK_SINK } from '../game/render/UnitVisuals.ts';
 import { unitModel } from '../game/render/models/unitModels.ts';
 import { TrackMarks } from '../game/render/TrackMarks.ts';
 import { LEG } from '../game/render/models/soldiers.ts';
@@ -38,11 +38,12 @@ describe('animações das unidades', () => {
     tank.beginDeath();
     let alive = true;
     let t = 0;
-    while (alive && t < 10) {
+    // 16/12: a carcaça fica no chão enquanto o fogo dela queima (WRECK_SINK) e só então afunda
+    while (alive && t < WRECK_SINK + 10) {
       alive = tank.updateDeath(1 / 30);
       t += 1 / 30;
     }
-    expect(t).toBeGreaterThan(5);
+    expect(t).toBeGreaterThan(WRECK_SINK);
     expect(Math.abs(tank.body.rotation.x)).toBeGreaterThan(0.2);
     expect(tank.body.position.y).toBeLessThan(-0.3);
     tank.dispose();

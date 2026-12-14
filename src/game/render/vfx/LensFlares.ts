@@ -9,7 +9,7 @@ import * as THREE from 'three';
  * Tudo é alocado uma vez (um conjunto fixo de quads por vaga); o quadro só move, escala e muda a opacidade.
  */
 
-export type FlarePresetName = 'silo' | 'space';
+export type FlarePresetName = 'silo' | 'space' | 'blast';
 
 interface Ghost {
   /** Posição na linha fonte → centro: 1 = na fonte, 0 = no centro, negativo = do outro lado. */
@@ -76,6 +76,21 @@ export const FLARE_PRESETS: Record<FlarePresetName, FlarePreset> = {
     attack: 6,
     release: 1.6,
     dayGhosts: 0.45,
+  },
+  // explosão grande (16/12): clarão quente de fração de segundo, brilho pequeno, risco curto e só dois reflexos fracos;
+  // sobe quase na hora e cai rápido (a bola de fogo esfria em menos de um segundo)
+  blast: {
+    glare: { size: 0.14, color: '#ffc285', alpha: 0.7 },
+    streak: { width: 0.55, thick: 0.02, color: '#ffb070', alpha: 0.45 },
+    ghosts: [
+      { at: 0.4, size: 0.035, color: '#ff9b52', alpha: 0.18, shape: 'hex' },
+      { at: -0.5, size: 0.07, color: '#ffc27a', alpha: 0.1, shape: 'hex' },
+    ],
+    kick: 1.3,
+    kickTime: 0.25,
+    attack: 30,
+    release: 5,
+    dayGhosts: 0.2,
   },
 };
 

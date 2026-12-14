@@ -300,6 +300,9 @@ function layerMeshes(l: ModelLayers, owner: number, era = 1, naval = false): THR
 }
 
 /** Representação visual de uma unidade, ligada ao id da simulação. Sem estado de jogo próprio. */
+/** Segundos que a carcaça de um veículo destruído fica no chão antes de afundar. */
+export const WRECK_SINK = 18;
+
 export class UnitVisual {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -1109,6 +1112,12 @@ export class UnitVisual {
    * Destruída: em vez de sumir, o veículo tomba de lado e afunda devagar (os destroços ficam um
    * pouco no chão) e o soldado cai. Sem barra de vida nem anel de seleção.
    */
+  /** Topo da carcaça de um veículo destruído (onde o fogo dela se apoia), ou 0 quando não há carcaça. */
+  get wreckTop(): number {
+    if (!this.death || UNITS[this.type].armor !== 'vehicle' || UNITS[this.type].naval) return 0;
+    return Math.max(0, 0.42 + this.body.position.y);
+  }
+
   beginDeath(): void {
     if (this.death) return;
     this.death = { t: 0, tilt: 0.25 + Math.random() * 0.25, side: Math.random() < 0.5 ? -1 : 1 };
@@ -1155,8 +1164,9 @@ export class UnitVisual {
       const ease = 1 - (1 - k) * (1 - k);
       this.body.rotation.x = d.side * d.tilt * ease;
       if (this.turret) this.turret.rotation.y = this.turretAngle + d.side * 0.5 * ease;
-      this.body.position.y = -Math.max(0, d.t - 4) * 0.35;
-      return d.t < 6;
+      // 16/12: a carcaça fica enquanto queima (o fogo dela dura 16–28 s); antes sumia em 6 s e o fogo ficava no ar
+      this.body.position.y = -Math.max(0, d.t - WRECK_SINK) * 0.35;
+      return d.t < WRECK_SINK + 2.5;
     }
     // soldados caem para trás e somem na grama
     const k = Math.min(1, d.t / 0.45);

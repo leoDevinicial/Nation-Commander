@@ -30,7 +30,8 @@ export interface CollapseOptions {
   extras: THREE.Mesh[];
   rubble: RubbleField;
   /** Poeira no chão (o `Effects`), com atraso em segundos. */
-  dust?: (x: number, z: number, size: number, delay: number) => void;
+  /** Poeira da queda: `wave` 0 no começo, 1 no meio, 2 no impacto final; `toward` é o lado da queda. */
+  dust?: (x: number, z: number, size: number, wave: number, toward: { x: number; z: number }) => void;
 }
 
 const smooth = (t: number): number => {
@@ -143,6 +144,8 @@ export function ruinGeometry(id: number, size: number, height: number, palette: 
   return m.build();
 }
 
+const tmpV = new THREE.Vector3();
+
 export class BuildingCollapse {
   readonly group = new THREE.Group();
   private readonly pivot = new THREE.Group();
@@ -187,6 +190,35 @@ export class BuildingCollapse {
       this.ruin.scale.y = 0.001;
       this.group.add(this.ruin);
     }
+  }
+
+  /** Centro do prédio que caiu. */
+  get x(): number {
+    return this.o.x;
+  }
+  get z(): number {
+    return this.o.z;
+  }
+
+  /** Quanto da queda já foi (0 a 1); 1 depois que o modelo sumiu. */
+  get progress(): number {
+    return this.modelGone ? 1 : Math.min(1, Math.max(0, (this.t - 0.3) / (this.duration - 0.3)));
+  }
+
+  /**
+   * Onde está agora um ponto do prédio de pé (`rest`, relativo ao centro, altura absoluta): o fogo e a fumaça do
+   * telhado andam junto com a queda em vez de ficarem no ar (16/12). Falso depois que o modelo sumiu.
+   */
+  follow(rest: { x: number; y: number; z: number }, out: { x: number; y: number; z: number }): boolean {
+    if (this.modelGone) return false;
+    const edge = this.o.size * 0.3;
+    tmpV.set(rest.x - this.fall.x * edge, rest.y, rest.z - this.fall.z * edge);
+    this.pivot.updateMatrix();
+    tmpV.applyMatrix4(this.pivot.matrix);
+    out.x = tmpV.x;
+    out.y = Math.max(0.05, tmpV.y);
+    out.z = tmpV.z;
+    return true;
   }
 
   /** A ruína ocupa o terreno (x, z) ± half? (prédio novo no lugar tira a ruína). */
@@ -251,7 +283,7 @@ export class BuildingCollapse {
       // poeira no chão no começo, no meio e no fim da queda
       const marks = [0, 0.45, 0.85];
       while (this.dustK < marks.length && u >= marks[this.dustK]!) {
-        o.dust?.(o.x + this.fall.x * o.size * 0.25 * this.dustK, o.z + this.fall.z * o.size * 0.25 * this.dustK, o.size, 0);
+        o.dust?.(o.x + this.fall.x * o.size * 0.25 * this.dustK, o.z + this.fall.z * o.size * 0.25 * this.dustK, o.size, this.dustK, this.fall);
         this.dustK++;
       }
       if (this.ruin) this.ruin.scale.y = Math.max(0.001, smooth((u - 0.15) / 0.85));

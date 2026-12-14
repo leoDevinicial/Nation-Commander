@@ -346,6 +346,29 @@ export class ParticleField {
   }
 
   /** Avança `dt` segundos e escreve os atributos do desenho. `time` anima o ruído das bordas. */
+  /**
+   * Golpe de ar (16/12): um desabamento ou explosão empurra para fora a fumaça e a poeira que já estão no ar, mais
+   * perto mais forte, com um pouco de subida. Uma passada só pelo campo, na hora do evento.
+   */
+  impulse(x: number, y: number, z: number, radius: number, strength: number): void {
+    const s = this.state;
+    const r2 = radius * radius;
+    for (let i = 0; i < this.n; i++) {
+      const o = i * STRIDE;
+      if (s[o + AGE]! < 0) continue;
+      const dx = s[o + X]! - x;
+      const dy = s[o + Y]! - y;
+      const dz = s[o + Z]! - z;
+      const d2 = dx * dx + dy * dy * 0.5 + dz * dz;
+      if (d2 > r2) continue;
+      const d = Math.sqrt(d2) || 0.001;
+      const k = strength * (1 - d / radius) ** 2;
+      s[o + VX] = s[o + VX]! + (dx / d) * k;
+      s[o + VZ] = s[o + VZ]! + (dz / d) * k;
+      s[o + VY] = s[o + VY]! + k * 0.35;
+    }
+  }
+
   update(dt: number, time: number): void {
     this.material.uniforms.uTime!.value = time;
     const s = this.state;

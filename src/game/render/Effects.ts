@@ -312,6 +312,8 @@ export class Effects {
     const L = p.light;
     this.glow(new THREE.Vector3(at.x, y + L.y * sc - 0.8, at.z), L.color, L.peak * sc, L.range * Math.sqrt(sc), L.life);
     if (p.lens) this.lensFlare(new THREE.Vector3(at.x, y + p.flash.y * sc + 0.2, at.z), p.lens.width * sc, '#ffc68a', p.lens.life, p.lens.strength);
+    // explosão grande: também um flare de lente curto, preso à fonte de verdade (some se tapada ou fora da tela)
+    if (p.lens && p.big && p.lens.strength >= 0.45) this.blastFlare(new THREE.Vector3(at.x, y + p.flash.y * sc + 0.2, at.z), p.lens.strength, p.lens.life * 1.6);
     if (p.scorch && !p.air) this.scorch({ x: at.x, y: at.z }, p.scorch * sc, 30);
     if (p.heat) addHeat(at.x, y + 0.6 * sc, at.z, p.heat.radius * sc, p.heat.strength, p.heat.life);
     if (p.residual && !p.air && this.fires) this.fires.ignite(at.x, at.z, p.residual.fire as never, p.residual.life * (0.85 + Math.random() * 0.3), p.residual.size * sc, (p.residual.height ?? 0.25) * sc);
@@ -473,6 +475,69 @@ export class Effects {
         fadeIn: 0.1,
         fadeOut: 1.2,
         h0: tone < 0.6 ? 0.25 : 0,
+      });
+    }
+  }
+
+  /** Clarões de explosão no flare de lente (no máximo 2 ao mesmo tempo: não vira um flare por estouro). */
+  private readonly blasts: { key: string; pos: THREE.Vector3; t: number; life: number; peak: number }[] = [];
+  private blastSeq = 0;
+
+  private blastFlare(pos: THREE.Vector3, peak: number, life: number): void {
+    if (this.blasts.length >= 2) {
+      const weakest = this.blasts.reduce((a, b) => (a.peak * (1 - a.t / a.life) < b.peak * (1 - b.t / b.life) ? a : b));
+      if (weakest.peak * (1 - weakest.t / weakest.life) >= peak) return;
+      this.blasts.splice(this.blasts.indexOf(weakest), 1);
+    }
+    this.blasts.push({ key: `blast:${this.blastSeq++}`, pos, t: 0, life, peak });
+  }
+
+  /**
+   * Poeira de ruptura (16/12): concreto pulverizado quando uma estrutura cede. Não é fumaça: nasce rente ao chão, abre
+   * rápido num anel baixo, perde força, desce e assenta (gravidade leve), clara e sem brilho de fogo; some em
+   * 5–8 s em vez de subir. `toward` (opcional) desloca a nuvem para o lado da queda. Também empurra a fumaça que já
+   * estava no ar (`impulse`).
+   */
+  dust(x: number, z: number, size: number, o: { toward?: { x: number; z: number }; y?: number; strength?: number } = {}): void {
+    const k = o.strength ?? 1;
+    const n = Math.max(3, Math.round((5 + size * 2.2) * (0.5 + this.density * 0.5) * k));
+    const y0 = o.y ?? 0.15;
+    this.smokeField.impulse(x, y0 + size * 0.3, z, size * 1.6 + 2, 1.6 * k);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.8;
+      const out = (0.9 + Math.random() * 1.5) * (0.7 + size * 0.18) * k;
+      const tx = o.toward ? o.toward.x * 0.9 : 0;
+      const tz = o.toward ? o.toward.z * 0.9 : 0;
+      const sz = (0.45 + size * 0.2) * (0.7 + Math.random() * 0.6);
+      // concreto e terra: bege acinzentado, um pouco diferente em cada nuvem
+      const c = 0.5 + Math.random() * 0.12;
+      this.smokeField.emit({
+        x: x + Math.cos(a) * size * 0.25,
+        y: y0 + Math.random() * size * 0.12,
+        z: z + Math.sin(a) * size * 0.25,
+        vx: Math.cos(a) * out + tx,
+        vy: 0.5 + Math.random() * 0.9,
+        vz: Math.sin(a) * out + tz,
+        life: 5 + Math.random() * 3,
+        delay: Math.random() * 0.15,
+        s0: sz * 0.5,
+        s1: sz * (2.6 + Math.random()),
+        grow: 0.35,
+        drag: 1.9,
+        lift: -0.12,
+        windK: 0.45,
+        r: c * 1.02,
+        g: c * 0.97,
+        b: c * 0.88,
+        r1: c * 1.08,
+        g1: c * 1.04,
+        b1: c * 0.96,
+        alpha: 0.7,
+        fadeIn: 0.05,
+        fadeOut: 1.6,
+        h0: 0,
+        h1: 0,
+        spin: (Math.random() - 0.5) * 0.25,
       });
     }
   }
@@ -720,6 +785,16 @@ export class Effects {
     this.smokeField.material.uniforms.uDay!.value = 1 - climateUniforms.uNight.value * 0.72;
     this.mistField.material.uniforms.uDay!.value = this.smokeField.material.uniforms.uDay!.value;
     this.mistField.update(dt, this.time);
+    for (let i = this.blasts.length - 1; i >= 0; i--) {
+      const b = this.blasts[i]!;
+      b.t += dt;
+      if (b.t >= b.life) {
+        this.blasts.splice(i, 1);
+        continue;
+      }
+      const k = 1 - b.t / b.life;
+      this.flares.feed(b.key, 'blast', b.pos, b.peak * k * k);
+    }
     this.fire.update(dt, this.time);
     this.smokeField.update(dt, this.time);
     for (const l of this.lights) {

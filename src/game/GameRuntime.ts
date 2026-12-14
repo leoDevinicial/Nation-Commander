@@ -20,6 +20,7 @@ import { renderThumbnails } from './render/Thumbnails.ts';
 import { CameraController, blastShakeAmount } from './render/CameraController.ts';
 import { Effects } from './render/Effects.ts';
 import { FireLayer, fireLevel, type FireSite } from './render/FireLayer.ts';
+import type { FireAnchor } from './render/vfx/fireAnchors.ts';
 import { damageBudget, rngOf, seedOf, C as DAMAGE_COLORS, type Break } from './render/buildingDamage.ts';
 import { RubbleField } from './render/vfx/RubbleField.ts';
 import { BuildingCollapse, paletteOf } from './render/vfx/Collapse.ts';
@@ -271,6 +272,18 @@ export class GameRuntime {
     for (const c of this.collapses) g = Math.max(g, c.groundAt(x, z));
     return g;
   };
+  /** Apoio dos fogos no chão (16/12): terreno, monte das ruínas e carcaças dos veículos destruídos. */
+  private readonly fireSupport = (x: number, z: number): number => {
+    let g = this.groundHeight(x, z);
+    for (const c of this.collapses) g = Math.max(g, c.groundAt(x, z));
+    for (const v of this.dying) {
+      const top = v.wreckTop;
+      if (top > 0 && Math.abs(v.group.position.x - x) < 0.9 && Math.abs(v.group.position.z - z) < 0.9) g = Math.max(g, v.group.position.y + top);
+    }
+    return g;
+  };
+  /** Fogo dos prédios que estão desabando: os pontos de apoio no lugar de antes e os que andam com a queda. */
+  private readonly fallingFires = new Map<BuildingCollapse, { id: number; level: number; size: number; height: number; rest: FireAnchor[]; now: FireAnchor[] }>();
   private readonly fireSites: FireSite[] = [];
   private readonly units = new Map<number, TrackedUnit>();
   /** Veículos de carga do comércio (Fase 6) e a rota inspecionada. */
@@ -532,6 +545,7 @@ export class GameRuntime {
     this.fires = new FireLayer(this.scene, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic', Math.min(4, Math.floor(opts.profile.dynamicLights / 2)), this.effects.smokeField);
     // as explosões deixam fogo para trás (carcaça, ruína, destroços)
     this.effects.fires = this.fires;
+    this.fires.support = this.fireSupport;
     // o flare dos lançamentos some quando o terreno ou um prédio tapa a fonte
     this.effects.flares.occluder = (from, to) => this.flareBlocked(from, to);
     this.airLayer = new AirLayer(this.effects, this.mySlot, (id) => this.positionOf(id), opts.profile.maxEffects > 60 ? 140 : 60);
@@ -954,7 +968,7 @@ export class GameRuntime {
         const center = new THREE.Vector2((b.cx + size / 2) * this.map.cellSize, (b.cy + size / 2) * this.map.cellSize);
         // obra nova sobre uma ruína: o entulho sai
         if (this.collapses.length)
-          this.collapses = this.collapses.filter((c) => !c.covers(center.x, center.y, (size * this.map.cellSize) / 2) || (c.dispose(), false));
+          this.collapses = this.collapses.filter((c) => !c.covers(center.x, center.y, (size * this.map.cellSize) / 2) || (this.endCollapse(c), false));
         const visual = new BuildingVisual(b.id, b.type, b.owner, b.owner === this.mySlot, {
           center,
           cellSize: this.map.cellSize,
@@ -1463,6 +1477,9 @@ export class GameRuntime {
   private collapseBuilding(t: TrackedBuilding): void {
     const v = t.visual;
     const c = v.group.position;
+    // o prédio que já queimava segue queimando durante a queda (mesmo id: o incêndio continua, não reacende)
+    const burning = this.fires.levelOf(t.snap.id);
+    const rest = burning > 0.02 ? (v.fireAnchors() ?? []) : [];
     const { model, extras, dir, height } = v.detachForCollapse();
     const col = new BuildingCollapse({
       id: t.snap.id,
@@ -1474,12 +1491,19 @@ export class GameRuntime {
       model,
       extras,
       rubble: this.rubble,
-      dust: (x, z, size) => this.effects.plume(new THREE.Vector3(x, 0.2, z), { count: Math.round(3 + size), size: 0.6 + size * 0.22, rise: 1.2, life: 3.5, spread: size * 0.45, ground: true, tone: 0.72 }),
+      dust: (x, z, size, wave, toward) => this.effects.dust(x, z, size, { toward, strength: wave === 0 ? 0.6 : wave === 1 ? 0.8 : 1.1 }),
     });
     this.scene.add(col.group);
     this.collapses.push(col);
+    if (rest.length) this.fallingFires.set(col, { id: t.snap.id, level: burning, size: v.footprint, height, rest, now: rest.map((a) => ({ ...a })) });
     // sem limite de ruínas, uma guerra longa encheria o mapa: as mais antigas saem primeiro
-    while (this.collapses.length > 40) this.collapses.shift()!.dispose();
+    while (this.collapses.length > 40) this.endCollapse(this.collapses.shift()!);
+  }
+
+  /** Tira a ruína (e o fogo que descia com ela). */
+  private endCollapse(c: BuildingCollapse): void {
+    c.dispose();
+    this.fallingFires.delete(c);
   }
 
   /** Estágio novo de dano: pedaços se soltam do ponto quebrado e caem com física. */
@@ -2100,6 +2124,8 @@ export class GameRuntime {
     const sites = this.fireSites;
     sites.length = 0;
     damageBudget.left = 1;
+    // pontos do fogo: um prédio novo por quadro (o fogo começa fraco, o atraso não se vê)
+    let anchorBudget = 1;
     for (const t of this.buildings.values()) {
       const frac = t.snap.hp / t.snap.maxHp;
       const selected = this.selection.has(t.snap.id);
@@ -2111,7 +2137,22 @@ export class GameRuntime {
       if (breaks) this.dropChunks(t, breaks);
       // prédio pronto e muito danificado pega fogo antes de cair (o lembrado na névoa, não: não se vê o agora)
       const level = t.snap.progress >= 1 && !t.visual.remembered ? fireLevel(frac) : 0;
-      if (level > 0) sites.push({ id: t.snap.id, x: t.visual.group.position.x, z: t.visual.group.position.z, size: t.visual.footprint, height: t.visual.roofHeight, level });
+      if (level > 0) {
+        const ready = t.visual.hasFireAnchors;
+        const anchors = t.visual.fireAnchors(anchorBudget > 0);
+        if (!ready && anchors) anchorBudget--;
+        sites.push({ id: t.snap.id, x: t.visual.group.position.x, z: t.visual.group.position.z, size: t.visual.footprint, height: t.visual.roofHeight, level, anchors });
+      }
+    }
+    // prédio em chamas desabando: o fogo desce com o telhado e se apaga ao virar ruína (a ruína tem o próprio fogo)
+    for (const [col, f] of this.fallingFires) {
+      let ok = true;
+      for (let i = 0; i < f.rest.length && ok; i++) ok = col.follow(f.rest[i]!, f.now[i]!);
+      if (!ok) {
+        this.fallingFires.delete(col);
+        continue;
+      }
+      sites.push({ id: f.id, x: col.x, z: col.z, size: f.size, height: f.height, level: f.level * (1 - 0.75 * col.progress), anchors: f.now });
     }
     this.fires.update(dt, sites, this.camera, climateUniforms.uNight.value, this.paused);
     this.cargo.frame(alpha, dt);
@@ -2146,7 +2187,7 @@ export class GameRuntime {
     if (this.weather) this.effects.storm = this.weather.state.storm;
     this.effects.update(dt);
     this.rubble.update(dt, this.rubbleGround);
-    if (this.collapses.length) this.collapses = this.collapses.filter((c) => c.update(dt) || (c.dispose(), false));
+    if (this.collapses.length) this.collapses = this.collapses.filter((c) => c.update(dt) || (this.endCollapse(c), false));
     this.launchRumble(dt);
     for (let i = this.nukes.length - 1; i >= 0; i--)
       if (!this.nukes[i]!.update(this.paused ? 0 : dt)) {
@@ -5359,7 +5400,7 @@ export class GameRuntime {
     for (const t of this.units.values()) t.visual.dispose();
     for (const t of this.buildings.values()) t.visual.dispose();
     this.effects.dispose();
-    for (const c of this.collapses) c.dispose();
+    for (const c of this.collapses) this.endCollapse(c);
     this.collapses = [];
     this.rubble.dispose();
     this.fires.dispose();

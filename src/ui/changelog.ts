@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.31',
+    date: '15/12/2026',
+    items: [
+      "Fogo no lugar certo: as chamas dos prédios nascem no telhado de verdade (antes algumas ficavam no ar, acima do QG, da prefeitura e dos telhados curvos), do lado de onde vieram os golpes. No desabamento o fogo desce junto com o prédio e passa para a ruína; a carcaça do veículo destruído fica no chão enquanto queima. Chama com raiz macia, menos branco e pontas que escurecem; poeira de concreto que assenta, separada da fumaça; e um clarão de lente curto nas explosões grandes.",
+    ],
+  },
+  {
     version: '1.8.30',
     date: '15/12/2026',
     items: [

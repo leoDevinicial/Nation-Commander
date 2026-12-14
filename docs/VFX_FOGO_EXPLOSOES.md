@@ -74,3 +74,38 @@ reflexos hexagonais ao longo da linha fonte → centro da tela e, no espaço, um
   oclusão e a câmera, e o limite de fontes). `src/test/fire.test.ts` segue valendo.
 - Conferido em imagem: fogo de perto, cada preset em dois instantes, várias explosões juntas de dia e de noite, flare
   do silo e do espaço, de dia, tapado por um prédio e apagando sem renovação.
+
+## 7. Fogo apoiado, destruição e flare de explosão (16/12, 1.8.31)
+
+**Causa do fogo no ar.** Os focos do incêndio de prédio eram sorteados num disco em volta do centro, a 82–97% de uma
+altura fixa do tipo (`roofHeight`). Em telhado curvo, de duas águas, torre, pátio ou vão aberto, a chama ficava acima
+do modelo: até 5 unidades acima do QG, 7 no Programa Espacial e 2 no quartel. Também a carcaça do veículo sumia em
+6 s enquanto o fogo dela queimava de 16 a 28 s a 0,55 de altura, sobre o chão vazio.
+
+**O que mudou.**
+- `vfx/fireAnchors.ts` (`findFireAnchors`): 16 raios verticais contra o próprio modelo; só serve superfície que encara
+  o céu (normal y ≥ 0,35) acima do piso; o foco principal fica do lado dos golpes (`lastAngle` do dano); os demais
+  afastados entre si. Sem telhado nenhum (eólica, solar, antiaérea), o fogo vai para o piso da base. Determinístico
+  pelo id. `BuildingVisual.fireAnchors()` guarda o resultado por modelo (~2–6 ms, um prédio por quadro).
+- `FireSite.anchors`: o `FireLayer` assenta os focos nesses pontos a cada quadro (`place`), então quem os move leva o fogo.
+- Desabamento: `BuildingCollapse.follow` leva um ponto do prédio de pé para onde ele está na queda; o incêndio do
+  prédio (mesmo id) desce com o telhado, enfraquece e se apaga quando vira ruína. O fogo da ruína (rescaldo da
+  explosão) queima sobre o monte de entulho.
+- Fogos no chão (`ground` nos presets) consultam `FireLayer.support` a cada 0,25 s: terreno, monte das ruínas e topo
+  das carcaças (`UnitVisual.wreckTop`). A carcaça do veículo fica no chão por `WRECK_SINK` (18 s) e só então afunda;
+  o fogo dela desce junto para o chão.
+- Chama: raiz macia e irregular (antes nascia 8% para dentro do telhado e o telhado a cortava numa reta), miolo
+  branco menor, corpo laranja e amarelo, raiz central um pouco menos acesa, pontas que esfriam em fuligem, brilho que
+  varia por região e respiração com frequências incomensuráveis (sem ciclo visível).
+- Poeira de ruptura (`Effects.dust`) separada da fumaça: concreto bege acinzentado, nasce rente ao chão, abre rápido,
+  perde força e assenta (gravidade leve) em 5–8 s, sem brilho de fogo; empurrada para o lado da queda. Usada nas três
+  ondas do desabamento.
+- Golpe de ar (`ParticleField.impulse`): a poeira do desabamento empurra para fora a fumaça e a poeira que já estavam
+  no ar (uma passada, ~0,03 ms com 2600 partículas).
+- Flare de explosão: perfil `blast` no `LensFlares` (brilho pequeno, risco curto, dois reflexos fracos, sobe na hora e
+  cai em ~1 s), preso à fonte de verdade (tapado por prédio, some fora da tela). Só explosões grandes que já pediam
+  risco de lente, no máximo 2 ao mesmo tempo; incêndio não ganha flare (é fonte espalhada).
+
+**Testes:** `src/test/fogoApoio.test.ts` (todo tipo de prédio com foco na superfície; QG antes e depois; determinismo
+e lado dos golpes; o incêndio segue os pontos; fogo no chão sobre o apoio; desabamento; carcaça que fica; golpe de
+ar; perfil do flare). Conferido em imagem: seis prédios em chamas de dia e de noite, de perto e na sequência de queda.

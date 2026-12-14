@@ -13,6 +13,7 @@ import { SpaceLaunch } from './SpaceLaunch.ts';
 import type { SpecId } from '../../../shared/sim/upgrades.ts';
 import { C, PartBuilder, type ModelLayers } from './models/kit.ts';
 import { box, cyl, factionColor, mat, mesh, sharedMaterial } from './palette.ts';
+import { findFireAnchors, type FireAnchor } from './vfx/fireAnchors.ts';
 
 function layerMeshes(l: ModelLayers, owner: number, era = 1): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
@@ -264,6 +265,28 @@ export class BuildingVisual {
     return this.damageStage;
   }
 
+  /** Pontos do fogo (16/12): achados por raio contra o modelo; refeitos quando o modelo muda. */
+  private anchors: FireAnchor[] | null = null;
+
+  /**
+   * Onde o incêndio se apoia: no topo real do modelo, do lado dos golpes. Calculado uma vez por modelo (o fogo só
+   * começa com o prédio a 60% de vida, então o lado atingido já é conhecido). Com `allow` falso e nada guardado, não
+   * calcula (o `GameRuntime` deixa um cálculo por quadro: ~2–6 ms cada).
+   */
+  /** Os pontos do fogo já foram calculados para o modelo atual. */
+  get hasFireAnchors(): boolean {
+    return this.anchors !== null;
+  }
+
+  fireAnchors(allow = true): FireAnchor[] | undefined {
+    if (!this.anchors) {
+      if (!allow) return undefined;
+      this.group.updateMatrixWorld(true);
+      this.anchors = findFireAnchors(this.parts, this.group.position, this.size, this.height, this.id, this.damage?.lastAngle ?? null);
+    }
+    return this.anchors;
+  }
+
   /** Lado do prédio no mundo (para o incêndio, ver `FireLayer`). */
   get footprint(): number {
     return this.size;
@@ -435,6 +458,7 @@ export class BuildingVisual {
 
   private applyModel(def: BuildingModel): void {
     // as geometrias são compartilhadas (cache por nível/especialização): só os meshes são trocados
+    this.anchors = null;
     this.parts.clear();
     this.detail.clear();
     for (const m of layerMeshes(def.base, this.owner, this.era)) this.parts.add(m);

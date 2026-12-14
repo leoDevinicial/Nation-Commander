@@ -240,6 +240,10 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `Effects.burst`; prédio pelo tamanho, veículo e aeronave pelo tipo), fogos que ficam depois (`FireLayer.ignite`),
   vento (`vfx/wind.ts`), ar quente no `FinishPass` (`vfx/heat.ts`) e flare de lente do silo e do espaço
   (`vfx/LensFlares.ts`, `Effects.flares.feed` a cada quadro; sem renovação, apaga). Só visual; teste em `src/test/vfx.test.ts`.
+  16/12 (1.8.31, seção 7): fogo de prédio só em superfície do modelo (`vfx/fireAnchors.ts`, `FireSite.anchors`; nunca
+  pela altura do tipo), fogo descendo no desabamento (`BuildingCollapse.follow`), fogos no chão sobre o apoio real
+  (`FireLayer.support`, carcaça `WRECK_SINK`), poeira separada da fumaça (`Effects.dust`, `ParticleField.impulse`) e
+  flare `blast` nas explosões grandes; teste em `src/test/fogoApoio.test.ts`.
 - Veículos motorizados (`docs/VEICULOS_ANIMACAO.md`, 14/12, 1.8.21): `render/vehicleMotion.ts` (perfil por classe em
   `VEHICLE_PROFILES`, `vehicleClass(type, era)`; rumo com inércia, chassi em molas sobre o plano do chão, suspensão por
   roda, esteira por lado, esterço e vibração), aplicado pela `UnitVisual` (`vm`, `drawnFacing` dos veículos é o rumo

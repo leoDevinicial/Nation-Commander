@@ -55,6 +55,11 @@ export interface FireSite {
   level: number;
   /** Preset (`FIRE_PRESETS`); sem ele, incêndio de prédio. */
   preset?: FirePresetName;
+  /**
+   * 16/12: pontos de apoio do fogo (relativos ao centro em x/z, altura absoluta), achados contra o modelo
+   * (`vfx/fireAnchors.ts`). Lidos a cada quadro: quem os move (o desabamento) leva o fogo junto.
+   */
+  anchors?: readonly { x: number; y: number; z: number }[];
 }
 
 export type FireQuality = 'basic' | 'volumetric' | 'cinematic';
@@ -209,7 +214,8 @@ const flameVertex = /* glsl */ `
     vec3 up = normalize(vec3(0.0, 1.0, 0.0) * 0.55 + camUp * 0.45);
     float t = uTime * aStyle.x;
     // a chama "respira": altura e largura oscilam, cada uma no seu ritmo
-    float breath = 1.0 + 0.12 * sin(t * (5.0 + aFlame.w * 3.0) + aFlame.w * 20.0) + 0.06 * sin(t * 11.0 + aFlame.w * 7.0);
+    // frequências incomensuráveis: o ciclo nunca se repete à vista
+    float breath = 1.0 + 0.1 * sin(t * (5.0 + aFlame.w * 3.0) + aFlame.w * 20.0) + 0.05 * sin(t * 11.3 + aFlame.w * 7.0) + 0.04 * sin(t * 2.71 + aFlame.w * 3.1);
     float hy = (position.y + 0.5);
     vec3 p = aFlame.xyz + right * (position.x * aShape.x) + up * (hy * aShape.y * breath);
     // o vento deita a ponta (a base fica no lugar) e a rajada balança
@@ -248,20 +254,28 @@ const flameFragment = /* glsl */ `
     float body = 1.0 - smoothstep(width * 0.5, width, abs(x));
     // a ponta se parte em pedaços que sobem e somem
     float top = 1.0 - smoothstep(0.3, 0.95, y + (turb - 0.5) * 0.6);
-    float base = smoothstep(0.0, 0.1, y);
+    // 16/12: raiz macia e irregular (a chama nasce do material, não de uma linha reta sobre o telhado)
+    float base = smoothstep(0.0, 0.2, y + (n2 - 0.5) * 0.14 * (1.0 - abs(x)));
     float f = clamp(body * top * base, 0.0, 1.0);
     if (f < 0.01) discard;
-    // calor: núcleo branco-amarelo embaixo e no centro, laranja no corpo, vermelho escuro nas pontas
-    float heat = f * (1.05 - y * 0.75) * (1.0 - 0.45 * abs(x) / max(width, 0.05));
+    // calor: o corpo é laranja e amarelo (fuligem incandescente), branco só num miolo pequeno logo acima da raiz,
+    // a raiz no centro um pouco menos acesa (gás ainda sem ar) e as pontas esfriando em vermelho escuro
+    float heat = f * (1.02 - y * 0.8) * (1.0 - 0.5 * abs(x) / max(width, 0.05));
     heat *= 1.0 - vTint * 0.3;
-    vec3 col = mix(vec3(0.7, 0.08, 0.01), vec3(1.0, 0.38, 0.04), smoothstep(0.08, 0.45, heat));
-    col = mix(col, vec3(1.0, 0.7, 0.22), smoothstep(0.5, 0.8, heat));
-    col = mix(col, vec3(1.0, 0.93, 0.7), smoothstep(0.85, 1.0, heat));
+    heat *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.18, y)) * (1.0 - abs(x));
+    vec3 col = mix(vec3(0.55, 0.06, 0.01), vec3(1.0, 0.34, 0.03), smoothstep(0.08, 0.42, heat));
+    col = mix(col, vec3(1.0, 0.62, 0.16), smoothstep(0.52, 0.84, heat));
+    col = mix(col, vec3(1.0, 0.86, 0.55), smoothstep(0.9, 1.0, heat) * 0.8);
+    // pontas: a fuligem esfria e escurece antes de virar fumaça
+    float soot = smoothstep(0.55, 0.95, y + (n1 - 0.5) * 0.3);
+    col = mix(col, vec3(0.28, 0.07, 0.02), soot * 0.65);
     // óleo: ponta mais escura e avermelhada, quase fuligem
     col = mix(col, col * vec3(0.95, 0.55, 0.35), vTint * smoothstep(0.4, 0.9, y));
+    // o brilho muda de região para região (nunca uma massa uniforme acendendo junto)
+    float region = 0.78 + 0.44 * fNoise(vec2(x * 1.7 + vSeed * 3.0, y * 1.9 - t * 1.3));
     // à noite a chama domina a cena (o bloom do Ultra+ espalha o excesso)
-    float k = vPower * (0.9 + uNight * 0.35);
-    gl_FragColor = vec4(col * k, f * min(0.9, vPower * 1.2));
+    float k = vPower * (0.9 + uNight * 0.35) * region;
+    gl_FragColor = vec4(col * k, f * min(0.9, vPower * 1.2) * (1.0 - soot * 0.35));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -299,6 +313,11 @@ interface Spot {
   seed: number;
   /** Fração do incêndio em que este foco acende (os primeiros acendem antes). */
   from: number;
+  /** Afastamento do foco em relação ao seu ponto de apoio (focos a mais que pontos). */
+  jx: number;
+  jz: number;
+  /** Altura sobre o apoio (fogos no chão: sobre o monte, a carcaça ou o terreno). */
+  lift: number;
 }
 
 interface Burn {
@@ -308,6 +327,8 @@ interface Burn {
   level: number;
   gone: boolean;
   spots: Spot[];
+  /** Próxima consulta do apoio (fogos no chão). */
+  supportAt: number;
   group: THREE.Group;
   glow: THREE.Sprite;
   glowMat: THREE.SpriteMaterial;
@@ -474,7 +495,9 @@ export class FireLayer {
       const r = site.size * (i === 0 ? 0.05 : preset.spread * (0.5 + rnd() * 0.5));
       const a = rnd() * Math.PI * 2;
       const y = preset.ground ? site.height * (0.35 + rnd() * 0.65) + 0.05 : site.height * (i === 0 ? 0.97 : 0.82 + rnd() * 0.16);
-      spots.push({ x: Math.cos(a) * r, y, z: Math.sin(a) * r, seed: rnd(), from: i / preset.spots });
+      const jr = site.size * 0.09 * rnd();
+      const ja = rnd() * Math.PI * 2;
+      spots.push({ x: Math.cos(a) * r, y, z: Math.sin(a) * r, seed: rnd(), from: i / preset.spots, jx: Math.cos(ja) * jr, jz: Math.sin(ja) * jr, lift: preset.ground ? (y - 0.05) * 0.25 : 0 });
     }
     const glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: '#ff7a2a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
     const glow = new THREE.Sprite(glowMat);
@@ -490,7 +513,38 @@ export class FireLayer {
     pool.position.y = 0.14;
     pool.renderOrder = 3;
     group.add(pool);
-    return { site, preset, level: 0, gone: false, spots, group, glow, glowMat, flare, flareMat, pool, poolMat, smokeAcc: Math.random(), emberAcc: 0, t: Math.random() * 10 };
+    return { site, preset, level: 0, gone: false, spots, group, glow, glowMat, flare, flareMat, pool, poolMat, smokeAcc: Math.random(), emberAcc: 0, t: Math.random() * 10, supportAt: 0 };
+  }
+
+  /**
+   * Assenta os focos na superfície que existe agora (16/12): nos pontos achados contra o modelo, quando o prédio os
+   * dá (e eles andam junto no desabamento), e, nos fogos no chão, sobre o apoio real (`support`: monte da ruína,
+   * carcaça, terreno), consultado a cada 0,25 s. Nada fica preso a uma altura fixa.
+   */
+  private place(b: Burn): void {
+    const an = b.site.anchors;
+    if (an && an.length) {
+      for (let i = 0; i < b.spots.length; i++) {
+        const sp = b.spots[i]!;
+        const a = an[i % an.length]!;
+        const extra = i >= an.length;
+        sp.x = a.x + (extra ? sp.jx : 0);
+        sp.y = a.y;
+        sp.z = a.z + (extra ? sp.jz : 0);
+      }
+      return;
+    }
+    if (!b.preset.ground || !this.support || this.time < b.supportAt) return;
+    b.supportAt = this.time + 0.25;
+    for (const sp of b.spots) sp.y = this.support(b.site.x + sp.x, b.site.z + sp.z) + sp.lift + 0.05;
+  }
+
+  /** Altura do apoio em (x, z) para os fogos no chão (o `GameRuntime` liga: ruínas, carcaças, terreno). */
+  support: ((x: number, z: number) => number) | null = null;
+
+  /** Força atual do incêndio `id` (0 se não queima): o desabamento continua o fogo do prédio. */
+  levelOf(id: number): number {
+    return this.burns.get(id)?.level ?? 0;
   }
 
   private remove(b: Burn): void {
@@ -553,6 +607,7 @@ export class FireLayer {
       }
       b.site = site;
       b.gone = false;
+      this.place(b);
     };
     for (const site of sites) visit(site);
     for (const tr of this.transients) if (tr.site.level > 0) visit(tr.site);
@@ -605,7 +660,8 @@ export class FireLayer {
         const power = Math.min(1, 0.55 + lv * 0.6) * Math.min(1, own * 1.3) * preset.power;
         const put = (dx: number, dz: number, ww: number, hh: number, pw: number, seed: number) => {
           base[flames * 4] = site.x + sp.x + dx;
-          base[flames * 4 + 1] = sp.y - hh * 0.08;
+          // a raiz macia começa rente à superfície (antes 8% para dentro: o telhado cortava a chama numa reta)
+          base[flames * 4 + 1] = sp.y - hh * 0.02;
           base[flames * 4 + 2] = site.z + sp.z + dz;
           base[flames * 4 + 3] = seed;
           shape[flames * 3] = ww;
