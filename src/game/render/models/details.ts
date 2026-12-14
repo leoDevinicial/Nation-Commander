@@ -43,16 +43,10 @@ export function barracksDetail(b: PartBuilder, g: PartBuilder): void {
 // ------------------------------------------------------------------ fábrica
 
 export function factoryDetail(b: PartBuilder, g: PartBuilder): void {
-  // luz sobre a porta de pessoal
-  g.box(0.16, 0.04, 0.03, '#ffffff', [0.8, 0.85, 1.48]);
-  // (14/12) pilastras do anexo e da lateral direita; a nave tem os pilares no próprio modelo
-  for (const x of [0.62, 1.15, 1.72]) b.box(0.08, 1.6, 0.06, C.concrete, [x, 0.95, 1.48]);
-  for (const z of [-1.4, -0.67, 0, 0.67, 1.4]) b.box(0.06, 1.6, 0.08, C.concrete, [1.78, 0.95, z]);
-  // faixa de segurança junto da porta de pessoal e luminárias da fachada
-  for (let i = 0; i < 4; i++) b.box(0.14, 0.012, 0.08, i % 2 ? C.yellow : '#2a2a2a', [0.75 + i * 0.24, 0.165, 1.62]);
-  wallLight(b, -1.62, 2.2, 1.45);
-  wallLight(b, 0.42, 2.2, 1.45);
-  wallLight(b, 1.45, 1.3, 1.48);
+  // (14/12) faixa zebrada no pátio diante do portão e da porta de pessoal; luz sobre a porta
+  for (let i = 0; i < 8; i++) b.box(0.22, 0.012, 0.1, i % 2 ? C.yellow : '#2a2a2a', [-1.43 + i * 0.245, 0.172, 1.84]);
+  for (let i = 0; i < 2; i++) b.box(0.14, 0.012, 0.08, i % 2 ? C.yellow : '#2a2a2a', [0.6 + i * 0.16, 0.172, 1.78]);
+  g.box(0.12, 0.03, 0.03, '#ffffff', [0.68, 0.9, 1.68]);
 }
 
 // ------------------------------------------------------------------ silo de comida

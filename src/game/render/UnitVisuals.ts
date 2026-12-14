@@ -1337,7 +1337,7 @@ export class UnitVisual {
    * Veículo novo saindo da fábrica (14/12): nasce atrás do portão e sai dirigindo (`VehicleMotion.rollOut`), sem o
    * "crescer" da entrada em cena. Pontos no plano x, y da simulação. Sem motorista (não é veículo), nada muda.
    */
-  rollOut(from: { x: number; y: number }, heading: number, waypoints: readonly { x: number; y: number }[], speed: number): boolean {
+  rollOut(from: { x: number; y: number }, heading: number, waypoints: readonly { x: number; y: number }[], speed: number, wait = 0): boolean {
     if (!this.vm) return false;
     this.vm.rollOut(
       from.x,
@@ -1346,6 +1346,7 @@ export class UnitVisual {
       waypoints.map((w) => ({ x: w.x, z: w.y })),
       speed,
       this.ground,
+      wait,
     );
     this.appear = 1;
     this.group.scale.setScalar(1);

@@ -648,92 +648,98 @@ const BARRACKS: UpgradeModule[] = [
   },
 ];
 
-/** Teto da fábrica (14/12): nave alta de teto plano à esquerda (x de −1,75 a 0,55), anexo em dente de serra à direita. */
-const FACTORY_NAVE_TOP = 2.81;
-const factoryRoof = (x: number, low: number): number => (x <= 0.55 ? FACTORY_NAVE_TOP : low);
+/**
+ * Teto da fábrica (14/12): três dentes de serra de x −1,85 a 1,6 (base 2,68, altura 0,72; `FACTORY_TEETH`) e uma
+ * faixa plana no fundo (z < −1,45) para o equipamento. Mesmos números de `buildFactory`.
+ */
+const FAC_BASE = 2.68;
+const FAC_TOOTH_H = 0.72;
+const FAC_LEAN = 0.22;
+const FAC_X0 = -1.85;
+const FAC_TW = (1.6 - FAC_X0) / 3;
+const FAC_BACK_Z = -1.56;
+
+/** Painel solar deitado no plano inclinado de cada dente (o dente sobe da esquerda para a direita). */
+function toothPanels({ b, g }: ModuleTarget): void {
+  const run = FAC_TW - FAC_LEAN;
+  const ang = Math.atan2(FAC_TOOTH_H, run);
+  const len = Math.hypot(run, FAC_TOOTH_H) * 0.8;
+  for (let k = 0; k < 3; k++) {
+    const x = FAC_X0 + FAC_TW * k + run / 2;
+    const y = FAC_BASE + FAC_TOOTH_H * 0.5 + 0.035;
+    // entre os dois respiros redondos (z = ±0,75)
+    b.box(len, 0.03, 1.05, '#1d2a3a', [x, y, 0], [0, 0, ang]);
+    for (const z of [-0.26, 0.26]) g.box(len - 0.06, 0.012, 0.02, '#ffffff', [x, y + 0.02, z], [0, 0, ang]);
+  }
+}
 
 const FACTORY: UpgradeModule[] = [
   {
     level: 2,
     detail: true,
     build: (t) => {
-      lamp(t, -1.86, 1.82, 1.4, 0);
-      lamp(t, 1.86, 1.86, 1.4, Math.PI);
+      lamp(t, -1.9, 1.88, 1.4, 0);
+      lamp(t, 1.88, 1.88, 1.4, Math.PI);
     },
   },
   {
     level: 3,
     build: (t) => {
-      // exaustores: dois no teto da nave, um no anexo
-      for (const x of [-1.25, -0.05, 1.15]) {
-        const y = factoryRoof(x, 2.3);
-        t.b.cyl(0.13, 0.15, 0.2, C.metal, [x, y + 0.1, 0.6], undefined, 10);
-        t.b.cyl(0.16, 0.16, 0.03, C.metalDark, [x, y + 0.21, 0.6], undefined, 10);
+      // exaustores na faixa plana do fundo do telhado
+      for (const x of [-1.45, -0.6]) {
+        t.b.cyl(0.11, 0.13, 0.18, C.metal, [x, FAC_BASE + 0.11, FAC_BACK_Z], undefined, 10);
+        t.b.cyl(0.14, 0.14, 0.03, C.metalDark, [x, FAC_BASE + 0.21, FAC_BACK_Z], undefined, 10);
       }
     },
   },
-  { level: 4, build: (t) => tank(t, 1.5, -1.74, 0.2, 1.0, C.white, 0.16, false) },
+  { level: 4, build: (t) => tank(t, -1.55, -1.82, 0.2, 0.9, C.white, 0.12, false) },
   {
     level: 5,
-    height: 3.4,
     build: (t) => {
-      // pórtico rolante sobre o pátio, alto o bastante para o veículo passar por baixo
-      for (const x of [-1.85, 0.62]) t.b.box(0.1, 2.85, 0.1, C.yellow, [x, 1.58, 1.82]);
-      t.b.box(2.62, 0.14, 0.14, C.yellow, [-0.62, 3.02, 1.82]);
-      t.b.box(0.25, 0.2, 0.25, C.metalDark, [-1.2, 2.86, 1.82]);
-      t.b.cyl(0.01, 0.01, 0.5, C.steel, [-1.2, 2.5, 1.82], undefined, 4);
+      // talha que corre na viga do pórtico amarelo
+      t.b.box(0.3, 0.16, 0.26, C.metalDark, [-1.05, 2.42, 1.77]);
+      t.b.cyl(0.008, 0.008, 0.3, C.steel, [-1.05, 2.2, 1.77], undefined, 4);
+      t.b.box(0.08, 0.06, 0.05, C.yellow, [-1.05, 2.04, 1.77]);
     },
   },
   {
     level: 6,
     spec: 'volume',
-    height: 3.5,
-    smoke: [[-0.35, 3.35, -1.72]],
-    build: (t) => chimney(t, -0.35, -1.72, 3.2, 0.17),
+    height: 3.6,
+    smoke: [[0.1, 3.75, -1.56]],
+    build: (t) => chimney(t, 0.1, -1.56, 3.6, 0.13),
   },
-  {
-    level: 6,
-    spec: 'energy',
-    build: (t) => {
-      for (const x of [-1.15, 0, 1.15]) solar(t, x - 0.15, factoryRoof(x - 0.15, 1.95), -0.6, 1, 2, 0.5, 0.36, 0);
-      // turbina eólica de pequeno porte
-      t.b.cyl(0.04, 0.06, 2.6, C.white, [-0.4, 1.46, -1.78], undefined, 8);
-      for (let k = 0; k < 3; k++) t.b.box(0.06, 0.7, 0.02, C.white, [-0.4 + Math.sin((k * 2 * Math.PI) / 3) * 0.33, 2.8 + Math.cos((k * 2 * Math.PI) / 3) * 0.33, -1.72], [0, 0, -(k * 2 * Math.PI) / 3]);
-    },
-  },
+  { level: 6, spec: 'energy', build: (t) => toothPanels(t) },
   {
     level: 6,
     spec: 'advanced',
     build: (t) => {
-      // rampa de ensaio no pátio (os veículos de verdade saem pelo portão) e radar de ensaio no anexo
-      t.b.box(0.9, 0.04, 0.42, C.asphalt, [1.2, 0.2, 1.75], [0, 0, 0.12]);
-      for (const s of [-1, 1]) t.b.box(0.9, 0.05, 0.03, C.yellow, [1.2, 0.23, 1.75 + s * 0.2], [0, 0, 0.12]);
-      dish(t, 0.9, 2.3, -0.4, 0.32, 0);
+      // rampa de ensaio no pátio e radar de ensaio no fundo do telhado
+      t.b.box(0.7, 0.04, 0.3, C.asphalt, [1.2, 0.2, 1.8], [0, 0, 0.12]);
+      dish(t, -1.0, FAC_BASE + 0.05, FAC_BACK_Z, 0.26, 0);
     },
   },
-  { level: 7, build: (t) => pipeRack(t, -0.5, 1.9, -1.86, 0.65) },
+  { level: 7, build: (t) => pipeRack(t, -0.6, 1.9, -1.86, 0.6) },
   {
     level: 8,
     detail: true,
     build: (t) => {
-      pad(t, -0.6, 1.72, 1.9, 0.45);
       fence(t, 1.92, -1.9, 1.92, 1.0);
     },
   },
   {
     level: 9,
     build: (t) => {
-      acUnit(t, -1.25, FACTORY_NAVE_TOP, -0.9, 0.8);
-      acUnit(t, -0.1, FACTORY_NAVE_TOP, -0.9, 0.8);
-      acUnit(t, 1.15, 2.3, -0.9, 0.8);
+      acUnit(t, -0.2, FAC_BASE + 0.04, FAC_BACK_Z, 0.6);
+      acUnit(t, 0.25, FAC_BASE + 0.04, FAC_BACK_Z, 0.6);
     },
   },
   {
     level: 10,
-    height: 3.5,
+    height: 3.7,
     build: (t) => {
-      t.a.box(1.1, 0.3, 0.03, '#ffffff', [1.15, 1.42, 1.475]);
-      floodMast(t, 1.86, 0.4, 2.6);
+      t.a.box(0.5, 0.22, 0.02, '#ffffff', [1.3, 2.25, 1.69]);
+      floodMast(t, -1.92, -1.0, 2.8);
     },
   },
 ];

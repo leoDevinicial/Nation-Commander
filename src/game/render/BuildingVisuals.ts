@@ -186,6 +186,14 @@ export class BuildingVisual {
   private anims: { group: THREE.Group; anim: ModelAnim }[] = [];
   /** Folhas da tampa do silo, abertura atual (0 fechada, 1 aberta) e o alvo. */
   private readonly hatch: { group: THREE.Group; side: 1 | -1 }[] = [];
+  /**
+   * Portão de enrolar da fábrica (14/12): 1 aberto, 0 fechado. Fecha enquanto produz e abre para o veículo novo sair
+   * (`openShutter`); parada, a fábrica fica de portão aberto.
+   */
+  private shutter: THREE.Group | null = null;
+  private shutterK = 1;
+  private shutterHold = 0;
+  private producing = false;
   private hatchK = 0;
   private hatchWant = 0;
   private smoke: Smoke | null = null;
@@ -266,6 +274,13 @@ export class BuildingVisual {
       }
       this.poseAnims(0);
     }
+    if (def.shutter) {
+      this.shutter = new THREE.Group();
+      this.shutter.position.set(...def.shutter.pivot);
+      for (const m of layerMeshes(def.shutter.layers, owner, this.era)) this.shutter.add(m);
+      this.model.add(this.shutter);
+      this.poseShutter();
+    }
     for (const h of def.hatch ?? []) {
       const group = new THREE.Group();
       group.position.set(...h.pivot);
@@ -286,6 +301,26 @@ export class BuildingVisual {
     if (this.era > 1) this.rebuildEraProps();
     this.rally = buildRallyFlag(owner);
     this.group.userData.entityId = id;
+  }
+
+  /** Fábrica produzindo (fila com algo em andamento): o portão fica fechado, exceto quando um veículo sai. */
+  setProducing(producing: boolean): void {
+    this.producing = producing;
+  }
+
+  /** Abre o portão por `seconds` (o veículo novo está saindo). Devolve quanto falta para ficar todo aberto (s). */
+  openShutter(seconds: number): number {
+    if (!this.shutter) return 0;
+    this.shutterHold = Math.max(this.shutterHold, seconds);
+    return (1 - this.shutterK) / 1.25;
+  }
+
+  private poseShutter(): void {
+    if (!this.shutter) return;
+    // a folha enrola no tambor: encolhe para cima (o pivô está no tambor)
+    const e = this.shutterK * this.shutterK * (3 - 2 * this.shutterK);
+    this.shutter.scale.y = Math.max(0.02, 1 - e);
+    this.shutter.visible = e < 0.98;
   }
 
   /** Programa Espacial: foguete na plataforma e toda a sequência do lançamento (ver `SpaceLaunch`). */
@@ -515,6 +550,16 @@ export class BuildingVisual {
       this.hatchK = this.hatchWant > this.hatchK ? Math.min(this.hatchWant, this.hatchK + step) : Math.max(this.hatchWant, this.hatchK - step);
       const e = this.hatchK * this.hatchK * (3 - 2 * this.hatchK);
       for (const h of this.hatch) h.group.rotation.z = -h.side * 1.52 * e;
+    }
+    if (this.shutter) {
+      // portão de enrolar: abre em ~0,8 s e desce em ~1,5 s
+      this.shutterHold = Math.max(0, this.shutterHold - dt);
+      const want = this.shutterHold > 0 || !this.producing || !done ? 1 : 0;
+      if (want !== this.shutterK) {
+        const step = dt * (want > this.shutterK ? 1.25 : 0.65);
+        this.shutterK = want > this.shutterK ? Math.min(want, this.shutterK + step) : Math.max(want, this.shutterK - step);
+        this.poseShutter();
+      }
     }
     if (this.cityTag) this.cityTag.position.y = this.height + 1.1;
     if (this.launch) {

@@ -40,6 +40,11 @@ export interface BuildingModel {
    * lançamento, não pelo tempo.
    */
   hatch?: { layers: ModelLayers; pivot: [number, number, number]; side: 1 | -1 }[];
+  /**
+   * Portão de enrolar (fábrica de veículos, 14/12): a folha pende do `pivot` (no tambor, em cima) até `height` abaixo
+   * e recolhe encolhendo para cima. Aberto ou fechado pela `BuildingVisual` (`setProducing`, `openShutter`).
+   */
+  shutter?: { layers: ModelLayers; pivot: [number, number, number]; height: number };
   height: number;
   /**
    * Painéis fotovoltaicos (só a camada `body` é usada): material próprio, azul-escuro e liso, que reflete o sol
@@ -299,24 +304,6 @@ function slab(b: PartBuilder, size: number): void {
   b.box(size - 0.1, 0.16, size - 0.1, C.concreteDark, [0, 0.08, 0]);
 }
 
-/** Contêiner de carga com nervuras e portas; comprimento ao longo de x. */
-function container(b: PartBuilder, pos: [number, number, number], color: string, len = 1.0, rotY = 0): void {
-  const [x, y, z] = pos;
-  const c = Math.cos(rotY);
-  const s = Math.sin(rotY);
-  const at = (dx: number, dy: number, dz: number): [number, number, number] => [x + dx * c + dz * s, y + dy, z - dx * s + dz * c];
-  const w = 0.42;
-  const h = 0.44;
-  b.box(len, h, w, color, at(0, h / 2, 0), [0, rotY, 0]);
-  const ribs = Math.round(len / 0.12);
-  for (let i = 1; i < ribs; i++) {
-    const dx = -len / 2 + (i * len) / ribs;
-    b.box(0.03, h - 0.06, w + 0.025, color, at(dx, h / 2, 0), [0, rotY, 0]);
-  }
-  // cantoneiras e portas
-  for (const sx of [-1, 1]) b.box(0.04, h + 0.01, w + 0.02, C.metalDark, at((sx * len) / 2, h / 2, 0), [0, rotY, 0]);
-  b.box(0.02, h - 0.08, 0.02, C.metalDark, at(len / 2 + 0.02, h / 2, 0), [0, rotY, 0]);
-}
 
 function flag(b: PartBuilder, a: PartBuilder, x: number, z: number, h: number): void {
   b.cyl(0.03, 0.04, h, C.steel, [x, h / 2, z], undefined, 6);
@@ -346,132 +333,214 @@ function buildBarracks(): Omit<BuildingModel, 'detail'> {
 }
 
 /**
- * Fábrica de veículos (14/12): nave de montagem alta à esquerda, com o portão do tamanho dos veículos (`FACTORY_BAY`;
- * é por ele que o veículo novo sai, ver `GameRuntime.rollOut`), e anexo baixo de telhado em dente de serra à direita,
- * com o escritório. Sem miniaturas de veículos: os de verdade saem pelo portão.
+ * Fábrica de veículos (14/12, refeita pela imagem de referência do responsável): bloco único de concreto escuro com
+ * faixa da nação no alto, pilastras, três dentes de serra grandes no telhado (com respiros redondos), portão de
+ * veículos à esquerda com pórtico amarelo e marquise, escritório à direita, chaminé com faixa e tubulação na lateral.
+ * O portão (`FACTORY_BAY`) tem o tamanho dos veículos e um portão de enrolar animado (`shutter`): fechado enquanto a
+ * fábrica produz, abre para o veículo novo sair (`GameRuntime.rollOutOfFactory`).
  */
 export const FACTORY_BAY = {
-  /** Nave: de x0 a x1, paredes até `top` (teto plano com platibanda). */
-  x0: -1.75,
-  x1: 0.55,
-  top: 2.75,
-  /** Portão: centro em x, largura, altura (do piso) e a face da fachada (z). */
-  doorX: -0.6,
-  doorW: 1.98,
-  doorH: 2.5,
-  front: 1.45,
-  /** Fundo escuro do vão (o veículo que ainda está lá dentro fica atrás dele). */
-  back: 0.45,
+  /** Bloco: de x0 a x1 e de −depth a +depth, paredes até `top`. */
+  x0: -1.85,
+  x1: 1.6,
+  depth: 1.65,
+  top: 2.72,
+  /** Portão: centro em x, largura, altura (do piso), face da fachada (z). */
+  doorX: -0.575,
+  doorW: 1.95,
+  doorH: 2.15,
+  front: 1.65,
+  /** Onde fica a frente do veículo novo lá dentro, logo atrás do portão fechado. */
+  back: 1.5,
 } as const;
+
+/** Dentes de serra do telhado: base, altura, largura de cada dente (de x0 a x1) e a meia profundidade. */
+export const FACTORY_TEETH = { base: 2.68, h: 0.72, n: 3, halfZ: 1.45, lean: 0.22 } as const;
+
+/** Altura do telhado da fábrica em x (no plano inclinado do dente de serra). */
+export function factoryRoofAt(x: number): number {
+  const F = FACTORY_BAY;
+  const w = (F.x1 - F.x0) / FACTORY_TEETH.n;
+  const k = Math.min(FACTORY_TEETH.n - 1, Math.max(0, Math.floor((x - F.x0) / w)));
+  const ridge = w - FACTORY_TEETH.lean;
+  const u = x - (F.x0 + k * w);
+  const f = u <= ridge ? u / ridge : (w - u) / FACTORY_TEETH.lean;
+  return FACTORY_TEETH.base + FACTORY_TEETH.h * Math.min(1, Math.max(0, f));
+}
+
+const FAC_WALL = '#33363a';
+const FAC_PILLAR = '#55585b';
+const FAC_INSIDE = '#5c5a55';
+const FAC_ROOF = '#55606d';
+const FAC_ROOF_FACE = '#8494a5';
+const FAC_FRAME = '#b08a2c';
 
 function buildFactory(): Omit<BuildingModel, 'detail'> {
   const l = layers();
   const { body: b, accent: a, glass: g } = l;
   const F = FACTORY_BAY;
-  const navW = F.x1 - F.x0;
-  const navX = (F.x0 + F.x1) / 2;
-  const wallH = F.top - 0.16;
-  slab(b, 4);
-  // nave: bloco do fundo (até o fundo do vão) e, na frente, os batentes e a verga em volta do portão
-  const backD = F.back + 1.45;
-  b.box(navW, wallH, backD, C.concreteDark, [navX, 0.16 + wallH / 2, -1.45 + backD / 2]);
-  const frontD = F.front - F.back;
-  const fz = F.back + frontD / 2;
-  const jambL = F.doorX - F.doorW / 2 - F.x0;
-  const jambR = F.x1 - (F.doorX + F.doorW / 2);
-  b.box(jambL, wallH, frontD, C.concreteDark, [F.x0 + jambL / 2, 0.16 + wallH / 2, fz]);
-  b.box(jambR, wallH, frontD, C.concreteDark, [F.x1 - jambR / 2, 0.16 + wallH / 2, fz]);
-  const lintel = F.top - (0.16 + F.doorH);
-  b.box(F.doorW, lintel, frontD, C.concreteDark, [F.doorX, F.top - lintel / 2, fz]);
-  // vão: fundo escuro, paredes e teto internos claros e a luz da linha de montagem
-  b.box(F.doorW, F.doorH, 0.03, '#141517', [F.doorX, 0.16 + F.doorH / 2, F.back + 0.015]);
-  for (const s of [-1, 1]) b.box(0.02, F.doorH, frontD - 0.03, '#5b5852', [F.doorX + s * (F.doorW / 2 - 0.01), 0.16 + F.doorH / 2, fz + 0.015]);
-  b.box(F.doorW, 0.02, frontD - 0.03, '#4a4843', [F.doorX, 0.16 + F.doorH - 0.01, fz + 0.015]);
-  for (let i = 0; i < 3; i++) g.box(0.5, 0.03, 0.08, '#ffffff', [F.doorX - 0.62 + i * 0.62, 0.16 + F.doorH - 0.04, F.back + 0.25 + (i % 2) * 0.35]);
-  // portão de enrolar recolhido (tambor em cima) e trilhos laterais
-  b.cyl(0.1, 0.1, F.doorW + 0.1, C.metal, [F.doorX, 0.16 + F.doorH + 0.06, F.front + 0.08], [0, 0, Math.PI / 2], 10);
-  b.box(F.doorW + 0.14, 0.1, 0.06, C.metalDark, [F.doorX, 0.16 + F.doorH + 0.2, F.front + 0.05]);
-  // batentes com faixa zebrada (onde o veículo raspa) e balizadores
-  for (const s of [-1, 1]) {
-    const x = F.doorX + s * (F.doorW / 2 + 0.05);
-    b.box(0.1, F.doorH, 0.04, '#2a2a2a', [x, 0.16 + F.doorH / 2, F.front + 0.02]);
-    for (let k = 0; k < 6; k++) b.box(0.1, 0.16, 0.045, C.yellow, [x, 0.3 + k * 0.4, F.front + 0.022], [0, 0, 0.5]);
-    b.cyl(0.07, 0.07, 0.5, C.yellow, [F.doorX + s * (F.doorW / 2 + 0.22), 0.41, F.front + 0.32], undefined, 8);
+  const T = FACTORY_TEETH;
+  const H = F.top - 0.16;
+  const D = F.depth;
+  const dl = F.doorX - F.doorW / 2;
+  const dr = F.doorX + F.doorW / 2;
+  const doorTop = 0.16 + F.doorH;
+  // laje com a borda chanfrada
+  b.box(3.9, 0.12, 3.9, '#6f6c66', [0, 0.06, 0]);
+  b.box(3.78, 0.05, 3.78, '#8a867e', [0, 0.14, 0]);
+  // bloco com o vão do portão: parede esquerda, escritório à direita, fundo e a parte acima do portão
+  b.box(dl - F.x0, H, 2 * D, FAC_WALL, [(F.x0 + dl) / 2, 0.16 + H / 2, 0]);
+  b.box(F.x1 - dr, H, 2 * D, FAC_WALL, [(dr + F.x1) / 2, 0.16 + H / 2, 0]);
+  b.box(F.doorW, H, 0.2, FAC_WALL, [F.doorX, 0.16 + H / 2, -D + 0.1]);
+  b.box(F.doorW, F.top - doorTop, 2 * D, FAC_WALL, [F.doorX, (doorTop + F.top) / 2, 0]);
+  // interior: paredes e teto claros, piso de concreto com faixas, luzes e a treliça do lado esquerdo
+  const inD = 2 * D - 0.2;
+  const inZ = 0.1;
+  for (const s of [-1, 1]) b.box(0.02, F.doorH, inD, FAC_INSIDE, [F.doorX + s * (F.doorW / 2 - 0.011), 0.16 + F.doorH / 2, inZ]);
+  b.box(F.doorW, F.doorH, 0.02, '#46443f', [F.doorX, 0.16 + F.doorH / 2, -D + 0.21]);
+  b.box(F.doorW, 0.02, inD, '#4c4a45', [F.doorX, doorTop - 0.011, inZ]);
+  b.box(F.doorW - 0.04, 0.012, inD, '#7d7a73', [F.doorX, 0.166, inZ]);
+  for (let z = -1.2; z <= 1.4; z += 0.65) b.box(F.doorW - 0.04, 0.014, 0.025, '#5f5c56', [F.doorX, 0.168, z]);
+  for (const z of [-0.8, 0.4]) g.box(0.6, 0.03, 0.08, '#ffffff', [F.doorX, doorTop - 0.04, z]);
+  for (const x of [dl + 0.09, dl + 0.24]) b.box(0.035, F.doorH - 0.1, 0.035, C.metalDark, [x, 0.16 + (F.doorH - 0.1) / 2, 1.25]);
+  for (let y = 0.35; y < doorTop - 0.2; y += 0.32) strut(b, [dl + 0.09, y, 1.25], [dl + 0.24, y + 0.32, 1.25], 0.012, C.metalDark);
+  // portão de enrolar: tambor sob a marquise (a folha é a parte animada `shutter`)
+  b.cyl(0.11, 0.11, F.doorW + 0.04, C.metalDark, [F.doorX, doorTop + 0.07, F.front - 0.1], [0, 0, Math.PI / 2], 10);
+  // marquise escura sobre o portão
+  b.box(F.doorW + 0.5, 0.11, 0.5, '#2b2e32', [F.doorX, doorTop + 0.06, F.front + 0.23]);
+  b.box(F.doorW + 0.5, 0.05, 0.03, '#1f2124', [F.doorX, doorTop - 0.01, F.front + 0.47]);
+  // pórtico amarelo: duas colunas com placa de base e a viga em cima, na frente da faixa
+  for (const x of [dl - 0.1, dr + 0.1]) {
+    b.box(0.13, F.top - 0.16, 0.13, FAC_FRAME, [x, 0.16 + (F.top - 0.16) / 2, F.front + 0.12]);
+    b.box(0.24, 0.03, 0.24, FAC_FRAME, [x, 0.175, F.front + 0.12]);
   }
-  // pista de saída pintada no pátio, do portão até a borda da laje
-  b.box(F.doorW - 0.1, 0.012, 1.95 - F.front, C.asphalt, [F.doorX, 0.166, (F.front + 1.95) / 2]);
-  for (const s of [-1, 1]) b.box(0.06, 0.014, 1.95 - F.front, C.yellow, [F.doorX + s * (F.doorW / 2 - 0.1), 0.168, (F.front + 1.95) / 2]);
-  // platibanda, faixa da nação e o letreiro de chapa sobre o portão
-  b.box(navW + 0.06, 0.12, 2.96, C.concrete, [navX, F.top + 0.06, 0]);
-  b.box(navW - 0.1, 0.02, 2.8, C.roof, [navX, F.top + 0.02, 0]);
-  a.box(navW + 0.02, 0.14, 0.02, '#ffffff', [navX, F.top - 0.05, F.front + 0.012]);
-  // costado da nave: chapa nervurada no alto, janelas altas e pilares
-  for (let z = -1.3; z <= 1.3; z += 0.13) b.box(0.02, 0.7, 0.03, '#5e6368', [F.x0 - 0.008, F.top - 0.45, z]);
-  g.box(0.02, 0.16, 2.4, '#ffffff', [F.x0 - 0.012, F.top - 0.95, 0]);
-  for (const z of [-1.4, -0.47, 0.47, 1.4]) b.box(0.08, wallH, 0.08, C.concrete, [F.x0 - 0.02, 0.16 + wallH / 2, z]);
-  for (let x = F.x0 + 0.1; x <= F.x1 - 0.05; x += 0.13) b.box(0.03, 0.7, 0.02, '#5e6368', [x, F.top - 0.45, -1.458]);
-  // ponte rolante: viga amarela que aparece no alto do vão
-  b.box(F.doorW - 0.05, 0.1, 0.1, C.yellow, [F.doorX, 0.16 + F.doorH - 0.12, F.back + 0.15]);
-  b.box(0.2, 0.12, 0.14, C.metalDark, [F.doorX + 0.4, 0.16 + F.doorH - 0.24, F.back + 0.15]);
-
-  // anexo baixo à direita: telhado em dente de serra, escritório na frente
-  const ax0 = F.x1;
-  const ax1 = 1.75;
-  const annexW = ax1 - ax0;
-  const annexX = (ax0 + ax1) / 2;
-  b.box(annexW, 1.6, 2.9, C.concreteDark, [annexX, 0.95, 0]);
-  for (const x of [annexX - annexW / 4, annexX + annexW / 4]) {
+  b.box(dr - dl + 0.5, 0.15, 0.14, FAC_FRAME, [F.doorX - 0.05, F.top - 0.08, F.front + 0.12]);
+  // faixa da nação no alto das paredes (frente e lados), interrompida pelas pilastras
+  const bandY = F.top - 0.23;
+  a.box(F.x1 - F.x0, 0.13, 0.02, '#ffffff', [(F.x0 + F.x1) / 2, bandY, F.front + 0.011]);
+  for (const x of [F.x0 - 0.011, F.x1 + 0.011]) a.box(0.02, 0.13, 2 * D, '#ffffff', [x, bandY, 0]);
+  // pilastras com capitel (frente: cantos, junto do portão e no escritório; lados: a cada trecho)
+  const pillar = (x: number, z: number, ax: 'x' | 'z') => {
+    const [w, d] = ax === 'z' ? [0.14, 0.1] : [0.1, 0.14];
+    b.box(w, F.top - 0.12, d, FAC_PILLAR, [x, 0.16 + (F.top - 0.12) / 2, z]);
+    b.box(w + 0.04, 0.06, d + 0.04, FAC_PILLAR, [x, F.top + 0.03, z]);
+    b.box(w + 0.03, 0.08, d + 0.03, '#3a3d40', [x, 0.2, z]);
+  };
+  for (const x of [F.x0 + 0.05, 1.0, F.x1 - 0.05]) pillar(x, F.front + 0.04, 'z');
+  for (const z of [-D + 0.05, -0.55, 0.55, D - 0.05]) {
+    pillar(F.x0 - 0.04, z, 'x');
+    pillar(F.x1 + 0.04, z, 'x');
+  }
+  // platibanda
+  b.box(F.x1 - F.x0 + 0.06, 0.08, 2 * D + 0.06, '#2c2f33', [(F.x0 + F.x1) / 2, F.top - 0.02, 0]);
+  // escritório: janelas grandes de vidro azul com moldura, a estreita do canto e a porta de pessoal
+  const win = (x: number, y: number, w: number, h: number) => {
+    b.box(w + 0.07, h + 0.07, 0.03, '#25282b', [x, y, F.front + 0.012]);
+    g.box(w, h, 0.02, '#ffffff', [x, y, F.front + 0.02]);
+    b.box(0.015, h, 0.025, '#25282b', [x, y, F.front + 0.03]);
+    b.box(w, 0.015, 0.025, '#25282b', [x, y, F.front + 0.03]);
+    b.box(w + 0.12, 0.035, 0.07, '#3a3d40', [x, y - h / 2 - 0.05, F.front + 0.04]);
+  };
+  win(0.68, 1.72, 0.36, 0.4);
+  win(1.25, 1.72, 0.36, 0.4);
+  win(1.5, 1.72, 0.11, 0.4);
+  win(1.25, 0.98, 0.36, 0.4);
+  win(1.5, 0.98, 0.11, 0.4);
+  b.box(0.3, 0.68, 0.03, '#1f2226', [0.68, 0.5, F.front + 0.012]);
+  b.box(0.24, 0.62, 0.02, '#2a2e33', [0.68, 0.48, F.front + 0.022]);
+  g.box(0.08, 0.08, 0.02, '#ffffff', [0.7, 0.66, F.front + 0.03]);
+  b.box(0.03, 0.03, 0.03, C.steel, [0.6, 0.48, F.front + 0.04]);
+  // luminárias de parede dos dois lados do portão
+  for (const x of [dl - 0.28, dr + 0.26]) {
+    b.box(0.1, 0.07, 0.06, '#2b2e32', [x, doorTop + 0.02, F.front + 0.04]);
+    g.box(0.08, 0.04, 0.02, '#ffffff', [x, doorTop + 0.02, F.front + 0.075]);
+  }
+  // telhado: três dentes de serra grandes (sobe da esquerda, face reta à direita) com respiros redondos
+  const tw = (F.x1 - F.x0) / T.n;
+  const ridge = tw - T.lean;
+  const ang = Math.atan2(T.h, ridge);
+  const lean = Math.atan2(T.lean, T.h);
+  for (let k = 0; k < T.n; k++) {
+    const cx = F.x0 + tw * (k + 0.5);
     b.side(
       [
-        [-annexW / 4, 0],
-        [annexW / 4, 0],
-        [annexW / 4, 0.42],
+        [-tw / 2, 0],
+        [tw / 2, 0],
+        [tw / 2 - T.lean, T.h],
       ],
-      2.9,
-      C.roof,
-      [x, 1.75, 0],
+      2 * T.halfZ,
+      FAC_ROOF,
+      [cx, T.base, 0],
     );
-    g.box(0.04, 0.38, 2.7, '#ffffff', [x + annexW / 4 - 0.02, 1.96, 0]);
+    // face íngreme do dente (clara, pega o sol) e a cumeeira
+    b.box(0.02, Math.hypot(T.h, T.lean) - 0.05, 2 * T.halfZ - 0.04, FAC_ROOF_FACE, [cx + tw / 2 - T.lean / 2 + 0.012, T.base + T.h / 2, 0], [0, 0, lean]);
+    b.box(0.06, 0.04, 2 * T.halfZ + 0.02, '#3a414a', [cx + tw / 2 - T.lean, T.base + T.h, 0]);
+    for (const z of [0.75, -0.75]) {
+      const f = 0.4;
+      const x = cx - tw / 2 + ridge * f;
+      const y = T.base + T.h * f;
+      // respiro redondo deitado no plano do dente (eixo na normal do telhado)
+      b.cyl(0.15, 0.16, 0.08, '#202326', [x - Math.sin(ang) * 0.03, y + Math.cos(ang) * 0.03, z], [0, 0, ang], 12);
+      b.cyl(0.12, 0.12, 0.02, '#3a3f45', [x - Math.sin(ang) * 0.08, y + Math.cos(ang) * 0.08, z], [0, 0, ang], 12);
+    }
   }
-  windows(b, g, 'z', 1.47, ax0 + 0.25, ax1 - 0.2, 1.25, 3, 0.24, 0.3);
-  windows(b, g, 'z', 1.47, ax0 + 0.6, ax1 - 0.2, 0.62, 2, 0.24, 0.28);
-  // porta de pessoal com marquise
-  b.box(0.24, 0.5, 0.03, '#5d6b74', [ax0 + 0.25, 0.41, 1.465]);
-  g.box(0.12, 0.1, 0.02, '#ffffff', [ax0 + 0.25, 0.52, 1.482]);
-  b.box(0.4, 0.03, 0.2, C.metal, [ax0 + 0.25, 0.72, 1.55]);
-  a.box(annexW - 0.04, 0.1, 0.02, '#ffffff', [annexX, 1.62, 1.462]);
-  for (let z = -1.3; z <= 1.3; z += 0.13) b.box(0.02, 0.5, 0.03, '#5e6368', [ax1 + 0.008, 1.45, z]);
-  windows(b, g, 'x', 1.77, -1.0, 1.0, 1.2, 4, 0.28, 0.32);
-  for (const z of [-0.8, 0.8]) {
-    b.cyl(0.11, 0.11, 0.12, C.metal, [annexX - 0.1, 1.81 + 0.12, z], undefined, 8);
-    b.cyl(0.13, 0.13, 0.03, C.metalDark, [annexX - 0.1, 1.88 + 0.12, z], undefined, 8);
+  // fundo do telhado: faixa plana atrás dos dentes, com o equipamento e o respiro fino
+  b.box(F.x1 - F.x0, 0.04, D - T.halfZ, '#2c2f33', [(F.x0 + F.x1) / 2, T.base + 0.02, -(D + T.halfZ) / 2]);
+  b.cyl(0.04, 0.04, 1.0, C.steel, [0.45, T.base + 0.5, -1.55], undefined, 8);
+  b.box(0.45, 0.16, 0.14, '#2a2d30', [0.95, T.base + 0.1, -1.56]);
+  b.box(0.14, 0.24, 0.14, '#2a2d30', [0.8, T.base + 0.14, -1.56]);
+  strut(b, [0.75, T.base + 0.3, -1.56], [1.15, T.base + 0.3, -1.56], 0.025, C.metalDark, true);
+  // chaminé/tanque de canto com faixa da nação
+  const ch: [number, number] = [1.28, -1.28];
+  b.cyl(0.25, 0.25, 1.3, '#3b3f44', [ch[0], T.base + 0.65, ch[1]], undefined, 14);
+  a.cyl(0.255, 0.255, 0.2, '#ffffff', [ch[0], T.base + 1.05, ch[1]], undefined, 14);
+  b.cyl(0.2, 0.25, 0.08, '#2a2d30', [ch[0], T.base + 1.34, ch[1]], undefined, 14);
+  // lateral direita: tubulação, quadros e caixas de máquinas presos à parede
+  const sx = F.x1 + 0.1;
+  for (const [z, r] of [
+    [-1.3, 0.05],
+    [-0.9, 0.035],
+    [-0.15, 0.05],
+    [0.3, 0.035],
+    [1.05, 0.045],
+  ] as const)
+    b.cyl(r, r, F.top - 0.3, '#3f4347', [sx + 0.04, 0.16 + (F.top - 0.3) / 2, z], undefined, 8);
+  for (const y of [0.75, 1.55, 2.25]) b.cyl(0.03, 0.03, 2 * D - 0.3, '#4b4f54', [sx + 0.1, y, 0], [Math.PI / 2, 0, 0], 6);
+  for (const [z, w, y] of [
+    [-0.55, 0.5, 1.1],
+    [0.7, 0.4, 1.8],
+    [-1.05, 0.3, 0.45],
+  ] as const) b.box(0.12, 0.34, w, '#2f3236', [sx, y, z]);
+  for (const z of [-0.35, 0.95]) {
+    b.box(0.03, 0.03, 0.5, C.metalDark, [sx + 0.16, 1.2, z]);
+    b.box(0.03, 0.7, 0.03, C.metalDark, [sx + 0.16, 0.9, z - 0.25]);
+    b.box(0.03, 0.7, 0.03, C.metalDark, [sx + 0.16, 0.9, z + 0.25]);
   }
-  // chaminés listradas atrás do anexo
-  for (const [x, z, h] of [
-    [1.3, -1.05, 2.9],
-    [0.85, -1.15, 2.4],
-  ] as const) {
-    b.cyl(0.16, 0.2, h, C.concreteLight, [x, h / 2 + 0.2, z], undefined, 10);
-    a.cyl(0.165, 0.165, 0.2, '#ffffff', [x, h - 0.1, z], undefined, 10);
-    b.cyl(0.18, 0.18, 0.18, C.red, [x, h * 0.6, z], undefined, 10);
+  // lateral esquerda e fundo: janelas altas e a calha
+  for (const z of [-1.0, 0, 1.0]) {
+    b.box(0.02, 0.36, 0.55, '#25282b', [F.x0 - 0.012, 1.85, z]);
+    g.box(0.02, 0.3, 0.5, '#ffffff', [F.x0 - 0.02, 1.85, z]);
   }
-  // tubulação no fundo, calhas e o pátio de contêineres
-  b.cyl(0.06, 0.06, 3.3, C.steel, [0, 1.35, -1.52], [0, 0, Math.PI / 2], 8);
-  for (const x of [-1.1, 0.2, 1.2]) b.box(0.08, 0.1, 0.1, C.metalDark, [x, 1.35, -1.5]);
-  downpipe(b, F.x0 - 0.04, 1.48, F.top);
-  downpipe(b, 1.79, 1.48, 1.75);
-  container(b, [-1.25, 0.16, -1.72], '#5b6f7e', 1.1);
-  container(b, [-1.25, 0.6, -1.72], '#8a4b32', 1.1);
+  downpipe(b, F.x0 + 0.15, -D - 0.04, F.top);
   factoryDetail(b, g);
   return {
     base: l.build(),
     moving: null,
-    height: 3.1,
-    smoke: [
-      [1.3, 3.15, -1.05],
-      [0.85, 2.65, -1.15],
-    ],
+    shutter: factoryShutter(),
+    height: T.base + T.h + 0.1,
+    smoke: [[ch[0], T.base + 1.4, ch[1]]],
   };
+}
+
+/** Folha do portão de enrolar (de cima para baixo a partir do pivô, que fica no tambor). */
+function factoryShutter(): NonNullable<BuildingModel['shutter']> {
+  const F = FACTORY_BAY;
+  const l = layers();
+  const h = F.doorH;
+  l.body.box(F.doorW - 0.02, h, 0.03, '#6b7076', [0, -h / 2, 0]);
+  for (let y = 0.1; y < h; y += 0.14) l.body.box(F.doorW - 0.02, 0.02, 0.045, '#5a5f65', [0, -y, 0]);
+  l.body.box(F.doorW - 0.02, 0.06, 0.05, '#3c4046', [0, -h + 0.03, 0]);
+  return { layers: l.build(), pivot: [F.doorX, 0.16 + h, F.front - 0.06], height: h };
 }
 
 // ------------------------------------------------------------------ economia

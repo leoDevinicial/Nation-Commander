@@ -221,18 +221,18 @@ describe('veículos: movimento', () => {
   });
 
   it('saída da fábrica: nasce atrás do portão, sai em linha reta, contorna a quina e chega no lugar da simulação', () => {
-    // fábrica com centro em (0, 0), meia largura 2; portão em x = −0,6 na face +z; a tropa nasce do lado direito
+    // fábrica com centro em (0, 0), meia largura 2; portão em x = −0,575 na face +z (espera 0,8 s o portão subir)
     const spawn: [number, number] = [3, 1];
     for (const [type, era] of ROSTER) {
       const vm = motionFor(type, era);
-      vm.rollOut(-0.6, 0.45 - 1.65, Math.PI / 2, [{ x: -0.6, z: 3.5 }, { x: 3.2, z: 3.5 }], 2, FLAT_GROUND);
+      vm.rollOut(-0.575, 1.5 - 1.65, Math.PI / 2, [{ x: -0.575, z: 3.5 }, { x: 3.2, z: 3.5 }], 2, FLAT_GROUND, 0.8);
       let leftDoor = false;
       let maxSide = 0;
       let inside = 0;
       drive(vm, 12, () => spawn, () => 0, FLAT_GROUND, 0, true, () => {
         const { x, z } = vm.pose;
         // pelo portão: em linha reta (rumo +z, x parado) até sair da laje
-        if (vm.rollingOut && !leftDoor && z < 2) maxSide = Math.max(maxSide, Math.abs(x + 0.6), Math.abs(vm.pose.yaw - Math.PI / 2));
+        if (vm.rollingOut && !leftDoor && z < 2) maxSide = Math.max(maxSide, Math.abs(x + 0.575), Math.abs(vm.pose.yaw - Math.PI / 2));
         else leftDoor = true;
         // nunca atravessa o anexo da direita nem a quina (x > 0,55 dentro do prédio)
         if (x > 0.6 && z < 1.6 && z > -1.6 && x < 2.2) inside++;

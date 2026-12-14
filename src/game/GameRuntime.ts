@@ -940,6 +940,7 @@ export class GameRuntime {
       t.visual.remembered = b.remembered === true;
       t.visual.setCity(b.city);
       t.visual.setUnpowered(b.owner === this.mySlot && b.unpowered === true);
+      t.visual.setProducing(b.queue.length > 0);
       t.visual.setClaims(b.claims);
       // o modelo acompanha o nível e a especialização registrados na simulação
       t.visual.setVariant(b.level, b.spec);
@@ -1366,7 +1367,7 @@ export class GameRuntime {
     const unit = this.units.get(e.id);
     if (!unit) return;
     const cs = this.map.cellSize;
-    let best: { x: number; y: number; half: number } | null = null;
+    let best: { x: number; y: number; half: number; visual: TrackedBuilding['visual'] } | null = null;
     let bd = Infinity;
     for (const t of this.buildings.values()) {
       const b = t.snap;
@@ -1377,20 +1378,23 @@ export class GameRuntime {
       const d = (x - e.pos.x) ** 2 + (y - e.pos.y) ** 2;
       if (d < bd) {
         bd = d;
-        best = { x, y, half: (size * cs) / 2 };
+        best = { x, y, half: (size * cs) / 2, visual: t.visual };
       }
     }
     // a fábrica precisa estar perto (o veículo nasce no anel em volta dela)
     if (!best || bd > (best.half + 6 * cs) ** 2) return;
     const F = FACTORY_BAY;
     const doorX = best.x + F.doorX;
-    // começa com a frente no fundo escuro do vão, virado para fora (+y da simulação = +z do modelo)
+    // começa lá dentro, com a frente logo atrás do portão fechado, virado para fora (+y da simulação = +z do modelo)
     const from = { x: doorX, y: best.y + F.back - 1.65 };
     const out = best.y + best.half + 1.5;
     const way = [{ x: doorX, y: out }];
     // lugar ao lado ou atrás do prédio: contorna pela frente, longe da quina, antes de ir até ele
     if (e.pos.y < out - 0.8) way.push({ x: best.x + (e.pos.x < doorX ? -1 : 1) * (best.half + 1.2), y: out });
-    unit.visual.rollOut(from, Math.PI / 2, way, Math.min(2.6, Math.max(1.4, UNITS[e.unitType].speed * 0.5)));
+    const speed = Math.min(2.6, Math.max(1.4, UNITS[e.unitType].speed * 0.5));
+    // o portão sobe, o veículo espera ele abrir, sai, e o portão desce de novo (se houver mais na fila)
+    const wait = best.visual.openShutter(4.2) + 0.15;
+    unit.visual.rollOut(from, Math.PI / 2, way, speed, wait);
   }
 
   private handleEvent(e: SimEvent): void {

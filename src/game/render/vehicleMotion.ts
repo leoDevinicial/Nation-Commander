@@ -255,6 +255,8 @@ export class VehicleMotion {
    */
   private script: { x: number; z: number }[] = [];
   private scriptSpeed = 0;
+  /** Espera antes de arrancar (o portão da fábrica ainda subindo), em s. */
+  private scriptWait = 0;
   private clock = Math.random() * 10;
   /** Poeira pendente (puffs) a emitir pela `UnitVisual`. */
   dustDue = 0;
@@ -337,7 +339,9 @@ export class VehicleMotion {
     const h = dt / n;
     for (let i = 0; i < n; i++) {
       const w = this.script[0];
-      if (w) {
+      if (w && this.scriptWait > 0) {
+        this.scriptWait -= h;
+      } else if (w) {
         this.drive(h, w.x, w.z, heading, this.scriptSpeed);
         if ((w.x - pose.x) ** 2 + (w.z - pose.z) ** 2 < SCRIPT_REACH * SCRIPT_REACH) {
           this.script.shift();
@@ -434,12 +438,13 @@ export class VehicleMotion {
    * Veículo novo saindo da fábrica (14/12): começa parado em (x, z) com o rumo `heading` (lá dentro, atrás do portão),
    * passa pelos `waypoints` a `speed` unidades/s e depois vai atrás da posição da simulação como sempre.
    */
-  rollOut(x: number, z: number, heading: number, waypoints: readonly { x: number; z: number }[], speed: number, ground: VehicleGround): void {
+  rollOut(x: number, z: number, heading: number, waypoints: readonly { x: number; z: number }[], speed: number, ground: VehicleGround, wait = 0): void {
     this.place(x, z, heading, ground);
     // a posição da simulação ainda não é conhecida aqui: o primeiro passo não conta como salto
     this.lastX = Number.NaN;
     this.script = waypoints.map((w) => ({ x: w.x, z: w.z }));
     this.scriptSpeed = Math.max(0.5, speed);
+    this.scriptWait = waypoints.length ? Math.max(0, wait) : 0;
     this.arrived = false;
   }
 

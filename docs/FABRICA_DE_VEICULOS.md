@@ -1,5 +1,7 @@
 # Fábrica de veículos: modelo novo e saída pelo portão (14/12, 1.8.25)
 
+> A seção "Refeita pela imagem de referência" no fim substitui a descrição do modelo logo abaixo.
+
 Pedido do jogador: os veículos apareciam prontos ao lado da fábrica, e o modelo tinha miniaturas de tanque e blindado
 no pátio, em escala de brinquedo perto dos veículos de verdade (um carro de combate tem ~2,6–3,2 de comprimento,
 ~1,9 de largura e até 2,6 de altura; as paredes da fábrica antiga tinham 1,6).
@@ -25,3 +27,23 @@ no pátio, em escala de brinquedo perto dos veículos de verdade (um carro de co
 - Só visual: a simulação continua pondo a tropa no anel em volta da fábrica (`spawnUnitNear`), no mesmo tick.
 
 Teste: "saída da fábrica" em `src/test/veiculos.test.ts` (reto no portão, não atravessa o anexo, chega no lugar).
+
+
+## Refeita pela imagem de referência (14/12, mesma versão)
+
+O responsável mandou uma imagem de como quer a fábrica, e o modelo foi refeito por ela (`buildFactory`):
+- Bloco único de concreto escuro (`FACTORY_BAY`: x de −1,85 a 1,6, z ±1,65, paredes até 2,72) sobre laje de borda
+  chanfrada; pilastras com capitel na frente e nos lados; faixa da nação no alto das paredes; platibanda.
+- Telhado com três dentes de serra grandes (`FACTORY_TEETH`: sobem da esquerda, face íngreme clara à direita) com um
+  respiro redondo deitado em cada metade; faixa plana no fundo para o equipamento; chaminé de canto com faixa.
+- Portão à esquerda (1,95 × 2,15; o Phalanx raspa o mastro na verga por um instante), com pórtico amarelo (colunas
+  com placa de base e viga sob a platibanda), faixa, marquise escura e luminárias; interior claro com piso de
+  concreto, luzes e treliça. Escritório à direita: janelas azuis com moldura, a estreita do canto e a porta de pessoal.
+  Lateral direita com tubulação, quadros e caixas de máquinas.
+- **Portão de enrolar animado** (`BuildingModel.shutter`, `BuildingVisual.setProducing/openShutter`): fecha enquanto a
+  fila da fábrica tem algo; no `unit_produced` sobe (~0,8 s), o veículo espera ele abrir (`rollOut(..., wait)`) e sai;
+  depois de ~4 s desce de novo se ainda houver produção. Parada, a fábrica fica de portão aberto, como na imagem.
+  O veículo nasce com a frente logo atrás do portão fechado (escondido dentro do bloco).
+- Módulos de melhoria refeitos para o telhado novo (exaustores, ar-condicionado e radar na faixa do fundo, painéis
+  solares deitados nos dentes, talha no pórtico, letreiro no escritório, mastro de luz no lado esquerdo).
+- Altura sólida para o drone (`BUILDING_SOLID_HEIGHT.factory`) passou de 2,8 para 3,3, acompanhando o modelo.

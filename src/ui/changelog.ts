@@ -4,7 +4,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     version: '1.8.25',
     date: '14/12/2026',
     items: [
-      "Fábrica de veículos nova: nave de montagem alta com portão do tamanho dos tanques, e sem as miniaturas de veículos no pátio. O veículo produzido não aparece mais pronto ao lado: ele sai de dentro da fábrica pelo portão, desce a pista e contorna o prédio até o lugar dele.",
+      "Fábrica de veículos nova: telhado em dente de serra, pórtico amarelo, faixa da sua nação e portão do tamanho dos tanques, sem as miniaturas de veículos no pátio. O portão de enrolar fica fechado enquanto a fábrica produz e sobe quando o veículo fica pronto, e ele sai lá de dentro dirigindo até o lugar dele.",
     ],
   },
   {
