@@ -952,6 +952,7 @@ export class GameRuntime {
       s.buildings.filter((b) => b.owner === this.mySlot && !b.remembered),
       me?.population?.idle ?? 0,
       me?.population?.recruits ?? 0,
+      this.lotCells,
     );
     for (const [id, t] of this.buildings) {
       if (!seenB.has(id)) {

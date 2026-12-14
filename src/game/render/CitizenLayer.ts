@@ -158,6 +158,13 @@ interface Site {
   done: boolean;
 }
 
+const NO_LOTS: ReadonlySet<number> = new Set();
+function lotsHash(lots: ReadonlySet<number>): number {
+  let h = 0;
+  for (const c of lots) h = (h + Math.imul(c + 1, 2654435761)) | 0;
+  return h;
+}
+
 const isWorker = (j: CitizenJob) => j.kind === 'gather' || j.kind === 'staff' || j.kind === 'build';
 /** Trabalha dentro do edifício (some do mapa); o construtor fica do lado de fora, na obra. */
 const goesInside = (j: CitizenJob) => j.kind === 'gather' || j.kind === 'staff';
@@ -229,7 +236,7 @@ export class CitizenLayer {
   }
 
   /** Atualiza os postos com o snapshot, mantendo cada civil e movendo quem mudou de posto. */
-  sync(allBuildings: readonly BuildingSnapshot[], own: readonly BuildingSnapshot[], idle: number, recruits = 0): void {
+  sync(allBuildings: readonly BuildingSnapshot[], own: readonly BuildingSnapshot[], idle: number, recruits = 0, lots: ReadonlySet<number> = NO_LOTS): void {
     const cs = this.map.cellSize;
     this.sites.clear();
     for (const b of own) {
@@ -237,12 +244,16 @@ export class CitizenLayer {
       this.sites.set(b.id, { id: b.id, type: b.type, cx: b.cx, cy: b.cy, size, x: (b.cx + size / 2) * cs, y: (b.cy + size / 2) * cs, done: b.progress >= 1 });
     }
     // grade de caminhos com os prédios como obstáculos (refeita só quando o conjunto muda)
-    const key = allBuildings.map((b) => b.id).join(',');
+    // 14/12: os lotes do zoneamento (casas, comércio, indústria) também são obstáculo
+    const key = `${allBuildings.map((b) => b.id).join(',')}|${lots.size}:${lotsHash(lots)}`;
     if (key !== this.gridKey) {
       this.gridKey = key;
       this.grid = new Grid(this.map.width, this.map.height, cs, this.map.terrain);
       for (const b of allBuildings) this.grid.setOccupied({ cx: b.cx, cy: b.cy }, BUILDINGS[b.type].size, b.id);
+      const lotSet = new Set(lots);
+      this.grid.blocker = (cx, cy) => lotSet.has(cy * this.map.width + cx);
       this.formations.clear();
+      this.rerouteAll();
     }
     const jobs = citizenRoster(own, idle, recruits);
     const workerJobs = jobs.filter(isWorker).slice(0, MAX);
@@ -395,9 +406,42 @@ export class CitizenLayer {
       a.path = [];
       return;
     }
-    const cells = findPath(this.grid, start, goal, { maxExpanded: 1500 });
-    a.path = cells ? cells.slice(1, -1).map((c) => new THREE.Vector2((c.cx + 0.5) * cs, (c.cy + 0.5) * cs)) : [];
-    a.path.push(to);
+    // 14/12: nunca em linha reta por cima de prédio. Destino em célula ocupada vai para a célula livre mais perto;
+    // sem caminho, fica onde está e tenta de novo daqui a pouco.
+    let dest = to;
+    if (!this.grid.isPassable(goal.cx, goal.cy)) {
+      const near = this.grid.nearestPassable(goal, 6);
+      if (!near) return this.stay(a);
+      goal.cx = near.cx;
+      goal.cy = near.cy;
+      dest = new THREE.Vector2((near.cx + 0.5) * cs, (near.cy + 0.5) * cs);
+    }
+    if (start.cx === goal.cx && start.cy === goal.cy) {
+      a.path = [dest];
+      return;
+    }
+    const cells = findPath(this.grid, start, goal, { maxExpanded: 6000 });
+    if (!cells) return this.stay(a);
+    a.path = cells.slice(1, -1).map((c) => new THREE.Vector2((c.cx + 0.5) * cs, (c.cy + 0.5) * cs));
+    // saindo de dentro de um prédio (ou de um que acabou de surgir em cima dele): primeiro para a célula livre
+    if (!this.grid.isPassable(start.cx, start.cy) && cells.length > 1) {
+      const c = cells[1]!;
+      if (a.path[0]?.x !== (c.cx + 0.5) * cs || a.path[0]?.y !== (c.cy + 0.5) * cs) a.path.unshift(new THREE.Vector2((c.cx + 0.5) * cs, (c.cy + 0.5) * cs));
+    }
+    a.path.push(dest);
+  }
+
+  private stay(a: CitizenAgent): void {
+    a.path = [];
+    a.wait = 1.5 + Math.random() * 2;
+  }
+
+  /** A grade mudou (prédio ou lote novo): quem estava andando refaz o caminho até o mesmo destino. */
+  private rerouteAll(): void {
+    for (const a of [...this.civilians(), ...this.recruits.values()]) {
+      if (a.inside || !a.path.length) continue;
+      this.route(a, a.path[a.path.length - 1]!.clone());
+    }
   }
 
   /**

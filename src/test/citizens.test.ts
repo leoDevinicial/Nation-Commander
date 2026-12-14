@@ -49,6 +49,32 @@ describe('cidadãos visíveis', () => {
     };
     const hq = b(1, 'hq', 0, 1, 4, 4);
 
+    it('nunca passa por cima de prédio nem de lote do zoneamento, mesmo com prédio surgindo no caminho', () => {
+      const l = layer();
+      // parede de quartéis (2×2) e de lotes entre o QG e a fazenda, com uma passagem só
+      const wall = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => b(10 + k, 'barracks', 0, 1, 14, k * 2));
+      const lots = new Set<number>();
+      for (let y = 18; y < W; y++) if (y !== 30) lots.add(y * W + 15);
+      const farm = b(2, 'farm', 3, 1, 30, 30);
+      const blocked = (bs: BuildingSnapshot[], x: number, y: number) => {
+        const cx = Math.floor(x);
+        const cy = Math.floor(y);
+        if (lots.has(cy * W + cx)) return true;
+        return bs.some((q) => q.id !== 1 && cx >= q.cx && cy >= q.cy && cx < q.cx + 2 && cy < q.cy + 2 && q.type === 'barracks');
+      };
+      let bs = [hq, farm, ...wall];
+      l.sync(bs, bs, 3, 0, lots);
+      for (let t = 0; t < 60; t += 0.1) {
+        l.update(0.1);
+        // no meio do caminho surge um prédio novo
+        if (Math.abs(t - 3) < 0.05) {
+          bs = [...bs, b(40, 'barracks', 0, 1, 20, 26)];
+          l.sync(bs, bs, 3, 0, lots);
+        }
+        for (const v of l.visible()) expect(blocked(bs, v.x, v.y), `(${v.x.toFixed(2)}, ${v.y.toFixed(2)}) em t=${t.toFixed(1)}`).toBe(false);
+      }
+    });
+
     it('o trabalhador caminha até o edifício e entra: some do mapa enquanto trabalha', () => {
       const l = layer();
       l.sync([hq, b(2, 'farm', 2, 1, 20, 20)], [hq, b(2, 'farm', 2, 1, 20, 20)], 1);

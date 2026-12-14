@@ -30,3 +30,14 @@ rota, renda e tempo de viagem) não mudou.
 - O recruta olha para fora do lado em que está (`CitizenAgent.formationHeading`).
 
 Teste: `src/test/formacao_doca.test.ts`.
+
+## 3. Cidadãos sem atravessar prédios (1.8.23)
+
+Mesmo com a formação certa, civis e recrutas ainda subiam nos prédios (relato com usina solar):
+- `CitizenLayer.route`: quando o A* falhava (destino ocupado, limite de busca), o caminho ficava vazio e o civil ia em
+  linha reta até o destino, por cima do que houvesse. Agora o destino ocupado vai para a célula livre mais perto
+  (`nearestPassable`), a busca vai até 6000 nós e, sem caminho, o civil fica parado e tenta de novo em 1,5–3,5 s.
+- Os lotes do zoneamento não são entidades e não entravam na grade: agora entram como `Grid.blocker`
+  (`sync(..., lots)`, as células de `GameRuntime.lotCells`).
+- Grade nova (prédio ou lote surgiu): quem estava andando refaz a rota até o mesmo destino (`rerouteAll`).
+- Teste em `src/test/citizens.test.ts` ("nunca passa por cima de prédio nem de lote"), que falha no código antigo.

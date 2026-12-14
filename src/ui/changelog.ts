@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.23',
+    date: '14/12/2026',
+    items: [
+      "Cidadãos e recrutas não atravessam mais prédios nem casas do zoneamento: quando o caminho está bloqueado eles esperam e procuram outro, e quem já estava andando refaz a rota se um prédio novo surgir na frente.",
+    ],
+  },
+  {
     version: '1.8.22',
     date: '14/12/2026',
     items: [
