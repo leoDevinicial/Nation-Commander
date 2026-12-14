@@ -32,12 +32,17 @@ export interface GroundHeight {
  */
 export function groundHeightTexture(heights: ArrayLike<number>, nx: number, nz: number): GroundHeight {
   const data = new Uint8Array(nx * nz);
-  for (let i = 0; i < nx * nz; i++) data[i] = Math.round(THREE.MathUtils.clamp((heights[i]! - GROUND_MIN) / (GROUND_MAX - GROUND_MIN), 0, 1) * 255);
+  for (let i = 0; i < nx * nz; i++) data[i] = groundTexel(heights[i]!);
   const texture = new THREE.DataTexture(data, nx, nz, THREE.RedFormat);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return { texture, res: new THREE.Vector2(nx, nz) };
+}
+
+/** Valor do texel (8 bits) da altura `h` do chão na textura de `groundHeightTexture`. */
+export function groundTexel(h: number): number {
+  return Math.round(THREE.MathUtils.clamp((h - GROUND_MIN) / (GROUND_MAX - GROUND_MIN), 0, 1) * 255);
 }
 
 /**

@@ -4,7 +4,7 @@ import { Terrain } from '../../../shared/sim/config.ts';
 import { Random } from '../../../shared/sim/Random.ts';
 import type { MapData } from '../../../shared/sim/types.ts';
 import { withFog } from './materials.ts';
-import { createWater, groundHeightTexture, shoreTexture, type WaterHandle, type WaterReflection } from './Water.ts';
+import { createWater, groundHeightTexture, groundTexel, shoreTexture, type WaterHandle, type WaterReflection } from './Water.ts';
 import { asphaltTexture, dirtTexture, grassTexture, rockTexture } from './textures.ts';
 import { C, PartBuilder } from './models/kit.ts';
 import { decorKept } from './decorThinning.ts';
@@ -12,6 +12,8 @@ import { detailedTrees } from './Trees.ts';
 import { proceduralRocks, type RockInstance } from './Rocks.ts';
 import { cellHeight, mountainDepth, snowAt } from './relief.ts';
 import { coastField, coastHeight, sandWeight } from './coast.ts';
+import { bedTargets, surfaceAt, type GroundGrid } from './roadBed.ts';
+import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
 
 /** Tom aplicado sobre a textura de cada terreno (1 = textura pura). */
 /** Cor do cume nevado (clareia a textura de rocha). */
@@ -197,9 +199,15 @@ export interface TerrainHandle {
    * coordenadas de mundo) e devolve os que voltaram a ficar livres. Retorna true se algo mudou.
    */
   clearUnder: (rects: readonly DecorRect[]) => boolean;
-  /** Repinta o solo das células cujo terreno mudou em `map.terrain` (estradas novas). */
   /** Repinta o solo das células; `look` troca o terreno usado na pintura (túnel com a rocha, diagonal com terra). */
   repaint: (cells: readonly number[], look?: (i: number) => Terrain | undefined) => void;
+  /** Altura da malha do chão em (x, z), exata nos triângulos desenhados (costa e leito das estradas incluídos). */
+  heightAt: (x: number, z: number) => number;
+  /**
+   * Leito das estradas (1.8.38, `roadBed.ts`): levanta o chão sob as células de estrada (sem os túneis) até o nível da
+   * terra, com talude em volta, e devolve o chão das que saíram. Devolve true se a malha mudou.
+   */
+  levelRoads: (cells: Iterable<number>) => boolean;
   /**
    * Densidade da decoração (árvores, arbustos, pedras) para o KGPS: 1 = toda; abaixo disso, um
    * subconjunto fixo por posição (ver `decorKept`). As instâncias visíveis são compactadas no
@@ -342,6 +350,61 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   const water = createWater(W, H, reflection, { waves, ground: groundHeights, shore, reflectionSize: cinematic ? 1024 : ultra ? 768 : 512 });
   group.add(water.mesh);
   disposables.push(water);
+
+  // leito das estradas (16/12, 1.8.38): a malha guarda a altura original (`heights`) e a de agora (`live`); a estrada,
+  // a poça de petróleo e o trânsito leem `live`, a mesma superfície desenhada
+  const live = Float32Array.from(heights);
+  const grid: GroundGrid = { nx: map.width * sub + 1, nz: map.height * sub + 1, step: map.cellSize / sub, y: live };
+  let raised = new Map<number, number>();
+  let surfaceVersion = 0;
+  const normal = geo.attributes.normal as THREE.BufferAttribute;
+  const groundData = groundHeights.texture.image.data as Uint8Array;
+  const levelRoads = (cells: Iterable<number>): boolean => {
+    const next = bedTargets(cells, map.width, map.cellSize, grid);
+    const touched: number[] = [];
+    const put = (k: number, y: number) => {
+      if (live[k] === y) return;
+      live[k] = y;
+      pos.setY(k, y);
+      groundData[k] = groundTexel(y);
+      touched.push(k);
+    };
+    for (const k of raised.keys()) if (!next.has(k)) put(k, heights[k]!);
+    for (const [k, t] of next) put(k, Math.max(heights[k]!, t));
+    raised = next;
+    if (!touched.length) return false;
+    // normais só em volta do que mudou (diferença central na grade, como a média das faces num chão regular)
+    const { nx, nz, step } = grid;
+    const ring = new Set<number>();
+    for (const k of touched) {
+      const ix = k % nx;
+      const iz = (k - ix) / nx;
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const x = ix + dx;
+          const z = iz + dz;
+          if (x >= 0 && z >= 0 && x < nx && z < nz) ring.add(z * nx + x);
+        }
+    }
+    const n = new THREE.Vector3();
+    for (const k of ring) {
+      const ix = k % nx;
+      const iz = (k - ix) / nx;
+      const l = live[iz * nx + Math.max(0, ix - 1)]!;
+      const r = live[iz * nx + Math.min(nx - 1, ix + 1)]!;
+      const u = live[Math.max(0, iz - 1) * nx + ix]!;
+      const d = live[Math.min(nz - 1, iz + 1) * nx + ix]!;
+      n.set(l - r, 2 * step, u - d).normalize();
+      normal.setXYZ(k, n.x, n.y, n.z);
+    }
+    pos.needsUpdate = true;
+    normal.needsUpdate = true;
+    groundHeights.texture.needsUpdate = true;
+    surfaceVersion++;
+    buildOil(oilCovered);
+    return true;
+  };
+  const heightAt = (x: number, z: number): number => surfaceAt(grid, x, z);
 
   // posições da vegetação e das rochas (sementes determinísticas)
   const trees: { x: number; z: number; s: number; r: number; v: number }[] = [];
@@ -510,8 +573,30 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   disposables.push(oilMat, slickMat);
   const oilMeshes: THREE.Mesh[] = [];
   let oilKey: string | null = null;
+  let oilCovered: ReadonlySet<number> = new Set();
+  // 1.8.38: as estacas de prospecção que caem sobre uma estrada, um lote ou um prédio somem (antes ficavam no asfalto)
+  const underRect = (x: number, z: number) => lastRects.some((r) => x > r.x0 - 0.1 && x < r.x1 + 0.1 && z > r.z0 - 0.1 && z < r.z1 + 0.1);
+  /**
+   * Deita a poça no chão desenhado (1.8.38): antes ficava numa altura fixa e, na ilhota ou na costa, boiava acima do
+   * chão rebaixado ou sumia por baixo dele. Os triângulos são divididos no passo da malha antes de assentar.
+   */
+  const drapeOil = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
+    const t = new TessellateModifier(grid.step, 4).modify(g.index ? g.toNonIndexed() : g);
+    if (t !== g) g.dispose();
+    const p = t.attributes.position as THREE.BufferAttribute;
+    // as normais vêm interpoladas da peça (o óleo continua liso; o declive da ilhota é suave)
+    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + surfaceAt(grid, p.getX(i), p.getZ(i)));
+    t.computeBoundingSphere();
+    return t;
+  };
   const buildOil = (covered: ReadonlySet<number>): void => {
-    const key = [...covered].sort((a, b) => a - b).join(',');
+    oilCovered = covered;
+    const stakes: boolean[] = [];
+    map.resourceNodes.forEach((n, ni) => {
+      if (covered.has(ni)) return;
+      for (let k = 0; k < 4; k++) stakes.push(!underRect((n.cx + 1) * map.cellSize + Math.cos(k * 1.57 + 0.4) * 1.45, (n.cy + 1) * map.cellSize + Math.sin(k * 1.57 + 0.4) * 1.45));
+    });
+    const key = `${[...covered].sort((a, b) => a - b).join(',')}|${surfaceVersion}|${stakes.map(Number).join('')}`;
     if (key === oilKey) return;
     oilKey = key;
     for (const m of oilMeshes) {
@@ -546,18 +631,19 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
       for (let k = 0; k < 4; k++) {
         const px = x + Math.cos(k * 1.57 + 0.4) * 1.45;
         const pz = z + Math.sin(k * 1.57 + 0.4) * 1.45;
+        if (underRect(px, pz)) continue;
         oil.cyl(0.03, 0.03, 0.5, C.wood, [px, 0.25, pz], undefined, 5);
         oil.box(0.12, 0.06, 0.02, C.yellow, [px, 0.47, pz]);
       }
     });
     if (!oil.isEmpty) {
-      const m = new THREE.Mesh(oil.build(), oilMat);
+      const m = new THREE.Mesh(drapeOil(oil.build()), oilMat);
       m.receiveShadow = true;
       group.add(m);
       oilMeshes.push(m);
     }
     if (!slick.isEmpty) {
-      const m = new THREE.Mesh(slick.build(), slickMat);
+      const m = new THREE.Mesh(drapeOil(slick.build()), slickMat);
       m.receiveShadow = true;
       group.add(m);
       oilMeshes.push(m);
@@ -613,6 +699,8 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
     clearUnder,
     markDepleted,
     repaint,
+    heightAt,
+    levelRoads,
     setDecorDensity,
     get decorDensity() {
       return density;

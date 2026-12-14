@@ -107,7 +107,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   neutra (nunca no território de outra nação), não leva energia e acelera cargas, caravanas e tropas. Estradas e
   rodovias inimigas são alvo militar só por ordem do jogador (`attack_road`). Estrada liga pela quina (`ROAD_STEPS`; pista diagonal no
   `RoadLayer`) e atravessa rocha em túnel (`isTunnel`, 3× o custo, sem zoneamento; 23/11, `docs/ESTRADAS_ENGENHARIA.md`). Célula com
-  saída pela quina é uma faixa contínua (`RoadLayer.ribbonTile`, mesmo corte da reta, emenda em esquadro; 16/12).
+  saída pela quina é uma faixa contínua (`RoadLayer.ribbonTile`, mesmo corte da reta, emenda em esquadro; 16/12). Na costa e na ilhota o chão sob a estrada vira aterro
+  (`render/roadBed.ts`, `TerrainHandle.levelRoads`) e a estrada assenta na malha desenhada (`heightAt`, `GameRuntime.surfaceHeight`; 1.8.38).
 - Cidades e conhecimento (`shared/sim/cities.ts`, `KNOWLEDGE`, `docs/CONHECIMENTO_E_CIDADES.md`): cada construção pertence
   ao QG ou prefeitura mais próxima; `perCity` limita escola, universidade e as produções da era 3. Pesquisas custam
   US$ + conhecimento.

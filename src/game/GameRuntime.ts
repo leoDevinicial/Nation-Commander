@@ -535,7 +535,7 @@ export class GameRuntime {
     this.scene.add(this.territoryLayer.group);
     this.mineLayer = new MineLayer(this.mySlot, (x, z) => this.groundHeight(x, z));
     this.scene.add(this.mineLayer.group);
-    this.roadPreview = new RoadPreview(this.map.cellSize, (x, z) => this.groundHeight(x, z));
+    this.roadPreview = new RoadPreview(this.map.cellSize, (x, z) => this.surfaceHeight(x, z));
     this.scene.add(this.roadPreview.mesh);
     this.powerGrid = new PowerGridLayer(this.map.cellSize, (x, z) => this.groundHeight(x, z));
     this.scene.add(this.powerGrid.group);
@@ -543,10 +543,10 @@ export class GameRuntime {
     this.scene.add(this.claimPreview.mesh);
     // a estrada deita sobre a mesma malha do chão (subdivisões por célula da qualidade do terreno, ver buildTerrain)
     const terrainSub = this.opts.profile.cinematic ? 4 : this.opts.profile.terrain === 'high' ? 2 : 1;
-    this.roadLayer = new RoadLayer(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.groundHeight(x, z), terrainSub);
+    this.roadLayer = new RoadLayer(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.surfaceHeight(x, z), terrainSub);
     this.scene.add(this.roadLayer.mesh);
     this.scene.add(this.roadLayer.lights);
-    this.traffic = new CityTraffic(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.groundHeight(x, z), opts.profile.terrain === 'low' ? 30 : 70);
+    this.traffic = new CityTraffic(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.surfaceHeight(x, z), opts.profile.terrain === 'low' ? 30 : 70);
     this.scene.add(this.traffic.group);
     this.zoneOverlay = new ZoneOverlay(this.map.cellSize, this.map.width, (x, z) => this.groundHeight(x, z));
     this.scene.add(this.zoneOverlay.mesh);
@@ -750,13 +750,42 @@ export class GameRuntime {
   private relief: Uint8Array | null = null;
 
   /**
+   * Chão desenhado (16/12, 1.8.38): a altura exata da malha do terreno, com a costa e o leito das estradas
+   * (`render/roadBed.ts`). Estrada, trânsito e veículos na estrada assentam nela; no túnel (e na borda dele) segue a
+   * conta antiga, no nível da estrada por baixo da montanha.
+   */
+  private surfaceHeight(x: number, z: number): number {
+    if (!this.terrain) return this.groundHeight(x, z);
+    if (this.tunnelCells.size) {
+      const cs = this.map.cellSize;
+      const W = this.map.width;
+      const e = 1e-4;
+      for (const [px, pz] of [
+        [x - e, z - e],
+        [x + e, z - e],
+        [x - e, z + e],
+        [x + e, z + e],
+      ] as const) {
+        const cx = Math.floor(px / cs);
+        const cy = Math.floor(pz / cs);
+        if (cx >= 0 && cy >= 0 && cx < W && cy < this.map.height && this.tunnelCells.has(cy * W + cx)) return this.groundHeight(x, z);
+      }
+    }
+    return this.terrain.heightAt(x, z);
+  }
+
+  /**
    * Chão dos veículos (14/12, `render/vehicleMotion.ts`): a mesma altura do terreno desenhado (lama afunda, costa
    * desce) e a superfície da célula (estrada lisa, lama, grama ou terra seca, que levanta mais poeira).
    */
   private readonly vehicleGround: VehicleGround = {
     // (14/12) dentro da laje da fábrica o veículo anda sobre ela, não afundado no concreto
     height: (x, z) => {
-      const h = this.groundHeight(x, z);
+      const cs = this.map.cellSize;
+      const cx = Math.floor(x / cs);
+      const cy = Math.floor(z / cs);
+      const onRoad = cx >= 0 && cy >= 0 && cx < this.map.width && cy < this.map.height && this.map.terrain[cy * this.map.width + cx] === T.Road;
+      const h = onRoad ? this.surfaceHeight(x, z) : this.groundHeight(x, z);
       for (const f of this.factorySlabs) if (Math.abs(x - f.x) < FACTORY_SLAB_HALF && Math.abs(z - f.y) < FACTORY_SLAB_HALF) return h + FACTORY_SLAB_TOP;
       return h;
     },
@@ -1262,6 +1291,8 @@ export class GameRuntime {
     // solo: o túnel fica com a rocha por cima; a célula só na diagonal fica com o chão de terra (a pista inclinada
     // cobre o meio, e o asfalto do solo apareceria como um quadrado nos cantos)
     if (fresh.length || gone.length) this.terrain.repaint([...this.roadCells, ...gone], (i) => (this.tunnelCells.has(i) ? this.baseTerrain[i] : this.diagonalOnly(i) ? T.Plains : undefined));
+    // leito: o chão sob a estrada sobe até o nível da terra (costa, ilhota), antes de assentar as peças (1.8.38)
+    if (this.terrain.levelRoads([...this.roadCells].filter((i) => !this.tunnelCells.has(i)))) this.shadowDirty = true;
     // peças de asfalto por cima, encaixadas pelas vizinhas
     this.roadLayer.set(this.roadCells, (i) => this.map.terrain[i] === T.Road, this.highwayCells, this.tunnelCells);
     const open = this.tunnelCells.size ? new Set([...this.roadCells].filter((i) => !this.tunnelCells.has(i))) : this.roadCells;

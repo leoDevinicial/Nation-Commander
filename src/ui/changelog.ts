@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.38',
+    date: '16/12/2026',
+    items: [
+      "Estradas na costa e nas ilhotas: o chão embaixo da estrada vira um aterro plano no nível da terra, com um talude de areia até a água. A estrada não afunda mais na areia nem fica torta saindo para o mar, e a poça de petróleo acompanha o chão da ilhota em vez de boiar ou sumir embaixo dele.",
+    ],
+  },
+  {
     version: '1.8.37',
     date: '16/12/2026',
     items: [

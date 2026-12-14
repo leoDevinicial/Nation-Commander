@@ -174,3 +174,27 @@ meio-fio dobram em esquadro (`miter`), e o fim de linha fecha com calçada. A vi
 Os polígonos são subdivididos até o passo da malha do terreno (`TessellateModifier`), para o `drape` deitar a faixa
 no morro como faz com a placa das retas.
 Só visual; teste em `src/test/estradaDiagonal.test.ts`.
+
+## Leito na costa e nas ilhotas (16/12, 1.8.38)
+
+Pedido do usuário: "ajusta o jeito que as estradas ficam na parte de areia da costa e etc, ou quando tem uma leve ilhota
+com poça de petróleo, faça que a estrada adapte nela em vez da estrada entrar na areia ou ficar tudo jogado esquisito".
+
+**Causa.** Perto da água, o chão desenhado segue a costa orgânica (`render/coast.ts`): desce em rampa até o fundo, e o
+ruído da margem chega a pôr parte de uma célula de terra abaixo da linha d'água. A estrada era assentada em
+`GameRuntime.groundHeight` (`reliefHeight`), que não conhece a costa e ainda puxa a altura da água (−0,7) das células
+vizinhas: a pista ficava torta, boiava sobre o mar ou afundava na areia. A poça de petróleo ficava numa altura fixa
+(0,032), sem olhar o chão: na ilhota rebaixada, boiava ou sumia por baixo.
+
+**Correção** (`render/roadBed.ts`, só visual):
+- `TerrainHandle.levelRoads(células)` levanta a malha do chão sob cada estrada (sem os túneis) até o leito (`BED` = 0),
+  com um talude que desce `DROP` (0,75) em `MARGIN` (0,6 célula) em volta; nunca rebaixa o que está mais alto (pé de
+  montanha). Guarda a altura original e devolve o chão quando a estrada some. Atualiza só as normais em volta e a
+  textura de altura do chão que a água usa (`groundTexel`). Chamado no `applyRoads` antes do `RoadLayer.set`.
+- `TerrainHandle.heightAt(x, z)` é a altura exata dos triângulos desenhados (`surfaceAt`, mesma diagonal do
+  `PlaneGeometry`). `GameRuntime.surfaceHeight` usa essa altura (no túnel e na borda dele segue a conta antiga) para a
+  estrada, a prévia da estrada, o trânsito e os veículos sobre a estrada.
+- A poça de petróleo é dividida no passo da malha e deitada nessa superfície (`drapeOil`); as estacas que caem sobre
+  estrada, lote ou prédio somem.
+
+Teste em `src/test/leitoEstrada.test.ts`.
