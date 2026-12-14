@@ -74,7 +74,8 @@ if (mode === 'ordem') {
     await send({ t: 'cmd', cmd: { type: 'move', unitIds: ids, x: 40 + (i % 20), y: 40 } });
     while (waiting !== null) await sleep(1);
   }
-  console.log(JSON.stringify({ ordemAteResultadoMs: quant(lat) }));
+  // Fase 1 (13/12): a mesma medida feita pelo próprio servidor (a que vai para o /health), para conferir uma com a outra
+  console.log(JSON.stringify({ ordemAteResultadoMs: quant(lat), servidor: { orderMs: room.knps.summary().orderMs, tickMs: room.knps.summary().tickMs } }));
   process.exit(0);
 }
 

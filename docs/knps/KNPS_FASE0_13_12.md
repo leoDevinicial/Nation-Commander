@@ -246,7 +246,7 @@ Cada etapa é pequena, entra com teste, e o critério é medido com o mesmo scri
 
 | Fase | O que | Hipótese | Critério de aceite |
 |---|---|---|---|
-| 1 | P5: medições no `/health` e no painel | sem elas nada se prova em produção | campos no `/health`, testados; custo do tick igual (±3%) |
+| 1 (feita 13/12, seção 8) | P5: medições no `/health` e no painel | sem elas nada se prova em produção | campos no `/health`, testados; custo do tick igual (±3%) |
 | 2a | P3: `national` imediato para quem decidiu | a espera é só da cadência | `nacional` p95 ≤ 100 ms |
 | 2b | P4: laço agendado na hora do tick | os 0–10 ms são só da sondagem | `ordem` p50 −4 ms ou mais; 20,0 ticks/s em 0,5×, 1× e 2× |
 | 2c | P2: salvamento sem travar | o custo está no `serialize` | `salvamento 250` < 15 ms; salvar e retomar idêntico; hash igual |
@@ -268,4 +268,83 @@ Não estão no plano, por não terem evidência de benefício:
 - Ler o `rttBuckets` de `https://nation-commander-server-production.up.railway.app/health` (bloqueado desta sessão).
   Ele diz se vale uma segunda região.
 - Medir o custo do `onSnapshot` num aparelho real e num celular (a bancada daqui não tem GPU).
-- A Fase 1 começa só com a aprovação deste plano.
+- ~~A Fase 1 começa só com a aprovação deste plano.~~ Aprovada em 13/12 ("começa"); ver seção 8.
+- Ler os campos novos do `/health` de produção depois de publicar e de algumas partidas reais (seção 8).
+
+## 8. Fase 1 (13/12): medições (P5)
+
+Estado: **implementada e testada**. **Não validada em produção** (precisa publicar e ler o `/health` depois de partidas
+reais). Nada muda na regra, na velocidade nem no que o jogador recebe; só passa a medir.
+
+### O que entrou
+
+| Medida | Onde | Como |
+|---|---|---|
+| Ordem → resultado (p50, p95, maior) | `Room.command` / `advance` / `orderDelivered`, `KnpsRoomStats.orderMs` (300 amostras) | da primeira ordem do jogador entrar na fila (relógio real do processo) até sair para ele o primeiro snapshot com ela aplicada, o extra do KNPS-03 ou o normal. Várias ordens no mesmo tick contam uma vez. Fora da medida: pilotagem do drone (10/s, de propósito), ordens com o jogo pausado (e as que ainda esperavam quando a partida pausou: o tempo parado não é atraso) e ordens das batalhas de operação. Se a fila de saída estiver cheia, a ordem espera o primeiro snapshot que sai de fato. A queda do jogador descarta a ordem em espera (a medida é do servidor, não da rede dele) |
+| Maior atraso do laço | `RollingSamples.max`, `loopLagMaxMs` | o travamento raro (salvamento, coleta de lixo) que o p95 esconde (P2) |
+| Fila de saída (p95 e maior, em bytes) | `Connection.queuedBytes`, `KnpsRoomStats.queueBytes` | amostrada a cada snapshot normal de cada conexão; acima de `KNPS_SEND_QUEUE_LIMIT` (192 KB) o snapshot é pulado |
+| Mensagens barradas pelo limite de ritmo | `noteRateLimited`, `rateLimited` | toda mensagem acima do limite (30/s, rajada de 60) e quantas conexões passaram dele, desde que o processo subiu; o diário do KAC continua registrando só a 1ª, a 10ª e a 50ª |
+| Ordens não enviadas (navegador) | `GameClient.send` → `NetStats.orderUnsent`; painel → "Ordens não enviadas" | `cmd` (menos a pilotagem do drone) e `national` que o `GameClient` recusou: conexão fechada, reconectando ou dada como morta. Conta a sessão inteira (uma reconexão não zera). Acima de 0, o número fica em latão e aparece uma frase dizendo que o servidor não recebeu essas ordens |
+
+No `/health` (pior caso entre as partidas em andamento, como os campos que já existiam): `knps.loopLagMaxMs`,
+`orderP50Ms`, `orderP95Ms`, `orderMaxMs`, `queueP95Bytes`, `queueMaxBytes`, `rateLimitedMsgs`, `rateLimitedConns`.
+Só agregados: sem nome, id, IP nem sala.
+
+### Testes
+
+- `server/knps.test.ts` (7 novos):
+  - uma amostra por ordem entregue, pelo snapshot extra ou pelo normal; várias ordens no mesmo tick contam uma vez;
+  - drone, ordem com o jogo pausado e ordem de antes da pausa ficam fora;
+  - com a fila cheia, a ordem espera o snapshot que sai de fato;
+  - a queda descarta a ordem em espera;
+  - o agregado do `/health` (`RoomManager.stats`) traz os campos novos;
+  - `RollingSamples.max`;
+  - contagem do limite de ritmo.
+- `src/test/gameClient.test.ts` (1 novo): a ordem recusada com a conexão caindo é contada (drone e `view` não), e a conta
+  sobrevive à reconexão. `src/test/netStats.test.ts` (teste existente ampliado): o `reset` de conexão não zera a conta.
+- Prova de que o teste pega o erro: tirando a condição de pausa e drone do `Room.command`, ou o descarte no laço pausado, o
+  teste correspondente falha.
+- Suíte inteira: 981 testes passam (973 + 8); lint e typecheck sem erro; build do navegador ok (o `Room` também roda no
+  Worker da partida local; `performance.now` existe lá).
+
+### Conferência da medida
+
+`npx tsx scripts/knps-fase0.ts ordem 300` (laço e relógio reais) agora imprime também a medida interna:
+
+| | amostras | p50 | p95 | maior |
+|---|---|---|---|---|
+| externa (script: da mensagem chegar ao snapshot sair) | 300 | 31,9 ms | 49,3 ms | 59,7 ms |
+| interna (`room.knps.summary().orderMs`, o que vai ao `/health`) | 300 | 31,95 ms | 49,29 ms | 59,61 ms |
+
+As duas batem (a interna começa um pouco depois, já dentro do `Room.command`). O p50 desta execução (31,9 ms) ficou
+acima do da Fase 0 (26 ms). A medida em si custa microssegundos (abaixo), e a ordem cai num ponto aleatório da
+sondagem de 10 ms (P4) e do tick de 50 ms, então a diferença é variação entre execuções, não efeito da mudança. A
+comparação justa de P4 será feita com várias execuções antes e depois da Fase 2b.
+
+### Custo do tick (critério ±3%)
+
+Bancada: `advance()` da sala com 4 nações (1 humana, 3 bots) e uma ordem a cada 2 ticks, ignorando os 500 primeiros.
+O código de antes vem de uma cópia de `ffc4dc8`. Foram 7 pares; a ordem de quem roda primeiro alterna, porque quem
+roda primeiro no par sai mais lento.
+
+| | média do tick (média dos 7) |
+|---|---|
+| antes (`ffc4dc8`) | 0,559 ms |
+| depois | 0,561 ms (+0,4%) |
+
+Dentro do critério. Por execução a média varia cerca de ±7%, então a diferença real é menor que o ruído. O trabalho
+novo por tick são algumas operações de `Map` por jogador, uma leitura de `bufferedAmount` e uma amostra por snapshot.
+
+### Riscos e reversão
+
+- Reverter a Fase 1 é reverter o commit. Nenhum dado salvo, protocolo ou campo do snapshot mudou.
+- A janela de `orderMs` é de 300 amostras por sala; numa partida longa ela mostra as últimas ordens, não a partida
+  inteira (como o `tickMs`).
+- O `/health` é público, como antes: os campos novos são números agregados, sem identidade.
+
+### Próximo passo
+
+Publicar só com "publica" e então ler o `/health` de produção (o proxy desta sessão recusa o endereço do Railway; o
+usuário consegue abrir no navegador). Fase 2 (2a `national` imediato, 2b laço agendado, 2c salvamento sem travar) só
+com a aprovação.
+

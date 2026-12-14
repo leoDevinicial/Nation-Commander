@@ -65,11 +65,15 @@ export function NetPopover({ onClose }: { onClose: () => void }) {
         <Stat label="Intervalo p95" value={ms(s.gapP95)} warn={(s.gapP95 ?? 0) > 300} />
         <Stat label="Dados" value={`${s.kbps} kbit/s`} />
         <Stat label="Compressão" value={s.compression} warn={s.compression === 'nenhuma'} />
+        <Stat label="Ordens não enviadas" value={String(s.unsentOrders)} warn={s.unsentOrders > 0} />
       </dl>
       <p className="mt-2 text-[11px] text-ink-400">
         Ping de rede é medido pelo servidor (o navegador responde sem passar pelo jogo). Ping + página inclui o tempo que a página leva para ler a resposta: com o jogo travando,
         ele sobe junto. Dados contam o que chega pela rede: o servidor manda só o que mudou desde o último snapshot e comprime (pelo WebSocket ou, sem ele, por conta própria).
       </p>
+      {s.unsentOrders > 0 && (
+        <p className="mt-1 text-[11px] text-brass-400">Ordens não enviadas foram dadas com a conexão caída ou voltando: o servidor não as recebeu. Confira as tropas e repita a ordem.</p>
+      )}
     </div>
   );
 }

@@ -17,6 +17,12 @@ export class RollingSamples {
   get count(): number {
     return this.n;
   }
+  /** Maior amostra da janela; 0 sem amostras. Mostra o travamento raro que o p95 esconde (13/12). */
+  max(): number {
+    let m = 0;
+    for (let k = 0; k < this.n; k++) m = Math.max(m, this.buf[k]!);
+    return m;
+  }
   /** Percentil (0..1) das amostras na janela; 0 sem amostras. */
   pct(p: number): number {
     if (!this.n) return 0;
@@ -30,6 +36,21 @@ export interface KnpsRoomSummary {
   tickMs: { p50: number; p95: number };
   /** Atraso do laço (ms): quanto o tick saiu depois da hora marcada (p95). */
   loopLagMs: number;
+  /**
+   * Maior atraso do laço na janela (ms, 13/12). Um travamento do processo (salvamento, coleta de lixo) acontece uma vez
+   * a cada dezenas de segundos e não aparece no p95.
+   */
+  loopLagMaxMs: number;
+  /**
+   * Ordem → resultado (ms, 13/12): da ordem do jogador entrar na fila até sair para ele o primeiro snapshot com ela
+   * aplicada (o extra do KNPS-03 ou o normal). Só o tempo dentro do servidor; a rede soma por cima. Sem ordens, null.
+   */
+  orderMs: { p50: number; p95: number; max: number } | null;
+  /**
+   * Fila de saída das conexões (bytes ainda não entregues ao sistema), amostrada a cada snapshot: p95 e maior. Acima de
+   * `KNPS_SEND_QUEUE_LIMIT` o snapshot é pulado.
+   */
+  queueBytes: { p95: number; max: number };
   /** Snapshots enviados, extras (resposta imediata a ordens) e pulados por congestionamento. */
   snapshots: number;
   quick: number;
@@ -41,6 +62,8 @@ export interface KnpsRoomSummary {
 export class KnpsRoomStats {
   readonly tickMs = new RollingSamples();
   readonly loopLag = new RollingSamples();
+  readonly orderMs = new RollingSamples(300);
+  readonly queueBytes = new RollingSamples();
   snapshots = 0;
   quick = 0;
   skipped = 0;
@@ -57,10 +80,26 @@ export class KnpsRoomStats {
     return {
       tickMs: { p50: r(this.tickMs.pct(0.5)), p95: r(this.tickMs.pct(0.95)) },
       loopLagMs: r(this.loopLag.pct(0.95)),
+      loopLagMaxMs: r(this.loopLag.max()),
+      orderMs: this.orderMs.count ? { p50: r(this.orderMs.pct(0.5)), p95: r(this.orderMs.pct(0.95)), max: r(this.orderMs.max()) } : null,
+      queueBytes: { p95: Math.round(this.queueBytes.pct(0.95)), max: Math.round(this.queueBytes.max()) },
       snapshots: this.snapshots,
       quick: this.quick,
       skipped: this.skipped,
       avgBytes: this.snapshots ? Math.round(this.bytes / this.snapshots) : 0,
     };
   }
+}
+
+/**
+ * KNPS Fase 1 (13/12): mensagens descartadas pelo limite de ritmo (KAC, 30/s com rajada de 60) desde que o processo
+ * subiu, e quantas conexões passaram dele ao menos uma vez. Uma ordem acima do limite some sem aviso: se isso aparecer
+ * sem ataque, o limite está apertado para jogo normal.
+ */
+export const rateLimited = { messages: 0, connections: 0 };
+
+/** Conta uma mensagem descartada pelo limite; `violation` é o número dela na conexão (1 = primeira). */
+export function noteRateLimited(violation: number): void {
+  rateLimited.messages++;
+  if (violation === 1) rateLimited.connections++;
 }

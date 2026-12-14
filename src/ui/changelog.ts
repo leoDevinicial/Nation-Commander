@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.19',
+    date: '13/12/2026',
+    items: [
+      "Painel de conexão (o indicador de ping no topo): nova linha \"Ordens não enviadas\", que conta as ordens dadas enquanto a conexão estava caída ou voltando e que por isso nunca chegaram ao servidor. O servidor também passou a medir quanto tempo cada ordem leva até o resultado sair, para acharmos os atrasos nas partidas de verdade.",
+    ],
+  },
+  {
     version: '1.8.18',
     date: '13/12/2026',
     items: [

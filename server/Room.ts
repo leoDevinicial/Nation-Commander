@@ -189,6 +189,12 @@ export class Room {
   private carryEvents = new Map<Slot, SimEvent[]>();
   /** KNPS: medições de rede e de tick desta partida (sem dados pessoais). */
   readonly knps = new KnpsRoomStats();
+  /**
+   * KNPS Fase 1 (13/12): ordem → resultado. Hora (relógio real) em que a primeira ordem ainda não aplicada do jogador
+   * entrou na fila; depois do tick que a aplica, passa para `orderApplied` até sair o primeiro snapshot dele.
+   */
+  private readonly orderQueued = new Map<Slot, number>();
+  private readonly orderApplied = new Map<Slot, number>();
   paused = false;
   pausedBy: string | null = null;
   speed: GameSpeed = 1;
@@ -921,7 +927,14 @@ export class Room {
       this.broadcastRoom();
       this.broadcastSnapshot();
     }
-    if (this.status !== 'playing' || this.paused) return;
+    if (this.status !== 'playing' || this.paused) {
+      // KNPS Fase 1: ordem dada antes da pausa não conta o tempo parado como atraso (sai da medida)
+      if (this.paused && (this.orderQueued.size || this.orderApplied.size)) {
+        this.orderQueued.clear();
+        this.orderApplied.clear();
+      }
+      return;
+    }
     this.accumulator += elapsed * this.speed;
     const tickMs = 1000 / TICK_RATE;
     let steps = 0;
@@ -991,6 +1004,12 @@ export class Room {
         this.counter(slot).accepted++;
       }
       if (!err && (cmd.type === 'launch_operation' || cmd.type === 'operation_retreat')) this.opsDirty.add(slot);
+    }
+    for (const slot of commanded) {
+      const t = this.orderQueued.get(slot);
+      if (t === undefined) continue;
+      this.orderQueued.delete(slot);
+      if (!this.orderApplied.has(slot)) this.orderApplied.set(slot, t);
     }
     for (const { slot, cmd, conn } of this.pendingBattle.splice(0, this.pendingBattle.length)) {
       const err = this.ops ? this.ops.battleCommand(slot, cmd) : 'Indisponível';
@@ -1283,6 +1302,8 @@ export class Room {
       return;
     }
     this.pending.push({ slot: p.slot, cmd, conn });
+    // KNPS Fase 1: com a partida parada o tempo da pausa não é atraso de rede nem do servidor (fica fora da medida)
+    if (cmd.type !== 'drone_steer' && !this.paused && !this.orderQueued.has(p.slot)) this.orderQueued.set(p.slot, performance.now());
     // KAC-09: ritmo das ordens no relógio do servidor (só alerta; nunca bloqueia nem pune). A pilotagem do drone chega
     // de propósito num ritmo fixo (o cliente manda o manche ~10 vezes por segundo) e fica fora dessa conta.
     if (cmd.type === 'drone_steer') return;
@@ -1538,6 +1559,8 @@ export class Room {
     p.conn = null;
     p.connected = false;
     p.disconnectedAt = this.now();
+    this.orderQueued.delete(p.slot);
+    this.orderApplied.delete(p.slot);
     if (this.voice.delete(p.slot)) this.broadcastVoice();
     if (this.status === 'playing') {
       const drop = this.drops.get(p.slot) ?? { count: 0, longestOfflineS: 0, causes: {} };
@@ -1904,8 +1927,20 @@ export class Room {
         continue;
       }
       this.carryEvents.delete(p.slot);
-      if (p.conn) this.knps.sent(this.deliver(p.conn, msg));
+      if (p.conn) {
+        this.knps.queueBytes.push(p.conn.queuedBytes());
+        this.knps.sent(this.deliver(p.conn, msg));
+        this.orderDelivered(p.slot);
+      }
     }
+  }
+
+  /** KNPS Fase 1: saiu para o jogador o primeiro snapshot com a ordem dele aplicada: registra ordem → resultado. */
+  private orderDelivered(slot: Slot): void {
+    const t = this.orderApplied.get(slot);
+    if (t === undefined) return;
+    this.orderApplied.delete(slot);
+    this.knps.orderMs.push(performance.now() - t);
   }
 
   /**
@@ -1916,6 +1951,7 @@ export class Room {
     const p = this.players.find((x) => x.slot === slot && !x.isAI);
     if (!p?.conn || !this.sim || p.conn.congested()) return;
     this.knps.sent(this.deliver(p.conn, this.snapshotMsg([], slot)), true);
+    this.orderDelivered(slot);
   }
 
   broadcast(msg: ServerMessage): void {

@@ -14,6 +14,7 @@ import { isOriginAllowed } from './origins.ts';
 import { FileMatchStore, SupabaseMatchStore, type MatchStore } from './matchStore.ts';
 import { RoomManager } from './RoomManager.ts';
 import { KNPS_DEFLATE } from './knps/transport.ts';
+import { noteRateLimited, rateLimited } from './knps/stats.ts';
 import { RegionTelemetry, regionFromEnv } from './knps/region.ts';
 import { getSupabase, kacSupabaseBackend, recordMatch, verifyAccessToken } from './supabase.ts';
 import { LeaderboardCache } from './leaderboard.ts';
@@ -167,11 +168,14 @@ const http = createServer((req, res) => {
   }
   if (req.url === '/health' || req.url === '/') {
     res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+    const stats = rooms.stats();
     res.end(
       JSON.stringify({
         ok: true,
         version: GAME_VERSION,
-        ...rooms.stats(),
+        ...stats,
+        // KNPS Fase 1: mensagens descartadas pelo limite de ritmo desde que o processo subiu (e em quantas conexões)
+        knps: { ...stats.knps, rateLimitedMsgs: rateLimited.messages, rateLimitedConns: rateLimited.connections },
         players: deps.sessions.size,
         // como as conexões abertas estão comprimidas (15/11): se "nenhuma" aparecer, o navegador não sabe descomprimir
         compression: [...deps.sessions.values()].reduce((a, c) => ((a[c.compression] = (a[c.compression] ?? 0) + 1), a), {} as Record<string, number>),
@@ -239,6 +243,7 @@ wss.on('connection', (ws, req) => {
     if (isBinary) return;
     if (!conn.allowMessage()) {
       const v = ++conn.violations;
+      noteRateLimited(v);
       // KAC: registra a 1ª, a 10ª e a 50ª violação (sem inundar o diário)
       if (v === 1 || v === 10 || v === 50) kacJournal.record({ category: 'protocol.rate_limited', severity: v >= 50 ? 'medium' : 'low', ...(conn.user ? { user: conn.user.id } : {}), detail: `${v} mensagens acima do limite` });
       if (v > 50) conn.close(4008, 'rate limit');

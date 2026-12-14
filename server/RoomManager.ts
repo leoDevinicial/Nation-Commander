@@ -277,13 +277,34 @@ export class RoomManager {
   stats() {
     let playing = 0;
     // KNPS: o pior caso entre as partidas em andamento (custo do tick e atraso do laço) e o tráfego somado
-    const knps = { tickP95Ms: 0, loopLagP95Ms: 0, snapshots: 0, quick: 0, skipped: 0 };
+    // Fase 1 (13/12): maior atraso do laço, ordem → resultado (p50/p95/maior) e fila de saída (p95/maior), também no pior caso
+    const knps = {
+      tickP95Ms: 0,
+      loopLagP95Ms: 0,
+      loopLagMaxMs: 0,
+      orderP50Ms: 0,
+      orderP95Ms: 0,
+      orderMaxMs: 0,
+      queueP95Bytes: 0,
+      queueMaxBytes: 0,
+      snapshots: 0,
+      quick: 0,
+      skipped: 0,
+    };
     for (const r of this.rooms.values()) {
       if (r.status !== 'playing') continue;
       playing++;
       const k = r.knps.summary();
       knps.tickP95Ms = Math.max(knps.tickP95Ms, k.tickMs.p95);
       knps.loopLagP95Ms = Math.max(knps.loopLagP95Ms, k.loopLagMs);
+      knps.loopLagMaxMs = Math.max(knps.loopLagMaxMs, k.loopLagMaxMs);
+      if (k.orderMs) {
+        knps.orderP50Ms = Math.max(knps.orderP50Ms, k.orderMs.p50);
+        knps.orderP95Ms = Math.max(knps.orderP95Ms, k.orderMs.p95);
+        knps.orderMaxMs = Math.max(knps.orderMaxMs, k.orderMs.max);
+      }
+      knps.queueP95Bytes = Math.max(knps.queueP95Bytes, k.queueBytes.p95);
+      knps.queueMaxBytes = Math.max(knps.queueMaxBytes, k.queueBytes.max);
       knps.snapshots += k.snapshots;
       knps.quick += k.quick;
       knps.skipped += k.skipped;

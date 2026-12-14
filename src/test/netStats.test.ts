@@ -57,7 +57,10 @@ describe('KNPS: medições de rede no cliente', () => {
     const s = new NetStats(() => 0);
     s.pong(50);
     expect(s.summary().quality).toBe('medindo');
+    s.orderUnsent();
     s.reset();
     expect(s.summary().rttP50).toBeNull();
+    // ordens não enviadas contam a sessão inteira: a queda é justamente o que interessa
+    expect(s.summary().unsentOrders).toBe(1);
   });
 });

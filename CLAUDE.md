@@ -83,6 +83,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Fase 0 de 13/12 (`docs/knps/KNPS_FASE0_13_12.md`): 5 problemas com evidência (ordens perdidas nas quedas curtas,
   salvamento que trava o laço, `national` só na virada do dia, laço por sondagem, medições que faltam) e o plano;
   linha de base em `npx tsx scripts/knps-fase0.ts ordem|nacional|trafego|salvamento`.
+  Fase 1 (13/12, seção 8 do mesmo doc): `/health` → `knps` com ordem → resultado (`orderP50Ms/P95/Max`), maior atraso
+  do laço, fila de saída (`queueP95Bytes/MaxBytes`) e mensagens barradas pelo ritmo (`rateLimitedMsgs`); painel de
+  conexão com "Ordens não enviadas" (`NetStats.orderUnsent`). Só mede; validar em produção depois de publicar.
 - Construtores (`BUILDERS`, `docs/CONSTRUTORES.md`): toda obra usa até 4 cidadãos (25% da velocidade cada; sem nenhum,
   para). Testes de regra antigos rodam sem eles (`shared/test/setup.ts`), como a rede elétrica.
 - Caixa do país (`shared/strategic/treasury.ts`, `docs/CAIXA_DO_PAIS.md`): `works.fundUsd` recebe produção, impostos

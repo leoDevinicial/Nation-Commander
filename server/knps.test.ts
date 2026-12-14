@@ -8,7 +8,7 @@ import { Connection } from './Connection.ts';
 import { handleMessage, type HandlerDeps } from './handler.ts';
 import { NetworkGuard } from './kac/network.ts';
 import { KNPS_DEFLATE, KNPS_SEND_QUEUE_LIMIT } from './knps/transport.ts';
-import { RollingSamples } from './knps/stats.ts';
+import { RollingSamples, noteRateLimited, rateLimited } from './knps/stats.ts';
 import { parseClientMessage } from './messages.ts';
 import type { Room } from './Room.ts';
 import { RoomManager } from './RoomManager.ts';
@@ -75,7 +75,7 @@ describe('KNPS-01: compressão do transporte', () => {
   });
 });
 
-function room(): { conn: Connection; sent: ServerMessage[]; ws: { bufferedAmount: number }; room: Room; send: (raw: object) => Promise<void> } {
+function room(): { conn: Connection; sent: ServerMessage[]; ws: { bufferedAmount: number }; rooms: RoomManager; room: Room; send: (raw: object) => Promise<void> } {
   const sent: ServerMessage[] = [];
   const dec = decodedMessages<ServerMessage>(); // remonta os snapshots delta, como o GameClient
   const ws = { readyState: 1, OPEN: 1, bufferedAmount: 0, send: (s: string) => void ((m) => m && sent.push(m))(dec(JSON.parse(s) as ServerMessage)), close: () => {} };
@@ -88,6 +88,7 @@ function room(): { conn: Connection; sent: ServerMessage[]; ws: { bufferedAmount
     sent,
     ws,
     send,
+    rooms,
     get room() {
       return [...(rooms as unknown as { rooms: Map<string, Room> }).rooms.values()][0]!;
     },
@@ -156,6 +157,103 @@ describe('KNPS-02: fila de saída cheia', () => {
   });
 });
 
+describe('KNPS Fase 1: ordem → resultado e fila de saída', () => {
+  /** Partida contra a IA já começada, no começo de um tick par (o próximo fica fora da cadência). */
+  async function started() {
+    const r = room();
+    await r.send({ t: 'hello', protocol: PROTOCOL_VERSION, token: 'ana' });
+    await r.send({ t: 'create_room', mode: 'vs_ai', countryId: 'BRA' });
+    await r.send({ t: 'start' });
+    r.room.advance();
+    if (r.room.tick % 2 === 1) r.room.advance();
+    const mine = snaps(r.sent)
+      .at(-1)!
+      .s.units.find((u) => u.owner === 0)!;
+    const move = (dx: number) => r.send({ t: 'cmd', cmd: { type: 'move', unitIds: [mine.id], x: mine.x + dx, y: mine.y } });
+    return { r, move, orders: () => r.room.knps.orderMs.count };
+  }
+
+  it('uma amostra por ordem entregue, no snapshot extra ou no normal; várias ordens no mesmo tick contam uma vez', async () => {
+    const { r, move, orders } = await started();
+    expect(r.room.knps.summary().orderMs).toBeNull();
+    await move(2);
+    await move(3);
+    r.room.advance(); // tick ímpar: snapshot extra (KNPS-03)
+    expect(orders()).toBe(1);
+    await move(4);
+    r.room.advance(); // tick par: snapshot normal
+    expect(r.room.tick % 2).toBe(0);
+    expect(orders()).toBe(2);
+    // sem ordem nova, nada muda
+    r.room.advance();
+    r.room.advance();
+    expect(orders()).toBe(2);
+    const o = r.room.knps.summary().orderMs!;
+    expect(o.p50).toBeGreaterThanOrEqual(0);
+    expect(o.max).toBeGreaterThanOrEqual(o.p95);
+  });
+
+  it('a pilotagem do drone e as ordens com o jogo pausado (ou de antes da pausa) ficam fora da medida', async () => {
+    const { r, move, orders } = await started();
+    await r.send({ t: 'cmd', cmd: { type: 'drone_steer', droneId: 1, turn: 1, climb: 0, throttle: 1 } });
+    r.room.advance();
+    expect(orders()).toBe(0);
+    await r.send({ t: 'pause', paused: true });
+    await move(2);
+    await r.send({ t: 'pause', paused: false });
+    r.room.advance();
+    r.room.advance();
+    expect(orders()).toBe(0);
+    // ordem dada antes da pausa: o tempo parado não vira atraso (o laço descarta a medida enquanto está pausado)
+    await move(3);
+    await r.send({ t: 'pause', paused: true });
+    (r.room as unknown as { onLoop: () => void }).onLoop();
+    await r.send({ t: 'pause', paused: false });
+    r.room.advance();
+    r.room.advance();
+    expect(orders()).toBe(0);
+  });
+
+  it('com a fila cheia a ordem espera o primeiro snapshot que sai de fato; a fila é amostrada a cada snapshot', async () => {
+    const { r, move, orders } = await started();
+    r.ws.bufferedAmount = KNPS_SEND_QUEUE_LIMIT + 1;
+    await move(2);
+    for (let i = 0; i < 4; i++) r.room.advance();
+    expect(orders()).toBe(0);
+    r.ws.bufferedAmount = 5000;
+    r.room.advance();
+    r.room.advance();
+    expect(orders()).toBe(1);
+    expect(r.room.knps.summary().queueBytes.max).toBe(5000);
+  });
+
+  it('o agregado do /health traz ordem → resultado, maior atraso do laço e fila de saída', async () => {
+    const { r, move } = await started();
+    expect(r.rooms.stats().knps).toMatchObject({ orderP50Ms: 0, orderP95Ms: 0, orderMaxMs: 0, queueMaxBytes: 0 });
+    r.ws.bufferedAmount = 1234;
+    await move(2);
+    r.room.advance();
+    r.room.advance();
+    r.room.knps.loopLag.push(80);
+    const k = r.rooms.stats().knps;
+    expect(k.orderMaxMs).toBeGreaterThan(0);
+    expect(k.orderP95Ms).toBeGreaterThan(0);
+    expect(k.queueMaxBytes).toBe(1234);
+    expect(k.loopLagMaxMs).toBe(80);
+  });
+
+  it('a queda descarta a ordem em espera (a medida é do servidor, não da rede do jogador)', async () => {
+    const { r, move, orders } = await started();
+    r.ws.bufferedAmount = KNPS_SEND_QUEUE_LIMIT + 1;
+    await move(2);
+    r.room.advance();
+    r.room.onDisconnect(r.conn);
+    r.ws.bufferedAmount = 0;
+    expect((r.room as unknown as { orderApplied: Map<number, number> }).orderApplied.size).toBe(0);
+    expect(orders()).toBe(0);
+  });
+});
+
 describe('KNPS: amostras do servidor', () => {
   it('percentis numa janela fixa', () => {
     const s = new RollingSamples(10);
@@ -163,6 +261,23 @@ describe('KNPS: amostras do servidor', () => {
     expect(s.count).toBe(10);
     expect(s.pct(0.5)).toBe(21);
     expect(s.pct(0.95)).toBe(25);
+  });
+
+  it('maior amostra da janela (o travamento raro que o p95 esconde)', () => {
+    const s = new RollingSamples(10);
+    expect(s.max()).toBe(0);
+    for (const v of [3, 1, 90, 2]) s.push(v);
+    expect(s.max()).toBe(90);
+    for (let i = 0; i < 10; i++) s.push(1);
+    expect(s.max()).toBe(1);
+  });
+
+  it('mensagens barradas pelo limite de ritmo: conta todas e as conexões uma vez', () => {
+    const before = { ...rateLimited };
+    for (let v = 1; v <= 5; v++) noteRateLimited(v);
+    noteRateLimited(1);
+    expect(rateLimited.messages - before.messages).toBe(6);
+    expect(rateLimited.connections - before.connections).toBe(2);
   });
 });
 

@@ -195,6 +195,13 @@ export class GameClient {
   }
 
   send(msg: ClientMessage): boolean {
+    const ok = this.trySend(msg);
+    // KNPS Fase 1 (13/12): ordem que não saiu fica contada no painel de conexão (a pilotagem do drone, 10/s, fica fora)
+    if (!ok && ((msg.t === 'cmd' && msg.cmd.type !== 'drone_steer') || msg.t === 'national')) this.stats.orderUnsent();
+    return ok;
+  }
+
+  private trySend(msg: ClientMessage): boolean {
     if (this.ws?.readyState !== WebSocket.OPEN) return false;
     // antes do welcome, só o hello: o resto chegava ao servidor antes da identificação (22/11)
     if (msg.t !== 'hello' && this.status !== 'connected') return false;

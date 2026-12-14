@@ -28,6 +28,11 @@ export interface NetSummary {
   kbps: number;
   /** Quem comprime as mensagens desta conexão (15/11): o WebSocket, o servidor ou ninguém. */
   compression: 'transporte' | 'servidor' | 'nenhuma' | '—';
+  /**
+   * Ordens (`cmd` e `national`) que o jogo não conseguiu mandar desde que a página abriu: conexão caída, reconectando
+   * ou dada como morta (KNPS Fase 1, 13/12). O servidor nunca as recebeu.
+   */
+  unsentOrders: number;
   quality: 'boa' | 'instável' | 'ruim' | 'medindo';
   reasons: string[];
 }
@@ -47,6 +52,8 @@ export class NetStats {
   private bytes: { at: number; n: number }[] = [];
   /** Definido pelo GameClient ao abrir a conexão. */
   compression: NetSummary['compression'] = '—';
+  /** Contagem da sessão inteira: o `reset` de uma conexão nova não a zera (é justamente a queda que interessa). */
+  private unsent = 0;
 
   constructor(private readonly now: () => number = () => performance.now()) {}
 
@@ -80,6 +87,11 @@ export class NetStats {
       this.arrivals.push(t);
       if (this.arrivals.length > 101) this.arrivals.shift();
     }
+  }
+
+  /** Uma ordem do jogador não saiu (o GameClient recusou o envio). */
+  orderUnsent(): void {
+    this.unsent++;
   }
 
   /** Esquece tudo (nova conexão): números de uma conexão antiga não descrevem a atual. */
@@ -119,6 +131,7 @@ export class NetStats {
       gapP95: pct(gaps, 0.95),
       kbps,
       compression: this.compression,
+      unsentOrders: this.unsent,
       quality: 'medindo',
       reasons: [],
     };

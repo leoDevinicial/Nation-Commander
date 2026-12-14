@@ -110,6 +110,25 @@ describe('GameClient: reconexão', () => {
     expect(c.send({ t: 'surrender' })).toBe(false);
     expect(c.status).toBe('reconnecting');
   });
+
+  it('ordem que não sai fica contada no painel de conexão e a conta sobrevive à reconexão (KNPS Fase 1)', async () => {
+    const c = await connect();
+    const unsent = () => c.stats.summary().unsentOrders;
+    expect(c.send({ t: 'cmd', cmd: { type: 'stop', unitIds: [1] } })).toBe(true);
+    expect(unsent()).toBe(0);
+    FakeWs.all[0]!.onclose?.({ code: 1006, reason: '' });
+    expect(c.status).toBe('reconnecting');
+    expect(c.send({ t: 'cmd', cmd: { type: 'stop', unitIds: [1] } })).toBe(false);
+    expect(c.send({ t: 'national', cmd: { type: 'set_research', techId: null } })).toBe(false);
+    // a pilotagem do drone (10/s) e mensagens que não são ordem não contam
+    expect(c.send({ t: 'cmd', cmd: { type: 'drone_steer', droneId: 1, turn: 0, climb: 0, throttle: 1 } })).toBe(false);
+    expect(c.send({ t: 'view', rect: [0, 0, 1, 1] })).toBe(false);
+    expect(unsent()).toBe(2);
+    await vi.advanceTimersByTimeAsync(300);
+    await FakeWs.all[1]!.accept();
+    expect(c.status).toBe('connected');
+    expect(unsent()).toBe(2);
+  });
 });
 
 describe('GameClient: compressão pelo servidor e snapshots delta (15/11)', () => {

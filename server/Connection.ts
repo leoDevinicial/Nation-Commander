@@ -89,9 +89,14 @@ export class Connection {
     return this.appDeflate ? 'servidor' : 'nenhuma';
   }
 
+  /** Bytes na fila de saída desta conexão (ainda não entregues ao sistema). */
+  queuedBytes(): number {
+    return this.ws.bufferedAmount ?? 0;
+  }
+
   /** KNPS-02: a fila de saída desta conexão passou do limite (rede do jogador não está dando conta). */
   congested(): boolean {
-    return (this.ws.bufferedAmount ?? 0) > KNPS_SEND_QUEUE_LIMIT;
+    return this.queuedBytes() > KNPS_SEND_QUEUE_LIMIT;
   }
 
   allowMessage(): boolean {

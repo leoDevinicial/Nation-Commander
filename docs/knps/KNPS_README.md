@@ -35,6 +35,7 @@ Legenda: **feito** (código + teste + medição), **parcial**, **proposto**, **f
 | KNPS-09 | Snapshot por diferença (delta): só as unidades, prédios, nações e campos que mudaram; keyframe a cada 150 envios e na reconexão | feito (15/11) | `shared/net/delta.ts`, `Room.snapshotJson`, `GameClient` | `shared/test/delta.test.ts` (600 snapshots aleatórios idênticos, ordem inclusive), testes de servidor lendo pelo decodificador; ver `KNPS_DELTA_E_FLUIDEZ.md` |
 | KNPS-14 | Compressão pelo servidor quando o WebSocket chega sem permessage-deflate (proxy no caminho): o navegador avisa no `hello` (`inflate`) e recebe binário deflate-raw | feito (15/11) | `Connection.sendRaw`, `GameClient` (`DecompressionStream`), `/health` → `compression`, painel → "Compressão" | `server/appDeflate.test.ts`, `src/test/gameClient.test.ts`; navegador com `KNPS_NO_DEFLATE=1` |
 | KNPS-15 | Interpolação sem engasgo: parte do ponto desenhado e folga pela oscilação medida na chegada | feito (15/11) | `src/game/net/interp.ts`, `GameRuntime`, `AirLayer`, `CargoLayer` | `src/test/interp.test.ts` (rede irregular: 61 quadros parados e salto de 0,94 → 0 e 0,21) |
+| KNPS-16 | Medições da Fase 1 de 13/12: ordem → resultado (p50, p95, maior), maior atraso do laço, fila de saída (p95, maior), mensagens barradas pelo limite de ritmo e ordens não enviadas no painel | feito (13/12), falta ler em produção | `server/knps/stats.ts`, `Room` (`orderQueued`/`orderApplied`), `/health` → `knps`, `NetStats.orderUnsent`, painel → "Ordens não enviadas" | `server/knps.test.ts`, `src/test/gameClient.test.ts`, `src/test/netStats.test.ts`; `knps-fase0.ts ordem` (medida externa e interna iguais) |
 | KNPS-10 | WebTransport (UDP/QUIC) | não viável na hospedagem atual | — | precisa de HTTP/3 com UDP no servidor; o Render não oferece para serviços web |
 | — | Rollback / lockstep | não se aplica | — | simulação grande com IA, economia e eventos irreversíveis; servidor autoritativo é o modelo certo (auditoria, seção 2) |
 
@@ -73,7 +74,9 @@ Partida contra bots no servidor, sem rede: tamanho dos snapshots, kbit/s, ganho 
 curl -s http://localhost:8787/health
 ```
 
-Inclui `knps`: pior tick p95, atraso do laço p95, snapshots enviados, extras e pulados.
+Inclui `knps`: pior tick p95, atraso do laço p95 e maior, ordem → resultado (p50, p95, maior), fila de saída (p95 e
+maior, em bytes), snapshots enviados, extras e pulados, e as mensagens barradas pelo limite de ritmo desde que o
+processo subiu (`rateLimitedMsgs`, `rateLimitedConns`). Ver [Fase 0 de 13/12, seção 8](KNPS_FASE0_13_12.md#8-fase-1-1312-medições-p5).
 
 Configuração de várias regiões: [guia regional](KNPS_REGIONAL_INFRASTRUCTURE.md#como-ligar-várias-regiões-knps-08).
 
