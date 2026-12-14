@@ -68,3 +68,13 @@ Al Zubarah no Catar; fortes Al Jahili, Al Fahidi e Qasr Al Hosn):
 ## Orçamento
 
 Entre ~480 e ~6.200 triângulos por modelo (teste), dentro do limite do projeto. Os lotes ficam abaixo de 2.500.
+
+
+## Estilo de Dushanbe (1.8.40)
+
+A pedido do responsável, a partir de uma foto aérea de uma cidade tajique moderna, a tradição tajique passou a seguir a
+Dushanbe de hoje: paredes brancas, telhados baixos de quatro águas em chapa vermelha (`TAJIK.roofRed`, padrão de
+`tajikBlock` e do lote havli) ou verde (`roofGreen`: alojamento do quartel e casa de chá do bazar), via `hipRoof`. A
+prefeitura é uma sede de governo (hukumat) de três andares com entrada de colunas e praça na frente: eixo central,
+mastro alto sobre base redonda, canteiros de grama com arbustos, três chafarizes octogonais e postes. Sem escrita nem
+símbolo; a bandeira usa a cor da nação.

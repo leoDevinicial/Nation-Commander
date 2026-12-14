@@ -52,6 +52,11 @@ export const TAJIK = {
   adobe: '#c8ac82',
   adobeDark: '#a88b63',
   roofEarth: '#b39872',
+  /** Chapa dos telhados de quatro águas das cidades tajiques de hoje (Dushanbe, Khujand): vermelho e verde. */
+  roofRed: '#a3443a',
+  roofGreen: '#3f7f57',
+  lawn: '#5f8f45',
+  paving: '#cfc9bd',
   brick: '#b98d5e',
   stone: '#968b7b',
   wood: '#8a5a34',
@@ -359,7 +364,7 @@ function gulfCourtyardHouse(v: number): ModelLayers {
 }
 
 /** Casa de pátio tajique (havli): bloco caiado com aivan voltado para o pátio, latada de uva, kat e damasqueiro. */
-function tajikHavli(): ModelLayers {
+function tajikHavli(roof: string = TAJIK.roofRed): ModelLayers {
   const l = layers();
   const { body: b, accent: a, glass: g } = l;
   b.box(1.96, 0.04, 1.96, TAJIK.ground, [0, 0.02, 0]);
@@ -377,8 +382,7 @@ function tajikHavli(): ModelLayers {
   const bh = 0.62;
   b.box(1.5, bh, 0.66, TAJIK.ganch, [0, 0.04 + bh / 2, -0.58]);
   b.box(1.5, 0.08, 0.66, TAJIK.adobeDark, [0, 0.04 + 0.04, -0.58]);
-  b.box(1.62, 0.06, 0.78, TAJIK.roofEarth, [0, 0.04 + bh + 0.03, -0.58]);
-  for (let k = 0; k < 9; k++) b.box(0.03, 0.03, 0.06, TAJIK.woodDark, [-0.72 + k * 0.18, 0.04 + bh - 0.02, -0.22]);
+  hipRoof(b, 0, 0.04 + bh + 0.02, -0.58, 1.5, 0.66, 0.26, roof, 0.12);
   // janelas e portas de madeira azul que dão para o aivan
   for (const x of [-0.45, 0.45]) {
     g.box(0.18, 0.2, 0.01, '#ffffff', [x, 0.04 + 0.33, -0.245]);
@@ -638,10 +642,37 @@ function gulfMarket(): { base: ModelLayers; height: number } {
   return { base: l.build(), height: 2.4 };
 }
 
-/** Bloco tajique caiado com telhado de terra, beiral de vigas e soco de adobe. */
-function tajikBlock(b: PartBuilder, x: number, z: number, w: number, d: number, h: number, y = 0.04, wall: string = TAJIK.ganch): void {
+/**
+ * Telhado de quatro águas em chapa (16/12, referência do responsável: vista aérea de uma cidade tajique, "estilo de
+ * Dushanbe"): beiral saliente, caimento baixo e cumeeira ao longo do lado maior.
+ */
+export function hipRoof(b: PartBuilder, x: number, y: number, z: number, w: number, d: number, h: number, color: string, over = 0.1): void {
+  const W = w / 2 + over;
+  const D = d / 2 + over;
+  const r = Math.max(0, (w - d) / 2);
+  const q = Math.max(0, (d - w) / 2);
+  b.convex(
+    [
+      [x - W, y, z - D],
+      [x + W, y, z - D],
+      [x - W, y, z + D],
+      [x + W, y, z + D],
+      [x - r, y + h, z - q],
+      [x + r, y + h, z + q],
+    ],
+    color,
+  );
+  b.box(w + over * 2 + 0.02, 0.03, d + over * 2 + 0.02, color, [x, y - 0.015, z]);
+}
+
+/** Bloco tajique caiado com soco de adobe e telhado: de terra com beiral de vigas, ou de quatro águas em chapa. */
+function tajikBlock(b: PartBuilder, x: number, z: number, w: number, d: number, h: number, y = 0.04, wall: string = TAJIK.ganch, hip: string | null = TAJIK.roofRed): void {
   b.box(w, h, d, wall, [x, y + h / 2, z]);
   b.box(w + 0.01, 0.1, d + 0.01, TAJIK.adobeDark, [x, y + 0.05, z]);
+  if (hip) {
+    hipRoof(b, x, y + h + 0.03, z, w, d, Math.min(0.45, Math.min(w, d) * 0.3), hip);
+    return;
+  }
   b.box(w + 0.14, 0.07, d + 0.14, TAJIK.roofEarth, [x, y + h + 0.035, z]);
   const n = Math.max(3, Math.round(w / 0.2));
   for (let k = 0; k < n; k++) for (const s of [-1, 1]) b.box(0.03, 0.03, 0.07, TAJIK.woodDark, [x - w / 2 + (w * (k + 0.5)) / n, y + h - 0.02, z + s * (d / 2 + 0.02)]);
@@ -699,30 +730,58 @@ function tajikResidential(): { base: ModelLayers; height: number } {
 }
 
 /**
- * Tajique, prefeitura (2×2): bloco de dois andares com o portal pishtaq no centro e as alas em aivan de colunas altas de
- * madeira entalhada, como nas casas de chá e salões públicos de Dushanbe e Istaravshan.
+ * Tajique, prefeitura (2×2), no feitio dos hukumat das cidades tajiques de hoje (referência do responsável, 16/12):
+ * prédio administrativo branco de três andares com telhado de quatro águas vermelho, entrada central saliente com
+ * colunas, e a praça na frente com o mastro alto sobre a base redonda, canteiros geométricos e fontes octogonais.
  */
 function tajikCityHall(): { base: ModelLayers; height: number } {
   const l = layers();
   const { body: b, accent: a, glass: g } = l;
-  b.box(3.96, 0.04, 3.96, TAJIK.ground, [0, 0.02, 0]);
-  b.box(3.6, 0.08, 1.9, TAJIK.stone, [0, 0.08, 0.6]);
-  tajikBlock(b, 0, -0.75, 3.5, 1.7, 1.3);
-  // friso de azulejo sob o beiral
-  b.box(3.52, 0.07, 0.012, TAJIK.tile, [0, 0.04 + 1.18, 0.105]);
-  b.box(3.52, 0.025, 0.012, TAJIK.ochre, [0, 0.04 + 1.12, 0.105]);
-  // alas em aivan de pé-direito alto
-  aivan(b, -1.7, -0.65, 0.1, 0.55, 1.0, 0.12);
-  aivan(b, 0.65, 1.7, 0.1, 0.55, 1.0, 0.12);
-  for (const x of [-1.4, -0.95, 0.95, 1.4]) blueWindow(b, g, x, 0.04 + 0.55, 0.105, 0.2, 0.34);
-  pishtaq(b, 0, 0.1, 1.15, 1.75);
-  // escadaria e jardim com canteiros e a fonte baixa de pedra (hauz)
-  b.box(1.2, 0.04, 0.3, TAJIK.stone, [0, 0.14, 1.65]);
-  b.box(0.9, 0.06, 0.5, TAJIK.stone, [0, 0.07, 1.25]);
-  b.box(0.75, 0.02, 0.38, '#4a7f93', [0, 0.11, 1.25]);
-  for (const x of [-1.3, 1.3]) fruitTree(b, x, 1.4);
-  flagpole(b, a, 1.5, 0.04 + 1.37, -1.4, 1.1);
-  return { base: l.build(), height: 2.2 };
+  b.box(3.96, 0.04, 3.96, TAJIK.paving, [0, 0.02, 0]);
+  // prédio nos fundos
+  const h = 1.25;
+  b.box(3.3, h, 1.2, TAJIK.ganch, [0, 0.04 + h / 2, -1.2]);
+  b.box(3.32, 0.1, 1.22, TAJIK.ochre, [0, 0.04 + 0.05, -1.2]);
+  for (const y of [0.45, 0.86]) b.box(3.32, 0.025, 1.22, '#d9d2c4', [0, 0.04 + y, -1.2]);
+  hipRoof(b, 0, 0.04 + h + 0.02, -1.2, 3.3, 1.2, 0.4, TAJIK.roofRed, 0.12);
+  for (let f = 0; f < 3; f++)
+    for (let k = 0; k < 9; k++) {
+      const x = -1.45 + k * 0.3625;
+      if (Math.abs(x) < 0.3) continue;
+      g.box(0.16, 0.22, 0.01, '#ffffff', [x, 0.04 + 0.25 + f * 0.41, -0.595]);
+      b.box(0.2, 0.03, 0.02, '#d9d2c4', [x, 0.04 + 0.12 + f * 0.41, -0.59]);
+    }
+  // entrada saliente com colunas e frontão baixo
+  b.box(0.7, h + 0.15, 0.3, TAJIK.ganch, [0, 0.04 + (h + 0.15) / 2, -0.47]);
+  for (const x of [-0.25, -0.08, 0.08, 0.25]) b.cyl(0.035, 0.04, 0.8, '#f3efe6', [x, 0.04 + 0.4, -0.3], undefined, 8);
+  b.box(0.72, 0.08, 0.12, '#f3efe6', [0, 0.04 + 0.84, -0.3]);
+  g.box(0.3, 0.5, 0.01, '#ffffff', [0, 0.04 + 0.27, -0.315]);
+  hipRoof(b, 0, 0.04 + h + 0.17, -0.47, 0.7, 0.3, 0.18, TAJIK.roofRed, 0.05);
+  // praça: eixo central, mastro sobre a base redonda vermelha e branca
+  b.box(0.5, 0.012, 2.4, '#e3ddd0', [0, 0.046, 0.75]);
+  b.cyl(0.42, 0.45, 0.05, '#b04a3e', [0, 0.065, 0.55], undefined, 16);
+  b.cyl(0.3, 0.32, 0.06, '#efe9dc', [0, 0.115, 0.55], undefined, 16);
+  b.cyl(0.03, 0.045, 3.2, '#d8d8d4', [0, 0.14 + 1.6, 0.55], undefined, 8);
+  a.box(0.8, 0.46, 0.015, '#ffffff', [0.42, 0.14 + 3.0, 0.55]);
+  // canteiros em gramado e as fontes octogonais
+  for (const sx of [-1, 1]) {
+    for (const zc of [0.2, 1.3]) {
+      b.box(1.2, 0.03, 0.8, TAJIK.lawn, [sx * 1.15, 0.055, zc]);
+      b.box(0.05, 0.032, 0.8, '#e3ddd0', [sx * 1.15, 0.057, zc]);
+      for (const dx of [-0.45, 0.45]) b.sphere(0.09, '#4f7d36', [sx * 1.15 + dx, 0.17, zc + 0.3], [1, 1.3, 1], 5);
+    }
+    b.cyl(0.24, 0.26, 0.07, '#e3ddd0', [sx * 0.62, 0.075, 1.0], undefined, 8);
+    b.cyl(0.19, 0.19, 0.02, '#4a8fa3', [sx * 0.62, 0.115, 1.0], undefined, 8);
+    b.cyl(0.03, 0.04, 0.16, '#e3ddd0', [sx * 0.62, 0.17, 1.0], undefined, 6);
+  }
+  b.cyl(0.3, 0.32, 0.07, '#e3ddd0', [0, 0.075, 1.65], undefined, 8);
+  b.cyl(0.25, 0.25, 0.02, '#4a8fa3', [0, 0.115, 1.65], undefined, 8);
+  // postes de luz ao longo do eixo
+  for (const z of [0.0, 1.1]) for (const sx of [-1, 1]) {
+    b.cyl(0.012, 0.016, 0.45, '#5a5f63', [sx * 0.33, 0.27, z], undefined, 5);
+    b.sphere(0.03, '#f2eedc', [sx * 0.33, 0.5, z], undefined, 5);
+  }
+  return { base: l.build(), height: 3.4 };
 }
 
 /** Tajique, quartel (2×2): recinto de tijolo cru com a portaria no feitio da Fortaleza de Hisor. */
@@ -756,7 +815,7 @@ function tajikBarracks(): { base: ModelLayers; height: number } {
     b.cyl(0.3, 0.28, 0.06, TAJIK.adobe, [x, 0.04 + 1.08, -1.55], undefined, 10);
   }
   // alojamento com aivan para o pátio
-  tajikBlock(b, 0, -0.9, 2.6, 0.9, 0.62, 0.04, TAJIK.adobe);
+  tajikBlock(b, 0, -0.9, 2.6, 0.9, 0.62, 0.04, TAJIK.adobe, TAJIK.roofGreen);
   aivan(b, -1.2, 1.2, -0.45, 0.35, 0.55, 0.04);
   flagpole(b, a, -1.55, 0.04 + 1.11, -1.55, 1.0);
   return { base: l.build(), height: 2.3 };
@@ -796,7 +855,7 @@ function tajikMarket(): { base: ModelLayers; height: number } {
   b.box(1.15, 0.06, 0.4, TAJIK.roofEarth, [0, 0.04 + 1.28, 2.75]);
   // choikhona: aivan de colunas altas, telhado de terra e kats com mantas
   // (nos fundos, com o aivan voltado para as bancas)
-  tajikBlock(b, 0, -2.45, 4.6, 0.8, 1.0);
+  tajikBlock(b, 0, -2.45, 4.6, 0.8, 1.0, 0.04, TAJIK.ganch, TAJIK.roofGreen);
   aivan(b, -2.2, 2.2, -2.05, 0.7, 0.9, 0.04);
   for (const x of [-1.4, 0, 1.4]) {
     b.box(0.8, 0.05, 0.42, TAJIK.wood, [x, 0.26, -1.68]);

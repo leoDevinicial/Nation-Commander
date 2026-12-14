@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.40',
+    date: '16/12/2026',
+    items: [
+      "Tradição tajique no estilo da Dushanbe de hoje: prédios brancos com telhado de quatro águas vermelho ou verde, e a prefeitura virou uma sede de governo de três andares com praça na frente, mastro alto sobre base redonda, canteiros de grama e chafarizes octogonais. Só no mapa Deserto.",
+    ],
+  },
+  {
     version: '1.8.39',
     date: '16/12/2026',
     items: [
