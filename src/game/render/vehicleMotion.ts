@@ -155,6 +155,12 @@ export function contactsFor(wheels: readonly { x: number; z: number }[], steerAx
 }
 
 export interface VehiclePose {
+  /**
+   * Posição desenhada (plano x/z do mundo). 14/12: o veículo dirige atrás da posição da simulação (vira, depois anda
+   * para a frente) em vez de ser arrastado de lado por ela; fica sempre a menos de `maxLag` dela. Ver `drive`.
+   */
+  x: number;
+  z: number;
   /** Altura do chassi (mundo), arfagem (+ = frente sobe) e rolagem (+ = lado +z desce), em rad. */
   y: number;
   pitch: number;
@@ -196,6 +202,25 @@ const CORNERS: readonly (readonly [number, number])[] = [
 /** Passo máximo de integração: quadros longos (FPS baixo, unidade animada a cada 2 quadros) viram subpassos. */
 const MAX_STEP = 1 / 45;
 
+/** Motorista (`VehicleMotion.drive`): folga máxima até a posição da simulação (mais um tanto por unidade/s). */
+const MAX_LAG = 0.9;
+const LAG_PER_SPEED = 0.45;
+/** Folga extra enquanto o veículo ainda está virando para o destino (some quando ele aponta). */
+const TURN_LAG = 2.5;
+/** Ganho de seguir (folga de cruzeiro = velocidade / ganho), aceleração e frenagem (unidades/s²). */
+const FOLLOW_GAIN = 4;
+const ACCEL = 3;
+const BRAKE = 4.5;
+/** Giro do motorista em relação ao `yawRate` do perfil, e raio mínimo de curva dos veículos de rodas. */
+export const PIVOT_GAIN = 2.5;
+const TURN_RADIUS = 1.1;
+const WHEEL_CREEP_TURN = 0.6;
+/** Chegou (com folga para não ficar indo e voltando) e ré curta para alvo logo atrás. */
+const ARRIVE_IN = 0.12;
+const ARRIVE_OUT = 0.3;
+const REVERSE_ANGLE = 2.3;
+const REVERSE_DIST = 0.9;
+
 export class VehicleMotion {
   readonly profile: VehicleProfile;
   readonly pose: VehiclePose;
@@ -215,6 +240,13 @@ export class VehicleMotion {
   private heaveV = 0;
   private lastSpeed = 0;
   private accel = 0;
+  /** Motorista: velocidade desenhada (para a frente; negativa na ré), ritmo da simulação e "chegou". */
+  private v = 0;
+  private tSpeed = 0;
+  private arrived = true;
+  private turnErr = 0;
+  private lagAllow = 0;
+  private cruise = 0;
   private clock = Math.random() * 10;
   /** Poeira pendente (puffs) a emitir pela `UnitVisual`. */
   dustDue = 0;
@@ -237,7 +269,7 @@ export class VehicleMotion {
     const fixed = contacts.filter((c) => c.steer === 0);
     const pivot = fixed.length ? fixed.reduce((a, c) => a + c.x, 0) / fixed.length : 0;
     this.wheelbase = front ? Math.max(0.4, front.x - pivot) : maxX;
-    this.pose = { y: 0, pitch: 0, roll: 0, yaw: 0, speed: 0, yawRate: 0, steer: 0, travelPos: 0, travelNeg: 0, wheelY: new Float32Array(contacts.length), going: 0, changed: true };
+    this.pose = { x: 0, z: 0, y: 0, pitch: 0, roll: 0, yaw: 0, speed: 0, yawRate: 0, steer: 0, travelPos: 0, travelNeg: 0, wheelY: new Float32Array(contacts.length), going: 0, changed: true };
   }
 
   /** Rodas que encostam no chão, na ordem de `pose.wheelY`. */
@@ -250,9 +282,13 @@ export class VehicleMotion {
     this.started = true;
     this.lastX = x;
     this.lastZ = z;
+    this.pose.x = x;
+    this.pose.z = z;
     this.pose.yaw = heading;
     this.yawV = this.pitchV = this.rollV = this.heaveV = 0;
     this.lastSpeed = this.accel = 0;
+    this.v = this.tSpeed = this.lagAllow = this.cruise = 0;
+    this.arrived = true;
     const t = this.groundTarget(x, z, heading, ground);
     this.sampled = true;
     this.settled = false;
@@ -271,27 +307,42 @@ export class VehicleMotion {
     if (dt <= 0) return this.pose;
     const P = this.profile;
     const pose = this.pose;
-    const dx = x - this.lastX;
-    const dz = z - this.lastZ;
+    const tdx = x - this.lastX;
+    const tdz = z - this.lastZ;
     this.lastX = x;
     this.lastZ = z;
     // salto (reposicionamento, volta de queda): assenta de novo em vez de "voar" até lá
-    if (dx * dx + dz * dz > 9) {
+    if (tdx * tdx + tdz * tdz > 9 || (x - pose.x) ** 2 + (z - pose.z) ** 2 > 25) {
       this.place(x, z, heading, ground);
       return pose;
     }
+    // ritmo da simulação (filtrado): teto da velocidade desenhada e folga permitida
+    this.tSpeed += (Math.hypot(tdx, tdz) / dt - this.tSpeed) * (1 - Math.exp(-dt * 6));
+    // velocidade de cruzeiro da tropa (lembrada por uns segundos: a simulação parou, o desenho ainda alcança no ritmo dela)
+    this.cruise = Math.max(this.tSpeed, this.cruise * Math.exp(-dt / 4));
     const yaw0 = pose.yaw;
+    const x0 = pose.x;
+    const z0 = pose.z;
     const n = Math.max(1, Math.ceil(dt / MAX_STEP));
     const h = dt / n;
-    for (let i = 0; i < n; i++) {
-      // rumo com inércia: mola crítica com giro máximo da classe
-      const err = wrap(heading - pose.yaw);
-      const a = P.yaw.omega * P.yaw.omega * err - 2 * P.yaw.zeta * P.yaw.omega * this.yawV;
-      this.yawV = clamp(this.yawV + a * h, -P.yawRate, P.yawRate);
-      // quase lá e quase parado: encosta no rumo (sem resto de giro para sempre)
-      if (Math.abs(err) < 1e-4 && Math.abs(this.yawV) < 1e-3) this.yawV = 0;
-      pose.yaw = wrap(pose.yaw + this.yawV * h);
+    for (let i = 0; i < n; i++) this.drive(h, x, z, heading);
+    // nunca longe demais da posição real (clique, tiro e seleção continuam valendo nela): o resto vem de lado
+    const ex = x - pose.x;
+    const ez = z - pose.z;
+    const lag = Math.hypot(ex, ez);
+    // manobrando (ainda longe do rumo do destino) a folga cresce: vira primeiro, sem escorregar de lado
+    const turning = clamp((this.turnErr - 0.3) / 1.2, 0, 1);
+    const base = MAX_LAG + this.tSpeed * LAG_PER_SPEED + TURN_LAG * turning;
+    // a folga ganha na manobra só encolhe quando o veículo de fato alcança (nunca é tirada de lado)
+    this.lagAllow = base >= this.lagAllow ? base : Math.max(base, Math.min(this.lagAllow, lag));
+    const maxLag = this.lagAllow;
+    if (lag > maxLag) {
+      const k = (lag - maxLag) / lag;
+      pose.x += ex * k;
+      pose.z += ez * k;
     }
+    const dx = pose.x - x0;
+    const dz = pose.z - z0;
     const dYaw = wrap(pose.yaw - yaw0);
     // andado no sentido da frente desenhada (ré: negativo); a parte de lado é o que o rumo atrasado não cobre
     const fwd = dx * Math.cos(pose.yaw) + dz * Math.sin(pose.yaw);
@@ -317,7 +368,7 @@ export class VehicleMotion {
     // alvo do chassi: plano do chão sob as rodas + aceleração/frenagem + curva
     // parado no mesmo lugar e rumo: o chão já amostrado vale (a maioria das tropas está parada)
     const still = dx === 0 && dz === 0 && dYaw === 0 && this.sampled;
-    const g = still ? this.target : this.groundTarget(x, z, pose.yaw, ground);
+    const g = still ? this.target : this.groundTarget(pose.x, pose.z, pose.yaw, ground);
     this.sampled = true;
     const accelTerm = this.accel >= 0 ? this.accel * P.accelPitch : this.accel * P.brakePitch;
     // marcha à ré: o sentido do coice inverte (a frente sobe ao frear a ré)
@@ -342,8 +393,8 @@ export class VehicleMotion {
     // rodas assentadas e nada andou: ficam onde estão (sem refazer as contas de cada roda)
     for (let i = 0; i < this.contacts.length && !(still && this.settled); i++) {
       const w = this.contacts[i]!;
-      const wx = x + w.x * c - w.z * s;
-      const wz = z + w.x * s + w.z * c;
+      const wx = pose.x + w.x * c - w.z * s;
+      const wz = pose.z + w.x * s + w.z * c;
       const ground = this.bilinear(w.x, w.z) + bumpAt(wx, wz) * amp;
       const plane = pose.y + Math.sin(pose.pitch) * w.x - Math.sin(pose.roll) * w.z;
       const want = clamp(ground - plane, -P.travel, P.travel);
@@ -357,6 +408,60 @@ export class VehicleMotion {
     // poeira: proporcional ao andado, só no chão seco ou na lama (respingo), nunca parado
     if (going && this.surface !== 'road') this.dustDue += Math.abs(fwd) * P.dust * (this.surface === 'grass' ? 0.4 : 1);
     return pose;
+  }
+
+  /**
+   * Motorista (14/12): um subpasso dirigindo a posição desenhada até a da simulação. O carro de esteira gira no lugar
+   * até apontar e só então acelera; o de rodas precisa rolar para virar (raio mínimo `TURN_RADIUS`), então faz a
+   * curva andando devagar. Perto do destino, para e assume o rumo da simulação (mira, desdobramento). Alvo logo atrás:
+   * ré curta, sem dar a volta.
+   */
+  private drive(h: number, x: number, z: number, heading: number): void {
+    const P = this.profile;
+    const pose = this.pose;
+    const tracks = P.drive === 'tracks';
+    const ex = x - pose.x;
+    const ez = z - pose.z;
+    const dist = Math.hypot(ex, ez);
+    if (this.arrived ? dist > ARRIVE_OUT : dist > ARRIVE_IN) this.arrived = false;
+    else this.arrived = true;
+    let dir = 1;
+    let err: number;
+    let vCmd = 0;
+    if (this.arrived) {
+      this.turnErr = 0;
+      // parado: encosta na posição real sem pressa (diferença pequena) e gira para o rumo dela
+      const k = 1 - Math.exp(-h * 2.5);
+      pose.x += ex * k;
+      pose.z += ez * k;
+      err = wrap(heading - pose.yaw);
+    } else {
+      err = wrap(Math.atan2(ez, ex) - pose.yaw);
+      if (Math.abs(err) > REVERSE_ANGLE && dist < REVERSE_DIST) {
+        dir = -1;
+        err = wrap(err + Math.PI);
+      }
+      this.turnErr = Math.abs(err);
+      const vMax = Math.max(this.cruise * 1.25, 0.8);
+      const align = Math.max(0, Math.cos(err));
+      const want = Math.min(vMax, dist * FOLLOW_GAIN);
+      vCmd = want * align * align * align;
+      // rodas: sem rolar não vira (curva andando devagar)
+      if (!tracks) vCmd = Math.max(vCmd, want * 0.45);
+      vCmd *= dir;
+    }
+    const speeding = vCmd * this.v >= 0 && Math.abs(vCmd) > Math.abs(this.v);
+    const a = (speeding ? ACCEL : BRAKE) * h;
+    this.v += clamp(vCmd - this.v, -a, a);
+    // giro: esteira gira no lugar; roda só com o veículo rolando (mais um resto lento para acertar o rumo parado)
+    // (parado, acerta o rumo da simulação no giro da classe; manobrando, um tanto de giro com pouca velocidade)
+    const cap = tracks ? P.yawRate * PIVOT_GAIN : this.arrived ? P.yawRate : Math.min(P.yawRate * PIVOT_GAIN, Math.abs(this.v) / TURN_RADIUS + WHEEL_CREEP_TURN);
+    const acc = P.yaw.omega * P.yaw.omega * err - 2 * P.yaw.zeta * P.yaw.omega * this.yawV;
+    this.yawV = clamp(this.yawV + acc * h, -cap, cap);
+    if (Math.abs(err) < 1e-4 && Math.abs(this.yawV) < 1e-3) this.yawV = 0;
+    pose.yaw = wrap(pose.yaw + this.yawV * h);
+    pose.x += Math.cos(pose.yaw) * this.v * h;
+    pose.z += Math.sin(pose.yaw) * this.v * h;
   }
 
   /**

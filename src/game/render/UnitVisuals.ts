@@ -1175,7 +1175,8 @@ export class UnitVisual {
     const naval = UNITS[this.type].naval;
     if (naval && this.death === null) this.steer(dt);
     const fp = naval ? this.floatPose(dt) : null;
-    this.group.position.set(this.renderPos.x, (fp ? fp.y : this.vm ? this.vmY : 0) + this.airborne, this.renderPos.y);
+    // veículo: a posição desenhada vem do motorista (`VehicleMotion.drive`); nos quadros sem animação, a mesma folga
+    this.group.position.set(this.renderPos.x + this.vmOffX, (fp ? fp.y : this.vm ? this.vmY : 0) + this.airborne, this.renderPos.y + this.vmOffZ);
     if (fp && this.death === null) {
       this.body.rotation.x = fp.roll;
       this.body.rotation.z = fp.pitch + this.kickAngle();
@@ -1257,7 +1258,7 @@ export class UnitVisual {
       const spacing = 0.34;
       if (this.markAcc >= spacing) {
         this.markAcc %= spacing;
-        this.treadMarks.add(this.renderPos.x, this.renderPos.y, this.drawnFacing, treads.gauge, treads.width * 0.95, spacing * 1.08);
+        this.treadMarks.add(vp ? vp.x : this.renderPos.x, vp ? vp.z : this.renderPos.y, this.drawnFacing, treads.gauge, treads.width * 0.95, spacing * 1.08);
       }
     }
     const going = moving && Math.abs(step) > 1e-4;
@@ -1283,7 +1284,9 @@ export class UnitVisual {
       this.fireKick *= Math.exp(-dt * 6);
       const kick = this.fireKick * Math.sin((1 - this.fireKick) * Math.PI * 1.6) * 0.035;
       this.vmY = vp.y + vib.y;
-      this.group.position.y = this.vmY + this.airborne;
+      this.vmOffX = vp.x - this.renderPos.x;
+      this.vmOffZ = vp.z - this.renderPos.y;
+      this.group.position.set(vp.x, this.vmY + this.airborne, vp.z);
       this.body.rotation.x = vp.roll;
       this.body.rotation.z = vp.pitch + vib.pitch + kick;
       this.emitDust(vp.speed);
@@ -1321,6 +1324,18 @@ export class UnitVisual {
 
   /** Altura do chassi do veículo (chão + mola), mantida nos quadros sem animação. */
   private vmY = 0;
+  /**
+   * Onde a tropa está desenhada no plano (x, y da simulação). Igual a `renderPos`, menos nos veículos, que dirigem
+   * um pouco atrás dela (`VehicleMotion.drive`): tiro, clique e seleção miram aqui.
+   */
+  get drawnXY(): THREE.Vector2 {
+    return this.drawnV.set(this.renderPos.x + this.vmOffX, this.renderPos.y + this.vmOffZ);
+  }
+  private readonly drawnV = new THREE.Vector2();
+
+  /** Folga do veículo desenhado em relação à posição da simulação (motorista). */
+  private vmOffX = 0;
+  private vmOffZ = 0;
 
   /** Poeira (ou respingo na lama) atrás das rodas/esteiras, no ritmo do andado (ver `VehicleMotion.dustDue`). */
   private emitDust(speed: number): void {
@@ -1338,7 +1353,7 @@ export class UnitVisual {
       // atrás de uma das esteiras/rodas de trás, alternando o lado
       const lz = (i % 2 === 0 ? 1 : -1) * gauge * (0.9 + Math.random() * 0.2);
       const lx = back * half * (0.9 + Math.random() * 0.15);
-      this.dust(this.renderPos.x + lx * c - lz * sn, this.vmY + 0.08, this.renderPos.y + lx * sn + lz * c, strength, vm.surface === 'mud');
+      this.dust(this.group.position.x + lx * c - lz * sn, this.vmY + 0.08, this.group.position.z + lx * sn + lz * c, strength, vm.surface === 'mud');
     }
   }
 

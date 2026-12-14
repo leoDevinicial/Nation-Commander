@@ -65,6 +65,8 @@ describe('animações das unidades', () => {
       v.renderPos.x += 0.1;
       v.update(1 / 30, true, null, 1, false, cam);
     }
+    // o veículo desenhado vem um pouco atrás (motorista, 1.8.24): parado, ele alcança
+    for (let i = 0; i < 45; i++) v.update(1 / 30, false, null, 1, false, cam);
     // 6 de distância a cada 0,34: ~17 pares
     expect(count()).toBeGreaterThanOrEqual(30);
     v.dispose();

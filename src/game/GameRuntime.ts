@@ -1436,7 +1436,7 @@ export class GameRuntime {
       const attacker = this.units.get(e.attackerId)!;
       const kind = unitModel(attacker.visual.type).shot!;
       const target = this.units.get(e.targetId);
-      const tp = target ? target.visual.renderPos : new THREE.Vector2(e.to.x, e.to.y);
+      const tp = target ? target.visual.drawnXY.clone() : new THREE.Vector2(e.to.x, e.to.y);
       const ty = target ? (UNITS[target.visual.type].armor === 'vehicle' ? 0.6 : 0.7) : 1.2;
       attacker.visual.onFire();
       this.closeUpRecoilShake(attacker.visual.renderPos, attacker.visual.type);
@@ -1455,7 +1455,7 @@ export class GameRuntime {
       // no tempo do som); a fragata atira granada em arco, que levanta a coluna d'água junto do navio alvo
       const attacker = this.units.get(e.attackerId)!;
       const target = this.units.get(e.targetId);
-      const tp = target ? target.visual.renderPos : new THREE.Vector2(e.to.x, e.to.y);
+      const tp = target ? target.visual.drawnXY.clone() : new THREE.Vector2(e.to.x, e.to.y);
       attacker.visual.onFire();
       if (UNITS[attacker.visual.type].submarine) {
         const from = attacker.visual.renderPos;
@@ -1471,7 +1471,7 @@ export class GameRuntime {
       const heavy = attacker ? attacker.visual.type === 'tank' : true;
       attacker?.visual.onFire();
       const target = this.units.get(e.targetId);
-      const tp = target ? target.visual.renderPos : new THREE.Vector2(e.to.x, e.to.y);
+      const tp = target ? target.visual.drawnXY.clone() : new THREE.Vector2(e.to.x, e.to.y);
       const from = attacker ? attacker.visual.muzzleWorld() : new THREE.Vector3(e.from.x, 2, e.from.y);
       const to = new THREE.Vector3(tp.x, target ? 0.7 : 1.4, tp.y);
       // antitanque: foguete da bazuca com sopro traseiro e o impacto compacto próprio
@@ -4770,7 +4770,7 @@ export class GameRuntime {
     const v = new THREE.Vector3();
     for (const t of this.units.values()) {
       if (t.snap.owner !== this.mySlot) continue;
-      v.set(t.visual.renderPos.x, 0.5, t.visual.renderPos.y).project(this.camera);
+      v.set(t.visual.drawnXY.x, 0.5, t.visual.drawnXY.y).project(this.camera);
       const sx = r.left + ((v.x + 1) / 2) * r.width;
       const sy = r.top + ((1 - v.y) / 2) * r.height;
       if (sx >= minX && sx <= maxX && sy >= minY && sy <= maxY) this.selection.add(t.snap.id);
@@ -4817,7 +4817,7 @@ export class GameRuntime {
     let best: number | null = null;
     let bestD = Infinity;
     for (const t of this.units.values()) {
-      const d = t.visual.renderPos.distanceTo(p) - UNITS[t.snap.type].radius;
+      const d = t.visual.drawnXY.distanceTo(p) - UNITS[t.snap.type].radius;
       if (d < 0.9 && d < bestD) {
         bestD = d;
         best = t.snap.id;

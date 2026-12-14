@@ -245,7 +245,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   roda, esteira por lado, esterço e vibração), aplicado pela `UnitVisual` (`vm`, `drawnFacing` dos veículos é o rumo
   desenhado) com o chão do mapa (`GameRuntime.vehicleGround`, `wireUnit`) e poeira (`Effects.vehicleDust`). Rodas de
   apoio, motriz e tensora são peças com pivô no eixo (`UnitMotion.wheels[].kind`), elos por lado (`treads.links`).
-  Só visual; teste em `src/test/veiculos.test.ts`.
+  Motorista (1.8.24): a posição desenhada dirige atrás da simulação (vira e depois anda, `VehicleMotion.drive`,
+  `pose.x/z`); tiro e clique usam `UnitVisual.drawnXY`. Só visual; teste em `src/test/veiculos.test.ts`.
 - Vaga de carga e formação (`docs/GARAGEM_E_FORMACAO.md`, 14/12, 1.8.22): o caminhão da caravana é desenhado numa vaga
   (`render/caravanDock.ts`, `dockPose`; modelo `loadingBay`) do lado da estrada no QG e na prefeitura, nunca dentro do
   prédio; a simulação segue do centro ao centro. Recrutas formam no lado livre do quartel (`formationSlots`); civis nunca andam em linha reta sem caminho e desviam

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { unitModel } from '../game/render/models/unitModels.ts';
-import { contactsFor, FLAT_GROUND, VEHICLE_PROFILES, VehicleMotion, vehicleClass, type VehicleClass, type VehicleGround } from '../game/render/vehicleMotion.ts';
+import { contactsFor, FLAT_GROUND, PIVOT_GAIN, VEHICLE_PROFILES, VehicleMotion, vehicleClass, type VehicleClass, type VehicleGround } from '../game/render/vehicleMotion.ts';
 import type { UnitType } from '../../shared/sim/config.ts';
 
 /** Todos os veículos motorizados em cada era em que o modelo muda (14/12, `docs/VEICULOS_ANIMACAO.md`). */
@@ -87,7 +87,7 @@ describe('veículos: estrutura dos modelos', () => {
 });
 
 describe('veículos: movimento', () => {
-  it('rumo com inércia: não vira no quadro e respeita o giro máximo da classe', () => {
+  it('rumo com inércia: não vira no quadro e respeita o giro máximo da classe (giro do motorista)', () => {
     for (const [type, era] of ROSTER) {
       const vm = motionFor(type, era);
       vm.place(0, 0, 0, FLAT_GROUND);
@@ -97,7 +97,7 @@ describe('veículos: movimento', () => {
         maxRate = Math.max(maxRate, Math.abs(vm.pose.yaw - prev) * 60);
         prev = vm.pose.yaw;
       });
-      expect(maxRate, `${type}@${era}`).toBeLessThanOrEqual(vm.profile.yawRate + 1e-6);
+      expect(maxRate, `${type}@${era}`).toBeLessThanOrEqual(vm.profile.yawRate * PIVOT_GAIN + 1e-6);
       expect(Math.abs(vm.pose.yaw - Math.PI / 2), `${type}@${era}`).toBeLessThan(0.01);
     }
   });
@@ -109,7 +109,7 @@ describe('veículos: movimento', () => {
     expect(vm.pose.travelPos * vm.pose.travelNeg).toBeLessThan(0);
     const a = motionFor('mbt', 1);
     a.place(0, 0, 0, FLAT_GROUND);
-    drive(a, 2, (t) => [t * 3, 0], () => 0);
+    drive(a, 3, (t) => [Math.min(6, t * 3), 0], () => 0);
     expect(Math.abs(a.pose.travelPos - a.pose.travelNeg)).toBeLessThan(1e-6);
     expect(a.pose.travelPos).toBeGreaterThan(5);
   });
@@ -186,7 +186,37 @@ describe('veículos: movimento', () => {
       drive(vm, 4, (t) => [t * 2, 0], () => 0, ramp);
       expect(vm.pose.pitch, `${type}@${era}`).toBeCloseTo(Math.atan(slope), 2);
       // a mola da altura vem um pouco atrás do chão que sobe (poucos centímetros)
-      expect(Math.abs(vm.pose.y - 8 * slope), `${type}@${era}`).toBeLessThan(0.03);
+      // (no ponto desenhado: o veículo vem um pouco atrás da posição da simulação)
+      expect(Math.abs(vm.pose.y - vm.pose.x * slope), `${type}@${era}`).toBeLessThan(0.03);
+    }
+  });
+
+  it('ordem para o lado: vira e anda para a frente, sem ser arrastado de lado, e chega na posição real', () => {
+    for (const [type, era] of ROSTER) {
+      const vm = motionFor(type, era);
+      vm.place(0, 0, 0, FLAT_GROUND);
+      // a simulação sai na hora a 3 u/s para +z (90° do rumo do veículo) e para em z = 6
+      const at = (t: number): [number, number] => [0, Math.min(6, t * 3)];
+      let px = 0;
+      let pz = 0;
+      let side = 0;
+      let total = 0;
+      let maxLag = 0;
+      drive(vm, 6, at, () => Math.PI / 2, FLAT_GROUND, 0, true, (t) => {
+        const dx = vm.pose.x - px;
+        const dz = vm.pose.z - pz;
+        px = vm.pose.x;
+        pz = vm.pose.z;
+        // parte do andado que é de lado em relação à frente desenhada
+        side += Math.abs(-dx * Math.sin(vm.pose.yaw) + dz * Math.cos(vm.pose.yaw));
+        total += Math.hypot(dx, dz);
+        const [x, z] = at(t);
+        maxLag = Math.max(maxLag, Math.hypot(x - vm.pose.x, z - vm.pose.z));
+      });
+      expect(side / total, `${type}@${era} de lado`).toBeLessThan(0.15);
+      expect(maxLag, `${type}@${era} folga`).toBeLessThan(3.5);
+      expect(Math.hypot(vm.pose.x, vm.pose.z - 6), `${type}@${era} chegou`).toBeLessThan(0.15);
+      expect(Math.abs(vm.pose.yaw - Math.PI / 2), `${type}@${era} rumo`).toBeLessThan(0.05);
     }
   });
 

@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.24',
+    date: '14/12/2026',
+    items: [
+      "Veículos dirigem como veículos: ao receber a ordem de ir para o lado ou para trás, o carro de esteira gira no lugar e só então arranca, e o de rodas faz a curva andando. Ele não desliza mais de lado como se fosse puxado pela posição de destino.",
+    ],
+  },
+  {
     version: '1.8.23',
     date: '14/12/2026',
     items: [

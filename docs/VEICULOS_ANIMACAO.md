@@ -128,3 +128,25 @@ tração do perfil bate com o modelo.
   esteira não "abraça" a roda.
 - A infantaria continua em `y = 0` (fora do escopo; na lama ela segue rente ao nível do chão seco).
 - Nada de operação de armas: a torre, o casulo e o Phalanx giram e atiram como antes.
+
+
+## Motorista: vira primeiro, depois anda (14/12, 1.8.24)
+
+Relato com vídeo: ao mandar o veículo para o lado, ele "era puxado". A simulação muda a posição na hora para a nova
+direção, e o rumo desenhado (com inércia) vinha atrás, então o casco deslizava de lado.
+
+Agora a posição desenhada também é do `VehicleMotion` (`pose.x`, `pose.z`, método `drive`):
+- O veículo segue a posição da simulação andando só para a frente (ou em ré curta, quando o destino está logo atrás,
+  `REVERSE_DIST`). A esteira gira no lugar até apontar (velocidade × cos³ do erro de rumo); a roda precisa rolar para
+  virar (raio mínimo `TURN_RADIUS`, mais um giro lento de manobra `WHEEL_CREEP_TURN`). Giro até `yawRate × PIVOT_GAIN`.
+- Velocidade até 1,25× a de cruzeiro da tropa (lembrada por uns segundos, para alcançar depois que a simulação para),
+  com aceleração e frenagem limitadas. Perto do destino ("chegou", com histerese) encosta na posição real e assume o
+  rumo da simulação (mira, desdobramento).
+- Folga máxima `MAX_LAG + velocidade × LAG_PER_SPEED`, mais `TURN_LAG` enquanto ainda vira para o destino; a folga
+  ganha na manobra só encolhe conforme o veículo alcança. Passou do limite, o resto vem de lado (raro). Salto maior
+  que 5 unidades reposiciona.
+- `UnitVisual.drawnXY` é onde o veículo está desenhado: alvo dos tiros, clique e seleção em caixa usam esse ponto.
+  Regras, alcance e posição da simulação não mudam (só visual).
+
+Medido (`5 u/s`, ordem a 90° e 180°): deslize de lado 1–9% do andado (antes, quase tudo no começo da manobra),
+chegada cerca de 1 s depois da simulação. Teste "ordem para o lado" em `src/test/veiculos.test.ts`.
