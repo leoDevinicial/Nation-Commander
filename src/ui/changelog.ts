@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.26',
+    date: '14/12/2026',
+    items: [
+      "Vaga do caminhão da caravana ao lado da estrada: ele sai da pista, estaciona numa baia junto ao QG ou à prefeitura e volta para a estrada na saída. Sem chão livre ao lado, para na estrada como antes.",
+    ],
+  },
+  {
     version: '1.8.25',
     date: '14/12/2026',
     items: [

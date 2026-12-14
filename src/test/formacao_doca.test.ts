@@ -114,4 +114,51 @@ describe("doca de carga das caravanas", () => {
     // passos pequenos: nenhum salto de posição nem de rumo
     expect(maxStep).toBeLessThan(0.2);
   });
+
+  it("baia ao lado da estrada: o caminhão sai da pista, estaciona fora dela e volta, sem salto", () => {
+    const side: Dock = { ...hq, free: (x) => x < 29 }; // só o lado oeste da estrada é livre
+    const mem: { side: DockSide | null } = { side: null };
+    const pose = (y: number, h: number) =>
+      dockPose(30, y, h, side, mem) ?? { x: 30, y, heading: h };
+    let prev = pose(42, -Math.PI / 2);
+    let maxStep = 0;
+    let maxTurn = 0;
+    const walk = (y: number, h: number) => {
+      const p = pose(y, h);
+      maxStep = Math.max(maxStep, Math.hypot(p.x - prev.x, p.y - prev.y));
+      maxTurn = Math.max(
+        maxTurn,
+        Math.abs(
+          Math.atan2(
+            Math.sin(p.heading - prev.heading),
+            Math.cos(p.heading - prev.heading),
+          ),
+        ),
+      );
+      prev = p;
+      return p;
+    };
+    for (let y = 42; y >= 30; y -= 0.02) walk(y, -Math.PI / 2);
+    // estacionado fora da pista (meia pista + meio caminhão), do lado livre, de frente para a porta
+    expect(mem.side!.lat).toBe(1);
+    expect(prev.x).toBeLessThan(30 - CS / 2 - 0.5);
+    expect(Math.cos(prev.heading + Math.PI / 2)).toBeCloseTo(1);
+    for (let y = 30; y <= 42; y += 0.02) walk(y, Math.PI / 2);
+    // de volta à estrada, seguindo a simulação
+    expect(prev.x).toBeCloseTo(30);
+    expect(maxStep).toBeLessThan(0.2);
+    expect(maxTurn).toBeLessThan(0.15);
+  });
+
+  it("sem chão livre ao lado, a vaga continua sobre a estrada", () => {
+    const mem: { side: DockSide | null } = { side: null };
+    const p = dockPose(
+      30,
+      33,
+      -Math.PI / 2,
+      { ...hq, free: () => false },
+      mem,
+    )!;
+    expect(p.x).toBeCloseTo(30);
+  });
 });

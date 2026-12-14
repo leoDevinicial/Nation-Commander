@@ -41,3 +41,11 @@ Mesmo com a formação certa, civis e recrutas ainda subiam nos prédios (relato
   (`sync(..., lots)`, as células de `GameRuntime.lotCells`).
 - Grade nova (prédio ou lote surgiu): quem estava andando refaz a rota até o mesmo destino (`rerouteAll`).
 - Teste em `src/test/citizens.test.ts` ("nunca passa por cima de prédio nem de lote"), que falha no código antigo.
+
+## 4. Baia ao lado da estrada (14/12, 1.8.26)
+- A vaga saiu de cima da estrada: `bayPoint` desloca o caminhão para o lado da pista (`DockSide.lat` = +1/−1,
+  afastamento `bayOffset` = meia célula + 0,7). O lado é escolhido uma vez por `pickLat`, testando o chão em
+  `Dock.free` (dado por `GameRuntime.bayFree`: dentro do mapa, sem água, estrada, lote do zoneamento nem prédio).
+- Sem chão livre nos dois lados, `lat = 0`: a vaga antiga, sobre a estrada.
+- Nos `BAY_RAMP` (2,6) antes da vaga o caminhão sai da pista em curva suave (smoothstep, rumo pela tangente) chegando,
+  e volta a ela saindo; a ré de manobra gira para o lado da baia. Teste: "baia ao lado da estrada... sem salto".

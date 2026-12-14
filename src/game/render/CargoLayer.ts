@@ -123,7 +123,7 @@ export class CargoLayer {
       const k = dockKey(d);
       const side = this.sides.get(k)?.side;
       if (!side) continue;
-      const sk = `${side.ux.toFixed(2)},${side.uy.toFixed(2)}`;
+      const sk = `${side.ux.toFixed(2)},${side.uy.toFixed(2)},${side.lat ?? 0}`;
       const had = this.bays.get(k);
       if (had?.side === sk) continue;
       had?.group.removeFromParent();

@@ -769,10 +769,27 @@ export class GameRuntime {
     for (const b of buildings) {
       if (!((b.type === 'hq' && b.owner === owner) || b.id === cityId)) continue;
       const size = BUILDINGS[b.type].size;
-      out.push({ x: (b.cx + size / 2) * cs, y: (b.cy + size / 2) * cs, half: (size * cs) / 2, cell: cs });
+      out.push({ x: (b.cx + size / 2) * cs, y: (b.cy + size / 2) * cs, half: (size * cs) / 2, cell: cs, free: this.bayFree });
     }
     return out;
   }
+
+  /** Chão livre para a baia do caminhão (sem água, estrada, lote do zoneamento nem prédio). */
+  private readonly bayFree = (x: number, y: number): boolean => {
+    const cs = this.map.cellSize;
+    const cx = Math.floor(x / cs);
+    const cy = Math.floor(y / cs);
+    if (cx < 0 || cy < 0 || cx >= this.map.width || cy >= this.map.height) return false;
+    const i = cy * this.map.width + cx;
+    const t = this.map.terrain[i];
+    if (t === T.Water || t === T.Road || this.lotCells.has(i)) return false;
+    for (const tb of this.buildings.values()) {
+      const b = tb.snap;
+      const size = BUILDINGS[b.type].size;
+      if (cx >= b.cx && cy >= b.cy && cx < b.cx + size && cy < b.cy + size) return false;
+    }
+    return true;
+  };
 
   private onSnapshot(msg: SnapshotMsg): void {
     const s = msg.s;
