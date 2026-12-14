@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.22',
+    date: '14/12/2026',
+    items: [
+      "Vaga de carga no QG e na prefeitura: o caminhão das caravanas não entra mais no prédio. Ele estaciona numa vaga pintada ao lado da estrada, com a faixa da cor da sua nação, de frente para a porta, e na saída dá ré girando antes de voltar para a estrada.",
+      "Recrutas em forma sem invadir os vizinhos: a formação do quartel escolhe o lado com mais espaço livre e nunca ocupa a área de outro prédio, mesmo com muitos recrutas.",
+    ],
+  },
+  {
     version: '1.8.21',
     date: '14/12/2026',
     items: [

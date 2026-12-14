@@ -3,7 +3,8 @@ import type { ShipmentView } from '../../../shared/sim/snapshot.ts';
 import { accentMaterial, aircraftBodyMaterial, bodyMaterial, glassMaterial } from './materials.ts';
 import { lerpAngle } from '../net/interp.ts';
 import type { ModelLayers } from './models/kit.ts';
-import { cargoVehicle } from './models/logistics.ts';
+import { cargoVehicle, loadingBay } from './models/logistics.ts';
+import { bayPoint, dockPose, TRUCK_HALF, type Dock, type DockSide } from './caravanDock.ts';
 import { aircraftModel } from './models/military.ts';
 
 /** Máximo de veículos desenhados ao mesmo tempo (os mais próximos da câmera). */
@@ -14,7 +15,11 @@ const ALTITUDE = { road: 0, rail: 0, sea: 0.05, air: 4.5, caravan: 0 } as const;
 type Mode = ShipmentView['mode'] | 'caravan';
 
 /** O que a camada desenha: um embarque do comércio ou uma caravana interna. */
-export type CargoItem = Pick<ShipmentView, 'id' | 'state' | 'x' | 'y' | 'heading' | 'seller' | 'buyer'> & { mode: Mode };
+export type CargoItem = Pick<ShipmentView, 'id' | 'state' | 'x' | 'y' | 'heading' | 'seller' | 'buyer'> & {
+  mode: Mode;
+  /** Caravana: o QG e a prefeitura das pontas (o caminhão estaciona na vaga, nunca dentro do prédio). */
+  docks?: Dock[];
+};
 
 interface Tracked {
   group: THREE.Group;
@@ -24,7 +29,10 @@ interface Tracked {
   currHeading: number;
   mode: Mode;
   bob: number;
+  docks: Dock[];
 }
+
+const dockKey = (d: Dock): string => `${d.x.toFixed(2)},${d.y.toFixed(2)}`;
 
 const modelCache = new Map<string, ModelLayers>();
 /** Comércio aéreo: o cargueiro da era de quem despacha (turboélice nas eras 1 e 2, o pesado depois). */
@@ -49,6 +57,11 @@ export class CargoLayer {
   private readonly tracked = new Map<number, Tracked>();
   private routeLine: THREE.Line | null = null;
   private routeFor: number | null = null;
+  /** Lado da vaga de cada doca (por prédio) e a vaga desenhada. */
+  private readonly sides = new Map<string, { side: DockSide | null }>();
+  private readonly bays = new Map<string, { group: THREE.Group; side: string }>();
+  private bayModel: ModelLayers | null = null;
+  private dockSet: Dock[] = [];
 
   /** `a0`: fração do trecho já desenhada quando o snapshot chegou (a carga parte dali, sem salto). */
   update(a0: number, shipments: CargoItem[], camTarget: THREE.Vector3, eraOf: (slot: number) => number = () => 1): void {
@@ -74,9 +87,10 @@ export class CargoLayer {
         }
         group.userData.shipmentId = s.id;
         this.group.add(group);
-        t = { group, prev: p.clone(), curr: p.clone(), prevHeading: s.heading, currHeading: s.heading, mode: s.mode, bob: Math.random() * 6 };
+        t = { group, prev: p.clone(), curr: p.clone(), prevHeading: s.heading, currHeading: s.heading, mode: s.mode, bob: Math.random() * 6, docks: s.docks ?? [] };
         this.tracked.set(s.id, t);
       } else {
+        t.docks = s.docks ?? [];
         t.prev.lerp(t.curr, a0);
         t.curr.copy(p);
         t.prevHeading = lerpAngle(t.prevHeading, t.currHeading, a0);
@@ -88,10 +102,56 @@ export class CargoLayer {
       t.group.removeFromParent();
       this.tracked.delete(id);
     }
+    // docas das caravanas que existem agora (vagas de prédio que caiu ou mudou de dono somem)
+    const docks = new Map<string, Dock>();
+    for (const s of shipments)
+      for (const d of s.docks ?? []) {
+        docks.set(dockKey(d), d);
+        this.bayOwner.set(dockKey(d), s.seller);
+      }
+    this.dockSet = [...docks.values()];
+    for (const [k, bay] of this.bays)
+      if (!docks.has(k)) {
+        bay.group.removeFromParent();
+        this.bays.delete(k);
+      }
   }
+
+  /** Vaga de carga desenhada no lado já conhecido de cada doca (refeita se a estrada usada mudou de lado). */
+  private syncBays(): void {
+    for (const d of this.dockSet) {
+      const k = dockKey(d);
+      const side = this.sides.get(k)?.side;
+      if (!side) continue;
+      const sk = `${side.ux.toFixed(2)},${side.uy.toFixed(2)}`;
+      const had = this.bays.get(k);
+      if (had?.side === sk) continue;
+      had?.group.removeFromParent();
+      const l = (this.bayModel ??= loadingBay(TRUCK_HALF * 2 + 0.15));
+      const group = new THREE.Group();
+      for (const [geo, mat] of [
+        [l.body, bodyMaterial()],
+        [l.accent, accentMaterial(this.bayOwner.get(k) ?? 0)],
+      ] as const) {
+        if (!geo.getAttribute('position')) continue;
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+      const at = bayPoint(d, side);
+      group.position.set(at.x, 0, at.y);
+      // +x do modelo aponta para o prédio
+      group.rotation.y = -Math.atan2(-side.uy, -side.ux);
+      this.group.add(group);
+      this.bays.set(k, { group, side: sk });
+    }
+  }
+  /** Dono de cada doca (cor da faixa da vaga). */
+  private readonly bayOwner = new Map<string, number>();
 
   /** Interpola as posições entre snapshots (alpha 0..1) e anima balanço/rotores. */
   frame(alpha: number, dt: number): void {
+    this.syncBays();
     for (const t of this.tracked.values()) {
       const x = t.prev.x + (t.curr.x - t.prev.x) * alpha;
       const y = t.prev.y + (t.curr.y - t.prev.y) * alpha;
@@ -99,8 +159,23 @@ export class CargoLayer {
       dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       t.bob += dt;
       const lift = t.mode === 'sea' ? Math.sin(t.bob * 1.4) * 0.04 : t.mode === 'air' ? Math.sin(t.bob * 2) * 0.08 : 0;
-      t.group.position.set(x, ALTITUDE[t.mode] + lift, y);
-      t.group.rotation.y = -(t.prevHeading + dh * alpha);
+      let px = x;
+      let py = y;
+      let heading = t.prevHeading + dh * alpha;
+      // caravana no terreno do QG ou da prefeitura: estacionada na vaga de carga (ver caravanDock.ts)
+      for (const d of t.docks) {
+        const k = dockKey(d);
+        let mem = this.sides.get(k);
+        if (!mem) this.sides.set(k, (mem = { side: null }));
+        const pose = dockPose(x, y, t.currHeading, d, mem);
+        if (!pose) continue;
+        px = pose.x;
+        py = pose.y;
+        heading = pose.heading;
+        break;
+      }
+      t.group.position.set(px, ALTITUDE[t.mode] + lift, py);
+      t.group.rotation.y = -heading;
       if (t.mode === 'sea') t.group.rotation.z = Math.sin(t.bob * 1.1) * 0.03;
     }
   }
@@ -125,6 +200,10 @@ export class CargoLayer {
 
   dispose(): void {
     this.routeLine?.geometry.dispose();
+    for (const b of this.bays.values()) b.group.removeFromParent();
+    this.bays.clear();
+    if (this.bayModel) for (const g of [this.bayModel.body, this.bayModel.accent, this.bayModel.glass]) g.dispose();
+    this.bayModel = null;
     for (const t of this.tracked.values()) t.group.removeFromParent();
     this.tracked.clear();
     this.group.removeFromParent();

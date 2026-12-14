@@ -385,6 +385,37 @@ export function buildRailStationModel(): Built {
 // ------------------------------------------------------------------ veículos de carga (mapa)
 
 /** Modelo de um veículo de carga por modal (frente para +x), em escala do mapa. */
+/**
+ * Vaga de carga das caravanas (14/12): a célula de estrada colada ao QG ou à prefeitura onde o caminhão estaciona de
+ * frente para o prédio. Piso mais escuro com moldura e zebrado amarelos, faixa na cor da nação junto ao prédio, dois
+ * frades de aço protegendo a fachada e uma placa de "carga" num poste baixo. Referencial: +x aponta para o prédio,
+ * a célula vai de x −`len`/2 a +`len`/2.
+ */
+export function loadingBay(len = 2.8): ModelLayers {
+  const l = layers();
+  const { body: b, accent: a } = l;
+  const W = 1.25;
+  const L = len;
+  const Y = 0.012;
+  b.box(L, 0.006, W, '#4a4d50', [0, Y, 0]);
+  // moldura amarela (a frente, junto ao prédio, fica aberta para a faixa da nação)
+  for (const z of [-W / 2 + 0.03, W / 2 - 0.03]) b.box(L, 0.008, 0.05, '#d8b23a', [0, Y + 0.004, z]);
+  b.box(0.05, 0.008, W, '#d8b23a', [-L / 2 + 0.03, Y + 0.004, 0]);
+  // zebrado no fim da vaga, onde o caminhão encosta
+  for (let k = 0; k < 4; k++) b.box(0.05, 0.008, 0.5, '#d8b23a', [L / 2 - 0.42 + k * 0.1, Y + 0.004, (k % 2 ? -1 : 1) * 0.27], [0, 0.6, 0]);
+  a.box(0.06, 0.01, W - 0.1, '#ffffff', [L / 2 - 0.05, Y + 0.006, 0]);
+  // frades de aço com o topo amarelo, nas quinas junto ao prédio
+  for (const z of [-W / 2 - 0.05, W / 2 + 0.05]) {
+    b.cyl(0.045, 0.05, 0.28, C.metalDark, [L / 2 - 0.05, 0.14, z], undefined, 8);
+    b.cyl(0.047, 0.047, 0.06, '#d8b23a', [L / 2 - 0.05, 0.26, z], undefined, 8);
+  }
+  // placa de carga e descarga num poste baixo, de frente para quem chega
+  b.cyl(0.015, 0.015, 0.5, C.steel, [-L / 2 + 0.12, 0.25, W / 2 + 0.08], undefined, 5);
+  b.box(0.02, 0.18, 0.22, '#e6e6e0', [-L / 2 + 0.12, 0.48, W / 2 + 0.08]);
+  a.box(0.022, 0.05, 0.2, '#ffffff', [-L / 2 + 0.12, 0.53, W / 2 + 0.08]);
+  return l.build();
+}
+
 export function cargoVehicle(mode: 'road' | 'sea' | 'air' | 'caravan'): ModelLayers {
   const l = layers();
   if (mode === 'caravan') {

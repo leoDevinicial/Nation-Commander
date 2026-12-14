@@ -74,6 +74,8 @@ export interface CitizenAgent {
   /** Espera parado (à toa). */
   wait: number;
   heading: number;
+  /** Recruta: rumo do seu lugar na formação (de frente para o quartel). */
+  formationHeading?: number;
   phase: number;
   /** Dentro do edifício onde trabalha (não é desenhado). */
   inside: boolean;
@@ -81,6 +83,68 @@ export interface CitizenAgent {
   hold: THREE.Vector2 | null;
   /** Pose articulada (passada, braços, cabeça; 13/12). */
   walk: WalkerState;
+}
+
+/** Lugar na formação dos recrutas: posição no mundo e o rumo (de frente para o quartel). */
+export interface FormationSlot {
+  pos: THREE.Vector2;
+  heading: number;
+}
+
+/** Recrutas em forma por quartel (8 fileiras de 5); passando disso, os lugares se repetem. */
+const FORMATION_MAX = 40;
+const FORMATION_COLS = 5;
+
+/**
+ * Lugares da formação dos recrutas em volta de um quartel (14/12). A formação vai para o lado com mais chão livre
+ * (em empate, a frente, +y, como antes). Cada coluna da fileira para no primeiro lugar bloqueado: ninguém fica em
+ * cima nem atrás de outro prédio. Se faltar lugar, segue no próximo lado mais livre. `free(cx, cy)` diz se a célula
+ * está livre (sem prédio e passável).
+ */
+export function formationSlots(site: { cx: number; cy: number; size: number; x: number; y: number }, cs: number, free: (cx: number, cy: number) => boolean, max = FORMATION_MAX): FormationSlot[] {
+  const half = (site.size * cs) / 2;
+  // a pessoa ocupa ~0,6: o lugar e os quatro cantos em volta dele precisam estar em célula livre
+  const ok = (x: number, y: number): boolean => {
+    for (const [ox, oy] of [
+      [0, 0],
+      [-0.3, -0.3],
+      [0.3, -0.3],
+      [-0.3, 0.3],
+      [0.3, 0.3],
+    ] as const)
+      if (!free(Math.floor((x + ox) / cs), Math.floor((y + oy) / cs))) return false;
+    return true;
+  };
+  const sides: [number, number][] = [
+    [0, 1],
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+  ];
+  const bySide = sides.map(([nx, ny]) => {
+    const out: FormationSlot[] = [];
+    const heading = Math.atan2(-ny, -nx);
+    const rows = Math.ceil(max / FORMATION_COLS);
+    for (let col = 0; col < FORMATION_COLS; col++) {
+      const along = (col - (FORMATION_COLS - 1) / 2) * 0.62;
+      for (let row = 0; row < rows; row++) {
+        const out_ = half + 0.9 + row * 0.7;
+        const x = site.x + nx * out_ - ny * along;
+        const y = site.y + ny * out_ + nx * along;
+        if (!ok(x, y)) break;
+        out.push({ pos: new THREE.Vector2(x, y), heading, row, col } as FormationSlot & { row: number; col: number });
+      }
+    }
+    // ordem de fileira (a da frente primeiro), da esquerda para a direita
+    (out as (FormationSlot & { row: number; col: number })[]).sort((a, b) => a.row - b.row || a.col - b.col);
+    return out;
+  });
+  const order = [0, 1, 2, 3].sort((a, b) => bySide[b]!.length - bySide[a]!.length || a - b);
+  const slots: FormationSlot[] = [];
+  for (const i of order) for (const s of bySide[i]!) if (slots.length < max) slots.push({ pos: s.pos, heading: s.heading });
+  // cercado por todos os lados: um lugar na porta, para ninguém sumir
+  if (!slots.length) slots.push({ pos: new THREE.Vector2(site.x, site.y + half + 0.6), heading: -Math.PI / 2 });
+  return slots;
 }
 
 interface Site {
@@ -178,6 +242,7 @@ export class CitizenLayer {
       this.gridKey = key;
       this.grid = new Grid(this.map.width, this.map.height, cs, this.map.terrain);
       for (const b of allBuildings) this.grid.setOccupied({ cx: b.cx, cy: b.cy }, BUILDINGS[b.type].size, b.id);
+      this.formations.clear();
     }
     const jobs = citizenRoster(own, idle, recruits);
     const workerJobs = jobs.filter(isWorker).slice(0, MAX);
@@ -335,15 +400,31 @@ export class CitizenLayer {
     a.path.push(to);
   }
 
-  /** Lugar do recruta na formação diante do quartel: fileiras de 5, lado a lado, na frente (+y) do prédio. */
+  /**
+   * Lugar do recruta na formação diante do quartel: fileiras de 5, lado a lado. 14/12: a formação vai para o lado do
+   * quartel com mais chão livre e cada lugar só fica em célula livre. Antes as fileiras cresciam sempre para +y e,
+   * com muitos recrutas, entravam no prédio da frente. Ver `formationSlots`.
+   */
   private formationSlot(a: CitizenAgent, site: Site): THREE.Vector2 {
     const n = Number(a.job.key.slice(4)) || 0;
     const barracks = [...this.sites.values()].filter((s) => s.type === 'barracks' && s.done).length || 1;
     const k = Math.floor(n / barracks);
-    const cs = this.map.cellSize;
-    const col = k % 5;
-    const row = Math.floor(k / 5);
-    return new THREE.Vector2(site.x + (col - 2) * 0.62, (site.cy + site.size) * cs + 0.9 + row * 0.7);
+    const f = this.formation(site);
+    const slot = f[k % f.length]!;
+    a.formationHeading = slot.heading;
+    return slot.pos;
+  }
+
+  /** Formação calculada por quartel (refeita quando a grade muda: prédio novo ou demolido). */
+  private formations = new Map<number, FormationSlot[]>();
+
+  private formation(site: Site): FormationSlot[] {
+    let f = this.formations.get(site.id);
+    if (!f) {
+      f = formationSlots(site, this.map.cellSize, (cx, cy) => this.grid.isPassable(cx, cy), FORMATION_MAX);
+      this.formations.set(site.id, f);
+    }
+    return f;
   }
 
   /** Decide o próximo destino quando o cidadão termina a espera. */
@@ -378,7 +459,7 @@ export class CitizenLayer {
       const slot = this.formationSlot(a, site);
       if (a.pos.distanceTo(slot) > 0.15) this.route(a, slot);
       else {
-        a.heading = -Math.PI / 2;
+        a.heading = a.formationHeading ?? -Math.PI / 2;
         a.wait = 6 + Math.random() * 6;
       }
       return;

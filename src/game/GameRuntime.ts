@@ -29,6 +29,7 @@ import { TrackMarks } from './render/TrackMarks.ts';
 import { Projectiles } from './render/Projectiles.ts';
 import { BIOME_TINT, buildTerrain, type TerrainHandle } from './render/TerrainFactory.ts';
 import type { VehicleGround } from './render/vehicleMotion.ts';
+import type { Dock } from './render/caravanDock.ts';
 import { climateUniforms, cloudUniforms, disposeMaterials, fogUniforms, setCloudShadows, weatherUniforms, windUniforms } from './render/materials.ts';
 import { disposeBuildingModels } from './render/models/buildingModels.ts';
 import { disposeCitizenModel, disposeUnitModels, unitModel, unitModelKey } from './render/models/unitModels.ts';
@@ -749,6 +750,21 @@ export class GameRuntime {
     if (this.terrain.markDepleted(depleted)) this.shadowDirty = true;
   }
 
+  /**
+   * Pontas da caravana (QG do dono e a prefeitura atendida) como docas: o caminhão estaciona na vaga de carga colada a
+   * cada uma em vez de entrar no prédio (14/12, `render/caravanDock.ts`).
+   */
+  private caravanDocks(buildings: readonly BuildingSnapshot[], owner: number, cityId: number): Dock[] {
+    const cs = this.map.cellSize;
+    const out: Dock[] = [];
+    for (const b of buildings) {
+      if (!((b.type === 'hq' && b.owner === owner) || b.id === cityId)) continue;
+      const size = BUILDINGS[b.type].size;
+      out.push({ x: (b.cx + size / 2) * cs, y: (b.cy + size / 2) * cs, half: (size * cs) / 2, cell: cs });
+    }
+    return out;
+  }
+
   private onSnapshot(msg: SnapshotMsg): void {
     const s = msg.s;
     // fração do trecho desenhada neste instante: quem já existe parte daqui (não do destino anterior), sem salto
@@ -758,7 +774,7 @@ export class GameRuntime {
       // caravanas internas usam o mesmo caminhão dos comboios rodoviários
       const caravans = (s.caravans ?? [])
         .filter((c) => c.state !== 'destroyed')
-        .map((c) => ({ id: CARAVAN_ID_BASE + c.id, mode: 'caravan' as const, state: c.state === 'moving' ? ('moving' as const) : ('loading' as const), x: c.x, y: c.y, heading: c.heading, seller: c.owner, buyer: c.owner }));
+        .map((c) => ({ id: CARAVAN_ID_BASE + c.id, mode: 'caravan' as const, state: c.state === 'moving' ? ('moving' as const) : ('loading' as const), x: c.x, y: c.y, heading: c.heading, seller: c.owner, buyer: c.owner, docks: this.caravanDocks(s.buildings, c.owner, c.cityId) }));
       this.cargo.update(a0, [...(s.trade?.shipments ?? []), ...caravans], this.cameraCtl.target, (slot) => s.players.find((p) => p.slot === slot)?.era ?? 1);
       const mine = (s.caravans ?? []).filter((c) => c.owner === this.mySlot).map((c) => ({ cityId: c.cityId, state: c.state, to: c.to, income: c.income, waitSeconds: c.waitSeconds }));
       if (JSON.stringify(mine) !== JSON.stringify(useHudStore.getState().caravans)) useHudStore.getState().set({ caravans: mine });
