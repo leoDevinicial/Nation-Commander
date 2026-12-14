@@ -1,4 +1,5 @@
 import { BuildingDamage, damageBudget, damageStage, type Break } from './buildingDamage.ts';
+import { ModelCollider } from './vfx/modelCollider.ts';
 import { eucalyptusCell } from './models/production.ts';
 import * as THREE from 'three';
 import { BUILDINGS, type BuildingType } from '../../../shared/sim/config.ts';
@@ -230,6 +231,7 @@ export class BuildingVisual {
       id: this.id,
       group: this.group,
       targets: this.parts,
+      collider: () => this.collider,
       get footprint() {
         return size();
       },
@@ -266,26 +268,38 @@ export class BuildingVisual {
     return this.damageStage;
   }
 
+  /** Colisor do modelo (16/12): um por modelo, divide os raios do dano, do fogo e da grade de altura. */
+  private col: ModelCollider | null = null;
+  private colScale = 1;
+
+  private get collider(): ModelCollider {
+    // na obra o modelo cresce em altura: o colisor é refeito quando ela mudou
+    if (this.col && Math.abs(this.model.scale.y - this.colScale) < 0.01) return this.col;
+    this.group.updateMatrixWorld(true);
+    this.colScale = this.model.scale.y;
+    return (this.col = ModelCollider.from(this.parts));
+  }
+
   /** Pontos do fogo (16/12): achados por raio contra o modelo; refeitos quando o modelo muda. */
   private anchors: FireAnchor[] | null = null;
 
   /**
    * Onde o incêndio se apoia: no topo real do modelo, do lado dos golpes. Calculado uma vez por modelo (o fogo só
    * começa com o prédio a 60% de vida, então o lado atingido já é conhecido). Com `allow` falso e nada guardado, não
-   * calcula (o `GameRuntime` deixa um cálculo por quadro: ~2–6 ms cada).
+   * calcula (o `GameRuntime` deixa poucos por quadro; ~0,1 ms cada com o colisor, mais a montagem dele).
    */
   /** Altura real do topo (16/12), para os pedaços que caem no prédio; refeita quando o modelo muda. */
   private surface: SurfaceField | null = null;
 
   /**
    * Altura do modelo em (x, z) no mundo: -1 fora do prédio; null se a grade ainda não existe e `allow` é falso (o
-   * `GameRuntime` deixa montar uma por quadro, ~5–9 ms).
+   * `GameRuntime` deixa montar poucas por quadro; ~0,1 ms com o colisor).
    */
   surfaceAt(x: number, z: number, allow: boolean): number | null {
     if (!this.surface) {
       if (!allow) return null;
       this.group.updateMatrixWorld(true);
-      this.surface = SurfaceField.build(this.parts, this.group.position, this.size, this.height);
+      this.surface = SurfaceField.build(this.collider, this.group.position, this.size, this.height);
     }
     return this.surface.at(x, z);
   }
@@ -304,7 +318,7 @@ export class BuildingVisual {
     if (!this.anchors) {
       if (!allow) return undefined;
       this.group.updateMatrixWorld(true);
-      this.anchors = findFireAnchors(this.parts, this.group.position, this.size, this.height, this.id, this.damage?.lastAngle ?? null);
+      this.anchors = findFireAnchors(this.collider, this.group.position, this.size, this.height, this.id, this.damage?.lastAngle ?? null);
     }
     return this.anchors;
   }
@@ -482,6 +496,7 @@ export class BuildingVisual {
     // as geometrias são compartilhadas (cache por nível/especialização): só os meshes são trocados
     this.anchors = null;
     this.surface = null;
+    this.col = null;
     this.parts.clear();
     this.detail.clear();
     for (const m of layerMeshes(def.base, this.owner, this.era)) this.parts.add(m);
@@ -695,11 +710,13 @@ export class BuildingVisual {
     }
     // deterioração: só no prédio pronto (na obra, o andaime já diz o estado)
     const stage = done ? damageStage(hpFraction, this.damageStage) : 0;
-    // subir de estágio monta peças (um prédio por quadro); descer só tira
+    // subir de estágio monta peças (um prédio e um estágio por quadro: um míssil que tira 75% de uma vez espalha as três
+    // montagens em três quadros, em vez de travar um); descer só tira
     if (stage !== this.damageStage && (stage < this.damageStage || damageBudget.left-- > 0)) {
+      const next = stage < this.damageStage ? stage : this.damageStage + 1;
       this.damage ??= this.newDamage();
-      this.damage.setStage(stage);
-      this.damageStage = stage;
+      this.damage.setStage(next);
+      this.damageStage = next;
     }
     this.hp.set(hpFraction);
     this.hp.group.visible = showHp && !this.remembered;

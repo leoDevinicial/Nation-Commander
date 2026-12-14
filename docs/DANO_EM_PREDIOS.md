@@ -32,8 +32,8 @@ mesmos impactos fica sempre igual, e trocar o modelo (nível, era) refaz o mesmo
 quebram diferente. Os ids são os da partida (iguais para todos os jogadores).
 
 ## 4. Custo
-Até ~1.200 triângulos no estágio 3 (teste: abaixo de 2.500). Montar um estágio leva ~2–11 ms (raios contra o modelo);
-`damageBudget` deixa um prédio montar por quadro, e um bombardeio largo se espalha por alguns quadros.
+Até ~1.200 triângulos no estágio 3 (teste: abaixo de 2.500). Montar um estágio leva ~0,1–2 ms com o colisor do modelo
+(seção 8; antes, ~2–11 ms); `damageBudget` deixa dois prédios montarem por quadro, um estágio de cada vez.
 
 ## 5. Pedaços que caem (física, 15/12, 1.8.29)
 Cada estágio novo solta pedaços do ponto onde o dano apareceu (`BuildingDamage.takeBreaks` → `GameRuntime.dropChunks`, 2 + 3×estágio).
@@ -68,3 +68,20 @@ pedaço parado nunca conferia o apoio de novo: se o prédio de baixo caía, ele 
 
 Conferido: 200 pedaços sobre QG, quartel e prefeitura, todos parados rente à superfície (vão máximo 0,000). Testes
 em `src/test/destruicao.test.ts`.
+
+## 8. Colisor do modelo e destruição sem engasgo (16/12, 1.8.33)
+Medido no Node, nos 44 tipos de prédio: os três estágios de uma vez levavam 9,1 ms em média (pior 37 ms), a grade de
+altura 8,1 ms (pior 34 ms) e os pontos do fogo 2,6 ms (pior 7,4 ms). O frame em que um prédio quebrava somava os dois
+primeiros: mais de 70 ms. O custo era o `Raycaster` do three.js, que testa todos os triângulos de cada malha.
+
+- **`render/vfx/modelCollider.ts`** (`ModelCollider.from(raiz)`): os triângulos do modelo, no mundo, numa grade 3D
+  uniforme (células de ~0,45, até 24 por eixo); o raio anda célula a célula (Amanatides–Woo) e para no primeiro acerto.
+  Acerta os dois lados da face (a normal vem sem orientação: vire contra o raio). ~46× mais rápido que o `Raycaster`.
+- Um colisor por modelo (`BuildingVisual.collider`, refeito em `applyModel` e quando a altura da obra muda), dividido pelo
+  dano (`DamageHost.collider`), pelos pontos do fogo (`findFireAnchors`) e pela grade de altura (`SurfaceField.build`);
+  os dois últimos aceitam um colisor ou um `Object3D`.
+- Um estágio por quadro: um golpe que tira 75% de uma vez monta os estágios 1, 2 e 3 em três quadros seguidos.
+- Orçamentos por quadro: 2 prédios de dano, 3 pontos de fogo, 2 grades de altura.
+
+Depois: colisor 1,4 ms (pior 3,6, uma vez por modelo), estágio 0,1–0,6 ms (pior ~2), grade 0,1 ms, fogo 0,1 ms.
+Teste em `src/test/colisor.test.ts` (mesma superfície que o `Raycaster` em ~2.600 raios, um estágio por quadro).

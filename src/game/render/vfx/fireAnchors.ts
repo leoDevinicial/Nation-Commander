@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { rngOf, seedOf } from "../buildingDamage.ts";
+import { ModelCollider, type ColliderHit } from "./modelCollider.ts";
 
 /**
  * Pontos onde o fogo de um prédio se apoia (16/12). Antes os focos eram sorteados num disco em volta do centro, a
@@ -14,11 +15,10 @@ export interface FireAnchor {
   z: number;
 }
 
-const ray = new THREE.Raycaster();
+const hitOut: ColliderHit = { t: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), lum: 0.5 };
 const from = new THREE.Vector3();
 const down = new THREE.Vector3(0, -1, 0);
 const nrm = new THREE.Vector3();
-const nmat = new THREE.Matrix3();
 
 /**
  * Procura até `max` pontos de apoio no topo do modelo. `bias` (ângulo no plano xz, de onde vieram os golpes) puxa o
@@ -26,7 +26,7 @@ const nmat = new THREE.Matrix3();
  * fogo vai para o piso da base.
  */
 export function findFireAnchors(
-  targets: THREE.Object3D,
+  targets: THREE.Object3D | ModelCollider,
   center: THREE.Vector3,
   footprint: number,
   top: number,
@@ -34,10 +34,9 @@ export function findFireAnchors(
   bias: number | null,
   max = 5,
 ): FireAnchor[] {
-  targets.updateWorldMatrix(true, true);
+  const col = targets instanceof ModelCollider ? targets : ModelCollider.from(targets);
   const r = rngOf(seedOf(id, 9191));
   const half = footprint / 2;
-  ray.far = top + 8;
   const hits: { a: FireAnchor; score: number }[] = [];
   const floor: FireAnchor[] = [];
   const tries = 16;
@@ -51,11 +50,11 @@ export function findFireAnchors(
       top + 6,
       center.z + Math.sin(ang) * rad,
     );
-    ray.set(from, down);
-    const hit = ray.intersectObject(targets, true)[0];
-    if (!hit || !hit.face) continue;
-    nmat.getNormalMatrix(hit.object.matrixWorld);
-    nrm.copy(hit.face.normal).applyMatrix3(nmat).normalize();
+    const hit = col.raycast(from, down, top + 8, hitOut);
+    if (!hit) continue;
+    // a face atingida de cima encara o céu (o colisor não garante o lado da normal)
+    nrm.copy(hit.normal).normalize();
+    if (nrm.y < 0) nrm.negate();
     // fogo assenta em superfície que encara o céu (telhado, laje, cobertura) e acima do piso
     if (nrm.y < 0.35 || hit.point.y < 0.35) {
       // sem telhado (torres, painéis, mastros): guarda o piso como reserva

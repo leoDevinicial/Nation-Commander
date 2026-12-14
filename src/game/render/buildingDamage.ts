@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ModelCollider, type ColliderHit } from "./vfx/modelCollider.ts";
 
 /**
  * Deterioração dos prédios (15/12, `docs/DANO_EM_PREDIOS.md`). Só visual.
@@ -70,6 +71,8 @@ export interface DamageHost {
   /** Lado do terreno (mundo) e altura do telhado. */
   readonly footprint: number;
   readonly roofHeight: number;
+  /** Colisor do modelo (16/12): raios ~46× mais baratos que o `Raycaster`. Sem ele, o dano monta um das `targets`. */
+  collider?(): ModelCollider;
 }
 
 export const C = {
@@ -440,6 +443,8 @@ export interface Break {
  * Dano de um prédio: uma malha por estágio, montada na primeira vez em que o prédio chega nele e refeita igual quando
  * o modelo muda (`refresh`).
  */
+const DOWN = new THREE.Vector3(0, -1, 0);
+
 export class BuildingDamage {
   private breaks: Break[] = [];
   private readonly meshes: (THREE.Mesh | null)[] = [null, null, null, null];
@@ -449,7 +454,21 @@ export class BuildingDamage {
   private readonly pending: Impact[] = [];
   private last: Impact | null = null;
   private stage = 0;
-  private readonly ray = new THREE.Raycaster();
+  private own: ModelCollider | null = null;
+  private readonly hit: ColliderHit = { t: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), lum: 0.5 };
+  private readonly rayDir = new THREE.Vector3();
+
+  /** Colisor do modelo (o do prédio, ou um próprio feito das `targets`). */
+  private col(): ModelCollider {
+    if (this.host.collider) return this.host.collider();
+    return (this.own ??= ModelCollider.from(this.host.targets));
+  }
+
+  /** Raio contra o modelo (origem e direção no mundo). */
+  private cast(o: THREE.Vector3, d: THREE.Vector3, far: number): ColliderHit | null {
+    this.rayDir.copy(d).normalize();
+    return this.col().raycast(o, this.rayDir, far, this.hit);
+  }
 
   constructor(private readonly host: DamageHost) {}
 
@@ -528,6 +547,7 @@ export class BuildingDamage {
 
   /** Refaz o dano já existente (modelo trocado por nível, era ou especialização). */
   refresh(): void {
+    this.own = null;
     for (let k = 1; k <= this.stage; k++) this.buildStage(k);
   }
 
@@ -556,18 +576,15 @@ export class BuildingDamage {
     const c = g.position;
     const dir = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang));
     const side = new THREE.Vector3(-dir.z, 0, dir.x);
-    let hit: THREE.Intersection | undefined;
+    let hit: ColliderHit | null;
+    let dir0: THREE.Vector3;
     if (roof) {
       const at = c
         .clone()
         .addScaledVector(dir, half * 0.35)
         .addScaledVector(side, off * half * 0.4);
-      this.ray.set(
-        at.setY(this.host.roofHeight + 4),
-        new THREE.Vector3(0, -1, 0),
-      );
-      this.ray.far = this.host.roofHeight + 6;
-      hit = this.ray.intersectObject(this.host.targets, true)[0];
+      dir0 = DOWN;
+      hit = this.cast(at.setY(this.host.roofHeight + 4), DOWN, this.host.roofHeight + 6);
     } else {
       const y = 0.25 + h * Math.max(0.3, this.host.roofHeight - 0.4);
       const from = c
@@ -575,26 +592,17 @@ export class BuildingDamage {
         .addScaledVector(dir, half * 1.6)
         .addScaledVector(side, off * half * 0.55)
         .setY(y);
-      this.ray.set(from, dir.clone().negate());
-      this.ray.far = half * 3;
-      hit = this.ray.intersectObject(this.host.targets, true)[0];
+      dir0 = dir.clone().negate();
+      hit = this.cast(from, dir0, half * 3);
     }
-    if (!hit || !hit.face) return null;
-    const n = hit.face.normal
-      .clone()
-      .transformDirection(hit.object.matrixWorld)
-      .normalize();
+    if (!hit) return null;
+    const n = hit.normal.clone().normalize();
     // face virada para dentro (malha de dois lados): vira para fora, contra o raio
-    if (n.dot(this.ray.ray.direction) > 0) n.negate();
+    if (n.dot(dir0) > 0) n.negate();
     // parede: só em face de pé (num telhado curvo, a mancha plana sairia para fora como uma lâmina)
     if (!roof && Math.abs(n.y) > 0.35) return null;
     // claridade da parede no ponto (cor por vértice da face atingida)
-    const colors = (hit.object as THREE.Mesh).geometry?.getAttribute("color");
-    const lum = colors
-      ? 0.3 * colors.getX(hit.face.a) +
-        0.59 * colors.getY(hit.face.a) +
-        0.11 * colors.getZ(hit.face.a)
-      : 0.5;
+    const lum = hit.lum;
     return {
       lum,
       p: g.worldToLocal(hit.point.clone()),
@@ -611,7 +619,8 @@ export class BuildingDamage {
   private fit(at: Surface, rad: number): number {
     const g = this.host.group;
     const { t, b } = basis(at.n);
-    const back = at.n.clone().negate();
+    // direção de volta à parede, no mundo (`at.n` está no espaço do prédio)
+    const backW = at.n.clone().negate().transformDirection(g.matrixWorld);
     for (const f of [1, 0.55, 0.3]) {
       const rr = rad * f;
       let ok = true;
@@ -622,9 +631,7 @@ export class BuildingDamage {
           .addScaledVector(t, Math.cos(a) * rr)
           .addScaledVector(b, Math.sin(a) * rr)
           .addScaledVector(at.n, 0.25);
-        this.ray.set(g.localToWorld(o), back);
-        this.ray.far = 0.45;
-        ok = this.ray.intersectObject(this.host.targets, true).length > 0;
+        ok = this.cast(g.localToWorld(o), backW, 0.45) !== null;
       }
       if (ok) return rr;
     }

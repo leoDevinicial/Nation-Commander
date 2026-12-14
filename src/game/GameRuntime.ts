@@ -287,8 +287,8 @@ export class GameRuntime {
     return g;
   };
   private lastImpactAt = 0;
-  /** Grades de altura de prédio que ainda podem ser montadas neste quadro (~5–9 ms cada). */
-  private surfaceBudget = 1;
+  /** Grades de altura de prédio que ainda podem ser montadas neste quadro (~0,1 ms cada com o colisor). */
+  private surfaceBudget = 2;
   /** Apoio dos fogos no chão (16/12): terreno, monte das ruínas e carcaças dos veículos destruídos. */
   private readonly fireSupport = (x: number, z: number): number => {
     let g = this.groundHeight(x, z);
@@ -2147,9 +2147,10 @@ export class GameRuntime {
     }
     const sites = this.fireSites;
     sites.length = 0;
-    damageBudget.left = 1;
-    // pontos do fogo: um prédio novo por quadro (o fogo começa fraco, o atraso não se vê)
-    let anchorBudget = 1;
+    // com o colisor do modelo (16/12) um estágio custa ~0,3–2 ms: dois prédios por quadro
+    damageBudget.left = 2;
+    // pontos do fogo: três prédios novos por quadro (~0,1 ms cada; o fogo começa fraco, o atraso não se vê)
+    let anchorBudget = 3;
     for (const t of this.buildings.values()) {
       const frac = t.snap.hp / t.snap.maxHp;
       const selected = this.selection.has(t.snap.id);
@@ -2214,7 +2215,7 @@ export class GameRuntime {
     this.animateTutorialMarks();
     if (this.weather) this.effects.storm = this.weather.state.storm;
     this.effects.update(dt);
-    this.surfaceBudget = 1;
+    this.surfaceBudget = 2;
     this.rubble.update(dt, this.rubbleGround);
     if (this.collapses.length) this.collapses = this.collapses.filter((c) => c.update(dt) || (this.endCollapse(c), false));
     this.launchRumble(dt);

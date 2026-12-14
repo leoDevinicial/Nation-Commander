@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ModelCollider, type ColliderHit } from "./modelCollider.ts";
 
 /**
  * Altura real do topo de um prédio (16/12): grade de raios verticais contra o modelo, feita uma vez por modelo. Os
@@ -20,16 +21,15 @@ export class SurfaceField {
   }
 
   static build(
-    targets: THREE.Object3D,
+    targets: THREE.Object3D | ModelCollider,
     center: THREE.Vector3,
     footprint: number,
     top: number,
   ): SurfaceField {
-    targets.updateWorldMatrix(true, true);
+    const col = targets instanceof ModelCollider ? targets : ModelCollider.from(targets);
     const n = SurfaceField.cells(footprint);
     const half = footprint / 2;
     const h = new Float32Array(n * n);
-    ray.far = top + 12;
     for (let iz = 0; iz < n; iz++)
       for (let ix = 0; ix < n; ix++) {
         from.set(
@@ -37,8 +37,7 @@ export class SurfaceField {
           top + 8,
           center.z - half + ((iz + 0.5) / n) * footprint,
         );
-        ray.set(from, down);
-        const hit = ray.intersectObject(targets, true)[0];
+        const hit = col.raycast(from, down, top + 12, hitOut);
         h[iz * n + ix] = hit ? Math.max(0, hit.point.y) : 0;
       }
     return new SurfaceField(center.x, center.z, half, n, h);
@@ -53,6 +52,6 @@ export class SurfaceField {
   }
 }
 
-const ray = new THREE.Raycaster();
+const hitOut: ColliderHit = { t: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), lum: 0.5 };
 const from = new THREE.Vector3();
 const down = new THREE.Vector3(0, -1, 0);

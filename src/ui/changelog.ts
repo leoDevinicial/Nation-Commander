@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.33',
+    date: '16/12/2026',
+    items: [
+      "Destruição mais leve e fluida: o dano, o fogo e os blocos que caem dos prédios agora consultam o formato do prédio por um atalho próprio, dezenas de vezes mais rápido. Um bombardeio sobre muitos prédios não trava mais a tela: o estrago aparece aos poucos, um estágio por quadro, e o fogo e os pedaços já sabem onde assentar sem engasgo.",
+    ],
+  },
+  {
     version: '1.8.32',
     date: '15/12/2026',
     items: [
