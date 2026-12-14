@@ -171,4 +171,6 @@ calçada e o meio-fio da reta cruzando por baixo e as pontas soltas na emenda. A
 desenhada por `RoadLayer.ribbonTile`: faixa do centro até cada saída (meio da borda nas retas, quina nas diagonais) com
 o mesmo corte da peça reta (pista de 70%, calçada de 15% e meio-fio de cada lado); entre saídas vizinhas, calçada e
 meio-fio dobram em esquadro (`miter`), e o fim de linha fecha com calçada. A vizinha reta encaixa na borda como sempre.
+Os polígonos são subdivididos até o passo da malha do terreno (`TessellateModifier`), para o `drape` deitar a faixa
+no morro como faz com a placa das retas.
 Só visual; teste em `src/test/estradaDiagonal.test.ts`.

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
 import { withFog } from './materials.ts';
 import { layers, type PartBuilder } from './models/kit.ts';
 import { strut } from './models/rigging.ts';
@@ -65,11 +66,16 @@ function miter(i: RibbonExit, j: RibbonExit, r: number): [number, number] {
   return [ax + i.ux * t, az + i.uz * t];
 }
 
-/** Polígono (x, z) do mundo em geometria deitada: placa (altura 0) ou bloco de altura `h`. */
-function flat(points: readonly (readonly [number, number])[], h: number): THREE.BufferGeometry {
+/**
+ * Polígono (x, z) do mundo em geometria deitada: placa (altura 0) ou bloco de altura `h`. Os triângulos são divididos
+ * até lados de `maxEdge`, para o `drape` deitar a peça no relevo como faz com a placa subdividida das retas.
+ */
+function flat(points: readonly (readonly [number, number])[], h: number, maxEdge: number): THREE.BufferGeometry {
   const shape = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)));
   const g = h > 0 ? new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }) : new THREE.ShapeGeometry(shape);
-  return g.rotateX(-Math.PI / 2);
+  g.deleteAttribute('uv');
+  g.rotateX(-Math.PI / 2);
+  return new TessellateModifier(maxEdge, 6).modify(g.index ? g.toNonIndexed() : g);
 }
 
 /**
@@ -310,6 +316,8 @@ export class RoadLayer {
     const z = (cy + 0.5) * cs;
     const sw = cs * SIDEWALK_FRAC;
     const a = cs / 2 - sw;
+    // lado máximo dos triângulos: o passo da malha do terreno (mesma divisão da placa das retas)
+    const edge = cs / Math.max(this.sub, PLATE_SEG);
     const exits: RibbonExit[] = [];
     if (c.n) exits.push({ ux: 0, uz: -1, len: cs / 2 });
     if (c.s) exits.push({ ux: 0, uz: 1, len: cs / 2 });
@@ -330,14 +338,14 @@ export class RoadLayer {
       const next = exits[(k + 1) % n]!;
       pave.push(end(e, a, -1), end(e, a, 1), at(miter(e, next, a)));
     }
-    b.add(flat(pave, 0), ASPHALT, { pos: [0, 0.002, 0] });
+    b.add(flat(pave, 0, edge), ASPHALT, { pos: [0, 0.002, 0] });
     // calçada e meio-fio entre cada par de saídas vizinhas
     const band = (e: RibbonExit, next: RibbonExit, r1: number, r2: number): [number, number][] => [end(e, r1, 1), at(miter(e, next, r1)), end(next, r1, -1), end(next, r2, -1), at(miter(e, next, r2)), end(e, r2, 1)];
     for (let k = 0; k < n; k++) {
       const e = exits[k]!;
       const next = exits[(k + 1) % n]!;
-      b.add(flat(band(e, next, a, a + sw), WALK_H), SIDEWALK);
-      b.add(flat(band(e, next, a, a + CURB_W), CURB_H), CURB);
+      b.add(flat(band(e, next, a, a + sw), WALK_H, edge), SIDEWALK);
+      b.add(flat(band(e, next, a, a + CURB_W), CURB_H, edge), CURB);
     }
     if (dead) {
       // toco: calçada de ponta a ponta atrás do centro
@@ -346,8 +354,8 @@ export class RoadLayer {
       const pz = o.ux;
       const R = a + sw;
       const q = (r: number, t: number): [number, number] => [x + px * r + o.ux * t, z + pz * r + o.uz * t];
-      b.add(flat([q(-R, 0), q(R, 0), q(R, sw), q(-R, sw)], WALK_H), SIDEWALK);
-      b.add(flat([q(-a, 0), q(a, 0), q(a, CURB_W), q(-a, CURB_W)], CURB_H), CURB);
+      b.add(flat([q(-R, 0), q(R, 0), q(R, sw), q(-R, sw)], WALK_H, edge), SIDEWALK);
+      b.add(flat([q(-a, 0), q(a, 0), q(a, CURB_W), q(-a, CURB_W)], CURB_H, edge), CURB);
     }
     // faixa central tracejada em cada saída (nas retas, no mesmo lugar das peças retas)
     for (const e of exits) {
