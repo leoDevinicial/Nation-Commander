@@ -248,10 +248,10 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Motorista (1.8.24): a posição desenhada dirige atrás da simulação (vira e depois anda, `VehicleMotion.drive`,
   `pose.x/z`); tiro e clique usam `UnitVisual.drawnXY`. Só visual; teste em `src/test/veiculos.test.ts`.
 - Vaga de carga e formação (`docs/GARAGEM_E_FORMACAO.md`, 14/12, 1.8.22): o caminhão da caravana é desenhado numa vaga
-  (`render/caravanDock.ts`, `dockPose`; modelo `loadingBay`) numa baia ao lado da estrada no QG e na prefeitura (`Dock.free`, `DockSide.lat`; sem chão livre, sobre a estrada; 1.8.26), nunca dentro do
+  (`render/caravanDock.ts`, `dockPose`; modelo `loadingBay`) numa célula livre ao lado da estrada que encosta no QG ou na prefeitura (`chooseBay`, `Dock.roads`/`free`; sem chão livre, sobre a estrada; 1.8.27), nunca dentro do
   prédio; a simulação segue do centro ao centro. Recrutas formam no lado livre do quartel (`formationSlots`); civis nunca andam em linha reta sem caminho e desviam
   dos lotes do zoneamento (`Grid.blocker`, 1.8.23). Só visual.
-- Fábrica de veículos (`docs/FABRICA_DE_VEICULOS.md`, 14/12, 1.8.25): modelo pela imagem de referência do responsável
+- Fábrica de veículos (`docs/FABRICA_DE_VEICULOS.md`, 14/12, 1.8.25; 3×3 células desde 1.8.27): modelo pela imagem de referência do responsável
   (`FACTORY_BAY`, `FACTORY_TEETH`; módulos com as constantes `FAC_*` de `upgradeModules.ts`), portão de enrolar
   (`BuildingModel.shutter`, `BuildingVisual.setProducing/openShutter`) e o veículo produzido saindo por ele
   (`GameRuntime.rollOutOfFactory` → `UnitVisual.rollOut` → `VehicleMotion.rollOut`). Só visual.

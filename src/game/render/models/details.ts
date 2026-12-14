@@ -43,10 +43,12 @@ export function barracksDetail(b: PartBuilder, g: PartBuilder): void {
 // ------------------------------------------------------------------ fábrica
 
 export function factoryDetail(b: PartBuilder, g: PartBuilder): void {
-  // (14/12) faixa zebrada no pátio diante do portão e da porta de pessoal; luz sobre a porta
-  for (let i = 0; i < 8; i++) b.box(0.22, 0.012, 0.1, i % 2 ? C.yellow : '#2a2a2a', [-1.43 + i * 0.245, 0.172, 1.84]);
-  for (let i = 0; i < 2; i++) b.box(0.14, 0.012, 0.08, i % 2 ? C.yellow : '#2a2a2a', [0.6 + i * 0.16, 0.172, 1.78]);
-  g.box(0.12, 0.03, 0.03, '#ffffff', [0.68, 0.9, 1.68]);
+  // (14/12; pátio 3×3 em 15/12) faixa zebrada diante do portão e da porta de pessoal, faixas de rolagem no pátio e a
+  // luz sobre a porta. Mesmos números de `FACTORY_BAY` (portão em x −0,9, fachada em z 1,35).
+  for (let i = 0; i < 8; i++) b.box(0.22, 0.012, 0.1, i % 2 ? C.yellow : "#2a2a2a", [-1.76 + i * 0.245, 0.172, 1.52]);
+  for (let i = 0; i < 2; i++) b.box(0.14, 0.012, 0.08, i % 2 ? C.yellow : "#2a2a2a", [0.54 + i * 0.16, 0.172, 1.46]);
+  for (const x of [-1.95, 0.15]) b.box(0.05, 0.012, 1.35, "#d8d2c0", [x, 0.172, 2.25]);
+  g.box(0.12, 0.03, 0.03, "#ffffff", [0.62, 0.9, 1.38]);
 }
 
 // ------------------------------------------------------------------ silo de comida

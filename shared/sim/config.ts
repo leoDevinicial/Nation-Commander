@@ -1190,7 +1190,7 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     cost: { wood: 120, stone: 150, supplies: 100 },
     buildSeconds: 25,
     maxHp: 900,
-    size: 2,
+    size: 3,
     income: {},
     sight: 9,
     territoryRadius: 5,

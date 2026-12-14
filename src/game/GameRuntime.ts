@@ -769,7 +769,17 @@ export class GameRuntime {
     for (const b of buildings) {
       if (!((b.type === 'hq' && b.owner === owner) || b.id === cityId)) continue;
       const size = BUILDINGS[b.type].size;
-      out.push({ x: (b.cx + size / 2) * cs, y: (b.cy + size / 2) * cs, half: (size * cs) / 2, cell: cs, free: this.bayFree });
+      // estradas coladas ao prédio (inclusive na quina), como o `roadRing` da simulação
+      const roads: { x: number; y: number }[] = [];
+      for (let dy = -1; dy <= size; dy++)
+        for (let dx = -1; dx <= size; dx++) {
+          if (dx >= 0 && dx < size && dy >= 0 && dy < size) continue;
+          const cx = b.cx + dx;
+          const cy = b.cy + dy;
+          if (cx < 0 || cy < 0 || cx >= this.map.width || cy >= this.map.height) continue;
+          if (this.map.terrain[cy * this.map.width + cx] === T.Road) roads.push({ x: (cx + 0.5) * cs, y: (cy + 0.5) * cs });
+        }
+      out.push({ x: (b.cx + size / 2) * cs, y: (b.cy + size / 2) * cs, half: (size * cs) / 2, cell: cs, roads, free: this.bayFree });
     }
     return out;
   }

@@ -649,27 +649,30 @@ const BARRACKS: UpgradeModule[] = [
 ];
 
 /**
- * Teto da fábrica (14/12): três dentes de serra de x −1,85 a 1,6 (base 3,21, altura 0,72; `FACTORY_TEETH`) e uma
- * faixa plana no fundo (z < −1,45) para o equipamento. Mesmos números de `buildFactory`.
+ * Teto da fábrica (14/12; 3×3 em 15/12): quatro dentes de serra de x −2,85 a 2,6 (base 3,21, altura 0,72;
+ * `FACTORY_TEETH`, centro em z −0,75) e uma faixa plana no fundo para o equipamento. Mesmos números de `buildFactory`.
  */
 const FAC_BASE = 3.21;
 const FAC_TOOTH_H = 0.72;
 const FAC_LEAN = 0.22;
-const FAC_X0 = -1.85;
-const FAC_TW = (1.6 - FAC_X0) / 3;
-const FAC_BACK_Z = -1.56;
+const FAC_X0 = -2.85;
+const FAC_N = 4;
+const FAC_TW = (2.6 - FAC_X0) / FAC_N;
+const FAC_TZ = -0.75;
+const FAC_BACK_Z = -2.75;
+const FAC_FRONT = 1.35;
 
 /** Painel solar deitado no plano inclinado de cada dente (o dente sobe da esquerda para a direita). */
 function toothPanels({ b, g }: ModuleTarget): void {
   const run = FAC_TW - FAC_LEAN;
   const ang = Math.atan2(FAC_TOOTH_H, run);
   const len = Math.hypot(run, FAC_TOOTH_H) * 0.8;
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < FAC_N; k++) {
     const x = FAC_X0 + FAC_TW * k + run / 2;
     const y = FAC_BASE + FAC_TOOTH_H * 0.5 + 0.035;
-    // entre os dois respiros redondos (z = ±0,75)
-    b.box(len, 0.03, 1.05, '#1d2a3a', [x, y, 0], [0, 0, ang]);
-    for (const z of [-0.26, 0.26]) g.box(len - 0.06, 0.012, 0.02, '#ffffff', [x, y + 0.02, z], [0, 0, ang]);
+    // entre os dois respiros redondos (z = centro ± 0,95)
+    b.box(len, 0.03, 1.4, '#1d2a3a', [x, y, FAC_TZ], [0, 0, ang]);
+    for (const z of [-0.35, 0.35]) g.box(len - 0.06, 0.012, 0.02, '#ffffff', [x, y + 0.02, FAC_TZ + z], [0, 0, ang]);
   }
 }
 
@@ -678,36 +681,36 @@ const FACTORY: UpgradeModule[] = [
     level: 2,
     detail: true,
     build: (t) => {
-      lamp(t, -1.9, 1.88, 1.4, 0);
-      lamp(t, 1.88, 1.88, 1.4, Math.PI);
+      lamp(t, -2.9, 2.85, 1.4, 0);
+      lamp(t, 2.88, 2.85, 1.4, Math.PI);
     },
   },
   {
     level: 3,
     build: (t) => {
       // exaustores na faixa plana do fundo do telhado
-      for (const x of [-1.45, -0.6]) {
+      for (const x of [-2.3, -1.4, -0.5]) {
         t.b.cyl(0.11, 0.13, 0.18, C.metal, [x, FAC_BASE + 0.11, FAC_BACK_Z], undefined, 10);
         t.b.cyl(0.14, 0.14, 0.03, C.metalDark, [x, FAC_BASE + 0.21, FAC_BACK_Z], undefined, 10);
       }
     },
   },
-  { level: 4, build: (t) => tank(t, -1.55, -1.82, 0.2, 0.9, C.white, 0.12, false) },
+  { level: 4, build: (t) => tank(t, -2.6, 2.6, 0.2, 0.9, C.white, 0.12, false) },
   {
     level: 5,
     build: (t) => {
       // talha que corre na viga do pórtico amarelo
-      t.b.box(0.3, 0.16, 0.26, C.metalDark, [-1.05, 2.98, 1.77]);
-      t.b.cyl(0.008, 0.008, 0.3, C.steel, [-1.05, 2.76, 1.77], undefined, 4);
-      t.b.box(0.08, 0.06, 0.05, C.yellow, [-1.05, 2.6, 1.77]);
+      t.b.box(0.3, 0.16, 0.26, C.metalDark, [-1.7, 2.98, FAC_FRONT + 0.12]);
+      t.b.cyl(0.008, 0.008, 0.3, C.steel, [-1.7, 2.76, FAC_FRONT + 0.12], undefined, 4);
+      t.b.box(0.08, 0.06, 0.05, C.yellow, [-1.7, 2.6, FAC_FRONT + 0.12]);
     },
   },
   {
     level: 6,
     spec: 'volume',
     height: 4.2,
-    smoke: [[0.1, 4.35, -1.56]],
-    build: (t) => chimney(t, 0.1, -1.56, 4.2, 0.13),
+    smoke: [[0.1, 4.35, FAC_BACK_Z]],
+    build: (t) => chimney(t, 0.1, FAC_BACK_Z, 4.2, 0.13),
   },
   { level: 6, spec: 'energy', build: (t) => toothPanels(t) },
   {
@@ -715,31 +718,31 @@ const FACTORY: UpgradeModule[] = [
     spec: 'advanced',
     build: (t) => {
       // rampa de ensaio no pátio e radar de ensaio no fundo do telhado
-      t.b.box(0.7, 0.04, 0.3, C.asphalt, [1.2, 0.2, 1.8], [0, 0, 0.12]);
-      dish(t, -1.0, FAC_BASE + 0.05, FAC_BACK_Z, 0.26, 0);
+      t.b.box(0.7, 0.04, 0.3, C.asphalt, [1.6, 0.2, 2.4], [0, 0, 0.12]);
+      dish(t, -1.6, FAC_BASE + 0.05, FAC_BACK_Z, 0.26, 0);
     },
   },
-  { level: 7, build: (t) => pipeRack(t, -0.6, 1.9, -1.86, 0.6) },
+  { level: 7, build: (t) => pipeRack(t, 1.0, 2.8, 2.9, 0.6) },
   {
     level: 8,
     detail: true,
     build: (t) => {
-      fence(t, 1.92, -1.9, 1.92, 1.0);
+      fence(t, 2.92, -2.9, 2.92, 1.4);
     },
   },
   {
     level: 9,
     build: (t) => {
-      acUnit(t, -0.2, FAC_BASE + 0.04, FAC_BACK_Z, 0.6);
-      acUnit(t, 0.25, FAC_BASE + 0.04, FAC_BACK_Z, 0.6);
+      acUnit(t, -0.6, FAC_BASE + 0.04, FAC_BACK_Z, 0.6);
+      acUnit(t, -0.15, FAC_BASE + 0.04, FAC_BACK_Z, 0.6);
     },
   },
   {
     level: 10,
     height: 4.2,
     build: (t) => {
-      t.a.box(0.5, 0.22, 0.02, '#ffffff', [1.3, 2.6, 1.69]);
-      floodMast(t, -1.92, -1.0, 3.1);
+      t.a.box(0.5, 0.22, 0.02, '#ffffff', [1.57, 2.6, FAC_FRONT + 0.04]);
+      floodMast(t, -2.92, -1.6, 3.1);
     },
   },
 ];

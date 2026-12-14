@@ -4,7 +4,7 @@ import { accentMaterial, aircraftBodyMaterial, bodyMaterial, glassMaterial } fro
 import { lerpAngle } from '../net/interp.ts';
 import type { ModelLayers } from './models/kit.ts';
 import { cargoVehicle, loadingBay } from './models/logistics.ts';
-import { bayPoint, dockPose, TRUCK_HALF, type Dock, type DockSide } from './caravanDock.ts';
+import { dockPose, TRUCK_HALF, type Dock, type DockMem } from './caravanDock.ts';
 import { aircraftModel } from './models/military.ts';
 
 /** Máximo de veículos desenhados ao mesmo tempo (os mais próximos da câmera). */
@@ -58,7 +58,7 @@ export class CargoLayer {
   private routeLine: THREE.Line | null = null;
   private routeFor: number | null = null;
   /** Lado da vaga de cada doca (por prédio) e a vaga desenhada. */
-  private readonly sides = new Map<string, { side: DockSide | null }>();
+  private readonly sides = new Map<string, DockMem>();
   private readonly bays = new Map<string, { group: THREE.Group; side: string }>();
   private bayModel: ModelLayers | null = null;
   private dockSet: Dock[] = [];
@@ -121,9 +121,9 @@ export class CargoLayer {
   private syncBays(): void {
     for (const d of this.dockSet) {
       const k = dockKey(d);
-      const side = this.sides.get(k)?.side;
-      if (!side) continue;
-      const sk = `${side.ux.toFixed(2)},${side.uy.toFixed(2)},${side.lat ?? 0}`;
+      const bay = this.sides.get(k)?.bay;
+      if (!bay) continue;
+      const sk = `${bay.x.toFixed(2)},${bay.y.toFixed(2)},${bay.heading.toFixed(2)}`;
       const had = this.bays.get(k);
       if (had?.side === sk) continue;
       had?.group.removeFromParent();
@@ -138,10 +138,9 @@ export class CargoLayer {
         mesh.receiveShadow = true;
         group.add(mesh);
       }
-      const at = bayPoint(d, side);
-      group.position.set(at.x, 0, at.y);
+      group.position.set(bay.x, 0, bay.y);
       // +x do modelo aponta para o prédio
-      group.rotation.y = -Math.atan2(-side.uy, -side.ux);
+      group.rotation.y = -bay.heading;
       this.group.add(group);
       this.bays.set(k, { group, side: sk });
     }
@@ -166,7 +165,7 @@ export class CargoLayer {
       for (const d of t.docks) {
         const k = dockKey(d);
         let mem = this.sides.get(k);
-        if (!mem) this.sides.set(k, (mem = { side: null }));
+        if (!mem) this.sides.set(k, (mem = { bay: null }));
         const pose = dockPose(x, y, t.currHeading, d, mem);
         if (!pose) continue;
         px = pose.x;

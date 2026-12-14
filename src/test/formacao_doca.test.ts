@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { formationSlots } from "../game/render/CitizenLayer.ts";
 import {
-  bayPoint,
+  chooseBay,
   dockPose,
   TRUCK_HALF,
   type Dock,
-  type DockSide,
+  type DockMem,
 } from "../game/render/caravanDock.ts";
 
 const CS = 2;
@@ -60,105 +60,79 @@ describe("formação dos recrutas", () => {
 });
 
 describe("doca de carga das caravanas", () => {
-  // QG 3×3 com centro em (30, 30): terreno de 27..33
-  const hq: Dock = { x: 30, y: 30, half: 3, cell: CS };
+  // QG 3×3 (células 12..14) com centro em (27, 27): terreno de 24 a 30; estrada chegando do leste na linha 13
+  const road = Array.from({ length: 5 }, (_, k) => ({ x: 31 + k * CS, y: 27 }));
+  const isRoad = (x: number, y: number) =>
+    road.some((r) => Math.abs(r.x - x) < 0.5 && Math.abs(r.y - y) < 0.5);
+  const inHq = (x: number, y: number) => x > 24 && x < 30 && y > 24 && y < 30;
+  const hq: Dock = {
+    x: 27,
+    y: 27,
+    half: 3,
+    cell: CS,
+    roads: road.filter((r) => r.x < 32),
+    free: (x, y) => !isRoad(x, y) && !inHq(x, y),
+  };
 
-  it("a vaga fica na estrada colada ao prédio: o caminhão inteiro fora do terreno dele", () => {
-    for (const u of [
-      { ux: 0, uy: 1 },
-      { ux: -1, uy: 0 },
-      { ux: Math.SQRT1_2, uy: Math.SQRT1_2 },
-    ]) {
-      const p = bayPoint(hq, u);
-      // para-choque da frente (a ponta mais perto do prédio)
-      const fx = p.x - u.ux * TRUCK_HALF;
-      const fy = p.y - u.uy * TRUCK_HALF;
-      const cheb = Math.max(Math.abs(fx - 30), Math.abs(fy - 30));
-      expect(cheb).toBeGreaterThan(hq.half);
-      expect(cheb).toBeLessThan(hq.half + 0.2);
-    }
+  it("a vaga fica ao lado da estrada, encostada no prédio e de frente para ele", () => {
+    const bay = chooseBay(hq, 31, 27);
+    // célula vizinha da estrada, na borda norte ou sul do prédio, fora do terreno dele
+    expect(Math.abs(bay.x - 31) > 0.5 || Math.abs(bay.y - 27) > 0.5).toBe(true);
+    const fx = bay.x + Math.cos(bay.heading) * TRUCK_HALF;
+    const fy = bay.y + Math.sin(bay.heading) * TRUCK_HALF;
+    expect(inHq(fx, fy)).toBe(false);
+    expect(Math.max(Math.abs(fx - 27), Math.abs(fy - 27))).toBeCloseTo(3.08);
+    expect(isRoad(bay.x, bay.y)).toBe(false);
   });
 
-  it("dentro do prédio o caminhão é desenhado na vaga, de frente para a porta; fora, segue a simulação", () => {
-    const mem: { side: DockSide | null } = { side: null };
-    // chegando pela estrada de baixo (+y), rumo para o centro
-    expect(dockPose(30, 40, -Math.PI / 2, hq, mem)).toBeNull();
-    const a = dockPose(30, 33, -Math.PI / 2, hq, mem)!;
-    expect(a.x).toBeCloseTo(30);
-    expect(a.y).toBeCloseTo(34.4);
-    expect(a.heading).toBeCloseTo(-Math.PI / 2);
-    // no centro (descarregando, rumo 0 da simulação): continua na vaga, sem girar
-    const c = dockPose(30, 30, 0, hq, mem)!;
-    expect(c.x).toBeCloseTo(30);
-    expect(c.y).toBeCloseTo(34.4);
-    expect(c.heading).toBeCloseTo(-Math.PI / 2);
+  it("sem chão livre, a vaga fica sobre a própria estrada", () => {
+    const bay = chooseBay({ ...hq, free: () => false }, 31, 27);
+    expect(bay.y).toBeCloseTo(27);
+    expect(Math.cos(bay.heading)).toBeCloseTo(-1);
   });
 
-  it("na saída dá ré girando e termina na vaga, apontando para a estrada (sem salto)", () => {
-    const mem: { side: DockSide | null } = { side: { ux: 0, uy: 1 } };
-    let prev = dockPose(30, 30, Math.PI / 2, hq, mem)!;
-    let maxStep = 0;
-    for (let k = 1; k <= 40; k++) {
-      const y = 30 + (4.4 * k) / 40;
-      const p = dockPose(30, y, Math.PI / 2, hq, mem)!;
-      maxStep = Math.max(
-        maxStep,
-        Math.hypot(p.x - prev.x, p.y - prev.y),
-        Math.abs(p.heading - prev.heading),
-      );
-      prev = p;
-    }
-    expect(prev.x).toBeCloseTo(30);
-    expect(prev.y).toBeCloseTo(34.4);
-    expect(Math.cos(prev.heading - Math.PI / 2)).toBeCloseTo(1);
-    // passos pequenos: nenhum salto de posição nem de rumo
-    expect(maxStep).toBeLessThan(0.2);
-  });
-
-  it("baia ao lado da estrada: o caminhão sai da pista, estaciona fora dela e volta, sem salto", () => {
-    const side: Dock = { ...hq, free: (x) => x < 29 }; // só o lado oeste da estrada é livre
-    const mem: { side: DockSide | null } = { side: null };
-    const pose = (y: number, h: number) =>
-      dockPose(30, y, h, side, mem) ?? { x: 30, y, heading: h };
-    let prev = pose(42, -Math.PI / 2);
+  it("chega pela estrada, estaciona na vaga e sai de volta à estrada, sem salto", () => {
+    const mem: DockMem = { bay: null };
+    // simulação: desce a estrada até (31, 27), vai reto ao centro, volta e sobe a estrada
+    const path: [number, number, number][] = [];
+    for (let x = 39; x >= 27; x -= 0.02) path.push([x, 27, Math.PI]);
+    for (let k = 0; k < 20; k++) path.push([27, 27, Math.PI]);
+    for (let x = 27; x <= 39; x += 0.02) path.push([x, 27, 0]);
+    let prev: { x: number; y: number; heading: number } | null = null;
     let maxStep = 0;
     let maxTurn = 0;
-    const walk = (y: number, h: number) => {
-      const p = pose(y, h);
-      maxStep = Math.max(maxStep, Math.hypot(p.x - prev.x, p.y - prev.y));
-      maxTurn = Math.max(
-        maxTurn,
-        Math.abs(
-          Math.atan2(
-            Math.sin(p.heading - prev.heading),
-            Math.cos(p.heading - prev.heading),
+    let parked = false;
+    for (const [x, y, h] of path) {
+      const p = dockPose(x, y, h, hq, mem) ?? { x, y, heading: h };
+      // nunca dentro do prédio (nem o para-choque)
+      if (
+        inHq(
+          p.x + Math.cos(p.heading) * TRUCK_HALF * 0.7,
+          p.y + Math.sin(p.heading) * TRUCK_HALF * 0.7,
+        )
+      )
+        throw new Error(`dentro do prédio: sim ${x} ${h} desenho ${JSON.stringify(p)}`);
+      if (
+        Math.abs(p.x - mem.bay?.x) < 1e-6 &&
+        Math.abs(p.y - mem.bay?.y) < 1e-6
+      )
+        parked = true;
+      if (prev) {
+        maxStep = Math.max(maxStep, Math.hypot(p.x - prev.x, p.y - prev.y));
+        maxTurn = Math.max(
+          maxTurn,
+          Math.abs(
+            Math.atan2(
+              Math.sin(p.heading - prev.heading),
+              Math.cos(p.heading - prev.heading),
+            ),
           ),
-        ),
-      );
+        );
+      }
       prev = p;
-      return p;
-    };
-    for (let y = 42; y >= 30; y -= 0.02) walk(y, -Math.PI / 2);
-    // estacionado fora da pista (meia pista + meio caminhão), do lado livre, de frente para a porta
-    expect(mem.side!.lat).toBe(1);
-    expect(prev.x).toBeLessThan(30 - CS / 2 - 0.5);
-    expect(Math.cos(prev.heading + Math.PI / 2)).toBeCloseTo(1);
-    for (let y = 30; y <= 42; y += 0.02) walk(y, Math.PI / 2);
-    // de volta à estrada, seguindo a simulação
-    expect(prev.x).toBeCloseTo(30);
+    }
+    expect(parked).toBe(true);
     expect(maxStep).toBeLessThan(0.2);
-    expect(maxTurn).toBeLessThan(0.15);
-  });
-
-  it("sem chão livre ao lado, a vaga continua sobre a estrada", () => {
-    const mem: { side: DockSide | null } = { side: null };
-    const p = dockPose(
-      30,
-      33,
-      -Math.PI / 2,
-      { ...hq, free: () => false },
-      mem,
-    )!;
-    expect(p.x).toBeCloseTo(30);
+    expect(maxTurn).toBeLessThan(0.25);
   });
 });

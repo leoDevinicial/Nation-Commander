@@ -49,3 +49,10 @@ O responsável mandou uma imagem de como quer a fábrica, e o modelo foi refeito
 - Altura sólida para o drone (`BUILDING_SOLID_HEIGHT.factory`) passou de 2,8 para 3,85, acompanhando o modelo.
 
 - Ajuste: o veículo anda sobre a laje da fábrica (`FACTORY_SLAB_TOP`, somado no chão de `GameRuntime.vehicleGround` dentro de `FACTORY_SLAB_HALF`), sem afundar no concreto.
+
+## 3×3 (15/12, 1.8.27)
+A pedido do responsável, a fábrica passou de 2×2 para 3×3 células (`BUILDINGS.factory.size = 3`, regra: ocupa mais
+terreno). O bloco vai de x −2,85 a 2,6 e de z −2,85 a 1,35 (`FACTORY_BAY.cz`, `depth`), com quatro dentes de serra
+(`FACTORY_TEETH.n`, centro em z −0,75) e um pátio de 1,6 na frente do portão (faixas de rolagem em `factoryDetail`). Os
+módulos de melhoria seguem as constantes `FAC_*`. Correção junto: as variantes de nível (`buildingModel` com módulos)
+perdiam o `shutter`.

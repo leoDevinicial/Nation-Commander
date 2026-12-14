@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.27',
+    date: '15/12/2026',
+    items: [
+      "Fábrica de veículos maior: agora ocupa 3×3 células, com o bloco mais largo, quatro dentes de serra no telhado e um pátio na frente do portão por onde os veículos saem. O portão de enrolar volta a aparecer nas fábricas modernizadas.",
+      "Vaga do caminhão da caravana refeita: ele estaciona numa célula livre ao lado da estrada que chega ao QG ou à prefeitura, de frente para o prédio, e não mais solto no gramado.",
+    ],
+  },
+  {
     version: '1.8.26',
     date: '14/12/2026',
     items: [

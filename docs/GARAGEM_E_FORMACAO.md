@@ -49,3 +49,11 @@ Mesmo com a formação certa, civis e recrutas ainda subiam nos prédios (relato
 - Sem chão livre nos dois lados, `lat = 0`: a vaga antiga, sobre a estrada.
 - Nos `BAY_RAMP` (2,6) antes da vaga o caminhão sai da pista em curva suave (smoothstep, rumo pela tangente) chegando,
   e volta a ela saindo; a ré de manobra gira para o lado da baia. Teste: "baia ao lado da estrada... sem salto".
+
+## 5. Vaga por célula (15/12, 1.8.27)
+Substitui a baia da seção 4 (que ficava solta no gramado quando a estrada chegava pela quina ou corria ao lado do
+prédio). `GameRuntime.caravanDocks` passa as estradas coladas ao prédio (`Dock.roads`, como o `roadRing` da simulação).
+Quando a caravana chega a uma delas, `chooseBay` escolhe uma célula livre vizinha dessa estrada e encostada numa borda do
+prédio (de preferência com a célula de trás livre) e estaciona o caminhão nela, de frente para o prédio; sem nenhuma,
+a vaga fica na própria estrada. Chegando, curva de Hermite da estrada até a vaga; saindo, ré em curva e volta à mesma
+estrada. Teste: "chega pela estrada, estaciona na vaga e sai de volta à estrada, sem salto".
