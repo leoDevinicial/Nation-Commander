@@ -37,6 +37,7 @@ import type { Dock } from './render/caravanDock.ts';
 import { climateUniforms, cloudUniforms, disposeMaterials, fogUniforms, setCloudShadows, weatherUniforms, windUniforms } from './render/materials.ts';
 import { disposeBuildingModels } from './render/models/buildingModels.ts';
 import { disposeCitizenModel, disposeUnitModels, unitModel, unitModelKey } from './render/models/unitModels.ts';
+import { setSoldierTheater } from './render/models/soldiers.ts';
 import { NuclearBlast } from './render/NuclearBlast.ts';
 import { TsunamiWave } from './render/TsunamiWave.ts';
 import { tsunamiField } from '../../shared/sim/tsunami.ts';
@@ -445,6 +446,8 @@ export class GameRuntime {
       ...(match.mapKind ? { kind: match.mapKind } : {}),
     };
     this.baseTerrain = [...this.map.terrain];
+    // uniforme de areia na infantaria do mapa Deserto (1.8.46): antes de montar qualquer modelo de tropa
+    setSoldierTheater(this.map.kind === 'desert' ? 'desert' : 'default');
     this.mySlot = match.yourSlot;
     this.climate = matchClimate(
       match.players.map((p) => p.countryId),
@@ -5562,6 +5565,7 @@ export class GameRuntime {
     });
     disposeSharedResources();
     disposeUnitModels();
+    setSoldierTheater('default');
     disposeEquipmentModels();
     disposeCitizenModel();
     this.cargo.dispose();

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import type { UnitType } from '../../../../shared/sim/config.ts';
+import { UNITS, type UnitType } from '../../../../shared/sim/config.ts';
 import { C, layers, PartBuilder, type ModelLayers } from './kit.ts';
-import { beginSoldiers, civilianMotion, disposeSoldierMotion, endSoldiers, soldier, stillSoldiers, type Kit, type SoldierMotion } from './soldiers.ts';
+import { beginSoldiers, civilianMotion, disposeSoldierMotion, endSoldiers, soldier, soldierTheater, stillSoldiers, type Kit, type SoldierMotion } from './soldiers.ts';
 import { buildCarrier, buildCargoShip, buildFishingBoat, buildFrigateEra1, buildFrigateEra2, buildFrigateEra4, buildL402, buildMissileSubmarine, buildSubmarine } from './naval.ts';
 
 /**
@@ -177,7 +177,9 @@ function eraVariant(type: UnitType, era: number): { from: number; build: () => B
 /** Chave do modelo da unidade na era dada (muda quando a era troca o veículo). */
 export function unitModelKey(type: UnitType, era = 1): string {
   const v = eraVariant(type, era);
-  return v ? `${type}@${v.from}` : type;
+  const key = v ? `${type}@${v.from}` : type;
+  // infantaria no mapa Deserto: uniforme de areia (1.8.46); o espião segue de terno
+  return soldierTheater() === 'desert' && UNITS[type].armor === 'infantry' && type !== 'spy' ? `${key}~desert` : key;
 }
 
 export function unitModel(type: UnitType, era = 1): UnitModel {
@@ -1936,10 +1938,13 @@ export function citizenModel(): ModelLayers {
 }
 
 let recruitCache: ModelLayers | null = null;
+let recruitTheater = soldierTheater();
 
 /** Recruta da reserva: um soldado de uniforme e fuzil (mesmo modelo da infantaria, sozinho). */
 export function recruitModel(): ModelLayers {
-  if (recruitCache) return recruitCache;
+  if (recruitCache && recruitTheater === soldierTheater()) return recruitCache;
+  if (recruitCache) for (const g of [recruitCache.body, recruitCache.accent, recruitCache.glass]) g.dispose();
+  recruitTheater = soldierTheater();
   const l = layers();
   // recrutas são desenhados em lote, sem animação: tronco, braços e pernas vão fundidos, parados, numa peça só
   soldier(l, 0, 0, 'rifle');

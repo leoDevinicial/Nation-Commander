@@ -402,3 +402,18 @@ Triângulos no detalhe padrão (`npx tsx scripts/tris-tropas.ts`): infantaria 62
 
 Limites conhecidos: as mãos continuam sendo as luvas da peça da arma; as poses de cada posição da esquadra não
 mudaram; a vista de costas contra o sol segue escura (é a luz da cena, não o modelo).
+
+## Uniforme de deserto (16/12, 1.8.46)
+
+Só no mapa Deserto (`setSoldierTheater('desert')`, chamado pelo `GameRuntime` ao abrir a partida e de volta a
+`'default'` ao fechar): a infantaria, os engenheiros, o explorador, as forças especiais e os recrutas vestem
+`DESERT_UNIFORMS` (roupa areia de duas cores, colete e bolsas cáqui, luvas e bota coiote) e `desertLook` troca as
+cores da cabeça de cada posição da esquadra (capacete areia, o das forças especiais coiote; malha e lenço areia;
+borracha cáqui; sem a rede verde; óculos de proteção baixados onde não havia nada sobre os olhos). As peças, o
+orçamento e a animação são os mesmos. O espião segue de terno.
+
+Referência de forma: o equipamento de clima árido em geral (capacete com óculos, rosto coberto contra areia e sol,
+colete de placas). Nada de bandeira, insígnia, brasão, padrão de camuflagem ou corte de uniforme de um país real; a
+cor da nação continua na faixa do capacete e no ombro. Os modelos da infantaria no Deserto têm chave própria
+(`unitModelKey` → `infantry~desert`). Teste em `src/test/uniformeDeserto.test.ts`.
+

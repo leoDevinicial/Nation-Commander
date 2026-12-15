@@ -282,6 +282,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   oásis no shader do chão, tamareiras e vegetação seca (`desertDecor`) e céu de poeira (`DESERT_SKY`, `applySkyTheme`).
   Areia (1.8.43, `render/sandField.ts`): crateras, sulcos e pisadas num campo que o vento apaga (normal no shader do chão),
   areia jogada nas explosões e atrás das rodas (`Effects.sand`, `sandBurst`) e o visual do Deserto Ocidental egípcio (calcário, `DESERT_SEA`).
+  Uniforme de deserto da infantaria (1.8.46, `setSoldierTheater`, `DESERT_UNIFORMS`, `desertLook`): genérico, sem nada de país real.
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886
   e SeaMan (nicks exatos); cívicas, uma de cada por nação; atraem casas/comércio e, na área (`Simulation.honorCovers`),
   quartel/fábrica/porto produzem 20% mais rápido, 30% mais barato e com +10% de vida (`ProduceContext.honor`).

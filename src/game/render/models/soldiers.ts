@@ -98,6 +98,73 @@ const UNIFORMS: Record<'army' | 'sf' | 'spy', Uniform> = {
   },
 };
 
+/**
+ * Uniforme de deserto (16/12, 1.8.46; só no mapa Deserto): roupa areia de duas cores, colete e bolsas cáqui, luvas e
+ * bota coiote, capacete areia, rosto coberto por balaclava ou lenço areia e óculos de proteção escuros. É equipamento
+ * genérico de clima árido: nenhuma bandeira, insígnia, brasão ou corte de uniforme de um país real. A cor da nação
+ * continua só nas faixas, como em qualquer mapa.
+ */
+const DESERT_UNIFORMS: Record<'army' | 'sf', Uniform> = {
+  army: {
+    cloth: paint('#b7a07a', 'fabric'),
+    clothDark: paint('#9b845f', 'fabric'),
+    vest: paint('#9b8560', 'fabric'),
+    pouch: paint('#8d7853', 'fabric'),
+    webbing: paint('#7a6749', 'fabric'),
+    pack: paint('#a38c65', 'fabric'),
+    boot: paint('#9c7f5a', 'leather'),
+    sole: paint('#3b3229', 'rubber'),
+    glove: paint('#86704d', 'leather'),
+    pad: paint('#8c7856', 'rigid'),
+  },
+  sf: {
+    cloth: paint('#a8926d', 'fabric'),
+    clothDark: paint('#8d7856', 'fabric'),
+    vest: paint('#8f7b5a', 'fabric'),
+    pouch: paint('#857153', 'fabric'),
+    webbing: paint('#6a5a41', 'fabric'),
+    pack: paint('#8a7656', 'fabric'),
+    boot: paint('#8a7050', 'leather'),
+    sole: paint('#2f2923', 'rubber'),
+    glove: paint('#7d6849', 'leather'),
+    pad: paint('#7a6a4e', 'rigid'),
+  },
+};
+const DESERT_HELMET = paint('#bca57c', 'rigid');
+const DESERT_HELMET_B = paint('#ad9670', 'rigid');
+const DESERT_SF_HELMET = paint('#97825f', 'rigid');
+const DESERT_KNIT = paint('#a89170', 'knit');
+const DESERT_KNIT_B = paint('#937c5b', 'knit');
+const DESERT_RUBBER = paint('#6f6249', 'rubber');
+const DESERT_FABRIC = paint('#a08a64', 'fabric');
+
+/** Teatro dos uniformes: o mapa Deserto veste a infantaria de areia (`setSoldierTheater`, antes de montar os modelos). */
+export type SoldierTheater = 'default' | 'desert';
+let theater: SoldierTheater = 'default';
+export function setSoldierTheater(t: SoldierTheater): void {
+  theater = t;
+}
+export function soldierTheater(): SoldierTheater {
+  return theater;
+}
+
+/** Uniforme do tipo no teatro atual (o espião segue de terno em qualquer mapa). */
+function uniformOf(kind: 'army' | 'sf' | 'spy'): Uniform {
+  return theater === 'desert' && kind !== 'spy' ? DESERT_UNIFORMS[kind] : UNIFORMS[kind];
+}
+
+/**
+ * A mesma combinação de cada posição da esquadra, nas cores do deserto: capacete areia (o das forças especiais, coiote),
+ * malha e lenço areia, borracha cáqui, sem a rede verde no capacete; os óculos de proteção baixados sobre os olhos.
+ */
+function desertLook(look: Look, kit: Kit): Look {
+  const h = look.head;
+  const maskColor = h.mask === 'gas' || h.mask === 'plate' ? DESERT_RUBBER : h.mask === 'shemagh' ? DESERT_FABRIC : kit === 'sf' ? DESERT_KNIT_B : DESERT_KNIT;
+  const helmetColor = h.helmet === 'highcut' ? DESERT_SF_HELMET : h.helmetColor === ARMY_HELMET_B ? DESERT_HELMET_B : h.helmet === 'combat' ? DESERT_HELMET : DESERT_FABRIC;
+  const eyes = h.eyes === 'none' && !h.gogglesUp && h.mask !== 'gas' ? 'goggles' : h.eyes;
+  return { ...look, head: { ...h, maskColor, helmetColor, eyes, scrim: false }, pouch: look.pouch ? DESERT_UNIFORMS.army.pouch : look.pouch };
+}
+
 /** Ferragens (fivelas, botões, suportes) e outras cores do equipamento do corpo. */
 const HARDWARE = paint('#3a3e40', 'metal');
 const SHIRT = paint('#cfcdc5', 'fabric');
@@ -809,6 +876,11 @@ const SPY_LOOK: HeadLook = { mask: 'neoprene', maskColor: SCARF, helmet: 'fedora
  * máscara de gás com abafadores, respirador e balaclava aberta; explorador de chapéu de abas e lenço.
  */
 function lookFor(kit: Kit, slot: number): Look {
+  const look = baseLook(kit, slot);
+  return theater === 'desert' && kit !== 'spy' ? desertLook(look, kit) : look;
+}
+
+function baseLook(kit: Kit, slot: number): Look {
   switch (kit) {
     case 'rifle':
       // 13/12: a esquadra toda leva o HK416; a posição do meio guarda a aparência do antigo metralhador
@@ -863,7 +935,7 @@ function kitDef(kit: Kit, slot: number): KitDef {
 }
 
 function kitBase(kit: Kit, slot: number): Omit<KitDef, 'head'> {
-  const u = UNIFORMS[kit === 'sf' ? 'sf' : kit === 'spy' ? 'spy' : 'army'];
+  const u = uniformOf(kit === 'sf' ? 'sf' : kit === 'spy' ? 'spy' : 'army');
   const look = lookFor(kit, slot);
   const torsoKey = `${kit}:${slot}`;
   const plain = () => buildTorso(u, look, () => {});
@@ -1028,7 +1100,7 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
     const torso = def.buildTorso();
     const head = headPart(def.head);
     const built = def.buildArms();
-    const legs = buildLegs(UNIFORMS[def.uniform], def.uniform !== 'spy');
+    const legs = buildLegs(uniformOf(def.uniform), def.uniform !== 'spy');
     const pieces = restPieces(hip, def.carry * 0.7, built.arms.bones);
     const list: [ModelLayers, THREE.Matrix4][] = [
       [torso, pieces.torso],
@@ -1083,7 +1155,7 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
   let legs = c.legKeys.get(def.uniform);
   if (legs === undefined) {
     legs = c.legs.length;
-    c.legs.push(buildLegs(UNIFORMS[def.uniform], def.uniform !== 'spy'));
+    c.legs.push(buildLegs(uniformOf(def.uniform), def.uniform !== 'spy'));
     c.legKeys.set(def.uniform, legs);
   }
   c.soldiers.push({

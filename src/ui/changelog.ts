@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.46',
+    date: '16/12/2026',
+    items: [
+      "Mapa Deserto: a infantaria veste uniforme de deserto. Capacete e roupa cor de areia, rosto coberto por balaclava ou lenço areia com óculos de proteção escuros, colete e bolsas cáqui, luvas e botas coiote. É equipamento genérico de clima árido, sem bandeira, insígnia ou uniforme de nenhum país; a cor da nação continua na faixa do capacete e no ombro. O espião segue de terno.",
+    ],
+  },
+  {
     version: '1.8.45',
     date: '16/12/2026',
     items: [
