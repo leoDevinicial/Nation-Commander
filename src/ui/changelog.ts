@@ -1,6 +1,18 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.48',
+    date: '16/12/2026',
+    items: [
+      "Mapa Deserto com trilha sonora própria: cinco faixas originais que só tocam nele (os outros mapas seguem com a trilha de sempre). Na construção revezam Mahtob, Ẓufār e Uzaq Yollar; no combate toca Zawal e, no ataque massivo, Rihla. As faixas terminam em fade e emendam por crossfade, também no laço, sem silêncio nem corte. Cada uma parte da música de alguns países como inspiração: são composições novas, sem trechos de canções existentes, e não representam governo, povo, causa nem crença de ninguém.",
+      "Mahtob (\"luar\", em tajique), construção: inspirada no Quirguistão, no Tajiquistão e na Arábia Saudita. As referências são as cordas dedilhadas das montanhas da Ásia Central e as escalas da música tradicional da Península Arábica.",
+      "Ẓufār (o nome árabe da região de Dhofar, em Omã), construção: inspirada em Brunei, no Bahrein e em Omã. As referências são as canções do mar dos antigos pescadores e mergulhadores de pérolas do Golfo, os ritmos do litoral de Omã e a música malaia de Brunei.",
+      "Uzaq Yollar (\"caminhos distantes\", em azerbaijano), construção: inspirada no Azerbaijão, no Turcomenistão e no Kuwait. As referências são o mugham azerbaijano, as cordas do dutar turcomeno e o ritmo das canções populares do Kuwait. É a única faixa com voz.",
+      "Zawal (em árabe, o momento em que o sol passa do meio-dia), combate: inspirada na Líbia, no Egito e na ideia do meridiano, a linha que o sol cruza ao meio-dia. As referências são a percussão e as flautas de cana do norte da África e as orquestras de cordas do Cairo do século XX.",
+      "Rihla (\"viagem\", em árabe), ataque massivo: inspirada no Iêmen, na Síria e no Iraque. As referências são o canto e o alaúde de Sanaa, a tradição musical de Alepo e o maqam iraquiano.",
+    ],
+  },
+  {
     version: '1.8.47',
     date: '16/12/2026',
     items: [

@@ -448,6 +448,8 @@ export class GameRuntime {
     this.baseTerrain = [...this.map.terrain];
     // uniforme de areia na infantaria do mapa Deserto (1.8.46): antes de montar qualquer modelo de tropa
     setSoldierTheater(this.map.kind === 'desert' ? 'desert' : 'default');
+    // trilha própria do mapa Deserto (1.8.48): Mahtob, Ẓufār e Uzaq Yollar na construção, Zawal e Rihla no combate
+    audio.setMusicTheater(this.map.kind === 'desert' ? 'desert' : 'default');
     this.mySlot = match.yourSlot;
     this.climate = matchClimate(
       match.players.map((p) => p.countryId),
@@ -5566,6 +5568,7 @@ export class GameRuntime {
     disposeSharedResources();
     disposeUnitModels();
     setSoldierTheater('default');
+    audio.setMusicTheater('default');
     disposeEquipmentModels();
     disposeCitizenModel();
     this.cargo.dispose();

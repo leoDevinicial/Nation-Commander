@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AudioService, DEFAULT_VOLUMES, EXTRA_SAMPLES, PRODUCTION_SOUND, SAMPLES, combatPost, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
+import { AudioService, DEFAULT_VOLUMES, EXTRA_SAMPLES, MUSIC_SETS, PRODUCTION_SOUND, SAMPLES, TRACKS, combatPost, nextCalm, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
 import { parseSettings, type Settings } from '../state/useSettingsStore.ts';
 
 const L = { x: 50, y: 50, dist: 30, yaw: 0 };
@@ -89,5 +89,31 @@ describe('áudio contextual (Fase 7)', () => {
     expect(s.volumes.combat).toBe(DEFAULT_VOLUMES.combat);
     expect(s.volumes.music).toBe(DEFAULT_VOLUMES.music);
     expect(s.muted).toBe(true);
+  });
+
+  it('trilha: toda faixa existe em public/music; o Deserto tem as cinco próprias e reveza as calmas', () => {
+    const files = new Set(Object.keys(import.meta.glob('../../public/music/*.mp3')).map((f) => f.split('/').pop()!));
+    for (const t of Object.values(TRACKS)) expect(files.has(t.file), t.file).toBe(true);
+    const d = MUSIC_SETS.desert;
+    expect(d.calm).toEqual(['mahtob', 'zufar', 'uzaq']);
+    expect([d.combat, d.massive]).toEqual(['zawal', 'rihla']);
+    for (const id of d.calm) expect(TRACKS[id].calm).toBe(true);
+    for (const id of [d.combat, d.massive]) expect(TRACKS[id].calm).toBe(false);
+    // nenhuma faixa do Deserto aparece fora dele, e vice-versa
+    const def = MUSIC_SETS.default;
+    const defIds = [...def.calm, def.combat, def.massive];
+    for (const id of [...d.calm, d.combat, d.massive]) expect(defIds).not.toContain(id);
+    expect(nextCalm(d.calm, 'mahtob')).toBe('zufar');
+    expect(nextCalm(d.calm, 'uzaq')).toBe('mahtob');
+    expect(nextCalm(d.calm, 'horizon')).toBe('mahtob');
+    expect(nextCalm(def.calm, 'horizon')).toBe('perimeter');
+  });
+
+  it('sem contexto de áudio, trocar o teatro da trilha não quebra', () => {
+    const a = new AudioService();
+    a.setMusicTheater('desert');
+    a.startMusic();
+    a.setThreat('combat');
+    a.setMusicTheater('default');
   });
 });

@@ -51,3 +51,29 @@ Só com o que o jogador já vê (eventos do snapshot e unidades visíveis):
 
 Subir é imediato; descer espera 40 s sem sinais (massivo → combate) e 25 s (combate → construção), para a música não
 trocar a cada tiro. Constantes em `THREAT`; testes em `threat.test.ts`.
+
+## Trilha do mapa Deserto (1.8.48, 16/12)
+
+Cinco faixas originais do responsável pelo projeto, que só tocam no mapa Deserto (`MUSIC_SETS.desert` no
+`AudioService`; o `GameRuntime` chama `audio.setMusicTheater` junto com o uniforme de areia). Nos outros mapas segue a
+trilha de 04/11.
+
+| Estado | Faixa | Arquivo | Inspiração declarada pelo autor |
+|---|---|---|---|
+| Construção (revezam na ordem) | Mahtob ("luar", em tajique) | `mahtob.mp3` | Quirguistão, Tajiquistão e Arábia Saudita |
+| Construção | Ẓufār (nome árabe de Dhofar, Omã) | `zufar.mp3` | Brunei, Bahrein e Omã |
+| Construção | Uzaq Yollar ("caminhos distantes", em azerbaijano; a única com voz) | `uzaq-yollar.mp3` | Azerbaijão, Turcomenistão e Kuwait |
+| Combate | Zawal (o sol passando do meio-dia, em árabe) | `zawal.mp3` | Líbia, Egito e a ideia do meridiano |
+| Ataque massivo e nuclear | Rihla ("viagem", em árabe) | `rihla.mp3` | Iêmen, Síria e Iraque |
+
+- **Preparo dos arquivos:** WAV 48 kHz do autor → MP3 128 kbps 44,1 kHz, silêncio do fim cortado (abaixo de −60 dB),
+  volume levado a ~−14 LUFS (o mesmo das faixas de 04/11, −13 a −14) com limitador de pico em −1 dB, e metadados
+  removidos (os WAV traziam título de rascunho e nome de usuário). 2,4–3,3 MB cada.
+- **Emenda pelo final da faixa (`tail`):** as cinco terminam em fade (3–6 s, medido no WAV). A faixa calma emenda na
+  seguinte com crossfade desse tamanho (no mínimo os 4 s de antes), e as de combate fazem o laço por crossfade entre duas
+  cópias da mesma faixa (`loopTrack`) em vez do `loop` do elemento, que deixaria o fade e o recomeço secos. As faixas
+  de 04/11 não têm `tail` e continuam como antes.
+- **Texto da nota de versão:** cada faixa cita os países e as tradições de referência (cordas da Ásia Central, canções
+  do mar do Golfo, mugham, dutar, música de Sanaa e de Alepo, maqam iraquiano, orquestras do Cairo), sempre como
+  inspiração, nunca como representação; nada religioso, nenhum governo ou causa. Mudança no texto: manter esse tom.
+- Teste em `src/test/audio.test.ts` ("trilha: toda faixa existe em public/music...").

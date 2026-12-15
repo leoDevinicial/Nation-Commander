@@ -139,6 +139,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   sintetizado; o que ainda falta gravar está no fim do catálogo.
 - Trilha sonora (`public/music/`, `docs/TRILHA_SONORA.md`): 4 faixas trocadas por estado de ameaça (`threat.ts`) com crossfade de
   3–5 s no `AudioService`; a guerra fica acima da música (EQ por estado e ducking só em eventos grandes); tecla M silencia só a música.
+  Mapa Deserto (1.8.48): trilha própria de 5 faixas (`MUSIC_SETS.desert`, `setMusicTheater`), com laço por crossfade (`tail`, `loopTrack`).
 - Guia do Comandante (PDF, `docs/guia/README.md`): português, inglês e espanhol (`docs/GUIA_DO_JOGADOR*.pdf`, cópias em
   `public/guia/` baixadas pelo botão do Manual). Mecânica nova: atualizar `guia.html` e as partes `en/` e `es/` e regenerar os três.
 - Partida contra a IA no navegador (`server/local/`, `docs/PARTIDA_LOCAL.md`, 22/11): o mesmo código do servidor roda num
