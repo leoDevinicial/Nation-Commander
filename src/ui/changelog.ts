@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.44',
+    date: '16/12/2026',
+    items: [
+      "Mapa Deserto: o Centro de Comando, o armazém, a fazenda, a escola e o hospital ganharam modelo próprio em cada tradição. No Golfo, a casa-sede de pátio com galerias em arco e torres de vento, os depósitos de coral do porto antigo, o palmeiral irrigado pelo falaj, a escola de pátio com painel de gesso entalhado e o hospital de varanda dos anos 1950. No lado tajique, o prédio cívico de telhado verde e pórtico de Dushanbe, o anbor de adobe com fardos de algodão, o pomar de damasco de Isfara, a escola de janelas azuis e o hospital de telhado vermelho com o plátano no jardim. Só visual.",
+    ],
+  },
+  {
     version: '1.8.43',
     date: '16/12/2026',
     items: [

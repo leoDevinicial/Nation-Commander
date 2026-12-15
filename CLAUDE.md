@@ -276,7 +276,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Só visual; testes em `src/test/danoPredios.test.ts` e `src/test/destruicao.test.ts`.
 - Arquitetura do mapa Deserto (`docs/ARQUITETURA_DO_DESERTO.md`, 16/12, 1.8.39): só no Deserto, cada nação segue uma
   tradição inteira, o Golfo Pérsico (vaga par) ou a tajique (vaga ímpar) (`render/models/desertStyle.ts`, `traditionFor`);
-  casa, residencial, prefeitura, quartel, mercado e os lotes residenciais ganham modelo próprio (`buildingModel(..., tradition)`,
+  casa, residencial, prefeitura, quartel, mercado, os lotes residenciais e (1.8.44) Centro de Comando, armazém, fazenda, escola e hospital ganham modelo próprio (`buildingModel(..., tradition)`,
   `LotLayer`). Nada religioso, nenhuma escrita, nenhum clichê, nunca misturar as duas; prédio novo entra com modelo
   próprio, nunca enfeite colado num modelo ocidental. Paisagem (1.8.41, `render/desertScape.ts`): dunas, cascalho, sal e
   oásis no shader do chão, tamareiras e vegetação seca (`desertDecor`) e céu de poeira (`DESERT_SKY`, `applySkyTheme`).

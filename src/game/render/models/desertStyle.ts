@@ -864,8 +864,462 @@ function tajikMarket(): { base: ModelLayers; height: number } {
   return { base: l.build(), height: 1.6 };
 }
 
+// ------------------------------------------------------------------ prédios cívicos e de produção (1.8.44)
+//
+// Cada modelo parte de uma referência real (ver `docs/ARQUITETURA_DO_DESERTO.md`, seção 1.8.44), sem citar pessoas,
+// governantes ou sedes de poder de hoje, sem emblema nenhum (o hospital se reconhece pela forma, nunca por cruz ou
+// crescente) e sem escrita.
+
+/** Arco pleno (semicírculo sobre pés retos) de vão `w`, nascendo em `s`. */
+function roundArch(w: number, s: number): [number, number][] {
+  const r = w / 2;
+  const pts: [number, number][] = [[-r, 0]];
+  for (let k = 0; k <= 5; k++) {
+    const t = Math.PI - (Math.PI * k) / 5;
+    pts.push([Math.cos(t) * r, s + Math.sin(t) * r]);
+  }
+  pts.push([r, 0]);
+  return pts;
+}
+
+/**
+ * Galeria em arcos numa face (Golfo): vãos escuros em arco pleno ao longo de `len`, centrados em (cx, cz) na face,
+ * voltados pelo giro `rotY` (0 = +z, π/2 = +x), com o parapeito de madeira quando `rail`.
+ */
+function gulfArcade(b: PartBuilder, cx: number, cz: number, len: number, rotY: number, y0: number, h: number, rail = false): void {
+  const n = Math.max(2, Math.round(len / 0.5));
+  const aw = (len / n) * 0.68;
+  const c = Math.cos(rotY);
+  const sn = Math.sin(rotY);
+  for (let i = 0; i < n; i++) {
+    const lx = -len / 2 + (len * (i + 0.5)) / n;
+    b.side(roundArch(aw, h - aw / 2 - 0.02), 0.014, GULF.void, [cx + c * lx, y0, cz - sn * lx], [0, rotY, 0]);
+  }
+  if (rail) b.box(len, 0.05, 0.03, GULF.teak, [cx + sn * 0.02, y0 + 0.2, cz + c * 0.02], [0, rotY, 0]);
+}
+
+/** Ghaf (Prosopis cineraria), a árvore nativa do Golfo: tronco torto e copa larga, baixa, de folha miúda cinza-verde. */
+function ghafTree(b: PartBuilder, x: number, z: number, k = 1): void {
+  b.cyl(0.03 * k, 0.05 * k, 0.4 * k, '#6b5a45', [x, 0.04 + 0.2 * k, z], [0.1, 0, 0.12], 6);
+  b.sphere(0.36 * k, '#7d8a5c', [x + 0.04, 0.04 + 0.5 * k, z], [1.15, 0.5, 1], 7);
+  b.sphere(0.24 * k, '#8b9868', [x - 0.12 * k, 0.04 + 0.42 * k, z + 0.1 * k], [1.2, 0.45, 1], 6);
+}
+
+/** Choupo (terak), a árvore alta e estreita que margeia ruas, canais e pátios no Tajiquistão. */
+function poplar(b: PartBuilder, x: number, z: number, h = 1.5): void {
+  b.cyl(0.018, 0.026, h * 0.3, '#8f8a78', [x, 0.04 + h * 0.15, z], undefined, 5);
+  b.sphere(0.13, '#587e3a', [x, 0.04 + h * 0.62, z], [1, (h * 0.78) / 0.26, 1], 6);
+}
+
+/** Plátano (chinar), árvore de copa enorme e casca clara que faz sombra em praças e jardins tajiques. */
+function chinar(b: PartBuilder, x: number, z: number, k = 1): void {
+  b.cyl(0.05 * k, 0.08 * k, 0.6 * k, '#a59c86', [x, 0.04 + 0.3 * k, z], undefined, 7);
+  b.sphere(0.5 * k, TAJIK.leaf, [x, 0.04 + 0.85 * k, z], [1, 0.72, 1], 8);
+  b.sphere(0.32 * k, '#5d8c40', [x + 0.25 * k, 0.04 + 1.0 * k, z - 0.12 * k], [1, 0.8, 1], 7);
+  b.sphere(0.3 * k, '#46722f', [x - 0.28 * k, 0.04 + 0.78 * k, z + 0.15 * k], [1, 0.8, 1], 7);
+}
+
+/** Janela de moldura azul numa face ±x (`s` = lado). */
+function blueWindowX(b: PartBuilder, g: PartBuilder, x: number, y: number, z: number, s: number, w = 0.18, h = 0.22): void {
+  b.box(0.012, h + 0.05, w + 0.05, TAJIK.blue, [x + s * 0.006, y, z]);
+  g.box(0.01, h, w, '#ffffff', [x + s * 0.012, y, z]);
+}
+
+/**
+ * Golfo, Centro de Comando (3×3): casa-sede de pátio no feitio das grandes casas do bairro histórico de Al Shindagha
+ * (Dubai, fim do séc. XIX): dois andares de coral e gesso em U em volta do pátio, galerias em arco viradas para dentro,
+ * quatro torres de vento nos cantos, muro de frente com o portão; mastro com a bandeira e a antena de rádio.
+ */
+function gulfHQ(): { base: ModelLayers; height: number } {
+  const l = layers();
+  const { body: b, accent: a } = l;
+  b.box(5.96, 0.04, 5.96, GULF.ground, [0, 0.02, 0]);
+  b.box(3.1, 0.012, 2.9, GULF.court, [0, 0.046, 0.35]);
+  const h = 1.9;
+  // blocos lisos por dentro (as galerias fazem a face do pátio); nichos só nas faces de fora
+  gulfBlock(b, 0, -1.9, 5.0, 1.5, h, 0.04, GULF.plaster, true);
+  for (const s of [-1, 1]) gulfBlock(b, s * 2.05, 0.35, 0.9, 3.0, h, 0.04, GULF.plaster, true);
+  niches(b, 'x', -2.3, 2.3, -2.65, -1, 0.04 + h * 0.12, h * 0.7);
+  for (const s of [-1, 1]) niches(b, 'z', -1.0, 1.7, s * 2.5, s, 0.04 + h * 0.12, h * 0.7);
+  // galerias do pátio, nos dois andares
+  gulfArcade(b, 0, -1.14, 3.0, 0, 0.06, 0.85);
+  gulfArcade(b, 0, -1.14, 3.0, 0, 1.0, 0.8, true);
+  for (const s of [-1, 1]) {
+    gulfArcade(b, s * 1.59, 0.35, 2.7, -s * (Math.PI / 2), 0.06, 0.85);
+    gulfArcade(b, s * 1.59, 0.35, 2.7, -s * (Math.PI / 2), 1.0, 0.8, true);
+  }
+  // muro da frente e o portão
+  fortWall(b, 'x', -1.6, -0.5, 1.8, 0.9, 0.14, GULF.coral, GULF.coral);
+  fortWall(b, 'x', 0.5, 1.6, 1.8, 0.9, 0.14, GULF.coral, GULF.coral);
+  b.box(1.0, 1.35, 0.26, GULF.plaster, [0, 0.04 + 0.675, 1.8]);
+  for (const x of [-0.3, 0, 0.3]) sharafa(b, x, 0.04 + 1.35, 1.8, 0, 1.1);
+  gulfDoor(b, 0, 1.935, 0.36, 0.62);
+  // torres de vento nos cantos dos fundos (os quartos de verão), uma menor na ala da frente
+  barjeel(b, -2.1, 0.04 + h, -2.2, 0.5, 1.0);
+  barjeel(b, 2.1, 0.04 + h, -2.2, 0.5, 1.0);
+  barjeel(b, 2.05, 0.04 + h, 1.35, 0.42, 0.8);
+  datePalm(b, -0.8, 0.9, 1.1);
+  datePalm(b, 0.9, 0.2, 0.95);
+  flagpole(b, a, 0, 0.04 + h + 0.05, -1.9, 1.3);
+  // antena de rádio de comando (treliça simples)
+  b.cyl(0.018, 0.03, 1.5, '#8a8478', [1.0, 0.04 + h + 0.75, -2.1], undefined, 5);
+  for (const y of [0.5, 0.9, 1.25]) b.box(0.3 - y * 0.12, 0.015, 0.015, '#8a8478', [1.0, 0.04 + h + y, -2.1]);
+  return { base: l.build(), height: 3.6 };
+}
+
+/**
+ * Golfo, armazém (3×3): os depósitos de mercadoria do porto antigo (Deira, Al Ras): fileiras de depósitos de coral com
+ * portas de teca, pátio de carga sob a cobertura de palha de palmeira (arish) em postes de mangue, caixas, sacos,
+ * cestos de folha de palmeira e jarras de barro; a lona na cor da nação.
+ */
+function gulfWarehouse(): { base: ModelLayers; height: number } {
+  const l = layers();
+  const { body: b, accent: a } = l;
+  b.box(5.96, 0.04, 5.96, GULF.ground, [0, 0.02, 0]);
+  b.box(4.0, 0.012, 3.6, GULF.court, [0.6, 0.046, 0.6]);
+  gulfBlock(b, 0, -2.3, 5.4, 1.2, 1.0, 0.04, GULF.coral, true);
+  gulfBlock(b, -2.3, 0.6, 1.2, 4.0, 1.0, 0.04, GULF.coral, true);
+  niches(b, 'x', -2.6, 2.6, -2.9, -1, 0.15, 0.65);
+  for (let k = 0; k < 7; k++) gulfDoor(b, -2.3 + k * 0.77, -1.69, 0.36, 0.55);
+  for (let k = 0; k < 5; k++) {
+    const z = -1.0 + k * 0.8;
+    b.box(0.03, 0.61, 0.44, GULF.shade, [-1.69, 0.04 + 0.3, z]);
+    b.box(0.03, 0.55, 0.36, GULF.teak, [-1.68, 0.04 + 0.275, z]);
+    for (const dz of [-0.1, 0.1]) b.box(0.01, 0.014, 0.014, GULF.brass, [-1.665, 0.04 + 0.3, z + dz]);
+  }
+  barjeel(b, 1.8, 1.04, -2.4, 0.42, 0.8);
+  // cobertura de palha sobre o pátio de carga
+  for (const x of [-0.6, 0.9, 2.4]) for (const z of [-0.9, 1.3]) b.cyl(0.03, 0.035, 1.05, GULF.wood, [x, 0.04 + 0.525, z], undefined, 5);
+  for (const z of [-0.9, 1.3]) b.cyl(0.03, 0.03, 3.3, GULF.wood, [0.9, 1.1, z], [0, 0, Math.PI / 2], 5);
+  for (let k = 0; k < 6; k++) b.box(3.4, 0.03, 0.42, k % 2 ? '#bfa06e' : '#b0915f', [0.9, 1.14, -1.0 + k * 0.48]);
+  // mercadoria: caixas, sacos, cestos e jarras
+  for (const [x, z, n] of [
+    [-0.3, -0.4, 3],
+    [0.2, -0.3, 2],
+    [1.6, 0.3, 2],
+  ] as const)
+    for (let k = 0; k < n; k++) b.box(0.32, 0.26, 0.32, k % 2 ? '#8a6a44' : '#7a5c3a', [x, 0.04 + 0.13 + k * 0.26, z]);
+  for (let k = 0; k < 6; k++) b.sphere(0.13, '#c9b48a', [0.4 + (k % 3) * 0.26, 0.13, 1.0 + Math.floor(k / 3) * 0.24], [1, 0.7, 1.2], 5);
+  for (let k = 0; k < 4; k++) b.cyl(0.11, 0.08, 0.2, '#b89456', [2.2 + (k % 2) * 0.26, 0.14, -0.4 + Math.floor(k / 2) * 0.28], undefined, 7);
+  for (let k = 0; k < 3; k++) b.sphere(0.12, '#a5643a', [-1.2 + k * 0.28, 0.16, 2.3], [1, 1.25, 1], 6);
+  // pilha coberta com lona na cor da nação
+  b.box(0.9, 0.45, 0.7, '#7a5c3a', [0.9, 0.04 + 0.225, 2.1]);
+  a.box(0.96, 0.04, 0.76, '#ffffff', [0.9, 0.5, 2.1]);
+  a.box(0.96, 0.3, 0.02, '#ffffff', [0.9, 0.36, 2.47]);
+  return { base: l.build(), height: 2.0 };
+}
+
+/**
+ * Golfo, fazenda (2×2): palmeiral irrigado pelo falaj (os canais de Al Ain, patrimônio da UNESCO): canal de gesso com
+ * água correndo e os ramais, tamareiras em fileira com alfafa por baixo, muro baixo de barro, poço com a armação de
+ * madeira e roldana, casinha de barro e o abrigo de palha (arish) com o pano na cor da nação.
+ */
+function gulfFarm(): { base: ModelLayers; height: number } {
+  const l = layers();
+  const { body: b, accent: a } = l;
+  b.box(3.96, 0.04, 3.96, GULF.ground, [0, 0.02, 0]);
+  // canal principal e ramais
+  b.box(3.7, 0.1, 0.16, GULF.plaster, [0, 0.09, -0.2]);
+  b.box(3.7, 0.02, 0.08, '#4f8fa0', [0, 0.135, -0.2]);
+  for (const x of [-0.95, 0.65]) {
+    b.box(0.12, 0.08, 1.85, GULF.plaster, [x, 0.08, 0.83]);
+    b.box(0.06, 0.02, 1.85, '#4f8fa0', [x, 0.115, 0.83]);
+  }
+  // canteiros de alfafa e as tamareiras
+  for (const x of [-1.45, -0.15, 1.35]) b.box(0.9, 0.05, 1.7, '#6e8f3e', [x, 0.065, 0.85]);
+  for (const x of [-1.6, -1.0, -0.4, 0.2, 1.0, 1.6]) for (const z of [0.25, 1.05, 1.7]) datePalm(b, x, z, 0.8 + ((x * 7 + z * 3) % 0.3));
+  // muro baixo de barro nos fundos e nos lados
+  b.box(3.9, 0.3, 0.1, GULF.mud, [0, 0.19, -1.9]);
+  for (const s of [-1, 1]) b.box(0.1, 0.3, 3.8, GULF.mud, [s * 1.92, 0.19, 0]);
+  // casinha de barro e o arish
+  gulfBlock(b, 1.2, -1.25, 1.0, 0.9, 0.6, 0.04, GULF.mud, true);
+  gulfDoor(b, 1.2, -0.79, 0.2, 0.36);
+  b.box(0.8, 0.5, 0.7, '#b39567', [0.2, 0.29, -1.3]);
+  b.box(0.88, 0.04, 0.78, '#a8885a', [0.2, 0.56, -1.3]);
+  b.box(0.26, 0.36, 0.02, GULF.void, [0.2, 0.22, -0.945]);
+  a.box(0.3, 0.36, 0.015, '#ffffff', [0.2, 0.25, -0.93], [0.15, 0, 0]);
+  // poço: boca de pedra, armação de madeira e roldana
+  b.cyl(0.2, 0.22, 0.18, GULF.coral, [-1.25, 0.13, -1.25], undefined, 10);
+  b.cyl(0.15, 0.15, 0.02, GULF.void, [-1.25, 0.225, -1.25], undefined, 10);
+  for (const s of [-1, 1]) b.box(0.05, 0.62, 0.05, GULF.wood, [-1.25 + s * 0.24, 0.35, -1.25]);
+  b.box(0.56, 0.05, 0.05, GULF.wood, [-1.25, 0.66, -1.25]);
+  b.cyl(0.05, 0.05, 0.04, GULF.teak, [-1.25, 0.6, -1.25], [0, 0, Math.PI / 2], 8);
+  return { base: l.build(), height: 1.6 };
+}
+
+/**
+ * Golfo, escola (2×2): no feitio da Escola Al Ahmadiya (Dubai, 1912), a primeira escola formal da cidade: dois andares
+ * em volta de um pátio, galerias em arco viradas para dentro com parapeito de madeira, painel de gesso entalhado sobre
+ * a porta da frente, janelas de venezianas de teca, uma torre de vento e a árvore ghaf no pátio.
+ */
+function gulfSchool(): { base: ModelLayers; height: number } {
+  const l = layers();
+  const { body: b, accent: a } = l;
+  b.box(3.96, 0.04, 3.96, GULF.ground, [0, 0.02, 0]);
+  b.box(1.7, 0.012, 1.7, GULF.court, [0, 0.046, 0]);
+  const h = 1.3;
+  gulfBlock(b, 0, 1.3, 3.5, 0.9, h, 0.04, GULF.plaster, true);
+  gulfBlock(b, 0, -1.3, 3.5, 0.9, h, 0.04, GULF.plaster, true);
+  for (const s of [-1, 1]) gulfBlock(b, s * 1.3, 0, 0.9, 1.7, h, 0.04, GULF.plaster, true);
+  // nichos nas faces de fora
+  for (const s of [-1, 1]) {
+    niches(b, 'x', -1.6, 1.6, s * 1.75, s, 0.16, 0.95);
+    niches(b, 'z', -1.6, 1.6, s * 1.75, s, 0.16, 0.95);
+  }
+  // galerias do pátio nos dois andares
+  for (const [cx, cz, r] of [
+    [0, 0.84, Math.PI],
+    [0, -0.84, 0],
+    [-0.84, 0, Math.PI / 2],
+    [0.84, 0, -Math.PI / 2],
+  ] as const) {
+    gulfArcade(b, cx, cz, 1.6, r, 0.06, 0.6);
+    gulfArcade(b, cx, cz, 1.6, r, 0.7, 0.55, true);
+  }
+  // porta da frente sob o painel de gesso entalhado (losangos e frisos, sem escrita)
+  b.box(0.8, 1.12, 0.06, GULF.plaster, [0, 0.04 + 0.56, 1.78]);
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) b.box(0.07, 0.07, 0.012, GULF.shade, [-0.24 + c * 0.16, 0.04 + 0.76 + r * 0.14, 1.815], [0, 0, Math.PI / 4]);
+  b.box(0.74, 0.03, 0.012, GULF.shade, [0, 0.04 + 0.66, 1.815]);
+  gulfDoor(b, 0, 1.815, 0.3, 0.5);
+  for (const x of [-1.25, -0.7, 0.7, 1.25]) {
+    b.box(0.2, 0.26, 0.02, GULF.teak, [x, 0.04 + 0.95, 1.765]);
+    b.box(0.24, 0.03, 0.04, GULF.shade, [x, 0.04 + 0.8, 1.77]);
+  }
+  barjeel(b, 1.3, 0.04 + h, -1.3, 0.45, 0.9);
+  ghafTree(b, 0.1, 0.05, 0.85);
+  flagpole(b, a, -1.4, 0.04 + h + 0.05, 1.4, 0.8);
+  return { base: l.build(), height: 2.6 };
+}
+
+/**
+ * Golfo, hospital (2×2): no feitio do primeiro hospital de Dubai (anos 1950): bloco branco baixo de dois andares, varanda
+ * comprida de pilares quadrados na frente, janelas de cima com treliça de madeira, caixa-d'água no telhado, o alpendre
+ * da entrada das ambulâncias e o jardim de tamareiras. Sem emblema: o toldo da entrada leva a cor da nação.
+ */
+function gulfHospital(): { base: ModelLayers; height: number } {
+  const l = layers();
+  const { body: b, accent: a, glass: g } = l;
+  b.box(3.96, 0.04, 3.96, GULF.ground, [0, 0.02, 0]);
+  const h = 1.2;
+  b.box(3.4, h, 1.6, GULF.plaster, [0, 0.04 + h / 2, -0.9]);
+  b.box(3.46, 0.08, 1.66, '#efe6d0', [0, 0.04 + h + 0.04, -0.9]);
+  // varanda de pé-direito duplo: piso, pilares e laje
+  b.box(3.4, 0.05, 0.62, '#d6c8a8', [0, 0.065, 0.2]);
+  for (let k = 0; k < 8; k++) b.box(0.1, h, 0.1, GULF.plaster, [-1.6 + k * (3.2 / 7), 0.04 + h / 2, 0.45]);
+  b.box(3.5, 0.08, 0.78, GULF.plaster, [0, 0.04 + h - 0.02, 0.15]);
+  // portas e janelas embaixo, treliças de madeira em cima
+  for (let k = 0; k < 7; k++) {
+    const x = -1.35 + k * 0.45;
+    b.box(0.2, 0.4, 0.012, GULF.teak, [x, 0.04 + 0.22, -0.094]);
+    b.box(0.24, 0.3, 0.04, GULF.teak, [x, 0.04 + 0.85, -0.1]);
+    for (let j = 0; j < 4; j++) b.box(0.012, 0.26, 0.045, GULF.wood, [x - 0.09 + j * 0.06, 0.04 + 0.85, -0.095]);
+  }
+  for (let k = 0; k < 4; k++) g.box(0.16, 0.2, 0.01, '#ffffff', [-1.2 + k * 0.8, 0.04 + 0.85, -1.705]);
+  // caixa-d'água no telhado
+  b.cyl(0.22, 0.22, 0.36, '#c9c2b0', [1.1, 0.04 + h + 0.3, -1.2], undefined, 10);
+  for (const s of [-1, 1]) b.box(0.04, 0.14, 0.04, '#8a8478', [1.1 + s * 0.15, 0.04 + h + 0.08, -1.2]);
+  // alpendre da entrada das ambulâncias, com o toldo na cor da nação
+  for (const [x, z] of [
+    [-1.6, 0.6],
+    [-0.6, 0.6],
+    [-1.6, 1.5],
+    [-0.6, 1.5],
+  ] as const)
+    b.box(0.06, 0.75, 0.06, GULF.plaster, [x, 0.04 + 0.375, z]);
+  b.box(1.2, 0.06, 1.1, GULF.plaster, [-1.1, 0.04 + 0.78, 1.05]);
+  a.box(1.22, 0.06, 0.03, '#ffffff', [-1.1, 0.04 + 0.74, 1.61]);
+  b.box(1.0, 0.012, 1.6, '#cfc4ad', [-1.1, 0.046, 1.1]);
+  // jardim
+  for (const x of [0.5, 1.4]) b.box(0.7, 0.12, 1.0, '#5d7a3a', [x, 0.1, 1.2]);
+  datePalm(b, 0.5, 1.2, 0.95);
+  datePalm(b, 1.45, 1.35, 1.1);
+  return { base: l.build(), height: 2.0 };
+}
+
+/**
+ * Tajique, Centro de Comando (3×3): prédio cívico no feitio dos edifícios públicos de Dushanbe (não imita nenhuma sede
+ * de poder): bloco branco de dois andares em U com torre central mais alta, pórtico de pilares de capitel de ganch,
+ * moldura de azulejo turquesa na entrada da torre, telhados verdes de quatro águas, praça com gramados e o mastro.
+ */
+function tajikHQ(): { base: ModelLayers; height: number } {
+  const l = layers();
+  const { body: b, accent: a, glass: g } = l;
+  b.box(5.96, 0.04, 5.96, TAJIK.ground, [0, 0.02, 0]);
+  b.box(4.6, 0.014, 1.9, TAJIK.paving, [0, 0.047, 1.9]);
+  for (const s of [-1, 1]) b.box(1.2, 0.05, 1.0, TAJIK.lawn, [s * 1.6, 0.065, 2.2]);
+  tajikBlock(b, 0, -1.4, 4.6, 1.6, 1.6, 0.04, TAJIK.ganch, TAJIK.roofGreen);
+  for (const s of [-1, 1]) tajikBlock(b, s * 1.85, 0.4, 0.9, 2.0, 1.2, 0.04, TAJIK.ganch, TAJIK.roofGreen);
+  tajikBlock(b, 0, -1.25, 1.3, 1.2, 2.5, 0.04, TAJIK.ganch, TAJIK.roofGreen);
+  // pórtico de pilares com capitel de ganch
+  b.box(2.5, 0.08, 0.8, TAJIK.stone, [0, 0.08, -0.2]);
+  for (let k = 0; k < 6; k++) {
+    const x = -1.05 + k * 0.42;
+    b.box(0.1, 1.35, 0.1, TAJIK.ganch, [x, 0.12 + 0.675, 0.1]);
+    b.box(0.16, 0.06, 0.16, TAJIK.ochre, [x, 0.12 + 1.37, 0.1]);
+  }
+  b.box(2.6, 0.12, 0.8, TAJIK.ganch, [0, 1.6, -0.25]);
+  b.box(2.62, 0.03, 0.012, TAJIK.tile, [0, 1.6, 0.156]);
+  // entrada da torre: moldura de azulejo e painel lápis
+  b.box(0.7, 1.0, 0.012, TAJIK.tile, [0, 0.62, -0.64]);
+  b.box(0.56, 0.86, 0.014, TAJIK.lapis, [0, 0.6, -0.635]);
+  g.box(0.36, 0.6, 0.01, '#ffffff', [0, 0.42, -0.628]);
+  // janelas azuis
+  for (const y of [0.55, 1.2]) {
+    for (const x of [-2.05, -1.65, -1.25, 1.25, 1.65, 2.05]) blueWindow(b, g, x, y, -0.594);
+    for (const x of [-0.4, 0.4]) blueWindow(b, g, x, y + 0.75, -0.644);
+  }
+  for (const s of [-1, 1]) for (const x of [-0.2, 0.2]) blueWindow(b, g, s * 1.85 + x, 0.6, 1.406);
+  // mastro da praça sobre base redonda
+  b.cyl(0.3, 0.34, 0.12, TAJIK.stone, [0, 0.1, 2.3], undefined, 10);
+  flagpole(b, a, 0, 0.16, 2.3, 2.0);
+  for (const x of [-2.4, 2.4]) b.sphere(0.16, TAJIK.leaf, [x, 0.2, 2.6], [1, 0.8, 1], 6);
+  return { base: l.build(), height: 3.4 };
+}
+
+/**
+ * Tajique, armazém (3×3): depósito de adobe (anbor) de telhado de terra com beiral de vigas e a galeria de colunas de
+ * madeira (aivan) na frente para a carga, portas azuis, um galpão caiado de telhado vermelho, fardos de algodão,
+ * sacos, a carroça de rodas altas (arba) e a fileira de choupos; o pano sobre os fardos na cor da nação.
+ */
+function tajikWarehouse(): { base: ModelLayers; height: number } {
+  const l = layers();
+  const { body: b, accent: a } = l;
+  b.box(5.96, 0.04, 5.96, TAJIK.ground, [0, 0.02, 0]);
+  tajikBlock(b, -0.3, -1.9, 4.8, 1.6, 1.1, 0.04, TAJIK.adobe, null);
+  aivan(b, -2.6, 2.0, -1.1, 0.6, 1.0, 0.04);
+  for (let k = 0; k < 5; k++) b.box(0.36, 0.6, 0.03, TAJIK.blue, [-2.1 + k * 0.92, 0.04 + 0.35, -1.085]);
+  tajikBlock(b, 2.1, 0.3, 1.4, 2.2, 1.0, 0.04, TAJIK.ganch, TAJIK.roofRed);
+  b.box(0.03, 0.6, 0.7, TAJIK.blue, [1.385, 0.04 + 0.35, 0.3]);
+  // fardos de algodão amarrados, com o pano por cima
+  for (let k = 0; k < 6; k++) {
+    const x = -1.9 + (k % 3) * 0.46;
+    const y = 0.04 + 0.16 + Math.floor(k / 3) * 0.32;
+    b.box(0.42, 0.3, 0.32, '#f1ede4', [x, y, 0.4]);
+    for (const dx of [-0.1, 0.1]) b.box(0.02, 0.31, 0.33, TAJIK.woodDark, [x + dx, y, 0.4]);
+  }
+  a.box(1.4, 0.03, 0.4, '#ffffff', [-1.44, 0.04 + 0.64, 0.4]);
+  for (let k = 0; k < 5; k++) b.sphere(0.13, '#c9b48a', [-0.6 + k * 0.26, 0.13, 1.1], [1, 0.7, 1.2], 5);
+  // arba: carroça de rodas altas, varais à frente
+  const cx = 0.7;
+  const cz = 1.6;
+  for (const s of [-1, 1]) {
+    b.cyl(0.36, 0.36, 0.04, TAJIK.wood, [cx + s * 0.34, 0.4, cz], [0, 0, Math.PI / 2], 12);
+    b.cyl(0.3, 0.3, 0.05, TAJIK.void, [cx + s * 0.34, 0.4, cz], [0, 0, Math.PI / 2], 12);
+    for (let k = 0; k < 4; k++) b.box(0.03, 0.6, 0.03, TAJIK.woodDark, [cx + s * 0.34, 0.4, cz], [(k * Math.PI) / 4, 0, 0]);
+  }
+  b.box(0.6, 0.06, 0.8, TAJIK.wood, [cx, 0.62, cz]);
+  for (const s of [-1, 1]) b.box(0.04, 0.04, 1.0, TAJIK.woodDark, [cx + s * 0.22, 0.5, cz + 0.8], [0.35, 0, 0]);
+  for (let k = 0; k < 5; k++) poplar(b, -2.7, -0.3 + k * 0.6, 1.5);
+  return { base: l.build(), height: 2.2 };
+}
+
+/**
+ * Tajique, fazenda (2×2): pomar de damasco do vale de Isfara: damasqueiros em fileira com as valas de irrigação (aryk),
+ * casinha caiada de telhado de terra com os damascos secando em tabuleiros no telhado, o kat debaixo da árvore com a
+ * manta na cor da nação e os choupos na beira.
+ */
+function tajikFarm(): { base: ModelLayers; height: number } {
+  const l = layers();
+  const { body: b, accent: a } = l;
+  b.box(3.96, 0.04, 3.96, TAJIK.ground, [0, 0.02, 0]);
+  for (const x of [-1.0, -0.2]) {
+    b.box(0.16, 0.03, 3.3, '#9c8460', [x, 0.055, 0.45]);
+    b.box(0.08, 0.02, 3.3, '#4f8fa0', [x, 0.065, 0.45]);
+  }
+  for (const x of [-1.4, -0.6, 0.2]) for (const z of [-0.2, 0.6, 1.4]) {
+    fruitTree(b, x, z);
+    for (let k = 0; k < 3; k++) b.sphere(0.025, '#e08a2a', [x + Math.cos(k * 2.1) * 0.15, 0.42, z + Math.sin(k * 2.1) * 0.15], undefined, 4);
+  }
+  // casinha e os damascos secando no telhado
+  tajikBlock(b, 1.1, -1.2, 1.3, 1.0, 0.6, 0.04, TAJIK.ganch, null);
+  aivan(b, 0.5, 1.7, -0.7, 0.35, 0.55, 0.04);
+  for (let k = 0; k < 4; k++) {
+    const x = 0.75 + (k % 2) * 0.5;
+    const z = -1.45 + Math.floor(k / 2) * 0.45;
+    b.box(0.42, 0.02, 0.34, TAJIK.wood, [x, 0.04 + 0.68, z]);
+    b.box(0.38, 0.015, 0.3, '#e08a2a', [x, 0.04 + 0.7, z]);
+  }
+  for (let k = 0; k < 2; k++) {
+    b.box(0.5, 0.25, 0.04, TAJIK.woodDark, [-1.2 + k * 0.6, 0.165, -1.5]);
+    b.box(0.5, 0.015, 0.34, '#e08a2a', [-1.2 + k * 0.6, 0.3, -1.38]);
+  }
+  // kat com a manta
+  b.box(0.7, 0.12, 0.6, TAJIK.wood, [0.95, 0.1, 0.95]);
+  for (const s of [-1, 1]) b.box(0.7, 0.14, 0.03, TAJIK.woodDark, [0.95, 0.23, 0.95 + s * 0.29]);
+  a.box(0.6, 0.02, 0.5, '#ffffff', [0.95, 0.17, 0.95]);
+  for (let k = 0; k < 4; k++) poplar(b, 1.82, -0.2 + k * 0.6, 1.4);
+  return { base: l.build(), height: 1.6 };
+}
+
+/**
+ * Tajique, escola (2×2): escola de Dushanbe: dois andares caiados em L com as fileiras de janelas de moldura azul,
+ * telhado verde de quatro águas, a galeria de colunas (aivan) no térreo, pátio com a trave de futebol e os choupos.
+ */
+function tajikSchool(): { base: ModelLayers; height: number } {
+  const l = layers();
+  const { body: b, accent: a, glass: g } = l;
+  b.box(3.96, 0.04, 3.96, TAJIK.ground, [0, 0.02, 0]);
+  b.box(2.6, 0.012, 2.2, TAJIK.paving, [0.5, 0.046, 0.6]);
+  tajikBlock(b, -0.2, -1.2, 3.4, 1.2, 1.25, 0.04, TAJIK.ganch, TAJIK.roofGreen);
+  tajikBlock(b, -1.4, 0.4, 1.0, 2.0, 1.25, 0.04, TAJIK.ganch, TAJIK.roofGreen);
+  for (const y of [0.42, 0.98]) {
+    for (let k = 0; k < 5; k++) blueWindow(b, g, -0.55 + k * 0.42, y, -0.594);
+    for (let k = 0; k < 4; k++) blueWindowX(b, g, -0.9, y, -0.25 + k * 0.42, 1);
+  }
+  aivan(b, -0.8, 1.45, -0.6, 0.45, 0.62, 0.04);
+  // trave de futebol e banco
+  for (const s of [-1, 1]) b.box(0.03, 0.3, 0.03, '#f2f0ea', [1.2, 0.19, 0.9 + s * 0.3]);
+  b.box(0.03, 0.03, 0.63, '#f2f0ea', [1.2, 0.34, 0.9]);
+  b.box(0.5, 0.05, 0.14, TAJIK.wood, [0.2, 0.15, 1.5]);
+  for (let k = 0; k < 4; k++) poplar(b, -0.6 + k * 0.7, 1.82, 1.5);
+  flagpole(b, a, 1.6, 0.04, -0.3, 1.3);
+  return { base: l.build(), height: 2.0 };
+}
+
+/**
+ * Tajique, hospital (2×2): bloco caiado de três andares de telhado vermelho de quatro águas, três fileiras de janelas
+ * azuis, entrada sob o aivan de colunas, jardim com o plátano (chinar), o tanque d'água (hauz) e bancos. Sem emblema:
+ * a bandeira da nação no mastro do jardim.
+ */
+function tajikHospital(): { base: ModelLayers; height: number } {
+  const l = layers();
+  const { body: b, accent: a, glass: g } = l;
+  b.box(3.96, 0.04, 3.96, TAJIK.ground, [0, 0.02, 0]);
+  b.box(3.6, 0.05, 2.0, TAJIK.lawn, [0, 0.065, 0.85]);
+  b.box(0.8, 0.012, 2.0, TAJIK.paving, [0, 0.095, 0.85]);
+  tajikBlock(b, 0, -1.0, 3.4, 1.4, 1.65, 0.04, TAJIK.ganch, TAJIK.roofRed);
+  for (const y of [0.38, 0.88, 1.38]) for (let k = 0; k < 8; k++) {
+    const x = -1.45 + k * 0.415;
+    if (Math.abs(x) < 0.4 && y < 0.5) continue;
+    blueWindow(b, g, x, y, -0.294);
+  }
+  aivan(b, -0.55, 0.55, -0.3, 0.55, 0.7, 0.04);
+  g.box(0.4, 0.5, 0.01, '#ffffff', [0, 0.32, -0.29]);
+  chinar(b, -1.15, 1.0, 1);
+  // hauz: tanque de pedra com água
+  b.box(0.95, 0.12, 0.65, TAJIK.stone, [0.95, 0.12, 0.95]);
+  b.box(0.8, 0.02, 0.5, '#4f8fa0', [0.95, 0.18, 0.95]);
+  for (const z of [0.4, 1.5]) b.box(0.5, 0.05, 0.14, TAJIK.wood, [0.95, 0.16, z]);
+  flagpole(b, a, 1.7, 0.09, 1.7, 1.2);
+  return { base: l.build(), height: 2.3 };
+}
+
 /** Prédios que no mapa Deserto trocam de modelo pela tradição da nação. */
-export const DESERT_MODELS: readonly BuildingType[] = ['house', 'residential', 'city_hall', 'barracks', 'market'];
+export const DESERT_MODELS: readonly BuildingType[] = ['house', 'residential', 'city_hall', 'barracks', 'market', 'hq', 'warehouse', 'farm', 'school', 'hospital'];
+
+/** Modelo de cada prédio nas duas tradições (Golfo, tajique). */
+const DESERT_BUILDERS: Record<string, [() => { base: ModelLayers; height: number }, () => { base: ModelLayers; height: number }]> = {
+  house: [gulfHouseModel, tajikHouseModel],
+  residential: [gulfResidential, tajikResidential],
+  city_hall: [gulfCityHall, tajikCityHall],
+  barracks: [gulfBarracks, tajikBarracks],
+  market: [gulfMarket, tajikMarket],
+  hq: [gulfHQ, tajikHQ],
+  warehouse: [gulfWarehouse, tajikWarehouse],
+  farm: [gulfFarm, tajikFarm],
+  school: [gulfSchool, tajikSchool],
+  hospital: [gulfHospital, tajikHospital],
+};
 
 const modelCache = new Map<string, { base: ModelLayers; height: number }>();
 
@@ -878,27 +1332,7 @@ export function desertModel(type: BuildingType, tradition: DesertTradition): { b
   const key = `${type}:${tradition}`;
   let m = modelCache.get(key);
   if (!m) {
-    const g = tradition === 'gulf';
-    m =
-      type === 'house'
-        ? g
-          ? gulfHouseModel()
-          : tajikHouseModel()
-        : type === 'residential'
-          ? g
-            ? gulfResidential()
-            : tajikResidential()
-          : type === 'city_hall'
-            ? g
-              ? gulfCityHall()
-              : tajikCityHall()
-            : type === 'barracks'
-              ? g
-                ? gulfBarracks()
-                : tajikBarracks()
-              : g
-                ? gulfMarket()
-                : tajikMarket();
+    m = DESERT_BUILDERS[type]![tradition === 'gulf' ? 0 : 1]();
     // altura do modelo pelo que foi desenhado (barra de vida, peças de era e câmera usam)
     let top = 0;
     for (const geo of [m.base.body, m.base.accent, m.base.glass]) {

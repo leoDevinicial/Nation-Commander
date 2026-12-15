@@ -25,7 +25,8 @@ Fora do mapa Deserto nada muda (`GameRuntime.desertTradition` devolve `null`).
 | Quartel (2×2) | forte de barro quadrado com torres redondas na diagonal (Al Jahili, os murabba) | recinto de tijolo cru com a portaria no feitio da Fortaleza de Hisor |
 | Mercado (3×3) | suq coberto de esteiras de palha sobre vigas de mangue, lojas de portas de madeira, torre de vento | bazar de bancas em fileiras com a rua do meio, portão de madeira entalhada e a choikhona (casa de chá) com kats |
 
-O resto (indústria, energia, defesa, escola, hospital, universidade, Centro de Comando...) fica como é. Pôr ameias e
+Desde a 1.8.44 também o Centro de Comando, o armazém, a fazenda, a escola e o hospital (tabela na seção 1.8.44). O
+resto (indústria, energia, defesa, universidade...) fica como é. Pôr ameias e
 frisos por cima dos modelos de agora foi testado e descartado: numa prefeitura neoclássica ou numa escola de tijolo com
 relógio, vira pastiche. Os próximos prédios entram com modelo próprio, nunca com enfeite colado.
 
@@ -127,3 +128,21 @@ parte desértica de Alexandria e do Egito. Tudo só visual, só no Deserto (bata
   areia e calcário (`buildSkirt(..., desert)`).
 
 Testes em `src/test/areia.test.ts` e `src/test/paisagemDeserto.test.ts`.
+
+## Centro de Comando, armazém, fazenda, escola e hospital (1.8.44)
+
+Cada modelo parte de uma referência real de forma e proporção, sem citar pessoas, governantes ou sedes de poder de hoje
+e sem emblema nenhum: o hospital se reconhece pela forma (varanda, alpendre das ambulâncias, jardim), nunca por cruz ou
+crescente. A cor da nação continua só em bandeira, toldo, lona e manta.
+
+| Prédio | Golfo | Tajique |
+| --- | --- | --- |
+| Centro de Comando (3×3) | casa-sede de pátio no feitio das grandes casas do bairro histórico de Al Shindagha (Dubai, fim do séc. XIX): U de dois andares de coral e gesso, galerias em arco para o pátio, torres de vento, muro com portão, mastro e antena de rádio | prédio cívico no feitio dos edifícios públicos de Dushanbe (sem imitar nenhuma sede de poder): U caiado com torre central, pórtico de pilares de capitel de ganch, moldura de azulejo turquesa, telhados verdes de quatro águas, praça com gramados |
+| Armazém (3×3) | depósitos de mercadoria do porto antigo (Deira, Al Ras): fileiras de depósitos de coral com portas de teca, pátio de carga sob o arish, caixas, sacos, cestos e jarras | anbor de adobe com aivan de carga, portas azuis, galpão de telhado vermelho, fardos de algodão, a carroça arba e a fileira de choupos |
+| Fazenda (2×2) | palmeiral irrigado pelo falaj (Al Ain): canal e ramais, tamareiras sobre alfafa, muro de barro, poço com roldana, casinha e arish | pomar de damasco do vale de Isfara: valas (aryk), damasqueiros, damascos secando no telhado, aivan, kat e choupos |
+| Escola (2×2) | no feitio da Escola Al Ahmadiya (Dubai, 1912): pátio com galerias de dois andares, painel de gesso entalhado (só losangos e frisos), venezianas de teca, torre de vento e a árvore ghaf | escola de Dushanbe em L: dois andares caiados com fileiras de janelas azuis, telhado verde, aivan, trave de futebol e choupos |
+| Hospital (2×2) | no feitio do primeiro hospital de Dubai (anos 1950): bloco branco com varanda de pilares, treliças de madeira, caixa-d'água, alpendre das ambulâncias e jardim de tamareiras | bloco caiado de três andares de telhado vermelho, janelas azuis, entrada em aivan, plátano (chinar), tanque (hauz) e bancos |
+
+Orçamento: de ~1.300 (QG tajique) a ~6.100 triângulos (QG do Golfo). O Centro de Comando do deserto, como os outros
+modelos regionais, não desenha os módulos de melhoria (`HQ_ANCHORS` só valem para o modelo padrão). Teste em
+`src/test/arquiteturaDeserto.test.ts`.

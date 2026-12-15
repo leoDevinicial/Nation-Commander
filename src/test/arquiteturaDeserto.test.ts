@@ -26,7 +26,7 @@ describe('arquitetura do deserto', () => {
         expect(tris(m.base.accent), `${type} ${tradition}`).toBeGreaterThan(0);
         m.base.body.computeBoundingBox();
         const box = m.base.body.boundingBox!;
-        const half = (type === 'house' ? 2 : type === 'market' ? 6 : 4) / 2;
+        const half = (type === 'house' ? 2 : type === 'market' || type === 'hq' || type === 'warehouse' ? 6 : 4) / 2;
         expect(Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z), `${type} ${tradition}`).toBeLessThanOrEqual(half + 0.12);
         expect(box.max.y, `${type} ${tradition}`).toBeLessThanOrEqual(m.height + 0.05);
       }
