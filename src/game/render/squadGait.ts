@@ -34,6 +34,10 @@ export interface Gait {
   toeOff: number;
   /** Sobe-e-desce do quadril: positivo = mais alto no meio do apoio (passo); negativo = mais baixo (corrida). */
   bob: number;
+  /** Corrida rápida (explorador, 15/12): o joelho sobe e leva o pé além do ponto de toque no balanço (u). */
+  drive: number;
+  /** Corrida rápida: o apoio vai mais para trás do quadril (pousa embaixo do corpo e empurra lá atrás; u). */
+  back: number;
 }
 
 export const smoothstep = (a: number, b: number, x: number): number => {
@@ -50,14 +54,18 @@ export function gaitFor(v: number, out: Gait = {} as Gait, stealth = 0): Gait {
   const run = smoothstep(0.9, 2.4, v);
   const sprint = smoothstep(3.6, 5, v) * (1 - stealth);
   out.run = run;
-  out.cadence = v < 1e-3 ? 0 : (0.9 + 0.1 * v + 0.55 * run) * (1 + 0.2 * stealth);
+  // corrida rápida (explorador, 5,2 u/s; 15/12): a passada não cresce além do que a perna alcança, então a cadência
+  // sobe e o apoio fica um pouco mais longo; antes o corpo voava 2/3 do ciclo com as pernas quase paradas
+  out.cadence = v < 1e-3 ? 0 : (0.9 + 0.1 * v + 0.55 * run + 0.6 * sprint) * (1 + 0.2 * stealth);
   const stride = out.cadence > 0 ? v / out.cadence : 0;
   const duty0 = 0.62 - 0.3 * run;
-  out.contact = Math.min(stride * duty0, 0.46 - 0.12 * run);
+  out.contact = Math.min(stride * duty0, 0.46 - 0.12 * run + 0.1 * sprint);
   out.duty = stride > 1e-6 ? Math.max(0.12, Math.min(duty0, out.contact / stride)) : duty0;
-  out.lift = (0.04 + 0.1 * run + 0.03 * sprint) * (1 - 0.4 * stealth);
+  out.lift = (0.04 + 0.1 * run + 0.04 * sprint) * (1 - 0.4 * stealth);
   out.crouch = 0.03 - 0.008 * run + 0.012 * sprint + 0.026 * stealth;
-  out.lean = 0.05 + 0.1 * run + 0.08 * sprint + 0.13 * stealth;
+  out.drive = 0.1 * sprint;
+  out.back = 0.05 * sprint;
+  out.lean = 0.05 + 0.1 * run + 0.14 * sprint + 0.13 * stealth;
   out.heelStrike = (0.24 - 0.12 * run) * (1 - 0.65 * stealth);
   out.toeOff = (0.5 + 0.15 * run) * (1 - 0.3 * stealth);
   out.bob = (0.006 - 0.014 * run) * (1 - 0.8 * stealth);
@@ -88,15 +96,17 @@ export function footAt(g: Gait, p: number, dir: number, out: FootPose): FootPose
   let pitch: number;
   if (p < g.duty) {
     const s = p / g.duty;
-    x = D / 2 - s * D;
+    x = D / 2 - s * D - g.back;
     pitch = s < 0.18 ? g.heelStrike * (1 - s / 0.18) ** 2 : s > 0.62 ? -g.toeOff * ((s - 0.62) / 0.38) ** 1.6 : 0;
     out.planted = true;
   } else {
     const u = (p - g.duty) / (1 - g.duty);
     const e = u * u * (3 - 2 * u);
-    x = -D / 2 + D * e;
-    // na corrida o calcanhar sobe logo depois da saída; no passo, o pé mal sai do chão
-    const up = Math.pow(u, 1 - 0.4 * g.run);
+    // corrida rápida: o joelho puxa o pé à frente do ponto de toque e ele volta um pouco ao pousar (puxada)
+    x = -D / 2 + D * e + g.drive * Math.sin(Math.PI * e) * e - g.back;
+    // na corrida o calcanhar sobe logo depois da saída; no passo, o pé mal sai do chão; na corrida rápida o ponto
+    // mais alto vem mais tarde, com o joelho à frente (em vez do calcanhar chutando para trás)
+    const up = Math.pow(u, 1 - 0.4 * g.run + 3 * g.drive);
     lift = g.lift * Math.sin(Math.PI * up);
     pitch = lerp(-g.toeOff, g.heelStrike, e);
     out.planted = false;

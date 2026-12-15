@@ -223,14 +223,19 @@ describe('soldados articulados', () => {
 
   // 07/12: "andam pulando"; 14/12: o pé de apoio escorregava ~0,5 a cada passo (passada fixa de 1,9 com as pernas
   // balançando ±0,42 rad, alcance de ~0,44): agora a passada sai da velocidade e o pé fica plantado
-  for (const speed of [3.2, 1.6, 0.8]) {
-    it(`marcham sem pular e sem escorregar o pé de apoio (${speed} u/s, com trancos de interpolação)`, () => {
-      const u = new UnitVisual(22, 'infantry', 0, true);
+  // 15/12: o explorador (5,2 u/s) corria com a passada de 2,6 u e as pernas varrendo só ±0,17 sob o quadril: os dois
+  // pés no ar 72% do tempo e a coxa abrindo 0,75 rad ("goofy"); agora a cadência sobe e a perna trabalha
+  for (const [type, speed] of [['infantry', 3.2], ['infantry', 1.6], ['infantry', 0.8], ['scout', 5.2]] as const) {
+    it(`marcham sem pular e sem escorregar o pé de apoio (${type}, ${speed} u/s, com trancos de interpolação)`, () => {
+      const u = new UnitVisual(22, type, 0, true);
       type Sq = { feet: THREE.InstancedMesh[]; thighs: THREE.InstancedMesh[] };
       const sq = (u as unknown as { squad: Sq }).squad;
       const m = new THREE.Matrix4();
       const p = new THREE.Vector3();
       const hips: number[] = [];
+      const thighs: number[] = [];
+      let air = 0;
+      let frames = 0;
       const touches = [0, 0];
       const touched = [false, false];
       // calcanhar e ponta de cada pé: enquanto um deles está no chão, não pode andar no mundo
@@ -244,6 +249,9 @@ describe('soldados articulados', () => {
         if (i < 90) continue;
         sq.thighs[0]!.getMatrixAt(0, m);
         hips.push(p.setFromMatrixPosition(m).y);
+        thighs.push(new THREE.Euler().setFromRotationMatrix(m).z);
+        frames++;
+        if (!touched[0] && !touched[1]) air++;
         for (const j of [0, 1]) {
           sq.feet[0]!.getMatrixAt(j, m);
           let down = false;
@@ -267,6 +275,11 @@ describe('soldados articulados', () => {
       expect(lowest).toBeGreaterThan(-0.006);
       expect(Math.min(...touches)).toBeGreaterThanOrEqual(3);
       expect(slide).toBeLessThan(0.06);
+      if (type === 'scout') {
+        // corrida rápida: a coxa abre de verdade e o corpo não fica voando a maior parte do tempo
+        expect(Math.max(...thighs) - Math.min(...thighs)).toBeGreaterThan(1.1);
+        expect(air / frames).toBeLessThan(0.62);
+      }
       u.dispose();
     });
   }

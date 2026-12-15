@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.1.1',
+    date: '17/12/2026',
+    items: [
+      "Explorador: a corrida foi refeita. Antes as pernas davam passinhos curtos embaixo do corpo enquanto ele deslizava; agora a passada é de corrida de verdade, com o pé pousando embaixo do corpo, a perna de trás empurrando, o joelho subindo à frente e o tronco inclinado. O pé continua plantado no chão, sem escorregar.",
+    ],
+  },
+  {
     version: '2.1.0',
     date: '16/12/2026',
     items: [

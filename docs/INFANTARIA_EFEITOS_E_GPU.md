@@ -417,3 +417,21 @@ colete de placas). Nada de bandeira, insígnia, brasão, padrão de camuflagem o
 cor da nação continua na faixa do capacete e no ombro. Os modelos da infantaria no Deserto têm chave própria
 (`unitModelKey` → `infantry~desert`). Teste em `src/test/uniformeDeserto.test.ts`.
 
+
+## Corrida do explorador (17/12, 2.1.1)
+
+Pedido: "a movimentação do explorador tá muito goofy". O explorador anda a 5,2 u/s, acima da infantaria (3–3,9), e a
+passada (`gaitFor` em `render/squadGait.ts`) não tinha sido pensada para isso: cadência de ~2 ciclos/s, passada de
+2,6 u e contato limitado a 0,34 u, então as pernas varriam só ±0,17 sob o quadril enquanto o corpo deslizava. Os dois
+pés ficavam no ar 72% do tempo e a coxa abria 0,75 rad.
+
+Na corrida rápida (`sprint`, a partir de 3,6 u/s; a infantaria a 3,2 não muda):
+- cadência +0,6 ciclo/s e contato até 0,44 u (≈2,6 ciclos/s, passada de ~2 u);
+- o apoio fica mais para trás do quadril (`Gait.back`): pousa embaixo do corpo e empurra lá atrás;
+- no balanço, o joelho leva o pé à frente do ponto de toque e ele volta ao pousar (`Gait.drive`), com o ponto mais
+  alto mais tarde (joelho à frente, não o calcanhar chutando para trás);
+- tronco mais inclinado.
+
+Resultado a 5,2 u/s: coxa abrindo 1,32 rad, os dois pés no ar 55% do tempo, pé de apoio sem escorregar e quadril
+sem pular. O teste "marcham sem pular e sem escorregar o pé de apoio (scout, 5.2 u/s)" em `src/test/unitAnim.test.ts`
+trava esses números. Bancada usada: página temporária que desenha o soldado de lado com passo fixo de 1/60 s.
