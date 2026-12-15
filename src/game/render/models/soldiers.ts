@@ -3,7 +3,7 @@ import { poseArm, type ArmBones } from '../armRig.ts';
 import { buildHead, HEAD_COLORS, type HeadLook } from './headgear.ts';
 import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, plate, ring, slab, tube, type V3 } from './soldierPrims.ts';
-import { bren2, GUN_METAL, hk416, launcher, LENS, POLYMER, rocketCase, RPG_Y, RPG_Z } from './weapons.ts';
+import { bren2, GUN_METAL, hk416, launcher, LENS, marksmanRifle, POLYMER, rocketCase, RPG_Y, RPG_Z } from './weapons.ts';
 
 /**
  * Soldados articulados (06/12). Cada soldado é montado em quatro peças que a animação move à parte:
@@ -35,7 +35,7 @@ const SHOULDER: V3 = [0, 0.3, 0];
 /** Afastamento lateral de cada perna. */
 const HIP_Z = 0.058;
 
-export type Kit = 'rifle' | 'mg' | 'at' | 'loader' | 'detector' | 'sapper' | 'tape' | 'scout' | 'sf' | 'spy';
+export type Kit = 'rifle' | 'mg' | 'at' | 'loader' | 'detector' | 'sapper' | 'tape' | 'scout' | 'sf' | 'spy' | 'sniper' | 'spotter';
 
 interface Uniform {
   /** Camisa e calça. */
@@ -195,6 +195,8 @@ export interface SoldierPose {
   weapon: WeaponProfile;
   /** Jeito de andar: 1 = furtivo (espião: baixo, macio, sem quicar), 0 = de tropa. */
   stealth: number;
+  /** Sniper e observador (17/12): ajoelham para mirar e quando camuflados, em vez da base de tiro em pé. */
+  kneel: boolean;
 }
 
 /**
@@ -220,6 +222,8 @@ export const WEAPON_PROFILES = {
   mg: { freq: 8.5, damp: 0.68, heave: 1.3, kick: 2.8, back: 0.04, rest: 0.75 },
   at: { freq: 7.5, damp: 0.85, heave: 0.6, kick: 5.5, back: 0.06, rest: 0.85 },
   binoculars: { freq: 11, damp: 0.9, heave: 0.5, kick: 0, back: 0, rest: 1 },
+  // fuzil de precisão (sniper, 17/12): comprido e pesado na ponta (supressor), coice forte e lento
+  marksman: { freq: 9.5, damp: 0.8, heave: 1.05, kick: 3.4, back: 0.05, rest: 0.7 },
   detector: { freq: 9, damp: 0.8, heave: 0.8, kick: 0, back: 0, rest: 0 },
   // maleta (espião, 14/12): balanço macio e contido, sem chacoalhar (andar furtivo)
   briefcase: { freq: 5, damp: 0.62, heave: 1.1, kick: 0, back: 0, rest: 0 },
@@ -752,6 +756,8 @@ const RIFLE_HANDS = { r: [0.2, 0.006, 0.07] as V3, l: [0.35, 0.02, 0.062] as V3,
  * CZ BREN 2 (13/12): a luneta fica mais baixa que a mira holográfica do HK416, então a arma sobe um pouco no ombro para
  * o olho ficar atrás da ocular; mão direita na empunhadura e a esquerda embaixo do guarda-mão, atrás do batente.
  */
+/** Fuzil de precisão (17/12): a mão direita na empunhadura e a esquerda bem à frente, no guarda-mão comprido. */
+const MARKSMAN_HANDS = { r: [0.205, 0.004, 0.07] as V3, l: [0.42, 0.016, 0.062] as V3, er: [0.05, -0.125, 0.2] as V3, el: [0.22, -0.095, -0.05] as V3 };
 const BREN_BUTT: V3 = [0.035, 0.062, 0.068];
 const BREN_HANDS = { r: [0.18, 0.012, 0.068] as V3, l: [0.33, 0.034, 0.064] as V3, er: [0.05, -0.12, 0.2] as V3, el: [0.19, -0.09, -0.05] as V3 };
 /** Metralhadora: mais pesada, a mão esquerda segura por baixo, perto da caixa. */
@@ -910,6 +916,11 @@ function baseLook(kit: Kit, slot: number): Look {
       return { head: { mask: 'plate', maskColor: K.rigidGrey, helmet: 'highcut', helmetColor: SF_HELMET, eyes: 'none', nvgUp: true }, vest: 'sf', pack: false };
     case 'spy':
       return { head: SPY_LOOK, vest: 'rig', pack: false };
+    // sniper e observador (17/12, pela imagem de referência): capacete de combate, balaclava e óculos escuros
+    case 'sniper':
+      return { head: { mask: 'balaclava', maskColor: K.knitOlive, helmet: 'combat', helmetColor: ARMY_HELMET_B, eyes: 'goggles' }, vest: 'plate', pack: false, pouch: RANGER };
+    case 'spotter':
+      return { head: { mask: 'balaclava', maskColor: K.knitCharcoal, helmet: 'combat', helmetColor: ARMY_HELMET, eyes: 'goggles' }, vest: 'plate', pack: false };
   }
 }
 
@@ -932,6 +943,16 @@ function headPart(look: HeadLook): ModelLayers {
 
 function kitDef(kit: Kit, slot: number): KitDef {
   return { ...kitBase(kit, slot), head: kit === 'spy' ? SPY_LOOK : lookFor(kit, slot).head };
+}
+
+/** Binóculo nas duas mãos (explorador e observador do sniper): no peito andando, nos olhos com alvo. */
+function binocularArms(): { arms: ArmBuild; muzzle: V3 } {
+  const u = uniformOf('army');
+  return armsWith(u, { r: [0.1, 0.105, 0.05], l: [0.1, 0.105, -0.05], er: [0.03, -0.15, 0.17], el: [0.03, -0.15, -0.17] }, (b) => {
+    for (const dz of [-0.03, 0.03]) cyl(b, 0.024, 0.026, 0.09, '#24272a', [0.14, 0.115, dz], [0, 0, Math.PI / 2], 7);
+    box(b, 0.03, 0.02, 0.03, '#24272a', [0.13, 0.13, 0]);
+    return [0.2, 0.11, 0];
+  });
 }
 
 function kitBase(kit: Kit, slot: number): Omit<KitDef, 'head'> {
@@ -1043,12 +1064,40 @@ function kitBase(kit: Kit, slot: number): Omit<KitDef, 'head'> {
             box(a, 0.04, 0.04, 0.04, '#ffffff', [-0.2, 0.96, 0.06]);
             slungRifle(b, u.webbing);
           }),
-        buildArms: () =>
-          armsWith(u, { r: [0.1, 0.105, 0.05], l: [0.1, 0.105, -0.05], er: [0.03, -0.15, 0.17], el: [0.03, -0.15, -0.17] }, (b) => {
-            for (const dz of [-0.03, 0.03]) cyl(b, 0.024, 0.026, 0.09, '#24272a', [0.14, 0.115, dz], [0, 0, Math.PI / 2], 7);
-            box(b, 0.03, 0.02, 0.03, '#24272a', [0.13, 0.13, 0]);
-            return [0.2, 0.11, 0];
+        buildArms: binocularArms,
+      };
+    case 'sniper':
+      return {
+        uniform: 'army',
+        torso: torsoKey,
+        arms: 'marksman',
+        carry: -0.5,
+        // bolsa de munição e a mochila pequena com a capa da arma enrolada em cima
+        buildTorso: () =>
+          buildTorso(u, look, (b) => {
+            slab(b, 0.14, 0.16, 0.05, u.pack, [-0.13, 0.19, 0], [0, 0, 0.04]);
+            cyl(b, 0.03, 0.03, 0.17, u.pouch, [-0.15, 0.29, 0], [Math.PI / 2, 0, 0], 8);
+            for (const dz of [-0.05, 0.05]) box(b, 0.064, 0.008, 0.012, u.webbing, [-0.15, 0.29, dz]);
           }),
+        buildArms: () => armsWith(u, MARKSMAN_HANDS, (b) => marksmanRifle(b, RIFLE_BUTT)),
+      };
+    case 'spotter':
+      return {
+        uniform: 'army',
+        torso: torsoKey,
+        arms: 'binoculars',
+        carry: -1.15,
+        // rádio nas costas com a antena (ponta na cor da nação; mais baixa que a do explorador) e a carabina pendurada
+        buildTorso: () =>
+          buildTorso(u, look, (b, a) => {
+            slab(b, 0.16, 0.22, 0.1, RADIO, [-0.15, 0.18, 0], [0, 0, 0.04]);
+            for (const y of [0.1, 0.23]) box(b, 0.104, 0.014, 0.166, u.webbing, [-0.15, y, 0]);
+            box(b, 0.03, 0.05, 0.06, HARDWARE, [-0.205, 0.25, -0.03]);
+            limb(b, [-0.18, 0.28, -0.05], [-0.21, 0.74, -0.05], 0.006, 0.004, GUN_METAL);
+            box(a, 0.035, 0.035, 0.035, '#ffffff', [-0.21, 0.75, -0.05]);
+            slungRifle(b, u.webbing);
+          }),
+        buildArms: binocularArms,
       };
     case 'sf':
       return {
@@ -1172,6 +1221,7 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
     delay,
     weapon: WEAPON_PROFILES[def.arms],
     stealth: kit === 'spy' ? 1 : 0,
+    kneel: kit === 'sniper' || kit === 'spotter',
   });
   return muzzleOf(hip, c.muzzles!.get(arms)!);
 }
@@ -1377,6 +1427,7 @@ export function civilianMotion(dress: CivilDress | null = null): SoldierMotion {
         delay: 0,
         weapon: { freq: 6, damp: 0.5, heave: 0.6, kick: 0, back: 0, rest: 0 },
         stealth: 0,
+        kneel: false,
       },
     ],
   };

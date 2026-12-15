@@ -145,7 +145,7 @@ export class Effects {
    * acesa de uma vez), com clarão na boca na hora da saída e um pouco de poeira ou faísca no impacto. `delay` atrasa
    * a saída (rajadas e pelotões não disparam todos no mesmo quadro).
    */
-  bullet(from: THREE.Vector3, to: THREE.Vector3, o: { heavy?: boolean; delay?: number; speed?: number } = {}): void {
+  bullet(from: THREE.Vector3, to: THREE.Vector3, o: { heavy?: boolean; delay?: number; speed?: number; suppressed?: boolean } = {}): void {
     if (this.items.length >= this.cap) return;
     const heavy = !!o.heavy;
     const delay = o.delay ?? 0;
@@ -171,7 +171,7 @@ export class Effects {
         if (el < 0) return;
         if (!fired) {
           fired = true;
-          this.muzzleFlash(from, dir, heavy ? 0.42 : 0.22);
+          this.muzzleFlash(from, dir, heavy ? 0.42 : o.suppressed ? 0.08 : 0.22);
           if (heavy) this.glow(from, '#ffd59a', 22, 8, 0.1);
         }
         const k = Math.min(1, el / flight);
@@ -187,8 +187,9 @@ export class Effects {
         material.opacity = 0.95;
         if (t >= 1) {
           // impacto: faísca curta e um sopro de poeira
-          this.flash(to, heavy ? 0.32 : 0.16, heavy ? '#ffb36b' : '#ffe2a0', 0.1);
-          this.flash(new THREE.Vector3(to.x, Math.max(0.15, to.y - 0.4), to.z), heavy ? 0.45 : 0.28, '#b9ab8e', 0.35);
+          this.flash(to, heavy ? 0.32 : 0.07, heavy ? '#ffb36b' : '#ffe2a0', 0.08);
+          // poeira translúcida e menor nas armas leves: o sopro opaco cobria o soldado atingido (17/12)
+          this.flash(new THREE.Vector3(to.x, Math.max(0.15, to.y - 0.4), to.z), heavy ? 0.45 : 0.15, '#b9ab8e', 0.35, heavy ? 1 : 0.45);
         }
       },
       () => {
@@ -198,14 +199,14 @@ export class Effects {
     );
   }
 
-  flash(at: THREE.Vector3, size: number, color: string, life: number): void {
+  flash(at: THREE.Vector3, size: number, color: string, life: number, alpha = 1): void {
     if (this.items.length >= this.cap) return;
     const material = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false });
     const m = new THREE.Mesh(this.sphereGeo, material);
     m.position.copy(at);
     m.scale.setScalar(size);
     this.add(m, life, (t) => {
-      material.opacity = 1 - t;
+      material.opacity = alpha * (1 - t);
       m.scale.setScalar(size * (1 + t * 0.8));
     }, () => material.dispose());
   }

@@ -704,11 +704,13 @@ export class TacticalAI {
     const enemyRockets = sim.units.some((u) => sim.hostile(this.slot, u.owner) && u.type === 'rocket_artillery' && sim.canSee(this.slot, u));
     // engenheiros: alguns por nação (minas na defesa e remoção das minas inimigas)
     const wantEngineer = has('engineer') && army.filter((u) => u.type === 'engineer').length + mine.reduce((a, b) => a + b.queue.filter((q) => q.unitType === 'engineer').length, 0) < level.engineers;
+    // sniper (17/12): poucos (abaixo do limite por nação), alternando com as forças especiais
+    const wantSniper = has('sniper') && sim.sniperCount(this.slot) < level.snipers;
     const barracksMix: UnitType[] = [
       wantEngineer ? 'engineer' : 'infantry',
       has('at_infantry') ? 'at_infantry' : 'infantry',
       enemyArmor > 3 && has('at_infantry') ? 'at_infantry' : 'infantry',
-      has('special_forces') ? 'special_forces' : 'infantry',
+      wantSniper ? 'sniper' : has('special_forces') ? 'special_forces' : 'infantry',
     ];
     const factoryMix: UnitType[] = [
       has('mbt') ? 'mbt' : has('tank') ? 'tank' : 'apc',
@@ -764,6 +766,7 @@ export class TacticalAI {
           bonus: sim.bonusOf(this.slot),
           era: sim.eraOf(this.slot),
           goods,
+          ...(unitType === 'sniper' ? { snipers: sim.sniperCount(this.slot) } : {}),
           honor: sim.honorCovers(b),
         });
         if (check.blocker || !take(check.cost)) continue;

@@ -276,6 +276,7 @@ const BUILDERS: Record<UnitType, () => BuiltUnit> = {
   ciws: buildCiws,
   engineer: buildEngineer,
   scout: buildScout,
+  sniper: buildSniper,
   transport_ship: buildL402,
   frigate: buildFrigateEra1,
   submarine: buildSubmarine,
@@ -334,6 +335,18 @@ function buildEngineer(): BuiltUnit {
 function buildSpy(): BuiltUnit {
   const l = layers();
   const muzzle = soldier(l, 0, 0, 'spy');
+  return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle };
+}
+
+/**
+ * Sniper (17/12, pela imagem de referência do responsável): a dupla. O atirador à frente com o fuzil de precisão
+ * (luneta, supressor, bipé) e o observador ao lado, um pouco atrás, com binóculo e rádio de antena nas costas. Os dois
+ * ajoelham para mirar e quando camuflados.
+ */
+function buildSniper(): BuiltUnit {
+  const l = layers();
+  const muzzle = soldier(l, 0.12, -0.2, 'sniper', 0, 0);
+  soldier(l, -0.1, 0.26, 'spotter', 0, 1);
   return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle };
 }
 

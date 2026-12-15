@@ -60,7 +60,7 @@ export type Volumes = Record<Channel | 'master', number>;
 export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.35, ui: 0.7, ambient: 0.5, combat: 0.8, production: 0.6 };
 
 export type UiSound = 'click' | 'confirm' | 'error' | 'alert' | 'success' | 'hold' | 'herald' | 'warning' | 'attack' | 'era';
-export type CombatSound = 'rifle' | 'cannon' | 'howitzer' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'gatling' | 'bomber' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'naval_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
+export type CombatSound = 'rifle' | 'sniper' | 'cannon' | 'howitzer' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'gatling' | 'bomber' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'naval_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
 /**
  * Só os sons grandes abaixam a música, e pouco (fração do volume dela). Tiro de fuzil, metralhadora e canhão leve não
  * mexem nela. A música não passa por filtro nem compressor (2.0.2): o som dela é o da faixa, só o volume muda.
@@ -140,6 +140,7 @@ interface Voice {
 /** Prioridade (maior não é descartado quando o limite de vozes é atingido). */
 const PRIORITY: Record<CombatSound, number> = {
   rifle: 1,
+  sniper: 2,
   tower: 1,
   flak: 2,
   aa_gun: 3,
@@ -497,6 +498,8 @@ const LAUNCH: PostClass = { wet: 0.2, echo: 0.15, sub: 0.15, impulse: false };
 const PASS: PostClass = { wet: 0.12, echo: 0, sub: 0, impulse: false };
 const POST: Partial<Record<CombatSound, PostClass>> = {
   rifle: GUN,
+  // sniper (17/12): um tiro só, que rola longe pelo terreno
+  sniper: { ...GUN, wet: 0.22, echo: 0.42, sub: 0.12 },
   tower: GUN,
   air_mg: GUN,
   gatling: GUN,
@@ -1322,6 +1325,17 @@ export class AudioService {
         const tail = t + rounds * rate;
         burst('lowpass', 900, 0.6, 0.02, 0.16, 0.35, tail - rate * 0.5);
         end = burst('lowpass', 420, 0.6, 0.04, 0.09, 0.5, tail + 0.08);
+        break;
+      }
+      case 'sniper': {
+        // fuzil de precisão com supressor (17/12): um tiro só, sem rajada. O estalo supersônico da bala continua
+        // forte (o supressor não o apaga), a boca fica abafada e grave, o ferrolho bate depois e o eco rola longe
+        burst('highpass', 3000 + Math.random() * 400, 0.9, 0.0006, 0.75, 0.025);
+        burst('bandpass', 360 + Math.random() * 60, 1.1, 0.002, 0.5, 0.16);
+        thump(120 + Math.random() * 15, 48, 0.002, 0.55, 0.16);
+        burst('bandpass', 2400, 6, 0.001, 0.07, 0.03, t + 0.42);
+        burst('lowpass', 700, 0.6, 0.03, 0.2, 0.6, t + 0.05);
+        end = burst('lowpass', 320, 0.6, 0.08, 0.12, 1.1, t + 0.25);
         break;
       }
       case 'tower':

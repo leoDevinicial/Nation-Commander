@@ -235,7 +235,7 @@ export const OIL_DEPOSIT_AMOUNT = 15000;
 
 // ------------------------------------------------------------------ unidades
 
-export type UnitType = 'infantry' | 'apc' | 'tank' | 'artillery' | 'at_infantry' | 'special_forces' | 'mbt' | 'rocket_artillery' | 'mobile_aa' | 'ciws' | 'engineer' | 'scout' | 'transport_ship' | 'frigate' | 'submarine' | 'missile_submarine' | 'aircraft_carrier' | 'cargo_ship' | 'fishing_boat' | 'spy';
+export type UnitType = 'infantry' | 'apc' | 'tank' | 'artillery' | 'at_infantry' | 'special_forces' | 'mbt' | 'rocket_artillery' | 'mobile_aa' | 'ciws' | 'engineer' | 'scout' | 'transport_ship' | 'frigate' | 'submarine' | 'missile_submarine' | 'aircraft_carrier' | 'cargo_ship' | 'fishing_boat' | 'spy' | 'sniper';
 
 /** Classe de blindagem do alvo: define os bônus das armas (antitanque contra veículos, etc.). */
 export type ArmorClass = 'infantry' | 'vehicle';
@@ -346,6 +346,8 @@ export interface UnitDef {
   submarine?: boolean;
   /** Espião (23/11): o inimigo só vê de perto (`SPY`). */
   stealth?: boolean;
+  /** Sniper (17/12): camuflado quando parado e sem atirar; o tiro o revela por alguns segundos (`SNIPER`). */
+  camo?: boolean;
   /** Navio de guerra: só atira em navios (de superfície) e construções, nunca em tropas em terra. */
   shipsAndCoast?: boolean;
   /** Mísseis de cruzeiro que leva (submarino lançador); recarrega junto a um Porto próprio. */
@@ -734,6 +736,43 @@ export const UNITS: Record<UnitType, UnitDef> = {
     requires: 'special_operations',
     stealth: true,
   },
+  sniper: {
+    label: 'Sniper',
+    cost: { food: 80, supplies: 90, iron: 30 },
+    buildSeconds: 16,
+    maxHp: 60,
+    speed: 3,
+    radius: 0.5,
+    sight: 15,
+    weapon: { damage: 60, range: 13, cooldown: 4.5, vsVehicle: 0.1, vsBuilding: 0.2 },
+    producedBy: 'barracks',
+    description:
+      'Dupla de atirador e observador (17/12): fuzil de precisão de longo alcance, dois tiros derrubam um soldado. Parado e sem atirar, se camufla: o inimigo só o vê de perto (2 células de uma tropa ou construção, 5 de um explorador, 8 de uma torre ou delegacia). O tiro o revela por alguns segundos. Prefere alvos valiosos (snipers, espiões, engenheiros, antitanque e forças especiais) e quase não fere veículos. Com metade da vida perde o observador e enxerga menos. Até 3 por nação; no Futuro Próximo, o fuzil antimaterial fere mais os veículos.',
+    hotkey: 'T',
+    armor: 'infantry',
+    requires: 'special_operations',
+    camo: true,
+  },
+};
+
+/**
+ * Sniper (17/12): camuflagem (segundos parado e sem atirar), revelação depois do tiro, detecção pelo inimigo (células:
+ * qualquer tropa ou construção, explorador, torre ou delegacia), limite por nação, alvos preferidos e o observador
+ * (abaixo de `observerHp` da vida, a visão cai para `woundedSight`). No Futuro Próximo o fuzil antimaterial passa a
+ * `antiMaterialVsVehicle` contra veículos.
+ */
+export const SNIPER = {
+  camoSeconds: 3,
+  revealSeconds: 4,
+  detectCells: 2,
+  detectCellsScout: 5,
+  detectCellsWatch: 8,
+  maxPerNation: 3,
+  priority: ['sniper', 'spy', 'engineer', 'at_infantry', 'special_forces'] as UnitType[],
+  observerHp: 0.5,
+  woundedSight: 12,
+  antiMaterialEra: 4,
+  antiMaterialVsVehicle: 0.3,
 };
 
 /**

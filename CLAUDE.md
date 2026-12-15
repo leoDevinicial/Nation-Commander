@@ -293,6 +293,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   ao dono e nunca vitória; míssil/ogiva/espião (`spy_spring`) põem em manutenção (3/7 min), cidadãos do dono aceleram
   (`spring_crew`). `SpringView` no snapshot (posse pública, captura só para quem vê), modelo em
   `render/models/springStation.ts`, `SpringLayer`, `SpringPanel`. Publicar exige o Railway.
+- Sniper (`UNITS.sniper`, `SNIPER`, `docs/SNIPER.md`, 2.2.0): dupla atirador e observador; camuflado parado (`Unit.still`,
+  `Simulation.camouflaged`, `camoDetected`; o tiro revela por 4 s, `Unit.revealUntil`), alvos preferidos em `acquireTarget`,
+  até 3 por nação (`sniperCount`). Ajoelha mirando ou camuflado (`SoldierPose.kneel`, `KNEEL`); fuzil `marksmanRifle`.
 - Poça de petróleo das jazidas (`docs/POCA_DE_PETROLEO.md`, 2.0.8): `render/oilPool.ts` (contorno por semente, espessura `aThick`
   que dá cor, aspereza, verniz e arco-íris, assentada no chão desenhado, viscosidade e bolhas no pixel; um material e uma malha
   para todas). Só visual; teste em `src/test/oleo.test.ts`.

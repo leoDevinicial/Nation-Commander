@@ -85,6 +85,7 @@ export const UNIT_ERA: Record<UnitType, Era> = {
   cargo_ship: 1,
   fishing_boat: 1,
   spy: 3,
+  sniper: 3,
 };
 
 /** Era das construções (as ausentes existem desde a Guerra Fria). */

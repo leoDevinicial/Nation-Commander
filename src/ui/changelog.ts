@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.2.0',
+    date: '17/12/2026',
+    items: [
+      "Tropa nova: Sniper. Uma dupla de atirador e observador que sai do Quartel na era 3, com a pesquisa Operações Especiais, até 3 por nação (prontos e na fila). O fuzil de precisão alcança 13, o dobro do fuzil comum, e dois tiros derrubam um soldado, mas ele atira a cada 4,5 s e quase não fere veículos.",
+      "Sniper: parado e sem atirar por 3 s, a dupla se ajoelha e se camufla. O inimigo só a vê de perto: a 2 células de uma tropa ou construção, a 5 de um explorador ou a 8 de uma torre ou delegacia. Cada tiro a revela por 4 s. O painel da tropa mostra se ela está camuflada.",
+      "Sniper: escolhe primeiro snipers, espiões, engenheiros, antitanque e forças especiais. Com metade da vida o observador cai e a visão diminui. No Futuro Próximo, o fuzil antimaterial fere mais os veículos. Explorador, torre, artilharia, forças especiais e blindados são os contras.",
+      "Sniper: modelo próprio, com o atirador de fuzil de luneta, supressor e bipé e o observador de binóculo e rádio. Os dois se ajoelham para mirar. O tiro tem som próprio, abafado, com eco longo. A IA também usa snipers, mais nas dificuldades altas.",
+    ],
+  },
+  {
     version: '2.1.1',
     date: '17/12/2026',
     items: [

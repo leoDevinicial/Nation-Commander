@@ -82,6 +82,9 @@ export interface Unit {
   era?: Era;
   /** Antiaérea Móvel do Futuro Próximo: tick a partir do qual pode interceptar outra salva de foguetes. */
   interceptReadyTick?: number;
+  /** Sniper (17/12): ticks parado (camuflagem) e tick até o qual o último tiro o deixa visível. */
+  still?: number;
+  revealUntil?: number;
   /** Tiros já dados na rajada atual (armas com `burst`). */
   burstShots?: number;
   /** Navio de transporte (03/11): tropas a bordo (fora do mapa enquanto embarcadas). */

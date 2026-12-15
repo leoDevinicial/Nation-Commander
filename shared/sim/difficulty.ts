@@ -52,6 +52,8 @@ export interface DifficultyDef {
   eraPushMinutes: number;
   /** Engenheiros de Combate mantidos e minas antitanque na defesa (lote 3). */
   engineers: number;
+  /** Snipers que a IA mantém (17/12; até `SNIPER.maxPerNation`). */
+  snipers: number;
   mines: number;
   description: string;
 }
@@ -76,6 +78,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
     farms: 3,
     eraPushMinutes: 16,
     engineers: 0,
+    snipers: 0,
     mines: 0,
     description: '12 min de preparo, primeiro ataque perto dos 14 min, ondas pequenas e espaçadas, sem aviões nem mísseis.',
   },
@@ -98,6 +101,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
     farms: 4,
     eraPushMinutes: 10,
     engineers: 1,
+    snipers: 1,
     mines: 4,
     description: '8 min de preparo, incidentes de fronteira, primeiro ataque perto dos 10 min, ondas médias; a IA usa aviões.',
   },
@@ -120,6 +124,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
     farms: 5,
     eraPushMinutes: 7,
     engineers: 2,
+    snipers: 2,
     mines: 8,
     description: '5 min de preparo, primeiro ataque perto dos 8 min, ondas grandes e frequentes; a IA usa aviões e mísseis.',
   },
@@ -142,6 +147,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
     farms: 5,
     eraPushMinutes: 5,
     engineers: 2,
+    snipers: 2,
     mines: 12,
     description: '3 min de preparo, primeiro ataque perto dos 6 min, ondas enormes, aviões e mísseis, e +15% de coleta para a IA.',
   },

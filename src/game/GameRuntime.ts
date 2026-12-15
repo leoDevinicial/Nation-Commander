@@ -1775,6 +1775,8 @@ export class GameRuntime {
       const to = new THREE.Vector3(tp.x, target ? 0.7 : 1.4, tp.y);
       // antitanque: foguete da bazuca com sopro traseiro e o impacto compacto próprio
       if (attacker?.visual.type === 'at_infantry') this.effects.rocketShot(from, to, Math.random() * 0.15);
+      // sniper (17/12): um tiro só, rápido, com o clarão pequeno do supressor
+      else if (attacker?.visual.type === 'sniper') this.effects.bullet(from, to, { speed: 140, suppressed: true });
       else if (heavy) this.effects.tracer(from, to, true);
       else {
         // rajada curta de 2 a 3 tiros, com atraso inicial próprio e um pouco de dispersão no alvo
@@ -2225,6 +2227,7 @@ export class GameRuntime {
       v.setRank(t.snap.rank ?? 0, !this.cameraCtl.closeUp, this.camera);
       v.setEra(t.snap.era ?? 1);
       v.setDescent(t.snap.descent, t.snap.descentSecs, dt);
+      v.setCamo(t.snap.camo === true);
     }
     const sites = this.fireSites;
     sites.length = 0;
@@ -3116,6 +3119,7 @@ export class GameRuntime {
             kills: u.snap.kills ?? 0,
             ...(u.snap.cargo ? { cargo: u.snap.cargo } : {}),
             ...(u.snap.missiles !== undefined ? { missiles: u.snap.missiles } : {}),
+            ...(u.snap.camo ? { camo: true } : {}),
           });
         else inspected = { kind: 'unit' as const, type: u.snap.type, owner: u.snap.owner, hp: u.snap.hp, maxHp: u.snap.maxHp, level: 1, spec: null };
         continue;
@@ -4457,7 +4461,9 @@ export class GameRuntime {
                           ? 'naval_gun'
                           : attacker.visual.type === 'submarine' || attacker.visual.type === 'missile_submarine'
                             ? 'torpedo'
-                            : 'rifle'
+                            : attacker.visual.type === 'sniper'
+                              ? 'sniper'
+                              : 'rifle'
           : 'tower';
         audio.playAt(sound, e.from.x, e.from.y);
         // o torpedo explode na água junto ao alvo (a gravação já começa ~1 s depois)

@@ -27,6 +27,12 @@ const steerQ = new THREE.Quaternion();
 const STRIDE = 1.1;
 /** Rascunhos da pose dos soldados (sem criar objetos a cada quadro). A passada sai da velocidade: `squadGait.ts`. */
 const gait = {} as Gait;
+/**
+ * Joelho no chão (sniper e observador, 17/12): pé esquerdo à frente (tornozelo em `front`), o direito atrás apoiado na
+ * ponta (`back`, a `toeY` do chão, `toePitch` com o calcanhar para cima) e o quadril em `hip`: a perna direita dobra até
+ * o joelho quase tocar o chão (a mesma cinemática inversa da marcha).
+ */
+const KNEEL = { front: 0.2, back: -0.27, toeY: 0.088, toePitch: -1.05, hip: 0.335 };
 const feet: [FootPose, FootPose] = [{ x: 0, y: 0, pitch: 0, planted: true }, { x: 0, y: 0, pitch: 0, planted: true }];
 const leg: LegAngles = { thigh: 0, shin: 0 };
 const tmpE = new THREE.Euler();
@@ -391,6 +397,8 @@ export class UnitVisual {
       lean: { x: number; v: number };
       /** Base de tiro (0–1), altura e velocidade vertical do quadril no quadro anterior. */
       stance: number;
+      /** Ajoelhado (0–1; sniper e observador, 17/12). */
+      kneel: number;
       hy: number;
       hyVel: number;
       shot: number;
@@ -498,6 +506,12 @@ export class UnitVisual {
    * Descida de paraquedas (03/11): o servidor manda a fração que falta; aqui ela corre suave a cada quadro. A tropa
    * fica pendurada sob a cúpula (soldado) ou sobre um palete com três cúpulas (veículo) e, no pouso, a lona murcha.
    */
+  /** Sniper camuflado (17/12, do snapshot): a dupla fica ajoelhada, mesmo sem alvo. */
+  private camoHold = false;
+  setCamo(v: boolean): void {
+    this.camoHold = v;
+  }
+
   setDescent(frac: number | undefined, secs: number | undefined, dt: number): void {
     if (frac !== undefined) {
       if (!this.chute) {
@@ -796,6 +810,7 @@ export class UnitVisual {
         aim: { x: 0, v: 0 },
         lean: { x: 0, v: 0 },
         stance: 0,
+        kneel: 0,
         hy: def.hip[1],
         hyVel: 0,
         shot: 1,
@@ -871,9 +886,13 @@ export class UnitVisual {
       const pr = man.persona;
       const phase = (sq.phase + i * 0.37) % 1;
       // base de tiro: com alvo e parado, pés afastados (esquerdo à frente), joelhos dobrados e o peso à frente
-      const wantStance = aimRel !== null && gwSquad < 0.5 ? 1 : 0;
+      // sniper e observador (17/12): ajoelham (mirando ou camuflados) em vez da base de tiro em pé
+      const wantStance = aimRel !== null && gwSquad < 0.5 && !d.kneel ? 1 : 0;
       man.stance += (wantStance - man.stance) * (1 - Math.exp(-dt * 5));
       const st = man.stance;
+      const wantKneel = d.kneel && (aimRel !== null || this.camoHold) && gwSquad < 0.5 ? 1 : 0;
+      man.kneel += (wantKneel - man.kneel) * (1 - Math.exp(-dt * (wantKneel ? 4 : 6)));
+      const kn = smoothstep(0, 1, man.kneel);
       // quadril e pernas (13/12): parado com alvo, a base vira para ele (o tronco só completa); andando, as pernas
       // seguem o rumo. Ao girar a base, os pés dão passos (não escorregam no chão)
       const pelvisWant = aimRel !== null ? THREE.MathUtils.clamp(aimRel, -0.9, 0.9) * 0.6 * (1 - smoothstep(0.04, 0.5, v)) : 0;
@@ -889,12 +908,19 @@ export class UnitVisual {
         f.x = restX + (f.x - restX) * gw;
         f.y = LEG.sole + (f.y - LEG.sole) * gw;
         f.pitch *= gw;
+        // ajoelhado: pé esquerdo plantado à frente, joelho direito no chão com o pé atrás apoiado na ponta
+        if (kn > 0) {
+          f.x += ((j === 0 ? KNEEL.front : KNEEL.back) - f.x) * kn;
+          f.y += ((j === 0 ? LEG.sole : KNEEL.toeY) - f.y) * kn;
+          f.pitch += ((j === 0 ? 0 : KNEEL.toePitch) - f.pitch) * kn;
+        }
       }
       // quadril: desce com a velocidade (joelhos dobrados) e na base de tiro; sobe e desce pouco no ciclo; nunca
       // acima do que os pés de apoio alcançam
       const mid = (phase - g.duty / 2) * Math.PI * 4;
       // furtivo parado: joelhos um pouco dobrados, pronto para sair
       let hy = d.hip[1] - g.crouch * gw - (0.004 + 0.018 * sneak) * (1 - gw) - 0.022 * st + Math.cos(mid) * g.bob * gw;
+      hy += (KNEEL.hip - hy) * kn;
       hy += Math.sin(sq.clock * 1.6 * pr.tempo + man.seed) * 0.0025 * (1 - gw);
       for (const f of feet) if (f.planted || gw < 1) hy = Math.min(hy, hipReach(f.x, f.y));
       // aceleração vertical do quadril (empurra a arma: a massa à frente do ombro balança com o corpo)
@@ -932,7 +958,7 @@ export class UnitVisual {
       }
       // tronco: inclina com a velocidade e a base de tiro, mais ao arrancar e para trás ao frear (mola que assenta);
       // gira para o alvo (o que o quadril não girou); ombros contra o passo
-      const leanWant = g.lean * gw + 0.13 * st + 0.06 * sneak * (1 - gw) + pr.slump * (1 - st) + THREE.MathUtils.clamp(sq.accel * 0.03 * dir, -0.12, 0.16) * (1 - 0.5 * sneak);
+      const leanWant = g.lean * gw + 0.13 * st + 0.09 * kn + 0.06 * sneak * (1 - gw) + pr.slump * (1 - st) + THREE.MathUtils.clamp(sq.accel * 0.03 * dir, -0.12, 0.16) * (1 - 0.5 * sneak);
       spring(man.lean, leanWant, 7 - 2.5 * sneak, 0.65 + 0.2 * sneak, dt);
       // olhar em volta (parado sem alvo; o furtivo mais e mais vezes, e andando dá uma olhada para trás de vez em
       // quando): agora é a cabeça que olha, e o tronco só acompanha um pouco

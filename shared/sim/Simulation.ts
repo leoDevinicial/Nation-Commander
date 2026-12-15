@@ -27,6 +27,7 @@ import {
   ROAD,
   TUNNEL_TERRAIN,
   SPY,
+  SNIPER,
   CAPITAL,
   HIGHWAY,
   NAVAL,
@@ -1431,6 +1432,8 @@ export class Simulation {
     if (e.kind === 'unit') {
       // espião (23/11): fora dos aliados, só quem está bem perto o vê (nem o satélite)
       if (UNITS[e.type].stealth && !this.allied(slot, e.owner) && !this.spyDetected(slot, e)) return false;
+      // sniper (17/12): camuflado (parado, sem atirar há pouco), só de perto, como o espião
+      if (this.camouflaged(e) && !this.allied(slot, e.owner) && !this.camoDetected(slot, e)) return false;
       return this.isVisibleTo(slot, e.pos);
     }
     const vis = this.visibilityOf(slot);
@@ -1466,6 +1469,51 @@ export class Simulation {
     return seen;
   }
 
+  /** Sniper camuflado agora: parado há `SNIPER.camoSeconds` e sem atirar há `SNIPER.revealSeconds` (17/12). */
+  camouflaged(u: Unit): boolean {
+    return !!UNITS[u.type].camo && (u.still ?? 0) >= SNIPER.camoSeconds * TICK_RATE && this.tick >= (u.revealUntil ?? 0);
+  }
+
+  private camoSeen = new Map<string, boolean>();
+  private camoSeenTick = -1;
+
+  /** O jogador `slot` tem algo perto o bastante para ver o sniper camuflado (`SNIPER`; explorador e torre veem mais longe). */
+  camoDetected(slot: Slot, u: Unit): boolean {
+    if (this.camoSeenTick !== this.tick) {
+      this.camoSeen.clear();
+      this.camoSeenTick = this.tick;
+    }
+    const key = `${slot}:${u.id}`;
+    const got = this.camoSeen.get(key);
+    if (got !== undefined) return got;
+    const cs = this.map.cellSize;
+    let seen = false;
+    for (const e of this.entities.values()) {
+      if (e.owner !== slot || e.hp <= 0) continue;
+      const watch = e.kind === 'building' && (e.type === 'tower' || e.type === 'police_station') && e.progress >= 1;
+      const cells = watch ? SNIPER.detectCellsWatch : e.kind === 'unit' && e.type === 'scout' ? SNIPER.detectCellsScout : SNIPER.detectCells;
+      const reach = cells * cs + (e.kind === 'building' ? (BUILDINGS[e.type].size * cs) / 2 : 0);
+      if (dist(e.pos, u.pos) <= reach) {
+        seen = true;
+        break;
+      }
+    }
+    this.camoSeen.set(key, seen);
+    return seen;
+  }
+
+  /** Snipers do jogador, prontos (inclusive embarcados) e na fila dos quartéis: o limite por nação (`SNIPER.maxPerNation`). */
+  sniperCount(slot: Slot): number {
+    let n = 0;
+    for (const u of this.units) {
+      if (u.owner !== slot) continue;
+      if (u.type === 'sniper' && u.hp > 0) n++;
+      for (const c of u.cargo ?? []) if (c.type === 'sniper') n++;
+    }
+    for (const b of this.buildings) if (b.owner === slot) for (const q of b.queue) if (q.unitType === 'sniper') n++;
+    return n;
+  }
+
   /** Construções alheias com espião do jogador por perto (`SPY.intelCells`): a fila de produção delas vai no snapshot. */
   spyIntel(slot: Slot): Set<number> {
     const out = new Set<number>();
@@ -1490,7 +1538,11 @@ export class Simulation {
   }
 
   sightOf(e: Entity): number {
-    if (e.kind === 'unit') return UNITS[e.type].sight + combineMods(e.mods).sightAdd + (this.projectSight[e.owner] ?? 0);
+    if (e.kind === 'unit') {
+      // sniper ferido (17/12): o observador caiu, a dupla enxerga menos
+      const base = e.type === 'sniper' && e.hp < UNITS.sniper.maxHp * SNIPER.observerHp ? SNIPER.woundedSight : UNITS[e.type].sight;
+      return base + combineMods(e.mods).sightAdd + (this.projectSight[e.owner] ?? 0);
+    }
     return BUILDINGS[e.type].sight + this.fx(e).sightAdd;
   }
 
@@ -1667,6 +1719,7 @@ export class Simulation {
           era: this.eraOf(slot),
           ...(player.goods ? { goods: player.goods } : {}),
           ...(cmd.unitType === 'fishing_boat' ? { fishing: this.fishingFleet(slot, b) } : {}),
+          ...(cmd.unitType === 'sniper' ? { snipers: this.sniperCount(slot) } : {}),
           honor: this.honorCovers(b),
         });
         if (check.blocker) return check.blocker;
@@ -3724,6 +3777,8 @@ export class Simulation {
       return;
     }
     if (u.cooldown > 0) u.cooldown--;
+    // sniper (17/12): tempo parado (a camuflagem vem depois de `SNIPER.camoSeconds`)
+    if (UNITS[u.type].camo) u.still = u.activity === 'moving' || u.activity === 'chasing' || u.descent ? 0 : (u.still ?? 0) + 1;
     // em modernização: parada na instalação, sem disparar
     if (u.refit) {
       u.activity = 'idle';
@@ -3866,7 +3921,12 @@ export class Simulation {
       if (!this.canSee(owner, e)) return;
       const d = this.distanceToEdge(from, e);
       if (d > radius || d < minRadius) return;
-      const score = d + (e.kind === 'building' ? 1000 : 0);
+      let score = d + (e.kind === 'building' ? 1000 : 0);
+      // sniper (17/12): alvos valiosos primeiro (à mesma distância, ganham de até 3 células) e veículos por último
+      if (attacker === 'sniper' && e.kind === 'unit') {
+        if (SNIPER.priority.includes(e.type)) score -= 3 * this.map.cellSize;
+        else if (UNITS[e.type].armor === 'vehicle') score += 500;
+      }
       if (score < bestScore || (score === bestScore && best !== null && e.id < best.id)) {
         best = e;
         bestScore = score;
@@ -3951,7 +4011,9 @@ export class Simulation {
       u.facing = Math.atan2(target.pos.y - u.pos.y, target.pos.x - u.pos.x);
       // veterania: cada patente soma dano aos pacotes instalados
       const dmgMul = fx.damageMul * rankDamageMul(u.rank ?? 0);
-      if (u.cooldown <= 0) this.fire(u, target, weapon.damage * dmgMul * targetMultiplier(weapon, target), weapon.cooldown * fx.cooldownMul, weapon.splash ? { radius: weapon.splash, weapon, base: weapon.damage * dmgMul } : undefined);
+      // sniper no Futuro Próximo (17/12): fuzil antimaterial, fere mais os veículos
+      const antiMaterial = u.type === 'sniper' && target.kind === 'unit' && UNITS[target.type].armor === 'vehicle' && (u.era ?? 1) >= SNIPER.antiMaterialEra;
+      if (u.cooldown <= 0) this.fire(u, target, weapon.damage * dmgMul * (antiMaterial ? SNIPER.antiMaterialVsVehicle : targetMultiplier(weapon, target)), weapon.cooldown * fx.cooldownMul, weapon.splash ? { radius: weapon.splash, weapon, base: weapon.damage * dmgMul } : undefined);
       return true;
     }
     u.activity = 'chasing';
@@ -4510,6 +4572,8 @@ export class Simulation {
 
   private fire(attacker: Unit | Building, target: Entity, damage: number, cooldownSeconds: number, splash?: { radius: number; weapon: WeaponDef; base: number }): void {
     if (target.hp <= 0) return;
+    // sniper (17/12): o tiro o revela por alguns segundos
+    if (attacker.kind === 'unit' && UNITS[attacker.type].camo) attacker.revealUntil = this.tick + SNIPER.revealSeconds * TICK_RATE;
     // salva de foguetes: sai agora, o dano chega à área do alvo depois do voo
     if (attacker.kind === 'unit' && splash?.weapon.salvo) {
       attacker.cooldown = Math.round(cooldownSeconds * TICK_RATE);

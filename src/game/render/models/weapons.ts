@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { modelDetail, PartBuilder } from './kit.ts';
-import { box, cyl, finishSoldierPart, lathe, paint, type V3 } from './soldierPrims.ts';
+import { box, cyl, finishSoldierPart, lathe, limb, paint, type V3 } from './soldierPrims.ts';
 
 /**
  * Armas da infantaria (13/12: redesenho a partir das fotos de referência, saíram de `soldiers.ts`). Todas são montadas
@@ -58,6 +58,12 @@ const W = {
   sight: paint('#26292a', 'polymer'),
   nose: paint('#4b5046', 'gunmetal'),
   stencil: paint('#7f7c60', 'rigid'),
+  // fuzil de precisão (17/12)
+  mkStock: paint('#2f3329', 'polymer'),
+  mkRecv: paint('#2a2c2c', 'gunmetal'),
+  mkGuard: paint('#30332d', 'gunmetal'),
+  mkScope: paint('#1e2021', 'gunmetal'),
+  mkCan: paint('#26282a', 'gunmetal'),
 };
 
 const fine = () => modelDetail() !== 'standard';
@@ -303,6 +309,149 @@ export function hk416(b: PartBuilder, o: V3): V3 {
   // anel da bandoleira na frente
   if (F) box(b, 0.008, 0.008, 0.012, W.small, at(0.45, -0.027));
   return at(0.514, -0.002);
+}
+
+// ------------------------------------------------------------------ fuzil de precisão (sniper, 17/12)
+
+/**
+ * Fuzil do sniper (17/12, desenho próprio a partir da imagem de referência do responsável: não copia um fuzil real).
+ * Ferrolho, coronha de polímero com apoio de rosto alto e soleira de borracha, empunhadura, carregador curto, caixa com
+ * a alavanca do ferrolho à direita, trilho longo, luneta grande (ocular, torres de elevação e deriva, objetiva alargada
+ * com a lente), guarda-mão comprido e liso, cano longo com o supressor grosso na ponta e o bipé dobrado embaixo do
+ * guarda-mão. ≈ 0,8 (1,3 m na escala do soldado): bem mais comprido que o HK416, lê como sniper de longe. Devolve a boca
+ * do supressor.
+ */
+export function marksmanRifle(b: PartBuilder, o: V3): V3 {
+  const [x, y, z] = o;
+  const at = (dx: number, dy: number, dz = 0): V3 => [x + dx, y + dy, z + dz];
+  const F = fine();
+  // coronha: soleira alta atrás, o alto reto (apoio de rosto) e embaixo subindo até a empunhadura
+  sideC(
+    b,
+    [
+      [0.008, -0.088],
+      [0.008, 0.012],
+      [0.03, 0.016],
+      [0.15, 0.01],
+      [0.16, -0.016],
+      [0.13, -0.03],
+      [0.07, -0.05],
+      [0.03, -0.088],
+    ],
+    0.03,
+    W.mkStock,
+    at(0, 0),
+  );
+  // apoio de rosto regulável (mais alto, para a luneta) e a soleira de borracha
+  box(b, 0.08, 0.012, 0.026, W.mkStock, at(0.075, 0.022));
+  if (F) for (const dx of [0.05, 0.1]) box(b, 0.006, 0.012, 0.006, W.small, at(dx, 0.013, 0.012));
+  box(b, 0.012, 0.1, 0.034, W.butt, at(0.004, -0.038));
+  // empunhadura em pé, atrás do gatilho
+  sideC(
+    b,
+    [
+      [-0.004, 0],
+      [0.03, 0],
+      [0.026, -0.03],
+      [0.016, -0.075],
+      [-0.012, -0.075],
+      [-0.01, -0.03],
+    ],
+    0.024,
+    W.grip,
+    at(0.16, -0.026),
+  );
+  // guarda-mato e gatilho
+  box(b, 0.05, 0.005, 0.014, W.mkRecv, at(0.2, -0.052));
+  box(b, 0.005, 0.026, 0.014, W.mkRecv, at(0.226, -0.04));
+  // caixa da culatra (redonda por cima) e a alavanca do ferrolho à direita, com a bola na ponta
+  sideC(
+    b,
+    [
+      [0.16, -0.026],
+      [0.16, 0.008],
+      [0.17, 0.014],
+      [0.33, 0.014],
+      [0.34, 0.006],
+      [0.34, -0.026],
+    ],
+    0.028,
+    W.mkRecv,
+    at(0, 0),
+    0.0015,
+  );
+  limb(b, at(0.2, 0.006, 0.014), at(0.188, -0.012, 0.042), 0.004, 0.004, W.small);
+  cyl(b, 0.008, 0.008, 0.012, W.small, at(0.186, -0.015, 0.046), [Math.PI / 2, 0, 0], 7);
+  // carregador curto (5 tiros) à frente do gatilho
+  box(b, 0.044, 0.04, 0.024, W.hkMag, at(0.27, -0.046));
+  box(b, 0.048, 0.006, 0.026, W.mkStock, at(0.27, -0.068));
+  // trilho de cima até a metade do guarda-mão
+  topRail(b, 0.17, 0.44, 0.017, 0.018, at);
+  // luneta: dois anéis no trilho, tubo, ocular alargada atrás, torres e a objetiva grande na frente
+  for (const dx of [0.215, 0.31]) {
+    box(b, 0.016, 0.022, 0.02, W.mkScope, at(dx, 0.03));
+    if (F) box(b, 0.006, 0.006, 0.03, W.small, at(dx, 0.025));
+  }
+  const sy = 0.05;
+  lathe(
+    b,
+    [
+      [0.15, 0.017],
+      [0.175, 0.017],
+      [0.19, 0.012],
+      [0.34, 0.012],
+      [0.37, 0.021],
+      [0.392, 0.021],
+    ],
+    W.mkScope,
+    at(0, sy),
+    9,
+  );
+  cyl(b, 0.019, 0.019, 0.002, LENS, at(0.393, sy), [0, 0, Math.PI / 2], 9);
+  cyl(b, 0.015, 0.015, 0.002, LENS, at(0.149, sy), [0, 0, Math.PI / 2], 9);
+  cyl(b, 0.01, 0.011, 0.022, W.mkScope, at(0.262, sy + 0.018), undefined, 8);
+  cyl(b, 0.01, 0.011, 0.02, W.mkScope, at(0.262, sy, 0.018), [Math.PI / 2, 0, 0], 8);
+  if (F) cyl(b, 0.008, 0.008, 0.016, W.mkScope, at(0.262, sy, -0.016), [Math.PI / 2, 0, 0], 7);
+  // guarda-mão comprido e liso, com as fendas no Ultra
+  sideC(
+    b,
+    [
+      [0.34, -0.024],
+      [0.34, 0.012],
+      [0.58, 0.012],
+      [0.585, 0.006],
+      [0.585, -0.018],
+      [0.578, -0.024],
+    ],
+    0.032,
+    W.mkGuard,
+    at(0, 0),
+    0.0015,
+  );
+  if (F) for (const dx of [0.39, 0.44, 0.49, 0.54]) oval(b, 0.03, 0.006, 0.0325, W.slot, at(dx, -0.004));
+  // bipé dobrado embaixo do guarda-mão: base, duas pernas para trás e os pés
+  box(b, 0.022, 0.012, 0.026, W.mkRecv, at(0.555, -0.03));
+  for (const dz of [-0.009, 0.009]) {
+    limb(b, at(0.55, -0.034, dz), at(0.42, -0.034, dz), 0.0045, 0.004, W.small);
+    box(b, 0.012, 0.006, 0.008, W.butt, at(0.418, -0.034, dz));
+  }
+  // cano longo e supressor grosso
+  cyl(b, 0.0075, 0.0085, 0.1, W.barrel, at(0.635, -0.004), [0, 0, Math.PI / 2], 7);
+  lathe(
+    b,
+    [
+      [0.68, 0.009],
+      [0.686, 0.0175],
+      [0.8, 0.0175],
+      [0.806, 0.012],
+      [0.807, 0.005],
+    ],
+    W.mkCan,
+    at(0, -0.004),
+    9,
+  );
+  if (F) for (const dx of [0.7, 0.785]) cyl(b, 0.0182, 0.0182, 0.004, W.muzzle, at(dx, -0.004), [0, 0, Math.PI / 2], 9);
+  return at(0.807, -0.004);
 }
 
 // ------------------------------------------------------------------ BREN 2

@@ -30,6 +30,8 @@ export interface SelectedUnitInfo {
   cargo?: UnitType[];
   /** Submarino Lançador: mísseis a bordo. */
   missiles?: number;
+  /** Sniper camuflado agora (17/12). */
+  camo?: boolean;
 }
 
 export interface SelectedBuildingInfo {

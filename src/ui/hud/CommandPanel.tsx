@@ -21,6 +21,7 @@ import {
   MINE,
   ROAD,
   SPY,
+  SNIPER,
   HIGHWAY,
   BUILDERS,
   REPAIR,
@@ -809,6 +810,7 @@ function ProduceButton({ b, unit, hotkey, label, title, onRun }: { b: SelectedBu
     era: effectiveEra(me),
     ...(me?.goods ? { goods: me.goods } : {}),
     ...(unit === 'fishing_boat' ? { fishing: { owned: me?.fishing?.owned ?? 0, atPort: me?.fishing?.ports.find(([id]) => id === b.id)?.[1] ?? 0 } } : {}),
+    ...(unit === 'sniper' ? { snipers: me?.snipers ?? 0 } : {}),
     honor: b.honored === true,
   });
   const queued = b.queue.filter((q) => q.unitType === unit).length;
@@ -1002,6 +1004,7 @@ export function producibleIcon(t: ProducibleType): string {
     at_infantry: '➹',
     special_forces: '✦',
     spy: '◐',
+    sniper: '⌖',
   };
   return icons[t] ?? '●';
 }
@@ -1237,6 +1240,14 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
         <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-ink-400">
           <dt>Estado</dt>
           <dd className="text-ink-200">{u.refit ? 'Em modernização' : (ACTIVITY[u.activity] ?? u.activity)}</dd>
+          {def.camo && (
+            <>
+              <dt>Camuflagem</dt>
+              <dd className={u.camo ? 'text-emerald-300' : 'text-ink-200'} title={`Parado ${SNIPER.camoSeconds} s e sem atirar há ${SNIPER.revealSeconds} s, o inimigo só o vê de perto`}>
+                {u.camo ? 'Camuflado' : 'Visível'}
+              </dd>
+            </>
+          )}
           {def.weapon.damage > 0 && (
             <>
               <dt>Patente</dt>

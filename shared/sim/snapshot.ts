@@ -48,6 +48,8 @@ export interface UnitSnapshot {
   /** Paraquedas: fração da descida que falta (1 → 0) e duração total em segundos. */
   descent?: number;
   descentSecs?: number;
+  /** Sniper camuflado (17/12; só chega a quem o enxerga: o dono, os aliados e quem está perto). */
+  camo?: true;
 }
 
 export interface BuildingSnapshot {
@@ -130,6 +132,8 @@ export interface PlayerSnapshot {
   goods?: { fuel: number; steel: number; cap: number };
   /** Pesqueiros (05/11, só para o dono): total do jogador (prontos e na fila) e quantos cada Porto tem, para o limite e o custo crescente no botão. */
   fishing?: { owned: number; ports: [EntityId, number][] };
+  /** Snipers prontos e na fila (17/12, só para o dono): o limite por nação no botão. */
+  snipers?: number;
   /** Aliados (06/11, só para o dono): por que cada transporte não serve agora para enviar recursos (null = serve). */
   allyLinks?: { ally: Slot; road: string | null; sea: string | null; air: string | null }[];
   /** Pressão do mercado interno por recurso (só para o próprio jogador; baixa o preço de venda). */
@@ -387,6 +391,7 @@ export function makeSnapshot(sim: Simulation, events: SimEvent[], viewer?: Viewe
         ...(e.missiles !== undefined && (!viewer || e.owner === viewer.slot) ? { missiles: e.missiles } : {}),
         ...(e.fishing ? { fish: e.fishing.state } : {}),
         // descida de paraquedas (visível a quem vê a tropa): 1 = acabou de sair do avião, 0 = no chão
+        ...(sim.camouflaged(e) ? { camo: true as const } : {}),
         ...(e.descent ? { descent: r2(e.descent.left / e.descent.total), descentSecs: r2(e.descent.total / TICK_RATE) } : {}),
         ...(e.refit && (!viewer || e.owner === viewer.slot) ? { refit: { mod: e.refit.mod, progress: r2(1 - e.refit.remainingTicks / e.refit.totalTicks), facility: e.refit.facilityId } } : {}),
       });
@@ -466,6 +471,7 @@ export function makeSnapshot(sim: Simulation, events: SimEvent[], viewer?: Viewe
         ...(mine && p.marketPressure && Object.keys(p.marketPressure).length ? { market: Object.fromEntries(Object.entries(p.marketPressure).map(([k, v]) => [k, Math.round(v)])) } : {}),
         ...(mine && p.marketDemand && Object.keys(p.marketDemand).length ? { marketDemand: Object.fromEntries(Object.entries(p.marketDemand).map(([k, v]) => [k, Math.round(v)])) } : {}),
         ...(mine ? fishingSnapshot(sim, p.slot) : {}),
+        ...(mine && sim.sniperCount(p.slot) > 0 ? { snipers: sim.sniperCount(p.slot) } : {}),
         ...(mine ? allyLinksSnapshot(sim, p.slot) : {}),
         ...(mine && p.goods ? { goods: { fuel: Math.floor(p.goods.fuel), steel: Math.floor(p.goods.steel), cap: sim.goodsCap(p.slot) } } : {}),
       };
