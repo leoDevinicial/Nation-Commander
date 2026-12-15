@@ -2,13 +2,13 @@ import { GAME_TITLE, GAME_VERSION } from '../../../shared/version.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { Shell } from '../components/Shell.tsx';
 
-/** Trilha do mapa Deserto e as inspirações culturais de cada faixa, como o autor as listou (`docs/TRILHA_SONORA.md`). */
+/** Trilha do mapa Deserto: cada faixa, o que o nome quer dizer, quando toca e de onde vem a inspiração (`docs/TRILHA_SONORA.md`). */
 const DESERT_TRACKS: [string, string][] = [
-  ['Mahtob', 'Quirguistão, Tajiquistão e Arábia Saudita.'],
-  ['Zawal', 'Líbia, Egito e Meridiano.'],
-  ['Ẓufār', 'Brunei, Bahrein e Omã.'],
-  ['Uzaq Yollar', 'Azerbaijão, Turcomenistão e Kuwait.'],
-  ['Rihla', 'Iêmen, Síria e Iraque.'],
+  ['Mahtob', '("luar", em tajique), construção: inspirada no Quirguistão, no Tajiquistão e na Arábia Saudita. As referências são as cordas dedilhadas das montanhas da Ásia Central e as escalas da música tradicional da Península Arábica.'],
+  ['Ẓufār', '(o nome árabe da região de Dhofar, em Omã), construção: inspirada em Brunei, no Bahrein e em Omã. As referências são as canções do mar dos antigos pescadores e mergulhadores de pérolas do Golfo, os ritmos do litoral de Omã e a música malaia de Brunei.'],
+  ['Uzaq Yollar', '("caminhos distantes", em azerbaijano), construção: inspirada no Azerbaijão, no Turcomenistão e no Kuwait. As referências são o mugham azerbaijano, as cordas do dutar turcomeno e o ritmo das canções populares do Kuwait. É a única faixa com voz.'],
+  ['Zawal', '(em árabe, o momento em que o sol passa do meio-dia), combate: inspirada em Líbia, Egito e Meridiano. As referências são a percussão e as flautas de cana do norte da África e as orquestras de cordas do Cairo do século XX.'],
+  ['Rihla', '("viagem", em árabe), ataque massivo: inspirada no Iêmen, na Síria e no Iraque. As referências são o canto e o alaúde de Sanaa, a tradição musical de Alepo e o maqam iraquiano.'],
 ];
 
 export function CreditsScreen() {
@@ -24,16 +24,20 @@ export function CreditsScreen() {
           da GoBKit (CC0). Globo: fronteiras simplificadas do Natural Earth 1:110m (domínio público), empacotadas pelo <code>world-atlas</code>{' '}
           (ISC) — não são cartografia exata nem posição oficial sobre fronteiras disputadas.
         </p>
-        <p>
-          Trilha sonora original do jogo: Architect of the Horizon e The Last Perimeter (construção), The War Board (combate) e Strike at Zero (ataque
-          massivo e guerra nuclear).
-        </p>
-        <div>
-          <h2 className="label">Trilha sonora oficial do Deserto</h2>
-          <ul className="space-y-1">
-            {DESERT_TRACKS.map(([name, places]) => (
+        <div className="space-y-2">
+          <h2 className="label">Trilha sonora original do jogo</h2>
+          <p>
+            Todos os mapas: Architect of the Horizon e The Last Perimeter (construção), The War Board (combate) e Strike at Zero (ataque massivo e
+            guerra nuclear).
+          </p>
+          <p>
+            Mapa Deserto: cinco faixas que só tocam nele. Cada uma parte da música de alguns países como inspiração: são composições novas, sem
+            trechos de canções existentes, e não representam governo, povo, causa nem crença de ninguém.
+          </p>
+          <ul className="space-y-1.5 pl-3">
+            {DESERT_TRACKS.map(([name, about]) => (
               <li key={name}>
-                <strong translate="no">{name}</strong>: <span>{places}</span>
+                <strong translate="no">{name}</strong> <span>{about}</span>
               </li>
             ))}
           </ul>
