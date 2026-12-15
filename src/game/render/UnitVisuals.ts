@@ -10,6 +10,7 @@ import { footAt, gaitFor, hipReach, smoothstep, solveLeg, spring, type FootPose,
 import type { ModId } from '../../../shared/sim/modernization.ts';
 import { factionColor, sharedGeometry, sharedMaterial } from './palette.ts';
 import type { TrackMarks } from './TrackMarks.ts';
+import type { SandField } from './sandField.ts';
 import { SHIP_PROFILES, ShipFloat, type ShipClass } from './water/ShipFloat.ts';
 import { waterField } from './water/WaterField.ts';
 import { contactsFor, FLAT_GROUND, VEHICLE_PROFILES, VehicleMotion, vehicleClass, type VehicleGround } from './vehicleMotion.ts';
@@ -17,6 +18,7 @@ import { contactsFor, FLAT_GROUND, VEHICLE_PROFILES, VehicleMotion, vehicleClass
 const tmpM = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion();
 const tmpV = new THREE.Vector3();
+const footW = new THREE.Vector3();
 const ONE = new THREE.Vector3(1, 1, 1);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -347,7 +349,7 @@ export class UnitVisual {
   /** Chão consultado pelos veículos (altura do terreno desenhado e superfície); o jogo troca pelo do mapa. */
   ground: VehicleGround = FLAT_GROUND;
   /** Poeira e respingo dos veículos (o jogo liga nos efeitos): posição no mundo, intensidade e se é lama. */
-  dust: ((x: number, y: number, z: number, strength: number, mud: boolean) => void) | null = null;
+  dust: ((x: number, y: number, z: number, strength: number, mud: boolean, back?: { x: number; z: number }) => void) | null = null;
   private equipment = new THREE.Group();
   /** Equipamento montado na torre (mira térmica, direção de tiro). */
   private readonly turretEquipment = new THREE.Group();
@@ -416,6 +418,15 @@ export class UnitVisual {
   private death: { t: number; tilt: number; side: number } | null = null;
   /** Rastros de esteira no chão (veículos de lagartas): distância desde a última marca. */
   treadMarks: TrackMarks | null = null;
+  /** Areia do Deserto (1.8.43, `sandField.ts`): sulcos dos veículos e pisadas da infantaria. */
+  sand: SandField | null = null;
+  private sandAcc = 0;
+  /** Pé no chão, por soldado e perna (para achar o instante em que pousa). */
+  private readonly footDown = new Uint8Array(32);
+  /** Areia levantada por uma pisada (x, y, z, força 0..1); só no Deserto. */
+  kick: ((x: number, y: number, z: number, strength: number) => void) | null = null;
+  /** Bitola e largura dos pneus (veículo de rodas), medidas no modelo na primeira vez. */
+  private tireTrack: { gauge: number; width: number } | null = null;
   /** Tempo de animação adiado (unidade longe da câmera, animada a cada 2 quadros). */
   private skippedDt = 0;
   private markAcc = 0;
@@ -911,6 +922,13 @@ export class UnitVisual {
         shins.setMatrixAt(man.legSlot + j, legM.compose(tmpV.set(kx, ky, z), tmpQ, ONE).premultiply(pelvisM));
         tmpQ.setFromAxisAngle(Z_AXIS, f.pitch);
         footMesh.setMatrixAt(man.legSlot + j, legM.compose(tmpV.set(hx + f.x, f.y, z), tmpQ, ONE).premultiply(pelvisM));
+        // pisada na areia (1.8.43): o pé que pousa (andando) deixa a marca e levanta um pouco de areia
+        if (this.sand && i < 16) {
+          const k = i * 2 + j;
+          const down = f.planted && gw > 0.5 ? 1 : 0;
+          if (down && !this.footDown[k]) this.footfall(footMesh, legM, v);
+          this.footDown[k] = down;
+        }
       }
       // tronco: inclina com a velocidade e a base de tiro, mais ao arrancar e para trás ao frear (mola que assenta);
       // gira para o alvo (o que o quadril não girou); ombros contra o passo
@@ -1271,6 +1289,7 @@ export class UnitVisual {
         this.treadMarks.add(vp ? vp.x : this.renderPos.x, vp ? vp.z : this.renderPos.y, this.drawnFacing, treads.gauge, treads.width * 0.95, spacing * 1.08);
       }
     }
+    if (this.sand && vp && step !== 0) this.rutSand(vp.x, vp.z, Math.abs(step));
     const going = moving && Math.abs(step) > 1e-4;
     this.gait += ((going ? 1 : 0) - this.gait) * Math.min(1, dt * 8);
     if (vp) {
@@ -1370,6 +1389,49 @@ export class UnitVisual {
   private vmOffX = 0;
   private vmOffZ = 0;
 
+  /** Pé que pousou: carimba a pisada no lugar do pé no mundo (matriz da peça × posição do pé) e solta a areia. */
+  private footfall(mesh: THREE.InstancedMesh, local: THREE.Matrix4, speed: number): void {
+    footW.setFromMatrixPosition(local).applyMatrix4(mesh.matrixWorld);
+    this.sand!.step(footW.x, footW.z, 0.13);
+    if (this.kick && speed > 0.25 && Math.random() < 0.3) this.kick(footW.x, footW.y, footW.z, Math.min(1, speed / 2));
+  }
+
+  /**
+   * Sulcos na areia (1.8.43): a cada trecho, um par de faixas afundadas sob as esteiras ou os pneus, com a areia
+   * empurrada para os lados. Esteira é mais larga e funda que pneu; mais peso (tanque) afunda mais.
+   */
+  private rutSand(x: number, z: number, step: number): void {
+    const sand = this.sand!;
+    this.sandAcc += step;
+    const len = 0.32;
+    if (this.sandAcc < len) return;
+    this.sandAcc %= len;
+    const treads = this.model.motion.treads;
+    let gauge: number;
+    let width: number;
+    let depth: number;
+    if (treads) {
+      gauge = treads.gauge;
+      width = treads.width;
+      depth = 0.75;
+    } else {
+      if (!this.tireTrack) {
+        let g = 0;
+        let r = 0.15;
+        for (const w of this.model.motion.wheels)
+          for (const a of w.at) {
+            g = Math.max(g, Math.abs(a[2]));
+            r = w.r;
+          }
+        this.tireTrack = { gauge: g || 0.4, width: Math.max(0.1, r * 0.75) };
+      }
+      gauge = this.tireTrack.gauge;
+      width = this.tireTrack.width;
+      depth = 0.45;
+    }
+    sand.ruts(x, z, this.drawnFacing, gauge, width, len * 1.15, depth);
+  }
+
   /** Poeira (ou respingo na lama) atrás das rodas/esteiras, no ritmo do andado (ver `VehicleMotion.dustDue`). */
   private emitDust(speed: number): void {
     const vm = this.vm;
@@ -1382,11 +1444,14 @@ export class UnitVisual {
     const c = Math.cos(this.drawnFacing);
     const sn = Math.sin(this.drawnFacing);
     const strength = Math.min(1, Math.abs(speed) / 3);
+    // a roda joga a areia para trás na velocidade em que gira (rabo de galo na areia do Deserto)
+    const kickV = Math.min(3, Math.abs(speed)) * back * 0.7;
+    const kickBack = { x: kickV * c, z: kickV * sn };
     for (let i = 0; i < n; i++) {
       // atrás de uma das esteiras/rodas de trás, alternando o lado
       const lz = (i % 2 === 0 ? 1 : -1) * gauge * (0.9 + Math.random() * 0.2);
       const lx = back * half * (0.9 + Math.random() * 0.15);
-      this.dust(this.group.position.x + lx * c - lz * sn, this.vmY + 0.08, this.group.position.z + lx * sn + lz * c, strength, vm.surface === 'mud');
+      this.dust(this.group.position.x + lx * c - lz * sn, this.vmY + 0.08, this.group.position.z + lx * sn + lz * c, strength, vm.surface === 'mud', kickBack);
     }
   }
 
@@ -1466,6 +1531,8 @@ export class UnitVisual {
   dispose(): void {
     for (const w of this.wheelSets) w.mesh.dispose();
     this.dust = null;
+    this.sand = null;
+    this.kick = null;
     this.noses?.dispose();
     if (this.squad) for (const m of [...this.squad.parts.flat(), ...this.squad.thighs, ...this.squad.shins, ...this.squad.feet]) m.dispose();
     this.hp.dispose();

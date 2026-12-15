@@ -551,6 +551,8 @@ export interface WaterOptions {
   reflectionSize?: number;
   /** Distância até a costa (ver `shoreTexture`): degradê de cor e cáusticas. */
   shore?: THREE.DataTexture | null;
+  /** Cores do mar (raso, médio, fundo); sem ela, as padrão. O Deserto usa o turquesa do Mediterrâneo de Alexandria. */
+  palette?: { shallow: string; mid: string; deep: string };
 }
 
 export function createWater(W: number, H: number, mode: WaterReflection, opts: WaterOptions = {}): WaterHandle {
@@ -610,6 +612,11 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
   material.uniforms.uNight = climateUniforms.uNight;
   // estado do mar, perturbações e submarinos: os mesmos objetos que o jogo consulta (WaterField)
   Object.assign(material.uniforms, waterField.uniforms);
+  if (opts.palette) {
+    (material.uniforms.uShallow!.value as THREE.Color).set(opts.palette.shallow);
+    (material.uniforms.uMid!.value as THREE.Color).set(opts.palette.mid);
+    (material.uniforms.uDeep!.value as THREE.Color).set(opts.palette.deep);
+  }
   waterField.attach({ W, H, wavesOn: !!opts.waves, ground: opts.ground?.texture ?? null, groundRes: opts.ground?.res, shore: opts.shore ?? null });
   if (opts.waves) material.uniforms.uWaves!.value = 1;
   if (opts.ground) {

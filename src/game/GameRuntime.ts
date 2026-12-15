@@ -563,6 +563,8 @@ export class GameRuntime {
     this.scene.add(this.cargo.group);
     this.effects = new Effects(this.scene, opts.profile.maxEffects, opts.profile.dynamicLights, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic');
     this.effects.onExplosion = (at, big) => this.blastShake(at, big);
+    // areia do Deserto (1.8.43): crateras e areia jogada nas explosões no chão
+    this.effects.sand = this.terrain.sand;
     // água interativa: precisa do terreno (setupScene) e dos efeitos
     this.setupWater();
     this.fires = new FireLayer(this.scene, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic', Math.min(4, Math.floor(opts.profile.dynamicLights / 2)), this.effects.smokeField);
@@ -823,7 +825,11 @@ export class GameRuntime {
   private wireUnit(visual: UnitVisual): void {
     visual.treadMarks = this.trackMarks;
     visual.ground = this.vehicleGround;
-    visual.dust = (x, y, z, strength, mud) => this.effects.vehicleDust(x, y, z, strength, mud);
+    visual.dust = (x, y, z, strength, mud, back) => this.effects.vehicleDust(x, y, z, strength, mud, back);
+    // areia do Deserto (1.8.43): sulcos, pisadas e a areia levantada pelos passos
+    const sand = this.terrain?.sand ?? null;
+    visual.sand = sand;
+    visual.kick = sand ? (x, y, z, k) => this.effects.sandStep(x, y, z, k) : null;
   }
 
   /** Depósitos esgotados já conhecidos (as pedras ficam gastas e a prévia recusa coleta nova ali). */
@@ -2318,6 +2324,11 @@ export class GameRuntime {
       this.sky.position.copy(this.camera.position);
       (this.sky.material as THREE.ShaderMaterial).uniforms.uTime!.value = now / 1000;
       this.terrain.update(waterField.time);
+      // areia do Deserto: o vento apaga as marcas aos poucos; só os blocos mudados vão para a placa
+      if (this.terrain.sand) {
+        this.terrain.sand.update(dt);
+        this.terrain.sand.flush();
+      }
       this.updateWater(dt);
       this.updateThreat(now);
       // vento das folhas (movimento reduzido: parado)

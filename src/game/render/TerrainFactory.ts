@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Terrain } from '../../../shared/sim/config.ts';
 import { Random } from '../../../shared/sim/Random.ts';
 import type { MapData } from '../../../shared/sim/types.ts';
-import { withFog } from './materials.ts';
+import { windUniforms, withFog } from './materials.ts';
 import { createWater, groundHeightTexture, groundTexel, shoreTexture, type WaterHandle, type WaterReflection } from './Water.ts';
 import { asphaltTexture, dirtTexture, grassTexture, rockTexture } from './textures.ts';
 import { C, PartBuilder } from './models/kit.ts';
@@ -12,14 +12,15 @@ import { detailedTrees } from './Trees.ts';
 import { proceduralRocks, type RockInstance } from './Rocks.ts';
 import { cellHeight, mountainDepth, snowAt } from './relief.ts';
 import { coastField, coastHeight, sandWeight } from './coast.ts';
-import { DESERT_GROUND_GLSL, DESERT_NOISE_GLSL, desertDecor, oasisWeights } from './desertScape.ts';
+import { DESERT_GROUND_GLSL, DESERT_NOISE_GLSL, DESERT_SEA, desertDecor, oasisWeights } from './desertScape.ts';
+import { SAND_COLOR_GLSL, SAND_COMMON_GLSL, SAND_NORMAL_GLSL, SandField } from './sandField.ts';
 import { bedTargets, surfaceAt, type GroundGrid } from './roadBed.ts';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
 
 /** Tom aplicado sobre a textura de cada terreno (1 = textura pura). */
 /** Cor do cume nevado (clareia a textura de rocha). */
-/** Tom das rochas no Deserto (arenito avermelhado). */
-const DESERT_ROCK = new THREE.Color(1.65, 1.15, 0.82);
+/** Tom das rochas no Deserto (1.8.43: calcário claro do Deserto Ocidental egípcio, em vez do arenito avermelhado). */
+const DESERT_ROCK = new THREE.Color(1.72, 1.52, 1.2);
 const SNOW_TINT = new THREE.Color(1.45, 1.45, 1.5);
 
 const TERRAIN_COLORS: Record<Terrain, THREE.Color> = {
@@ -55,7 +56,7 @@ function groundMaterial(
   disposables: { dispose: () => void }[],
   tint: [number, number, number] = [1, 1, 1],
   desert = false,
-): { mat: THREE.MeshStandardMaterial; repaint: (cells: readonly number[], look?: (i: number) => Terrain | undefined) => void } {
+): { mat: THREE.MeshStandardMaterial; repaint: (cells: readonly number[], look?: (i: number) => Terrain | undefined) => void; sand: SandField | null } {
   const data = new Uint8Array(map.width * map.height * 4);
   // biomas secos trocam parte da grama por solo exposto (o tom vem de `tint`)
   const dry = Math.max(0, Math.min(0.8, (tint[0] - tint[2]) * 0.9));
@@ -82,6 +83,9 @@ function groundMaterial(
     oasis.needsUpdate = true;
     disposables.push(oasis);
   }
+  // areia que guarda crateras, sulcos e pisadas (1.8.43, `sandField.ts`); só no Deserto
+  const sand = desert ? new SandField(map.width * map.cellSize, map.height * map.cellSize) : null;
+  if (sand) disposables.push(sand);
   const fogCompile = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     fogCompile.call(mat, shader, renderer);
@@ -89,11 +93,17 @@ function groundMaterial(
     shader.uniforms.uTint = { value: new THREE.Vector3(...tint) };
     shader.uniforms.uMapSize = { value: new THREE.Vector2(map.width * map.cellSize, map.height * map.cellSize) };
     if (oasis) shader.uniforms.uOasis = { value: oasis };
+    if (sand) {
+      shader.uniforms.uSand = { value: sand.texture };
+      shader.uniforms.uSandSpan = { value: sand.span };
+      shader.uniforms.uSandTexel = { value: 1 / sand.size };
+      shader.uniforms.uWindTime = windUniforms.uWindTime;
+    }
     for (const [k, t] of Object.entries(tex)) shader.uniforms[k] = { value: t };
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform vec3 uTint; uniform sampler2D uSplat; uniform vec2 uMapSize; uniform sampler2D uGrass; uniform sampler2D uDirt; uniform sampler2D uAsphalt; uniform sampler2D uRock;' + (oasis ? '\nuniform sampler2D uOasis;' + DESERT_NOISE_GLSL : ''),
+        '#include <common>\nuniform vec3 uTint; uniform sampler2D uSplat; uniform vec2 uMapSize; uniform sampler2D uGrass; uniform sampler2D uDirt; uniform sampler2D uAsphalt; uniform sampler2D uRock;' + (oasis ? '\nuniform sampler2D uOasis;' + DESERT_NOISE_GLSL : '') + (sand ? SAND_COMMON_GLSL : ''),
       )
       .replace(
         '#include <color_fragment>',
@@ -110,30 +120,32 @@ function groundMaterial(
         float macro = texture2D(uGrass, vFogXZ * 0.013 + 0.37).g;
         diffuseColor.rgb = ground * vColor.rgb * uTint * (0.86 + 0.28 * macro);
         ${oasis ? DESERT_GROUND_GLSL : ''}
+        ${sand ? SAND_COLOR_GLSL : ''}
         // areia da praia (03/11): tom claro e chapado com o grão da textura de terra; não cobre estrada nem ponte
         float sandK = vSand * (1.0 - sw.b / sum);
         vec3 sandCol = vec3(0.93, 0.84, 0.63) * (0.86 + 0.2 * texture2D(uDirt, tuv * 1.9).r) * (0.94 + 0.12 * macro);
         diffuseColor.rgb = mix(diffuseColor.rgb, sandCol * uTint, sandK);`,
       );
+    if (sand) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SAND_NORMAL_GLSL);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aSand;\nvarying float vSand;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSand = aSand;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSand;');
   };
-  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v3-desert' : 'nc-ground-v3');
+  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v4-desert' : 'nc-ground-v3');
   // células que mudaram de terreno durante a partida (estradas construídas pelos jogadores)
   const repaint = (cells: readonly number[], look?: (i: number) => Terrain | undefined) => {
     for (const i of cells) paint(i, look?.(i));
     if (cells.length) splat.needsUpdate = true;
   };
-  return { mat, repaint };
+  return { mat, repaint, sand };
 }
 
 /**
  * Relevo além dos limites do mapa: planície que sobe em morros e montanhas, desaparecendo na
  * neblina do horizonte. Só cenário — fora da área jogável.
  */
-function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispose: () => void }[]): THREE.Mesh {
+function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispose: () => void }[], desert = false): THREE.Mesh {
   const W = map.width * map.cellSize;
   const H = map.height * map.cellSize;
   const ext = 260;
@@ -167,14 +179,21 @@ function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispos
     const h = d <= 0.01 ? -1.2 : rise * (8 + 60 * n(x, z) * n(x * 1.7, z * 1.7)) + (n(x * 4, z * 4) - 0.5) * 1.5 * rise - 0.3;
     pos.setY(i, h);
     const rocky = THREE.MathUtils.smoothstep(h, 14, 32);
-    colors[i * 3] = 0.56 + rocky * 0.4;
-    colors[i * 3 + 1] = 0.6 + rocky * 0.3;
-    colors[i * 3 + 2] = 0.48 + rocky * 0.44;
+    if (desert) {
+      // Deserto (1.8.43): planalto de areia e calcário claro em volta, sem o verde da grama
+      colors[i * 3] = 1.12 + rocky * 0.15;
+      colors[i * 3 + 1] = 1.04 + rocky * 0.2;
+      colors[i * 3 + 2] = 0.86 + rocky * 0.3;
+    } else {
+      colors[i * 3] = 0.56 + rocky * 0.4;
+      colors[i * 3 + 1] = 0.6 + rocky * 0.3;
+      colors[i * 3 + 2] = 0.48 + rocky * 0.44;
+    }
     uv.setXY(i, x * 0.05, z * 0.05);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grassTexture(quality === 'high' ? 512 : 256), roughness: 1, metalness: 0, envMapIntensity: 0.3 });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: desert ? dirtTexture(quality === 'high' ? 512 : 256) : grassTexture(quality === 'high' ? 512 : 256), roughness: 1, metalness: 0, envMapIntensity: 0.3 });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   disposables.push(geo, mat);
@@ -235,6 +254,8 @@ export interface TerrainHandle {
    */
   markDepleted: (depleted: (x: number, z: number) => boolean) => boolean;
   readonly decorDensity: number;
+  /** Areia que guarda crateras, sulcos e pisadas (só no mapa Deserto; `sandField.ts`). */
+  sand: SandField | null;
   /** Sombra projetada pela decoração (só afeta o passe de sombra; não recompila shaders). */
   setDecorShadows: (on: boolean) => void;
   readonly decorShadows: boolean;
@@ -347,13 +368,13 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('aSand', new THREE.BufferAttribute(sand, 1));
   geo.computeVertexNormals();
-  const { mat: groundMat, repaint } = groundMaterial(map, quality, disposables, tint, desert);
+  const { mat: groundMat, repaint, sand: sandField } = groundMaterial(map, quality, disposables, tint, desert);
   const ground = new THREE.Mesh(geo, groundMat);
   ground.receiveShadow = true;
   ground.name = 'ground';
   group.add(ground);
   disposables.push(geo, groundMat);
-  group.add(buildSkirt(map, quality, disposables));
+  group.add(buildSkirt(map, quality, disposables, desert));
 
   // alturas do chão para a água: profundidade real, ondas calmas no raso e margem sem corte
   const heights = new Float32Array(pos.count);
@@ -362,7 +383,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   disposables.push(groundHeights.texture);
   const shore = shoreTexture(map, Terrain.Water);
   disposables.push(shore);
-  const water = createWater(W, H, reflection, { waves, ground: groundHeights, shore, reflectionSize: cinematic ? 1024 : ultra ? 768 : 512 });
+  const water = createWater(W, H, reflection, { waves, ground: groundHeights, shore, reflectionSize: cinematic ? 1024 : ultra ? 768 : 512, palette: desert ? DESERT_SEA : undefined });
   group.add(water.mesh);
   disposables.push(water);
 
@@ -530,7 +551,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   const rockTracks: DecorTrack[] = [];
   decor.add(
     proceduralRocks(rocks, (mesh, items) => {
-      // Deserto: arenito e granito ocre em vez da rocha cinza
+      // Deserto: calcário claro, creme e bege, em vez da rocha cinza
       if (desert && mesh.instanceColor) {
         const c = new THREE.Color();
         for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, mesh.getColorAt(i, c).multiply(DESERT_ROCK));
@@ -721,6 +742,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
     clearUnder,
     markDepleted,
     repaint,
+    sand: sandField,
     heightAt,
     levelRoads,
     setDecorDensity,

@@ -6,7 +6,14 @@ import { EXPLOSIONS, spawnExplosion, type ExplosionName, type ExplosionPreset } 
 import { addHeat, stepHeat } from './vfx/heat.ts';
 import { LensFlares } from './vfx/LensFlares.ts';
 import { ParticleField } from './vfx/ParticleField.ts';
+import type { SandField } from './sandField.ts';
 import { stepWind } from './vfx/wind.ts';
+
+/** Cores da areia calcária do Deserto (1.8.43): grão claro, torrão mais escuro (úmido por baixo), nuvem e névoa. */
+const SAND_GRAIN = { r: 0.86, g: 0.74, b: 0.55, r1: 0.82, g1: 0.7, b1: 0.52 };
+const SAND_CLUMP = { r: 0.66, g: 0.53, b: 0.37, r1: 0.7, g1: 0.57, b1: 0.4 };
+const SAND_DUST = { r: 0.7, g: 0.56, b: 0.38, r1: 0.82, g1: 0.71, b1: 0.55 };
+const SAND_HAZE = { r: 0.86, g: 0.77, b: 0.62, r1: 0.9, g1: 0.84, b1: 0.72 };
 
 /** Qualidade da fumaça das explosões (ver `SmokeMode` em BuildingVisuals). */
 export type ExplosionSmoke = 'basic' | 'volumetric' | 'cinematic';
@@ -261,6 +268,11 @@ export class Effects {
    * as explosões dentro dos impactos de míssil e das ignições (o tremor tem teto, não soma além dele).
    */
   onExplosion: ((at: THREE.Vector3, big: boolean) => void) | null = null;
+  /**
+   * Areia do mapa Deserto (1.8.43, `sandField.ts`): com ela, toda explosão no chão abre cratera e joga areia (grãos
+   * balísticos, cortina e anel baixo), e a poeira das rodas e dos passos fica cor de areia e mais farta.
+   */
+  sand: SandField | null = null;
   /** Água do mapa (null sem mar). */
   water: WaterHook | null = null;
 
@@ -315,6 +327,7 @@ export class Effects {
     // explosão grande: também um flare de lente curto, preso à fonte de verdade (some se tapada ou fora da tela)
     if (p.lens && p.big && p.lens.strength >= 0.45) this.blastFlare(new THREE.Vector3(at.x, y + p.flash.y * sc + 0.2, at.z), p.lens.strength, p.lens.life * 1.6);
     if (p.scorch && !p.air) this.scorch({ x: at.x, y: at.z }, p.scorch * sc, 30);
+    if (this.sand && !p.air) this.sandBurst(at.x, y, at.z, (p.scorch ?? 0.8) * sc, p.big);
     if (p.heat) addHeat(at.x, y + 0.6 * sc, at.z, p.heat.radius * sc, p.heat.strength, p.heat.life);
     if (p.residual && !p.air && this.fires) this.fires.ignite(at.x, at.z, p.residual.fire as never, p.residual.life * (0.85 + Math.random() * 0.3), p.residual.size * sc, (p.residual.height ?? 0.25) * sc);
   }
@@ -407,14 +420,139 @@ export class Effects {
    * Poeira levantada por rodas e esteiras (14/12, `docs/VEICULOS_ANIMACAO.md`): um sopro baixo, claro e lento que o
    * vento leva; na lama, um respingo escuro que cai logo. `strength` 0..1 pela velocidade. Respeita a densidade.
    */
-  vehicleDust(x: number, y: number, z: number, strength: number, mud: boolean): void {
+  vehicleDust(x: number, y: number, z: number, strength: number, mud: boolean, back?: { x: number; z: number }): void {
     if (Math.random() > 0.35 + this.density * 0.65) return;
     const k = 0.4 + 0.6 * strength;
     if (mud) {
       this.smokeField.emit({ x, y, z, vx: (Math.random() - 0.5) * 0.4, vy: 0.5 + Math.random() * 0.3, vz: (Math.random() - 0.5) * 0.4, life: 0.5, s0: 0.05, s1: 0.16 * k, grow: 0.6, drag: 1.5, lift: -2.2, windK: 0.1, r: 0.24, g: 0.19, b: 0.13, r1: 0.3, g1: 0.25, b1: 0.18, alpha: 0.55 });
       return;
     }
+    if (this.sand) {
+      this.sandWake(x, y, z, k, back);
+      return;
+    }
     this.smokeField.emit({ x, y, z, vx: (Math.random() - 0.5) * 0.3, vy: 0.12 + Math.random() * 0.1, vz: (Math.random() - 0.5) * 0.3, life: 1.6 + Math.random() * 0.8, s0: 0.15 * k, s1: 0.75 * k, grow: 0.45, drag: 1.2, windK: 0.7, r: 0.62, g: 0.55, b: 0.44, r1: 0.7, g1: 0.65, b1: 0.56, alpha: 0.26 * k });
+  }
+
+  /**
+   * Areia atrás das rodas e esteiras (Deserto, 1.8.43): o rabo de galo (areia jogada para trás e para cima pela roda,
+   * que cai em arco), grãos soltos que caem logo e uma nuvem farta, baixa e lenta, que o vento leva e demora a
+   * assentar. `back` é a velocidade da roda para trás (mundo).
+   */
+  private sandWake(x: number, y: number, z: number, k: number, back?: { x: number; z: number }): void {
+    const bx = back?.x ?? 0;
+    const bz = back?.z ?? 0;
+    // rabo de galo: nuvem densa que sai para trás e para cima e perde força
+    this.smokeField.emit({ x, y, z, vx: bx * 0.9 + (Math.random() - 0.5) * 0.5, vy: 0.9 + Math.random() * 0.7 * k, vz: bz * 0.9 + (Math.random() - 0.5) * 0.5, life: 1.1 + Math.random() * 0.5, s0: 0.12 * k, s1: 0.55 * k, grow: 0.5, drag: 2.4, lift: -1.2, windK: 0.35, ...SAND_DUST, alpha: 0.42 * k });
+    // nuvem que fica: larga, baixa, levada pelo vento
+    this.smokeField.emit({ x, y: y + 0.05, z, vx: bx * 0.25 + (Math.random() - 0.5) * 0.4, vy: 0.18 + Math.random() * 0.15, vz: bz * 0.25 + (Math.random() - 0.5) * 0.4, life: 2.6 + Math.random() * 1.4, s0: 0.25 * k, s1: 1.25 * k, grow: 0.4, drag: 1.1, lift: -0.03, windK: 0.85, ...SAND_HAZE, alpha: 0.3 * k });
+    // grãos: lascas pequenas que saem da roda e caem em arco
+    if (Math.random() < this.density * k) {
+      for (let i = 0; i < 2; i++)
+        this.smokeField.emit({ x, y, z, vx: bx * (0.8 + Math.random() * 0.6) + (Math.random() - 0.5) * 0.8, vy: 1.4 + Math.random() * 1.6, vz: bz * (0.8 + Math.random() * 0.6) + (Math.random() - 0.5) * 0.8, life: 0.7 + Math.random() * 0.3, s0: 0.035, s1: 0.03, drag: 0.4, lift: -9.8, windK: 0.08, spin: (Math.random() - 0.5) * 12, ...SAND_GRAIN, alpha: 0.95, fadeOut: 4, ext: 1 });
+    }
+  }
+
+  /** Pisada na areia (Deserto): um sopro rente ao chão e, às vezes, dois grãos. `strength` pela velocidade. */
+  sandStep(x: number, y: number, z: number, strength: number): void {
+    if (!this.sand || Math.random() > 0.25 + this.density * 0.75) return;
+    const a = Math.random() * Math.PI * 2;
+    this.smokeField.emit({ x, y: y + 0.02, z, vx: Math.cos(a) * 0.25, vy: 0.12 + 0.15 * strength, vz: Math.sin(a) * 0.25, life: 0.9 + Math.random() * 0.5, s0: 0.05, s1: 0.22 + 0.18 * strength, grow: 0.4, drag: 2.2, lift: -0.1, windK: 0.6, ...SAND_HAZE, alpha: 0.32 * (0.5 + strength * 0.5) });
+    if (strength > 0.6 && Math.random() < 0.5)
+      this.smokeField.emit({ x, y: y + 0.03, z, vx: (Math.random() - 0.5) * 0.7, vy: 0.9 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 0.7, life: 0.45, s0: 0.025, s1: 0.02, drag: 0.4, lift: -9.8, windK: 0.05, ...SAND_GRAIN, alpha: 0.9, fadeOut: 4, ext: 1 });
+  }
+
+  /**
+   * Areia jogada por uma explosão no chão do Deserto (1.8.43), de raio `r` (o mesmo da marca do preset): grãos e
+   * torrões balísticos que sobem em leque e caem por gravidade espalhando-se em volta (assentam no chão), a cortina
+   * de areia (coluna em cone que sobe rápido e desaba), o anel baixo que corre pelo chão e a névoa fina que o vento
+   * leva por vários segundos. Empurra a fumaça que já estava no ar. Respeita a densidade do KGPS.
+   */
+  sandBurst(x: number, y: number, z: number, r: number, big: boolean): void {
+    const d = 0.35 + this.density * 0.65;
+    const rr = Math.max(0.5, r);
+    const sp = Math.sqrt(rr);
+    this.smokeField.impulse(x, y + rr * 0.5, z, rr * 3 + 2, 1.4 + rr * 0.4);
+    // grãos e torrões: o grosso do que "espalha"
+    const nGrain = Math.round((12 + rr * 12) * d);
+    for (let i = 0; i < nGrain; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const out = (1.2 + Math.random() * 3.2) * sp;
+      const clump = Math.random() < 0.25;
+      this.smokeField.emit({
+        x: x + Math.cos(a) * rr * 0.2,
+        y: y + 0.1,
+        z: z + Math.sin(a) * rr * 0.2,
+        vx: Math.cos(a) * out,
+        vy: (3.5 + Math.random() * 5.5) * (0.8 + 0.25 * sp),
+        vz: Math.sin(a) * out,
+        life: 1.6 + Math.random() * 1.4,
+        delay: Math.random() * 0.06,
+        s0: clump ? 0.16 + Math.random() * 0.08 : 0.07 + Math.random() * 0.05,
+        s1: clump ? 0.13 : 0.06,
+        drag: 0.25,
+        lift: -9.8,
+        windK: 0.06,
+        spin: (Math.random() - 0.5) * 14,
+        ...(clump ? SAND_CLUMP : SAND_GRAIN),
+        alpha: 0.95,
+        fadeOut: 5,
+        ext: 1,
+      });
+    }
+    // cortina: coluna de areia em cone que sobe rápido e desaba sobre si
+    const nCurtain = Math.round((9 + rr * 6) * d);
+    for (let i = 0; i < nCurtain; i++) {
+      const a = (i / nCurtain) * Math.PI * 2 + Math.random() * 0.5;
+      const out = (0.5 + Math.random() * 1.2) * sp;
+      this.smokeField.emit({
+        x: x + Math.cos(a) * rr * 0.25,
+        y: y + 0.1,
+        z: z + Math.sin(a) * rr * 0.25,
+        vx: Math.cos(a) * out,
+        vy: (5.5 + Math.random() * 4.5) * (0.75 + 0.3 * sp),
+        vz: Math.sin(a) * out,
+        life: 2.6 + Math.random() * 1.2,
+        delay: Math.random() * 0.08,
+        s0: 0.4 * rr,
+        s1: (1.5 + Math.random() * 0.7) * rr,
+        grow: 0.45,
+        drag: 1.3,
+        lift: -4.2,
+        windK: 0.35,
+        ...SAND_DUST,
+        alpha: 0.85,
+        fadeOut: 1.8,
+      });
+    }
+    // anel baixo: a areia que corre pelo chão para fora e assenta devagar
+    const nRing = Math.round((8 + rr * 3) * d);
+    for (let i = 0; i < nRing; i++) {
+      const a = (i / nRing) * Math.PI * 2 + Math.random() * 0.4;
+      const out = (2.2 + Math.random() * 1.8) * (0.7 + rr * 0.35);
+      this.smokeField.emit({
+        x: x + Math.cos(a) * rr * 0.4,
+        y: y + 0.12,
+        z: z + Math.sin(a) * rr * 0.4,
+        vx: Math.cos(a) * out,
+        vy: 0.3 + Math.random() * 0.4,
+        vz: Math.sin(a) * out,
+        life: 4 + Math.random() * 2.5,
+        delay: 0.05 + Math.random() * 0.1,
+        s0: 0.3 * rr,
+        s1: (1.6 + Math.random()) * rr,
+        grow: 0.35,
+        drag: 2,
+        lift: -0.08,
+        windK: 0.8,
+        ...SAND_HAZE,
+        alpha: 0.55,
+      });
+    }
+    // névoa fina que fica no ar e vai com o vento (mais nas grandes)
+    const nHaze = Math.round((big ? 5 : 2) * d);
+    for (let i = 0; i < nHaze; i++)
+      this.smokeField.emit({ x: x + (Math.random() - 0.5) * rr, y: y + rr * 0.8, z: z + (Math.random() - 0.5) * rr, vx: 0, vy: 0.25, vz: 0, life: 7 + Math.random() * 4, delay: 0.6 + Math.random() * 0.6, s0: rr, s1: rr * 3.2, grow: 0.5, drag: 0.8, windK: 1, ...SAND_HAZE, alpha: 0.18 });
   }
 
   plume(at: THREE.Vector3, o: { count: number; size: number; rise: number; life: number; spread: number; ground?: boolean; cap?: boolean; tone?: number; delay?: number }): void {
@@ -679,6 +817,9 @@ export class Effects {
   scorch(at: { x: number; y: number }, radius: number, life: number): void {
     // água não queima: sem marca no mar
     if (this.wet({ x: at.x, z: at.y })) return;
+    // na areia, o chão afunda de verdade (cratera, borda e raios); a marca escura fica mais leve (areia não carboniza)
+    this.sand?.crater(at.x, at.y, radius * 0.95, Math.min(1, radius / 2));
+    const char = this.sand ? 0.28 : 0.75;
     const material = new THREE.MeshBasicMaterial({ map: glowTexture(), color: '#000000', transparent: true, depthWrite: false, opacity: 0 });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
     m.rotation.x = -Math.PI / 2;
@@ -691,7 +832,7 @@ export class Effects {
       obj: m,
       age: 0,
       life,
-      update: (t) => (material.opacity = Math.min(1, t * 40) * 0.75 * (1 - Math.pow(t, 3))),
+      update: (t) => (material.opacity = Math.min(1, t * 40) * char * (1 - Math.pow(t, 3))),
       dispose: () => {
         m.geometry.dispose();
         material.dispose();

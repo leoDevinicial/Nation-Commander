@@ -18,7 +18,7 @@ describe('paisagem do deserto', () => {
     expect(dry).toBeGreaterThan(map.terrain.filter((t) => t === Terrain.Plains).length * 0.6);
   });
 
-  it('tamareiras nos oásis e vegetação seca esparsa, tudo registrado para sumir sob construções', () => {
+  it('tamareiras e figueiras nos oásis, olival e vegetação seca esparsa, tudo registrado para sumir sob construções', () => {
     const tracked: number[] = [];
     const disposables: { dispose: () => void }[] = [];
     const g = desertDecor(map, 'high', () => 0, (mesh, items) => tracked.push(items.length, mesh.count), disposables);
@@ -27,7 +27,8 @@ describe('paisagem do deserto', () => {
     expect(tracked.length).toBe(meshes.length * 2);
     const forest = map.terrain.filter((t) => t === Terrain.Forest).length;
     const palms = meshes.slice(0, 3).reduce((n, m) => n + m.count, 0);
-    expect(palms).toBeGreaterThanOrEqual(forest * 3);
+    // (1.8.43) parte do palmeiral virou figueira
+    expect(palms).toBeGreaterThanOrEqual(forest * 1.8);
     const total = meshes.reduce((n, m) => n + m.count, 0);
     expect(total).toBeLessThan(map.width * map.height * 0.4);
     for (const d of disposables) d.dispose();

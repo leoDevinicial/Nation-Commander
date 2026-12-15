@@ -280,6 +280,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `LotLayer`). Nada religioso, nenhuma escrita, nenhum clichê, nunca misturar as duas; prédio novo entra com modelo
   próprio, nunca enfeite colado num modelo ocidental. Paisagem (1.8.41, `render/desertScape.ts`): dunas, cascalho, sal e
   oásis no shader do chão, tamareiras e vegetação seca (`desertDecor`) e céu de poeira (`DESERT_SKY`, `applySkyTheme`).
+  Areia (1.8.43, `render/sandField.ts`): crateras, sulcos e pisadas num campo que o vento apaga (normal no shader do chão),
+  areia jogada nas explosões e atrás das rodas (`Effects.sand`, `sandBurst`) e o visual do Deserto Ocidental egípcio (calcário, `DESERT_SEA`).
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886
   e SeaMan (nicks exatos); cívicas, uma de cada por nação; atraem casas/comércio e, na área (`Simulation.honorCovers`),
   quartel/fábrica/porto produzem 20% mais rápido, 30% mais barato e com +10% de vida (`ProduceContext.honor`).

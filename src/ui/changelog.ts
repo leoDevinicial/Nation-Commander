@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.43',
+    date: '16/12/2026',
+    items: [
+      "Areia de verdade no mapa Deserto: explosões abrem cratera com borda levantada e raios de areia jogada, veículos deixam sulcos (esteira mais larga e funda que pneu) e a infantaria deixa a trilha das pisadas. O vento apaga as marcas aos poucos.",
+      "Explosão na areia joga areia: grãos e torrões que sobem e caem espalhados em volta, uma cortina de areia que sobe e desaba e um anel de poeira que corre pelo chão. Rodas e esteiras levantam areia para trás, e os passos soltam um pouco de areia.",
+      "Dunas com relevo de verdade (encosta ao vento e face de deslizamento) e ondulações finas que pegam o sol rasante; faixas de areia correm com o vento.",
+      "Deserto inspirado no Deserto Ocidental do Egito (Alexandria, Marsa Matruh): areia calcária clara, morros de calcário em camadas, mar Mediterrâneo turquesa, olivais em fileiras, figueiras nos oásis e erva-sal na costa.",
+    ],
+  },
+  {
     version: '1.8.42',
     date: '16/12/2026',
     items: [

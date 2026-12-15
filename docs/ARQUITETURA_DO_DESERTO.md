@@ -93,3 +93,37 @@ A pedido do responsável, para casar com a trilha do Norte da África, o mapa De
 - Céu (`DESERT_SKY`, `Sky.applySkyTheme`): zênite azul lavado, horizonte e névoa de poeira dourada, sol quente e luz
   rebatida do chão. O tema volta ao padrão na partida seguinte. Batalhas locais seguem o bioma da região.
 Teste em `src/test/paisagemDeserto.test.ts`.
+
+## Areia e Deserto Ocidental egípcio (1.8.43)
+
+Pedido do responsável (16/12): areia mais realista, que reaja a passos, veículos e explosões, e o mapa inspirado na
+parte desértica de Alexandria e do Egito. Tudo só visual, só no Deserto (batalhas locais não usam).
+
+- **Campo de areia** (`render/sandField.ts`, `SandField`): textura RGBA8 sobre o mapa (0,25 unidade por texel, até
+  1024 de lado) com o quanto a areia afundou (R), se amontoou (G) e foi revolvida (B). O shader do chão inclina a
+  normal pelo gradiente da altura (`SAND_NORMAL_GLSL`, depois de `normal_fragment_maps`) e escurece a areia revolvida
+  (`SAND_COLOR_GLSL`); estrada, rocha e água não marcam (`ncSandSoft`).
+  - Cratera (`crater`, chamada por `Effects.scorch`): bacia de fundo chato e parede íngreme, crista na borda e raios
+    de areia jogada até ~2,8 r, irregulares por explosão. A marca escura de queimado fica mais leve na areia.
+  - Sulcos (`ruts`, `UnitVisual.rutSand`): dois sulcos com cordão para os lados a cada 0,32 de andado; esteira usa a
+    bitola do modelo, pneu a do eixo mais largo (`tireTrack`).
+  - Pisadas (`step`, `UnitVisual.footfall`): no instante em que cada pé pousa (`planted`), na posição do pé no mundo.
+  - Vento (`update`): a areia revolvida clareia em ~1 min, o relevo assenta em alguns minutos; uma volta pelos blocos
+    marcados por segundo, dividida entre os quadros. `flush` envia só as linhas dos blocos mudados
+    (`addUpdateRange`) ou a textura inteira acima de 48 blocos.
+  - Custo medido (bancada em Node): sulco 0,013 ms, pisada 0,003 ms, cratera de raio 2 0,29 ms; mapa
+    256×256 todo marcado: pior quadro 0,6 ms, média 0,04 ms.
+- **Partículas** (`Effects`, campo `sand`): `sandBurst` em toda explosão no chão (grãos e torrões balísticos que caem
+  e assentam, cortina em cone que sobe e desaba, anel baixo, névoa que o vento leva); `sandWake` no lugar da poeira dos
+  veículos (rabo de galo na direção da roda, `back` do `emitDust`); `sandStep` nas pisadas (30% delas). Respeitam a
+  densidade do KGPS.
+- **Relevo das dunas e vento no chão**: a mesma forma de dente de serra da cor vira normal (encosta longa ao vento,
+  face de deslizamento curta), mais as ondulações finas; faixas claras de areia correm no sentido do vento
+  (`uWindTime`, mesma direção dos efeitos).
+- **Deserto Ocidental egípcio**: areia calcária creme e dourada clara, reg de calcário com lajes claras, rochas e
+  morros de calcário em camadas (`DESERT_ROCK`, bloco de rocha no `DESERT_GROUND_GLSL`), mar turquesa do Mediterrâneo
+  (`DESERT_SEA`, `WaterOptions.palette`), olival em fileiras no solo fértil (`oliveGeometry`), figueiras entre as
+  tamareiras (`figGeometry`), erva-sal na costa (`saltbushGeometry`), acácias mais raras e o relevo fora do mapa em
+  areia e calcário (`buildSkirt(..., desert)`).
+
+Testes em `src/test/areia.test.ts` e `src/test/paisagemDeserto.test.ts`.

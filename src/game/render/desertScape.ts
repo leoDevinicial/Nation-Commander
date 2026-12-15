@@ -61,35 +61,49 @@ export const DESERT_GROUND_GLSL = /* glsl */ `
   {
     vec2 p = vFogXZ;
     float soft = (sw.r + sw.g) / sum;
+    ncSandSoft = soft;
     float oasis = texture2D(uOasis, p / uMapSize).r;
     float nA = ncDF(p * 0.018);
     float nB = ncDF(p * 0.026 + 17.0);
     float nC = ncDF(p * 0.11 + 5.0);
     // erg (dunas) x reg (cascalho): manchas grandes e irregulares
     float erg = smoothstep(0.42, 0.52, nB);
+    ncErg = erg;
     // dunas transversais ao vento: dente de serra (encosta longa ao vento, face de deslizamento curta na sombra)
     vec2 wd = vec2(0.86, 0.51);
     float along = dot(p, wd) + (nA - 0.5) * 30.0 + (nC - 0.5) * 3.0;
     float s = fract(along / 11.0);
+    ncDuneS = s;
+    ncDuneK = smoothstep(0.3, 0.7, nA) * 0.6 + 0.4;
+    ncRipPh = dot(p, vec2(0.47, 0.88)) * 6.0 + nC * 10.0;
     float lit = s < 0.8 ? s / 0.8 : 1.0 - (s - 0.8) / 0.2;
     lit = mix(0.55, lit, smoothstep(0.3, 0.7, nA) * 0.6 + 0.4);
     // ondulações finas de vento sobre a areia
-    float rip = sin(dot(p, vec2(0.47, 0.88)) * 6.0 + nC * 10.0) * 0.5 + 0.5;
+    float rip = sin(ncRipPh) * 0.5 + 0.5;
     float grain = texture2D(uDirt, tuv * 1.7).r;
-    vec3 sandLight = vec3(0.98, 0.70, 0.38);
-    vec3 sandDeep = vec3(0.72, 0.43, 0.23);
+    // areia calcária do Deserto Ocidental egípcio (Alexandria, Marsa Matruh; 1.8.43): creme quase branca ao sol,
+    // dourada clara na sombra da duna, longe do vermelho do arenito
+    vec3 sandLight = vec3(0.92, 0.77, 0.54);
+    vec3 sandDeep = vec3(0.70, 0.54, 0.35);
     vec3 sand = mix(sandDeep, sandLight, lit) * (0.95 + 0.07 * rip) * (0.93 + 0.1 * grain);
-    // reg: cascalho escuro avermelhado com pintas
+    // reg: planalto de calcário com cascalho bege e cinza, pintas de seixo mais escuro e lajes claras
     float peb = step(0.78, ncDN(p * 9.0)) * 0.5 + step(0.82, ncDN(p * 15.0 + 2.0)) * 0.35;
-    vec3 reg = mix(vec3(0.50, 0.36, 0.25), vec3(0.64, 0.47, 0.32), nC) * (1.0 - peb * 0.45) * (0.9 + 0.15 * grain);
+    float slab = smoothstep(0.62, 0.7, ncDN(p * 0.9 + 11.0));
+    vec3 reg = mix(vec3(0.62, 0.53, 0.42), vec3(0.78, 0.69, 0.55), nC) * (1.0 - peb * 0.38) * (0.9 + 0.15 * grain);
+    reg = mix(reg, vec3(0.86, 0.81, 0.71) * (0.92 + 0.1 * grain), slab * 0.6);
     vec3 desert = mix(reg, sand, erg);
     // sebkha: crosta de sal clara, rara, nas baixadas do reg
     float salt = smoothstep(0.66, 0.72, nA) * (1.0 - erg);
     desert = mix(desert, vec3(0.9, 0.87, 0.8) * (0.9 + 0.12 * grain) * (0.92 + 0.08 * step(0.5, ncDN(p * 2.0))), salt * 0.85);
     // oásis: verde de palmeiral e roça irrigada, com terra úmida em volta
-    vec3 green = texture2D(uGrass, tuv).rgb * vec3(0.72, 0.9, 0.5) * (0.85 + 0.25 * macro);
+    // oásis e roça irrigada: verde-oliva acinzentado (oliveira, figueira) em vez de gramado
+    vec3 green = texture2D(uGrass, tuv).rgb * vec3(0.78, 0.86, 0.52) * (0.8 + 0.25 * macro);
     vec3 wetSoil = vec3(0.45, 0.34, 0.23) * (0.85 + 0.3 * grain);
     desert = mix(desert, mix(wetSoil, green, smoothstep(0.35, 0.8, oasis)), smoothstep(0.08, 0.6, oasis));
+    // rocha: calcário claro em camadas (o relevo do Deserto Ocidental), não o ocre do arenito
+    float lum = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2));
+    float strata = 0.92 + 0.08 * sin(dot(p, vec2(0.21, 0.13)) * 3.0 + nC * 4.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.85, 0.71) * (0.55 + 0.7 * lum) * strata, (sw.a / sum) * 0.85);
     diffuseColor.rgb = mix(diffuseColor.rgb, desert * (0.94 + 0.06 * vColor.g), soft);
   }
 `;
@@ -105,6 +119,12 @@ export const DESERT_SKY = {
   fogNear: 125,
   fogFar: 440,
 };
+
+/**
+ * Mar do Deserto (1.8.43): o Mediterrâneo de Alexandria e Marsa Matruh, turquesa leitoso e claro sobre o fundo de
+ * areia branca no raso, azul-petróleo mais fundo.
+ */
+export const DESERT_SEA = { shallow: '#55d6c8', mid: '#1f9fb8', deep: '#155a86' };
 
 type Item = { x: number; z: number };
 type Track = (mesh: THREE.InstancedMesh, items: readonly Item[]) => void;
@@ -124,6 +144,43 @@ function acaciaGeometry(): THREE.BufferGeometry {
   b.cyl(0.022, 0.03, 0.3, '#6b5440', [-0.07, 0.5, 0.02], [0, 0, 0.55], 5);
   b.sphere(0.42, '#6f7a3e', [0, 0.7, 0], [1, 0.2, 0.85], 7);
   b.sphere(0.3, '#7d8645', [0.12, 0.76, 0.05], [1, 0.18, 0.9], 6);
+  return b.build();
+}
+
+/**
+ * Oliveira da costa de Marsa Matruh (1.8.43): tronco baixo, torto e grosso, que se abre em galhos; copa em tufos
+ * arredondados verde-prata, mais larga que alta.
+ */
+function oliveGeometry(): THREE.BufferGeometry {
+  const b = new PartBuilder();
+  b.cyl(0.05, 0.075, 0.3, '#6e6350', [0, 0.15, 0], [0.12, 0, 0.1], 6);
+  b.cyl(0.03, 0.045, 0.26, '#6e6350', [0.07, 0.38, 0.02], [0, 0, -0.6], 5);
+  b.cyl(0.03, 0.045, 0.24, '#6e6350', [-0.06, 0.37, -0.03], [0.3, 0, 0.55], 5);
+  b.sphere(0.26, '#8a9670', [0.13, 0.55, 0.03], [1, 0.62, 0.95], 6);
+  b.sphere(0.24, '#7f8c66', [-0.12, 0.54, -0.05], [1, 0.6, 1], 6);
+  b.sphere(0.22, '#95a07b', [0, 0.66, 0.08], [1, 0.58, 0.95], 6);
+  b.sphere(0.17, '#87936c', [0.02, 0.5, -0.17], [1, 0.6, 1], 5);
+  return b.build();
+}
+
+/** Figueira de roça: copa baixa, larga e fechada, verde mais escuro; tronco curto que se divide perto do chão. */
+function figGeometry(): THREE.BufferGeometry {
+  const b = new PartBuilder();
+  b.cyl(0.035, 0.05, 0.22, '#8a8173', [0.04, 0.11, 0], [0, 0, -0.3], 5);
+  b.cyl(0.035, 0.05, 0.22, '#8a8173', [-0.04, 0.11, 0.02], [0.1, 0, 0.35], 5);
+  b.sphere(0.36, '#56703a', [0, 0.38, 0], [1, 0.5, 0.95], 7);
+  b.sphere(0.24, '#628042', [0.18, 0.42, 0.1], [1, 0.48, 1], 6);
+  b.sphere(0.22, '#4e6634', [-0.16, 0.36, -0.1], [1, 0.5, 1], 6);
+  return b.build();
+}
+
+/** Erva-sal (Atriplex) da costa: moita baixa e cheia, cinza-prateada. */
+function saltbushGeometry(): THREE.BufferGeometry {
+  const b = new PartBuilder();
+  b.sphere(0.2, '#a3a690', [0, 0.08, 0], [1, 0.5, 1], 6);
+  b.sphere(0.15, '#b0b39c', [0.15, 0.06, 0.05], [1, 0.5, 1], 5);
+  b.sphere(0.13, '#979a84', [-0.12, 0.06, -0.08], [1, 0.5, 1], 5);
+  b.sphere(0.1, '#a9ab95', [0.02, 0.05, 0.16], [1, 0.55, 1], 5);
   return b.build();
 }
 
@@ -149,9 +206,10 @@ function tuftGeometry(): THREE.BufferGeometry {
 /** Pedregulhos do reg. */
 function pebblesGeometry(): THREE.BufferGeometry {
   const b = new PartBuilder();
-  b.sphere(0.12, '#7a6250', [0, 0.04, 0], [1, 0.55, 0.8], 4);
-  b.sphere(0.08, '#8d7560', [0.18, 0.03, 0.07], [1, 0.6, 1], 4);
-  b.sphere(0.06, '#6a5444', [-0.12, 0.025, 0.12], [1, 0.6, 1], 4);
+  // calcário: lascas claras, uma ou outra mais escura (sílex)
+  b.sphere(0.12, '#c7b89b', [0, 0.04, 0], [1, 0.55, 0.8], 4);
+  b.sphere(0.08, '#d6c9ad', [0.18, 0.03, 0.07], [1, 0.6, 1], 4);
+  b.sphere(0.06, '#8c7a63', [-0.12, 0.025, 0.12], [1, 0.6, 1], 4);
   return b.build();
 }
 
@@ -169,6 +227,9 @@ export function desertDecor(map: MapData, quality: 'low' | 'high', groundY: (x: 
   const W = map.width;
   const palms: Placed[][] = [[], [], []];
   const acacias: Placed[] = [];
+  const olives: Placed[] = [];
+  const figs: Placed[] = [];
+  const saltbush: Placed[] = [];
   const shrubs: Placed[] = [];
   const tufts: Placed[] = [];
   const pebbles: Placed[] = [];
@@ -190,16 +251,24 @@ export function desertDecor(map: MapData, quality: 'low' | 'high', groundY: (x: 
       const at = (): Placed => ({ x: bx + 0.2 + rng.next() * (cs - 0.4), z: bz + 0.2 + rng.next() * (cs - 0.4), s: 0.8 + rng.next() * 0.45, r: rng.next() * Math.PI * 2 });
       if (t === Terrain.Forest) {
         // palmeiral do oásis: tamareiras em touceira, capim por baixo
+        // (1.8.43) com figueiras entre as palmeiras, como nos pomares da costa
         const n = lite ? 2 : 3;
-        for (let k = 0; k < n; k++) palms[Math.floor(rng.next() * 3)]!.push(at());
+        for (let k = 0; k < n; k++) (rng.next() < 0.3 ? figs : palms[Math.floor(rng.next() * 3)]!).push(at());
         if (!lite && rng.next() < 0.6) shrubs.push(at());
       } else if (t === Terrain.Fertile) {
+        // olival em fileiras (Marsa Matruh): duas oliveiras alinhadas por célula, às vezes uma palmeira
         if (rng.next() < 0.18) palms[Math.floor(rng.next() * 3)]!.push(at());
+        else
+          for (let k = 0; k < (lite ? 1 : 2); k++)
+            olives.push({ x: bx + cs * (0.28 + 0.44 * k), z: bz + cs * 0.5 + (rng.next() - 0.5) * 0.15, s: 0.85 + rng.next() * 0.3, r: rng.next() * Math.PI * 2 });
       } else if (t === Terrain.Plains) {
         const wet = near(cx, cy, Terrain.Water) || near(cx, cy, Terrain.Forest);
         const r = rng.next();
         if (wet && r < 0.22) palms[Math.floor(rng.next() * 3)]!.push(at());
-        else if (r < 0.012) acacias.push(at());
+        else if (wet && r < 0.34) saltbush.push(at());
+        else if (r < 0.006) acacias.push(at());
+        else if (r < 0.014) olives.push(at());
+        else if (r < 0.03) saltbush.push(at());
         else if (r < (lite ? 0.04 : 0.07)) shrubs.push(at());
         else if (!lite && r < 0.13) tufts.push(at());
         else if (r < (lite ? 0.06 : 0.17)) pebbles.push(at());
@@ -239,6 +308,9 @@ export function desertDecor(map: MapData, quality: 'low' | 'high', groundY: (x: 
   family(palmGeometry(0.95), palms[1]!, 2.0, 0.03, true, 0.22);
   family(palmGeometry(1.1), palms[2]!, 2.0, 0.03, true, 0.22);
   family(acaciaGeometry(), acacias, 1.5, 0.015, true, 0.2);
+  family(oliveGeometry(), olives, 1.7, 0.02, true, 0.2);
+  family(figGeometry(), figs, 1.8, 0.02, true, 0.2);
+  family(saltbushGeometry(), saltbush, 1.3, 0.03, !lite, 0.2);
   family(shrubGeometry(), shrubs, 1.3, 0.03, !lite, 0.25);
   family(tuftGeometry(), tufts, 1.2, 0.05, false, 0.2);
   family(pebblesGeometry(), pebbles, 1.4, 0, false, 0.3);
