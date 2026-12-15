@@ -85,3 +85,17 @@ primeiros: mais de 70 ms. O custo era o `Raycaster` do three.js, que testa todos
 
 Depois: colisor 1,4 ms (pior 3,6, uma vez por modelo), estágio 0,1–0,6 ms (pior ~2), grade 0,1 ms, fogo 0,1 ms.
 Teste em `src/test/colisor.test.ts` (mesma superfície que o `Raycaster` em ~2.600 raios, um estágio por quadro).
+
+## 9. Só do Alto para cima (2.0.5)
+
+A destruição detalhada (estágios de dano no modelo, pedaços com física, desabamento com ruína) é cara para celular e
+placa integrada. Ela virou uma opção do perfil gráfico, `GraphicsProfile.destruction`: desligada no Mobile/Baixo e no
+Equilibrado e ligada no Alto, Ultra e Ultra+. Sem ela, o `GameRuntime`:
+
+- não anota o lado dos impactos (`noteBuildingHits` sai na hora);
+- zera `damageBudget.left` a cada quadro, então o prédio nunca sobe de estágio nem solta pedaços;
+- não chama `collapseBuilding`: o prédio destruído some na explosão (`Effects.burst` pelo tamanho), com o fogo do
+  rescaldo como antes.
+
+O fogo nos prédios abaixo de 60% de vida continua em todos os presets. Teste em `src/test/ultra.test.ts`.
+

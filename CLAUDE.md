@@ -274,6 +274,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   só conta o que está embaixo), pedaço parado que volta a cair, deslize e rolamento, poeira e lascas no choque.
   1.8.33 (seção 8): raios contra o prédio pelo colisor do modelo (`vfx/modelCollider.ts`, `BuildingVisual.collider`;
   nunca o `Raycaster` do three.js no dano, no fogo ou na grade) e um estágio de dano por quadro.
+  2.0.5 (seção 9): só do Alto para cima (`GraphicsProfile.destruction`); no Mobile/Baixo e no Equilibrado o prédio some na explosão.
   Só visual; testes em `src/test/danoPredios.test.ts` e `src/test/destruicao.test.ts`.
 - Arquitetura do mapa Deserto (`docs/ARQUITETURA_DO_DESERTO.md`, 16/12, 1.8.39): só no Deserto, cada nação segue uma
   tradição inteira, o Golfo Pérsico (vaga par) ou a tajique (vaga ímpar) (`render/models/desertStyle.ts`, `traditionFor`);

@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.5',
+    date: '16/12/2026',
+    items: [
+      "Gráficos Mobile/Baixo e Equilibrado: a destruição detalhada dos prédios saiu desses dois modos para deixar o jogo mais leve. O prédio não racha nem solta pedaços aos poucos e, quando é destruído, some na explosão em vez de desabar e deixar ruína. O fogo nos prédios danificados continua. No Alto, Ultra e Ultra+ nada muda.",
+    ],
+  },
+  {
     version: '2.0.4',
     date: '16/12/2026',
     items: [

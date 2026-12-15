@@ -60,6 +60,11 @@ export interface GraphicsProfile {
    * feixes de sol com mais amostras e reflexos de ambiente mais nítidos.
    */
   cinematic: boolean;
+  /**
+   * Destruição detalhada dos prédios (2.0.5): estágios de dano no modelo, pedaços com física e desabamento com
+   * ruína. Sem ela (Mobile/Baixo e Equilibrado), o prédio destruído some na explosão; o fogo continua.
+   */
+  destruction: boolean;
   /** Globo do menu. */
   globe: { textureWidth: number; clouds: boolean; stars: number; maxFps: number };
 }
@@ -80,6 +85,7 @@ export const PROFILES: Record<GraphicsPreset, GraphicsProfile> = {
     ultra: false,
     waterWaves: false,
     cinematic: false,
+    destruction: false,
     globe: { textureWidth: 1024, clouds: false, stars: 400, maxFps: 60 },
   },
   balanced: {
@@ -97,6 +103,7 @@ export const PROFILES: Record<GraphicsPreset, GraphicsProfile> = {
     ultra: false,
     waterWaves: false,
     cinematic: false,
+    destruction: false,
     globe: { textureWidth: 2048, clouds: true, stars: 1200, maxFps: 60 },
   },
   high: {
@@ -114,6 +121,7 @@ export const PROFILES: Record<GraphicsPreset, GraphicsProfile> = {
     ultra: false,
     waterWaves: true,
     cinematic: false,
+    destruction: true,
     globe: { textureWidth: 4096, clouds: true, stars: 2000, maxFps: 60 },
   },
   ultra: {
@@ -131,6 +139,7 @@ export const PROFILES: Record<GraphicsPreset, GraphicsProfile> = {
     ultra: true,
     waterWaves: true,
     cinematic: false,
+    destruction: true,
     globe: { textureWidth: 4096, clouds: true, stars: 2400, maxFps: 60 },
   },
   ultraplus: {
@@ -148,6 +157,7 @@ export const PROFILES: Record<GraphicsPreset, GraphicsProfile> = {
     ultra: true,
     waterWaves: true,
     cinematic: true,
+    destruction: true,
     globe: { textureWidth: 4096, clouds: true, stars: 3000, maxFps: 60 },
   },
 };

@@ -128,3 +128,11 @@ describe('preset Ultra+', () => {
     expect(cine).toBeGreaterThan(ultra * 1.5);
   });
 });
+
+describe('destruição detalhada dos prédios por preset', () => {
+  it('fica fora do Mobile/Baixo e do Equilibrado e liga do Alto para cima', () => {
+    expect(PROFILES.low.destruction).toBe(false);
+    expect(PROFILES.balanced.destruction).toBe(false);
+    for (const p of ['high', 'ultra', 'ultraplus'] as const) expect(PROFILES[p].destruction).toBe(true);
+  });
+});

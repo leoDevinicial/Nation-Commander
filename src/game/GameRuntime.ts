@@ -1106,7 +1106,7 @@ export class GameRuntime {
     for (const e of s.events) if (e.type === 'destroyed' && e.entity === 'building') fell.add(e.id);
     for (const [id, t] of this.buildings) {
       if (!seenB.has(id)) {
-        if (fell.has(id) && !t.visual.remembered && t.snap.progress >= 1) this.collapseBuilding(t);
+        if (fell.has(id) && !t.visual.remembered && t.snap.progress >= 1 && this.opts.profile.destruction) this.collapseBuilding(t);
         t.visual.dispose();
         this.buildings.delete(id);
         this.selection.delete(id);
@@ -1620,6 +1620,8 @@ export class GameRuntime {
    * com área, salva, bomba e míssil (estes dois caem de cima). Só visual.
    */
   private noteBuildingHits(e: SimEvent): void {
+    // Mobile/Baixo e Equilibrado (2.0.5): sem destruição detalhada, o lado dos impactos não serve para nada
+    if (!this.opts.profile.destruction) return;
     if (e.type === 'shot') {
       const t = e.targetId ? this.buildings.get(e.targetId) : undefined;
       if (t) t.visual.noteHit(e.from.x, e.from.y);
@@ -2205,8 +2207,9 @@ export class GameRuntime {
     }
     const sites = this.fireSites;
     sites.length = 0;
-    // com o colisor do modelo (16/12) um estágio custa ~0,3–2 ms: dois prédios por quadro
-    damageBudget.left = 2;
+    // com o colisor do modelo (16/12) um estágio custa ~0,3–2 ms: dois prédios por quadro; sem destruição detalhada
+    // (Mobile/Baixo e Equilibrado, 2.0.5), nenhum: o prédio não troca de estágio nem solta pedaços
+    damageBudget.left = this.opts.profile.destruction ? 2 : 0;
     // pontos do fogo: três prédios novos por quadro (~0,1 ms cada; o fogo começa fraco, o atraso não se vê)
     let anchorBudget = 3;
     for (const t of this.buildings.values()) {
