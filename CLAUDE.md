@@ -107,7 +107,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   neutra (nunca no território de outra nação), não leva energia e acelera cargas, caravanas e tropas. Estradas e
   rodovias inimigas são alvo militar só por ordem do jogador (`attack_road`). Estrada liga pela quina (`ROAD_STEPS`; pista diagonal no
   `RoadLayer`) e atravessa rocha em túnel (`isTunnel`, 3× o custo, sem zoneamento; 23/11, `docs/ESTRADAS_ENGENHARIA.md`). Célula com
-  saída pela quina é uma faixa contínua (`RoadLayer.ribbonTile`, mesmo corte da reta, emenda em esquadro; 16/12). Na costa e na ilhota o chão sob a estrada vira aterro
+  saída pela quina é uma faixa contínua (`RoadLayer.ribbonTile`, mesmo corte da reta, emenda em esquadro; 16/12); com duas saídas, curva suave (`curveTile`, 2.0.9). Na costa e na ilhota o chão sob a estrada vira aterro
   (`render/roadBed.ts`, `TerrainHandle.levelRoads`) e a estrada assenta na malha desenhada (`heightAt`, `GameRuntime.surfaceHeight`; 1.8.38).
 - Cidades e conhecimento (`shared/sim/cities.ts`, `KNOWLEDGE`, `docs/CONHECIMENTO_E_CIDADES.md`): cada construção pertence
   ao QG ou prefeitura mais próxima; `perCity` limita escola, universidade e as produções da era 3. Pesquisas custam
@@ -285,6 +285,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Areia (1.8.43, `render/sandField.ts`): crateras, sulcos e pisadas num campo que o vento apaga (normal no shader do chão; `flush` nunca manda faixa maior que uma linha, 2.0.4),
   areia jogada nas explosões e atrás das rodas (`Effects.sand`, `sandBurst`) e o visual do Deserto Ocidental egípcio (calcário, `DESERT_SEA`).
   Uniforme de deserto da infantaria (1.8.46, `setSoldierTheater`, `DESERT_UNIFORMS`, `desertLook`): genérico, sem nada de país real.
+  Fábrica de Veículos e Centro de Pesquisa Militar (2.0.9, `render/models/desertDress.ts`): mesmo desenho, só tom de sol e peças de clima.
   Cidadãos (2.0.3, `civilianMotion(dress)`, `CIVIL_OUTFIT`): roupa de trabalho pela tradição (Golfo: camisa comprida clara e pano de sol; tajique: jaqueta anil e belbog), colete e capacete na cor da nação.
 - Poça de petróleo das jazidas (`docs/POCA_DE_PETROLEO.md`, 2.0.8): `render/oilPool.ts` (contorno por semente, espessura `aThick`
   que dá cor, aspereza, verniz e arco-íris, assentada no chão desenhado, viscosidade e bolhas no pixel; um material e uma malha

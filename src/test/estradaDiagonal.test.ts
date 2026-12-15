@@ -68,4 +68,23 @@ describe('estrada na diagonal (16/12): faixa contínua, sem placa por cima da pe
     };
     for (const [x, y, z] of v) if (y! < 0.13) expect(line(x!, z!)).toBeLessThan(cs * 0.5 * Math.SQRT2 + 1e-3);
   });
+
+  it('a dobra de 45° é uma curva: o lado de fora não forma bico no centro da célula (2.0.9)', () => {
+    // célula (2, 1): saídas O e SE; o lado de fora da dobra aponta para o bissetor do ângulo de 225° (para o norte)
+    const cx = 2.5 * cs;
+    const cz = 1.5 * cs;
+    const bis = -67.5 * (Math.PI / 180);
+    let far = 0;
+    for (const [x, y, z] of v) {
+      if (y! > 0.13) continue;
+      const dx = x! - cx;
+      const dz = z! - cz;
+      let da = Math.atan2(dz, dx) - bis;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) < (12 * Math.PI) / 180 && Math.hypot(dx, dz) < cs) far = Math.max(far, Math.hypot(dx, dz));
+    }
+    // em esquadro (até 16/12) a borda ia a ~1,08 × meia célula; na curva fica dentro da meia célula
+    expect(far).toBeGreaterThan(cs * 0.3);
+    expect(far).toBeLessThan(cs * 0.5 + 1e-3);
+  });
 });

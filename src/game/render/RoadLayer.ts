@@ -43,6 +43,9 @@ const CURB_W = 0.05;
 const WALK_H = 0.06;
 const CURB_H = 0.07;
 
+/** Divisões do eixo curvo das células de passagem pela quina. */
+const CURVE_SEG = 10;
+
 /** Saída de uma célula desenhada em faixa (16/12): direção unitária no plano xz e comprimento do centro até a borda. */
 interface RibbonExit {
   ux: number;
@@ -325,6 +328,12 @@ export class RoadLayer {
     if (c.e) exits.push({ ux: 1, uz: 0, len: cs / 2 });
     for (const [dx, dy] of diag) exits.push({ ux: dx / Math.SQRT2, uz: dy / Math.SQRT2, len: (cs * Math.SQRT2) / 2 });
     exits.sort((p, q) => Math.atan2(p.uz, p.ux) - Math.atan2(q.uz, q.ux));
+    // passagem com duas saídas (diagonal reta ou dobra de 45°): a pista segue uma curva suave de uma saída à outra,
+    // sem o cotovelo com bico no centro da célula (o "V" de duas diagonais em 90° fica no esquadro)
+    if (exits.length === 2 && exits[0]!.ux * exits[1]!.ux + exits[0]!.uz * exits[1]!.uz < -0.5) {
+      this.curveTile(b, x, z, exits[0]!, exits[1]!, edge);
+      return;
+    }
     // fim de linha: um toco do outro lado, fechado por calçada
     const dead = exits.length === 1 ? exits[0]! : null;
     if (dead) exits.push({ ux: -dead.ux, uz: -dead.uz, len: 0 });
@@ -364,6 +373,61 @@ export class RoadLayer {
       // reta: um traço no meio da meia-célula (como a peça reta); diagonal: dois ao longo da meia-diagonal
       const marks = e.len > cs * 0.6 ? [0.3, 0.75] : [0.5];
       for (const t of marks) b.box(cs * 0.2, 0.01, 0.07, PAINT, [x + e.ux * e.len * t, 0.014, z + e.uz * e.len * t], [0, ang, 0]);
+    }
+  }
+
+  /**
+   * Célula de passagem com saída pela quina (16/12, 2.0.9): o eixo é uma curva de Bézier da borda da saída `a`, pelo
+   * centro, até a borda da saída `b`; a tangente nas pontas é a direção da saída, então a vizinha (reta ou diagonal)
+   * encaixa sem quebra. Pista, calçada e meio-fio são faixas paralelas ao eixo, com o mesmo corte das peças retas; numa
+   * diagonal reta a curva vira uma linha. Os traços da faixa central seguem o comprimento do eixo, no passo das retas.
+   */
+  private curveTile(b: PartBuilder, x: number, z: number, ea: RibbonExit, eb: RibbonExit, edge: number): void {
+    const cs = this.cellSize;
+    const sw = cs * SIDEWALK_FRAC;
+    const a = cs / 2 - sw;
+    const p0x = x + ea.ux * ea.len;
+    const p0z = z + ea.uz * ea.len;
+    const p2x = x + eb.ux * eb.len;
+    const p2z = z + eb.uz * eb.len;
+    const N = CURVE_SEG;
+    // pontos do eixo, tangente unitária e comprimento acumulado
+    const axis: { x: number; z: number; tx: number; tz: number; s: number }[] = [];
+    let s = 0;
+    for (let k = 0; k <= N; k++) {
+      const t = k / N;
+      const u = 1 - t;
+      const px = u * u * p0x + 2 * u * t * x + t * t * p2x;
+      const pz = u * u * p0z + 2 * u * t * z + t * t * p2z;
+      let tx = 2 * u * (x - p0x) + 2 * t * (p2x - x);
+      let tz = 2 * u * (z - p0z) + 2 * t * (p2z - z);
+      const l = Math.hypot(tx, tz) || 1;
+      tx /= l;
+      tz /= l;
+      if (k) s += Math.hypot(px - axis[k - 1]!.x, pz - axis[k - 1]!.z);
+      axis.push({ x: px, z: pz, tx, tz, s });
+    }
+    // ponto do eixo deslocado `r` para o lado (normal +90° da tangente)
+    const off = (p: (typeof axis)[number], r: number): [number, number] => [p.x - p.tz * r, p.z + p.tx * r];
+    const strip = (r1: number, r2: number): [number, number][] => [...axis.map((p) => off(p, r1)), ...axis.map((p) => off(p, r2)).reverse()];
+    b.add(flat(strip(-a, a), 0, edge), ASPHALT, { pos: [0, 0.002, 0] });
+    for (const side of [-1, 1]) {
+      b.add(flat(strip(side * a, side * (a + sw)), WALK_H, edge), SIDEWALK);
+      b.add(flat(strip(side * a, side * (a + CURB_W)), CURB_H, edge), CURB);
+    }
+    // faixa central: traços no passo das retas (dois por célula reta), centrados no comprimento do eixo
+    const L = s;
+    const n = Math.max(1, Math.round(L / (cs / 2)));
+    for (let k = 0; k < n; k++) {
+      const target = ((k + 0.5) / n) * L;
+      let j = 1;
+      while (j < N && axis[j]!.s < target) j++;
+      const p = axis[j - 1]!;
+      const q = axis[j]!;
+      const f = (target - p.s) / Math.max(1e-6, q.s - p.s);
+      const tx = p.tx + (q.tx - p.tx) * f;
+      const tz = p.tz + (q.tz - p.tz) * f;
+      b.box(cs * 0.2, 0.01, 0.07, PAINT, [p.x + (q.x - p.x) * f, 0.014, p.z + (q.z - p.z) * f], [0, -Math.atan2(tz, tx), 0]);
     }
   }
 

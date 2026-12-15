@@ -217,3 +217,19 @@ Os civis da camada de cidadãos (`CitizenLayer`) vestem roupa pela tradição da
   escura, botina marrom e o belbog, faixa de pano dobrada na cintura em vermelho de garança, com a borda clara e o nó
   caindo do lado.
 - Mesmo rig, mesmas peças e mesma perna (a passada não muda); teste em `src/test/caminhantes.test.ts`.
+
+## Fábrica de Veículos e Centro de Pesquisa Militar (2.0.9)
+
+A pedido do responsável, esses dois ficam com o **mesmo desenho** de todos os mapas (silhueta, portão de enrolar,
+dentes de serra, radome, módulos de melhoria), só com um toque do clima (`render/models/desertDress.ts`, ligado em
+`buildingModel` quando há tradição; teste em `src/test/desertDress.test.ts`):
+
+- **Cor** (`desertTone`): só as cores neutras do corpo mudam. O escuro (paredes, piche, ferragens) fica quase igual; os
+  tons médios (telhado, chapas, portão) clareiam para o tom da terra da tradição (Golfo mais claro, tajique mais quente).
+  Cores fortes (pórtico amarelo, oliva, laranja), branco, faixa da nação e vidro ficam como são.
+- **Clima** (`desertExtras`): brises horizontais sobre as janelas de fachada e areia que o vento juntou no pé das paredes
+  (fora do caminho do portão).
+
+É adaptação ao sol e à poeira, não ornamento: nada de ameia, arco ou padrão de nenhuma tradição. A exceção à regra
+"prédio novo com modelo próprio" vale só para esses dois, por decisão do responsável. Até ~300 triângulos a mais.
+

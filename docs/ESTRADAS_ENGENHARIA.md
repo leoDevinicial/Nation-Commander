@@ -198,3 +198,13 @@ vizinhas: a pista ficava torta, boiava sobre o mar ou afundava na areia. A poça
   estrada, lote ou prédio somem.
 
 Teste em `src/test/leitoEstrada.test.ts`.
+
+## Curva na dobra diagonal (2.0.9)
+
+Célula com duas saídas em que uma é pela quina (diagonal reta ou dobra de 45°): o eixo é uma Bézier da borda de uma
+saída, pelo centro, à borda da outra (`RoadLayer.curveTile`, `CURVE_SEG` divisões); pista, calçada e meio-fio são faixas
+paralelas ao eixo com o mesmo corte das retas, então a vizinha encaixa sem quebra. Antes, o canto em esquadro deixava
+um bico do lado de fora da dobra. Os traços da faixa central seguem o comprimento do eixo, no passo das retas (dois por
+célula). Cruzamentos com saída pela quina e o "V" de duas diagonais em 90° continuam na emenda em esquadro.
+Teste em `src/test/estradaDiagonal.test.ts`.
+

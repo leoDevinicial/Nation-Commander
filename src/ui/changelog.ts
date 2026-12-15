@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.9',
+    date: '16/12/2026',
+    items: [
+      "Estradas: onde a estrada dobra na diagonal, ela agora faz uma curva suave em vez de um cotovelo com bico, com a calçada e o meio-fio acompanhando a curva. Os traços da faixa central na diagonal ficaram no mesmo espaçamento das retas.",
+      "Mapa Deserto: a Fábrica de Veículos e o Centro de Pesquisa Militar mantêm o mesmo desenho, com um toque sutil do clima: telhado e chapas mais claros, queimados de sol, no tom da terra da nação, brises sobre as janelas e areia acumulada no pé das paredes.",
+    ],
+  },
+  {
     version: '2.0.8',
     date: '16/12/2026',
     items: [

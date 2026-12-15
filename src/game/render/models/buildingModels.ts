@@ -12,6 +12,7 @@ import { modulesFor } from './upgradeModules.ts';
 import { strut } from './rigging.ts';
 import { pumpjack, type PumpRig } from './pumpjack.ts';
 import { tractor } from './crops.ts';
+import { DESERT_DRESSED, desertExtras, tonedLayers } from './desertDress.ts';
 import { barracksDetail, factoryDetail, houseDetail, oilTankDetail, SILO_LEG, SILO_WALL_TOP, SILO_X, SILO_Z, siloBin, siloRoof } from './details.ts';
 import { buildMineModel, buildQuarryModel, buildSawmillModel } from './industry.ts';
 import { buildMarketModel, buildPortModel, buildRailStationModel } from './logistics.ts';
@@ -176,6 +177,29 @@ export function buildingModel(type: BuildingType, level = 1, spec: SpecId | null
       return m;
     }
   }
+  // fábrica e centro de pesquisa (2.0.9): o mesmo modelo (com os módulos), no tom e com as peças de clima do Deserto
+  if (tradition && DESERT_DRESSED.includes(type)) {
+    const key = `dressed|${type}|${level}|${spec ?? ''}|${tradition}`;
+    let m = variants.get(key);
+    if (!m) {
+      const src = buildingModel(type, level, spec, null);
+      const extra = desertExtras(type, tradition);
+      const tone = tonedLayers(src.base, tradition);
+      m = {
+        ...src,
+        base: { body: mergeLayer(tone.body, extra.body), accent: tone.accent, glass: tone.glass },
+        detail: src.detail ? tonedLayers(src.detail, tradition) : null,
+        moving: src.moving ? { ...src.moving, layers: tonedLayers(src.moving.layers, tradition) } : null,
+        ...(src.anims ? { anims: src.anims.map((x) => ({ ...x, layers: tonedLayers(x.layers, tradition) })) } : {}),
+        ...(src.shutter ? { shutter: { ...src.shutter, layers: tonedLayers(src.shutter.layers, tradition) } } : {}),
+      };
+      tone.body.dispose();
+      extra.accent.dispose();
+      extra.glass.dispose();
+      variants.set(key, m);
+    }
+    return m;
+  }
   const base = baseModel(type);
   const mods = modulesFor(type, level, spec);
   if (!mods.length) return base;
@@ -223,8 +247,10 @@ export function buildingModel(type: BuildingType, level = 1, spec: SpecId | null
 }
 
 export function disposeBuildingModels(): void {
-  for (const m of variants.values()) {
-    for (const l of [m.base, m.detail]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
+  for (const [key, m] of variants) {
+    // as variantes do Deserto (2.0.9) têm cópias próprias também das partes animadas
+    const own = key.startsWith('dressed|') ? [m.moving?.layers, m.shutter?.layers, ...(m.anims ?? []).map((x) => x.layers)] : [];
+    for (const l of [m.base, m.detail, ...own]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
   }
   variants.clear();
   forgetDesertModels();

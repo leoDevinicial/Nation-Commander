@@ -34,7 +34,9 @@ describe('arquitetura do deserto', () => {
 
   it('só troca o modelo quando há tradição (fora do Deserto, o de sempre)', () => {
     expect(buildingModel('house', 1, null, 'gulf')).not.toBe(buildingModel('house', 1, null, null));
-    expect(buildingModel('factory', 1, null, 'gulf')).toBe(buildingModel('factory', 1, null, null));
+    expect(buildingModel('coal_plant', 1, null, 'gulf')).toBe(buildingModel('coal_plant', 1, null, null));
+    // fábrica (2.0.9): mesmo desenho, só com o toque do clima (`desertDress.ts`)
+    expect(buildingModel('factory', 1, null, 'gulf')).not.toBe(buildingModel('factory', 1, null, null));
   });
 
   it('casas dos lotes nas duas tradições, e a de trás do lote fundo uma célula atrás', () => {
