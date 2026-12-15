@@ -1,6 +1,7 @@
 import { canHit } from './targeting.ts';
 import { SpatialGrid } from './spatial.ts';
 import { TsunamiSystem, type TsunamiSave } from './tsunami.ts';
+import { SPRING_OCCUPANT, SpringSystem, type SpringSave } from './spring.ts';
 import { prepTicks, type Difficulty } from './difficulty.ts';
 import type { IdCipher, IdSpace } from './ids.ts';
 import { RANKS, rankDamageMul, rankFor, rankHpMul } from './veterancy.ts';
@@ -228,6 +229,8 @@ export interface SimulationSave {
   trade?: TradeSave;
   /** Tsunamis em andamento (ogiva nuclear na água, 11/11). */
   tsunamis?: TsunamiSave[];
+  /** Fonte Central (2.1.0, só no Deserto). */
+  spring?: SpringSave;
   /** Força aérea e mísseis (Fase 7). */
   air?: AirSave;
   mines?: MineSave;
@@ -516,6 +519,8 @@ export class Simulation {
   readonly air: AirSystem = new AirSystem(this);
   /** Ondas das ogivas nucleares que explodem na água (`tsunami.ts`). */
   readonly tsunamis: TsunamiSystem = new TsunamiSystem(this);
+  /** Fonte Central do mapa Deserto (`spring.ts`): posse por presença, comida e manutenção. */
+  readonly spring: SpringSystem;
   /** Minas antitanque e o trabalho dos engenheiros (lote 3). */
   readonly mines: MineSystem = new MineSystem(this);
   /** Zoneamento e lotes privados (`zoning.ts`). */
@@ -547,6 +552,10 @@ export class Simulation {
     this.map = init.map;
     this.grid = new Grid(init.map.width, init.map.height, init.map.cellSize, [...init.map.terrain]);
     this.grid.highway = this.highways;
+    // Fonte Central (2.1.0): o bloco ocupa a grade antes de tudo (ninguém anda, constrói nem nasce em cima)
+    this.spring = new SpringSystem(this);
+    const site = this.spring.site;
+    if (site) this.grid.setOccupied({ cx: site.cx, cy: site.cy }, site.size, SPRING_OCCUPANT);
     this.battle = !!init.battle;
     this.power = init.power ?? (Simulation.powerByDefault && !init.battle);
     this.builders = init.builders ?? (Simulation.buildersByDefault && !init.battle);
@@ -708,6 +717,7 @@ export class Simulation {
       trade: this.trade.toSave(),
       air: this.air.toSave(),
       ...(this.tsunamis.active ? { tsunamis: this.tsunamis.toSave() } : {}),
+      ...(this.spring.active ? { spring: this.spring.toSave() } : {}),
       ...(this.mines.mines.length || this.mines.tasks.length ? { mines: this.mines.toSave() } : {}),
       ...(this.zones.zones.size || this.zones.lots.size || this.zones.tax.length || this.zones.heat.some((h) => h > 0) ? { zoning: this.zones.toSave() } : {}),
       ...(this.caravans.caravans.length ? { caravans: this.caravans.toSave() } : {}),
@@ -810,6 +820,7 @@ export class Simulation {
     sim.trade.load(data.trade);
     sim.air.load(data.air);
     sim.tsunamis.load(data.tsunamis);
+    sim.spring.load(data.spring);
     sim.mines.load(data.mines);
     sim.zones.load(data.zoning);
     sim.caravans.load(data.caravans);
@@ -980,6 +991,8 @@ export class Simulation {
 
   private recomputeTerritory(): void {
     const next = computeTerritory(this.map.width, this.map.height, this.territorySources());
+    // a Fonte Central e a faixa de captura nunca entram na fronteira de ninguém (ninguém tranca o acesso das outras)
+    for (const i of this.spring.neutral) next[i] = NO_OWNER;
     let changed = false;
     for (let i = 0; i < next.length; i++) if (next[i] !== this.territory[i]) changed = true;
     this.territory = next;
@@ -1020,6 +1033,11 @@ export class Simulation {
     // paraquedistas em voo no C-5 (03/11)
     for (const m of this.air.missions) if (m.owner === slot && m.cargo) for (const c of m.cargo) military += UNITS[c.type].crew ?? 1;
     military += this.detached[slot] ?? 0;
+    // equipe da manutenção da Fonte Central (como o reparo: sai dos empregos)
+    if (this.spring.owner === slot && this.spring.crew > 0) {
+      employed += this.spring.crew;
+      building += this.spring.crew;
+    }
     const citizens = p?.citizens ?? 0;
     const recruits = p?.recruits ?? 0;
     return {
@@ -1057,6 +1075,13 @@ export class Simulation {
    * Adiciona recurso respeitando a capacidade. Retorna o quanto entrou; o excedente não some em
    * silêncio: quem chama decide (pausar a produção) ou registra a perda.
    */
+  /** Comida da Fonte Central (`SpringHost`): entra como a colheita (respeita os silos) e conta como coletada. */
+  springFood(slot: Slot, amount: number): number {
+    const got = this.store(slot, 'food', amount);
+    this.players[slot]!.stats.resourcesGathered += got;
+    return got;
+  }
+
   private store(slot: Slot, r: ResourceType, amount: number): number {
     const p = this.players[slot]!;
     if (amount <= 0) return 0;
@@ -1961,6 +1986,27 @@ export class Simulation {
         if (!this.planPath(u, t.pos, t)) u.order = { kind: 'idle' };
         return null;
       }
+      case 'spy_spring': {
+        // Fonte Central (2.1.0): só contra uma fonte com dono em guerra com quem manda; o servidor confere tudo aqui
+        const u = this.entities.get(cmd.unitId);
+        if (!u || u.kind !== 'unit' || u.owner !== slot || u.hp <= 0 || !UNITS[u.type].stealth) return 'Espião inválido';
+        const c = this.spring.center();
+        if (!c) return 'Não há Fonte Central neste mapa';
+        const o = this.spring.owner;
+        if (o < 0) return 'A Fonte Central está sem dono: tome-a com tropas';
+        if (this.spring.friendly(slot, o)) return 'A Fonte Central é sua ou de um aliado';
+        if (!this.hostile(slot, o)) return 'Sabotagem só contra quem está em guerra com você';
+        u.sabotage = { targetId: u.id, ticks: 0, spring: true };
+        u.engageId = null;
+        u.replans = 0;
+        // vai ao ponto da borda do lado de onde vem (o centro é o bloco, intransponível)
+        const to = this.spring.approach(u.pos, 1);
+        u.order = { kind: 'move', target: to };
+        if (!this.planPath(u, to)) u.order = { kind: 'idle' };
+        return null;
+      }
+      case 'spring_crew':
+        return this.spring.setCrew(slot, cmd.count);
       case 'aid_ally': {
         // KAC: o aliado é conferido aqui (a aliança vem da diplomacia, não do pedido)
         if (!this.allied(slot, cmd.ally) || this.players[cmd.ally]?.defeated) return 'Só dá para enviar tropas em auxílio a um aliado';
@@ -2141,6 +2187,28 @@ export class Simulation {
     for (const u of this.units) {
       const s = u.sabotage;
       if (!s || u.hp <= 0) continue;
+      if (s.spring) {
+        // Fonte Central (2.1.0): ao lado do bloco pelo mesmo tempo; o ataque é anônimo e consome o espião
+        const o = this.spring.owner;
+        if (o < 0 || this.spring.friendly(u.owner, o) || !this.hostile(u.owner, o)) {
+          u.sabotage = undefined;
+          continue;
+        }
+        if (!this.spring.near(u.pos, SPY.sabotageCells)) {
+          s.ticks = 0;
+          continue;
+        }
+        if (u.order.kind !== 'idle') u.order = { kind: 'idle' };
+        if (++s.ticks < SPY.sabotageSeconds * TICK_RATE) continue;
+        // na proteção depois da volta, o espião espera ao lado (não se perde à toa)
+        if (!this.spring.strike(u.owner, 'sabotage')) {
+          s.ticks = SPY.sabotageSeconds * TICK_RATE;
+          continue;
+        }
+        u.hp = 0;
+        this.removeEntity(u);
+        continue;
+      }
       const t = this.entities.get(s.targetId);
       if (!t || t.kind !== 'building' || t.hp <= 0 || !this.hostile(u.owner, t.owner)) {
         u.sabotage = undefined;
@@ -2614,6 +2682,7 @@ export class Simulation {
         builtRoads: this.builtRoads,
         cityName: (seat) => this.cityName(seat as Building) ?? null,
         lots: this.zones.cover,
+        ...(this.map.spring ? { spring: this.map.spring } : {}),
       },
       slot,
       type,
@@ -2655,6 +2724,7 @@ export class Simulation {
     this.air.step();
     this.tsunamis.step();
     this.mines.step();
+    if (this.tick % TICK_RATE === 0) this.spring.stepSecond();
     this.zones.step();
     this.caravans.step();
     // grade espacial (10/11): reconstruída antes de cada fase com buscas de alvo e desligada depois
@@ -3000,6 +3070,12 @@ export class Simulation {
       const want = b.progress >= 1 && b.hp > 0 && b.hp < b.maxHp && b.fallenUntil === undefined ? (b.repairTarget ?? 0) : 0;
       const n = Math.max(0, Math.min(want, p.citizens - builders));
       if (n || b.repairers) b.repairers = n;
+      builders += n;
+    }
+    // equipe da Fonte Central em manutenção (2.1.0): depois do reparo
+    if (this.spring.owner === slot) {
+      const n = Math.max(0, Math.min(this.spring.crewWanted(slot), p.citizens - builders));
+      this.spring.crew = n;
       builders += n;
     }
     const citizens = p.citizens - builders;

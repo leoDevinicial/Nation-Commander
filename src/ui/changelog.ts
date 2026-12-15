@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.1.0',
+    date: '16/12/2026',
+    items: [
+      "Mapa Deserto: Fonte Central, uma estação de tratamento e bombeamento de água no centro exato do mapa, à mesma distância de todas as nações (pelo caminho, inclusive). Quem a controla recebe comida para as cidades enquanto ela estiver funcionando. Ela não dá vitória e ninguém constrói nem demole ali.",
+      "Fonte Central: a posse é das tropas. Tropas a até 4 células tomam a estação em 30 s; com lados em guerra no local, ela fica disputada e não rende. O dono que mantém tropas por perto segura a posse, e o aviso vai para todos quando ela muda de mãos.",
+      "Fonte Central: tropas nunca a danificam. Um míssil a põe em manutenção por 3 min, uma ogiva nuclear por 7 min e um espião por 3 min, sem revelar quem mandou. O dono pode mandar até 4 cidadãos para acelerar o reparo. Ela sempre volta a funcionar e fica 60 s protegida depois.",
+      "Fonte Central: clique na estação para ver o dono, a disputa e a manutenção. No minimapa ela aparece como uma gota na cor do dono, e o mastro da entrada leva a bandeira do dono. Na manutenção, as comportas fecham, sobem andaimes, a luz amarela pisca e o verde em volta amarela.",
+      "IA: as nações da IA disputam a Fonte Central quando têm vantagem e a defendem quando são donas. Nos níveis Fácil e Normal elas disputam menos e mais tarde.",
+    ],
+  },
+  {
     version: '2.0.9',
     date: '16/12/2026',
     items: [

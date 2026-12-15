@@ -210,6 +210,12 @@ function run(seed: number, difficulty: Difficulty): Result {
     const events = sim.drainEvents();
     // encontro no mapa (06/11), como no servidor: só depois dele há diplomacia (e guerra) entre as nações
     for (const e of events) if (e.type === 'nations_met') national.meetInTheater(e.a, e.b);
+    // SPRING_LOG=1 (MAP_TYPE=desert): Fonte Central (tomadas, manutenção e a cada 5 min o dono e a comida entregue)
+    if (process.env.SPRING_LOG) {
+      for (const e of events) if (e.type === 'spring' && e.phase !== 'threatened') console.log(`  ${fmt(t)} fonte ${e.phase} dono P${e.owner}${e.prev !== undefined ? ` (era P${e.prev})` : ''}${e.cause ? ` ${e.cause}` : ''}`);
+      if (t % (5 * MIN) === 0 && sim.spring.active)
+        console.log(`  ${fmt(t)} fonte: dono P${sim.spring.owner} ${sim.spring.state} entregue ${sim.spring.delivered} | renda de comida ${[0, 1].map((s) => sim.incomePerSecond(s).food.toFixed(2)).join(' / ')}`);
+    }
     if (process.env.CAPITAL_LOG) for (const e of events) if (e.type === 'capital') console.log(`  ${fmt(t)} capital P${e.owner} ${e.phase} por ${e.by}`);
     if (process.env.CAPITAL_LOG && t % (60 * TICK_RATE) === 0 && t > 25 * MIN) {
       for (const s of [0, 1]) {

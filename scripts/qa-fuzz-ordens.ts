@@ -4,7 +4,7 @@
  * caminho do servidor. Conta quantas o jogo aceitou (para garantir que o teste chega na simulação) e acusa exceções,
  * invariantes quebradas e recursos que aparecem do nada.
  *
- *   npx tsx scripts/qa-fuzz-ordens.ts [rodadas=30000] [seed=1] [sandbox=0]
+ *   npx tsx scripts/qa-fuzz-ordens.ts [rodadas=30000] [seed=1] [sandbox=0] [mapa, ex.: desert]
  */
 import type { WebSocket } from 'ws';
 import { Connection } from '../server/Connection.ts';
@@ -19,6 +19,7 @@ import { PROTOCOL_VERSION } from '../shared/version.ts';
 const ROUNDS = Number(process.argv[2] ?? 30000);
 let seed = Number(process.argv[3] ?? 1);
 const SANDBOX = process.argv[4] === '1';
+const MAP = process.argv[5];
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const pick = <T>(a: readonly T[]): T => a[Math.floor(rnd() * a.length)]!;
 
@@ -41,6 +42,7 @@ const send = async (raw: object) => {
 };
 await send({ t: 'hello', protocol: PROTOCOL_VERSION, token: 'fuzz' });
 await send({ t: 'create_room', mode: SANDBOX ? 'sandbox' : 'vs_ai', countryId: 'BRA' });
+if (MAP) await send({ t: 'set_room', mapType: MAP });
 await send({ t: 'start' });
 const room = [...(rooms as unknown as { rooms: Map<string, Room> }).rooms.values()][0]!;
 const sim = room.sim!;
@@ -65,6 +67,8 @@ const mode = () => pick(['road', 'rail', 'sea', 'air', 'highway', 'port', 'airpo
 const cellsIdx = () => Array.from({ length: pick([1, 4, 30, 61]) }, () => (rnd() < 0.8 && hq ? near(hq.cell.cy) * W + near(hq.cell.cx) : pick([-1, W * H, 1e9, 0.5])));
 const res = () => pick(['food', 'wood', 'stone', 'iron', 'oil', 'coal', 'supplies', 'gold', '__proto__', 'x']);
 const GEN: Record<string, () => object> = {
+  spy_spring: () => ({ unitId: id() }),
+  spring_crew: () => ({ count: num() }),
   move: () => ({ unitIds: uids(), x: coordW(), y: coordW() }),
   attack_move: () => ({ unitIds: uids(), x: coordW(), y: coordW() }),
   attack: () => ({ unitIds: uids(), targetId: id() }),

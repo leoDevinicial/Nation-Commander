@@ -3,6 +3,7 @@ import type { TutorialFact, TutorialView } from './tutorial/script.ts';
 import type { Command } from './sim/commands.ts';
 import type { MatchReport } from './sim/report.ts';
 import type { MapType } from './sim/matchMap.ts';
+import type { SpringSite } from './sim/spring.ts';
 import type { Areas } from './strategic/areas.ts';
 import type { BalanceMode, Budget, ForeignView, GeopoliticalView, HistoryPoint, NationalEvent, NationState } from './strategic/NationalSimulation.ts';
 import type { TechId } from './strategic/technologies.ts';
@@ -188,6 +189,8 @@ export interface MatchStartInfo {
   difficulty?: Difficulty;
   /** Tipo de mapa (bioma e tons do terreno). */
   mapKind?: MapType;
+  /** Fonte Central (2.1.0, só no Deserto): onde fica o bloco no centro do mapa. */
+  spring?: SpringSite;
 }
 
 export interface BattleInfo {

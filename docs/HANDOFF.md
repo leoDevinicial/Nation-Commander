@@ -143,6 +143,11 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
 
 ## 0.4 O que mudou desde 31/10 (mais recente primeiro; detalhes no `git log` e nas docs citadas)
 
+**15/12 — 2.1.0, Fonte Central (não publicada):** estação de água no centro exato do mapa Deserto, disputada por
+tropas, que só dá comida ao dono (sem vitória); míssil, ogiva e espião a põem em manutenção; IA por dificuldade;
+painel, minimapa, avisos, en/es e Guia. Muda a simulação: **publicar exige atualizar o Railway**. Ver
+`docs/FONTE_CENTRAL.md`. As 2.0.6–2.0.9 (só cliente) também esperam publicação.
+
 **10/12 — 1.8.11, estátuas dos fundadores:** três construções cívicas em homenagem a CommanderChad, Fireknight886 e
 SeaMan (uma de cada por nação, qualquer era, 4×4): atraem casas e comércio e, a até 10 células, aceleram, barateiam e
 reforçam a produção da Base Militar, da Fábrica e do Porto. Ver `docs/ESTATUAS_DOS_FUNDADORES.md` Modelos refeitos

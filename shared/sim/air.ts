@@ -911,12 +911,22 @@ export class AirSystem {
     // 03/11: qualquer ponto fora da própria fronteira; no território de outra nação, só em guerra com ela
     if (owner === slot) return 'O alvo precisa estar fora da sua fronteira';
     if (owner >= 0 && !this.sim.formalWar(slot, owner)) return 'Sem estado de guerra com o dono desse território';
+    // Fonte Central (2.1.0): em terra de todos, mas atingi-la é atacar quem a controla (só em guerra com ele)
+    const so = this.springOwnerHit(p);
+    if (so === slot) return 'Esse alvo é a sua própria Fonte Central';
+    if (so >= 0 && !this.sim.formalWar(slot, so)) return 'Sem estado de guerra com a nação que controla a Fonte Central';
     const d = dist(ln.pos, p);
     if (d > ln.range) return `Fora do alcance: ${Math.round(d)} de ${ln.range} (lance de mais perto)`;
     // só onde o país já explorou (ou junto de um edifício inimigo já descoberto): nada de bombardear às cegas
     const known = this.sim.buildings.some((bb) => bb.owner !== slot && this.isKnown(slot, bb.id) && dist(bb.pos, p) <= MISSILE.radius + 2);
     if (!known && !this.sim.isExplored(slot, c.cx, c.cy)) return 'Alvo não explorado: mande tropas, reconhecimento aéreo ou drone até lá antes';
     return null;
+  }
+
+  /** Dono da Fonte Central se um míssil caindo em `p` a atinge (-1 = não atinge ou sem dono). */
+  private springOwnerHit(p: Vec2): number {
+    const sp = this.sim.spring;
+    return sp.owner >= 0 && sp.hitBy(p) ? sp.owner : -1;
   }
 
   prepare(slot: Slot, siloId: EntityId, x: number, y: number, nuclear = false): string | null {
@@ -937,7 +947,11 @@ export class AirSystem {
       owner: slot,
       siloId,
       target: p,
-      targetOwner: this.sim.territoryOwner(c.cx, c.cy),
+      // na Fonte Central, o alvo é o dono dela (alerta, interceptação e diplomacia como num ataque ao território)
+      targetOwner: (() => {
+        const so = this.springOwnerHit(p);
+        return so >= 0 ? so : this.sim.territoryOwner(c.cx, c.cy);
+      })(),
       state: 'preparing',
       timer: spec.prepareSeconds * TICK_RATE,
       from: { ...ln.pos },
@@ -1130,6 +1144,8 @@ export class AirSystem {
     l.result = { damage: Math.round(damage), destroyed, casualties, intercepted: false };
     // ogiva nuclear na água: tsunami (11/11)
     if (l.nuclear) this.sim.tsunamis.detonate(l.owner, l.target);
+    // Fonte Central (2.1.0): o bloco não sofre dano; entra em manutenção (a regra confere guerra e proteção)
+    if (this.sim.spring.hitBy(l.target)) this.sim.spring.strike(l.owner, l.nuclear ? 'nuclear' : 'missile');
     this.missileEvent(l, `Impacto: ${Math.round(damage)} de dano, ${destroyed} edifício(s) destruído(s), ${casualties} baixa(s)`);
   }
 

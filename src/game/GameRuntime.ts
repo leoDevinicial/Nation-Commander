@@ -55,6 +55,7 @@ import { PowerGridLayer } from './render/PowerGridLayer.ts';
 import { traditionFor, type DesertTradition } from './render/models/desertStyle.ts';
 import { RoadLayer } from './render/RoadLayer.ts';
 import { LotLayer, ZoneOverlay } from './render/ZoneLayers.ts';
+import { SpringLayer } from './render/SpringLayer.ts';
 import { ZONING, type ZoneKind } from '../../shared/sim/zoning.ts';
 import { FACTORY_BAY, FACTORY_SLAB_HALF, FACTORY_SLAB_TOP } from './render/models/buildingModels.ts';
 import { TerritoryLayer } from './render/TerritoryLayer.ts';
@@ -82,7 +83,8 @@ import { SPACE_PAD } from './render/models/projects.ts';
 import { PRODUCTION_SOUND, audio, spatialMix, type EngineClass } from './audio/AudioService.ts';
 import { useSettingsStore } from '../state/useSettingsStore.ts';
 import { AdaptiveExposure, EnvironmentProbe, ShadowFollow } from './render/Lighting.ts';
-import { describeEvent, worldAlertText } from './eventText.ts';
+import { springCenter, springGap } from '../../shared/sim/spring.ts';
+import { describeEvent, springAlertText, worldAlertText } from './eventText.ts';
 import { useAppStore } from '../state/useAppStore.ts';
 import { countryName } from '../../shared/data/countries.ts';
 import type { GraphicsProfile, ImageFx } from '../lib/graphics.ts';
@@ -349,6 +351,8 @@ export class GameRuntime {
   /** Zoneamento (02/11): zonas pintadas (só as próprias) e lotes privados à vista. */
   private zoneOverlay!: ZoneOverlay;
   private lotLayer!: LotLayer;
+  /** Fonte Central do mapa Deserto (2.1.0; `SpringLayer`). */
+  private springLayer: SpringLayer | null = null;
   private readonly lotCells = new Set<number>();
   /** Mata derrubada por estrada (05/11): as árvores não voltam se a estrada cair. */
   private readonly clearedCells = new Set<number>();
@@ -444,6 +448,7 @@ export class GameRuntime {
       resourceNodes: match.resourceNodes,
       spawns: match.spawns,
       ...(match.mapKind ? { kind: match.mapKind } : {}),
+      ...(match.spring ? { spring: match.spring } : {}),
     };
     this.baseTerrain = [...this.map.terrain];
     // uniforme de areia na infantaria do mapa Deserto (1.8.46): antes de montar qualquer modelo de tropa
@@ -563,6 +568,10 @@ export class GameRuntime {
     this.scene.add(this.zoneOverlay.mesh);
     this.lotLayer = new LotLayer(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.groundHeight(x, z) + 0.04, (owner) => this.desertTradition(owner));
     this.scene.add(this.lotLayer.group);
+    if (this.map.spring) {
+      this.springLayer = new SpringLayer(this.map.spring, this.map.cellSize, (x, z) => this.groundHeight(x, z));
+      this.scene.add(this.springLayer.group);
+    }
     this.citizens = new CitizenLayer(this.map, this.mySlot, (x, z) => this.groundHeight(x, z), this.desertTradition(this.mySlot));
     this.scene.add(this.citizens.group);
     this.scene.add(this.cargo.group);
@@ -1962,6 +1971,18 @@ export class GameRuntime {
       useHudStore.getState().pushEvent({ tick: e.tick, text: `Tsunami: ${text}`, tone: 'bad' });
       return;
     }
+    if (e.type === 'spring') {
+      const players = useAppStore.getState().match?.players ?? [];
+      const a = springAlertText(e, this.mySlot, (slot) => {
+        const p = players.find((x) => x.slot === slot);
+        return p ? countryName(p.countryId) : `Nação ${slot + 1}`;
+      });
+      if (!a) return;
+      if (a.world) useHudStore.getState().pushWorldAlert(a.world);
+      useHudStore.getState().pushEvent({ tick: e.tick, text: a.log.text, tone: a.log.tone });
+      audio.ui(a.log.tone === 'bad' ? 'warning' : a.world ? 'herald' : 'success');
+      return;
+    }
     if (e.type === 'world') {
       // alerta mundial: faixa no topo, som de anúncio e registro no painel de eventos
       const players = useAppStore.getState().match?.players ?? [];
@@ -2250,6 +2271,12 @@ export class GameRuntime {
     this.frameFpv(dt);
     this.ambient.update(this.paused ? 0 : dt);
     this.traffic.update(this.paused ? 0 : dt);
+    if (this.springLayer && this.map.spring) {
+      // anel e luzes só depois que o centro foi explorado (na névoa não ficam riscando a tela escura)
+      const sp = this.map.spring;
+      const seen = (this.fogState[(sp.cy + sp.size / 2) * this.map.width + sp.cx + sp.size / 2] ?? 0) > 0;
+      this.springLayer.update(this.snapshot?.spring, now / 1000, this.paused ? 0 : dt, seen);
+    }
     // os foguetes andam no relógio da simulação: param na pausa e aceleram com a velocidade
     this.rocketLayer.update(this.paused ? 0 : dt * this.speed);
     this.domeLayer.update(this.paused ? 0 : dt * this.speed);
@@ -3170,6 +3197,7 @@ export class GameRuntime {
       fps: this.fps,
       sandbox: s.sandbox ?? null,
       closeUp: this.cameraCtl.closeUp,
+      spring: s.spring ?? null,
     });
   }
 
@@ -3188,7 +3216,13 @@ export class GameRuntime {
       [1, 1],
       [-1, 1],
     ].map(([x, y]) => this.ndcToGround(x!, y!));
-    return { units, buildings, view: corners, fog: this.fogState, territory: this.territory };
+    // Fonte Central (só no Deserto): posição fixa do mapa; dono e manutenção são públicos no snapshot
+    const sp = this.map.spring;
+    const sv = this.snapshot?.spring;
+    const spring = sp
+      ? { cx: sp.cx + sp.size / 2, cy: sp.cy + sp.size / 2, owner: sv?.owner ?? -1, maint: sv?.maint !== undefined, contested: sv?.state === 'contested' || sv?.state === 'capturing' }
+      : null;
+    return { units, buildings, view: corners, fog: this.fogState, territory: this.territory, spring };
   }
 
   // ------------------------------------------------------------ comandos (HUD e entrada)
@@ -3652,7 +3686,41 @@ export class GameRuntime {
   clearSelection(): void {
     this.selection.clear();
     this.citizens?.selected.clear();
+    if (useHudStore.getState().springOpen) useHudStore.setState({ springOpen: false });
   }
+
+  // ------------------------------------------------------------ Fonte Central (2.1.0)
+
+  /** Ponto do chão (mundo) dentro do muro da Fonte Central (`margin` em células além do bloco). */
+  private onSpring(p: THREE.Vector2 | null, margin = 0): boolean {
+    const sp = this.map.spring;
+    return !!sp && !!p && springGap(sp, p.x / this.map.cellSize, p.y / this.map.cellSize) <= margin;
+  }
+
+  /** Centraliza a câmera na Fonte Central. */
+  focusSpring(): void {
+    const sp = this.map.spring;
+    if (!sp) return;
+    const c = springCenter(sp);
+    this.cameraCtl.lookAt(c.x * this.map.cellSize, c.y * this.map.cellSize);
+  }
+
+  openSpring(): void {
+    if (!this.map.spring) return;
+    this.clearSelection();
+    useHudStore.setState({ springOpen: true });
+    this.publishHud();
+  }
+
+  closeSpring(): void {
+    useHudStore.setState({ springOpen: false });
+  }
+
+  /** Quantos cidadãos (0–4) o dono manda para a manutenção (o servidor confere dono, manutenção e ociosos). */
+  springCrew(count: number): void {
+    this.send({ type: 'spring_crew', count });
+  }
+
 
   /**
    * Filtro anisotrópico no máximo da placa (até 16×) nas texturas do terreno e da vegetação: com a
@@ -3894,10 +3962,17 @@ export class GameRuntime {
     const p = this.groundAt(clientX, clientY);
     const spy = this.mySpyIds()[0];
     if (!p || spy === undefined) return;
+    if (this.onSpring(p, 1)) {
+      this.send({ type: 'spy_spring', unitId: spy });
+      return;
+    }
     const hit = this.pickEntity(p);
     const b = hit !== null ? this.buildings.get(hit) : undefined;
     if (!b || b.snap.owner === this.mySlot || !POWER_GEN[b.snap.type]) {
-      useHudStore.getState().pushEvent({ tick: this.snapshot?.tick ?? 0, text: 'Escolha uma usina inimiga (termelétrica, eólica, solar, hidrelétrica ou nuclear)', tone: 'warn' });
+      const text = this.map.spring
+        ? 'Escolha uma usina inimiga (termelétrica, eólica, solar, hidrelétrica ou nuclear) ou a Fonte Central de um inimigo'
+        : 'Escolha uma usina inimiga (termelétrica, eólica, solar, hidrelétrica ou nuclear)';
+      useHudStore.getState().pushEvent({ tick: this.snapshot?.tick ?? 0, text, tone: 'warn' });
       return;
     }
     this.send({ type: 'spy_sabotage', unitId: spy, targetId: b.snap.id });
@@ -5082,7 +5157,10 @@ export class GameRuntime {
       else sel.add(citizen);
       return;
     }
-    if (hit === null) return;
+    if (hit === null) {
+      if (!additive && this.onSpring(p)) this.openSpring();
+      return;
+    }
     this.citizens.selected.clear();
     const u = this.units.get(hit);
     if (double && u && u.snap.owner === this.mySlot) {
@@ -5324,6 +5402,7 @@ export class GameRuntime {
         builtRoads: this.roadCells,
         cityName: (seat) => s.buildings.find((b) => b.type === seat.type && b.cx === seat.cell.cx && b.cy === seat.cell.cy)?.city ?? null,
         lots: this.lotCells,
+        ...(this.map.spring ? { spring: this.map.spring } : {}),
       },
       this.mySlot,
       type,
@@ -5554,6 +5633,7 @@ export class GameRuntime {
       this.traffic.dispose();
       this.zoneOverlay.dispose();
       this.lotLayer.dispose();
+      this.springLayer?.dispose();
       this.fogTexture.dispose();
       this.renderer.dispose();
       this.renderer.forceContextLoss();
@@ -5603,6 +5683,7 @@ export class GameRuntime {
     this.roadLayer.dispose();
     this.zoneOverlay.dispose();
     this.lotLayer.dispose();
+    this.springLayer?.dispose();
     this.fogTexture.dispose();
     fogUniforms.uFogMap.value = null;
     cloudUniforms.uCloudMap.value = null;

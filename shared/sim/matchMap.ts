@@ -1,5 +1,6 @@
 import { CELL_SIZE, TERRAIN, Terrain } from './config.ts';
 import { Random } from './Random.ts';
+import { SPRING, springSite, type SpringSite } from './spring.ts';
 import type { Cell, MapData } from './types.ts';
 
 /**
@@ -22,7 +23,7 @@ export const MAP_TYPE_INFO: Record<MapType, { label: string; description: string
   continental: { label: 'Continental', description: 'Terra contínua com florestas, serras e planícies. O padrão.' },
   rivers: { label: 'Rios e Pontes', description: 'Rios largos entre as nações, cruzados só por pontes: pontos de estrangulamento.' },
   mountains: { label: 'Montanhoso', description: 'Cordilheiras com poucos passos, ferro farto e defesa forte; a artilharia vale mais.' },
-  desert: { label: 'Deserto', description: 'Pouca comida e madeira, muito petróleo: economia de comércio e veículos.' },
+  desert: { label: 'Deserto', description: 'Pouca comida e madeira, muito petróleo: economia de comércio e veículos. No centro, a Fonte Central dá comida a quem a controla.' },
   ocean: { label: 'Oceano Central', description: 'Um mar no centro e as nações na faixa de terra em volta: portos e navios de carga valem mais.' },
   islands: { label: 'Arquipélago', description: 'Cada nação na sua ilha, com o oceano entre elas e uma ilha central disputada: o contato é por navio de transporte e por avião.' },
 };
@@ -440,11 +441,46 @@ export function generateMatchMap(seed: number, opts: MatchMapOptions): MapData {
     }
   }
   if (type !== 'ocean') disc(c, c, 2.2, Terrain.Road, (t) => TERRAIN[t].passable);
+  // Fonte Central (2.1.0): no Deserto, um corredor de areia lisa (planície, sem marca no chão) em linha reta de cada base
+  // até a área limpa do centro: tira a mata, a lama, a água, a rocha e a passagem de estrada do caminho (a estrada só
+  // existia onde a linha cruzava rocha ou água, e mudava de nação para nação), para nenhuma nação chegar à fonte
+  // por um caminho mais caro que as outras (o terreno girado por ângulo arredonda diferente em cada setor)
+  if (desert) {
+    const ctr = c + 0.5;
+    for (const sp of spawns) {
+      const ax = sp.cx + 0.5;
+      const ay = sp.cy + 0.5;
+      const len = Math.hypot(ctr - ax, ctr - ay);
+      const steps = Math.ceil(len * 3);
+      for (let i = 0; i <= steps; i++) {
+        const px = ax + ((ctr - ax) * i) / steps;
+        const py = ay + ((ctr - ay) * i) / steps;
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const x = Math.floor(px) + dx;
+            const y = Math.floor(py) + dy;
+            if (!inside(x, y) || onNode(x, y) || Math.hypot(x + 0.5 - px, y + 0.5 - py) > 1.6) continue;
+            const t = terrain[y * size + x]!;
+            if (t !== Terrain.Fertile) terrain[y * size + x] = Terrain.Plains;
+          }
+      }
+    }
+  }
   // início garantido: os discos de recursos de cada base são repintados por cima das estradas e jazidas
   // (sem cobrir a estrada, que garante a passagem), para nenhuma nação perder células da primeira coleta
   paintKit((x, y, t) => {
     if (inside(x, y) && terrain[y * size + x] !== Terrain.Road && !onNode(x, y)) terrain[y * size + x] = t;
   });
 
-  return { width: size, height: size, cellSize: CELL_SIZE, seed: seed >>> 0, terrain, resourceNodes, spawns, kind: type };
+  // --- Fonte Central (2.1.0, só no Deserto): área plana e livre em volta do centro exato e o bloco no meio. O disco é
+  // medido do centro do mapa, então fica simétrico para qualquer número de nações (mesma distância para todas)
+  let spring: SpringSite | undefined;
+  if (desert) {
+    const r = SPRING.clearCells;
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) if (Math.hypot(x + 0.5 - (c + 0.5), y + 0.5 - (c + 0.5)) <= r) terrain[y * size + x] = Terrain.Plains;
+    spring = springSite(size);
+  }
+
+  return { width: size, height: size, cellSize: CELL_SIZE, seed: seed >>> 0, terrain, resourceNodes, spawns, kind: type, ...(spring ? { spring } : {}) };
 }

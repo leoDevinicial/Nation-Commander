@@ -7,6 +7,38 @@ import { MINIMAP_COLORS } from '../../game/render/TerrainFactory.ts';
 
 const SIZE = 180;
 
+/** Gota da Fonte Central: cor do dono (cinza sem dono), contorno âmbar piscando na manutenção, pulso na disputa. */
+function drawSpring(ctx: CanvasRenderingContext2D, s: { cx: number; cy: number; owner: number; maint: boolean; contested: boolean }, cellPx: number, now: number): void {
+  const x = s.cx * cellPx;
+  const y = s.cy * cellPx;
+  const r = 5.5;
+  if (s.contested) {
+    const k = (now / 900) % 1;
+    ctx.strokeStyle = `rgba(255,255,255,${0.8 * (1 - k)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y + 1, r + 2 + k * 8, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(x, y - r * 1.9);
+  ctx.bezierCurveTo(x + r * 0.35, y - r * 1.1, x + r, y - r * 0.35, x + r, y + r * 0.25);
+  ctx.arc(x, y + r * 0.25, r, 0, Math.PI);
+  ctx.bezierCurveTo(x - r, y - r * 0.35, x - r * 0.35, y - r * 1.1, x, y - r * 1.9);
+  ctx.closePath();
+  ctx.fillStyle = s.owner >= 0 ? factionColor(s.owner) : '#c9c4b5';
+  ctx.fill();
+  const blink = s.maint && Math.floor(now / 400) % 2 === 0;
+  ctx.strokeStyle = blink ? '#ffb21e' : '#0b0f14';
+  ctx.lineWidth = blink ? 2 : 1.2;
+  ctx.stroke();
+  // reflexo branco: lê como água mesmo na cor de qualquer nação
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath();
+  ctx.arc(x - r * 0.38, y + r * 0.05, r * 0.26, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 export function Minimap({ runtime }: { runtime: GameRuntime }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -62,6 +94,7 @@ export function Minimap({ runtime }: { runtime: GameRuntime }) {
         ctx.strokeStyle = '#0b0f14';
         ctx.strokeRect(b.cx * cellPx, b.cy * cellPx, b.size * cellPx, b.size * cellPx);
       }
+      if (d.spring) drawSpring(ctx, d.spring, cellPx, performance.now());
       for (const u of d.units) {
         ctx.fillStyle = u.selected ? '#ffffff' : factionColor(u.owner);
         ctx.fillRect(u.x * scale - 1.5, u.y * scale - 1.5, 3, 3);

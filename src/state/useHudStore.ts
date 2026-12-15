@@ -1,5 +1,5 @@
 import type { CityZoneStats, ZoneTax } from '../../shared/sim/zoning.ts';
-import type { AirView, CaravanView, TradeView } from '../../shared/sim/snapshot.ts';
+import type { AirView, CaravanView, SpringView, TradeView } from '../../shared/sim/snapshot.ts';
 import type { ModId } from '../../shared/sim/modernization.ts';
 import { create } from 'zustand';
 import type { BuildingType, DepositSize, MilitaryResearchId, ProducibleType, UnitType } from '../../shared/sim/config.ts';
@@ -197,6 +197,9 @@ export interface HudState {
   sandbox: { instant: boolean; aiActive: boolean; reveal: boolean } | null;
   /** Visão aproximada da câmera ligada. */
   closeUp: boolean;
+  /** Fonte Central (2.1.0, só no Deserto): o que o snapshot conta dela; `springOpen` é o painel aberto pelo clique. */
+  spring: SpringView | null;
+  springOpen: boolean;
   /** Interface de toque ativa (aparelho de toque ou toque detectado nesta partida). */
   touchUi: boolean;
   /** Pilotando um drone em primeira pessoa: a interface do mapa some e fica só o OSD do drone. */
@@ -217,7 +220,7 @@ export interface HudState {
 }
 
 /** Alerta mundial na faixa do topo (guerra, era, nuclear, Grande Projeto). */
-export type WorldAlertIcon = 'war' | 'era' | 'nuclear' | 'project' | 'satellite' | 'contact' | 'research' | 'global';
+export type WorldAlertIcon = 'war' | 'era' | 'nuclear' | 'project' | 'satellite' | 'contact' | 'research' | 'global' | 'spring';
 export interface WorldAlert {
   id: number;
   at: number;
@@ -266,6 +269,8 @@ export const useHudStore = create<HudState>((set) => ({
   perf: null,
   sandbox: null,
   closeUp: false,
+  spring: null,
+  springOpen: false,
   touchUi: false,
   fpv: false,
   powerView: false,

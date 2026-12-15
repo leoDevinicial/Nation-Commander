@@ -287,6 +287,12 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Uniforme de deserto da infantaria (1.8.46, `setSoldierTheater`, `DESERT_UNIFORMS`, `desertLook`): genérico, sem nada de país real.
   Fábrica de Veículos e Centro de Pesquisa Militar (2.0.9, `render/models/desertDress.ts`): mesmo desenho, só tom de sol e peças de clima.
   Cidadãos (2.0.3, `civilianMotion(dress)`, `CIVIL_OUTFIT`): roupa de trabalho pela tradição (Golfo: camisa comprida clara e pano de sol; tajique: jaqueta anil e belbog), colete e capacete na cor da nação.
+- Fonte Central (`docs/FONTE_CENTRAL.md`, 2.1.0): só no Deserto, estação de água no centro exato (`springSite`, mesma
+  distância e custo de caminho para todos; `shared/test/spring.test.ts`). Não é entidade: `SpringSystem`
+  (`shared/sim/spring.ts`) decide a posse por tropas a até 4 células (30 s; disputa entre lados em guerra), dá só comida
+  ao dono e nunca vitória; míssil/ogiva/espião (`spy_spring`) põem em manutenção (3/7 min), cidadãos do dono aceleram
+  (`spring_crew`). `SpringView` no snapshot (posse pública, captura só para quem vê), modelo em
+  `render/models/springStation.ts`, `SpringLayer`, `SpringPanel`. Publicar exige o Railway.
 - Poça de petróleo das jazidas (`docs/POCA_DE_PETROLEO.md`, 2.0.8): `render/oilPool.ts` (contorno por semente, espessura `aThick`
   que dá cor, aspereza, verniz e arco-íris, assentada no chão desenhado, viscosidade e bolhas no pixel; um material e uma malha
   para todas). Só visual; teste em `src/test/oleo.test.ts`.

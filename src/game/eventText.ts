@@ -13,6 +13,7 @@ const HALT_TEXT: Partial<Record<BuildingStatus, string>> = {
   no_input: 'sem matéria-prima',
 };
 import type { SimEvent } from '../../shared/sim/types.ts';
+import { SPRING } from '../../shared/sim/spring.ts';
 import { specDef, type SpecId } from '../../shared/sim/upgrades.ts';
 import { RANK_DAMAGE, RANK_HP, RANKS } from '../../shared/sim/veterancy.ts';
 import { ERAS } from '../../shared/sim/eras.ts';
@@ -305,5 +306,48 @@ export function worldAlertText(
           ? { icon: 'project', title: 'Grande Projeto concluído', text: label, tone: 'info', big: true, sub: 'O projeto já vale para o país inteiro.' }
           : { icon: 'project', title: 'Grande Projeto concluído', text: `${who} concluiu: ${label}`, tone: 'warn' };
     }
+  }
+}
+
+/** Fonte Central (2.1.0): o que vai para a faixa mundial (posse e manutenção, públicas) e o que fica só no registro. */
+export function springAlertText(
+  e: Extract<SimEvent, { type: 'spring' }>,
+  mySlot: number,
+  nameOf: (slot: number) => string,
+): { world: Omit<WorldAlert, 'id' | 'at'> | null; log: { text: string; tone: 'info' | 'good' | 'warn' | 'bad' } } | null {
+  const mine = e.owner === mySlot;
+  switch (e.phase) {
+    case 'captured': {
+      if (e.owner < 0) {
+        const log = { text: 'A Fonte Central ficou sem dono', tone: 'info' as const };
+        return { world: { icon: 'spring', title: 'Fonte Central', text: log.text, tone: 'info' }, log };
+      }
+      const lost = e.prev === mySlot;
+      const text = mine
+        ? 'Tomamos a Fonte Central: a comida dela agora abastece nossas cidades'
+        : lost
+          ? `Perdemos a Fonte Central para ${nameOf(e.owner)}`
+          : `${nameOf(e.owner)} tomou a Fonte Central`;
+      const tone = mine ? 'good' : lost ? 'bad' : 'warn';
+      return { world: { icon: 'spring', title: 'Fonte Central', text, tone }, log: { text, tone } };
+    }
+    case 'threatened':
+      return mine ? { world: null, log: { text: 'A Fonte Central está sendo disputada: mande tropas para segurá-la', tone: 'bad' } } : null;
+    case 'maintenance': {
+      const cause = e.cause === 'nuclear' ? 'uma ogiva nuclear' : e.cause === 'sabotage' ? 'uma sabotagem' : 'um míssil';
+      const minutes = Math.round((e.cause === 'nuclear' ? SPRING.nuclearSeconds : SPRING.maintSeconds) / 60);
+      const byUs = e.by === mySlot;
+      const text = byUs
+        ? `Nosso ataque parou a Fonte Central: em manutenção por ${minutes} min`
+        : mine
+          ? `A Fonte Central foi atingida por ${cause}: em manutenção por ${minutes} min (mande cidadãos para acelerar)`
+          : e.by !== undefined && e.by >= 0
+            ? `${nameOf(e.by)} atingiu a Fonte Central com ${cause}: em manutenção por ${minutes} min`
+            : `A Fonte Central foi atingida por ${cause}: em manutenção por ${minutes} min`;
+      const tone = byUs ? 'good' : mine ? 'bad' : 'warn';
+      return { world: { icon: 'spring', title: 'Fonte Central em manutenção', text, tone }, log: { text, tone } };
+    }
+    case 'restored':
+      return mine ? { world: null, log: { text: 'A Fonte Central voltou a funcionar', tone: 'good' } } : null;
   }
 }

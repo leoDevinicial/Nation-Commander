@@ -1,3 +1,4 @@
+import type { SpringCause, SpringPhase, SpringSite } from './spring.ts';
 import type { Era, EraAdvance } from './eras.ts';
 import type { MapType } from './matchMap.ts';
 import type { BuildingType, Cost, Goods, MilitaryResearchId, ProducibleType, ResourceType, Stockpile, Terrain, UnitType } from './config.ts';
@@ -49,8 +50,8 @@ export interface Unit {
   mods: ModId[];
   /** Modernização em andamento numa instalação: a unidade fica parada e não dispara. */
   refit: Refit | null;
-  /** Espião (23/11): sabotagem em andamento (usina-alvo e ticks já passados ao lado dela). */
-  sabotage?: { targetId: EntityId; ticks: number };
+  /** Espião (23/11): sabotagem em andamento (usina-alvo e ticks já passados ao lado dela; `spring`: a Fonte Central). */
+  sabotage?: { targetId: EntityId; ticks: number; spring?: true };
   order: UnitOrder;
   /** Alvo adquirido automaticamente (ordem idle/attackMove). */
   engageId: EntityId | null;
@@ -305,6 +306,8 @@ export interface MapData {
   spawns: Cell[];
   /** Tipo de mapa da partida (lote 4); ausente nos mapas antigos de dois jogadores. */
   kind?: MapType;
+  /** Fonte Central (2.1.0, só no Deserto): bloco no centro exato do mapa (`shared/sim/spring.ts`). */
+  spring?: SpringSite;
 }
 
 export type SimEvent =
@@ -413,6 +416,12 @@ export type SimEvent =
    * Sem posição (não revela onde fica a obra).
    */
   | { type: 'world'; tick: number; kind: 'war' | 'era' | 'nuclear' | 'project'; slot: Slot; other?: Slot; era?: number; buildingType?: BuildingType; phase: 'started' | 'completed' }
+  /**
+   * Fonte Central (2.1.0): tomada (`owner` = novo dono, `prev` = o anterior), manutenção (`cause`; `by` só no míssil e
+   * na ogiva: a sabotagem é anônima) e volta, para todos; `threatened` (começou a ser tomada ou disputada) só ao dono,
+   * sem dizer por quem.
+   */
+  | { type: 'spring'; tick: number; phase: SpringPhase; owner: Slot | -1; prev?: Slot; by?: Slot; cause?: SpringCause; pos: Vec2 }
   /** Tsunami (11/11): ogiva nuclear explodiu na água; a frente anda `speed` (mundo/s) até `radius` pela água. */
   | { type: 'tsunami'; tick: number; owner: Slot; pos: Vec2; speed: number; radius: number }
   | { type: 'missile'; tick: number; owner: Slot; launchId: number; state: string; text: string; from: Vec2; target: Vec2; targetOwner: Slot; gen?: number; nuclear?: boolean; cruise?: boolean; damage?: number; destroyed?: number; casualties?: number }

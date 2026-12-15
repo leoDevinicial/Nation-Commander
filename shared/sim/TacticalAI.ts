@@ -15,6 +15,8 @@ import { AIRCRAFT, MISSILE, type AircraftType } from './air.ts';
 import { roadLink } from './caravans.ts';
 import { MARKET, MARKET_RESOURCES, marketPrice, type MarketResource } from './market.ts';
 import { POWER, POWER_GEN, POWER_USE, powerUse } from './power.ts';
+import { SPRING, springCounts } from './spring.ts';
+import type { Difficulty } from './difficulty.ts';
 
 /** A IA começa a zonear depois da arrancada da economia (6 min): os primeiros lotes vêm entre 8 e 12. */
 export const AI_ZONING_FROM_TICK = 6 * 60 * TICK_RATE;
@@ -144,6 +146,17 @@ export const AI_ROAD_PRODUCTION_MAX_CELLS = 10;
 export const AI_ROAD_PRODUCTION_RESERVE = 200;
 
 /** Força aproximada de uma unidade: dano por segundo × vida (raiz, para ficar na escala do custo). */
+/**
+ * Fonte Central (2.1.0, só no Deserto): a partir de quando a IA disputa, quantas tropas manda para tomar, quantas
+ * deixa de guarda quando é dona e a vantagem que exige sobre o inimigo visto lá. Fácil e Normal disputam menos.
+ */
+export const AI_SPRING: Record<Difficulty, { fromMinutes: number; group: number; guard: number; ratio: number }> = {
+  easy: { fromMinutes: 14, group: 2, guard: 1, ratio: 2.5 },
+  normal: { fromMinutes: 9, group: 3, guard: 2, ratio: 2 },
+  hard: { fromMinutes: 5, group: 4, guard: 3, ratio: 1.5 },
+  brutal: { fromMinutes: 3, group: 6, guard: 4, ratio: 1.2 },
+};
+
 export function unitStrength(u: Unit): number {
   const w = UNITS[u.type].weapon;
   return Math.sqrt((w.damage / w.cooldown) * Math.max(1, u.hp));
@@ -816,6 +829,9 @@ export class TacticalAI {
     // --- mercado interno: vende o excedente por suprimentos (o gargalo do meio de partida)
     this.planMarket(sim, mine, cap, res, cmds);
 
+    // --- Fonte Central (2.1.0, Deserto): toma quando tem vantagem, deixa guarda quando é dona e manda a equipe da manutenção
+    this.planSpring(sim, army, committed, pop.idle, cmds);
+
     // --- explorador: percorre a vizinhança e o centro do mapa (acha depósitos e o inimigo); fora da onda
     this.planScout(sim, hq, army, committed, cmds);
 
@@ -969,6 +985,47 @@ export class TacticalAI {
    * território dele mais perto da base da IA (a borda, onde ficam fazendas e serrarias) e manda 2 a
    * 3 tropas da guarnição. O servidor abre o incidente antes de aplicar a ordem.
    */
+  /**
+   * Fonte Central (2.1.0): as tropas que já estão lá e paradas ficam de guarda (fora da onda e da reunião); faltando
+   * gente, manda um grupo de tropas paradas (sem explorador, engenheiro nem artilharia) se a força delas passa a do
+   * inimigo visto perto da fonte pela margem da dificuldade, sem tirar a guarnição mínima de casa. Uma fonte de quem
+   * está em paz com a IA e com o dono lá não é disputada (só se tornaria impasse). Dona em manutenção, manda cidadãos.
+   */
+  private planSpring(sim: Simulation, army: Unit[], committed: Set<number>, idleCitizens: number, cmds: Command[]): void {
+    const sp = sim.spring;
+    const c = sp.center();
+    if (!c) return;
+    const cfg = AI_SPRING[sim.difficulty];
+    if (sim.tick < cfg.fromMinutes * 60 * TICK_RATE) return;
+    if (sp.owner === this.slot && sp.maint > 0 && sp.crewTarget === 0 && idleCitizens > 0) cmds.push({ type: 'spring_crew', count: Math.min(SPRING.repairers, idleCitizens) });
+    const fighter = (u: Unit) => springCounts(u) && u.type !== 'scout' && u.type !== 'engineer' && UNITS[u.type].weapon.minRange === undefined;
+    const want = sp.owner === this.slot ? cfg.guard : cfg.group;
+    // de guarda, só as que a fonte precisa: as que sobram (depois de tomar) voltam a reunir-se no QG
+    const here = army.filter((u) => fighter(u) && sp.near(u.pos, SPRING.captureCells)).slice(0, Math.max(want, sp.owner === this.slot ? 0 : Infinity));
+    for (const u of here) if (u.order.kind === 'idle') committed.add(u.id);
+    if (here.length >= want) return;
+    const rivals = sim.units.filter((e) => !sp.friendly(this.slot, e.owner) && springCounts(e) && sp.near(e.pos, SPRING.captureCells + 6) && sim.canSee(this.slot, e));
+    const o = sp.owner;
+    if (o >= 0 && !sp.friendly(this.slot, o) && !sim.hostile(this.slot, o) && rivals.some((e) => sp.friendly(e.owner, o))) return;
+    const enemy = rivals.filter((e) => sim.hostile(this.slot, e.owner)).reduce((a, e) => a + unitStrength(e), 0);
+    const pool = army
+      .filter((u) => fighter(u) && !committed.has(u.id) && u.order.kind === 'idle' && u.engageId === null && !u.refit)
+      .sort((a, b) => dist(a.pos, c) - dist(b.pos, c) || a.id - b.id);
+    const go: Unit[] = [];
+    let force = here.reduce((a, u) => a + unitStrength(u), 0);
+    for (const u of pool) {
+      if (pool.length - go.length <= AI_MIN_DEFENSE) break;
+      if (here.length + go.length >= want && force >= cfg.ratio * enemy) break;
+      go.push(u);
+      force += unitStrength(u);
+    }
+    // sem vantagem (ou sem gente para mandar), não vai: perder o grupo não vale a comida
+    if (!go.length || here.length + go.length < want || force < cfg.ratio * enemy) return;
+    const to = sp.approach(go[0]!.pos, 1);
+    cmds.push({ type: 'attack_move', unitIds: go.map((u) => u.id), x: to.x, y: to.y });
+    for (const u of go) committed.add(u.id);
+  }
+
   private planHarass(sim: Simulation, hq: Building, army: Unit[], committed: Set<number>, cmds: Command[]): void {
     if (sim.tick < AI_HARASS_FIRST_TICK || sim.tick - this.lastHarassTick < AI_HARASS_EVERY_TICKS) return;
     const objective = this.enemyObjective(sim);

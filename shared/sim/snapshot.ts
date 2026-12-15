@@ -7,6 +7,7 @@ import type { BuildingStatus, EntityId, SimEvent, Slot, UnitActivity, Vec2 } fro
 import { buildingEffects, type SpecId } from './upgrades.ts';
 import { combineMods, type ModId } from './modernization.ts';
 import { DRONE } from './drones.ts';
+import { SPRING, type SpringCause, type SpringState } from './spring.ts';
 import { AIRCRAFT, IRON_DOME, MISSILE, NUCLEAR, type AircraftState, type AircraftType, type LaunchState, type MissionKind, type MissionResult, type MissionState } from './air.ts';
 import { caravanIncome, type CaravanState } from './caravans.ts';
 import { TRADE_RESOURCES, TRANSPORT_MODES, type ShipmentState, type TradeContract, type TradeItem, type TradeListing, type TradeResource, type TransportMode } from './trade.ts';
@@ -252,6 +253,8 @@ export interface Snapshot {
   caravans?: CaravanView[];
   /** Minas que o observador vê (as próprias e as inimigas detectadas). */
   mines?: { id: number; owner: Slot; x: number; y: number; clearing?: number }[];
+  /** Fonte Central (2.1.0, só no Deserto; `SpringView`). */
+  spring?: SpringView;
   /** Território (um caractere por célula), enviado só quando muda (ver `territoryVersion`). */
   territory?: string;
   territoryVersion: number;
@@ -267,6 +270,31 @@ export interface Snapshot {
    * (célula, setor) e o resto só do próprio jogador.
    */
   zoning?: { version: number; lots: number[]; zones: number[]; tax: ZoneTax; cities: CityZoneStats[] };
+}
+
+/**
+ * Fonte Central vista pelo jogador. Dono, manutenção e proteção são públicos (anunciados a todos); a disputa (estado,
+ * progresso e quem toma) só para quem vê a estação agora; o dono sabe que está sendo tomada ou disputada mesmo sem ver,
+ * mas não por quem; a equipe da manutenção e se está rendendo, só ele.
+ */
+export interface SpringView {
+  owner: number;
+  /** Manutenção: fração que ainda falta (0–1), segundos que faltam no ritmo atual e a causa. */
+  maint?: number;
+  maintLeft?: number;
+  cause?: SpringCause;
+  /** Na proteção depois de voltar (segundos que faltam). */
+  guard?: number;
+  state?: SpringState;
+  /** Captura em andamento (0–1) e de quem. */
+  progress?: number;
+  claimant?: number;
+  /** Só do dono: comida já entregue desde a posse. */
+  delivered?: number;
+  /** Só do dono: equipe pedida e em serviço, e se está rendendo comida agora. */
+  crew?: number;
+  crewTarget?: number;
+  producing?: true;
 }
 
 /** Memória de um jogador sobre edifícios inimigos já avistados (névoa de guerra). */
@@ -484,6 +512,7 @@ export function makeSnapshot(sim: Simulation, events: SimEvent[], viewer?: Viewe
       }
       return list.length ? { caravans: list } : {};
     })(),
+    ...springFor(sim, viewer?.slot),
     ...(() => {
       const list = sim.mines.mines
         .filter((m) => !viewer || sim.mines.visibleTo(m, viewer.slot))
@@ -491,6 +520,36 @@ export function makeSnapshot(sim: Simulation, events: SimEvent[], viewer?: Viewe
       return list.length ? { mines: list } : {};
     })(),
   };
+}
+
+function springFor(sim: Simulation, slot: Slot | undefined): { spring?: SpringView } {
+  const sp = sim.spring;
+  const c = sp.center();
+  if (!c) return {};
+  const v: SpringView = { owner: sp.owner };
+  if (sp.maint > 0) {
+    v.maint = r2(sp.maint / Math.max(1, sp.maintTotal));
+    v.maintLeft = Math.ceil(sp.maint / (TICK_RATE * sp.maintRate));
+    if (sp.cause) v.cause = sp.cause;
+  }
+  const guard = sp.guardUntil - sim.tick;
+  if (guard > 0 && sp.maint <= 0) v.guard = Math.ceil(guard / TICK_RATE);
+  const owner = slot !== undefined && sp.owner === slot;
+  const sees = slot === undefined || sim.isVisibleTo(slot, c);
+  if (sp.state !== 'idle' && (sees || (owner && (sp.state === 'capturing' || sp.state === 'contested')))) {
+    v.state = sp.state;
+    if (sp.progress > 0) v.progress = r2(sp.progress / (SPRING.captureSeconds * TICK_RATE));
+    if (sees && sp.claimant >= 0 && sp.state === 'capturing') v.claimant = sp.claimant;
+  }
+  if (owner || slot === undefined) {
+    if (sp.crewTarget > 0) {
+      v.crewTarget = sp.crewTarget;
+      v.crew = sp.crew;
+    }
+    if (sp.producing) v.producing = true;
+    if (owner && sp.delivered > 0) v.delivered = Math.floor(sp.delivered);
+  }
+  return { spring: v };
 }
 
 function ownBuildingDetail(sim: Simulation, b: Parameters<Simulation['buildingRate']>[0]): Partial<BuildingSnapshot> {
@@ -831,6 +890,9 @@ function eventVisible(sim: Simulation, e: SimEvent, slot: Slot): boolean {
       return e.aggressor === slot || e.victim === slot;
     case 'player_defeated':
       return true;
+    case 'spring':
+      // Fonte Central (2.1.0): tomada, manutenção e volta são anunciadas a todos; o aviso de disputa, só ao dono
+      return e.phase !== 'threatened' || e.owner === slot;
   }
 }
 

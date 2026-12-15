@@ -902,6 +902,7 @@ export class Room {
       resourceNodes: sim.map.resourceNodes,
       spawns: sim.map.spawns,
       ...(sim.map.kind ? { mapKind: sim.map.kind } : {}),
+      ...(sim.map.spring ? { spring: sim.map.spring } : {}),
       tickRate: TICK_RATE,
       snapshotEvery: SNAPSHOT_EVERY,
       canControlSpeed: this.mode !== 'pvp',

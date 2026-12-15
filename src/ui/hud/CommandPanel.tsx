@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SPRING } from '../../../shared/sim/spring.ts';
 import { RANK_DAMAGE, RANK_HP, RANKS } from '../../../shared/sim/veterancy.ts';
 import { policyEffects } from '../../../shared/strategic/policies.ts';
 import { useMyBonus } from '../../state/myCountry.ts';
@@ -246,7 +247,10 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
             <ModeHint title="Demolir" text={`${touch ? 'Toque' : 'Clique'} numa construção ou estrada sua para derrubar na hora (sem devolver o custo). O QG fica. ${touch ? 'Cancelar' : 'Botão direito ou Esc'} sai do modo.`} />
           )}
           {mode.kind === 'sabotage' && (
-            <ModeHint title="Sabotar usina" text={`${touch ? 'Toque' : 'Clique'} numa usina de quem está em guerra com você. O espião vai até ela, fica ${SPY.sabotageSeconds} s ao lado e a desliga por ${SPY.outageSeconds} s (ele é consumido).`} />
+            <>
+              <ModeHint title="Sabotar usina" text={`${touch ? 'Toque' : 'Clique'} numa usina de quem está em guerra com você. O espião vai até ela, fica ${SPY.sabotageSeconds} s ao lado e a desliga por ${SPY.outageSeconds} s (ele é consumido).`} />
+              {runtime.map.spring && <div className="mt-1 text-xs text-ink-400">{`Na Fonte Central de um inimigo, a sabotagem a põe em manutenção por ${SPRING.maintSeconds / 60} min, sem revelar quem mandou.`}</div>}
+            </>
           )}
           {mode.kind === 'attack_road' && <ModeHint title="Atacar estrada" text={`${touch ? 'Toque' : 'Clique'} numa célula de estrada ou rodovia inimiga à vista. As tropas vão até lá e destroem o asfalto (estrada: ${ROAD.hp} de vida; rodovia: ${HIGHWAY.hp}).`} />}
           {mode.kind === 'attack_move' && <ModeHint title="Avançar atacando" text={`${touch ? 'Toque' : 'Clique'} no destino. As unidades atacam o que encontrarem pelo caminho.`} />}

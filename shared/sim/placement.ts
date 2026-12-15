@@ -2,6 +2,7 @@ import { BUILDINGS, buildingCost, canAfford, CITY, TERRAIN, ownedOfType, UNITS, 
 import type { DepositIndex } from './deposits.ts';
 import { chooseClaims, claimedBy, sitesByDeposit } from './gathering.ts';
 import { cityCount } from './cities.ts';
+import { SPRING, springGap, type SpringSite } from './spring.ts';
 import type { Cell, Slot } from './types.ts';
 
 const WATER = 4 as Terrain;
@@ -38,7 +39,12 @@ export interface PlacementWorld {
   deposits: DepositIndex;
   /** Células de estrada construídas pelos jogadores (levam tropas, comboios e energia): nada vai em cima delas. */
   builtRoads?: { has(i: number): boolean };
+  /** Fonte Central (2.1.0): o bloco e a faixa de captura são de todos; ninguém constrói ali. */
+  spring?: SpringSite;
 }
+
+/** Mensagem da recusa de obra na área da Fonte Central. */
+export const SPRING_AREA_ERROR = 'Área da Fonte Central: ninguém constrói aqui';
 
 /** Motivo pelo qual não se pode construir, ou null se a posição é válida. */
 export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType, cell: Cell): string | null {
@@ -55,6 +61,7 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
       // na margem da água (porto); o resto da lama segue impróprio
       const ok = t !== undefined && (TERRAIN[t].buildable || t === FOREST || (t === MUD && !!def.nearWater));
       if (!ok) return 'Terreno impróprio para construção';
+      if (w.spring && springGap(w.spring, x + 0.5, y + 0.5) <= SPRING.captureCells + 1) return SPRING_AREA_ERROR;
       // a estrada construída leva tropas, comboios e energia: nada vai em cima dela (as do mapa seguem livres)
       if (t === ROAD && w.builtRoads?.has(y * w.width + x)) return 'Estrada no caminho: construa ao lado dela';
       const occupied = buildings.some((b) => {

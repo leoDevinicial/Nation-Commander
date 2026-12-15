@@ -6,6 +6,7 @@ import { isAircraftType, type AircraftType, type MissionKind } from './air.ts';
 import { TRADE_RESOURCES, TRANSPORT_MODES, type TradeResource, type TransportMode } from './trade.ts';
 import { isMarketResource, type MarketResource } from './market.ts';
 import { isZoneKind, ZONING, type ZoneKind } from './zoning.ts';
+import { SPRING } from './spring.ts';
 
 /** Lista de células (índices na grade) de um comando de zoneamento. */
 const isCellList = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.length <= ZONING.maxCellsPerCommand && v.every((x) => Number.isInteger(x) && x >= 0 && x < 1 << 20);
@@ -73,6 +74,9 @@ export type Command =
   | { type: 'aid_ally'; unitIds: EntityId[]; ally: number }
   /** Espião (23/11): sabotar uma usina inimiga. */
   | { type: 'spy_sabotage'; unitId: EntityId; targetId: EntityId }
+  /** Fonte Central (2.1.0): espião sabota a estação (manutenção, anônima) e o dono manda cidadãos à manutenção. */
+  | { type: 'spy_spring'; unitId: EntityId }
+  | { type: 'spring_crew'; count: number }
   | { type: 'trade_withdraw'; listingId: number }
   | { type: 'trade_cancel'; contractId: number }
   | { type: 'trade_world'; side: 'buy' | 'sell'; resource: TradeResource; quantity: number; mode: TransportMode }
@@ -242,6 +246,11 @@ export function parseCommand(raw: unknown): Command | null {
     }
     case 'spy_sabotage':
       return isId(raw.unitId) && isId(raw.targetId) ? { type: 'spy_sabotage', unitId: raw.unitId as EntityId, targetId: raw.targetId as EntityId } : null;
+    case 'spy_spring':
+      return isId(raw.unitId) ? { type: 'spy_spring', unitId: raw.unitId as EntityId } : null;
+    case 'spring_crew':
+      if (!Number.isInteger(raw.count) || (raw.count as number) < 0 || (raw.count as number) > SPRING.repairers) return null;
+      return { type: 'spring_crew', count: raw.count as number };
     case 'aid_ally':
       if (!isIdList(raw.unitIds) || !Number.isInteger(raw.ally) || (raw.ally as number) < 0 || (raw.ally as number) > 15) return null;
       return { type: 'aid_ally', unitIds: [...new Set(raw.unitIds)], ally: raw.ally as number };

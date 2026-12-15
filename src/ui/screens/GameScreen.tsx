@@ -34,6 +34,7 @@ import { battleSnapshotBuffer, useOpsStore } from '../../state/useOpsStore.ts';
 import { OperationalMap } from '../geo/OperationalMap.tsx';
 import { ToolWheel } from '../hud/ToolWheel.tsx';
 import { PowerAlert } from '../hud/PowerAlert.tsx';
+import { SpringPanel } from '../hud/SpringPanel.tsx';
 import { CapitalAlert } from '../hud/CapitalAlert.tsx';
 import { SuspendVote } from '../hud/SuspendVote.tsx';
 import { reportDiag, setInMatch, useGfxHealth } from '../../lib/clientDiag.ts';
@@ -346,6 +347,7 @@ export function GameScreen() {
             <div className="pointer-events-none absolute right-[4.5rem] bottom-2 left-2 flex items-end gap-2 sm:right-[5.5rem] sm:bottom-3 sm:left-3 sm:gap-3">
               <Minimap key={battleActive ? 'b' : 't'} runtime={active} />
               <CommandPanel runtime={active} />
+              {!battleActive && <SpringPanel runtime={runtime} />}
             </div>
           )}
           {!globeOpen && !nationalOpen && !battleActive && <ToolWheel runtime={runtime} />}

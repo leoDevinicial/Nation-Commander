@@ -5,6 +5,8 @@ import type { MapData } from '../../../shared/sim/types.ts';
 import { withFog } from './materials.ts';
 import { PartBuilder, modelDetail, setModelDetail } from './models/kit.ts';
 import { GULF } from './models/desertStyle.ts';
+import { SPRING_GROUND_CELLS } from './models/springStation.ts';
+import { springGap } from '../../../shared/sim/spring.ts';
 
 /**
  * Paisagem do mapa Deserto (16/12, 1.8.41; só visual, nenhuma regra muda). Em vez de um chão todo de areia, o deserto
@@ -370,9 +372,12 @@ function buildDesertDecor(map: MapData, quality: 'low' | 'high', groundY: (x: nu
 
   // nada nasce na poça de petróleo das jazidas (a árvore e o capim saíam de dentro do óleo)
   const onOil = oilClearance(map);
+  // nem na Fonte Central (2.1.0): o complexo, as faixas de plantio e a calçada em volta têm desenho próprio
+  const sp = map.spring;
+  const onSpring = (x: number, z: number) => !!sp && springGap(sp, x / cs, z / cs) <= SPRING_GROUND_CELLS;
   for (const list of [...palms, acacias, olives, figs, saltbush, shrubs, tufts, pebbles]) {
     let w = 0;
-    for (const it of list) if (!onOil(it.x, it.z)) list[w++] = it;
+    for (const it of list) if (!onOil(it.x, it.z) && !onSpring(it.x, it.z)) list[w++] = it;
     list.length = w;
   }
 
