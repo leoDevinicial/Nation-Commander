@@ -1,3 +1,4 @@
+import { setModelDetail } from '../game/render/models/kit.ts';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { Terrain } from '../../shared/sim/config.ts';
@@ -26,11 +27,28 @@ describe('paisagem do deserto', () => {
     expect(meshes.length).toBeGreaterThanOrEqual(5);
     expect(tracked.length).toBe(meshes.length * 2);
     const forest = map.terrain.filter((t) => t === Terrain.Forest).length;
-    const palms = meshes.slice(0, 3).reduce((n, m) => n + m.count, 0);
+    const palms = meshes.filter((m) => m.name === 'palm').reduce((n, m) => n + m.count, 0);
     // (1.8.43) parte do palmeiral virou figueira
     expect(palms).toBeGreaterThanOrEqual(forest * 1.8);
     const total = meshes.reduce((n, m) => n + m.count, 0);
     expect(total).toBeLessThan(map.width * map.height * 0.4);
     for (const d of disposables) d.dispose();
+  });
+  it('vegetação leve em qualquer detalhe e dividida em blocos para o recorte pela câmera (1.8.45)', () => {
+    const tris = (detail: 'standard' | 'cinematic'): number => {
+      setModelDetail(detail);
+      const g = desertDecor(map, 'high', () => 0, () => {}, []);
+      setModelDetail('standard');
+      let n = 0;
+      for (const m of g.children as THREE.InstancedMesh[]) {
+        const geo = m.geometry;
+        n += ((geo.index ? geo.index.count : geo.attributes.position!.count) / 3) * m.count;
+      }
+      return n;
+    };
+    expect(tris('cinematic')).toBe(tris('standard'));
+    const g = desertDecor(map, 'high', () => 0, () => {}, []);
+    const side = Math.max(map.width, map.height) * map.cellSize;
+    for (const m of g.children as THREE.InstancedMesh[]) expect(m.boundingSphere!.radius).toBeLessThan(side * 0.5);
   });
 });

@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.45',
+    date: '16/12/2026',
+    items: [
+      "Mapa Deserto bem mais leve. A vegetação (tamareiras, oliveiras, figueiras, moitas e pedras) tinha milhares de cópias desenhadas o tempo todo, inclusive fora da tela, e nos gráficos Ultra e Cinemático cada planta ficava duas ou três vezes mais pesada: até 7 milhões de triângulos num mapa de 4 nações. Agora são até ~740 mil, divididos em blocos que só são desenhados quando aparecem na câmera. O chão do deserto lê o ruído de uma textura em vez de calculá-lo em cada pixel, e as marcas na areia vão para a placa de vídeo em poucas chamadas.",
+    ],
+  },
+  {
     version: '1.8.44',
     date: '16/12/2026',
     items: [

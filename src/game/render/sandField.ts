@@ -231,8 +231,8 @@ export class SandField {
   }
 
   /**
-   * Envia à placa só as linhas dos blocos mudados. Com muitos blocos (o vento passando por um mapa todo marcado), uma
-   * cópia inteira sai mais barata que milhares de pedaços.
+   * Envia à placa só as faixas de blocos mudadas (1.8.45): cada faixa de blocos é uma tira contígua da textura (32
+   * linhas inteiras), então vai numa chamada só, em vez de uma por linha de cada bloco (centenas por quadro no combate).
    */
   flush(): void {
     if (!this.dirty.size) return;
@@ -243,11 +243,9 @@ export class SandField {
       this.texture.needsUpdate = true;
       return;
     }
-    for (const t of this.dirty) {
-      const tx = t % this.tilesX;
-      const ty = (t - tx) / this.tilesX;
-      for (let iz = ty * TILE; iz < (ty + 1) * TILE; iz++) this.texture.addUpdateRange((iz * s + tx * TILE) * 4, TILE * 4);
-    }
+    const bands = new Set<number>();
+    for (const t of this.dirty) bands.add(Math.floor(t / this.tilesX));
+    for (const ty of bands) this.texture.addUpdateRange(ty * TILE * s * 4, TILE * s * 4);
     this.dirty.clear();
     this.texture.needsUpdate = true;
   }
@@ -278,7 +276,7 @@ function settle(v: number, frac: number): number {
  * (`DESERT_GROUND_GLSL`) as preenche e o bloco da normal (`SAND_NORMAL_GLSL`) as lê.
  */
 export const SAND_COMMON_GLSL = /* glsl */ `
-  float ncSandSoft = 0.0; float ncErg = 0.0; float ncDuneS = 0.0; float ncDuneK = 0.0; float ncRipPh = 0.0;
+  float ncSandSoft = 0.0; float ncSandC = 0.0; float ncSandChurn = 0.0; float ncErg = 0.0; float ncDuneS = 0.0; float ncDuneK = 0.0; float ncRipPh = 0.0;
   uniform sampler2D uSand; uniform float uSandSpan; uniform float uSandTexel; uniform float uWindTime;
   float ncSandH(vec2 p) { vec4 s = texture2D(uSand, p / uSandSpan); return s.g * 0.55 - s.r; }
 `;
@@ -290,13 +288,12 @@ export const SAND_COMMON_GLSL = /* glsl */ `
 export const SAND_NORMAL_GLSL = /* glsl */ `
   {
     float e = uSandTexel * uSandSpan;
-    float hL = ncSandH(vFogXZ - vec2(e, 0.0));
+    // diferença para a frente a partir do centro já lido na cor (1.8.45: 2 leituras em vez de 5)
     float hR = ncSandH(vFogXZ + vec2(e, 0.0));
-    float hD = ncSandH(vFogXZ - vec2(0.0, e));
     float hU = ncSandH(vFogXZ + vec2(0.0, e));
-    float churnN = texture2D(uSand, vFogXZ / uSandSpan).b;
+    float churnN = ncSandChurn;
     // marcas: profundidade de até ~1 unidade (cratera funda), sulco de ~0,2 (inclinação = diferença / distância)
-    vec2 g = vec2(hR - hL, hU - hD) * (1.0 / (2.0 * e));
+    vec2 g = vec2(hR - ncSandC, hU - ncSandC) * (1.0 / e);
     // duna: encosta longa ao vento e face de deslizamento curta (o mesmo dente de serra da cor), ~1,2 de altura
     vec2 wd = vec2(0.86, 0.51);
     float duneSlope = (ncDuneS < 0.8 ? 1.0 / 0.8 : -1.0 / 0.2) * (1.2 / 11.0) * ncDuneK;
@@ -316,6 +313,8 @@ export const SAND_NORMAL_GLSL = /* glsl */ `
 export const SAND_COLOR_GLSL = /* glsl */ `
   {
     vec4 sm = texture2D(uSand, vFogXZ / uSandSpan);
+    ncSandC = sm.g * 0.55 - sm.r;
+    ncSandChurn = sm.b;
     float churn = sm.b * ncSandSoft;
     // revolvida: mais escura e quente (a areia de baixo, úmida, sem o branqueado do sol); fundo do buraco na sombra;
     // monte (borda da cratera, cordão do sulco) pega o sol e clareia

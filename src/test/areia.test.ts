@@ -52,13 +52,15 @@ describe('areia que guarda as marcas', () => {
     s.dispose();
   });
 
-  it('só os blocos tocados vão para a placa, linha a linha', () => {
+  it('só as faixas de blocos tocadas vão para a placa, uma chamada por faixa', () => {
     const s = new SandField(256, 256);
     s.texture.updateRanges.length = 0;
     s.step(10, 10);
+    s.step(200, 10);
     s.flush();
-    expect(s.texture.updateRanges.length).toBe(32);
-    expect(s.texture.updateRanges.every((r) => r.count === 32 * 4)).toBe(true);
+    // as duas pisadas caem na mesma faixa de blocos: uma tira só, de 32 linhas inteiras
+    expect(s.texture.updateRanges.length).toBe(1);
+    expect(s.texture.updateRanges[0]!.count).toBe(32 * s.size * 4);
     s.dispose();
   });
 });

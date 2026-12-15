@@ -146,3 +146,22 @@ crescente. A cor da nação continua só em bandeira, toldo, lona e manta.
 Orçamento: de ~1.300 (QG tajique) a ~6.100 triângulos (QG do Golfo). O Centro de Comando do deserto, como os outros
 modelos regionais, não desenha os módulos de melhoria (`HQ_ANCHORS` só valem para o modelo padrão). Teste em
 `src/test/arquiteturaDeserto.test.ts`.
+
+## Desempenho do Deserto (1.8.45)
+
+Medido num mapa de 4 nações: a vegetação da paisagem tinha 7.148 cópias e ~1 milhão de triângulos no detalhe padrão,
+3,3 milhões no Ultra e 7,3 milhões no Cinemático (o kit dobra e triplica as faces de esferas e cilindros), numa malha
+só por espécie, que nunca saía da tela.
+
+- `desertDecor` monta a vegetação sempre no detalhe padrão (`setModelDetail('standard')` durante a montagem).
+- Plantas mais leves com a mesma silhueta: tamareira própria da paisagem (~120 triângulos, a `datePalm` dos prédios
+  continua igual), oliveira, figueira, erva-sal e capim com menos peças; capim um pouco mais raro.
+- Blocos de 40×40 células (`DECOR_CHUNK`): cada espécie vira uma malha por bloco, com a esfera de contorno própria,
+  e o que está fora da câmera não é desenhado. Resultado: ~740 mil triângulos no máximo, em qualquer detalhe.
+- Ruído do chão em textura (`desertNoiseTexture`, 256², repete sem emenda, com mipmap): `ncDN`/`ncDF` viram uma
+  leitura cada, no lugar de ~60 senos por pixel.
+- Normal das marcas na areia com 2 leituras (diferença para a frente a partir do centro já lido na cor), não 5.
+- `SandField.flush` envia uma faixa contígua por linha de blocos, não uma chamada por linha de texel.
+
+Testes em `src/test/paisagemDeserto.test.ts` e `src/test/areia.test.ts`.
+

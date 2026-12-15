@@ -3,8 +3,8 @@ import { Terrain } from '../../../shared/sim/config.ts';
 import { Random } from '../../../shared/sim/Random.ts';
 import type { MapData } from '../../../shared/sim/types.ts';
 import { withFog } from './materials.ts';
-import { PartBuilder } from './models/kit.ts';
-import { datePalm } from './models/desertStyle.ts';
+import { PartBuilder, modelDetail, setModelDetail } from './models/kit.ts';
+import { GULF } from './models/desertStyle.ts';
 
 /**
  * Paisagem do mapa Deserto (16/12, 1.8.41; só visual, nenhuma regra muda). Em vez de um chão todo de areia, o deserto
@@ -49,13 +49,63 @@ export function oasisWeights(map: MapData): Uint8Array {
  * do terreno), `tuv`, `macro`, `vFogXZ` e as texturas do chão; `uOasis` é o mapa de `oasisWeights`.
  */
 export const DESERT_NOISE_GLSL = /* glsl */ `
-  float ncDH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float ncDN(vec2 p) {
-    vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(ncDH(i), ncDH(i + vec2(1.0, 0.0)), f.x), mix(ncDH(i + vec2(0.0, 1.0)), ncDH(i + vec2(1.0, 1.0)), f.x), f.y);
-  }
-  float ncDF(vec2 p) { return ncDN(p) * 0.55 + ncDN(p * 2.03 + 7.1) * 0.3 + ncDN(p * 4.1 + 3.7) * 0.15; }
+  uniform sampler2D uDNoise;
+  float ncDN(vec2 p) { return texture2D(uDNoise, p * (1.0 / 64.0)).g; }
+  float ncDF(vec2 p) { return texture2D(uDNoise, p * (1.0 / 64.0)).r; }
 `;
+
+/** Lado da textura de ruído do Deserto e quantos pontos da grade do ruído ela cobre (repete sem emenda). */
+const NOISE_TEX = 256;
+const NOISE_PERIOD = 64;
+
+/**
+ * Ruído do chão do Deserto pré-calculado (1.8.45): antes o shader calculava ~15 ruídos de valor por pixel (≈60 senos),
+ * o que deixava o Deserto 30–40% mais pesado que os outros mapas. Agora cada ruído é uma leitura de textura: G é o
+ * ruído de valor (`ncDN`) e R a soma de três oitavas (`ncDF`), com período de 64 pontos da grade, sem emenda.
+ */
+export function desertNoiseTexture(): THREE.DataTexture {
+  const lattice = (period: number, seed: number): Float32Array => {
+    const rng = new Random(seed);
+    const v = new Float32Array(period * period);
+    for (let i = 0; i < v.length; i++) v[i] = rng.next();
+    return v;
+  };
+  const sample = (v: Float32Array, period: number, x: number, y: number): number => {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    let fx = x - ix;
+    let fy = y - iy;
+    fx = fx * fx * (3 - 2 * fx);
+    fy = fy * fy * (3 - 2 * fy);
+    const at = (a: number, b: number): number => v[(((b % period) + period) % period) * period + (((a % period) + period) % period)]!;
+    const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * fx;
+    const bot = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * fx;
+    return top + (bot - top) * fy;
+  };
+  const o1 = lattice(NOISE_PERIOD, 0x9e37);
+  const o2 = lattice(NOISE_PERIOD * 2, 0x51ed);
+  const o3 = lattice(NOISE_PERIOD * 4, 0x2c1b);
+  const vn = lattice(NOISE_PERIOD, 0x7f4a);
+  const data = new Uint8Array(NOISE_TEX * NOISE_TEX * 4);
+  const k = NOISE_PERIOD / NOISE_TEX;
+  for (let y = 0; y < NOISE_TEX; y++)
+    for (let x = 0; x < NOISE_TEX; x++) {
+      const px = x * k;
+      const py = y * k;
+      const f = sample(o1, NOISE_PERIOD, px, py) * 0.55 + sample(o2, NOISE_PERIOD * 2, px * 2, py * 2) * 0.3 + sample(o3, NOISE_PERIOD * 4, px * 4, py * 4) * 0.15;
+      const i = (y * NOISE_TEX + x) * 4;
+      data[i] = Math.round(f * 255);
+      data[i + 1] = Math.round(sample(vn, NOISE_PERIOD, px, py) * 255);
+      data[i + 3] = 255;
+    }
+  const tex = new THREE.DataTexture(data, NOISE_TEX, NOISE_TEX, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
 
 export const DESERT_GROUND_GLSL = /* glsl */ `
   {
@@ -129,10 +179,23 @@ export const DESERT_SEA = { shallow: '#55d6c8', mid: '#1f9fb8', deep: '#155a86' 
 type Item = { x: number; z: number };
 type Track = (mesh: THREE.InstancedMesh, items: readonly Item[]) => void;
 
-/** Palmeira-tamareira em três tamanhos (tronco levemente curvo), de `desertStyle.datePalm`. */
+/**
+ * Palmeira-tamareira da paisagem em três tamanhos (1.8.45): a mesma silhueta da `desertStyle.datePalm`, mas leve
+ * (tronco em dois gomos de 5 faces e 7 folhas, ~120 triângulos), porque o deserto tem milhares delas.
+ */
 function palmGeometry(h: number): THREE.BufferGeometry {
   const b = new PartBuilder();
-  datePalm(b, 0, 0, h);
+  b.cyl(0.028, 0.038, h * 0.55, GULF.palmTrunk, [0, 0.04 + h * 0.275, 0], undefined, 5);
+  b.cyl(0.026, 0.03, h * 0.47, GULF.palmTrunk, [0.012, 0.04 + h * 0.765, 0], [0, 0, -0.04], 5);
+  const top = 0.04 + h;
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const leaf = new THREE.BoxGeometry(0.065, 0.012, 0.38);
+    leaf.translate(0, 0, 0.19);
+    leaf.rotateX(0.55);
+    leaf.rotateY(a);
+    b.add(leaf, i % 2 ? GULF.palmLeaf : '#6b8a43', { pos: [0.015, top, 0] });
+  }
   return b.build();
 }
 
@@ -155,11 +218,9 @@ function oliveGeometry(): THREE.BufferGeometry {
   const b = new PartBuilder();
   b.cyl(0.05, 0.075, 0.3, '#6e6350', [0, 0.15, 0], [0.12, 0, 0.1], 6);
   b.cyl(0.03, 0.045, 0.26, '#6e6350', [0.07, 0.38, 0.02], [0, 0, -0.6], 5);
-  b.cyl(0.03, 0.045, 0.24, '#6e6350', [-0.06, 0.37, -0.03], [0.3, 0, 0.55], 5);
-  b.sphere(0.26, '#8a9670', [0.13, 0.55, 0.03], [1, 0.62, 0.95], 6);
-  b.sphere(0.24, '#7f8c66', [-0.12, 0.54, -0.05], [1, 0.6, 1], 6);
-  b.sphere(0.22, '#95a07b', [0, 0.66, 0.08], [1, 0.58, 0.95], 6);
-  b.sphere(0.17, '#87936c', [0.02, 0.5, -0.17], [1, 0.6, 1], 5);
+  b.sphere(0.27, '#8a9670', [0.12, 0.55, 0.03], [1, 0.62, 0.95], 6);
+  b.sphere(0.25, '#7f8c66', [-0.12, 0.54, -0.07], [1, 0.6, 1], 6);
+  b.sphere(0.22, '#95a07b', [0, 0.66, 0.08], [1, 0.58, 0.95], 5);
   return b.build();
 }
 
@@ -167,10 +228,8 @@ function oliveGeometry(): THREE.BufferGeometry {
 function figGeometry(): THREE.BufferGeometry {
   const b = new PartBuilder();
   b.cyl(0.035, 0.05, 0.22, '#8a8173', [0.04, 0.11, 0], [0, 0, -0.3], 5);
-  b.cyl(0.035, 0.05, 0.22, '#8a8173', [-0.04, 0.11, 0.02], [0.1, 0, 0.35], 5);
-  b.sphere(0.36, '#56703a', [0, 0.38, 0], [1, 0.5, 0.95], 7);
-  b.sphere(0.24, '#628042', [0.18, 0.42, 0.1], [1, 0.48, 1], 6);
-  b.sphere(0.22, '#4e6634', [-0.16, 0.36, -0.1], [1, 0.5, 1], 6);
+  b.sphere(0.37, '#56703a', [0, 0.38, 0], [1, 0.5, 0.95], 6);
+  b.sphere(0.24, '#628042', [0.18, 0.43, 0.1], [1, 0.48, 1], 5);
   return b.build();
 }
 
@@ -180,7 +239,6 @@ function saltbushGeometry(): THREE.BufferGeometry {
   b.sphere(0.2, '#a3a690', [0, 0.08, 0], [1, 0.5, 1], 6);
   b.sphere(0.15, '#b0b39c', [0.15, 0.06, 0.05], [1, 0.5, 1], 5);
   b.sphere(0.13, '#979a84', [-0.12, 0.06, -0.08], [1, 0.5, 1], 5);
-  b.sphere(0.1, '#a9ab95', [0.02, 0.05, 0.16], [1, 0.55, 1], 5);
   return b.build();
 }
 
@@ -196,9 +254,9 @@ function shrubGeometry(): THREE.BufferGeometry {
 /** Tufo de capim halfa: folhas finas abertas em leque. */
 function tuftGeometry(): THREE.BufferGeometry {
   const b = new PartBuilder();
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2;
-    b.box(0.018, 0.26, 0.018, i % 2 ? '#b9a66a' : '#a39258', [Math.cos(a) * 0.03, 0.12, Math.sin(a) * 0.03], [Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35]);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    b.box(0.022, 0.26, 0.018, i % 2 ? '#b9a66a' : '#a39258', [Math.cos(a) * 0.03, 0.12, Math.sin(a) * 0.03], [Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35]);
   }
   return b.build();
 }
@@ -220,6 +278,21 @@ interface Placed extends Item {
 
 /** Vegetação e pedras do deserto, decoração que some sob construções e que o KGPS pode rarear (`track`). */
 export function desertDecor(map: MapData, quality: 'low' | 'high', groundY: (x: number, z: number) => number, track: Track, disposables: { dispose: () => void }[]): THREE.Group {
+  // a vegetação usa sempre o detalhe padrão do kit: são milhares de cópias, e o Ultra e o Cinemático dobram e
+  // triplicam as faces de cada esfera e cilindro (1.8.45: até 7 milhões de triângulos num mapa de 4 nações)
+  const detail = modelDetail();
+  setModelDetail('standard');
+  try {
+    return buildDesertDecor(map, quality, groundY, track, disposables);
+  } finally {
+    setModelDetail(detail);
+  }
+}
+
+/** Lado do bloco da vegetação (células): cada bloco é uma malha própria, e o que sai da câmera não é desenhado. */
+const DECOR_CHUNK = 40;
+
+function buildDesertDecor(map: MapData, quality: 'low' | 'high', groundY: (x: number, z: number) => number, track: Track, disposables: { dispose: () => void }[]): THREE.Group {
   const g = new THREE.Group();
   g.name = 'desert-decor';
   const rng = new Random(map.seed ^ 0x5a4a2d);
@@ -270,49 +343,62 @@ export function desertDecor(map: MapData, quality: 'low' | 'high', groundY: (x: 
         else if (r < 0.014) olives.push(at());
         else if (r < 0.03) saltbush.push(at());
         else if (r < (lite ? 0.04 : 0.07)) shrubs.push(at());
-        else if (!lite && r < 0.13) tufts.push(at());
+        else if (!lite && r < 0.1) tufts.push(at());
         else if (r < (lite ? 0.06 : 0.17)) pebbles.push(at());
       } else if ((t === Terrain.Rock || t === Terrain.Ore) && rng.next() < 0.25 && near(cx, cy, Terrain.Plains)) {
         pebbles.push(at());
       }
     }
 
-  const family = (geo: THREE.BufferGeometry, items: Placed[], scale: number, sway: number, shadow: boolean, jitter: number): void => {
+  const family = (name: string, geo: THREE.BufferGeometry, items: Placed[], scale: number, sway: number, shadow: boolean, jitter: number): void => {
     if (!items.length) {
       geo.dispose();
       return;
     }
     const mat = withFog(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true }), { weather: 0.25, sway });
-    const im = new THREE.InstancedMesh(geo, mat, items.length);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     const c = new THREE.Color();
-    items.forEach((it, i) => {
-      const sc = scale * it.s;
-      q.setFromAxisAngle(up, it.r);
-      m.compose(new THREE.Vector3(it.x, groundY(it.x, it.z), it.z), q, new THREE.Vector3(sc, sc, sc));
-      im.setMatrixAt(i, m);
-      const h = (Math.sin(it.x * 12.9898 + it.z * 78.233) * 43758.5453) % 1;
-      const k = 1 - jitter / 2 + Math.abs(h) * jitter;
-      im.setColorAt(i, c.setRGB(k, k * (0.98 + Math.abs(h) * 0.04), k * 0.96));
-    });
-    im.castShadow = shadow;
-    im.receiveShadow = true;
-    g.add(im);
-    track(im, items);
+    // um bloco por região do mapa, para o recorte pela câmera (uma malha só para o mapa inteiro nunca sai da tela)
+    const span = DECOR_CHUNK * cs;
+    const chunks = new Map<number, Placed[]>();
+    for (const it of items) {
+      const key = Math.floor(it.z / span) * 1024 + Math.floor(it.x / span);
+      let list = chunks.get(key);
+      if (!list) chunks.set(key, (list = []));
+      list.push(it);
+    }
+    for (const list of chunks.values()) {
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      im.name = name;
+      list.forEach((it, i) => {
+        const sc = scale * it.s;
+        q.setFromAxisAngle(up, it.r);
+        m.compose(new THREE.Vector3(it.x, groundY(it.x, it.z), it.z), q, new THREE.Vector3(sc, sc, sc));
+        im.setMatrixAt(i, m);
+        const h = (Math.sin(it.x * 12.9898 + it.z * 78.233) * 43758.5453) % 1;
+        const k = 1 - jitter / 2 + Math.abs(h) * jitter;
+        im.setColorAt(i, c.setRGB(k, k * (0.98 + Math.abs(h) * 0.04), k * 0.96));
+      });
+      im.computeBoundingSphere();
+      im.castShadow = shadow;
+      im.receiveShadow = true;
+      g.add(im);
+      track(im, list);
+    }
     disposables.push(geo, mat);
   };
   // tamareiras de ~1,9 a 2,6 de altura; a coroa balança
-  family(palmGeometry(0.8), palms[0]!, 2.0, 0.03, true, 0.22);
-  family(palmGeometry(0.95), palms[1]!, 2.0, 0.03, true, 0.22);
-  family(palmGeometry(1.1), palms[2]!, 2.0, 0.03, true, 0.22);
-  family(acaciaGeometry(), acacias, 1.5, 0.015, true, 0.2);
-  family(oliveGeometry(), olives, 1.7, 0.02, true, 0.2);
-  family(figGeometry(), figs, 1.8, 0.02, true, 0.2);
-  family(saltbushGeometry(), saltbush, 1.3, 0.03, !lite, 0.2);
-  family(shrubGeometry(), shrubs, 1.3, 0.03, !lite, 0.25);
-  family(tuftGeometry(), tufts, 1.2, 0.05, false, 0.2);
-  family(pebblesGeometry(), pebbles, 1.4, 0, false, 0.3);
+  family('palm', palmGeometry(0.8), palms[0]!, 2.0, 0.03, true, 0.22);
+  family('palm', palmGeometry(0.95), palms[1]!, 2.0, 0.03, true, 0.22);
+  family('palm', palmGeometry(1.1), palms[2]!, 2.0, 0.03, true, 0.22);
+  family('acacia', acaciaGeometry(), acacias, 1.5, 0.015, true, 0.2);
+  family('olive', oliveGeometry(), olives, 1.7, 0.02, true, 0.2);
+  family('fig', figGeometry(), figs, 1.8, 0.02, true, 0.2);
+  family('saltbush', saltbushGeometry(), saltbush, 1.3, 0.03, !lite, 0.2);
+  family('shrub', shrubGeometry(), shrubs, 1.3, 0.03, !lite, 0.25);
+  family('tuft', tuftGeometry(), tufts, 1.2, 0.05, false, 0.2);
+  family('pebbles', pebblesGeometry(), pebbles, 1.4, 0, false, 0.3);
   return g;
 }

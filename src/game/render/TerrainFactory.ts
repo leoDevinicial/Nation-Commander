@@ -12,7 +12,7 @@ import { detailedTrees } from './Trees.ts';
 import { proceduralRocks, type RockInstance } from './Rocks.ts';
 import { cellHeight, mountainDepth, snowAt } from './relief.ts';
 import { coastField, coastHeight, sandWeight } from './coast.ts';
-import { DESERT_GROUND_GLSL, DESERT_NOISE_GLSL, DESERT_SEA, desertDecor, oasisWeights } from './desertScape.ts';
+import { DESERT_GROUND_GLSL, DESERT_NOISE_GLSL, DESERT_SEA, desertDecor, desertNoiseTexture, oasisWeights } from './desertScape.ts';
 import { SAND_COLOR_GLSL, SAND_COMMON_GLSL, SAND_NORMAL_GLSL, SandField } from './sandField.ts';
 import { bedTargets, surfaceAt, type GroundGrid } from './roadBed.ts';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
@@ -76,12 +76,15 @@ function groundMaterial(
   const mat = withFog(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.35 }));
   // mapa Deserto (1.8.41): dunas, cascalho, sal e oásis pintados no chão (`desertScape.ts`)
   let oasis: THREE.DataTexture | null = null;
+  let noise: THREE.DataTexture | null = null;
   if (desert) {
     oasis = new THREE.DataTexture(oasisWeights(map), map.width, map.height, THREE.RGBAFormat);
     oasis.magFilter = THREE.LinearFilter;
     oasis.minFilter = THREE.LinearFilter;
     oasis.needsUpdate = true;
     disposables.push(oasis);
+    noise = desertNoiseTexture();
+    disposables.push(noise);
   }
   // areia que guarda crateras, sulcos e pisadas (1.8.43, `sandField.ts`); só no Deserto
   const sand = desert ? new SandField(map.width * map.cellSize, map.height * map.cellSize) : null;
@@ -93,6 +96,7 @@ function groundMaterial(
     shader.uniforms.uTint = { value: new THREE.Vector3(...tint) };
     shader.uniforms.uMapSize = { value: new THREE.Vector2(map.width * map.cellSize, map.height * map.cellSize) };
     if (oasis) shader.uniforms.uOasis = { value: oasis };
+    if (noise) shader.uniforms.uDNoise = { value: noise };
     if (sand) {
       shader.uniforms.uSand = { value: sand.texture };
       shader.uniforms.uSandSpan = { value: sand.span };
@@ -132,7 +136,7 @@ function groundMaterial(
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSand = aSand;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSand;');
   };
-  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v4-desert' : 'nc-ground-v3');
+  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v5-desert' : 'nc-ground-v3');
   // células que mudaram de terreno durante a partida (estradas construídas pelos jogadores)
   const repaint = (cells: readonly number[], look?: (i: number) => Terrain | undefined) => {
     for (const i of cells) paint(i, look?.(i));
