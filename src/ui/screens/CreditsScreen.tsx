@@ -29,7 +29,7 @@ export function CreditsScreen() {
           massivo e guerra nuclear).
         </p>
         <div>
-          <h2 className="label">Músicas</h2>
+          <h2 className="label">Trilha sonora oficial do Deserto</h2>
           <ul className="space-y-1">
             {DESERT_TRACKS.map(([name, places]) => (
               <li key={name}>

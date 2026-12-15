@@ -5,7 +5,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     date: '16/12/2026',
     items: [
       "Gráficos Mobile/Baixo e Equilibrado: a destruição detalhada dos prédios saiu desses dois modos para deixar o jogo mais leve. O prédio não racha nem solta pedaços aos poucos e, quando é destruído, some na explosão em vez de desabar e deixar ruína. O fogo nos prédios danificados continua. No Alto, Ultra e Ultra+ nada muda.",
-      "Créditos: a tela de créditos agora lista as músicas do mapa Deserto e as inspirações culturais de cada uma.",
+      "Créditos: a tela de créditos ganhou a trilha sonora oficial do Deserto, com as músicas do mapa e as inspirações culturais de cada uma.",
     ],
   },
   {
