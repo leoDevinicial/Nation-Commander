@@ -12,6 +12,7 @@ import { detailedTrees } from './Trees.ts';
 import { proceduralRocks, type RockInstance } from './Rocks.ts';
 import { cellHeight, mountainDepth, snowAt } from './relief.ts';
 import { coastField, coastHeight, sandWeight } from './coast.ts';
+import { mergeOilPools, oilPoolGeometry, oilPoolMaterial } from './oilPool.ts';
 import { DESERT_GROUND_GLSL, DESERT_NOISE_GLSL, DESERT_SEA, desertDecor, desertNoiseTexture, oasisWeights, oilClearance } from './desertScape.ts';
 import { SAND_COLOR_GLSL, SAND_COMMON_GLSL, SAND_NORMAL_GLSL, SandField } from './sandField.ts';
 import { bedTargets, surfaceAt, type GroundGrid } from './roadBed.ts';
@@ -609,22 +610,8 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   // 23/11: a poça some quando uma estrada, um lote ou uma construção passa por cima (antes o óleo aparecia sobre o
   // asfalto); as malhas são refeitas só quando o conjunto de jazidas cobertas muda
   const oilMat = withFog(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
-  // óleo cru: quase preto, liso como espelho (reflete o céu), com verniz e iridescência de
-  // película fina — as manchas de arco-íris aparecem com o ângulo da câmera
-  const slickMat = withFog(
-    new THREE.MeshPhysicalMaterial({
-      color: '#060504',
-      roughness: 0.06,
-      metalness: 0.1,
-      clearcoat: 1,
-      clearcoatRoughness: 0.02,
-      iridescence: 0.75,
-      iridescenceIOR: 1.47,
-      iridescenceThicknessRange: [220, 620],
-      envMapIntensity: 0.9,
-      specularIntensity: 1,
-    }),
-  );
+  // óleo cru (2.0.8, `oilPool.ts`): material único pela espessura, com viscosidade e bolhas no shader
+  const slickMat = oilPoolMaterial(quality !== 'low');
   disposables.push(oilMat, slickMat);
   const oilMeshes: THREE.Mesh[] = [];
   let oilKey: string | null = null;
@@ -644,6 +631,9 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
     t.computeBoundingSphere();
     return t;
   };
+  // a poça é gerada já assentada no chão desenhado, vértice a vértice (`oilPool.ts`)
+  const oilGround = (x: number, z: number): number => surfaceAt(grid, x, z);
+  const segs = quality === 'low' ? 28 : 48;
   const buildOil = (covered: ReadonlySet<number>): void => {
     oilCovered = covered;
     const stakes: boolean[] = [];
@@ -660,7 +650,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
     }
     oilMeshes.length = 0;
     const oil = new PartBuilder();
-    const slick = new PartBuilder();
+    const pools: THREE.BufferGeometry[] = [];
     map.resourceNodes.forEach((n, ni) => {
       if (covered.has(ni)) return;
       const x = (n.cx + 1) * map.cellSize;
@@ -669,19 +659,14 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
       // mancha de solo encharcado (mais larga e irregular que a poça)
       oil.add(blobGeometry(1.55, 0.22, seed + 7), '#3a3328', { pos: [x, 0.032, z] });
       oil.add(blobGeometry(1.25, 0.18, seed + 3), '#2a241c', { pos: [x, 0.036, z] });
-      // poça principal: contorno orgânico, borda abaulada (o óleo grosso não espalha fino)
-      slick.add(blobGeometry(0.95, 0.16, seed, 0.035), '#ffffff', { pos: [x, 0.038, z] });
-      // respingos e pocinhas satélites
-      for (let k = 0; k < 4; k++) {
-        const a = seed * 1.7 + k * 1.9;
-        const d = 1.05 + 0.25 * Math.sin(seed + k * 3.1);
-        slick.add(blobGeometry(0.12 + 0.07 * Math.abs(Math.sin(a * 2.3)), 0.2, seed + k * 11, 0.022, 20), '#ffffff', { pos: [x + Math.cos(a) * d, 0.038, z + Math.sin(a) * d] });
-      }
-      // bolhas de gás subindo pelo óleo (calotas brilhantes)
+      // poça principal: contorno assimétrico, menisco na borda, fundo fora do centro e película fina em volta
+      pools.push(oilPoolGeometry({ x, z, r: 0.95, h: 0.028, seed }, oilGround, segs));
+      // pocinhas satélites, mais rasas
       for (let k = 0; k < 3; k++) {
-        const a = seed * 0.9 + k * 2.3;
-        const d = 0.15 + 0.35 * Math.abs(Math.sin(seed * 1.3 + k));
-        slick.sphere(0.022 + 0.018 * Math.abs(Math.sin(a)), '#ffffff', [x + Math.cos(a) * d, 0.074, z + Math.sin(a) * d], [1, 0.55, 1], 10);
+        const a = seed * 1.7 + k * 2.1;
+        const d = 1.15 + 0.2 * Math.sin(seed + k * 3.1);
+        const r = 0.13 + 0.08 * Math.abs(Math.sin(a * 2.3));
+        pools.push(oilPoolGeometry({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, r, h: 0.014, seed: seed + k * 11, thick: 0.6 }, oilGround, Math.max(16, segs >> 1)));
       }
       for (let k = 0; k < 4; k++) {
         const px = x + Math.cos(k * 1.57 + 0.4) * 1.45;
@@ -697,8 +682,9 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
       group.add(m);
       oilMeshes.push(m);
     }
-    if (!slick.isEmpty) {
-      const m = new THREE.Mesh(drapeOil(slick.build()), slickMat);
+    const slick = mergeOilPools(pools);
+    if (slick) {
+      const m = new THREE.Mesh(slick, slickMat);
       m.receiveShadow = true;
       group.add(m);
       oilMeshes.push(m);

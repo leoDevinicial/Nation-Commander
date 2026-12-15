@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.8',
+    date: '16/12/2026',
+    items: [
+      "Poças de petróleo das jazidas refeitas: cada uma tem forma própria, irregular, com a parte mais funda fora do centro e borda arredondada; o óleo grosso fica quase preto e espelhado, e a película fina em volta fica marrom e fosca, com um leve arco-íris. A poça segue o declive e as ondulações do chão, e o óleo se mexe devagar, como óleo e não como água, com uma bolha de vez em quando (parado no gráfico Mobile/Baixo e com movimento reduzido).",
+    ],
+  },
+  {
     version: '2.0.7',
     date: '16/12/2026',
     items: [
