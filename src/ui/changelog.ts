@@ -8,7 +8,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
       "Mahtob (\"luar\", em tajique), construção: inspirada no Quirguistão, no Tajiquistão e na Arábia Saudita. As referências são as cordas dedilhadas das montanhas da Ásia Central e as escalas da música tradicional da Península Arábica.",
       "Ẓufār (o nome árabe da região de Dhofar, em Omã), construção: inspirada em Brunei, no Bahrein e em Omã. As referências são as canções do mar dos antigos pescadores e mergulhadores de pérolas do Golfo, os ritmos do litoral de Omã e a música malaia de Brunei.",
       "Uzaq Yollar (\"caminhos distantes\", em azerbaijano), construção: inspirada no Azerbaijão, no Turcomenistão e no Kuwait. As referências são o mugham azerbaijano, as cordas do dutar turcomeno e o ritmo das canções populares do Kuwait. É a única faixa com voz.",
-      "Zawal (em árabe, o momento em que o sol passa do meio-dia), combate: inspirada na Líbia, no Egito e na ideia do meridiano, a linha que o sol cruza ao meio-dia. As referências são a percussão e as flautas de cana do norte da África e as orquestras de cordas do Cairo do século XX.",
+      "Zawal (em árabe, o momento em que o sol passa do meio-dia), combate: inspirada em Líbia, Egito e Meridiano. As referências são a percussão e as flautas de cana do norte da África e as orquestras de cordas do Cairo do século XX.",
       "Rihla (\"viagem\", em árabe), ataque massivo: inspirada no Iêmen, na Síria e no Iraque. As referências são o canto e o alaúde de Sanaa, a tradição musical de Alepo e o maqam iraquiano.",
     ],
   },

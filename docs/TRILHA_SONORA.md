@@ -63,7 +63,7 @@ trilha de 04/11.
 | Construção (revezam na ordem) | Mahtob ("luar", em tajique) | `mahtob.mp3` | Quirguistão, Tajiquistão e Arábia Saudita |
 | Construção | Ẓufār (nome árabe de Dhofar, Omã) | `zufar.mp3` | Brunei, Bahrein e Omã |
 | Construção | Uzaq Yollar ("caminhos distantes", em azerbaijano; a única com voz) | `uzaq-yollar.mp3` | Azerbaijão, Turcomenistão e Kuwait |
-| Combate | Zawal (o sol passando do meio-dia, em árabe) | `zawal.mp3` | Líbia, Egito e a ideia do meridiano |
+| Combate | Zawal (o sol passando do meio-dia, em árabe) | `zawal.mp3` | Líbia, Egito e Meridiano |
 | Ataque massivo e nuclear | Rihla ("viagem", em árabe) | `rihla.mp3` | Iêmen, Síria e Iraque |
 
 - **Preparo dos arquivos:** WAV 48 kHz do autor → MP3 128 kbps 44,1 kHz, silêncio do fim cortado (abaixo de −60 dB),
