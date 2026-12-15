@@ -14,6 +14,20 @@ import { GULF } from './models/desertStyle.ts';
  * tufos de capim (halfa) e pedregulhos. O céu é quente e empoeirado (`DESERT_SKY`).
  */
 
+/**
+ * Raio da mancha de petróleo de cada jazida (o solo encharcado tem 1,55 e a borda irregular passa um pouco), mais a
+ * copa de uma planta: nada da vegetação nasce dentro dele.
+ */
+export const OIL_CLEAR = 2.1;
+
+/** Teste rápido "cai na mancha de alguma jazida?" (centro da poça em `(cx + 1, cy + 1)` células, como no `TerrainFactory`). */
+export function oilClearance(map: MapData): (x: number, z: number) => boolean {
+  const cs = map.cellSize;
+  const centers = map.resourceNodes.map((n) => [(n.cx + 1) * cs, (n.cy + 1) * cs] as const);
+  const r2 = OIL_CLEAR * OIL_CLEAR;
+  return (x, z) => centers.some(([ox, oz]) => (x - ox) * (x - ox) + (z - oz) * (z - oz) < r2);
+}
+
 /** Peso de oásis por célula (verde irrigado): floresta, solo fértil, lama e a beira da água. */
 export function oasisWeights(map: MapData): Uint8Array {
   const W = map.width;
@@ -350,6 +364,14 @@ function buildDesertDecor(map: MapData, quality: 'low' | 'high', groundY: (x: nu
         pebbles.push(at());
       }
     }
+
+  // nada nasce na poça de petróleo das jazidas (a árvore e o capim saíam de dentro do óleo)
+  const onOil = oilClearance(map);
+  for (const list of [...palms, acacias, olives, figs, saltbush, shrubs, tufts, pebbles]) {
+    let w = 0;
+    for (const it of list) if (!onOil(it.x, it.z)) list[w++] = it;
+    list.length = w;
+  }
 
   const family = (name: string, geo: THREE.BufferGeometry, items: Placed[], scale: number, sway: number, shadow: boolean, jitter: number): void => {
     if (!items.length) {

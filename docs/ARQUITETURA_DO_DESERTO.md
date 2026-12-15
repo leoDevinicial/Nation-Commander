@@ -165,6 +165,13 @@ só por espécie, que nunca saía da tela.
 
 Testes em `src/test/paisagemDeserto.test.ts` e `src/test/areia.test.ts`.
 
+### Vegetação fora da poça de petróleo (2.0.6)
+
+A vegetação era sorteada por célula sem olhar as jazidas: árvore e capim saíam de dentro da poça de óleo. `oilClearance`
+(`desertScape.ts`) diz se um ponto cai a menos de `OIL_CLEAR` (2,1) do centro de uma jazida; a `desertDecor` e a
+vegetação dos outros mapas (`TerrainFactory`, árvores e arbustos) descartam o que cai ali. Teste em
+`src/test/paisagemDeserto.test.ts`.
+
 ### Areia de volta à qualidade de antes (2.0.4)
 
 Comparação na bancada do chão (só o terreno do Deserto, a mesma câmera em 5ac8316, na 2.0.3 e na 2.0.4) mostrou o que

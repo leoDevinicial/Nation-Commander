@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { Terrain } from '../../shared/sim/config.ts';
 import { generateMatchMap } from '../../shared/sim/matchMap.ts';
-import { desertDecor, oasisWeights } from '../game/render/desertScape.ts';
+import { OIL_CLEAR, desertDecor, oasisWeights } from '../game/render/desertScape.ts';
 
 /** Paisagem do mapa Deserto (16/12, 1.8.41, `render/desertScape.ts`): só visual. */
 describe('paisagem do deserto', () => {
@@ -50,5 +50,18 @@ describe('paisagem do deserto', () => {
     const g = desertDecor(map, 'high', () => 0, () => {}, []);
     const side = Math.max(map.width, map.height) * map.cellSize;
     for (const m of g.children as THREE.InstancedMesh[]) expect(m.boundingSphere!.radius).toBeLessThan(side * 0.5);
+  });
+
+  it('nada da vegetação nasce na poça de petróleo das jazidas', () => {
+    expect(map.resourceNodes.length).toBeGreaterThan(0);
+    const placed: { x: number; z: number }[] = [];
+    desertDecor(map, 'high', () => 0, (_mesh, items) => placed.push(...items), []);
+    expect(placed.length).toBeGreaterThan(100);
+    const cs = map.cellSize;
+    for (const n of map.resourceNodes) {
+      const ox = (n.cx + 1) * cs;
+      const oz = (n.cy + 1) * cs;
+      for (const it of placed) expect(Math.hypot(it.x - ox, it.z - oz)).toBeGreaterThanOrEqual(OIL_CLEAR);
+    }
   });
 });

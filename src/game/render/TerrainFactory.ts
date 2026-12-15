@@ -12,7 +12,7 @@ import { detailedTrees } from './Trees.ts';
 import { proceduralRocks, type RockInstance } from './Rocks.ts';
 import { cellHeight, mountainDepth, snowAt } from './relief.ts';
 import { coastField, coastHeight, sandWeight } from './coast.ts';
-import { DESERT_GROUND_GLSL, DESERT_NOISE_GLSL, DESERT_SEA, desertDecor, desertNoiseTexture, oasisWeights } from './desertScape.ts';
+import { DESERT_GROUND_GLSL, DESERT_NOISE_GLSL, DESERT_SEA, desertDecor, desertNoiseTexture, oasisWeights, oilClearance } from './desertScape.ts';
 import { SAND_COLOR_GLSL, SAND_COMMON_GLSL, SAND_NORMAL_GLSL, SandField } from './sandField.ts';
 import { bedTargets, surfaceAt, type GroundGrid } from './roadBed.ts';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
@@ -468,6 +468,14 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
         bushes.push({ x: bx + rng.next() * 2, z: bz + rng.next() * 2, s: 0.5 + rng.next() * 0.4, r: rng.next() * 6.28, v: rng.next() });
       }
     }
+  }
+
+  // nem árvore nem arbusto na poça de petróleo das jazidas
+  const onOil = oilClearance(map);
+  for (const list of [trees, bushes]) {
+    let w = 0;
+    for (const it of list) if (!onOil(it.x, it.z)) list[w++] = it;
+    list.length = w;
   }
 
   // decoração que some sob construções e que o KGPS pode rarear (as malhas são registradas ao

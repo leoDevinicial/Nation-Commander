@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.6',
+    date: '16/12/2026',
+    items: [
+      "Mapa Deserto: árvores, arbustos e capim não nascem mais dentro da poça de petróleo das jazidas. O mesmo vale para as árvores e arbustos dos outros mapas.",
+    ],
+  },
+  {
     version: '2.0.5',
     date: '16/12/2026',
     items: [
