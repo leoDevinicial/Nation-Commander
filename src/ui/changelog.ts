@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.2',
+    date: '16/12/2026',
+    items: [
+      "A música não passa mais pelo processamento dos efeitos: antes ela dividia com as explosões um compressor que achatava o som e o fazia \"respirar\" junto com os tiros, e um filtro que cortava graves e médios no combate. Agora a trilha toca limpa, como foi gravada; os tiros e explosões continuam com o tratamento deles, e só as explosões grandes abaixam um pouco o volume dela. Um limitador na saída age só se a soma de tudo fosse estourar, para não haver distorção.",
+      "Mapa Deserto: a troca entre as músicas não corta mais a introdução da seguinte (a de Uzaq Yollar sumia num fade de 6 s). A próxima faixa começa do início e em volume cheio enquanto a anterior termina sozinha nos últimos segundos, já quase em silêncio; o mesmo vale para o laço de Zawal e Rihla.",
+    ],
+  },
+  {
     version: '2.0.1',
     date: '16/12/2026',
     items: [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AudioService, DEFAULT_VOLUMES, EXTRA_SAMPLES, MUSIC_SETS, PRODUCTION_SOUND, SAMPLES, TRACKS, combatPost, nextCalm, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
+import { AudioService, DEFAULT_VOLUMES, EXTRA_SAMPLES, MUSIC_CEIL, MUSIC_LEVEL, MUSIC_SETS, PRODUCTION_SOUND, SAMPLES, TRACKS, combatPost, musicPathGain, nextCalm, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
 import { parseSettings, type Settings } from '../state/useSettingsStore.ts';
 
 const L = { x: 50, y: 50, dist: 30, yaw: 0 };
@@ -115,5 +115,18 @@ describe('áudio contextual (Fase 7)', () => {
     a.startMusic();
     a.setThreat('combat');
     a.setMusicTheater('default');
+  });
+
+  it('música limpa: o volume nunca leva a faixa além de −1 dB e a emenda do Deserto não corta a introdução', () => {
+    // volumes padrão: o caminho repõe o ganho que o compressor antigo dava
+    expect(musicPathGain(0.8, 0.35)).toBeCloseTo(0.8 * MUSIC_LEVEL);
+    // tudo no máximo: o total (caminho × volume da música × ganho da faixa ≤ 1) fica no teto
+    for (const [m, v] of [[1, 1], [1, 0.6], [0.5, 1], [0.8, 0.35]] as const) expect(musicPathGain(m, v) * v).toBeLessThanOrEqual(MUSIC_CEIL + 1e-9);
+    for (const id of [...MUSIC_SETS.desert.calm, MUSIC_SETS.desert.combat, MUSIC_SETS.desert.massive]) {
+      expect(TRACKS[id].gain).toBeLessThanOrEqual(1);
+      // a emenda começa só no finalzinho mudo da faixa
+      expect(TRACKS[id].tail).toBeGreaterThan(0);
+      expect(TRACKS[id].tail).toBeLessThanOrEqual(3);
+    }
   });
 });

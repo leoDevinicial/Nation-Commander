@@ -138,8 +138,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Lote novo: guardar e catalogar, recortar em `scripts/sfx-preparar.py`, ligar no `SAMPLES` e calibrar o ganho contra o
   sintetizado; o que ainda falta gravar está no fim do catálogo.
 - Trilha sonora (`public/music/`, `docs/TRILHA_SONORA.md`): 4 faixas trocadas por estado de ameaça (`threat.ts`) com crossfade de
-  3–5 s no `AudioService`; a guerra fica acima da música (EQ por estado e ducking só em eventos grandes); tecla M silencia só a música.
-  Mapa Deserto (1.8.48): trilha própria de 5 faixas (`MUSIC_SETS.desert`, `setMusicTheater`), com laço por crossfade (`tail`, `loopTrack`).
+  3–5 s no `AudioService`; a música vai limpa, sem compressor nem filtro (2.0.2, `musicMaster`, limitador só na saída), ducking leve só em eventos grandes; tecla M silencia só a música.
+  Mapa Deserto (1.8.48): trilha própria de 5 faixas (`MUSIC_SETS.desert`, `setMusicTheater`), com emenda e laço por segue (`tail` = finalzinho mudo, `loopTrack`).
 - Guia do Comandante (PDF, `docs/guia/README.md`): português, inglês e espanhol (`docs/GUIA_DO_JOGADOR*.pdf`, cópias em
   `public/guia/` baixadas pelo botão do Manual). Mecânica nova: atualizar `guia.html` e as partes `en/` e `es/` e regenerar os três.
 - Partida contra a IA no navegador (`server/local/`, `docs/PARTIDA_LOCAL.md`, 22/11): o mesmo código do servidor roda num

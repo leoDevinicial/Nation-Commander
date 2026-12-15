@@ -72,10 +72,35 @@ trilha de 04/11.
   compensado no `gain` de `TRACKS` (as faixas estão entre −16,5 e −13,9 LUFS). Custo: 29–40 MB por faixa (~1,5 Mbit/s
   em streaming); só a faixa que toca é baixada.
 - **Emenda pelo final da faixa (`tail`):** as cinco terminam em fade (3–6 s, medido no WAV). A faixa calma emenda na
-  seguinte com crossfade desse tamanho (no mínimo os 4 s de antes), e as de combate fazem o laço por crossfade entre duas
-  cópias da mesma faixa (`loopTrack`) em vez do `loop` do elemento, que deixaria o fade e o recomeço secos. As faixas
+  seguinte com crossfade desse tamanho (no mínimo os 4 s de antes), e as de combate fazem o laço entre duas
+  cópias da mesma faixa (`loopTrack`; desde a 2.0.2, por segue, ver abaixo) em vez do `loop` do elemento, que deixaria o fade e o recomeço secos. As faixas
   de 04/11 não têm `tail` e continuam como antes.
 - **Texto da nota de versão:** cada faixa cita os países e as tradições de referência (cordas da Ásia Central, canções
   do mar do Golfo, mugham, dutar, música de Sanaa e de Alepo, maqam iraquiano, orquestras do Cairo), sempre como
   inspiração, nunca como representação; nada religioso, nenhum governo ou causa. Mudança no texto: manter esse tom.
 - Teste em `src/test/audio.test.ts` ("trilha: toda faixa existe em public/music...").
+
+## Música limpa e emenda pelo fim natural (2.0.2, 16/12)
+
+Feedback do autor depois da 2.0.1: "o áudio do jogo tá afetando a qualidade da música" e "o final da música anterior
+corta muito da introdução da Uzaq Yollar".
+
+- **Causa 1, o caminho do som:** a música passava pelo compressor geral (limiar −14 dB, razão 4), o mesmo das
+  explosões. Medido no Chromium (`OfflineAudioContext`, seno), ele soma +3,7 dB de ganho automático abaixo do limiar e
+  comprime acima de ~−10 dBFS; cada explosão fazia a trilha "respirar". Por cima, o filtro de combate (`MUSIC_EQ`,
+  −2/−3 dB de grave e −1,5/−2,5 dB de médio) mudava o timbre. **Agora:** música → `duck` → `talk.music` →
+  `musicMaster` → limitador de saída, sem compressor nem filtro; efeitos e interface seguem pelo compressor deles até o
+  mesmo limitador. `MUSIC_LEVEL` (1,53 = +3,7 dB) mantém o volume de antes, e `musicPathGain` limita o total a
+  `MUSIC_CEIL` (−1 dB de pico). O limitador (−1,5 dBFS, razão 20, ataque 1 ms) só age se a soma estourasse;
+  `LIMITER_TRIM` desfaz os 0,85 dB de ganho automático dele (medido). O `MUSIC_EQ` saiu, e o ducking das explosões
+  grandes ficou mais leve (até 25% em vez de 40%).
+- **Causa 2, a emenda:** a faixa calma seguinte subia num crossfade do tamanho do fade final da anterior (6 s na
+  Mahtob), e a Uzaq Yollar começa forte já aos 0,4 s. **Agora** a emenda é uma *segue*: `tail` passa a ser só o
+  finalzinho mudo de cada faixa (abaixo de −40 dB, medido no WAV: Mahtob 2,5 s, Ẓufār 2,0, Uzaq Yollar 2,8,
+  Rihla 2,9; Zawal 0,4); quando ele começa, a próxima faixa (ou a outra cópia, no laço de combate) entra do início em
+  volume cheio e a anterior termina sozinha (`musicTo(..., segue)`, `loopTrack`, evento `ended`). Trocas por estado de
+  ameaça seguem com crossfade de 3–5 s.
+- Os ganhos das faixas do Deserto ficaram no máximo 1 (o pico nunca passa o da gravação).
+- **Conferido no Chromium** com o servidor de desenvolvimento: Ẓufār e Uzaq Yollar entram em 0 s com o ganho cheio
+  enquanto a anterior termina; o laço de Zawal troca de cópia; pico no caminho da música com os volumes padrão:
+  −9,8 dBFS.

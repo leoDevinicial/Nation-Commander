@@ -17,8 +17,10 @@ import { threatRank, type Threat } from './threat.ts';
 export type Channel = 'music' | 'ui' | 'ambient' | 'combat' | 'production';
 
 /**
- * Faixas da trilha sonora original e o ganho de cada uma no canal de música. `tail`: segundos do final natural da
- * faixa (o fade que ela já traz); a emenda com a próxima, ou com ela mesma no laço, usa esse tempo de crossfade.
+ * Faixas da trilha sonora original e o ganho de cada uma no canal de música. `tail`: segundos finais da faixa já quase
+ * em silêncio (abaixo de −40 dB, medido no arquivo). Com ele, a emenda é uma segue: a próxima faixa (ou ela mesma, no
+ * laço) começa do início e em volume cheio por cima desse finalzinho, e a anterior termina sozinha, sem fade imposto,
+ * para não cortar o fim de uma nem a introdução da outra.
  */
 export type TrackId = 'horizon' | 'perimeter' | 'war' | 'zero' | 'mahtob' | 'zufar' | 'uzaq' | 'zawal' | 'rihla';
 export const TRACKS: Record<TrackId, { file: string; calm: boolean; gain: number; tail?: number }> = {
@@ -26,13 +28,13 @@ export const TRACKS: Record<TrackId, { file: string; calm: boolean; gain: number
   perimeter: { file: 'the-last-perimeter.mp3', calm: true, gain: 0.85 },
   war: { file: 'the-war-board.mp3', calm: false, gain: 0.85 },
   zero: { file: 'strike-at-zero.mp3', calm: false, gain: 0.8 },
-  // trilha do mapa Deserto (2.0.1): WAV originais do autor, sem compressão nem limitador. O volume fica no ganho
-  // (as faixas estão entre −16,5 e −13,9 LUFS, as de 04/11 em ~−13,3); terminam em fade e emendam por crossfade
-  mahtob: { file: 'mahtob.wav', calm: true, gain: 1.05, tail: 6 },
-  zufar: { file: 'zufar.wav', calm: true, gain: 1.05, tail: 5 },
-  uzaq: { file: 'uzaq-yollar.wav', calm: true, gain: 0.85, tail: 4 },
-  zawal: { file: 'zawal.wav', calm: false, gain: 1.15, tail: 3 },
-  rihla: { file: 'rihla.wav', calm: false, gain: 0.85, tail: 5 },
+  // trilha do mapa Deserto: WAV originais do autor, sem compressão (2.0.1). O volume fica no ganho (as faixas estão
+  // entre −16,5 e −13,9 LUFS); no máximo 1, para o pico da faixa nunca passar do da gravação
+  mahtob: { file: 'mahtob.wav', calm: true, gain: 1, tail: 2.5 },
+  zufar: { file: 'zufar.wav', calm: true, gain: 1, tail: 2 },
+  uzaq: { file: 'uzaq-yollar.wav', calm: true, gain: 0.82, tail: 2.8 },
+  zawal: { file: 'zawal.wav', calm: false, gain: 1, tail: 0.4 },
+  rihla: { file: 'rihla.wav', calm: false, gain: 0.82, tail: 2.9 },
 };
 export type MusicTheater = 'default' | 'desert';
 /** Próxima faixa calma do revezamento (a seguinte na lista; fora dela, a primeira). */
@@ -61,17 +63,36 @@ export type UiSound = 'click' | 'confirm' | 'error' | 'alert' | 'success' | 'hol
 export type CombatSound = 'rifle' | 'cannon' | 'howitzer' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'gatling' | 'bomber' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'naval_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
 /**
  * Só os sons grandes abaixam a música, e pouco (fração do volume dela). Tiro de fuzil, metralhadora e canhão leve não
- * mexem nela: quem faz o tiro aparecer é o filtro de combate (`MUSIC_EQ`), não o volume.
+ * mexem nela. A música não passa por filtro nem compressor (2.0.2): o som dela é o da faixa, só o volume muda.
  */
 const DUCK: Partial<Record<CombatSound, number>> = {
-  explosion_big: 0.3,
-  vehicle_explosion_heavy: 0.25,
-  bomb: 0.3,
-  carpet_rumble: 0.3,
-  missile_impact: 0.35,
-  nuclear_blast: 0.4,
-  space_liftoff: 0.3,
+  explosion_big: 0.18,
+  vehicle_explosion_heavy: 0.15,
+  bomb: 0.18,
+  carpet_rumble: 0.18,
+  missile_impact: 0.2,
+  nuclear_blast: 0.25,
+  space_liftoff: 0.18,
 };
+/**
+ * Caminho da música (2.0.2). Antes ela passava pelo compressor geral (o mesmo das explosões), que somava ~3,7 dB de
+ * ganho automático, achatava a dinâmica e fazia a trilha "respirar" com os tiros, e por um filtro de combate. Agora vai
+ * limpa até a saída: `MUSIC_LEVEL` repõe os 3,7 dB que o compressor dava (medido no navegador), e o volume total da
+ * música é limitado a `MUSIC_CEIL` (−1 dB de pico para faixas masterizadas em 0 dBFS), para nunca chegar ao limitador.
+ */
+export const MUSIC_LEVEL = 1.53;
+export const MUSIC_CEIL = 0.89;
+/**
+ * Limitador de segurança na saída (2.0.2): só age quando a soma de música e efeitos passaria de −1,5 dBFS, para não
+ * haver corte digital (o estalo da distorção). O compressor do Web Audio soma ~0,85 dB de ganho automático com estes
+ * valores (medido): `LIMITER_TRIM` o desfaz, e abaixo do limite o som passa sem mudança.
+ */
+const LIMITER = { threshold: -1.5, knee: 0, ratio: 20, attack: 0.001, release: 0.1 };
+const LIMITER_TRIM = 0.907;
+/** Ganho do caminho da música: volume geral × `MUSIC_LEVEL`, com o total (× volume da música) no máximo `MUSIC_CEIL`. */
+export function musicPathGain(master: number, music: number): number {
+  return Math.min(master * MUSIC_LEVEL, MUSIC_CEIL / Math.max(music, 1e-3));
+}
 
 /**
  * Espaço para a guerra na frequência (por estado de ameaça): em combate a música perde graves e médios, a região dos
@@ -81,11 +102,6 @@ const DUCK: Partial<Record<CombatSound, number>> = {
 /** Tiros e explosões mais à frente da música (04/11, noite, pedido do usuário): +3 dB no canal de combate. */
 const COMBAT_BOOST = 1.4;
 
-const MUSIC_EQ: Record<Threat, { low: number; mid: number }> = {
-  calm: { low: 0, mid: 0 },
-  combat: { low: -2, mid: -1.5 },
-  massive: { low: -3, mid: -2.5 },
-};
 
 export type MissileCue = 'prepare' | 'armed' | 'authorize';
 
@@ -587,8 +603,8 @@ export class AudioService {
   private duck: GainNode | null = null;
   /** Abaixam a música e o mundo enquanto o narrador fala (separados do `duck`, que volta sozinho). */
   private talk: { music: GainNode; world: GainNode } | null = null;
-  /** Filtros da música: grave (shelf) e médio (peaking), abertos na calma e cortados em combate. */
-  private musicEq: { low: BiquadFilterNode; mid: BiquadFilterNode } | null = null;
+  /** Volume geral do caminho da música (sem o compressor dos efeitos; ver `MUSIC_LEVEL`). */
+  private musicMaster: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private readonly voices: Voice[] = [];
   private maxVoices = 24;
@@ -625,31 +641,33 @@ export class AudioService {
     if (!this.ctx) {
       this.ctx = new AudioContext({ latencyHint: 'interactive' });
       this.master = this.ctx.createGain();
-      // compressor suave no fim: explosões somadas não estouram
+      // saída: limitador de segurança (só age perto de 0 dBFS) com o ganho automático dele desfeito
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = LIMITER.threshold;
+      limiter.knee.value = LIMITER.knee;
+      limiter.ratio.value = LIMITER.ratio;
+      limiter.attack.value = LIMITER.attack;
+      limiter.release.value = LIMITER.release;
+      const trim = this.ctx.createGain();
+      trim.gain.value = LIMITER_TRIM;
+      limiter.connect(trim).connect(this.ctx.destination);
+      // efeitos e interface: compressor suave, explosões somadas não estouram
       const comp = this.ctx.createDynamicsCompressor();
       comp.threshold.value = -14;
       comp.knee.value = 12;
       comp.ratio.value = 4;
-      this.master.connect(comp).connect(this.ctx.destination);
+      this.master.connect(comp).connect(limiter);
+      // música: caminho limpo, sem compressor nem filtro (2.0.2)
+      this.musicMaster = this.ctx.createGain();
+      this.musicMaster.connect(limiter);
       this.talk = { music: this.ctx.createGain(), world: this.ctx.createGain() };
-      this.talk.music.connect(this.master);
+      this.talk.music.connect(this.musicMaster);
       this.talk.world.connect(this.master);
       this.duck = this.ctx.createGain();
       this.duck.connect(this.talk.music);
-      const low = this.ctx.createBiquadFilter();
-      low.type = 'lowshelf';
-      low.frequency.value = 180;
-      low.gain.value = 0;
-      const mid = this.ctx.createBiquadFilter();
-      mid.type = 'peaking';
-      mid.frequency.value = 1400;
-      mid.Q.value = 0.7;
-      mid.gain.value = 0;
-      low.connect(mid).connect(this.duck);
-      this.musicEq = { low, mid };
       for (const c of CHANNELS) {
         const g = this.ctx.createGain();
-        g.connect(c === 'music' ? low : c === 'ui' ? this.master : c === 'combat' ? this.combatGlue(this.talk.world) : this.talk.world);
+        g.connect(c === 'music' ? this.duck : c === 'ui' ? this.master : c === 'combat' ? this.combatGlue(this.talk.world) : this.talk.world);
         this.buses.set(c, g);
       }
       this.noise = this.makeNoise();
@@ -674,11 +692,12 @@ export class AudioService {
     if (!this.ctx || !this.master) return;
     const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(this.muted ? 0 : this.volumes.master, t, 0.05);
+    this.musicMaster?.gain.setTargetAtTime(this.muted ? 0 : musicPathGain(this.volumes.master, this.volumes.music), t, 0.05);
     for (const c of CHANNELS) this.buses.get(c)!.gain.setTargetAtTime(c === 'music' && this.musicMuted ? 0 : this.volumes[c] * (c === 'combat' ? COMBAT_BOOST : 1), t, 0.05);
   }
 
   /**
-   * Abaixa um pouco a música num evento grande (`depth` 0..1 do volume dela, no máximo 40%): desce em ~150 ms e volta
+   * Abaixa um pouco a música num evento grande (`depth` 0..1 do volume dela, no máximo 25%): desce em ~150 ms e volta
    * devagar (~2,5 s), sem o "bombeamento" de um ducking rápido. Eventos seguidos não somam: vale o mais forte.
    */
   private duckMusic(depth: number): void {
@@ -686,21 +705,12 @@ export class AudioService {
     if (!g || !this.ctx || depth <= 0.05) return;
     const t = this.ctx.currentTime;
     const now = g.gain.value;
-    const to = 1 - Math.min(0.4, depth);
+    const to = 1 - Math.min(0.25, depth);
     if (to >= now - 0.02) return;
     g.gain.cancelScheduledValues(t);
     g.gain.setValueAtTime(now, t);
     g.gain.linearRampToValueAtTime(to, t + 0.15);
     g.gain.setTargetAtTime(1, t + 0.6, 0.8);
-  }
-
-  /** Filtro da música para o estado de ameaça (constante de ~1,2 s: chega ao alvo em 3–5 s). */
-  private applyMusicEq(level: Threat): void {
-    const eq = this.musicEq;
-    if (!eq || !this.ctx) return;
-    const t = this.ctx.currentTime;
-    eq.low.gain.setTargetAtTime(MUSIC_EQ[level].low, t, 1.2);
-    eq.mid.gain.setTargetAtTime(MUSIC_EQ[level].mid, t, 1.2);
   }
 
   /** Ponto que a câmera olha, distância da câmera e giro (para atenuação e panorâmica). */
@@ -3126,16 +3136,26 @@ export class AudioService {
       } catch {
         // sem Web Audio para mídia: o volume vai direto no elemento (sem o canal de música)
       }
-      d = { el, gain, stoppedAt: 0 };
-      const fade = Math.max(tr.tail ?? 0, tr.calm ? MUSIC_FADE.calm : 0);
+      const dk: Deck = { el, gain, stoppedAt: 0 };
+      d = dk;
+      // com `tail`, a emenda começa quando só resta o finalzinho mudo; sem ele, crossfade dos 4 s de antes
+      const lead = tr.tail ?? (tr.calm ? MUSIC_FADE.calm : 0);
       if (tr.calm || tr.tail)
         el.addEventListener('timeupdate', () => {
           const o = this.ost;
-          if (!o || o.current !== id || (o.side[id] ?? 0) !== side || !(el.duration - el.currentTime < fade)) return;
-          // faixa de construção acabando: emenda a próxima, sem silêncio; faixa de combate: laço por crossfade
-          if (tr.calm && o.threat === 'calm') this.musicTo(o.calmNext, fade, true);
-          else if (!tr.calm) this.loopTrack(id, fade);
+          if (!o || o.current !== id || (o.side[id] ?? 0) !== side || !(el.duration - el.currentTime < lead)) return;
+          // faixa de construção acabando: emenda a próxima, sem silêncio; faixa de combate: laço
+          if (tr.calm && o.threat === 'calm') this.musicTo(o.calmNext, tr.tail ? 0 : lead, true, Boolean(tr.tail));
+          else if (!tr.calm) this.loopTrack(id);
         });
+      // terminou sozinha (segue) e não é mais a faixa da vez: fica muda e parada, pronta para voltar com fade
+      el.addEventListener('ended', () => {
+        const o = this.ost;
+        if (o && o.current === id && (o.side[id] ?? 0) === side) return;
+        dk.gain.gain.cancelScheduledValues(ctx.currentTime);
+        dk.gain.gain.setValueAtTime(0, ctx.currentTime);
+        dk.stoppedAt = performance.now();
+      });
       decks.set(key, d);
       return d;
     };
@@ -3150,7 +3170,6 @@ export class AudioService {
     if (!o || o.threat === level) return;
     const up = threatRank(level) > threatRank(o.threat);
     o.threat = level;
-    this.applyMusicEq(level);
     const set = MUSIC_SETS[this.musicTheater];
     if (level === 'calm') this.musicTo(o.calmNext, MUSIC_FADE.down, true);
     else this.musicTo(level === 'combat' ? set.combat : set.massive, up ? MUSIC_FADE.up : MUSIC_FADE.down);
@@ -3172,35 +3191,43 @@ export class AudioService {
     }, fade * 1000 + 100);
   }
 
-  /** Sobe uma cópia da faixa até o ganho dela em `fade` segundos. */
+  /** Sobe uma cópia da faixa até o ganho dela em `fade` segundos (0: já entra no volume cheio). */
   private fadeInDeck(id: TrackId, d: Deck, fade: number): void {
     const t = this.ctx!.currentTime;
     d.gain.gain.cancelScheduledValues(t);
-    d.gain.gain.setValueAtTime(d.gain.gain.value, t);
-    d.gain.gain.linearRampToValueAtTime(TRACKS[id].gain, t + fade);
+    if (fade <= 0) d.gain.gain.setValueAtTime(TRACKS[id].gain, t);
+    else {
+      d.gain.gain.setValueAtTime(d.gain.gain.value, t);
+      d.gain.gain.linearRampToValueAtTime(TRACKS[id].gain, t + fade);
+    }
     void d.el.play().catch(() => this.retryOnGesture(d.el, id));
   }
 
-  /** Laço por crossfade: a outra cópia da faixa começa do início enquanto esta faz o fade final dela. */
-  private loopTrack(id: TrackId, fade: number): void {
+  /**
+   * Laço da faixa de combate: a outra cópia começa do início em volume cheio enquanto esta termina sozinha no
+   * finalzinho mudo (`tail`); a introdução não é cortada por fade.
+   */
+  private loopTrack(id: TrackId): void {
     const o = this.ost;
     if (!o || !this.ctx || o.current !== id) return;
-    const side = o.side[id] ?? 0;
-    const other = 1 - side;
+    const other = 1 - (o.side[id] ?? 0);
     o.side[id] = other;
-    this.fadeOutDeck(id, side, fade);
     const next = o.deck(id, other);
     next.el.currentTime = 0;
-    this.fadeInDeck(id, next, fade);
+    this.fadeInDeck(id, next, 0);
   }
 
-  /** Crossfade para uma faixa: a nova sobe enquanto a atual desce (`fade` em segundos). */
-  private musicTo(id: TrackId, fade: number, calm = false): void {
+  /**
+   * Troca de faixa: crossfade (a nova sobe enquanto a atual desce, `fade` em segundos) ou, com `segue`, a nova começa
+   * do início em volume cheio e a anterior termina sozinha (emenda pelo fim natural da faixa, ver `tail`).
+   */
+  private musicTo(id: TrackId, fade: number, calm = false, segue = false): void {
     const o = this.ost;
     if (!o || !this.ctx || o.current === id) return;
     const prevId = o.current;
-    if (prevId) this.fadeOutDeck(prevId, o.side[prevId] ?? 0, fade);
+    if (prevId && !segue) this.fadeOutDeck(prevId, o.side[prevId] ?? 0, fade);
     const next = o.deck(id, o.side[id] ?? 0);
+    if (segue) next.el.currentTime = 0;
     // combate que volta em menos de 1 min continua de onde parou; depois disso, recomeça do início
     if (!TRACKS[id].calm && next.el.paused && performance.now() - next.stoppedAt > 60_000) next.el.currentTime = 0;
     if (TRACKS[id].calm && (next.el.ended || (next.el.paused && next.el.duration - next.el.currentTime < 30))) next.el.currentTime = 0;
@@ -3227,7 +3254,6 @@ export class AudioService {
   private stopMusic(fade = 1.5): void {
     const o = this.ost;
     if (!o || !this.ctx || !o.current) return;
-    this.applyMusicEq('calm');
     const d = o.deck(o.current, o.side[o.current] ?? 0);
     const t = this.ctx.currentTime;
     d.gain.gain.cancelScheduledValues(t);
