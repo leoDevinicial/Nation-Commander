@@ -128,7 +128,8 @@ export const DESERT_GROUND_GLSL = /* glsl */ `
     float nB = ncDF(p * 0.026 + 17.0);
     float nC = ncDF(p * 0.11 + 5.0);
     // erg (dunas) x reg (cascalho): manchas grandes e irregulares
-    float erg = smoothstep(0.42, 0.52, nB);
+    // (2.0.7) um pouco mais de dunas: o limiar desceu de 0,42–0,52 para 0,38–0,48
+    float erg = smoothstep(0.38, 0.48, nB);
     ncErg = erg;
     // dunas transversais ao vento: dente de serra (encosta longa ao vento, face de deslizamento curta na sombra)
     vec2 wd = vec2(0.86, 0.51);
@@ -155,6 +156,8 @@ export const DESERT_GROUND_GLSL = /* glsl */ `
       float slab = smoothstep(0.62, 0.7, ncDN(p * 0.9 + 11.0));
       vec3 reg = mix(vec3(0.62, 0.53, 0.42), vec3(0.78, 0.69, 0.55), nC) * (1.0 - peb * 0.38) * (0.9 + 0.15 * grain);
       reg = mix(reg, vec3(0.86, 0.81, 0.71) * (0.92 + 0.1 * grain), slab * 0.6);
+      // (2.0.7) véu de areia soprada sobre o cascalho, mais grosso nas baixadas: o reg fica arenoso, sem sumir
+      reg = mix(reg, sand * 0.97, 0.2 + 0.15 * smoothstep(0.35, 0.65, nC));
       desert = mix(reg, sand, erg);
       // sebkha: crosta de sal clara, rara, nas baixadas do reg
       float salt = smoothstep(0.66, 0.72, nA) * (1.0 - erg);

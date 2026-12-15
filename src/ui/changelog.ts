@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.7',
+    date: '16/12/2026',
+    items: [
+      "Mapa Deserto: o chão ficou um pouco mais arenoso. As dunas cobrem uma área um pouco maior, e uma camada fina de areia soprada pelo vento cobre o cascalho e as lajes de calcário, mais grossa nas baixadas, sem esconder as pedras.",
+    ],
+  },
+  {
     version: '2.0.6',
     date: '16/12/2026',
     items: [

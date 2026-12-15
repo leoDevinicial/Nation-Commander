@@ -165,6 +165,12 @@ só por espécie, que nunca saía da tela.
 
 Testes em `src/test/paisagemDeserto.test.ts` e `src/test/areia.test.ts`.
 
+### Chão mais arenoso (2.0.7)
+
+Pedido do responsável: o chão levemente mais arenoso. No `DESERT_GROUND_GLSL`, o limiar das dunas (`erg`) desceu de
+0,42–0,52 para 0,38–0,48 (mais área de duna) e o reg ganhou um véu de areia soprada (`mix(reg, sand * 0.97, 0.2–0.35)`,
+mais grosso onde `nC` é alto). O cascalho, as lajes e o sal continuam visíveis. Custo igual.
+
 ### Vegetação fora da poça de petróleo (2.0.6)
 
 A vegetação era sorteada por célula sem olhar as jazidas: árvore e capim saíam de dentro da poça de óleo. `oilClearance`
