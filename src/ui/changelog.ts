@@ -1,6 +1,18 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.0',
+    date: '16/12/2026',
+    items: [
+      "Desert Update: a primeira grande atualização do Nations Commander. O mapa Deserto virou um teatro com identidade própria, e o jogo ganhou doze países. Resumo do que mudou (os detalhes estão nas notas da 1.8.39 à 1.8.48 logo abaixo):",
+      "Arquitetura regional: cada nação no Deserto segue uma tradição inteira, a do Golfo Pérsico ou a tajique, da casa ao Centro de Comando, com prefeitura, quartel, mercado, armazém, fazenda, escola, hospital e os lotes das cidades com modelo próprio. Sem misturar as duas e sem nada religioso.",
+      "Paisagem e areia: dunas, cascalho, sal, oásis de tamareiras e olivais, céu de poeira e o visual do Deserto Ocidental do Egito. Explosões abrem crateras e jogam areia, veículos deixam sulcos, soldados deixam pisadas, e o vento apaga tudo aos poucos.",
+      "Uniforme de deserto para a infantaria, genérico e sem nada de país real, e um mapa bem mais leve: até 7 milhões de triângulos de vegetação viraram ~740 mil, desenhados só quando aparecem na câmera.",
+      "Doze países novos: Quirguistão, Tajiquistão, Líbia, Brunei, Bahrein, Omã, Azerbaijão, Turcomenistão, Kuwait, Iêmen, Síria e Iraque, com dados do Banco Mundial e do FMI, liderança e bônus próprio.",
+      "Trilha sonora própria do Deserto, com cinco faixas originais: Mahtob, Ẓufār e Uzaq Yollar na construção, Zawal no combate e Rihla no ataque massivo.",
+    ],
+  },
+  {
     version: '1.8.48',
     date: '16/12/2026',
     items: [
