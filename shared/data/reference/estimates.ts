@@ -1,6 +1,6 @@
 /**
- * Estimativas de pesquisa para países que não publicam estatísticas oficiais (hoje, só a Coreia
- * do Norte: o Banco Mundial e o FMI não têm PIB, crescimento nem gasto militar dela). Usadas
+ * Estimativas de pesquisa para dados que nenhuma fonte oficial publica (PIB, crescimento e gasto
+ * militar da Coreia do Norte; gasto militar do Turcomenistão). Usadas
  * apenas onde não há valor oficial, sempre marcadas como estimativa e com a fonte. Registro
  * editorial: revisar quando a data de referência do cenário mudar.
  */
@@ -46,6 +46,16 @@ export const ESTIMATES: Record<string, Partial<Record<string, EstimateEntry>>> =
       sourceName: 'Departamento de Estado dos EUA — World Military Expenditures and Arms Transfers (WMEAT 2019)',
       sourceUrl: 'https://www.state.gov/world-military-expenditures-and-arms-transfers/',
       notes: 'Ponto médio da faixa de 13,4% a 23,4% do PIB (média 2007–2017; a faixa vem dos métodos de conversão cambial). A maior do mundo no relatório.',
+    },
+  },
+  TKM: {
+    militaryPctGdp: {
+      value: 1.8,
+      unit: '% do PIB',
+      referenceDate: '2017',
+      sourceName: 'CIA World Factbook (estimativa), reproduzido por Index Mundi',
+      sourceUrl: 'https://www.indexmundi.com/turkmenistan/military_profile.html',
+      notes: 'O Turcomenistão não publica o gasto militar; o SIPRI e o Banco Mundial não têm série recente. Estimativa externa de 1,8% do PIB (2017), sem confirmação direta no site da CIA.',
     },
   },
 };

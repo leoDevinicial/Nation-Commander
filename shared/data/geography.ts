@@ -45,6 +45,18 @@ export const COUNTRY_GEO: readonly CountryGeo[] = [
   { id: 'TUR', region: 'middle_east', isoNumeric: '792', capital: { name: 'Ancara', lat: 39.93, lon: 32.86 } },
   { id: 'KOR', region: 'asia_pacific', isoNumeric: '410', capital: { name: 'Seul', lat: 37.57, lon: 126.98 } },
   { id: 'PRK', region: 'asia_pacific', isoNumeric: '408', capital: { name: 'Pyongyang', lat: 39.04, lon: 125.76 } },
+  { id: 'KGZ', region: 'asia_pacific', isoNumeric: '417', capital: { name: 'Bishkek', lat: 42.87, lon: 74.59 } },
+  { id: 'TJK', region: 'asia_pacific', isoNumeric: '762', capital: { name: 'Dushanbe', lat: 38.56, lon: 68.79 } },
+  { id: 'LBY', region: 'middle_east', isoNumeric: '434', capital: { name: 'Trípoli', lat: 32.89, lon: 13.19 } },
+  { id: 'BRN', region: 'asia_pacific', isoNumeric: '096', capital: { name: 'Bandar Seri Begawan', lat: 4.89, lon: 114.94 } },
+  { id: 'BHR', region: 'middle_east', isoNumeric: '048', capital: { name: 'Manama', lat: 26.23, lon: 50.59 } },
+  { id: 'OMN', region: 'middle_east', isoNumeric: '512', capital: { name: 'Mascate', lat: 23.59, lon: 58.41 } },
+  { id: 'AZE', region: 'middle_east', isoNumeric: '031', capital: { name: 'Baku', lat: 40.41, lon: 49.87 } },
+  { id: 'TKM', region: 'asia_pacific', isoNumeric: '795', capital: { name: 'Asgabate', lat: 37.95, lon: 58.38 } },
+  { id: 'KWT', region: 'middle_east', isoNumeric: '414', capital: { name: 'Cidade do Kuwait', lat: 29.38, lon: 47.99 } },
+  { id: 'YEM', region: 'middle_east', isoNumeric: '887', capital: { name: 'Sanaa', lat: 15.37, lon: 44.19 } },
+  { id: 'SYR', region: 'middle_east', isoNumeric: '760', capital: { name: 'Damasco', lat: 33.51, lon: 36.29 } },
+  { id: 'IRQ', region: 'middle_east', isoNumeric: '368', capital: { name: 'Bagdá', lat: 33.31, lon: 44.36 } },
 ];
 
 export function geoOf(id: string): CountryGeo | undefined {

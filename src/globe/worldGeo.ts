@@ -42,6 +42,31 @@ export function loadWorldGeo(): Promise<WorldGeo> {
   return cache;
 }
 
+/**
+ * Países jogáveis pequenos demais para a escala 1:110m (o Natural Earth os omite nela): contorno simplificado da ilha
+ * principal, à mão, em [lon, lat], no mesmo sentido (horário) dos anéis do `world-atlas`. Só para o globo marcar o país.
+ */
+const SMALL_COUNTRIES: WorldCountry[] = [
+  {
+    id: '048',
+    name: 'Bahrain',
+    polygons: [
+      [
+        [
+          [50.47, 26.24],
+          [50.62, 26.25],
+          [50.64, 26.16],
+          [50.62, 26.0],
+          [50.56, 25.8],
+          [50.49, 25.94],
+          [50.45, 26.1],
+          [50.47, 26.24],
+        ],
+      ],
+    ],
+  },
+];
+
 export function parseWorld(topo: CountriesTopo): WorldGeo {
   const obj = topo.objects.countries;
   const fc = feature(topo, obj);
@@ -52,5 +77,10 @@ export function parseWorld(topo: CountriesTopo): WorldGeo {
   });
   const borders = (mesh(topo, obj, (a, b) => a !== b) as MultiLineString).coordinates;
   const coasts = (mesh(topo, obj, (a, b) => a === b) as MultiLineString).coordinates;
+  for (const small of SMALL_COUNTRIES)
+    if (!countries.some((c) => c.id === small.id)) {
+      countries.push(small);
+      coasts.push(...small.polygons.map((p) => p[0]!));
+    }
   return { countries, borders, coasts };
 }

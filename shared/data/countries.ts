@@ -30,6 +30,18 @@ export const COUNTRIES: readonly CountryProfile[] = [
   { id: 'TUR', name: 'Turquia' },
   { id: 'KOR', name: 'Coreia do Sul' },
   { id: 'PRK', name: 'Coreia do Norte' },
+  { id: 'KGZ', name: 'Quirguistão' },
+  { id: 'TJK', name: 'Tajiquistão' },
+  { id: 'LBY', name: 'Líbia' },
+  { id: 'BRN', name: 'Brunei' },
+  { id: 'BHR', name: 'Bahrein' },
+  { id: 'OMN', name: 'Omã' },
+  { id: 'AZE', name: 'Azerbaijão' },
+  { id: 'TKM', name: 'Turcomenistão' },
+  { id: 'KWT', name: 'Kuwait' },
+  { id: 'YEM', name: 'Iêmen' },
+  { id: 'SYR', name: 'Síria' },
+  { id: 'IRQ', name: 'Iraque' },
 ];
 
 export const DEFAULT_COUNTRY = 'BRA';

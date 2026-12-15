@@ -156,6 +156,52 @@ export const SECTORS: readonly SectorDef[] = [
   S('PRK', 'pyongyang', 'Pyongyang e Planície Ocidental', 39, 125.75, 'cold', { river: true }, ['road', 'rail', 'industry', 'airfield'], 0.4),
   S('PRK', 'nampo', 'Nampo e Costa Oeste', 38.73, 125.4, 'cold', { coast: true }, ['road', 'port', 'industry'], 0.15),
   S('PRK', 'leste', 'Costa Leste (Hamhung e Wonsan)', 39.9, 127.5, 'cold', { coast: true, mountains: true }, ['road', 'rail', 'port'], 0.2),
+
+  S('KGZ', 'chui', 'Vale do Chui (Bishkek)', 42.87, 74.6, 'grassland', { river: true, mountains: true }, ['road', 'rail', 'industry', 'airfield'], 0.4),
+  S('KGZ', 'fergana', 'Vale de Fergana (Osh)', 40.53, 72.8, 'arid', { river: true, mountains: true }, ['road', 'industry'], 0.3),
+  S('KGZ', 'issykkul', 'Issyk-Kul (Karakol)', 42.49, 78.39, 'cold', { mountains: true }, ['road'], 0.1),
+
+  S('TJK', 'hisor', 'Dushanbe e Vale de Hisor', 38.56, 68.8, 'grassland', { river: true, mountains: true }, ['road', 'rail', 'industry', 'airfield'], 0.4),
+  S('TJK', 'sughd', 'Sughd (Khujand)', 40.28, 69.62, 'arid', { river: true, mountains: true }, ['road', 'rail', 'industry'], 0.3),
+  S('TJK', 'khatlon', 'Khatlon (Bokhtar)', 37.84, 68.78, 'arid', { river: true }, ['road'], 0.15),
+
+  S('LBY', 'tripolitania', 'Tripolitânia (Trípoli)', 32.89, 13.19, 'arid', { coast: true }, ['road', 'port', 'industry', 'airfield'], 0.4),
+  S('LBY', 'sirte', 'Bacia de Sirte', 30.5, 19, 'arid', { coast: true }, ['road', 'port', 'oil'], 0.25),
+  S('LBY', 'cirenaica', 'Cirenaica (Bengasi)', 32.1, 20.1, 'arid', { coast: true, mountains: true }, ['road', 'port'], 0.2),
+
+  S('BRN', 'muara', 'Brunei-Muara (Bandar Seri Begawan)', 4.89, 114.94, 'tropical', { coast: true, river: true }, ['road', 'port', 'airfield'], 0.5),
+  S('BRN', 'belait', 'Belait (Seria)', 4.61, 114.32, 'tropical', { coast: true }, ['road', 'port', 'oil'], 0.35),
+
+  S('BHR', 'manama', 'Manama e Muharraq', 26.23, 50.59, 'arid', { coast: true }, ['road', 'port', 'industry', 'airfield'], 0.6),
+  S('BHR', 'sul', 'Sul do Bahrein (Awali)', 26.03, 50.55, 'arid', { coast: true }, ['road', 'oil', 'industry'], 0.3),
+
+  S('OMN', 'batinah', 'Mascate e Batinah', 23.6, 58.4, 'arid', { coast: true, mountains: true }, ['road', 'port', 'airfield'], 0.45),
+  S('OMN', 'interior', 'Interior e campos de petróleo', 21, 56.5, 'arid', {}, ['road', 'oil'], 0.25),
+  S('OMN', 'dhofar', 'Dhofar (Salalá)', 17.02, 54.09, 'arid', { coast: true, mountains: true }, ['road', 'port'], 0.15),
+
+  S('AZE', 'absheron', 'Baku e Absheron', 40.41, 49.87, 'arid', { coast: true }, ['road', 'rail', 'port', 'oil', 'industry', 'airfield'], 0.6),
+  S('AZE', 'kura', 'Ganja e Vale do Kura', 40.68, 46.36, 'grassland', { river: true, mountains: true }, ['road', 'rail', 'industry'], 0.15),
+  S('AZE', 'lankaran', 'Lankaran e Costa Sul', 38.75, 48.85, 'temperate', { coast: true, mountains: true }, ['road'], 0.05),
+
+  S('TKM', 'ahal', 'Asgabate e Ahal', 37.95, 58.38, 'arid', { mountains: true }, ['road', 'rail', 'industry', 'airfield'], 0.35),
+  S('TKM', 'mary', 'Mary e campos de gás', 37.6, 61.83, 'arid', { river: true }, ['road', 'rail', 'oil'], 0.3),
+  S('TKM', 'balkan', 'Balkan (Türkmenbaşy)', 40.02, 52.97, 'arid', { coast: true }, ['road', 'port', 'oil'], 0.2),
+
+  S('KWT', 'capital', 'Cidade do Kuwait e Jahra', 29.38, 47.99, 'arid', { coast: true }, ['road', 'port', 'industry', 'airfield'], 0.5),
+  S('KWT', 'ahmadi', 'Ahmadi e Burgan', 29.08, 48.08, 'arid', { coast: true }, ['road', 'port', 'oil', 'industry'], 0.4),
+
+  S('YEM', 'planalto', 'Sanaa e Planalto', 15.37, 44.19, 'arid', { mountains: true }, ['road', 'airfield'], 0.3),
+  S('YEM', 'aden', 'Aden e Costa Sul', 12.79, 45.03, 'arid', { coast: true }, ['road', 'port'], 0.2),
+  S('YEM', 'hadramaut', 'Hadramaut (Mukalla)', 14.54, 49.12, 'arid', { coast: true }, ['road', 'port', 'oil'], 0.15),
+
+  S('SYR', 'damasco', 'Damasco', 33.51, 36.29, 'arid', { mountains: true }, ['road', 'industry', 'airfield'], 0.35),
+  S('SYR', 'alepo', 'Alepo e Norte', 36.2, 37.16, 'grassland', {}, ['road', 'rail', 'industry'], 0.25),
+  S('SYR', 'costa', 'Costa (Latakia e Tartus)', 35.52, 35.79, 'temperate', { coast: true, mountains: true }, ['road', 'port'], 0.15),
+  S('SYR', 'eufrates', 'Vale do Eufrates', 35.95, 39.0, 'arid', { river: true }, ['road', 'oil'], 0.1),
+
+  S('IRQ', 'centro', 'Bagdá e Centro', 33.31, 44.36, 'arid', { river: true }, ['road', 'rail', 'industry', 'airfield'], 0.35),
+  S('IRQ', 'sul', 'Basra e Sul', 30.5, 47.8, 'arid', { coast: true, river: true }, ['road', 'port', 'oil'], 0.35),
+  S('IRQ', 'norte', 'Norte (Mossul e Kirkuk)', 35.9, 43.5, 'grassland', { river: true, mountains: true }, ['road', 'oil'], 0.15),
 ];
 
 export function sectorsOf(countryId: string): SectorDef[] {

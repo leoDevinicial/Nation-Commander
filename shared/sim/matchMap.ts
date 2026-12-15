@@ -70,6 +70,18 @@ const COUNTRY_REGION: Record<string, RegionProfile> = {
   IND: 'fertile',
   DEU: 'fertile',
   UKR: 'fertile',
+  KGZ: 'mountains',
+  TJK: 'mountains',
+  YEM: 'mountains',
+  OMN: 'mountains',
+  LBY: 'oil',
+  BHR: 'oil',
+  AZE: 'oil',
+  TKM: 'oil',
+  KWT: 'oil',
+  IRQ: 'oil',
+  BRN: 'forest',
+  SYR: 'fertile',
 };
 export const regionOf = (countryId: string | undefined): RegionProfile => (countryId && COUNTRY_REGION[countryId]) || 'balanced';
 

@@ -90,4 +90,48 @@ export const LEADERS: Record<string, LeaderRecord> = {
     headOfState: { title: 'Presidente dos Assuntos de Estado', name: 'Kim Jong Un' },
     headOfGovernment: { title: 'Primeiro-ministro', name: 'Pak Thae-song' },
   },
+  KGZ: {
+    system: 'República presidencialista',
+    headOfState: { title: 'Presidente', name: 'Sadyr Japarov' },
+    headOfGovernment: { title: 'Presidente do Gabinete de Ministros', name: 'Adylbek Kasymaliev' },
+  },
+  TJK: {
+    system: 'República presidencialista',
+    headOfState: { title: 'Presidente', name: 'Emomali Rahmon' },
+    headOfGovernment: { title: 'Primeiro-ministro', name: 'Kokhir Rasulzoda' },
+  },
+  LBY: {
+    system: 'Governo de transição (país dividido; governo reconhecido pela ONU)',
+    headOfState: { title: 'Presidente do Conselho Presidencial', name: 'Mohamed al-Menfi' },
+    headOfGovernment: { title: 'Primeiro-ministro (Governo de Unidade Nacional)', name: 'Abdul Hamid Dbeibah' },
+  },
+  BRN: { system: 'Monarquia absoluta (sultanato)', headOfState: { title: 'Sultão', name: 'Hassanal Bolkiah' }, headOfGovernment: null },
+  BHR: {
+    system: 'Monarquia constitucional',
+    headOfState: { title: 'Rei', name: 'Hamad bin Isa Al Khalifa' },
+    headOfGovernment: { title: 'Príncipe herdeiro e primeiro-ministro', name: 'Salman bin Hamad Al Khalifa' },
+  },
+  OMN: { system: 'Monarquia absoluta (sultanato)', headOfState: { title: 'Sultão', name: 'Haitham bin Tariq' }, headOfGovernment: null },
+  AZE: {
+    system: 'República presidencialista',
+    headOfState: { title: 'Presidente', name: 'Ilham Aliyev' },
+    headOfGovernment: { title: 'Primeiro-ministro', name: 'Ali Asadov' },
+  },
+  TKM: { system: 'República presidencialista', headOfState: { title: 'Presidente', name: 'Serdar Berdimuhamedov' }, headOfGovernment: null },
+  KWT: {
+    system: 'Monarquia hereditária (emirado)',
+    headOfState: { title: 'Emir', name: 'Mishal Al-Ahmad Al-Jaber Al-Sabah' },
+    headOfGovernment: { title: 'Primeiro-ministro', name: 'Ahmad Abdullah Al-Ahmad Al-Sabah' },
+  },
+  YEM: {
+    system: 'Governo de transição (país dividido; governo reconhecido pela ONU)',
+    headOfState: { title: 'Presidente do Conselho de Liderança Presidencial', name: 'Rashad al-Alimi' },
+    headOfGovernment: { title: 'Primeiro-ministro', name: 'Salem bin Breik' },
+  },
+  SYR: { system: 'República presidencialista (governo de transição)', headOfState: { title: 'Presidente', name: 'Ahmed al-Sharaa' }, headOfGovernment: null },
+  IRQ: {
+    system: 'República parlamentarista federal',
+    headOfState: { title: 'Presidente', name: 'Abdul Latif Rashid' },
+    headOfGovernment: { title: 'Primeiro-ministro (interino após as eleições de novembro de 2025)', name: 'Mohammed Shia al-Sudani' },
+  },
 };

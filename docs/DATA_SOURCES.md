@@ -87,3 +87,36 @@ nem gasto militar dela. Nesses campos, e só neles, o jogo usa estimativas com f
 - **Gasto militar:** o orçamento de defesa do jogo é limitado a 10% do PIB, então a Coreia do Norte começa nesse teto.
 - **Dados oficiais existentes:** população, desemprego, efetivo militar, gasto militar em US$ (SIPRI, 2018), expectativa de vida, energia e área vêm do Banco Mundial normalmente.
 - **Valores de referência do jogo, declarados como estimativa:** inflação, dívida e demais rubricas do orçamento.
+
+### Turcomenistão
+O Turcomenistão não publica o gasto militar, e o SIPRI e o Banco Mundial não têm série recente. Só esse campo usa
+estimativa: 1,8% do PIB (2017), estimativa do CIA World Factbook, reproduzida por Index Mundi (o site da CIA não abriu
+desta sessão para conferir direto). Todo o resto vem do Banco Mundial e do FMI normalmente.
+
+## Países da Desert Update (1.8.47)
+Quirguistão, Tajiquistão, Líbia, Brunei, Bahrein, Omã, Azerbaijão, Turcomenistão, Kuwait, Iêmen, Síria e Iraque.
+Indicadores importados do Banco Mundial (`scripts/import-reference-data.ts --only=...`) e do FMI WEO
+(`scripts/import-imf-data.ts --only=...`), como os demais.
+
+- **Séries defasadas pela guerra:** o PIB do Iêmen é de 2018 e o da Síria de 2022 (últimos anos no WDI); a inflação
+  da Síria é de 2019 e o gasto militar sírio de 2010–2011. O FMI não tem projeção para a Síria. Os anos aparecem no
+  cartão do país.
+- **Efetivo militar da Líbia:** o WDI registra 0 (forças divididas, sem contagem nacional); o valor oficial é mantido.
+- **Bahrein no globo:** o mapa-múndi de 110 m não traz o Bahrein; o polígono da ilha principal fica em
+  `SMALL_COUNTRIES` (`src/globe/worldGeo.ts`).
+- **Lideranças em 01/01/2026** (data de referência do cenário), conferidas em fontes oficiais e agências:
+  - Quirguistão: presidente Sadyr Japarov; presidente do Gabinete de Ministros Adylbek Kasymaliev (24.kg, kabar.kg).
+  - Tajiquistão: presidente Emomali Rahmon; primeiro-ministro Kokhir Rasulzoda.
+  - Líbia: país dividido; registra-se o governo reconhecido pela ONU (Conselho Presidencial de Mohamed al-Menfi e
+    Governo de Unidade Nacional de Abdul Hamid Dbeibah), conforme os relatórios da UNSMIL (unmissions.org).
+  - Brunei: sultão Hassanal Bolkiah. Bahrein: rei Hamad bin Isa Al Khalifa; príncipe herdeiro e primeiro-ministro
+    Salman bin Hamad Al Khalifa. Omã: sultão Haitham bin Tariq.
+  - Azerbaijão: presidente Ilham Aliyev; primeiro-ministro Ali Asadov. Turcomenistão: presidente Serdar Berdimuhamedov.
+  - Kuwait: emir Mishal Al-Ahmad Al-Jaber Al-Sabah; primeiro-ministro Ahmad Abdullah Al-Ahmad Al-Sabah (e.gov.kw).
+  - Iêmen: país dividido; governo reconhecido pela ONU (Conselho de Liderança Presidencial de Rashad al-Alimi;
+    primeiro-ministro Salem bin Breik na data, substituído em 16/01/2026).
+  - Síria: governo de transição do presidente Ahmed al-Sharaa, sem primeiro-ministro (declaração constitucional de
+    março de 2025).
+  - Iraque: presidente Abdul Latif Rashid; primeiro-ministro Mohammed Shia al-Sudani, interino depois das eleições de
+    novembro de 2025 (os dois foram substituídos em 2026, depois da data de referência).
+- O jogo registra só cargo e nome, sem juízo sobre os governos; nos países divididos, só o reconhecido pela ONU.

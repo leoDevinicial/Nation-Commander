@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.47',
+    date: '16/12/2026',
+    items: [
+      "Doze países novos: Quirguistão, Tajiquistão, Líbia, Brunei, Bahrein, Omã, Azerbaijão, Turcomenistão, Kuwait, Iêmen, Síria e Iraque. Cada um tem capital, cidades, regiões, liderança em 01/01/2026 e indicadores do Banco Mundial e do FMI com a fonte e o ano no cartão do país, além de um bônus pequeno tirado da economia real (petróleo de Burgan e de Sirte, gás de Galkynysh, minas do Tian Shan, terraços do Iêmen, planícies do Eufrates). Nos países divididos aparece o governo reconhecido pela ONU, só com cargo e nome.",
+    ],
+  },
+  {
     version: '1.8.46',
     date: '16/12/2026',
     items: [

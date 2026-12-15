@@ -52,6 +52,18 @@ export const COUNTRY_BONUS: Record<string, CountryBonus> = {
   TUR: { title: 'Indústria de defesa', description: 'Antiaérea Móvel e Veículo Blindado 15% mais baratos.', unitCostMul: { mobile_aa: 0.85, apc: 0.85 } },
   KOR: { title: 'Defesa antiaérea superior', description: 'Antiaérea própria 30% mais eficaz contra aviões e mísseis.', aaMul: 1.3 },
   PRK: { title: 'Exército de massa', description: 'Artilharia 20% mais barata e recrutas 15% mais baratos.', unitCostMul: { artillery: 0.8 }, recruitCostMul: 0.85 },
+  KGZ: { title: 'Minas do Tian Shan', description: '+25% de carvão e +10% de ferro extraídos.', gatherMul: { coal: 1.25, iron: 1.1 } },
+  TJK: { title: 'Engenharia de montanha', description: 'Obras 10% mais rápidas e +10% de pedra.', buildTimeMul: 0.9, gatherMul: { stone: 1.1 } },
+  LBY: { title: 'Bacia de Sirte', description: '+25% de petróleo extraído.', gatherMul: { oil: 1.25 } },
+  BRN: { title: 'Floresta e petróleo', description: '+15% de petróleo e +15% de madeira extraídos.', gatherMul: { oil: 1.15, wood: 1.15 } },
+  BHR: { title: 'Metalurgia do Golfo', description: '+20% de ferro extraído.', gatherMul: { iron: 1.2 } },
+  OMN: { title: 'Petróleo e cobre', description: '+15% de petróleo e +15% de ferro extraídos.', gatherMul: { oil: 1.15, iron: 1.15 } },
+  AZE: { title: 'Petróleo do Cáspio', description: '+20% de petróleo e +10% de comida.', gatherMul: { oil: 1.2, food: 1.1 } },
+  TKM: { title: 'Gás de Galkynysh', description: '+20% de petróleo e +10% de pedra extraídos.', gatherMul: { oil: 1.2, stone: 1.1 } },
+  KWT: { title: 'Campo de Burgan', description: '+25% de petróleo extraído.', gatherMul: { oil: 1.25 } },
+  YEM: { title: 'Terraços das montanhas', description: '+20% de comida e +10% de pedra.', gatherMul: { food: 1.2, stone: 1.1 } },
+  SYR: { title: 'Planícies do Eufrates', description: '+25% de comida colhida.', gatherMul: { food: 1.25 } },
+  IRQ: { title: 'Petróleo e Mesopotâmia', description: '+20% de petróleo e +10% de comida.', gatherMul: { oil: 1.2, food: 1.1 } },
 };
 
 const NONE: CountryBonus = { title: '', description: '' };

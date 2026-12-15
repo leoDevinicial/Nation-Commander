@@ -283,6 +283,10 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Areia (1.8.43, `render/sandField.ts`): crateras, sulcos e pisadas num campo que o vento apaga (normal no shader do chão),
   areia jogada nas explosões e atrás das rodas (`Effects.sand`, `sandBurst`) e o visual do Deserto Ocidental egípcio (calcário, `DESERT_SEA`).
   Uniforme de deserto da infantaria (1.8.46, `setSoldierTheater`, `DESERT_UNIFORMS`, `desertLook`): genérico, sem nada de país real.
+- Países da Desert Update (1.8.47, `docs/DATA_SOURCES.md`): Quirguistão, Tajiquistão, Líbia, Brunei, Bahrein, Omã, Azerbaijão,
+  Turcomenistão, Kuwait, Iêmen, Síria e Iraque. País novo precisa de `countries`, `geography`, `cities`, `sectors`, `leaders`,
+  `COUNTRY_BONUS`, `COUNTRY_REGION`, importação do Banco Mundial e do FMI (`--only=`), tradução e polígono no globo (país pequeno
+  fora do 110 m vai em `SMALL_COUNTRIES`, `worldGeo.ts`). Nos países divididos, só o governo reconhecido pela ONU.
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886
   e SeaMan (nicks exatos); cívicas, uma de cada por nação; atraem casas/comércio e, na área (`Simulation.honorCovers`),
   quartel/fábrica/porto produzem 20% mais rápido, 30% mais barato e com +10% de vida (`ProduceContext.honor`).

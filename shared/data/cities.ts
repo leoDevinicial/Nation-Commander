@@ -25,6 +25,18 @@ export const CITY_NAMES: Record<string, readonly string[]> = {
   TUR: ['Istambul', 'Esmirna', 'Bursa', 'Antália', 'Adana', 'Konya', 'Gaziantep', 'Diyarbakır', 'Kayseri', 'Mersin', 'Eskişehir', 'Samsun', 'Trabzon', 'Erzurum', 'Malatya', 'Van'],
   KOR: ['Busan', 'Incheon', 'Daegu', 'Daejeon', 'Gwangju', 'Suwon', 'Ulsan', 'Changwon', 'Goyang', 'Seongnam', 'Cheongju', 'Jeonju', 'Pohang', 'Jeju', 'Gangneung', 'Chuncheon'],
   PRK: ['Hamhung', 'Chongjin', 'Nampo', 'Wonsan', 'Sinuiju', 'Tanchon', 'Kaechon', 'Kaesong', 'Sariwon', 'Hyesan', 'Kanggye', 'Haeju', 'Anju', 'Rason', 'Kimchaek', 'Songnim'],
+  KGZ: ['Osh', 'Jalal-Abad', 'Karakol', 'Tokmok', 'Uzgen', 'Naryn', 'Talas', 'Batken', 'Balykchy', 'Kara-Balta', 'Kant', 'Kyzyl-Kiya', 'Kara-Suu', 'Mailuu-Suu', 'Tash-Kömür', 'Cholpon-Ata'],
+  TJK: ['Khujand', 'Bokhtar', 'Kulob', 'Istaravshan', 'Vahdat', 'Tursunzoda', 'Isfara', 'Panjakent', 'Konibodom', 'Hisor', 'Khorog', 'Guliston', 'Buston', 'Danghara', 'Nurek', 'Rasht'],
+  LBY: ['Bengasi', 'Misrata', 'Zawiya', 'Bayda', 'Zliten', 'Sabha', 'Khoms', 'Ajdabiya', 'Sirte', 'Tobruk', 'Derna', 'Gharyan', 'Zuwara', 'Brega', 'Murzuk', 'Ghadamés'],
+  BRN: ['Kuala Belait', 'Seria', 'Tutong', 'Bangar', 'Muara', 'Jerudong', 'Lumut', 'Sengkurong', 'Labi'],
+  BHR: ['Muharraq', 'Riffa', 'Cidade Hamad', 'Aali', 'Cidade Isa', 'Sitra', 'Budaiya', 'Jidhafs', 'Hidd', 'Zallaq'],
+  OMN: ['Seeb', 'Salalá', 'Sohar', 'Nizwa', 'Sur', 'Ibri', 'Barka', 'Rustaq', 'Buraimi', 'Bahla', 'Ibra', 'Saham', 'Khasab', 'Duqm', 'Haima'],
+  AZE: ['Ganja', 'Sumgait', 'Mingachevir', 'Lankaran', 'Shirvan', 'Nakhchivan', 'Shaki', 'Yevlakh', 'Khachmaz', 'Quba', 'Shamakhi', 'Barda', 'Salyan', 'Gabala', 'Zaqatala', 'Agjabadi'],
+  TKM: ['Türkmenabat', 'Dashoguz', 'Mary', 'Balkanabat', 'Türkmenbaşy', 'Bayramaly', 'Tejen', 'Serdar', 'Abadan', 'Kaka', 'Atamyrat', 'Gumdag', 'Magdanly', 'Baharly', 'Yolöten', 'Hazar'],
+  KWT: ['Jahra', 'Ahmadi', 'Farwaniya', 'Hawalli', 'Salmiya', 'Fahaheel', 'Mubarak Al-Kabeer', 'Sabah Al-Salem', 'Jleeb Al-Shuyoukh', 'Mangaf', 'Abdali', 'Wafra'],
+  YEM: ['Aden', 'Taiz', 'Hodeida', 'Mukalla', 'Ibb', 'Dhamar', 'Amran', 'Sayun', 'Mocha', 'Zinjibar', 'Saada', 'Marib', 'Al Bayda', 'Hajjah', 'Ataq', 'Hadibu'],
+  SYR: ['Alepo', 'Homs', 'Latakia', 'Hama', 'Raqqa', 'Deir ez-Zor', 'Hasakah', 'Qamishli', 'Tartus', 'Idlib', 'Daraa', 'Al-Bab', 'Douma', 'As-Suwayda', 'Manbij', 'Palmira'],
+  IRQ: ['Basra', 'Mossul', 'Erbil', 'Kirkuk', 'Najaf', 'Carbala', 'Sulaimaniya', 'Nasiriya', 'Amara', 'Hila', 'Ramadi', 'Duhok', 'Kut', 'Samarra', 'Faluja', 'Diwaniya'],
 };
 
 /**

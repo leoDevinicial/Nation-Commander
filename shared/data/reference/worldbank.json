@@ -1,6 +1,6 @@
 {
   "generatedBy": "scripts/import-reference-data.ts",
-  "fetchedAt": "2026-10-26T19:56:00.327Z",
+  "fetchedAt": "2026-12-15T03:40:03.234Z",
   "license": "CC BY 4.0 — The World Bank (https://datacatalog.worldbank.org/public-licenses)",
   "indicators": [
     {
@@ -3197,6 +3197,1637 @@
         "indicator": "AG.LND.TOTL.K2",
         "sourceName": "Banco Mundial — World Development Indicators",
         "sourceUrl": "https://data.worldbank.org/indicator/AG.LND.TOTL.K2?locations=PRK"
+      }
+    },
+    "KGZ": {
+      "population": {
+        "value": 7343064,
+        "year": 2025,
+        "unit": "pessoas",
+        "indicator": "SP.POP.TOTL",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=KGZ"
+      },
+      "gdpUsd": {
+        "value": 22623752095.4613,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.MKTP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=KGZ"
+      },
+      "gdpPerCapitaUsd": {
+        "value": 3080.96893823359,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.PCAP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD?locations=KGZ"
+      },
+      "gdpGrowthPct": {
+        "value": 11.0960203357132,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "NY.GDP.MKTP.KD.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=KGZ"
+      },
+      "inflationPct": {
+        "value": 8.21496013406325,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "FP.CPI.TOTL.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=KGZ"
+      },
+      "unemploymentPct": {
+        "value": 3.526,
+        "year": 2025,
+        "unit": "% da força de trabalho",
+        "indicator": "SL.UEM.TOTL.ZS",
+        "sourceName": "OIT (ILOSTAT), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=KGZ"
+      },
+      "govDebtPctGdp": {
+        "value": 38.7180366994573,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "GC.DOD.TOTL.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.DOD.TOTL.GD.ZS?locations=KGZ"
+      },
+      "govRevenuePctGdp": {
+        "value": 30.4230383166655,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "GC.REV.XGRT.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.REV.XGRT.GD.ZS?locations=KGZ"
+      },
+      "govExpensePctGdp": {
+        "value": 23.7050047610836,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "GC.XPN.TOTL.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.XPN.TOTL.GD.ZS?locations=KGZ"
+      },
+      "militaryPctGdp": {
+        "value": 2.9171251905,
+        "year": 2025,
+        "unit": "% do PIB",
+        "indicator": "MS.MIL.XPND.GD.ZS",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS?locations=KGZ"
+      },
+      "militaryUsd": {
+        "value": 601125601.97899,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "MS.MIL.XPND.CD",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.CD?locations=KGZ"
+      },
+      "armedForces": {
+        "value": 21000,
+        "year": 2020,
+        "unit": "pessoas",
+        "indicator": "MS.MIL.TOTL.P1",
+        "sourceName": "IISS The Military Balance, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.TOTL.P1?locations=KGZ"
+      },
+      "educationPctGdp": {
+        "value": 6.82694680798777,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SE.XPD.TOTL.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SE.XPD.TOTL.GD.ZS?locations=KGZ"
+      },
+      "healthPctGdp": {
+        "value": 2.40183544,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SH.XPD.GHED.GD.ZS",
+        "sourceName": "OMS (Global Health Expenditure Database), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SH.XPD.GHED.GD.ZS?locations=KGZ"
+      },
+      "researchPctGdp": {
+        "value": 0.05269,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "GB.XPD.RSDV.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/GB.XPD.RSDV.GD.ZS?locations=KGZ"
+      },
+      "lifeExpectancy": {
+        "value": 72.4,
+        "year": 2024,
+        "unit": "anos",
+        "indicator": "SP.DYN.LE00.IN",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=KGZ"
+      },
+      "electricityAccessPct": {
+        "value": 100,
+        "year": 2024,
+        "unit": "% da população",
+        "indicator": "EG.ELC.ACCS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=KGZ"
+      },
+      "tradePctGdp": {
+        "value": 92.4074476416439,
+        "year": 2025,
+        "unit": "% do PIB",
+        "indicator": "NE.TRD.GNFS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS?locations=KGZ"
+      },
+      "landAreaKm2": {
+        "value": 191800,
+        "year": 2024,
+        "unit": "km²",
+        "indicator": "AG.LND.TOTL.K2",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/AG.LND.TOTL.K2?locations=KGZ"
+      }
+    },
+    "TJK": {
+      "population": {
+        "value": 10786734,
+        "year": 2025,
+        "unit": "pessoas",
+        "indicator": "SP.POP.TOTL",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=TJK"
+      },
+      "gdpUsd": {
+        "value": 17660626562.4832,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.MKTP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=TJK"
+      },
+      "gdpPerCapitaUsd": {
+        "value": 1637.2542942547,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.PCAP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD?locations=TJK"
+      },
+      "gdpGrowthPct": {
+        "value": 8.40000053390075,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "NY.GDP.MKTP.KD.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=TJK"
+      },
+      "inflationPct": {
+        "value": 3.38875846243549,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "FP.CPI.TOTL.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=TJK"
+      },
+      "unemploymentPct": {
+        "value": 6.931,
+        "year": 2025,
+        "unit": "% da força de trabalho",
+        "indicator": "SL.UEM.TOTL.ZS",
+        "sourceName": "OIT (ILOSTAT), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=TJK"
+      },
+      "govDebtPctGdp": null,
+      "govRevenuePctGdp": {
+        "value": 18.6905411284478,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "GC.REV.XGRT.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.REV.XGRT.GD.ZS?locations=TJK"
+      },
+      "govExpensePctGdp": {
+        "value": 11.0194157341873,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "GC.XPN.TOTL.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.XPN.TOTL.GD.ZS?locations=TJK"
+      },
+      "militaryPctGdp": {
+        "value": 1.4735834769,
+        "year": 2025,
+        "unit": "% do PIB",
+        "indicator": "MS.MIL.XPND.GD.ZS",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS?locations=TJK"
+      },
+      "militaryUsd": {
+        "value": 246931888.321536,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "MS.MIL.XPND.CD",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.CD?locations=TJK"
+      },
+      "armedForces": {
+        "value": 17000,
+        "year": 2020,
+        "unit": "pessoas",
+        "indicator": "MS.MIL.TOTL.P1",
+        "sourceName": "IISS The Military Balance, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.TOTL.P1?locations=TJK"
+      },
+      "educationPctGdp": {
+        "value": 5.43682120015444,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SE.XPD.TOTL.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SE.XPD.TOTL.GD.ZS?locations=TJK"
+      },
+      "healthPctGdp": {
+        "value": 1.90488744,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SH.XPD.GHED.GD.ZS",
+        "sourceName": "OMS (Global Health Expenditure Database), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SH.XPD.GHED.GD.ZS?locations=TJK"
+      },
+      "researchPctGdp": {
+        "value": 0.08969,
+        "year": 2020,
+        "unit": "% do PIB",
+        "indicator": "GB.XPD.RSDV.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/GB.XPD.RSDV.GD.ZS?locations=TJK"
+      },
+      "lifeExpectancy": {
+        "value": 71.927,
+        "year": 2024,
+        "unit": "anos",
+        "indicator": "SP.DYN.LE00.IN",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=TJK"
+      },
+      "electricityAccessPct": {
+        "value": 99.9,
+        "year": 2024,
+        "unit": "% da população",
+        "indicator": "EG.ELC.ACCS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=TJK"
+      },
+      "tradePctGdp": {
+        "value": 59.0899316296485,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "NE.TRD.GNFS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS?locations=TJK"
+      },
+      "landAreaKm2": {
+        "value": 138790,
+        "year": 2024,
+        "unit": "km²",
+        "indicator": "AG.LND.TOTL.K2",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/AG.LND.TOTL.K2?locations=TJK"
+      }
+    },
+    "LBY": {
+      "population": {
+        "value": 7458555,
+        "year": 2025,
+        "unit": "pessoas",
+        "indicator": "SP.POP.TOTL",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=LBY"
+      },
+      "gdpUsd": {
+        "value": 48098909613.6316,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.MKTP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=LBY"
+      },
+      "gdpPerCapitaUsd": {
+        "value": 6448.82415074121,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.PCAP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD?locations=LBY"
+      },
+      "gdpGrowthPct": {
+        "value": 13.3717080516958,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "NY.GDP.MKTP.KD.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=LBY"
+      },
+      "inflationPct": {
+        "value": 1.84166666666702,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "FP.CPI.TOTL.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=LBY"
+      },
+      "unemploymentPct": {
+        "value": 18.758,
+        "year": 2025,
+        "unit": "% da força de trabalho",
+        "indicator": "SL.UEM.TOTL.ZS",
+        "sourceName": "OIT (ILOSTAT), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=LBY"
+      },
+      "govDebtPctGdp": null,
+      "govRevenuePctGdp": null,
+      "govExpensePctGdp": null,
+      "militaryPctGdp": {
+        "value": 3.5724903379,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "MS.MIL.XPND.GD.ZS",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS?locations=LBY"
+      },
+      "militaryUsd": {
+        "value": 1572965616.59158,
+        "year": 2023,
+        "unit": "US$ correntes",
+        "indicator": "MS.MIL.XPND.CD",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.CD?locations=LBY"
+      },
+      "armedForces": {
+        "value": 0,
+        "year": 2020,
+        "unit": "pessoas",
+        "indicator": "MS.MIL.TOTL.P1",
+        "sourceName": "IISS The Military Balance, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.TOTL.P1?locations=LBY"
+      },
+      "educationPctGdp": null,
+      "healthPctGdp": {
+        "value": 6.25568771,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SH.XPD.GHED.GD.ZS",
+        "sourceName": "OMS (Global Health Expenditure Database), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SH.XPD.GHED.GD.ZS?locations=LBY"
+      },
+      "researchPctGdp": null,
+      "lifeExpectancy": {
+        "value": 71.121,
+        "year": 2024,
+        "unit": "anos",
+        "indicator": "SP.DYN.LE00.IN",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=LBY"
+      },
+      "electricityAccessPct": {
+        "value": 77.4,
+        "year": 2024,
+        "unit": "% da população",
+        "indicator": "EG.ELC.ACCS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=LBY"
+      },
+      "tradePctGdp": {
+        "value": 137.658573201308,
+        "year": 2025,
+        "unit": "% do PIB",
+        "indicator": "NE.TRD.GNFS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS?locations=LBY"
+      },
+      "landAreaKm2": {
+        "value": 1759540,
+        "year": 2024,
+        "unit": "km²",
+        "indicator": "AG.LND.TOTL.K2",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/AG.LND.TOTL.K2?locations=LBY"
+      }
+    },
+    "BRN": {
+      "population": {
+        "value": 466330,
+        "year": 2025,
+        "unit": "pessoas",
+        "indicator": "SP.POP.TOTL",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=BRN"
+      },
+      "gdpUsd": {
+        "value": 15031980994.1121,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.MKTP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=BRN"
+      },
+      "gdpPerCapitaUsd": {
+        "value": 32234.6428368582,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.PCAP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD?locations=BRN"
+      },
+      "gdpGrowthPct": {
+        "value": 0.66956214816436,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "NY.GDP.MKTP.KD.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=BRN"
+      },
+      "inflationPct": {
+        "value": -0.302994414446814,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "FP.CPI.TOTL.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=BRN"
+      },
+      "unemploymentPct": {
+        "value": 5.277,
+        "year": 2025,
+        "unit": "% da força de trabalho",
+        "indicator": "SL.UEM.TOTL.ZS",
+        "sourceName": "OIT (ILOSTAT), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=BRN"
+      },
+      "govDebtPctGdp": null,
+      "govRevenuePctGdp": null,
+      "govExpensePctGdp": null,
+      "militaryPctGdp": {
+        "value": 3.6521337602,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "MS.MIL.XPND.GD.ZS",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS?locations=BRN"
+      },
+      "militaryUsd": {
+        "value": 560266733.742499,
+        "year": 2024,
+        "unit": "US$ correntes",
+        "indicator": "MS.MIL.XPND.CD",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.CD?locations=BRN"
+      },
+      "armedForces": {
+        "value": 8000,
+        "year": 2020,
+        "unit": "pessoas",
+        "indicator": "MS.MIL.TOTL.P1",
+        "sourceName": "IISS The Military Balance, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.TOTL.P1?locations=BRN"
+      },
+      "educationPctGdp": {
+        "value": 4.42539978027344,
+        "year": 2016,
+        "unit": "% do PIB",
+        "indicator": "SE.XPD.TOTL.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SE.XPD.TOTL.GD.ZS?locations=BRN"
+      },
+      "healthPctGdp": {
+        "value": 2.06224728,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SH.XPD.GHED.GD.ZS",
+        "sourceName": "OMS (Global Health Expenditure Database), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SH.XPD.GHED.GD.ZS?locations=BRN"
+      },
+      "researchPctGdp": {
+        "value": 0.27764,
+        "year": 2018,
+        "unit": "% do PIB",
+        "indicator": "GB.XPD.RSDV.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/GB.XPD.RSDV.GD.ZS?locations=BRN"
+      },
+      "lifeExpectancy": {
+        "value": 75.501,
+        "year": 2024,
+        "unit": "anos",
+        "indicator": "SP.DYN.LE00.IN",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=BRN"
+      },
+      "electricityAccessPct": {
+        "value": 100,
+        "year": 2024,
+        "unit": "% da população",
+        "indicator": "EG.ELC.ACCS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=BRN"
+      },
+      "tradePctGdp": {
+        "value": 123.609124931602,
+        "year": 2025,
+        "unit": "% do PIB",
+        "indicator": "NE.TRD.GNFS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS?locations=BRN"
+      },
+      "landAreaKm2": {
+        "value": 5270,
+        "year": 2024,
+        "unit": "km²",
+        "indicator": "AG.LND.TOTL.K2",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/AG.LND.TOTL.K2?locations=BRN"
+      }
+    },
+    "BHR": {
+      "population": {
+        "value": 1600366,
+        "year": 2025,
+        "unit": "pessoas",
+        "indicator": "SP.POP.TOTL",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=BHR"
+      },
+      "gdpUsd": {
+        "value": 48965725531.9149,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.MKTP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=BHR"
+      },
+      "gdpPerCapitaUsd": {
+        "value": 30596.5794898885,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.PCAP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD?locations=BHR"
+      },
+      "gdpGrowthPct": {
+        "value": 3.48137573668635,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "NY.GDP.MKTP.KD.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=BHR"
+      },
+      "inflationPct": {
+        "value": -0.137708855447901,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "FP.CPI.TOTL.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=BHR"
+      },
+      "unemploymentPct": {
+        "value": 1.102,
+        "year": 2025,
+        "unit": "% da força de trabalho",
+        "indicator": "SL.UEM.TOTL.ZS",
+        "sourceName": "OIT (ILOSTAT), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=BHR"
+      },
+      "govDebtPctGdp": {
+        "value": 111.598089477141,
+        "year": 2020,
+        "unit": "% do PIB",
+        "indicator": "GC.DOD.TOTL.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.DOD.TOTL.GD.ZS?locations=BHR"
+      },
+      "govRevenuePctGdp": {
+        "value": 15.4536755504399,
+        "year": 2020,
+        "unit": "% do PIB",
+        "indicator": "GC.REV.XGRT.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.REV.XGRT.GD.ZS?locations=BHR"
+      },
+      "govExpensePctGdp": {
+        "value": 26.1085121752585,
+        "year": 2020,
+        "unit": "% do PIB",
+        "indicator": "GC.XPN.TOTL.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.XPN.TOTL.GD.ZS?locations=BHR"
+      },
+      "militaryPctGdp": {
+        "value": 3.1054670026,
+        "year": 2025,
+        "unit": "% do PIB",
+        "indicator": "MS.MIL.XPND.GD.ZS",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS?locations=BHR"
+      },
+      "militaryUsd": {
+        "value": 1468151595.74468,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "MS.MIL.XPND.CD",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.CD?locations=BHR"
+      },
+      "armedForces": {
+        "value": 19000,
+        "year": 2020,
+        "unit": "pessoas",
+        "indicator": "MS.MIL.TOTL.P1",
+        "sourceName": "IISS The Military Balance, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.TOTL.P1?locations=BHR"
+      },
+      "educationPctGdp": {
+        "value": 1.88778167912993,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SE.XPD.TOTL.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SE.XPD.TOTL.GD.ZS?locations=BHR"
+      },
+      "healthPctGdp": {
+        "value": 2.36801171,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SH.XPD.GHED.GD.ZS",
+        "sourceName": "OMS (Global Health Expenditure Database), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SH.XPD.GHED.GD.ZS?locations=BHR"
+      },
+      "researchPctGdp": {
+        "value": 0.19327,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "GB.XPD.RSDV.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/GB.XPD.RSDV.GD.ZS?locations=BHR"
+      },
+      "lifeExpectancy": {
+        "value": 81.423,
+        "year": 2024,
+        "unit": "anos",
+        "indicator": "SP.DYN.LE00.IN",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=BHR"
+      },
+      "electricityAccessPct": {
+        "value": 100,
+        "year": 2024,
+        "unit": "% da população",
+        "indicator": "EG.ELC.ACCS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=BHR"
+      },
+      "tradePctGdp": {
+        "value": 157.480869430187,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "NE.TRD.GNFS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS?locations=BHR"
+      },
+      "landAreaKm2": {
+        "value": 800,
+        "year": 2024,
+        "unit": "km²",
+        "indicator": "AG.LND.TOTL.K2",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/AG.LND.TOTL.K2?locations=BHR"
+      }
+    },
+    "OMN": {
+      "population": {
+        "value": 5494691,
+        "year": 2025,
+        "unit": "pessoas",
+        "indicator": "SP.POP.TOTL",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=OMN"
+      },
+      "gdpUsd": {
+        "value": 109604780696.23,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.MKTP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=OMN"
+      },
+      "gdpPerCapitaUsd": {
+        "value": 19947.3966227092,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.PCAP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD?locations=OMN"
+      },
+      "gdpGrowthPct": {
+        "value": 2.39787382295398,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "NY.GDP.MKTP.KD.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=OMN"
+      },
+      "inflationPct": {
+        "value": 0.967741935483927,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "FP.CPI.TOTL.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=OMN"
+      },
+      "unemploymentPct": {
+        "value": 3.251,
+        "year": 2025,
+        "unit": "% da força de trabalho",
+        "indicator": "SL.UEM.TOTL.ZS",
+        "sourceName": "OIT (ILOSTAT), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=OMN"
+      },
+      "govDebtPctGdp": null,
+      "govRevenuePctGdp": null,
+      "govExpensePctGdp": null,
+      "militaryPctGdp": {
+        "value": 5.6823760917,
+        "year": 2025,
+        "unit": "% do PIB",
+        "indicator": "MS.MIL.XPND.GD.ZS",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS?locations=OMN"
+      },
+      "militaryUsd": {
+        "value": 5988296488.94668,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "MS.MIL.XPND.CD",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.CD?locations=OMN"
+      },
+      "armedForces": {
+        "value": 47000,
+        "year": 2020,
+        "unit": "pessoas",
+        "indicator": "MS.MIL.TOTL.P1",
+        "sourceName": "IISS The Military Balance, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.TOTL.P1?locations=OMN"
+      },
+      "educationPctGdp": {
+        "value": 4.38311004638672,
+        "year": 2022,
+        "unit": "% do PIB",
+        "indicator": "SE.XPD.TOTL.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SE.XPD.TOTL.GD.ZS?locations=OMN"
+      },
+      "healthPctGdp": {
+        "value": 2.97877407,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SH.XPD.GHED.GD.ZS",
+        "sourceName": "OMS (Global Health Expenditure Database), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SH.XPD.GHED.GD.ZS?locations=OMN"
+      },
+      "researchPctGdp": {
+        "value": 0.38979,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "GB.XPD.RSDV.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/GB.XPD.RSDV.GD.ZS?locations=OMN"
+      },
+      "lifeExpectancy": {
+        "value": 80.246,
+        "year": 2024,
+        "unit": "anos",
+        "indicator": "SP.DYN.LE00.IN",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=OMN"
+      },
+      "electricityAccessPct": {
+        "value": 100,
+        "year": 2024,
+        "unit": "% da população",
+        "indicator": "EG.ELC.ACCS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=OMN"
+      },
+      "tradePctGdp": {
+        "value": 114.852671596819,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "NE.TRD.GNFS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS?locations=OMN"
+      },
+      "landAreaKm2": {
+        "value": 309500,
+        "year": 2024,
+        "unit": "km²",
+        "indicator": "AG.LND.TOTL.K2",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/AG.LND.TOTL.K2?locations=OMN"
+      }
+    },
+    "AZE": {
+      "population": {
+        "value": 10246996,
+        "year": 2025,
+        "unit": "pessoas",
+        "indicator": "SP.POP.TOTL",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=AZE"
+      },
+      "gdpUsd": {
+        "value": 75937647058.8235,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.MKTP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=AZE"
+      },
+      "gdpPerCapitaUsd": {
+        "value": 7410.72281660142,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.PCAP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD?locations=AZE"
+      },
+      "gdpGrowthPct": {
+        "value": 1.44985591122698,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "NY.GDP.MKTP.KD.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=AZE"
+      },
+      "inflationPct": {
+        "value": 5.62208788068338,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "FP.CPI.TOTL.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=AZE"
+      },
+      "unemploymentPct": {
+        "value": 5.457,
+        "year": 2025,
+        "unit": "% da força de trabalho",
+        "indicator": "SL.UEM.TOTL.ZS",
+        "sourceName": "OIT (ILOSTAT), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=AZE"
+      },
+      "govDebtPctGdp": {
+        "value": 6.38557579182856,
+        "year": 2010,
+        "unit": "% do PIB",
+        "indicator": "GC.DOD.TOTL.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.DOD.TOTL.GD.ZS?locations=AZE"
+      },
+      "govRevenuePctGdp": {
+        "value": 38.8905867810269,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "GC.REV.XGRT.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.REV.XGRT.GD.ZS?locations=AZE"
+      },
+      "govExpensePctGdp": {
+        "value": 23.0088211493834,
+        "year": 2022,
+        "unit": "% do PIB",
+        "indicator": "GC.XPN.TOTL.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.XPN.TOTL.GD.ZS?locations=AZE"
+      },
+      "militaryPctGdp": {
+        "value": 6.4655059563,
+        "year": 2025,
+        "unit": "% do PIB",
+        "indicator": "MS.MIL.XPND.GD.ZS",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS?locations=AZE"
+      },
+      "militaryUsd": {
+        "value": 4939000000,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "MS.MIL.XPND.CD",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.CD?locations=AZE"
+      },
+      "armedForces": {
+        "value": 82000,
+        "year": 2020,
+        "unit": "pessoas",
+        "indicator": "MS.MIL.TOTL.P1",
+        "sourceName": "IISS The Military Balance, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.TOTL.P1?locations=AZE"
+      },
+      "educationPctGdp": {
+        "value": 3.66036009788513,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SE.XPD.TOTL.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SE.XPD.TOTL.GD.ZS?locations=AZE"
+      },
+      "healthPctGdp": {
+        "value": 1.39353979,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SH.XPD.GHED.GD.ZS",
+        "sourceName": "OMS (Global Health Expenditure Database), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SH.XPD.GHED.GD.ZS?locations=AZE"
+      },
+      "researchPctGdp": {
+        "value": 0.20778,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "GB.XPD.RSDV.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/GB.XPD.RSDV.GD.ZS?locations=AZE"
+      },
+      "lifeExpectancy": {
+        "value": 74.576,
+        "year": 2024,
+        "unit": "anos",
+        "indicator": "SP.DYN.LE00.IN",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=AZE"
+      },
+      "electricityAccessPct": {
+        "value": 100,
+        "year": 2024,
+        "unit": "% da população",
+        "indicator": "EG.ELC.ACCS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=AZE"
+      },
+      "tradePctGdp": {
+        "value": 79.8295815452306,
+        "year": 2025,
+        "unit": "% do PIB",
+        "indicator": "NE.TRD.GNFS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS?locations=AZE"
+      },
+      "landAreaKm2": {
+        "value": 82650,
+        "year": 2024,
+        "unit": "km²",
+        "indicator": "AG.LND.TOTL.K2",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/AG.LND.TOTL.K2?locations=AZE"
+      }
+    },
+    "TKM": {
+      "population": {
+        "value": 7618847,
+        "year": 2025,
+        "unit": "pessoas",
+        "indicator": "SP.POP.TOTL",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=TKM"
+      },
+      "gdpUsd": {
+        "value": 49828621355.6516,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.MKTP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=TKM"
+      },
+      "gdpPerCapitaUsd": {
+        "value": 6540.17876401136,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.PCAP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD?locations=TKM"
+      },
+      "gdpGrowthPct": {
+        "value": 6.30000003697894,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "NY.GDP.MKTP.KD.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=TKM"
+      },
+      "inflationPct": null,
+      "unemploymentPct": {
+        "value": 4.267,
+        "year": 2025,
+        "unit": "% da força de trabalho",
+        "indicator": "SL.UEM.TOTL.ZS",
+        "sourceName": "OIT (ILOSTAT), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=TKM"
+      },
+      "govDebtPctGdp": null,
+      "govRevenuePctGdp": null,
+      "govExpensePctGdp": null,
+      "militaryPctGdp": null,
+      "militaryUsd": null,
+      "armedForces": {
+        "value": 57000,
+        "year": 2020,
+        "unit": "pessoas",
+        "indicator": "MS.MIL.TOTL.P1",
+        "sourceName": "IISS The Military Balance, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.TOTL.P1?locations=TKM"
+      },
+      "educationPctGdp": {
+        "value": 4.28878021240234,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "SE.XPD.TOTL.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SE.XPD.TOTL.GD.ZS?locations=TKM"
+      },
+      "healthPctGdp": {
+        "value": 0.94220257,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SH.XPD.GHED.GD.ZS",
+        "sourceName": "OMS (Global Health Expenditure Database), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SH.XPD.GHED.GD.ZS?locations=TKM"
+      },
+      "researchPctGdp": {
+        "value": 0.09,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "GB.XPD.RSDV.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/GB.XPD.RSDV.GD.ZS?locations=TKM"
+      },
+      "lifeExpectancy": {
+        "value": 70.201,
+        "year": 2024,
+        "unit": "anos",
+        "indicator": "SP.DYN.LE00.IN",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=TKM"
+      },
+      "electricityAccessPct": {
+        "value": 100,
+        "year": 2024,
+        "unit": "% da população",
+        "indicator": "EG.ELC.ACCS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=TKM"
+      },
+      "tradePctGdp": {
+        "value": 28.1660712907997,
+        "year": 2025,
+        "unit": "% do PIB",
+        "indicator": "NE.TRD.GNFS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS?locations=TKM"
+      },
+      "landAreaKm2": {
+        "value": 469930,
+        "year": 2024,
+        "unit": "km²",
+        "indicator": "AG.LND.TOTL.K2",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/AG.LND.TOTL.K2?locations=TKM"
+      }
+    },
+    "KWT": {
+      "population": {
+        "value": 4865298,
+        "year": 2025,
+        "unit": "pessoas",
+        "indicator": "SP.POP.TOTL",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=KWT"
+      },
+      "gdpUsd": {
+        "value": 157209026926.418,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.MKTP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=KWT"
+      },
+      "gdpPerCapitaUsd": {
+        "value": 32312.3119953634,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.PCAP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD?locations=KWT"
+      },
+      "gdpGrowthPct": {
+        "value": 2.731825804492,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "NY.GDP.MKTP.KD.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=KWT"
+      },
+      "inflationPct": {
+        "value": 2.36195936682045,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "FP.CPI.TOTL.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=KWT"
+      },
+      "unemploymentPct": {
+        "value": 2.181,
+        "year": 2025,
+        "unit": "% da força de trabalho",
+        "indicator": "SL.UEM.TOTL.ZS",
+        "sourceName": "OIT (ILOSTAT), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=KWT"
+      },
+      "govDebtPctGdp": null,
+      "govRevenuePctGdp": null,
+      "govExpensePctGdp": null,
+      "militaryPctGdp": {
+        "value": 4.6879722093,
+        "year": 2025,
+        "unit": "% do PIB",
+        "indicator": "MS.MIL.XPND.GD.ZS",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS?locations=KWT"
+      },
+      "militaryUsd": {
+        "value": 8088284947.00752,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "MS.MIL.XPND.CD",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.CD?locations=KWT"
+      },
+      "armedForces": {
+        "value": 25000,
+        "year": 2020,
+        "unit": "pessoas",
+        "indicator": "MS.MIL.TOTL.P1",
+        "sourceName": "IISS The Military Balance, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.TOTL.P1?locations=KWT"
+      },
+      "educationPctGdp": {
+        "value": 6.43592667889685,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "SE.XPD.TOTL.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SE.XPD.TOTL.GD.ZS?locations=KWT"
+      },
+      "healthPctGdp": {
+        "value": 4.39482975,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SH.XPD.GHED.GD.ZS",
+        "sourceName": "OMS (Global Health Expenditure Database), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SH.XPD.GHED.GD.ZS?locations=KWT"
+      },
+      "researchPctGdp": {
+        "value": 0.08954,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "GB.XPD.RSDV.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/GB.XPD.RSDV.GD.ZS?locations=KWT"
+      },
+      "lifeExpectancy": {
+        "value": 84.580487804878,
+        "year": 2024,
+        "unit": "anos",
+        "indicator": "SP.DYN.LE00.IN",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=KWT"
+      },
+      "electricityAccessPct": {
+        "value": 100,
+        "year": 2024,
+        "unit": "% da população",
+        "indicator": "EG.ELC.ACCS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=KWT"
+      },
+      "tradePctGdp": {
+        "value": 93.9909162684119,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "NE.TRD.GNFS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS?locations=KWT"
+      },
+      "landAreaKm2": {
+        "value": 17820,
+        "year": 2024,
+        "unit": "km²",
+        "indicator": "AG.LND.TOTL.K2",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/AG.LND.TOTL.K2?locations=KWT"
+      }
+    },
+    "YEM": {
+      "population": {
+        "value": 41773878,
+        "year": 2025,
+        "unit": "pessoas",
+        "indicator": "SP.POP.TOTL",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=YEM"
+      },
+      "gdpUsd": {
+        "value": 21606160663.0318,
+        "year": 2018,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.MKTP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=YEM"
+      },
+      "gdpPerCapitaUsd": {
+        "value": 633.887202451545,
+        "year": 2018,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.PCAP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD?locations=YEM"
+      },
+      "gdpGrowthPct": {
+        "value": 0.752447592962554,
+        "year": 2018,
+        "unit": "% a.a.",
+        "indicator": "NY.GDP.MKTP.KD.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=YEM"
+      },
+      "inflationPct": {
+        "value": 8.10472583623914,
+        "year": 2014,
+        "unit": "% a.a.",
+        "indicator": "FP.CPI.TOTL.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=YEM"
+      },
+      "unemploymentPct": {
+        "value": 17.322,
+        "year": 2025,
+        "unit": "% da força de trabalho",
+        "indicator": "SL.UEM.TOTL.ZS",
+        "sourceName": "OIT (ILOSTAT), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=YEM"
+      },
+      "govDebtPctGdp": null,
+      "govRevenuePctGdp": null,
+      "govExpensePctGdp": null,
+      "militaryPctGdp": {
+        "value": 3.9668908328,
+        "year": 2014,
+        "unit": "% do PIB",
+        "indicator": "MS.MIL.XPND.GD.ZS",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS?locations=YEM"
+      },
+      "militaryUsd": {
+        "value": 1714830843.68747,
+        "year": 2014,
+        "unit": "US$ correntes",
+        "indicator": "MS.MIL.XPND.CD",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.CD?locations=YEM"
+      },
+      "armedForces": {
+        "value": 40000,
+        "year": 2020,
+        "unit": "pessoas",
+        "indicator": "MS.MIL.TOTL.P1",
+        "sourceName": "IISS The Military Balance, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.TOTL.P1?locations=YEM"
+      },
+      "educationPctGdp": null,
+      "healthPctGdp": {
+        "value": 0.81872302,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SH.XPD.GHED.GD.ZS",
+        "sourceName": "OMS (Global Health Expenditure Database), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SH.XPD.GHED.GD.ZS?locations=YEM"
+      },
+      "researchPctGdp": null,
+      "lifeExpectancy": {
+        "value": 69.439,
+        "year": 2024,
+        "unit": "anos",
+        "indicator": "SP.DYN.LE00.IN",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=YEM"
+      },
+      "electricityAccessPct": {
+        "value": 86.3,
+        "year": 2024,
+        "unit": "% da população",
+        "indicator": "EG.ELC.ACCS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=YEM"
+      },
+      "tradePctGdp": {
+        "value": 56.0778227215077,
+        "year": 2018,
+        "unit": "% do PIB",
+        "indicator": "NE.TRD.GNFS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS?locations=YEM"
+      },
+      "landAreaKm2": {
+        "value": 527968,
+        "year": 2024,
+        "unit": "km²",
+        "indicator": "AG.LND.TOTL.K2",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/AG.LND.TOTL.K2?locations=YEM"
+      }
+    },
+    "SYR": {
+      "population": {
+        "value": 25620427,
+        "year": 2025,
+        "unit": "pessoas",
+        "indicator": "SP.POP.TOTL",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=SYR"
+      },
+      "gdpUsd": {
+        "value": 23737634644.3994,
+        "year": 2022,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.MKTP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=SYR"
+      },
+      "gdpPerCapitaUsd": {
+        "value": 1056.78264718197,
+        "year": 2022,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.PCAP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD?locations=SYR"
+      },
+      "gdpGrowthPct": {
+        "value": -0.20247264200475,
+        "year": 2022,
+        "unit": "% a.a.",
+        "indicator": "NY.GDP.MKTP.KD.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=SYR"
+      },
+      "inflationPct": {
+        "value": 13.417565322857,
+        "year": 2019,
+        "unit": "% a.a.",
+        "indicator": "FP.CPI.TOTL.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=SYR"
+      },
+      "unemploymentPct": {
+        "value": 13.569,
+        "year": 2025,
+        "unit": "% da força de trabalho",
+        "indicator": "SL.UEM.TOTL.ZS",
+        "sourceName": "OIT (ILOSTAT), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=SYR"
+      },
+      "govDebtPctGdp": null,
+      "govRevenuePctGdp": null,
+      "govExpensePctGdp": null,
+      "militaryPctGdp": {
+        "value": 4.0561417361,
+        "year": 2010,
+        "unit": "% do PIB",
+        "indicator": "MS.MIL.XPND.GD.ZS",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS?locations=SYR"
+      },
+      "militaryUsd": {
+        "value": 2494887483.1484,
+        "year": 2011,
+        "unit": "US$ correntes",
+        "indicator": "MS.MIL.XPND.CD",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.CD?locations=SYR"
+      },
+      "armedForces": {
+        "value": 269000,
+        "year": 2020,
+        "unit": "pessoas",
+        "indicator": "MS.MIL.TOTL.P1",
+        "sourceName": "IISS The Military Balance, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.TOTL.P1?locations=SYR"
+      },
+      "educationPctGdp": null,
+      "healthPctGdp": {
+        "value": 0.40483445,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SH.XPD.GHED.GD.ZS",
+        "sourceName": "OMS (Global Health Expenditure Database), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SH.XPD.GHED.GD.ZS?locations=SYR"
+      },
+      "researchPctGdp": {
+        "value": 0.04217,
+        "year": 2022,
+        "unit": "% do PIB",
+        "indicator": "GB.XPD.RSDV.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/GB.XPD.RSDV.GD.ZS?locations=SYR"
+      },
+      "lifeExpectancy": {
+        "value": 72.56,
+        "year": 2024,
+        "unit": "anos",
+        "indicator": "SP.DYN.LE00.IN",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=SYR"
+      },
+      "electricityAccessPct": {
+        "value": 89.3,
+        "year": 2024,
+        "unit": "% da população",
+        "indicator": "EG.ELC.ACCS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=SYR"
+      },
+      "tradePctGdp": {
+        "value": 35.4372421451582,
+        "year": 2022,
+        "unit": "% do PIB",
+        "indicator": "NE.TRD.GNFS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS?locations=SYR"
+      },
+      "landAreaKm2": {
+        "value": 183630,
+        "year": 2024,
+        "unit": "km²",
+        "indicator": "AG.LND.TOTL.K2",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/AG.LND.TOTL.K2?locations=SYR"
+      }
+    },
+    "IRQ": {
+      "population": {
+        "value": 47020774,
+        "year": 2025,
+        "unit": "pessoas",
+        "indicator": "SP.POP.TOTL",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.POP.TOTL?locations=IRQ"
+      },
+      "gdpUsd": {
+        "value": 254367293538.462,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.MKTP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=IRQ"
+      },
+      "gdpPerCapitaUsd": {
+        "value": 5409.67899716967,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "NY.GDP.PCAP.CD",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.PCAP.CD?locations=IRQ"
+      },
+      "gdpGrowthPct": {
+        "value": -2.15574219066178,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "NY.GDP.MKTP.KD.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=IRQ"
+      },
+      "inflationPct": {
+        "value": 0.303454715219381,
+        "year": 2025,
+        "unit": "% a.a.",
+        "indicator": "FP.CPI.TOTL.ZG",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=IRQ"
+      },
+      "unemploymentPct": {
+        "value": 15.485,
+        "year": 2025,
+        "unit": "% da força de trabalho",
+        "indicator": "SL.UEM.TOTL.ZS",
+        "sourceName": "OIT (ILOSTAT), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS?locations=IRQ"
+      },
+      "govDebtPctGdp": {
+        "value": 27.438248367378,
+        "year": 2018,
+        "unit": "% do PIB",
+        "indicator": "GC.DOD.TOTL.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.DOD.TOTL.GD.ZS?locations=IRQ"
+      },
+      "govRevenuePctGdp": {
+        "value": 38.6038295065324,
+        "year": 2019,
+        "unit": "% do PIB",
+        "indicator": "GC.REV.XGRT.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.REV.XGRT.GD.ZS?locations=IRQ"
+      },
+      "govExpensePctGdp": {
+        "value": 27.6121352770907,
+        "year": 2019,
+        "unit": "% do PIB",
+        "indicator": "GC.XPN.TOTL.GD.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/GC.XPN.TOTL.GD.ZS?locations=IRQ"
+      },
+      "militaryPctGdp": {
+        "value": 2.4473493527,
+        "year": 2025,
+        "unit": "% do PIB",
+        "indicator": "MS.MIL.XPND.GD.ZS",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS?locations=IRQ"
+      },
+      "militaryUsd": {
+        "value": 6447958100.79325,
+        "year": 2025,
+        "unit": "US$ correntes",
+        "indicator": "MS.MIL.XPND.CD",
+        "sourceName": "SIPRI Military Expenditure Database, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.XPND.CD?locations=IRQ"
+      },
+      "armedForces": {
+        "value": 459000,
+        "year": 2020,
+        "unit": "pessoas",
+        "indicator": "MS.MIL.TOTL.P1",
+        "sourceName": "IISS The Military Balance, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/MS.MIL.TOTL.P1?locations=IRQ"
+      },
+      "educationPctGdp": null,
+      "healthPctGdp": {
+        "value": 2.54604125,
+        "year": 2023,
+        "unit": "% do PIB",
+        "indicator": "SH.XPD.GHED.GD.ZS",
+        "sourceName": "OMS (Global Health Expenditure Database), via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/SH.XPD.GHED.GD.ZS?locations=IRQ"
+      },
+      "researchPctGdp": {
+        "value": 0.0407,
+        "year": 2021,
+        "unit": "% do PIB",
+        "indicator": "GB.XPD.RSDV.GD.ZS",
+        "sourceName": "UNESCO UIS, via Banco Mundial (WDI)",
+        "sourceUrl": "https://data.worldbank.org/indicator/GB.XPD.RSDV.GD.ZS?locations=IRQ"
+      },
+      "lifeExpectancy": {
+        "value": 72.424,
+        "year": 2024,
+        "unit": "anos",
+        "indicator": "SP.DYN.LE00.IN",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=IRQ"
+      },
+      "electricityAccessPct": {
+        "value": 100,
+        "year": 2024,
+        "unit": "% da população",
+        "indicator": "EG.ELC.ACCS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=IRQ"
+      },
+      "tradePctGdp": {
+        "value": 77.1389393108395,
+        "year": 2024,
+        "unit": "% do PIB",
+        "indicator": "NE.TRD.GNFS.ZS",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/NE.TRD.GNFS.ZS?locations=IRQ"
+      },
+      "landAreaKm2": {
+        "value": 434130,
+        "year": 2024,
+        "unit": "km²",
+        "indicator": "AG.LND.TOTL.K2",
+        "sourceName": "Banco Mundial — World Development Indicators",
+        "sourceUrl": "https://data.worldbank.org/indicator/AG.LND.TOTL.K2?locations=IRQ"
       }
     }
   }

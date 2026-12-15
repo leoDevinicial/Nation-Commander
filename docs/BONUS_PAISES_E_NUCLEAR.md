@@ -30,6 +30,18 @@ vale nas regras do servidor e no HUD (custos e tempos mostrados já com ele).
 | Turquia | Indústria de defesa | Antiaérea Móvel e Veículo Blindado 15% mais baratos |
 | Coreia do Sul | Defesa antiaérea superior | Antiaérea própria 30% mais eficaz |
 | Coreia do Norte | Exército de massa | Artilharia 20% e recrutas 15% mais baratos |
+| Quirguistão | Minas do Tian Shan | +25% de carvão e +10% de ferro |
+| Tajiquistão | Engenharia de montanha | Obras 10% mais rápidas e +10% de pedra |
+| Líbia | Bacia de Sirte | +25% de petróleo |
+| Brunei | Floresta e petróleo | +15% de petróleo e +15% de madeira |
+| Bahrein | Metalurgia do Golfo | +20% de ferro (a fundição de alumínio de Alba) |
+| Omã | Petróleo e cobre | +15% de petróleo e +15% de ferro (minas de cobre de Sohar) |
+| Azerbaijão | Petróleo do Cáspio | +20% de petróleo e +10% de comida |
+| Turcomenistão | Gás de Galkynysh | +20% de petróleo e +10% de pedra |
+| Kuwait | Campo de Burgan | +25% de petróleo |
+| Iêmen | Terraços das montanhas | +20% de comida e +10% de pedra |
+| Síria | Planícies do Eufrates | +25% de comida |
+| Iraque | Petróleo e Mesopotâmia | +20% de petróleo e +10% de comida |
 
 ## Ogiva nuclear
 
@@ -93,3 +105,9 @@ Pedido do usuário: ogiva nuclear que explode no mar levanta um tsunami (`shared
   `shared/test/air.test.ts` (a ogiva na água levanta a onda; em terra, não).
 - Não verificado no navegador: o visual do anel (o som e a fala carregam e tocam).
 
+
+### Países da Desert Update (1.8.47)
+
+Doze países entraram junto com as músicas do mapa Deserto. O bônus vem da economia real de cada um (campo de
+petróleo ou gás conhecido, mineração, agricultura de terraço ou de rio), sempre pequeno e só sobre extração ou obra;
+nenhum mexe em tropas, para não associar país a força militar.
