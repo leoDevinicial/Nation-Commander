@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.4',
+    date: '16/12/2026',
+    items: [
+      "Mapa Deserto: a areia voltou à qualidade de antes da otimização da 1.8.45. As crateras, os sulcos das rodas e as pisadas tinham parado de aparecer (a atualização das marcas era recusada pela placa de vídeo) e agora voltam a marcar o chão; o cascalho, as lajes de calcário e a crosta de sal voltaram a ter grão fino, sem degraus e sem repetir o mesmo desenho a cada poucos metros. O ganho de desempenho da 1.8.45 continua: o detalhe fino só é calculado onde aparece, e a vegetação segue mais leve.",
+    ],
+  },
+  {
     version: '2.0.3',
     date: '16/12/2026',
     items: [

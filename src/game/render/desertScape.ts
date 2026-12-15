@@ -50,55 +50,52 @@ export function oasisWeights(map: MapData): Uint8Array {
  */
 export const DESERT_NOISE_GLSL = /* glsl */ `
   uniform sampler2D uDNoise;
-  float ncDN(vec2 p) { return texture2D(uDNoise, p * (1.0 / 64.0)).g; }
-  float ncDF(vec2 p) { return texture2D(uDNoise, p * (1.0 / 64.0)).r; }
+  // ruído de valor de baixa frequência: textura de meia precisão (2.0.4), 8 texels por ponto da grade, período 64
+  float ncDV(vec2 p) { return texture2D(uDNoise, p * (1.0 / 64.0)).r; }
+  // três oitavas em escalas que não se alinham (a mesma soma do ruído procedural de antes da 1.8.45)
+  float ncDF(vec2 p) { return ncDV(p) * 0.55 + ncDV(p * 2.03 + 7.1) * 0.3 + ncDV(p * 4.1 + 3.7) * 0.15; }
+  // ruído fino (seixo, sal, rajadas) calculado no pixel, sem repetição: hash sem seno (Hoskins), mais barato
+  float ncDH(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float ncDN(vec2 p) {
+    vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(ncDH(i), ncDH(i + vec2(1.0, 0.0)), f.x), mix(ncDH(i + vec2(0.0, 1.0)), ncDH(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
 `;
 
-/** Lado da textura de ruído do Deserto e quantos pontos da grade do ruído ela cobre (repete sem emenda). */
-const NOISE_TEX = 256;
+/** Pontos da grade do ruído em cada lado da textura (repete sem emenda) e texels por ponto. */
 const NOISE_PERIOD = 64;
+const NOISE_RES = 8;
 
 /**
- * Ruído do chão do Deserto pré-calculado (1.8.45): antes o shader calculava ~15 ruídos de valor por pixel (≈60 senos),
- * o que deixava o Deserto 30–40% mais pesado que os outros mapas. Agora cada ruído é uma leitura de textura: G é o
- * ruído de valor (`ncDN`) e R a soma de três oitavas (`ncDF`), com período de 64 pontos da grade, sem emenda.
+ * Ruído de valor do chão do Deserto pré-calculado. Na 1.8.45 a textura tinha 256 px de 8 bits com a soma das três
+ * oitavas já pronta: a oitava fina ficava com 1 texel por ponto da grade (sumia), os valores andavam em degraus de
+ * 1/255 e o ruído fino se repetia a cada poucos metros. Desde a 2.0.4: só o ruído de valor, em meia precisão, com
+ * 8 texels por ponto da grade (512 px); o shader soma as oitavas lendo-a três vezes (`ncDF`), e o ruído fino volta a
+ * ser calculado no pixel (`ncDN`).
  */
 export function desertNoiseTexture(): THREE.DataTexture {
-  const lattice = (period: number, seed: number): Float32Array => {
-    const rng = new Random(seed);
-    const v = new Float32Array(period * period);
-    for (let i = 0; i < v.length; i++) v[i] = rng.next();
-    return v;
-  };
-  const sample = (v: Float32Array, period: number, x: number, y: number): number => {
-    const ix = Math.floor(x);
-    const iy = Math.floor(y);
-    let fx = x - ix;
-    let fy = y - iy;
-    fx = fx * fx * (3 - 2 * fx);
-    fy = fy * fy * (3 - 2 * fy);
-    const at = (a: number, b: number): number => v[(((b % period) + period) % period) * period + (((a % period) + period) % period)]!;
-    const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * fx;
-    const bot = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * fx;
-    return top + (bot - top) * fy;
-  };
-  const o1 = lattice(NOISE_PERIOD, 0x9e37);
-  const o2 = lattice(NOISE_PERIOD * 2, 0x51ed);
-  const o3 = lattice(NOISE_PERIOD * 4, 0x2c1b);
-  const vn = lattice(NOISE_PERIOD, 0x7f4a);
-  const data = new Uint8Array(NOISE_TEX * NOISE_TEX * 4);
-  const k = NOISE_PERIOD / NOISE_TEX;
-  for (let y = 0; y < NOISE_TEX; y++)
-    for (let x = 0; x < NOISE_TEX; x++) {
-      const px = x * k;
-      const py = y * k;
-      const f = sample(o1, NOISE_PERIOD, px, py) * 0.55 + sample(o2, NOISE_PERIOD * 2, px * 2, py * 2) * 0.3 + sample(o3, NOISE_PERIOD * 4, px * 4, py * 4) * 0.15;
-      const i = (y * NOISE_TEX + x) * 4;
-      data[i] = Math.round(f * 255);
-      data[i + 1] = Math.round(sample(vn, NOISE_PERIOD, px, py) * 255);
-      data[i + 3] = 255;
+  const rng = new Random(0x9e37);
+  const lattice = new Float32Array(NOISE_PERIOD * NOISE_PERIOD);
+  for (let i = 0; i < lattice.length; i++) lattice[i] = rng.next();
+  const at = (a: number, b: number): number => lattice[(((b % NOISE_PERIOD) + NOISE_PERIOD) % NOISE_PERIOD) * NOISE_PERIOD + (((a % NOISE_PERIOD) + NOISE_PERIOD) % NOISE_PERIOD)]!;
+  const side = NOISE_PERIOD * NOISE_RES;
+  const data = new Uint16Array(side * side);
+  for (let y = 0; y < side; y++)
+    for (let x = 0; x < side; x++) {
+      // centro do texel, para a leitura bilinear cair sobre o valor certo
+      const px = (x + 0.5) / NOISE_RES;
+      const py = (y + 0.5) / NOISE_RES;
+      const ix = Math.floor(px);
+      const iy = Math.floor(py);
+      let fx = px - ix;
+      let fy = py - iy;
+      fx = fx * fx * (3 - 2 * fx);
+      fy = fy * fy * (3 - 2 * fy);
+      const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * fx;
+      const bot = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * fx;
+      data[y * side + x] = THREE.DataUtils.toHalfFloat(top + (bot - top) * fy);
     }
-  const tex = new THREE.DataTexture(data, NOISE_TEX, NOISE_TEX, THREE.RGBAFormat);
+  const tex = new THREE.DataTexture(data, side, side, THREE.RedFormat, THREE.HalfFloatType);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -137,14 +134,18 @@ export const DESERT_GROUND_GLSL = /* glsl */ `
     vec3 sandDeep = vec3(0.70, 0.54, 0.35);
     vec3 sand = mix(sandDeep, sandLight, lit) * (0.95 + 0.07 * rip) * (0.93 + 0.1 * grain);
     // reg: planalto de calcário com cascalho bege e cinza, pintas de seixo mais escuro e lajes claras
-    float peb = step(0.78, ncDN(p * 9.0)) * 0.5 + step(0.82, ncDN(p * 15.0 + 2.0)) * 0.35;
-    float slab = smoothstep(0.62, 0.7, ncDN(p * 0.9 + 11.0));
-    vec3 reg = mix(vec3(0.62, 0.53, 0.42), vec3(0.78, 0.69, 0.55), nC) * (1.0 - peb * 0.38) * (0.9 + 0.15 * grain);
-    reg = mix(reg, vec3(0.86, 0.81, 0.71) * (0.92 + 0.1 * grain), slab * 0.6);
-    vec3 desert = mix(reg, sand, erg);
-    // sebkha: crosta de sal clara, rara, nas baixadas do reg
-    float salt = smoothstep(0.66, 0.72, nA) * (1.0 - erg);
-    desert = mix(desert, vec3(0.9, 0.87, 0.8) * (0.9 + 0.12 * grain) * (0.92 + 0.08 * step(0.5, ncDN(p * 2.0))), salt * 0.85);
+    // (2.0.4) o ruído fino é calculado só onde aparece: cascalho fora das dunas, sal nas baixadas do reg
+    vec3 desert = sand;
+    if (erg < 0.999) {
+      float peb = step(0.78, ncDN(p * 9.0)) * 0.5 + step(0.82, ncDN(p * 15.0 + 2.0)) * 0.35;
+      float slab = smoothstep(0.62, 0.7, ncDN(p * 0.9 + 11.0));
+      vec3 reg = mix(vec3(0.62, 0.53, 0.42), vec3(0.78, 0.69, 0.55), nC) * (1.0 - peb * 0.38) * (0.9 + 0.15 * grain);
+      reg = mix(reg, vec3(0.86, 0.81, 0.71) * (0.92 + 0.1 * grain), slab * 0.6);
+      desert = mix(reg, sand, erg);
+      // sebkha: crosta de sal clara, rara, nas baixadas do reg
+      float salt = smoothstep(0.66, 0.72, nA) * (1.0 - erg);
+      if (salt > 0.0) desert = mix(desert, vec3(0.9, 0.87, 0.8) * (0.9 + 0.12 * grain) * (0.92 + 0.08 * step(0.5, ncDN(p * 2.0))), salt * 0.85);
+    }
     // oásis: verde de palmeiral e roça irrigada, com terra úmida em volta
     // oásis e roça irrigada: verde-oliva acinzentado (oliveira, figueira) em vez de gramado
     vec3 green = texture2D(uGrass, tuv).rgb * vec3(0.78, 0.86, 0.52) * (0.8 + 0.25 * macro);

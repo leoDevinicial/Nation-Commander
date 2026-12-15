@@ -136,7 +136,7 @@ function groundMaterial(
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSand = aSand;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSand;');
   };
-  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v5-desert' : 'nc-ground-v3');
+  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v6-desert' : 'nc-ground-v3');
   // células que mudaram de terreno durante a partida (estradas construídas pelos jogadores)
   const repaint = (cells: readonly number[], look?: (i: number) => Terrain | undefined) => {
     for (const i of cells) paint(i, look?.(i));

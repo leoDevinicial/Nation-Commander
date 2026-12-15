@@ -165,6 +165,28 @@ só por espécie, que nunca saía da tela.
 
 Testes em `src/test/paisagemDeserto.test.ts` e `src/test/areia.test.ts`.
 
+### Areia de volta à qualidade de antes (2.0.4)
+
+Comparação na bancada do chão (só o terreno do Deserto, a mesma câmera em 5ac8316, na 2.0.3 e na 2.0.4) mostrou o que
+a 1.8.45 tinha perdido:
+
+- **As marcas não chegavam à placa.** O three.js manda cada faixa de `addUpdateRange` como uma linha só
+  (`texSubImage2D` de altura 1); a faixa de 32 linhas inteiras saía mais larga que a textura, o WebGL recusava a
+  chamada e nenhuma cratera, sulco ou pisada aparecia (só depois de um envio inteiro, com mais de 48 blocos mudados).
+  Agora vai uma faixa por linha de cada fileira de blocos, do primeiro ao último bloco mudado (32 chamadas por
+  fileira, contra 32 por bloco antes da 1.8.45). O teste confere que nenhuma faixa passa do fim da linha.
+- **Ruído em degraus e repetido.** A textura de 256² de 8 bits tinha a oitava fina com 1 texel por ponto da grade e
+  os seixos se repetiam a cada ~7 unidades. Agora `desertNoiseTexture` guarda só o ruído de valor, em meia precisão,
+  com 8 texels por ponto da grade (512², período de 64 pontos); `ncDF` soma as três oitavas lendo-a três vezes, e o
+  ruído fino (seixo, sal, rajadas) volta a ser calculado no pixel (`ncDN`, hash sem seno).
+- **Normal das marcas** de novo por diferença central (4 leituras), mas só onde há areia solta (`ncSandSoft > 0`).
+- O que economiza sem perder nada: seixo, laje e sal só fora das dunas (`erg < 0.999`), o sal só nas baixadas e as
+  rajadas de areia só nas dunas.
+
+No SwiftShader (CPU) a leitura de textura em meia precisão é emulada e a 2.0.4 mede ~15% acima da 2.0.3; numa placa
+de vídeo, 9 leituras de uma textura de 512 KB custam menos que os 36 hashes por pixel do ruído todo calculado, e a
+vegetação continua com os cortes da 1.8.45.
+
 
 ## Cidadãos do Deserto (2.0.3)
 

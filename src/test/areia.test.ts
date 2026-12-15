@@ -52,15 +52,23 @@ describe('areia que guarda as marcas', () => {
     s.dispose();
   });
 
-  it('só as faixas de blocos tocadas vão para a placa, uma chamada por faixa', () => {
+  it('só a fileira de blocos tocada vai para a placa, sem faixa passando do fim da linha', () => {
     const s = new SandField(256, 256);
     s.texture.updateRanges.length = 0;
     s.step(10, 10);
     s.step(200, 10);
     s.flush();
-    // as duas pisadas caem na mesma faixa de blocos: uma tira só, de 32 linhas inteiras
-    expect(s.texture.updateRanges.length).toBe(1);
-    expect(s.texture.updateRanges[0]!.count).toBe(32 * s.size * 4);
+    const row = s.size * 4;
+    const ranges = s.texture.updateRanges;
+    // o three.js manda cada faixa como uma linha (altura 1): faixa maior que a linha é recusada pelo WebGL (bug da 1.8.45)
+    for (const r of ranges) expect(Math.floor(r.start / row)).toBe(Math.floor((r.start + r.count - 1) / row));
+    // as duas pisadas caem na mesma fileira de blocos: uma faixa por linha da fileira, do primeiro ao último bloco tocado
+    expect(ranges.length).toBe(32);
+    const x0 = (ranges[0]!.start % row) / 4;
+    const x1 = x0 + ranges[0]!.count / 4;
+    const px = (x: number) => Math.floor((x / s.span) * s.size);
+    expect(x0).toBeLessThanOrEqual(px(10));
+    expect(x1).toBeGreaterThan(px(200));
     s.dispose();
   });
 });

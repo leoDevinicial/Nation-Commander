@@ -231,8 +231,10 @@ export class SandField {
   }
 
   /**
-   * Envia à placa só as faixas de blocos mudadas (1.8.45): cada faixa de blocos é uma tira contígua da textura (32
-   * linhas inteiras), então vai numa chamada só, em vez de uma por linha de cada bloco (centenas por quadro no combate).
+   * Envia à placa só o que mudou. O three.js manda cada faixa como uma linha só (`texSubImage2D` de altura 1), então
+   * uma faixa nunca pode passar do fim da linha: a 1.8.45 mandava 32 linhas numa faixa, o WebGL recusava a chamada e
+   * nenhuma marca chegava à placa (corrigido na 2.0.4). Agora vai uma faixa por linha de cada fileira de blocos, do
+   * primeiro ao último bloco mudado da fileira: 32 chamadas por fileira, em vez de 32 por bloco.
    */
   flush(): void {
     if (!this.dirty.size) return;
@@ -243,9 +245,20 @@ export class SandField {
       this.texture.needsUpdate = true;
       return;
     }
-    const bands = new Set<number>();
-    for (const t of this.dirty) bands.add(Math.floor(t / this.tilesX));
-    for (const ty of bands) this.texture.addUpdateRange(ty * TILE * s * 4, TILE * s * 4);
+    const rows = new Map<number, [number, number]>();
+    for (const t of this.dirty) {
+      const tx = t % this.tilesX;
+      const ty = (t - tx) / this.tilesX;
+      const r = rows.get(ty);
+      if (r) {
+        r[0] = Math.min(r[0], tx);
+        r[1] = Math.max(r[1], tx);
+      } else rows.set(ty, [tx, tx]);
+    }
+    for (const [ty, [x0, x1]] of rows) {
+      const len = (x1 - x0 + 1) * TILE * 4;
+      for (let iz = ty * TILE; iz < (ty + 1) * TILE; iz++) this.texture.addUpdateRange((iz * s + x0 * TILE) * 4, len);
+    }
     this.dirty.clear();
     this.texture.needsUpdate = true;
   }
@@ -288,12 +301,18 @@ export const SAND_COMMON_GLSL = /* glsl */ `
 export const SAND_NORMAL_GLSL = /* glsl */ `
   {
     float e = uSandTexel * uSandSpan;
-    // diferença para a frente a partir do centro já lido na cor (1.8.45: 2 leituras em vez de 5)
-    float hR = ncSandH(vFogXZ + vec2(e, 0.0));
-    float hU = ncSandH(vFogXZ + vec2(0.0, e));
+    // diferença central (2.0.4, como antes da 1.8.45: a para a frente deslocava a borda das marcas meio texel e
+    // deixava o relevo mais duro); o centro e a areia revolvida vêm da leitura da cor
+    vec2 g = vec2(0.0);
     float churnN = ncSandChurn;
-    // marcas: profundidade de até ~1 unidade (cratera funda), sulco de ~0,2 (inclinação = diferença / distância)
-    vec2 g = vec2(hR - ncSandC, hU - ncSandC) * (1.0 / e);
+    if (ncSandSoft > 0.0) {
+      float hR = ncSandH(vFogXZ + vec2(e, 0.0));
+      float hL = ncSandH(vFogXZ - vec2(e, 0.0));
+      float hU = ncSandH(vFogXZ + vec2(0.0, e));
+      float hD = ncSandH(vFogXZ - vec2(0.0, e));
+      // marcas: profundidade de até ~1 unidade (cratera funda), sulco de ~0,2 (inclinação = diferença / distância)
+      g = vec2(hR - hL, hU - hD) * (0.5 / e);
+    }
     // duna: encosta longa ao vento e face de deslizamento curta (o mesmo dente de serra da cor), ~1,2 de altura
     vec2 wd = vec2(0.86, 0.51);
     float duneSlope = (ncDuneS < 0.8 ? 1.0 / 0.8 : -1.0 / 0.2) * (1.2 / 11.0) * ncDuneK;
@@ -325,7 +344,9 @@ export const SAND_COLOR_GLSL = /* glsl */ `
     // em rajadas que vão e vêm; só nas dunas
     vec2 wdir = vec2(0.94, 0.34);
     vec2 wq = vec2(dot(vFogXZ, wdir) - uWindTime * 2.4, dot(vFogXZ, vec2(-wdir.y, wdir.x)));
-    float streak = smoothstep(0.58, 0.9, ncDN(vec2(wq.x * 0.3, wq.y * 2.4))) * smoothstep(0.45, 0.75, ncDN(vFogXZ * 0.035 - wdir * uWindTime * 0.08));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.93, 0.78), streak * 0.2 * ncErg * ncSandSoft);
+    if (ncErg * ncSandSoft > 0.0) {
+      float streak = smoothstep(0.58, 0.9, ncDN(vec2(wq.x * 0.3, wq.y * 2.4))) * smoothstep(0.45, 0.75, ncDN(vFogXZ * 0.035 - wdir * uWindTime * 0.08));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.93, 0.78), streak * 0.2 * ncErg * ncSandSoft);
+    }
   }
 `;
