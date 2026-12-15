@@ -62,7 +62,11 @@ export function UpgradePanel({ runtime }: { runtime: GameRuntime }) {
   const setSpec = (s: SpecId) => id !== null && setChoice({ id, spec: s });
   const [roadmap, setRoadmap] = useState(false);
   const close = () => useHudStore.getState().set({ upgradeFor: null });
+  // Esc fecha o painel só quando ele está aberto (15/12): o componente fica montado a partida inteira, e antes o Esc
+  // era engolido sempre, sem cancelar construção, estrada ou zona nem limpar a seleção
+  const open = id !== null;
   useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopImmediatePropagation();
@@ -71,7 +75,7 @@ export function UpgradePanel({ runtime }: { runtime: GameRuntime }) {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
+  }, [open]);
 
   if (id === null) return null;
   if (!b || b.id !== id) {

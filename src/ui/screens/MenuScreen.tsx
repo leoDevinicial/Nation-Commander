@@ -42,6 +42,10 @@ export function MenuScreen() {
   const [code, setCode] = useState('');
   const online = status === 'connected';
   const offlineHint = online ? undefined : 'Aguardando conexão com o servidor de jogo';
+  // contra a IA no aparelho (15/12): roda num Web Worker e não depende do servidor; com ele fora do ar ou atualizando,
+  // o botão ficava desabilitado à toa
+  const localAi = useSettingsStore((s) => s.localAi);
+  const aiReady = online || (localAi && wantsLocal());
   const name = user?.name ?? profile?.display_name ?? guest?.name ?? '—';
   const country = preferredCountry();
 
@@ -192,7 +196,7 @@ export function MenuScreen() {
             Construa a economia, governe as cidades, ganhe aliados e vença a guerra num mapa vivo, da Guerra Fria ao futuro próximo.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3 [@media(max-height:520px)]:mt-3">
-            <button className="btn btn-primary btn-hero menu-cta" disabled={!online} title={offlineHint} onClick={() => void create('vs_ai')}>
+            <button className="btn btn-primary btn-hero menu-cta" disabled={!aiReady} title={aiReady ? undefined : offlineHint} onClick={() => void create('vs_ai')}>
               <Play size={20} aria-hidden /> Jogar contra a IA
             </button>
             <button className="btn btn-hero menu-cta" disabled={!online} title={offlineHint} onClick={() => {

@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '1.8.42',
+    date: '16/12/2026',
+    items: [
+      "Correção: o Esc voltou a cancelar a construção, a estrada e a zona e a limpar a seleção. Um painel fechado engolia a tecla desde novembro.",
+      "Correção: cada partida fechada ficava inteira na memória do navegador (cerca de 5 MB a cada uma), e o jogo ia ficando mais pesado a cada partida na mesma sessão. Agora a cena antiga é liberada.",
+      "Jogar contra a IA funciona mesmo com o servidor fora do ar ou em atualização: a partida roda no seu aparelho, e o botão não fica mais desabilitado à toa.",
+      "Pedras de arenito do mapa Deserto num tom mais natural.",
+    ],
+  },
+  {
     version: '1.8.41',
     date: '16/12/2026',
     items: [

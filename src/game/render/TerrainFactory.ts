@@ -19,7 +19,7 @@ import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModif
 /** Tom aplicado sobre a textura de cada terreno (1 = textura pura). */
 /** Cor do cume nevado (clareia a textura de rocha). */
 /** Tom das rochas no Deserto (arenito avermelhado). */
-const DESERT_ROCK = new THREE.Color(2.3, 1.5, 1.0);
+const DESERT_ROCK = new THREE.Color(1.65, 1.15, 0.82);
 const SNOW_TINT = new THREE.Color(1.45, 1.45, 1.5);
 
 const TERRAIN_COLORS: Record<Terrain, THREE.Color> = {

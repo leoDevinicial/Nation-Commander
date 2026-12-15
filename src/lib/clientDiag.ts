@@ -220,6 +220,10 @@ export const gfxEvents = {
     gpuName = undefined;
     gpu();
   },
+  /** A cena foi fechada (15/12): solta o contexto, que prenderia o canvas e a cena antiga na memória. */
+  detach(ctx: WebGLRenderingContext | WebGL2RenderingContext): void {
+    if (gl === ctx) gl = null;
+  },
   timer: 0 as ReturnType<typeof setTimeout> | 0,
   lost(): void {
     reportDiag('context_lost');

@@ -468,7 +468,9 @@ export class GameRuntime {
     this.renderer.toneMappingExposure = 1.05;
     container.appendChild(this.renderer.domElement);
     this.renderer.domElement.style.display = 'block';
-    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    this.renderer.domElement.addEventListener(
+      'webglcontextlost',
+      (e) => {
       // perda provocada pelo próprio encerramento da cena (forceContextLoss): não é um problema
       if (this.disposed) return;
       e.preventDefault();
@@ -477,7 +479,9 @@ export class GameRuntime {
       useHudStore.getState().pushEvent({ tick: 0, text: 'Contexto gráfico perdido. Tentando restaurar…', tone: 'bad' });
       // diagnóstico (21/11): avisa o servidor e, sem volta em alguns segundos, modo leve e convite para recarregar
       gfxEvents.lost();
-    });
+      },
+      { signal: this.canvasEvents.signal },
+    );
     gfxEvents.attach(this.renderer.getContext());
     // placa em uso (06/12): na integrada ou sem aceleração, avisa uma vez por sessão onde trocar
     {
@@ -500,7 +504,7 @@ export class GameRuntime {
       this.shadowDirty = true;
       this.kgps?.event(performance.now(), 'ctx-restored', 'Contexto gráfico restaurado: medições recomeçando');
       this.kgps?.invalidate(performance.now(), 'contexto gráfico restaurado');
-    });
+    }, { signal: this.canvasEvents.signal });
     // o KGPS mede chamadas de desenho do quadro inteiro (todos os passes), não só do último render
     this.renderer.info.autoReset = false;
     const timer = new GpuTimer(this.renderer.getContext());
@@ -757,6 +761,8 @@ export class GameRuntime {
   }
   /** Profundidade das montanhas (calculada uma vez: rocha e minério não mudam na partida). */
   private relief: Uint8Array | null = null;
+  /** Ouvintes do canvas que ficam até o fim (contexto perdido/restaurado); soltos no `dispose` (15/12, vazamento). */
+  private readonly canvasEvents = new AbortController();
 
   /**
    * Chão desenhado (16/12, 1.8.38): a altura exata da malha do terreno, com a costa e o leito das estradas
@@ -5498,6 +5504,14 @@ export class GameRuntime {
     this.exposure?.dispose();
     this.probe?.dispose();
     this.selectionBox.remove();
+    // geometrias de Sprite, Line e Points (15/12): a do Sprite é uma só para o three.js inteiro, e cada renderizador
+    // que a desenhou fica preso nela até ela ser liberada; sem isso, toda partida fechada ficava na memória
+    // (cena, contexto WebGL e tudo o mais, ~5 MB por partida). Liberar só faz quem ainda a usa enviá-la de novo.
+    this.scene.traverse((o) => {
+      if (o instanceof THREE.Sprite || o instanceof THREE.Line || o instanceof THREE.Points) o.geometry.dispose();
+    });
+    // a do Sprite mesmo sem nenhum sprite na cena (as chamas da cúpula saem dela quando apagam)
+    new THREE.Sprite().geometry.dispose();
     if (this.battleOp !== null) {
       // cena da batalha: geometrias, materiais, modelos e uniforms são compartilhados com o teatro
       // (caches de módulo) e continuam em uso por ele; só o que é desta cena é liberado
@@ -5524,7 +5538,7 @@ export class GameRuntime {
       this.fogTexture.dispose();
       this.renderer.dispose();
       this.renderer.forceContextLoss();
-      this.renderer.domElement.remove();
+      this.releaseCanvas();
       return;
     }
     this.scene.traverse((o) => {
@@ -5577,6 +5591,17 @@ export class GameRuntime {
     // libera o contexto WebGL já: o navegador limita ~16 contextos ativos e, passando disso, derruba
     // o mais antigo — depois de várias partidas na mesma sessão, poderia ser o do globo ou da cena atual
     this.renderer.forceContextLoss();
+    this.releaseCanvas();
+  }
+
+  /**
+   * Solta o canvas da cena fechada (15/12). Recursos de módulo do three.js (a geometria única dos sprites, a textura
+   * `lut`) guardam cada renderizador que os usou, e dele se chega ao contexto, ao canvas e aos ouvintes do canvas: sem
+   * tirar os ouvintes, a cena inteira ficava na memória, ~5 MB a cada partida.
+   */
+  private releaseCanvas(): void {
+    gfxEvents.detach(this.renderer.getContext());
+    this.canvasEvents.abort();
     this.renderer.domElement.remove();
   }
 }
