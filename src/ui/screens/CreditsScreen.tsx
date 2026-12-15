@@ -2,6 +2,15 @@ import { GAME_TITLE, GAME_VERSION } from '../../../shared/version.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { Shell } from '../components/Shell.tsx';
 
+/** Trilha do mapa Deserto e as inspirações culturais de cada faixa, como o autor as listou (`docs/TRILHA_SONORA.md`). */
+const DESERT_TRACKS: [string, string][] = [
+  ['Mahtob', 'Quirguistão, Tajiquistão e Arábia Saudita.'],
+  ['Zawal', 'Líbia, Egito e Meridiano.'],
+  ['Ẓufār', 'Brunei, Bahrein e Omã.'],
+  ['Uzaq Yollar', 'Azerbaijão, Turcomenistão e Kuwait.'],
+  ['Rihla', 'Iêmen, Síria e Iraque.'],
+];
+
 export function CreditsScreen() {
   const setScreen = useAppStore((s) => s.setScreen);
   return (
@@ -19,6 +28,16 @@ export function CreditsScreen() {
           Trilha sonora original do jogo: Architect of the Horizon e The Last Perimeter (construção), The War Board (combate) e Strike at Zero (ataque
           massivo e guerra nuclear).
         </p>
+        <div>
+          <h2 className="label">Músicas</h2>
+          <ul className="space-y-1">
+            {DESERT_TRACKS.map(([name, places]) => (
+              <li key={name}>
+                <strong translate="no">{name}</strong>: <span>{places}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
         <p>
           Tecnologia: Three.js, React, Vite, Tailwind CSS, Zustand, Supabase e Node.js com <code>ws</code> — todos sob licenças de código
           aberto (MIT/Apache-2.0).
