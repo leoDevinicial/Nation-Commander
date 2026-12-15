@@ -92,7 +92,7 @@ describe('áudio contextual (Fase 7)', () => {
   });
 
   it('trilha: toda faixa existe em public/music; o Deserto tem as cinco próprias e reveza as calmas', () => {
-    const files = new Set(Object.keys(import.meta.glob('../../public/music/*.mp3')).map((f) => f.split('/').pop()!));
+    const files = new Set(Object.keys(import.meta.glob('../../public/music/*.{mp3,wav}')).map((f) => f.split('/').pop()!));
     for (const t of Object.values(TRACKS)) expect(files.has(t.file), t.file).toBe(true);
     const d = MUSIC_SETS.desert;
     expect(d.calm).toEqual(['mahtob', 'zufar', 'uzaq']);

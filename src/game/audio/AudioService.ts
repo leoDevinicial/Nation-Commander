@@ -26,12 +26,13 @@ export const TRACKS: Record<TrackId, { file: string; calm: boolean; gain: number
   perimeter: { file: 'the-last-perimeter.mp3', calm: true, gain: 0.85 },
   war: { file: 'the-war-board.mp3', calm: false, gain: 0.85 },
   zero: { file: 'strike-at-zero.mp3', calm: false, gain: 0.8 },
-  // trilha do mapa Deserto (1.8.48, docs/TRILHA_SONORA.md): terminam em fade, então emendam por crossfade
-  mahtob: { file: 'mahtob.mp3', calm: true, gain: 0.85, tail: 6 },
-  zufar: { file: 'zufar.mp3', calm: true, gain: 0.85, tail: 5 },
-  uzaq: { file: 'uzaq-yollar.mp3', calm: true, gain: 0.8, tail: 4 },
-  zawal: { file: 'zawal.mp3', calm: false, gain: 0.85, tail: 3 },
-  rihla: { file: 'rihla.mp3', calm: false, gain: 0.8, tail: 4 },
+  // trilha do mapa Deserto (2.0.1): WAV originais do autor, sem compressão nem limitador. O volume fica no ganho
+  // (as faixas estão entre −16,5 e −13,9 LUFS, as de 04/11 em ~−13,3); terminam em fade e emendam por crossfade
+  mahtob: { file: 'mahtob.wav', calm: true, gain: 1.05, tail: 6 },
+  zufar: { file: 'zufar.wav', calm: true, gain: 1.05, tail: 5 },
+  uzaq: { file: 'uzaq-yollar.wav', calm: true, gain: 0.85, tail: 4 },
+  zawal: { file: 'zawal.wav', calm: false, gain: 1.15, tail: 3 },
+  rihla: { file: 'rihla.wav', calm: false, gain: 0.85, tail: 5 },
 };
 export type MusicTheater = 'default' | 'desert';
 /** Próxima faixa calma do revezamento (a seguinte na lista; fora dela, a primeira). */

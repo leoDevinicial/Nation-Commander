@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.1',
+    date: '16/12/2026',
+    items: [
+      "Trilha do mapa Deserto na qualidade original: as cinco faixas tocam agora pelos arquivos WAV do autor, sem compressão e sem o limitador que achatava o som na 2.0.0. O volume é acertado pelo jogo, sem mexer no áudio.",
+    ],
+  },
+  {
     version: '2.0.0',
     date: '16/12/2026',
     items: [

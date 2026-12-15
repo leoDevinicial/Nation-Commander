@@ -60,15 +60,17 @@ trilha de 04/11.
 
 | Estado | Faixa | Arquivo | Inspiração declarada pelo autor |
 |---|---|---|---|
-| Construção (revezam na ordem) | Mahtob ("luar", em tajique) | `mahtob.mp3` | Quirguistão, Tajiquistão e Arábia Saudita |
-| Construção | Ẓufār (nome árabe de Dhofar, Omã) | `zufar.mp3` | Brunei, Bahrein e Omã |
-| Construção | Uzaq Yollar ("caminhos distantes", em azerbaijano; a única com voz) | `uzaq-yollar.mp3` | Azerbaijão, Turcomenistão e Kuwait |
-| Combate | Zawal (o sol passando do meio-dia, em árabe) | `zawal.mp3` | Líbia, Egito e Meridiano |
-| Ataque massivo e nuclear | Rihla ("viagem", em árabe) | `rihla.mp3` | Iêmen, Síria e Iraque |
+| Construção (revezam na ordem) | Mahtob ("luar", em tajique) | `mahtob.wav` | Quirguistão, Tajiquistão e Arábia Saudita |
+| Construção | Ẓufār (nome árabe de Dhofar, Omã) | `zufar.wav` | Brunei, Bahrein e Omã |
+| Construção | Uzaq Yollar ("caminhos distantes", em azerbaijano; a única com voz) | `uzaq-yollar.wav` | Azerbaijão, Turcomenistão e Kuwait |
+| Combate | Zawal (o sol passando do meio-dia, em árabe) | `zawal.wav` | Líbia, Egito e Meridiano |
+| Ataque massivo e nuclear | Rihla ("viagem", em árabe) | `rihla.wav` | Iêmen, Síria e Iraque |
 
-- **Preparo dos arquivos:** WAV 48 kHz do autor → MP3 128 kbps 44,1 kHz, silêncio do fim cortado (abaixo de −60 dB),
-  volume levado a ~−14 LUFS (o mesmo das faixas de 04/11, −13 a −14) com limitador de pico em −1 dB, e metadados
-  removidos (os WAV traziam título de rascunho e nome de usuário). 2,4–3,3 MB cada.
+- **Arquivos (2.0.1):** os WAV originais do autor (48 kHz, 16 bits), com o áudio idêntico bit a bit; só os
+  metadados saem (`ffmpeg -map_metadata -1 -c:a copy`; os WAV traziam título de rascunho e nome de usuário). Na 2.0.0
+  eram MP3 de 128 kbps com ganho e limitador, e o autor achou o som pior: não recomprimir sem pedido. O volume é
+  compensado no `gain` de `TRACKS` (as faixas estão entre −16,5 e −13,9 LUFS). Custo: 29–40 MB por faixa (~1,5 Mbit/s
+  em streaming); só a faixa que toca é baixada.
 - **Emenda pelo final da faixa (`tail`):** as cinco terminam em fade (3–6 s, medido no WAV). A faixa calma emenda na
   seguinte com crossfade desse tamanho (no mínimo os 4 s de antes), e as de combate fazem o laço por crossfade entre duas
   cópias da mesma faixa (`loopTrack`) em vez do `loop` do elemento, que deixaria o fade e o recomeço secos. As faixas
