@@ -60,3 +60,38 @@ describe('cidadãos e recrutas articulados (13/12)', () => {
     expect(r.bounce).toBeLessThan(0.01);
   });
 });
+
+describe('civis do Deserto (2.0.3)', () => {
+  const colors = (m: ReturnType<typeof civilianMotion>) => {
+    const out = new Set<string>();
+    for (const p of m.parts) {
+      const c = p.body.getAttribute('color');
+      if (!c) continue;
+      for (let i = 0; i < c.count; i += 7) out.add(`${c.getX(i).toFixed(2)},${c.getY(i).toFixed(2)},${c.getZ(i).toFixed(2)}`);
+    }
+    return out;
+  };
+  it('cada tradição tem roupa própria, com o colete e o capacete na cor da nação', () => {
+    const base = civilianMotion();
+    const gulf = civilianMotion('gulf');
+    const tajik = civilianMotion('tajik');
+    for (const m of [gulf, tajik]) {
+      expect(m.parts.length).toBe(base.parts.length);
+      expect(m.parts[0]!.accent.getAttribute('position')!.count).toBeGreaterThan(0);
+      expect(m.parts[1]!.accent.getAttribute('position')!.count).toBeGreaterThan(0);
+    }
+    const [b, g, t] = [colors(base), colors(gulf), colors(tajik)];
+    expect([...g].some((c) => !b.has(c))).toBe(true);
+    expect([...t].some((c) => !b.has(c))).toBe(true);
+    expect([...t].some((c) => !g.has(c))).toBe(true);
+  });
+  it('o civil do Deserto anda sem escorregar como o de sempre', () => {
+    const batch = new WalkerBatch(civilianMotion('gulf'), mats, 1, 'civil');
+    const s = newWalkerState(3.7, 0);
+    for (let f = 0; f < 60; f++) {
+      batch.begin();
+      batch.draw(s, f / 60, 0, 0, 0, 1, 1 / 60);
+      batch.end();
+    }
+  });
+});

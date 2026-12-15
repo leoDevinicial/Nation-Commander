@@ -4,7 +4,7 @@ import { findPath } from '../../../shared/sim/pathfinding/AStar.ts';
 import { Grid } from '../../../shared/sim/pathfinding/Grid.ts';
 import type { BuildingSnapshot } from '../../../shared/sim/snapshot.ts';
 import { accentMaterial, glassMaterial, walkerPartMaterial } from './materials.ts';
-import { civilianMotion, disposeSoldierMotion, recruitMotion } from './models/soldiers.ts';
+import { civilianMotion, disposeSoldierMotion, recruitMotion, type CivilDress } from './models/soldiers.ts';
 import { newWalkerState, WalkerBatch, type WalkerState } from './walkers.ts';
 
 /**
@@ -175,7 +175,7 @@ export class CitizenLayer {
   private readonly civil: WalkerBatch;
   /** Recrutas: o fuzileiro da infantaria, com o andar da tropa. */
   private readonly drill: WalkerBatch;
-  private readonly motions = [civilianMotion(), recruitMotion()];
+  private readonly motions: ReturnType<typeof civilianMotion>[];
   /** Anel de seleção sob os civis selecionados. */
   private readonly rings: THREE.InstancedMesh;
   private readonly ringGeo = new THREE.RingGeometry(0.34, 0.46, 20).rotateX(-Math.PI / 2);
@@ -201,7 +201,10 @@ export class CitizenLayer {
     private readonly map: { width: number; height: number; cellSize: number; terrain: Terrain[] },
     owner: number,
     private readonly heightAt: (x: number, z: number) => number,
+    /** Roupa dos civis no mapa Deserto, pela tradição da nação (2.0.3); fora dele, o macacão de sempre. */
+    dress: CivilDress | null = null,
   ) {
+    this.motions = [civilianMotion(dress), recruitMotion()];
     const mats = { body: walkerPartMaterial(), accent: accentMaterial(owner), glass: glassMaterial() };
     this.civil = new WalkerBatch(this.motions[0]!, mats, MAX, 'civil');
     this.drill = new WalkerBatch(this.motions[1]!, mats, MAX, 'drill');

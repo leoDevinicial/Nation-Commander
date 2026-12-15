@@ -563,7 +563,7 @@ export class GameRuntime {
     this.scene.add(this.zoneOverlay.mesh);
     this.lotLayer = new LotLayer(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.groundHeight(x, z) + 0.04, (owner) => this.desertTradition(owner));
     this.scene.add(this.lotLayer.group);
-    this.citizens = new CitizenLayer(this.map, this.mySlot, (x, z) => this.groundHeight(x, z));
+    this.citizens = new CitizenLayer(this.map, this.mySlot, (x, z) => this.groundHeight(x, z), this.desertTradition(this.mySlot));
     this.scene.add(this.citizens.group);
     this.scene.add(this.cargo.group);
     this.effects = new Effects(this.scene, opts.profile.maxEffects, opts.profile.dynamicLights, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic');

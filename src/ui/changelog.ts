@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.0.3',
+    date: '16/12/2026',
+    items: [
+      "Mapa Deserto: os cidadãos ganharam roupa de trabalho que combina com cada tradição, sem deixar de ser trabalhadores (o colete e o capacete seguem na cor da nação). No Golfo, camisa de algodão cru comprida e de manga longa por fora da calça clara, botina de camurça cor de areia e um pano de sol preso no capacete cobrindo a nuca, nos tons do gesso e do coral das casas. No lado tajique, jaqueta anil como as janelas e a madeira pintada, calça escura e o belbog, a faixa de pano amarrada na cintura, em vermelho de garança. Só roupa do dia a dia de quem trabalha no calor: nada religioso, de cerimônia ou de algum país em particular.",
+    ],
+  },
+  {
     version: '2.0.2',
     date: '16/12/2026',
     items: [

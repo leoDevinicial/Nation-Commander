@@ -1242,6 +1242,55 @@ const CIVIL_SKIN = paint('#c49a74', 'fabric');
 const CIVIL_BELT = paint('#3a2f25', 'leather');
 
 /**
+ * Roupa do civil no mapa Deserto (2.0.3, `docs/ARQUITETURA_DO_DESERTO.md`), pela tradição da nação (`traditionFor`).
+ * Continua sendo roupa de trabalho, com o colete e o capacete na cor da nação; só o corte e as cores mudam, de leve,
+ * para combinar com o mapa. Nada religioso, nada de traje de cerimônia, nenhum símbolo: o que um trabalhador ao ar
+ * livre veste no calor.
+ * - Golfo: camisa larga e comprida de algodão cru, manga longa até o pulso, calça clara, pano de sol caindo do
+ *   capacete sobre a nuca e botina de camurça areia (os tons do gesso e do coral das casas do Golfo).
+ * - Tajique: jaqueta de trabalho anil (o azul das janelas e da madeira pintada), calça escura e o belbog, a faixa de
+ *   pano dobrada e amarrada na cintura, em vermelho de garança.
+ */
+export type CivilDress = 'gulf' | 'tajik';
+interface CivilOutfit {
+  u: Uniform;
+  trousers: string;
+  /** Até onde a manga cobre o antebraço (fração). */
+  sleeve: number;
+}
+const CIVIL_OUTFIT: Record<CivilDress, CivilOutfit> = {
+  gulf: {
+    u: {
+      ...CIVIL,
+      cloth: paint('#dccfb3', 'fabric'),
+      clothDark: paint('#c7b898', 'fabric'),
+      vest: paint('#dccfb3', 'fabric'),
+      boot: paint('#a2835e', 'leather'),
+      sole: paint('#5e4e3c', 'rubber'),
+      glove: paint('#cdb991', 'fabric'),
+    },
+    trousers: paint('#cbbc9c', 'fabric'),
+    sleeve: 0.86,
+  },
+  tajik: {
+    u: {
+      ...CIVIL,
+      cloth: paint('#3b5682', 'fabric'),
+      clothDark: paint('#2f4669', 'fabric'),
+      vest: paint('#3b5682', 'fabric'),
+      boot: paint('#4c3727', 'leather'),
+      glove: paint('#8a6a48', 'leather'),
+    },
+    trousers: paint('#4a463f', 'fabric'),
+    sleeve: 0.7,
+  },
+};
+/** Pano de sol do Golfo e faixa (belbog) tajique. */
+const GULF_SHADE = paint('#e6dcc4', 'fabric');
+const TAJIK_SASH = paint('#a9523b', 'fabric');
+const TAJIK_SASH_EDGE = paint('#c78a4e', 'fabric');
+
+/**
  * Braços do civil soltos ao lado do corpo (no referencial dos ombros): a "peça da arma" é só um pivô invisível que
  * balança; o pulso fica preso nele e o cotovelo dobra por IK, como no soldado.
  */
@@ -1261,13 +1310,23 @@ function civilBones(): [ArmBones, ArmBones] {
  * `squadGait.ts`), com macacão, cinto, colete refletivo e capacete na cor da nação, e braços soltos com as mãos à mostra.
  * Peças: tronco, cabeça, pivô dos braços (vazio), braço e antebraço de cada lado; uma perna.
  */
-export function civilianMotion(): SoldierMotion {
-  const u = CIVIL;
+export function civilianMotion(dress: CivilDress | null = null): SoldierMotion {
+  const fit = dress ? CIVIL_OUTFIT[dress] : null;
+  const u = fit?.u ?? CIVIL;
   const torso = layers();
   const t = torso.body;
   egg(t, [0, 0.02, 0], [0.078, 0.075, 0.112], u.cloth, 7);
   egg(t, [0.004, 0.17, 0], [0.084, 0.16, 0.128], u.cloth, 8);
-  band(t, 0.08, 0.03, 0.115, 0.055, CIVIL_BELT);
+  if (dress === 'gulf') {
+    // camisa solta por fora da calça: a barra abre um pouco sobre o alto da coxa (sem cinto à mostra)
+    t.add(new THREE.CylinderGeometry(0.94, 1.12, 1, modelDetail() === 'standard' ? 12 : 16, 1, true), u.cloth, { pos: [0.004, -0.005, 0], scale: [0.082, 0.13, 0.12] });
+  } else if (dress === 'tajik') {
+    // belbog: faixa de pano larga dobrada na cintura, com a borda clara e o nó caindo do lado
+    band(t, 0.088, 0.05, 0.126, 0.07, TAJIK_SASH);
+    band(t, 0.089, 0.008, 0.127, 0.048, TAJIK_SASH_EDGE);
+    egg(t, [0.03, 0.07, 0.118], [0.018, 0.02, 0.014], TAJIK_SASH, 5);
+    slab(t, 0.026, 0.07, 0.008, TAJIK_SASH, [0.034, 0.025, 0.124], [0.12, 0, 0.08], 0.2);
+  } else band(t, 0.08, 0.03, 0.115, 0.055, CIVIL_BELT);
   egg(t, [0.004, 0.305, 0], [0.034, 0.03, 0.034], CIVIL_SKIN, 6);
   // colete refletivo (cor da nação) com uma faixa clara
   egg(torso.accent, [0.006, 0.2, 0], [0.091, 0.115, 0.135], '#ffffff', 8);
@@ -1276,6 +1335,12 @@ export function civilianMotion(): SoldierMotion {
   // capacete de obra (cor da nação) com a aba
   egg(head.accent, [0.004, 0.112, 0], [0.078, 0.052, 0.072], '#ffffff', 8);
   head.accent.add(new THREE.CylinderGeometry(0.088, 0.09, 0.012, 12), '#ffffff', { pos: [0.012, 0.098, 0] });
+  if (dress === 'gulf') {
+    // pano de sol preso sob a aba do capacete, caindo sobre a nuca e um pouco dos lados
+    // casca aberta na frente (de lado a lado pela nuca), um pouco mais larga embaixo
+    const L = Math.PI * 1.2;
+    head.body.add(new THREE.CylinderGeometry(0.074, 0.088, 0.085, modelDetail() === 'standard' ? 9 : 13, 1, true, (3 * Math.PI) / 2 - L / 2, L), GULF_SHADE, { pos: [-0.004, 0.058, 0], scale: [1, 1, 1.05] });
+  }
   const bones = civilBones();
   const upper: ModelLayers[] = [];
   const fore: ModelLayers[] = [];
@@ -1287,7 +1352,7 @@ export function civilianMotion(): SoldierMotion {
     const fa = layers();
     egg(fa.body, [0, 0, 0], [0.03, 0.028, 0.03], u.cloth, 5);
     tube(fa.body, [[0, 0, 0], [b.fore, 0, 0]], [0.03, 0.026], CIVIL_SKIN, 6, 2, { caps: false });
-    tube(fa.body, [[0, 0, 0], [b.fore * 0.55, 0, 0]], [0.033, 0.031], u.cloth, 7, 1, { caps: false });
+    tube(fa.body, [[0, 0, 0], [b.fore * (fit?.sleeve ?? 0.55), 0, 0]], [0.033, dress === 'gulf' ? 0.033 : 0.031], u.cloth, 7, 1, { caps: false });
     egg(fa.body, [b.fore + 0.022, -0.004, 0], [0.032, 0.026, 0.022], u.glove, 5);
     fore.push(fa.build());
   }
@@ -1296,7 +1361,7 @@ export function civilianMotion(): SoldierMotion {
   for (const p of parts) finishSoldierPart(p.body);
   return {
     parts,
-    legs: [buildLegs(u, false)],
+    legs: [buildLegs(fit ? { ...u, cloth: fit.trousers } : u, false)],
     soldiers: [
       {
         hip: [0, HIP_Y, 0],

@@ -284,6 +284,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Areia (1.8.43, `render/sandField.ts`): crateras, sulcos e pisadas num campo que o vento apaga (normal no shader do chão),
   areia jogada nas explosões e atrás das rodas (`Effects.sand`, `sandBurst`) e o visual do Deserto Ocidental egípcio (calcário, `DESERT_SEA`).
   Uniforme de deserto da infantaria (1.8.46, `setSoldierTheater`, `DESERT_UNIFORMS`, `desertLook`): genérico, sem nada de país real.
+  Cidadãos (2.0.3, `civilianMotion(dress)`, `CIVIL_OUTFIT`): roupa de trabalho pela tradição (Golfo: camisa comprida clara e pano de sol; tajique: jaqueta anil e belbog), colete e capacete na cor da nação.
 - Países da Desert Update (1.8.47, `docs/DATA_SOURCES.md`): Quirguistão, Tajiquistão, Líbia, Brunei, Bahrein, Omã, Azerbaijão,
   Turcomenistão, Kuwait, Iêmen, Síria e Iraque. País novo precisa de `countries`, `geography`, `cities`, `sectors`, `leaders`,
   `COUNTRY_BONUS`, `COUNTRY_REGION`, importação do Banco Mundial e do FMI (`--only=`), tradução e polígono no globo (país pequeno

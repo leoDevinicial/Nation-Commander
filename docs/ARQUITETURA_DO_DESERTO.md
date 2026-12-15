@@ -165,3 +165,20 @@ só por espécie, que nunca saía da tela.
 
 Testes em `src/test/paisagemDeserto.test.ts` e `src/test/areia.test.ts`.
 
+
+## Cidadãos do Deserto (2.0.3)
+
+Os civis da camada de cidadãos (`CitizenLayer`) vestem roupa pela tradição da nação do jogador
+(`civilianMotion(dress)`, `CivilDress`, `CIVIL_OUTFIT` em `render/models/soldiers.ts`; o `GameRuntime` passa
+`desertTradition(mySlot)`). Fora do Deserto, o macacão de sempre.
+
+- **Regra:** continuam trabalhadores (colete e capacete na cor da nação, a leitura do jogo); muda só o corte e a cor,
+  de leve, para combinar com o mapa. Roupa do dia a dia de quem trabalha no calor: nada religioso, nada de traje de
+  cerimônia, nenhum símbolo, nada de um país em particular.
+- **Golfo:** camisa comprida de algodão cru por fora da calça (barra aberta sobre a coxa, sem cinto à mostra), manga
+  longa até o pulso, calça clara, botina de camurça areia e pano de sol preso sob a aba do capacete cobrindo a nuca e
+  os lados (casca aberta na frente). Tons do gesso e do coral (`GULF`).
+- **Tajique:** jaqueta de trabalho anil (o azul das janelas e da madeira pintada, `TAJIK.blue`/`lapis`), calça
+  escura, botina marrom e o belbog, faixa de pano dobrada na cintura em vermelho de garança, com a borda clara e o nó
+  caindo do lado.
+- Mesmo rig, mesmas peças e mesma perna (a passada não muda); teste em `src/test/caminhantes.test.ts`.
