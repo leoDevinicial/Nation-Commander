@@ -213,8 +213,8 @@ const SFX = {
   explosion: ['explosao-grande-1', 'explosao-grande-2', 'explosao-grande-3', 'explosao-grande-4', 'explosao-grande-5'],
   launch: ['missil-lancamento-1', 'missil-lancamento-2', 'missil-lancamento-3', 'missil-lancamento-4'],
   impact: ['missil-impacto-1', 'missil-impacto-2', 'missil-impacto-3', 'missil-impacto-4'],
-  // sniper (18/12): feitos das gravações do fuzil por `scripts/sfx-sniper.py` (corpo grave, campo aberto)
-  sniper: ['sniper-tiro-1', 'sniper-tiro-2', 'sniper-tiro-3'],
+  // sniper (18/12): gravação do responsável (`assets/sfx/originais/sniper-tiro/`), um disparo com a cauda de campo aberto
+  sniper: ['sniper-gravado'],
   mg: ['metralhadora-tiro-1', 'metralhadora-tiro-2', 'metralhadora-tiro-3', 'metralhadora-tiro-4'],
   burstShort: ['metralhadora-rajada-1', 'metralhadora-rajada-3'],
   burstLong: ['metralhadora-rajada-2', 'metralhadora-rajada-4'],
@@ -307,7 +307,7 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
     { files: SFX.burstShort, gain: 0.45, weight: 1 },
   ],
   // sniper: um disparo só, bem mais pesado que o tiro do fuzil (a cauda de campo aberto já vem gravada)
-  sniper: { files: SFX.sniper, gain: 0.8 },
+  sniper: { files: SFX.sniper, gain: 1.75 },
   // metralhadora do caça: rajada gravada, mais rápida e aguda (cadência ~750 tiros/min)
   air_mg: { files: [...SFX.burstShort, ...SFX.burstLong], gain: 0.5, rate: 1.25 },
   // lotes 9–32 (04/11; `assets/sfx/CATALOGO.md`)

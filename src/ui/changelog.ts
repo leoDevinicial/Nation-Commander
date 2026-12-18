@@ -4,7 +4,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     version: '2.2.1',
     date: '18/12/2026',
     items: [
-      "Sniper: o tiro ganhou som novo, feito a partir das gravações reais do fuzil das forças especiais: estampido seco, corpo grave da própria gravação (não de um efeito artificial) e o eco rolando pelo terreno aberto até sumir. São 3 variações, sorteadas a cada disparo.",
+      "Sniper: o tiro ganhou som novo, gravado: estampido seco, corpo grave e o eco rolando pelo terreno aberto até sumir. Ele soa mais pesado que o fuzil comum, mas um pouco abaixo dos canhões.",
     ],
   },
   {

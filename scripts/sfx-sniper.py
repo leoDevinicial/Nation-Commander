@@ -23,7 +23,7 @@ from scipy.signal import butter, fftconvolve, resample_poly, sosfilt, sosfiltfil
 SR = 48000
 SRC = 'assets/sfx/originais/metralhadora-tiro'
 OUT_WAV = 'assets/sfx/gerados'
-OUT_MP3 = 'public/sfx'
+OUT_MP3 = 'assets/sfx/gerados'  # reserva: a gravação do responsável é a que toca (18/12)
 # (gravação de origem, semente, velocidade do corpo, distância das reflexões)
 VARIANTS = [(2, 11, 0.70, 1.0), (1, 23, 0.74, 0.85), (4, 37, 0.68, 1.15)]
 

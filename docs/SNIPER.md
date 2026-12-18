@@ -71,4 +71,7 @@ O som é feito das gravações reais do fuzil (lote 6, `assets/sfx/originais/met
 realçada, o corpo grave tirado da mesma gravação tocada mais devagar (calibre maior) e uma resposta de impulso de campo
 aberto (reflexo do chão, árvores, morro e serra, com os agudos morrendo antes dos graves). Saem 3 variações em
 `assets/sfx/gerados/sniper-tiro-N.wav` (48 kHz, 24 bits, estéreo, 4,2 s) e as versões do jogo em
-`public/sfx/sniper-tiro-N.mp3` (mono, 2,4 s; a distância e o eco vêm do `AudioService`). Sem os arquivos, toca o sintetizado.
+versões mono de 2,4 s (hoje de reserva, em `assets/sfx/gerados/`). Sem os arquivos, toca o sintetizado.
+
+Ainda em 18/12 o responsável mandou a gravação definitiva (`assets/sfx/originais/sniper-tiro/sniper-tiro-gravado.wav`), que é a que toca
+(`public/sfx/sniper-gravado.mp3`, ganho 1,75, "minimamente mais fraco" que a montada). A montada fica de reserva em `assets/sfx/gerados/`.

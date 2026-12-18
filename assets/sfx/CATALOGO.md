@@ -766,7 +766,7 @@ subir mais só comprimiria mais. **Nada foi ouvido**: se algum soar alto ou baix
 | `explosion` | explosao-pequena 1–4 (lote 26) | o som de explosão mais comum |
 | `missile_launch` / `missile_impact` | missil-lancamento 1–4 / missil-impacto 1–4 | |
 | `rifle` (infantaria) | metralhadora-tiro 1–4 ou metralhadora-rajada 1 e 3 | metade das vezes 3 a 5 tiros únicos (0,085 s), metade uma rajada curta |
-| `sniper` (sniper) | sniper-tiro 1–3 (feitos das gravações metralhadora-tiro 2, 1 e 4 por `scripts/sfx-sniper.py`; versão de estúdio 48 kHz/24 bits em `assets/sfx/gerados/`) | um disparo só, ganho 0,8; a cauda de campo aberto já vem no arquivo, então o `POST` do sniper leva pouca reverberação |
+| `sniper` (sniper) | sniper-gravado (lote de 18/12, `originais/sniper-tiro/sniper-tiro-gravado.wav`: WAV 48 kHz 16 bits estéreo, 3,0 s, um disparo em 0 s, pico −3,1 dB, cauda até ~−60 dB em 2,6 s) | mono, 160 kbps, fim suavizado nos últimos 0,4 s, ganho 1,75 (um pouco abaixo da versão montada por `scripts/sfx-sniper.py`, que ficou de reserva em `assets/sfx/gerados/`) |
 | `air_mg` (metralhadora do caça) | metralhadora-rajada 1–4 | 25% mais rápida e aguda |
 | `aa_gun` (antiaérea das eras 1–3) | antiaerea-rajada 1–4 (lote 9, ~20 tiros/s) ou antiaerea-continua 1–7 (lote 31, recortes de 6–9 tiros a ~11/s) | 40% / 60% |
 | `aa_twin` (antiaérea da era 4) | antiaerea-era4 1–3 (lote 32) | dois disparos já na gravação |
