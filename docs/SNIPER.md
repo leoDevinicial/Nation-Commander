@@ -64,3 +64,11 @@ Testes: `shared/test/sniper.test.ts` (camuflagem, revelação, alvos, observador
 O sniper dispara uma bala só, rápida (`Effects.bullet` com `suppressed`: clarão de boca pequeno, do supressor), em vez
 da rajada da infantaria. No mesmo lote, o impacto das armas leves ficou menor: faísca de 0,07 e poeira translúcida
 (`Effects.flash(..., alpha)`), porque o sopro opaco tapava o soldado atingido na câmera próxima. Só visual.
+
+## Som do tiro (18/12, 2.2.1)
+O som é feito das gravações reais do fuzil (lote 6, `assets/sfx/originais/metralhadora-tiro/`) por
+`scripts/sfx-sniper.py`, sem síntese: o estampido original com o transiente intacto, a faixa aguda dos primeiros 70 ms
+realçada, o corpo grave tirado da mesma gravação tocada mais devagar (calibre maior) e uma resposta de impulso de campo
+aberto (reflexo do chão, árvores, morro e serra, com os agudos morrendo antes dos graves). Saem 3 variações em
+`assets/sfx/gerados/sniper-tiro-N.wav` (48 kHz, 24 bits, estéreo, 4,2 s) e as versões do jogo em
+`public/sfx/sniper-tiro-N.mp3` (mono, 2,4 s; a distância e o eco vêm do `AudioService`). Sem os arquivos, toca o sintetizado.

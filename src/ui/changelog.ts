@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.2.1',
+    date: '18/12/2026',
+    items: [
+      "Sniper: o tiro ganhou som novo, feito a partir das gravações reais do fuzil das forças especiais: estampido seco, corpo grave da própria gravação (não de um efeito artificial) e o eco rolando pelo terreno aberto até sumir. São 3 variações, sorteadas a cada disparo.",
+    ],
+  },
+  {
     version: '2.2.0',
     date: '17/12/2026',
     items: [
