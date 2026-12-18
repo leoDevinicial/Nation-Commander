@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { accentMaterial, bodyMaterial, glassMaterial } from './materials.ts';
-import { lotBackModel, lotModel, type LotKind } from './models/zoneLots.ts';
+import { lotModelStaged, type LotKind } from './models/zoneLots.ts';
 import { desertLotModel, type DesertTradition } from './models/desertStyle.ts';
 
 /** Giro do lote (frente +z) para o lado da rua: sul, norte, leste, oeste. */
@@ -71,6 +71,13 @@ export class ZoneOverlay {
  * Lotes privados (casas, prédios, lojas e indústrias): desenhados em lote (InstancedMesh por modelo, dono e camada),
  * virados para a rua em que encostam; o lote fundo ganha a parte de trás (construção mais comprida). Abandonados ficam escuros, sem luz nas janelas e sem a cor da nação.
  */
+/**
+ * Números por lote no snapshot (`zoningFor`): o 10º é o estágio arquitetônico (18/12). O servidor manda `lotStride`;
+ * sem ele (servidor de antes da 2.3.0, enquanto o Railway não é atualizado), 9 e o estágio de sempre.
+ */
+export const LOT_STRIDE = 10;
+export const lotStrideOf = (z: { lotStride?: number }): number => (z.lotStride === 9 || z.lotStride === 10 ? z.lotStride : 9);
+
 export class LotLayer {
   readonly group = new THREE.Group();
   private meshes: THREE.InstancedMesh[] = [];
@@ -91,9 +98,9 @@ export class LotLayer {
     this.group.name = 'zone-lots';
   }
 
-  /** `lots` em grupos de 9: célula da frente, dono, setor, modelo, nível, abandonado, com luz, lado da rua, fundo. */
-  set(lots: readonly number[]): void {
-    const key = lots.join(',');
+  /** `lots` em grupos de 10: célula da frente, dono, setor, modelo, nível, abandonado, com luz, lado da rua, fundo, estágio. */
+  set(lots: readonly number[], stride = LOT_STRIDE): void {
+    const key = `${stride}|${lots.join(',')}`;
     if (key === this.key) return;
     this.key = key;
     for (const m of this.meshes) {
@@ -103,13 +110,15 @@ export class LotLayer {
     this.meshes = [];
     // agrupa por modelo e dono; abandonado vira um grupo próprio (sem vidro aceso nem cor da nação)
     // (o lote fundo desenha também a parte de trás, no mesmo lugar e giro da frente)
-    const groups = new Map<string, { kind: LotKind; variant: number; level: number; owner: number; abandoned: boolean; back: boolean; cells: [number, number][] }>();
-    for (let k = 0; k + 8 < lots.length; k += 9) {
-      const [i, owner, kind, variant, level, abandoned, , face, back] = lots.slice(k, k + 9) as number[];
+    const groups = new Map<string, { kind: LotKind; variant: number; level: number; stage: number; owner: number; abandoned: boolean; back: boolean; cells: [number, number][] }>();
+    for (let k = 0; k + stride - 1 < lots.length; k += stride) {
+      const [i, owner, kind, variant, level, abandoned, , face, back, arch] = lots.slice(k, k + stride) as number[];
+      // só o residencial muda com o estágio; comércio e indústria seguem no modelo de sempre
+      const stage = KINDS[kind!] === 'res' && stride >= 10 ? (arch ?? 2) : 2;
       for (const part of back! >= 0 ? [false, true] : [false]) {
-        const g = `${kind}:${variant}:${level}:${owner}:${abandoned}:${part}`;
+        const g = `${kind}:${variant}:${level}:${stage}:${owner}:${abandoned}:${part}`;
         let e = groups.get(g);
-        if (!e) groups.set(g, (e = { kind: KINDS[kind!]!, variant: variant!, level: level!, owner: owner!, abandoned: abandoned === 1, back: part, cells: [] }));
+        if (!e) groups.set(g, (e = { kind: KINDS[kind!]!, variant: variant!, level: level!, stage, owner: owner!, abandoned: abandoned === 1, back: part, cells: [] }));
         e.cells.push([i!, face!]);
       }
     }
@@ -121,9 +130,7 @@ export class LotLayer {
       const style = e.kind === 'res' && e.level < 2 ? this.tradition(e.owner) : null;
       const model = style
         ? desertLotModel(style, e.variant + (e.back ? 1 : 0), e.back)
-        : e.back
-          ? lotBackModel(e.kind, e.variant, e.level)
-          : lotModel(e.kind, e.variant, e.level);
+        : lotModelStaged(e.kind, e.variant, e.level, e.stage, e.back);
       const parts: [THREE.BufferGeometry, THREE.Material][] = [[model.body, bodyMaterial()]];
       if (!e.abandoned) parts.push([model.accent, accentMaterial(e.owner)], [model.glass, glassMaterial()]);
       for (const [geo, mat] of parts) {

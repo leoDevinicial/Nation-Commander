@@ -190,6 +190,16 @@ export interface Building {
   sabotagedUntil?: number;
   /** Nível de melhoria (1 = como construído) e especialização (Fase 4). */
   level: number;
+  /**
+   * Arquitetura evolutiva (18/12, `architecture.ts`): estágio 1..5 (só aparência; casa, residencial, fazenda e escola),
+   * a histerese dele, o estilo escolhido pelo dono (fachada, telhado, paleta) e o tick da última troca.
+   */
+  arch?: number;
+  archHold?: number;
+  style?: { f: number; r: number; p: number };
+  styleTick?: number;
+  /** Pontuação do estágio em partes (cidade, investimento, nível), arredondada; só o dono a recebe. */
+  archParts?: [number, number, number];
   spec: SpecId | null;
   /** Vida máxima atual (derivada do nível e da especialização). */
   maxHp: number;

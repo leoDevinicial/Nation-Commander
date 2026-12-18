@@ -246,7 +246,7 @@ describe('zoneamento', () => {
     run(s, 2);
     const mine = makeSnapshot(s, [], { slot: 0, memory: new FogMemory() }).zoning!;
     expect(mine.zones.length).toBe(below.length * 2);
-    expect(mine.lots.length).toBe(9);
+    expect(mine.lots.length).toBe(10); // 10 números por lote (o 10º é o estágio da arquitetura, 18/12)
     const theirs = makeSnapshot(s, [], { slot: 1, memory: new FogMemory() }).zoning!;
     expect(theirs.zones.length).toBe(0);
     expect(theirs.lots.length).toBe(0); // o rival não enxerga a base do jogador 0

@@ -1,3 +1,6 @@
+import { BUILDINGS } from '../../../../shared/sim/config.ts';
+import { isArchType, type ArchStyle } from '../../../../shared/sim/architecture.ts';
+import { archModel, desertArchExtras, dusty } from './archBuildings.ts';
 import { buildCoalPlant, buildSolarFarm, buildWindFarm } from './power.ts';
 import { buildIronDome } from './ironDome.ts';
 import * as THREE from 'three';
@@ -166,7 +169,43 @@ function mergeLayer(base: THREE.BufferGeometry, extra: THREE.BufferGeometry): TH
  * base; acima disso, os módulos de melhoria entram na mesma geometria, e as peças pequenas numa
  * camada de detalhe separada (LOD).
  */
-export function buildingModel(type: BuildingType, level = 1, spec: SpecId | null = null, tradition: DesertTradition | null = null): BuildingModel {
+export function buildingModel(
+  type: BuildingType,
+  level = 1,
+  spec: SpecId | null = null,
+  tradition: DesertTradition | null = null,
+  arch: { stage: number; style: ArchStyle } | null = null,
+): BuildingModel {
+  // arquitetura evolutiva (18/12, `archBuildings.ts`): casa, residencial, fazenda e escola pelo estágio e pelo estilo; o
+  // nível de melhoria não cola módulos nelas (ele entra na pontuação do estágio)
+  if (arch && isArchType(type)) {
+    const st = Math.max(1, Math.min(5, Math.round(arch.stage)));
+    const d = tradition ? desertModel(type, tradition) : null;
+    if (d && tradition) {
+      if (st === 2) return buildingModel(type, level, spec, tradition, null);
+      const key = `desert-arch|${type}|${tradition}|${st}`;
+      let m = variants.get(key);
+      if (!m) {
+        const half = (BUILDINGS[type].size * 2) / 2;
+        const extra = desertArchExtras(d.base, half, st, st * 7 + (tradition === 'gulf' ? 1 : 2));
+        const body = st === 1 ? dusty(d.base.body) : d.base.body.clone();
+        const base: ModelLayers = extra
+          ? { body: mergeLayer(body, extra.body), accent: mergeLayer(d.base.accent, extra.accent), glass: mergeLayer(d.base.glass, extra.glass) }
+          : { body, accent: d.base.accent.clone(), glass: d.base.glass.clone() };
+        if (extra) body.dispose();
+        variants.set(key, (m = { base, detail: null, moving: null, height: d.height + (st >= 3 ? 0.3 : 0) }));
+      }
+      return m;
+    }
+    const s = arch.style;
+    const key = `arch|${type}|${st}|${s.f}|${s.r}|${s.p}`;
+    let m = variants.get(key);
+    if (!m) {
+      const built = archModel(type, st, s);
+      if (built) variants.set(key, (m = { base: built.base, detail: null, moving: null, height: built.height }));
+    }
+    if (m) return m;
+  }
   // mapa Deserto (16/12): casa, residencial, prefeitura, quartel e mercado no modelo da tradição da nação, sem módulos
   if (tradition) {
     const d = desertModel(type, tradition);

@@ -1,3 +1,4 @@
+import { ARCH, type ArchStyle } from '../../../shared/sim/architecture.ts';
 import { BuildingDamage, damageBudget, damageStage, type Break } from './buildingDamage.ts';
 import { ModelCollider } from './vfx/modelCollider.ts';
 import { eucalyptusCell } from './models/production.ts';
@@ -86,6 +87,8 @@ export interface BuildingVisualOptions {
   facing?: number;
   /** Mapa Deserto (16/12): tradição arquitetônica da nação dona (`models/desertStyle.ts`); fora dele, nada. */
   tradition?: DesertTradition | null;
+  /** Arquitetura evolutiva (18/12): estágio e estilo iniciais (casa, residencial, fazenda e escola). */
+  arch?: { stage: number; style: ArchStyle } | null;
 }
 
 /** Distância padrão do LOD dos módulos de melhoria. */
@@ -371,7 +374,8 @@ export class BuildingVisual {
     this.level = opts.level ?? 1;
     this.spec = opts.spec ?? null;
     this.era = opts.era ?? 1;
-    const def = buildingModel(type, this.level, this.spec, opts.tradition ?? null);
+    this.archSel = opts.arch ?? null;
+    const def = buildingModel(type, this.level, this.spec, opts.tradition ?? null, this.archSel);
     if (def.moving) {
       this.moving = new THREE.Group();
       this.moving.position.set(...def.moving.pivot);
@@ -502,7 +506,7 @@ export class BuildingVisual {
   private rebuildEraProps(): void {
     if (this.eraProps) this.eraProps.group.removeFromParent();
     // as peças se apoiam no telhado real do modelo (amostrado nas malhas do corpo)
-    this.eraProps = this.era > 1 ? buildEraProps(this.type, this.size, this.height, this.era, this.owner, roofSampler(this.parts)) : null;
+    this.eraProps = this.era > 1 ? buildEraProps(this.type, this.size, this.height, this.era, this.owner, roofSampler(this.parts), (this.archSel?.stage ?? 0) >= 4) : null;
     if (this.eraProps) this.model.add(this.eraProps.group);
   }
 
@@ -511,7 +515,46 @@ export class BuildingVisual {
     if (level === this.level && spec === this.spec) return;
     this.level = level;
     this.spec = spec;
-    this.applyModel(buildingModel(this.type, level, spec, this.opts.tradition ?? null));
+    this.applyModel(buildingModel(this.type, level, spec, this.opts.tradition ?? null, this.archSel));
+  }
+
+  /** Estágio e estilo da arquitetura evolutiva (18/12) em uso, a reforma pendente e o tempo que falta dela. */
+  private archSel: { stage: number; style: ArchStyle } | null = null;
+  private archPending: { stage: number; style: ArchStyle } | null = null;
+  private renovation = 0;
+
+  /**
+   * Novo estágio ou estilo vindo da simulação. Subida de estágio é uma reforma: andaime por alguns segundos e então o
+   * modelo novo. Troca de estilo pelo dono e queda de estágio (cidade bombardeada) trocam na hora.
+   */
+  setArch(stage: number, style: ArchStyle): void {
+    const want = this.archPending ?? this.archSel;
+    if (want && want.stage === stage && want.style.f === style.f && want.style.r === style.r && want.style.p === style.p) return;
+    const rising = !!this.archSel && stage > this.archSel.stage;
+    if (rising && !this.remembered) {
+      this.archPending = { stage, style };
+      if (this.renovation <= 0) this.renovation = ARCH.renovationSeconds;
+      return;
+    }
+    this.archPending = null;
+    this.renovation = 0;
+    this.archSel = { stage, style };
+    this.applyModel(buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel));
+  }
+
+  /** Reforma em andamento (andaime). */
+  get renovating(): boolean {
+    return this.renovation > 0;
+  }
+
+  private stepRenovation(dt: number): void {
+    if (this.renovation <= 0) return;
+    this.renovation -= dt;
+    if (this.renovation > 0 || !this.archPending) return;
+    this.archSel = this.archPending;
+    this.archPending = null;
+    this.eraFlash = 1;
+    this.applyModel(buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel));
   }
 
   private applyModel(def: BuildingModel): void {
@@ -658,8 +701,9 @@ export class BuildingVisual {
     if (Math.abs(this.workRate - (active ? 1 : 0)) < 1e-3) this.workRate = active ? 1 : 0;
     this.workT += dt * this.workRate;
     const done = progress >= 1;
-    // andaimes na construção e nas obras de melhoria; guindaste só nas melhorias
-    this.scaffold.visible = !done || upgrading;
+    this.stepRenovation(dt);
+    // andaimes na construção, nas obras de melhoria e na reforma da arquitetura; guindaste só nas melhorias
+    this.scaffold.visible = !done || upgrading || this.renovation > 0;
     if (upgrading && !this.crane) {
       this.crane = buildCrane(this.size, this.height);
       this.group.add(this.crane);

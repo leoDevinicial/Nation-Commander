@@ -49,6 +49,8 @@ export type Command =
   /** Demolir (03/11): uma construção própria (menos QG e prefeitura) ou células de estrada/rodovia próprias. */
   | { type: 'demolish'; buildingId?: EntityId; cells?: number[] }
   | { type: 'zone_tax'; kind: ZoneKind; pct: number }
+  /** Arquitetura evolutiva (18/12): fachada, telhado e paleta de casas, residenciais, fazendas e escolas próprias (só aparência). */
+  | { type: 'set_style'; buildingIds: EntityId[]; style: { f: number; r: number; p: number } }
   /** Mercado interno do Terminal Comercial: vende o excedente por suprimentos. */
   | { type: 'market_sell'; buildingId: EntityId; resource: MarketResource; quantity: number }
   | { type: 'market_buy'; buildingId: EntityId; resource: MarketResource; quantity: number }
@@ -182,6 +184,13 @@ export function parseCommand(raw: unknown): Command | null {
       if (raw.cells !== undefined && !isCellList(raw.cells)) return null;
       if ((raw.buildingId === undefined) === (raw.cells === undefined)) return null;
       return raw.buildingId !== undefined ? { type: 'demolish', buildingId: raw.buildingId as number } : { type: 'demolish', cells: raw.cells as number[] };
+    }
+    case 'set_style': {
+      if (!isIdList(raw.buildingIds) || !isObj(raw.style)) return null;
+      const st = raw.style;
+      const keys = Object.keys(st);
+      if (keys.length !== 3 || !['f', 'r', 'p'].every((k) => Number.isInteger(st[k]) && (st[k] as number) >= 0 && (st[k] as number) < 8)) return null;
+      return { type: 'set_style', buildingIds: [...new Set(raw.buildingIds)], style: { f: st.f as number, r: st.r as number, p: st.p as number } };
     }
     case 'zone_tax':
       if (!isZoneKind(raw.kind) || !Number.isInteger(raw.pct) || (raw.pct as number) < 0 || (raw.pct as number) > ZONING.taxMax) return null;

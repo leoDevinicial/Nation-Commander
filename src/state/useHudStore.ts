@@ -68,6 +68,11 @@ export interface SelectedBuildingInfo {
   deposit: { remaining: number; initial: number; size: DepositSize; maxSites: number } | null;
   /** Pesquisa militar em andamento (Centro de Pesquisa). */
   research: { id: MilitaryResearchId; progress: number } | null;
+  /**
+   * Arquitetura evolutiva (18/12): estágio (1..5), estilo em uso (o escolhido ou o sorteado), se foi escolhido, partes
+   * da pontuação (cidade, investimento, nível), era da nação (teto), reforma em andamento e prédios iguais da cidade.
+   */
+  arch?: { stage: number; style: { f: number; r: number; p: number }; chosen: boolean; parts: [number, number, number] | null; era: number; renovating: boolean; cityIds: number[] };
 }
 
 export interface HudEvent {

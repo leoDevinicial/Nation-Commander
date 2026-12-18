@@ -708,6 +708,7 @@ export class Room {
     sim.national = {
       techs: (slot) => (free(slot) ? allTechs : (national.nation(slot)?.research.done ?? [])),
       infrastructureIndex: (slot) => national.nation(slot)?.infrastructureIndex ?? 1,
+      humanCapitalIndex: (slot) => national.nation(slot)?.humanCapitalIndex ?? 1,
       stability: (slot) => (free(slot) ? 100 : (national.nation(slot)?.stability ?? 0)),
       worksFundUsd: (slot) => (free(slot) ? 1e15 : (national.nation(slot)?.works.fundUsd ?? 0)),
       chargeWorks: (slot, usd, description) => free(slot) || national.chargeWorks(slot, usd, description),

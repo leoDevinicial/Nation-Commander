@@ -1,8 +1,8 @@
-# Arquitetura evolutiva e personalização das construções (análise e plano, 18/12)
+# Arquitetura evolutiva e personalização das construções (18/12, versão 2.3.0)
 
 Sugestão da comunidade (SeaMan): casas modernas, fazendas sofisticadas, escolas avançadas e personalização. O objetivo
 é que o mapa mostre o desenvolvimento de cada nação e de cada região. Este documento é a análise do que já existe e a
-estratégia proposta. **Nada foi implementado ainda.**
+estratégia proposta; as fases 1 a 6 foram feitas no mesmo dia (seção 4, "Implementado").
 
 ## 1. O que já existe e pode ser reaproveitado
 
@@ -105,3 +105,57 @@ estágios e partida real com duas cidades em níveis diferentes.
 6. (Opcional, muda balanceamento) melhorias da escola ligadas à educação.
 
 Exige o Railway ao publicar (campo novo na simulação e comando novo).
+
+## 4. Implementado (18/12, 2.3.0)
+
+### Regra (fase 1): `shared/sim/architecture.ts`
+- `Building.arch` (1..5) em casa, residencial, fazenda e escola; `Lot.arch` nos lotes residenciais. Recalculado a
+  cada avaliação do zoneamento (4 s, `Simulation.updateArchitecture`), com histerese (`archStep`: sobe um estágio
+  depois de 4 avaliações pedindo, cai um depois de 15). Prédio novo nasce no estágio da cidade, sem reforma.
+- Pontuação (`archParts`): cidade (serviços 0..3, empregos até 100, prédios do governo até 30, estátua), investimento
+  do país (`infrastructureIndex`; na escola, `(infra + 2 × capital humano) / 3`) e nível de melhoria do prédio. A era é
+  o teto (`archCap`: Guerra Fria 2, Pós-Guerra Fria 3, Era Digital 4, Futuro Próximo 5). Nada sobe com o tempo.
+- Nenhuma regra lê o estágio. Confirmado: `npx tsx scripts/sim-escala.ts hash` igual ao da base tirando os campos novos
+  do salvamento (`arch`, `archHold`, `archParts`, `style`, `styleTick`); o hash cru muda porque o salvamento leva esses
+  campos. Teste "o estágio não muda nenhuma regra" em `shared/test/architecture.test.ts`.
+- Snapshot: `arch` e `style` públicos (aparecem no prédio de todos); `archParts` só para o dono. Lotes: 10 números
+  por lote (`LOT_STRIDE`; o 10º é o estágio).
+
+### Modelos (fases 2 e 3): `render/models/archKit.ts` e `archBuildings.ts`
+- Kit próprio (janela, faixa de vidro, porta, telhados de 4 águas, meia-água, laje com telhado verde, árvores, cerca
+  viva, cercas, carro, painéis, ar-condicionado, caixa-d'água, piscina, pergolado, abóbada, varal, horta, poste de
+  jardim) sobre o `PartBuilder` de sempre; 4 paletas (`ARCH_PALETTES`).
+- Casa, residencial, fazenda e escola em 5 estágios cada (`archModel`), com fachada (3), telhado (3) e paleta (4).
+  Triângulos (padrão): casa 690–1.150, residencial 2.200–3.900, fazenda 1.500–2.200, escola 900–2.050.
+- Lotes residenciais (`zoneLots.lotModelStaged`): estágio 1 casa básica com quintal de terra; 2 e 3 os modelos de
+  sempre; 4 e 5 casa moderna/avançada e prédio de vidro (`archLotHouse`, `archLotApartment`), com o fundo virando
+  jardim, deque, piscina e estacionamento arborizado (`archLotBack`). Comércio e indústria não mudam.
+- Deserto: a tradição da nação (Golfo ou tajique) vale em todos os estágios; o estilo não se aplica. O estágio 1 puxa
+  as cores para a poeira (`dusty`); do 3 em diante entram peças de uso na laje ou, sem laje (tajique), no pátio
+  (`desertArchExtras`: caixa-d'água e antena; aquecedor solar e ar-condicionado; placas e floreiras). O residencial
+  do Golfo chega a 6,6 mil triângulos no estágio 5 (6,1 mil sem as peças).
+- Peças de era: com o estágio 4 ou 5 o prédio já tem painéis próprios e a era não põe outros (`buildEraProps(..., ownSolar)`).
+
+### Reforma, cartão e estilo (fase 4)
+- `BuildingVisual.setArch`: subir de estágio liga a reforma (andaime por `ARCH.renovationSeconds` = 6 s, depois o modelo
+  novo com o brilho de era); queda e troca de estilo trocam na hora. Prédio lembrado na névoa troca sem reforma.
+- Cartão "Arquitetura" no painel do prédio (`CommandPanel.ArchInfo`): estágio em marcadores (os além do teto da era
+  apagados), barras de cidade/investimento/melhorias, o que falta e o que mais pesa, e "Estilo" com as opções
+  (bloqueadas até o estágio que as libera), "Aplicar à cidade" e Shift+clique para todos os iguais da cidade.
+- Comando `set_style` (`buildingIds` até 60, `style {f, r, p}` com exatamente essas chaves inteiras): o servidor confere
+  o dono pela conexão, o tipo, a opção liberada no estágio (`archStyleValid`) e o intervalo de 3 s por prédio
+  (`ARCH_STYLE_COOLDOWN_TICKS`). Teste de ataque em `server/kac.test.ts` (KAC-02). Estágio e estilo vão no salvamento
+  (o `Building` inteiro já ia); teste de salvar e carregar em `architecture.test.ts`.
+
+### Desempenho (fase 5)
+- Um modelo por (tipo, estágio, estilo) em cache, compartilhado; lotes continuam em InstancedMesh, agrupados também
+  pelo estágio. Todos os modelos abaixo de 6 mil triângulos (teste `src/test/arquitetura.test.ts`), menos o
+  residencial do Golfo, citado acima. A reavaliação roda junto com o zoneamento, sem custo novo por tick.
+
+### Escola (fase 6, muda balanceamento)
+- A escola ganhou melhorias até o nível 5 (`UPGRADES.school`; o nível 4 pede Ensino Superior): +20% de conhecimento por
+  nível (`BuildingEffects.knowledgeMul`, 1,8× no nível 5). O nível da escola também pesa no estágio dela.
+- `npx tsx scripts/sim-economia.ts 1,2,3,4,5,6,7 25`: saída idêntica à da base (as 3 falhas de critério já existiam
+  antes: armazém cheio, 1ª pesquisa militar e 1ª ofensiva do Normal). A IA pode melhorar a escola (ordem 6 da lista de
+  melhorias), mas nessas partidas não chegou a fazê-lo.
+

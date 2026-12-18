@@ -1,3 +1,5 @@
+import { citySeat, isCitySeat } from './cities.ts';
+import { ARCH_STYLE_COOLDOWN_TICKS, archParts, archStep, archStyleValid, archTarget, isArchType, type ArchCity, type ArchInput, type ArchStage, type ArchStyle } from './architecture.ts';
 import { canHit } from './targeting.ts';
 import { SpatialGrid } from './spatial.ts';
 import { TsunamiSystem, type TsunamiSave } from './tsunami.ts';
@@ -158,6 +160,8 @@ export const NEUTRAL_MODIFIERS: TacticalModifiers = {
 export interface NationalLink {
   techs(slot: Slot): readonly string[];
   infrastructureIndex(slot: Slot): number;
+  /** Capital humano do país (1 = neutro): estágio arquitetônico das escolas (18/12). */
+  humanCapitalIndex?(slot: Slot): number;
   stability(slot: Slot): number;
   /** Verba de obras disponível (US$). */
   worksFundUsd(slot: Slot): number;
@@ -1781,6 +1785,8 @@ export class Simulation {
         return this.zones.paint(slot, cmd.cells, cmd.kind);
       case 'zone_demolish':
         return this.zones.demolish(slot, cmd.cells);
+      case 'set_style':
+        return this.setStyle(slot, cmd.buildingIds, cmd.style);
       case 'demolish':
         return cmd.buildingId !== undefined ? this.demolishBuilding(slot, cmd.buildingId) : this.demolishRoads(slot, cmd.cells ?? []);
       case 'zone_tax':
@@ -2404,6 +2410,62 @@ export class Simulation {
   }
 
   /** Era que vale para as regras (sem eras ou no Sandbox: tudo liberado). */
+  /**
+   * Arquitetura evolutiva (18/12, `architecture.ts`): logo depois da avaliação das cidades, cada casa, residencial,
+   * fazenda e escola (e cada lote residencial) recebe o estágio que a cidade, o país e o próprio nível sustentam, com
+   * histerese. Só aparência: nenhuma regra lê o estágio.
+   */
+  private updateArchitecture(): void {
+    const cache = new Map<Slot, { seats: Building[]; era: Era; infra: number; edu: number }>();
+    const nation = (slot: Slot) => {
+      let n = cache.get(slot);
+      if (!n) {
+        const seats = this.buildings.filter((b) => b.owner === slot && b.hp > 0 && isCitySeat(b.type));
+        n = { seats, era: this.eraOf(slot), infra: this.national?.infrastructureIndex(slot) ?? 1, edu: this.national?.humanCapitalIndex?.(slot) ?? 1 };
+        cache.set(slot, n);
+      }
+      return n;
+    };
+    for (const b of this.buildings) {
+      if (!isArchType(b.type) || b.hp <= 0) continue;
+      const input = this.archInputOf(b, nation(b.owner));
+      const p = archParts(input);
+      b.archParts = [Math.round(p.city * 100) / 100, Math.round(p.invest * 100) / 100, Math.round(p.level * 100) / 100];
+      archStep(b, archTarget(input));
+    }
+    const none: ArchCity = { services: 0, jobs: 0, gov: 0, honor: false };
+    let lotsChanged = false;
+    for (const [i, l] of this.zones.lots) {
+      if (l.kind !== 'res' || l.abandoned) continue;
+      const n = nation(l.owner);
+      const seatId = this.zones.lotSeat.get(i);
+      const city = (seatId !== undefined && this.zones.archCity[l.owner]?.get(seatId)) || none;
+      if (archStep(l, archTarget({ ...city, era: n.era, infra: n.infra, education: n.edu, level: 1, type: 'lot' }))) lotsChanged = true;
+    }
+    if (lotsChanged) this.zones.version++;
+  }
+
+  /** Estágio arquitetônico que a cidade, o país e o nível sustentam hoje para o prédio (sem a histerese). */
+  archTargetOf(b: Building, n?: { seats: Building[]; era: Era; infra: number; edu: number }): ArchStage {
+    return archTarget(this.archInputOf(b, n));
+  }
+
+  /** Entrada da regra do estágio arquitetônico (também usada pelo painel, para mostrar o que falta). */
+  archInputOf(b: Building, n?: { seats: Building[]; era: Era; infra: number; edu: number }): ArchInput {
+    const slot = b.owner;
+    const seats = n?.seats ?? this.buildings.filter((x) => x.owner === slot && x.hp > 0 && isCitySeat(x.type));
+    const seat = citySeat(seats, slot, b.type, b.cell);
+    const city = (seat && this.zones.archCity[slot]?.get(seat.id)) || { services: 0, jobs: 0, gov: 0, honor: false };
+    return {
+      ...city,
+      era: n?.era ?? this.eraOf(slot),
+      infra: n?.infra ?? this.national?.infrastructureIndex(slot) ?? 1,
+      education: n?.edu ?? this.national?.humanCapitalIndex?.(slot) ?? 1,
+      level: b.level,
+      type: b.type,
+    };
+  }
+
   eraOf(slot: Slot): Era {
     if (!this.eras || this.isSandbox(slot)) return 4;
     return this.players[slot]?.era ?? 1;
@@ -2779,6 +2841,7 @@ export class Simulation {
     this.mines.step();
     if (this.tick % TICK_RATE === 0) this.spring.stepSecond();
     this.zones.step();
+    if (this.tick % ZONING.everyTicks === 0) this.updateArchitecture();
     this.caravans.step();
     // grade espacial (10/11): reconstruída antes de cada fase com buscas de alvo e desligada depois
     this.rebuildSpatial();
@@ -3042,6 +3105,32 @@ export class Simulation {
    * Demolição pelo dono (03/11): a construção some na hora, sem reembolso da obra (a fila de produção é devolvida,
    * com a tripulação). O QG e as prefeituras não podem ser demolidos (são as cidades).
    */
+  /**
+   * Arquitetura evolutiva (18/12): troca o estilo (fachada, telhado, paleta) de prédios próprios da arquitetura. Só
+   * aparência; cada opção precisa estar liberada no estágio de cada prédio e há um intervalo por prédio
+   * (`ARCH_STYLE_COOLDOWN_TICKS`). Prédio que não aceita é pulado; erro só se nenhum aceitar.
+   */
+  setStyle(slot: Slot, ids: readonly EntityId[], style: ArchStyle): string | null {
+    let done = 0;
+    let why = 'Construção inválida';
+    for (const id of ids) {
+      const b = this.entities.get(id);
+      if (!b || b.kind !== 'building' || b.owner !== slot || b.hp <= 0 || !isArchType(b.type)) continue;
+      if (!archStyleValid(style, b.arch ?? 1)) {
+        why = 'Estilo ainda não liberado neste estágio';
+        continue;
+      }
+      if (b.styleTick !== undefined && this.tick - b.styleTick < ARCH_STYLE_COOLDOWN_TICKS) {
+        why = 'Aguarde para trocar o estilo de novo';
+        continue;
+      }
+      b.style = { f: style.f, r: style.r, p: style.p };
+      b.styleTick = this.tick;
+      done++;
+    }
+    return done > 0 ? null : why;
+  }
+
   demolishBuilding(slot: Slot, id: EntityId): string | null {
     const b = this.entities.get(id);
     if (!b || b.kind !== 'building' || b.owner !== slot || b.hp <= 0) return 'Construção inválida';
@@ -3306,7 +3395,7 @@ export class Simulation {
       const eff = (need > 0 ? b.workers / need : 1) * (p.hungry ? HUNGER_EFFICIENCY : 1) * (b.upgrade ? UPGRADE_WORK_EFFICIENCY : 1);
       if (def.knowledge) {
         const lit = this.hasLight(b) ? 1 : KNOWLEDGE.darkMul;
-        p.knowledge = (p.knowledge ?? 0) + def.knowledge * eff * lit * (p.modifiers.knowledgeMul ?? 1) * TICK_SECONDS;
+        p.knowledge = (p.knowledge ?? 0) + def.knowledge * this.fx(b).knowledgeMul * eff * lit * (p.modifiers.knowledgeMul ?? 1) * TICK_SECONDS;
         if (!def.output && !def.convert) this.setStatus(b, 'ok');
       }
       if (def.output) {
@@ -5033,6 +5122,8 @@ export class Simulation {
       status: 'ok',
       unpaid: false,
     };
+    // arquitetura evolutiva (18/12): o prédio novo já nasce no estágio da cidade, sem reforma
+    if (isArchType(type)) archStep(b, this.archTargetOf(b));
     if (def.gather) {
       // a plantação (ou o corte, ou a lavra) nunca fica embaixo de um edifício, nem embaixo do próprio
       const own = (i: number) => {

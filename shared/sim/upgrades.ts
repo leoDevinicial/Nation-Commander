@@ -98,6 +98,8 @@ export interface BuildingEffects {
   damageMul: number;
   rangeAdd: number;
   sightAdd: number;
+  /** Multiplicador do conhecimento formado (escola; 1 nos outros). */
+  knowledgeMul: number;
   /** Base aérea: geração dos caças que saem dela (1 = F-5EM Tiger II, 2 = F-39 Gripen). */
   fighterGen: number;
   /** Silo de mísseis: geração do míssil que sai dele (2 = míssil pesado de nova geração). */
@@ -123,6 +125,8 @@ interface LevelScaling {
   damageMul?: number;
   rangeAdd?: number;
   sightAdd?: number;
+  /** Conhecimento formado (escola, 18/12). */
+  knowledgeMul?: number;
 }
 
 /** Alterações de uma especialização, aplicadas uma única vez sobre os valores do nível. */
@@ -454,6 +458,19 @@ export const UPGRADES: Partial<Record<BuildingType, UpgradeTrack>> = {
     timeGrowth: 1.15,
     perLevel: { housing: 3, hpMul: 0.1, upkeepSupplies: 0.02 },
   },
+  school: {
+    // 18/12 (arquitetura evolutiva, fase 6): salas novas, laboratório e biblioteca; +20% de conhecimento por nível
+    // (nível 5 = 1,8× a base). A partir do 4 pede a pesquisa de Ensino Superior.
+    maxLevel: 5,
+    cost: { wood: 60, stone: 80, supplies: 60 },
+    costGrowth: 1.3,
+    usdM: 4,
+    usdGrowth: 1.3,
+    seconds: 18,
+    timeGrowth: 1.12,
+    perLevel: { knowledgeMul: 0.2, hpMul: 0.08, upkeepSupplies: 0.03 },
+    techAt: [{ level: 4, tech: 'higher_education' }],
+  },
   residential: {
     maxLevel: 10,
     cost: { wood: 80, stone: 80, supplies: 60 },
@@ -719,6 +736,7 @@ export function buildingEffects(type: BuildingType, level = 1, spec: SpecId | nu
     damageMul: round3(mul(pl.damageMul) * (m.damageMul ?? 1)),
     rangeAdd: round3((pl.rangeAdd ?? 0) * k + (m.rangeAdd ?? 0)),
     sightAdd: round3((pl.sightAdd ?? 0) * k),
+    knowledgeMul: round3(mul(pl.knowledgeMul)),
     fighterGen: type === 'airbase' && lv >= FIGHTER_GEN2_LEVEL ? 2 : 1,
     missileGen: type === 'missile_silo' && lv >= MISSILE_GEN2_LEVEL ? 2 : 1,
   });
@@ -974,6 +992,7 @@ export function compareEffects(type: BuildingType, a: BuildingEffects, b: Buildi
   add('workers', 'Postos de trabalho', a.workers, b.workers, '', false);
   for (const r of RESOURCE_TYPES) add(`storage:${r}`, `Capacidade de ${RES_NAMES[r]}`, a.storage[r] ?? 0, b.storage[r] ?? 0, '');
   add('housing', 'Moradia', a.housing, b.housing, '');
+  if (def.knowledge) add('knowledge', 'Conhecimento formado (em relação à base)', Math.round(a.knowledgeMul * 100), Math.round(b.knowledgeMul * 100), '%');
   for (const r of RESOURCE_TYPES) add(`income:${r}`, `Renda de ${RES_NAMES[r]}`, a.income[r] ?? 0, b.income[r] ?? 0, '/s');
   add('territory', 'Raio da fronteira', a.territoryRadius, b.territoryRadius, 'células');
   add('hp', 'Vida', a.maxHp, b.maxHp, '');

@@ -1,3 +1,4 @@
+import { lotStrideOf } from './render/ZoneLayers.ts';
 import * as THREE from 'three';
 import type { GameSpeed, MatchStartInfo, ServerMessage } from '../../shared/protocol.ts';
 import type { Command, SandboxToggle } from '../../shared/sim/commands.ts';
@@ -11,9 +12,11 @@ import { THREAT, ThreatTracker } from './audio/threat.ts';
 import { MOD_IDS, MODS, checkModernize, pickRefitFacility, type FacilityInfo, type ModId, type ModernizeCheck } from '../../shared/sim/modernization.ts';
 import { anchorForCursor, placementError } from '../../shared/sim/placement.ts';
 import type { BuildingSnapshot, Snapshot, UnitSnapshot } from '../../shared/sim/snapshot.ts';
+import { archEffectiveStyle, isArchType, type ArchStyle } from '../../shared/sim/architecture.ts';
+import { citySeat } from '../../shared/sim/cities.ts';
 import type { Cell, MapData, SimEvent } from '../../shared/sim/types.ts';
 import type { GameClient } from '../net/GameClient.ts';
-import { useHudStore, type PointerMode } from '../state/useHudStore.ts';
+import { useHudStore, type PointerMode, type SelectedBuildingInfo } from '../state/useHudStore.ts';
 import { gfxEvents } from '../lib/clientDiag.ts';
 import { BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
 import { renderThumbnails } from './render/Thumbnails.ts';
@@ -772,6 +775,38 @@ export class GameRuntime {
     return reliefHeight(this.map, this.relief, x, z);
   }
   /** Arquitetura regional (16/12): só no mapa Deserto, uma tradição inteira por nação (`models/desertStyle.ts`). */
+  /** Estágio e estilo da arquitetura evolutiva de um prédio (casa, residencial, fazenda, escola); null nos outros. */
+  private archOf(b: BuildingSnapshot): { stage: number; style: ArchStyle } | null {
+    if (!isArchType(b.type)) return null;
+    const stage = b.arch ?? 2;
+    return { stage, style: archEffectiveStyle(b.cx, b.cy, stage, b.style) };
+  }
+
+  /** Dados do cartão Arquitetura de um prédio próprio selecionado. */
+  private archSelection(b: BuildingSnapshot, renovating: boolean, s: Snapshot): NonNullable<SelectedBuildingInfo['arch']> {
+    const a = this.archOf(b)!;
+    // os prédios do mesmo tipo na mesma cidade, para "aplicar à cidade"
+    // (cada prédio pertence à sede mais próxima, como na regra: `citySeat`)
+    const own = [...this.buildings.values()].filter((t) => t.snap.owner === b.owner && !t.snap.remembered).map((t) => ({ ...t.snap, owner: t.snap.owner, cell: { cx: t.snap.cx, cy: t.snap.cy } }));
+    const seat = citySeat(own, b.owner, b.type, { cx: b.cx, cy: b.cy });
+    const cityIds: number[] = [];
+    for (const o of own) if (o.type === b.type && citySeat(own, b.owner, o.type, o.cell) === seat) cityIds.push(o.id);
+    return {
+      stage: a.stage,
+      style: a.style,
+      chosen: !!b.style,
+      parts: b.archParts ?? null,
+      era: s.players.find((p) => p.slot === b.owner)?.era ?? 1,
+      renovating,
+      cityIds,
+    };
+  }
+
+  /** Arquitetura evolutiva (18/12): troca o estilo de um ou vários prédios próprios (o servidor confere tudo). */
+  setArchStyle(buildingIds: number[], style: ArchStyle): void {
+    if (buildingIds.length) this.send({ type: 'set_style', buildingIds: buildingIds.slice(0, 60), style });
+  }
+
   private desertTradition(owner: number): DesertTradition | null {
     return this.map.kind === 'desert' && owner >= 0 ? traditionFor(owner) : null;
   }
@@ -1062,6 +1097,7 @@ export class GameRuntime {
           spec: b.spec,
           era: s.players.find((p) => p.slot === b.owner)?.era ?? 1,
           tradition: this.desertTradition(b.owner),
+          arch: this.archOf(b),
           // celular: os detalhes pequenos das melhorias somem mais cedo ao afastar a câmera
           lodDistance: this.opts.profile.terrain === 'low' ? 50 : 80,
           ...(b.type === 'port' ? { facing: this.waterFacing(b.cx, b.cy, size) } : {}),
@@ -1097,6 +1133,9 @@ export class GameRuntime {
       t.visual.setClaims(b.claims);
       // o modelo acompanha o nível e a especialização registrados na simulação
       t.visual.setVariant(b.level, b.spec);
+      // arquitetura evolutiva (18/12): estágio público, estilo do dono (ou o sorteado pela posição)
+      const arch = this.archOf(b);
+      if (arch) t.visual.setArch(arch.stage, arch.style);
       // e a era da nação dona (pública: aparece nas construções)
       t.visual.setEra(s.players.find((p) => p.slot === b.owner)?.era ?? 1);
       if (b.type === 'space_center') t.visual.setLaunch(b.launch, !!s.players.find((p) => p.slot === b.owner)?.satellite);
@@ -1161,7 +1200,8 @@ export class GameRuntime {
     if (!z) return;
     this.lotCells.clear();
     this.myLotCells.clear();
-    for (let k = 0; k + 8 < z.lots.length; k += 9) {
+    const stride = lotStrideOf(z);
+    for (let k = 0; k + stride - 1 < z.lots.length; k += stride) {
       const cells = z.lots[k + 8]! >= 0 ? [z.lots[k]!, z.lots[k + 8]!] : [z.lots[k]!];
       for (const c of cells) {
         this.lotCells.add(c);
@@ -1170,9 +1210,9 @@ export class GameRuntime {
     }
     this.myZones.clear();
     for (let k = 0; k + 1 < z.zones.length; k += 2) this.myZones.set(z.zones[k]!, z.zones[k + 1]!);
-    this.lotLayer.set(z.lots);
+    this.lotLayer.set(z.lots, stride);
     // trânsito: carros conforme o tamanho das cidades (estradas, moradias à vista e lotes do zoneamento)
-    this.traffic.setActivity(this.roadCells.size, [...this.buildings.values()].filter((b) => b.snap.type === 'house' || b.snap.type === 'residential').length, Math.floor(z.lots.length / 9));
+    this.traffic.setActivity(this.roadCells.size, [...this.buildings.values()].filter((b) => b.snap.type === 'house' || b.snap.type === 'residential').length, Math.floor(z.lots.length / stride));
     this.zoneOverlay.set(z.zones, (i) => this.lotCells.has(i));
     if (this.hudActive) {
       const prev = useHudStore.getState().zoning;
@@ -3151,6 +3191,7 @@ export class GameRuntime {
             stored: b.snap.stored ?? null,
             deposit: b.snap.deposit ?? null,
             research: b.snap.research ?? null,
+            ...(isArchType(b.snap.type) ? { arch: this.archSelection(b.snap, b.visual.renovating, s) } : {}),
           };
         else inspected = { kind: 'building' as const, type: b.snap.type, owner: b.snap.owner, hp: b.snap.hp, maxHp: b.snap.maxHp, level: b.snap.level, spec: b.snap.spec, ...(b.snap.queue.length ? { queue: b.snap.queue } : {}) };
       }

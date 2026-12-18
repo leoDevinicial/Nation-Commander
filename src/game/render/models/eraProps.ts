@@ -93,7 +93,8 @@ function roofNear(roofAt: RoofSampler, x: number, z: number, r = 0.25): { x: num
   return null;
 }
 
-export function buildEraProps(type: BuildingType, size: number, height: number, era: number, owner: number, roofAt: RoofSampler | null = null): EraProps {
+/** `ownSolar`: o modelo já traz painéis próprios (arquitetura evolutiva, estágio 4 ou 5) e a era não põe outros. */
+export function buildEraProps(type: BuildingType, size: number, height: number, era: number, owner: number, roofAt: RoofSampler | null = null, ownSolar = false): EraProps {
   const group = new THREE.Group();
   let radar: THREE.Object3D | null = null;
   let drone: THREE.Object3D | null = null;
@@ -163,7 +164,7 @@ export function buildEraProps(type: BuildingType, size: number, height: number, 
       group.add(m);
     }
   }
-  if (era >= 3 && SOLAR_ON.includes(type) && type !== 'hq' && size >= 2) {
+  if (era >= 3 && SOLAR_ON.includes(type) && type !== 'hq' && size >= 2 && !ownSolar) {
     // fileira de painéis inclinados voltados para o norte (−z), cada um sobre dois pés que descem até o telhado; um
     // painel só entra onde o telhado embaixo dele é contínuo (sem cair na borda nem atravessar uma torre)
     const n = Math.max(2, Math.min(4, Math.round(size / 1.6)));

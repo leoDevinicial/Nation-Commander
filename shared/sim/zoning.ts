@@ -1,3 +1,4 @@
+import type { ArchCity } from './architecture.ts';
 import { BUILDINGS, HONOR, TICK_RATE, Terrain, isTunnel, type BuildingType } from './config.ts';
 import { citySeat } from './cities.ts';
 import type { PowerNode } from './power.ts';
@@ -82,6 +83,9 @@ export interface Lot {
   face?: number;
   /** Célula de trás (lote fundo: a construção é mais comprida e ocupa as duas células), ou ausente. */
   back?: number;
+  /** Estágio arquitetônico (18/12, `architecture.ts`; só aparência) e a histerese dele. */
+  arch?: number;
+  archHold?: number;
 }
 
 export type ZoneTax = Record<ZoneKind, number>;
@@ -170,6 +174,12 @@ export class ZoneSystem {
   /** Muda a cada alteração de zonas ou lotes (o cliente refaz as camadas). */
   version = 0;
   private stats: CityZoneStats[][] = [];
+  /**
+   * Arquitetura evolutiva (18/12, `architecture.ts`): o que cada cidade oferece aos prédios (por sede) e a sede de cada
+   * lote, refeitos a cada avaliação. A simulação lê daqui para dar o estágio arquitetônico a prédios e lotes.
+   */
+  readonly archCity: Map<number, ArchCity>[] = [];
+  readonly lotSeat = new Map<number, number>();
 
   constructor(private readonly host: ZoningHost) {}
 
@@ -442,6 +452,7 @@ export class ZoneSystem {
     const seats = h.buildings.filter((b) => b.owner === slot && b.hp > 0 && (b.type === 'hq' || b.type === 'city_hall'));
     if (!seats.length) {
       this.stats[slot] = [];
+      this.archCity[slot] = new Map();
       return;
     }
     const tax = this.taxOf(slot);
@@ -483,6 +494,8 @@ export class ZoneSystem {
     const ownRoads = new Set(h.roads.filter((r) => r.owner === slot && !r.hw && !isTunnel(r)).map((r) => r.i));
     const allRoads = new Set(h.roads.map((r) => r.i));
     const stats: CityZoneStats[] = [];
+    const archCities = new Map<number, ArchCity>();
+    this.archCity[slot] = archCities;
     const acc = (this.growth[slot] ??= {});
     for (const c of by.values()) {
       // moradores da cidade: metade da capacidade das moradias do governo (nem toda vaga está ocupada) e as
@@ -520,6 +533,8 @@ export class ZoneSystem {
       for (const k of ZONE_KINDS) zoned[k] = c.free[k].length;
       for (const [, l] of c.lots) zoned[l.kind]++;
       stats.push({ seat: c.seat.id, name: h.cityName(c.seat) ?? (c.seat.type === 'hq' ? 'Capital' : 'Cidade'), residents, jobs, lots: count, abandoned, zoned, services: c.services, demand, development: Math.round(dev * 100) / 100 });
+      archCities.set(c.seat.id, { services, jobs, gov: c.gov, honor: c.honors.length > 0 });
+      for (const [i] of c.lots) this.lotSeat.set(i, c.seat.id);
 
       // --- abandono: imposto alto, governo autoritário, ataques, sem luz (casas), sem emprego (casas), demanda negativa
       for (const [i, l] of c.lots) {

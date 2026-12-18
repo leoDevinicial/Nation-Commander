@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { SPRING } from '../../../shared/sim/spring.ts';
+import { ARCH, ARCH_LABEL, ARCH_STYLE_LABEL, ARCH_STYLE_UNLOCK, archCap, type ArchStage } from '../../../shared/sim/architecture.ts';
 import { RANK_DAMAGE, RANK_HP, RANKS } from '../../../shared/sim/veterancy.ts';
 import { policyEffects } from '../../../shared/strategic/policies.ts';
 import { useMyBonus } from '../../state/myCountry.ts';
@@ -58,7 +59,7 @@ import { AirbaseButtons, AirbaseInfo, CarrierButtons, DomeInfo, HoldToConfirm, S
 import { useNationalStore } from '../../state/useNationalStore.ts';
 import { countryName } from '../../../shared/data/countries.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
-import { buildingEffects, formatUsd as usdShort, specDef, upgradeTrack } from '../../../shared/sim/upgrades.ts';
+import { buildingEffects, formatUsd as usdShort, maxLevelOf, specDef, upgradeTrack } from '../../../shared/sim/upgrades.ts';
 import { effectiveEra, effectiveMilitaryResearch, effectivePopCap, effectiveTechs, isSandboxMatch, timeText } from '../../state/sandbox.ts';
 import { BUILDING_ERA, ERAS, UNIT_ERA, buildingEra, eraPhrase, eraTitle, type Era } from '../../../shared/sim/eras.ts';
 import { POWER_GEN, POWER_USE, powerUse } from '../../../shared/sim/power.ts';
@@ -1529,6 +1530,106 @@ function CaravanInfo({ cityId }: { cityId: number }) {
   );
 }
 
+/**
+ * Arquitetura evolutiva (18/12): estágio do prédio (só aparência), o que pesa na pontuação, o que falta para o próximo
+ * e o estilo (fachada, telhado, paleta) escolhido pelo dono. No Deserto o desenho segue a tradição da nação e o estilo
+ * não se aplica.
+ */
+function ArchInfo({ b, runtime }: { b: SelectedBuilding; runtime: GameRuntime }) {
+  const a = b.arch;
+  const [open, setOpen] = useState(false);
+  if (!a) return null;
+  const stage = Math.max(1, Math.min(5, a.stage)) as ArchStage;
+  const cap = archCap(a.era);
+  const parts = a.parts ?? [0, 0, 0];
+  const score = parts[0] + parts[1] + parts[2];
+  const next = stage < 5 ? ARCH.thresholds[stage - 1]! : null;
+  const w = ARCH.weights;
+  const cityMax = w.services + w.jobs + w.gov + w.honor;
+  const rows: [string, number, number, string][] = [
+    ['Cidade', parts[0], cityMax, 'Serviços (delegacia, escola, hospital), empregos, prédios do governo e estátua dos fundadores na cidade'],
+    ['Investimento', parts[1], w.invest, b.type === 'school' ? 'Estoque de infraestrutura e capital humano do país (orçamento de Infraestrutura e Educação)' : 'Estoque de infraestrutura do país (orçamento de Infraestrutura)'],
+    ['Melhorias', parts[2], w.level, 'Nível de melhoria do próprio prédio'],
+  ];
+  const desert = runtime.map.kind === 'desert';
+  let hint: string;
+  if (stage >= 5) hint = 'Estágio máximo.';
+  else if (stage >= cap) hint = `Teto da era: o estágio ${stage + 1} chega com ${eraPhrase((stage) as Era)}.`;
+  else if (next !== null && score >= next) hint = 'A cidade já sustenta o próximo estágio: a reforma começa em instantes.';
+  else {
+    // o que ainda pode render mais pontos (a casa só vai ao nível 3: melhorias rendem pouco nela)
+    const reach = [cityMax, w.invest, Math.min(1, (maxLevelOf(b.type) - 1) / 6) * w.level];
+    const weak = rows.map(([label, v], i) => [label, reach[i]! - v] as const).sort((x, y) => y[1] - x[1])[0]![0];
+    hint = `Faltam ${Math.round(((next ?? 1) - score) * 100)} pontos. O que mais pesa agora: ${weak === 'Cidade' ? 'serviços, empregos e prédios do governo na cidade' : weak === 'Investimento' ? 'investimento do país' : 'melhorias no prédio'}.`;
+  }
+  const pick = (k: 'f' | 'r' | 'p', v: number, all: boolean) => runtime.setArchStyle(all ? a.cityIds : [b.id], { ...a.style, [k]: v });
+  return (
+    <div className="mt-1.5 border-t border-white/10 pt-1.5 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="nc-kicker">Arquitetura</span>
+        <span className="flex items-center gap-1.5">
+          <span className="font-semibold text-ink-100">{ARCH_LABEL[stage]}</span>
+          <span className="flex gap-0.5" aria-label={`Estágio ${stage} de 5`}>
+            {[1, 2, 3, 4, 5].map((i) => (
+              <span key={i} className={`h-2 w-2 rotate-45 ${i <= stage ? 'bg-brass-400' : i <= cap ? 'bg-white/25' : 'bg-white/10'}`} />
+            ))}
+          </span>
+        </span>
+      </div>
+      {a.renovating && <div className="mt-0.5 text-[11px] text-brass-400">Reforma em andamento</div>}
+      {a.parts && (
+        <div className="mt-1 grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-0.5 text-[11px]">
+          {rows.map(([label, v, max, title]) => (
+            <div key={label} className="contents" title={title}>
+              <span className="text-ink-400">{label}</span>
+              <span className="h-1.5 overflow-hidden rounded-sm bg-white/10">
+                <span className="block h-full bg-signal-green" style={{ width: `${Math.round((max > 0 ? Math.min(1, v / max) : 0) * 100)}%` }} />
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="mt-1 text-[11px] text-ink-400">{hint} Só muda a aparência.</div>
+      {!desert && (
+        <>
+          <button className="btn mt-1 min-h-7 px-2 py-0 text-xs" onClick={() => setOpen(!open)} aria-expanded={open}>
+            {open ? 'Fechar estilo' : 'Estilo'}
+          </button>
+          {open && (
+            <div className="mt-1 space-y-1">
+              {(['f', 'r', 'p'] as const).map((k) => {
+                // ‹ opção › : passa para a anterior/próxima liberada no estágio (Shift: todos os iguais da cidade)
+                const opts = ARCH_STYLE_LABEL[k].map((_, v) => v).filter((v) => ARCH_STYLE_UNLOCK[k][v]! <= stage);
+                const at = opts.indexOf(a.style[k]);
+                const locked = ARCH_STYLE_LABEL[k].length - opts.length;
+                const step = (d: number, all: boolean) => pick(k, opts[(at + d + opts.length) % opts.length]!, all);
+                return (
+                  <div key={k} className="flex items-center gap-1.5" title="Clique: este prédio · Shift+clique: todos iguais da cidade">
+                    <button className="btn min-h-6 px-1.5 py-0 text-xs" aria-label="Opção anterior" disabled={opts.length < 2} onClick={(e) => step(-1, e.shiftKey)}>
+                      ‹
+                    </button>
+                    <span className="min-w-0 flex-1 truncate text-center text-[11px] text-ink-100">{ARCH_STYLE_LABEL[k][a.style[k]]}</span>
+                    <button className="btn min-h-6 px-1.5 py-0 text-xs" aria-label="Próxima opção" disabled={opts.length < 2} onClick={(e) => step(1, e.shiftKey)}>
+                      ›
+                    </button>
+                    {locked > 0 && <span className="text-[10px] text-ink-400" title="Opções que liberam em estágios mais altos">+{locked}</span>}
+                  </div>
+                );
+              })}
+              {a.cityIds.length > 1 && (
+                <button className="btn min-h-7 px-2 py-0 text-[11px]" title="Mesmo estilo em todos os prédios iguais desta cidade" onClick={() => runtime.setArchStyle(a.cityIds, a.style)}>
+                  Aplicar à cidade ({a.cityIds.length})
+                </button>
+              )}
+              {!a.chosen && <div className="text-[11px] text-ink-400">Estilo sorteado pela posição; escolha um para fixar.</div>}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudStore.getState>['selectedBuilding']>; runtime: GameRuntime }) {
   const def = BUILDINGS[b.type];
   const done = b.progress >= 1;
@@ -1594,6 +1695,7 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
       <HonorLegend type={b.type} />
       {done && b.honored && <div className="mt-1.5 text-xs text-signal-green">Na área de uma estátua dos fundadores: unidades 20% mais rápidas, 30% mais baratas e com +10% de vida</div>}
       {done && <RepairLine b={b} runtime={runtime} />}
+      {done && b.arch && <ArchInfo b={b} runtime={runtime} />}
       {done && fx.workers > 0 && (
         <div className="mt-1.5 flex items-center gap-2 text-xs">
           <span className="text-ink-400">Trabalhadores</span>

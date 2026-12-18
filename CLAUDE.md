@@ -296,6 +296,13 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Sniper (`UNITS.sniper`, `SNIPER`, `docs/SNIPER.md`, 2.2.0): dupla atirador e observador; camuflado parado (`Unit.still`,
   `Simulation.camouflaged`, `camoDetected`; o tiro revela por 4 s, `Unit.revealUntil`), alvos preferidos em `acquireTarget`,
   até 3 por nação (`sniperCount`). Ajoelha mirando ou camuflado (`SoldierPose.kneel`, `KNEEL`); fuzil `marksmanRifle`.
+- Arquitetura evolutiva (`shared/sim/architecture.ts`, `docs/ARQUITETURA_EVOLUTIVA.md`, 2.3.0): casa, residencial, fazenda,
+  escola e lotes residenciais têm estágio 1..5 (`Building.arch`, `Lot.arch`; 10º número do lote, `LOT_STRIDE`) pela
+  cidade, investimento do país e nível do prédio, com a era como teto e histerese; nenhuma regra lê o estágio (hash do
+  `sim-escala` igual tirando os campos novos). Modelos em `render/models/archKit.ts`/`archBuildings.ts` (`buildingModel(..., arch)`,
+  `lotModelStaged`), reforma com andaime (`BuildingVisual.setArch`), cartão Arquitetura e estilo do dono (`set_style`,
+  `archStyleValid`, intervalo por prédio). No Deserto a tradição vale em todos os estágios (só peças de uso, `desertArchExtras`).
+  Escola com melhorias (`UPGRADES.school`, `knowledgeMul`).
 - Poça de petróleo das jazidas (`docs/POCA_DE_PETROLEO.md`, 2.0.8): `render/oilPool.ts` (contorno por semente, espessura `aThick`
   que dá cor, aspereza, verniz e arco-íris, assentada no chão desenhado, viscosidade e bolhas no pixel; um material e uma malha
   para todas). Só visual; teste em `src/test/oleo.test.ts`.

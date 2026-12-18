@@ -143,6 +143,13 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
 
 ## 0.4 O que mudou desde 31/10 (mais recente primeiro; detalhes no `git log` e nas docs citadas)
 
+**18/12 — 2.3.0, Arquitetura evolutiva (não publicada; a 2.2.1, som gravado do sniper, também não):** casa,
+residencial, fazenda, escola e lotes residenciais em 5 estágios pela cidade, pelo investimento do país e pelas
+melhorias (a era é o teto; só aparência), modelos novos (`render/models/archKit.ts`, `archBuildings.ts`), reforma
+com andaime, cartão "Arquitetura" e estilo pelo dono (comando `set_style`, KAC). A escola ganhou melhorias (+20% de
+conhecimento por nível). Muda a simulação e o protocolo dos lotes: **publicar exige atualizar o Railway**. Ver
+`docs/ARQUITETURA_EVOLUTIVA.md`.
+
 **17/12 — 2.2.0, Sniper (não publicada):** tropa nova do quartel (era 3, Operações Especiais), dupla de atirador e
 observador pela imagem de referência; camuflagem parado, revelado pelo tiro, alvos preferidos, limite de 3 por nação,
 IA por dificuldade, som e pose ajoelhada. Muda a simulação: **publicar exige atualizar o Railway**. Ver

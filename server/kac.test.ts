@@ -194,6 +194,28 @@ describe('KAC-02 — pausa justa nas partidas entre humanos', () => {
     expect((room as unknown as { pending: unknown[] }).pending).toHaveLength(0);
   });
 
+  it('ataque: estilo de arquitetura (set_style) só vale para os prédios de quem manda, conferido pela conexão', async () => {
+    const { send, a, b, room, loop, clock } = await pvpMatch();
+    const tick = () => {
+      clock.t += 100;
+      loop();
+    };
+    const sim = room.sim!;
+    const hq = sim.hqOf(0)!;
+    const house = (sim as unknown as { addBuilding: (t: string, o: number, c: { cx: number; cy: number }, p: number) => { id: number; arch?: number; style?: unknown } }).addBuilding('house', 0, { cx: hq.cell.cx + 4, cy: hq.cell.cy + 3 }, 1);
+    house.arch = 5;
+    await send(b.conn, { t: 'cmd', cmd: { type: 'set_style', buildingIds: [house.id], style: { f: 1, r: 1, p: 1 } } });
+    tick();
+    expect(house.style).toBeUndefined();
+    // campo a mais no estilo: a mensagem nem é aceita
+    expect(() => send(a.conn, { t: 'cmd', cmd: { type: 'set_style', buildingIds: [house.id], style: { f: 1, r: 1, p: 1, owner: 1 } } })).toThrow();
+    expect(house.style).toBeUndefined();
+    await send(a.conn, { t: 'cmd', cmd: { type: 'set_style', buildingIds: [house.id], style: { f: 1, r: 1, p: 1 } } });
+    tick();
+    expect(a.last('cmd_rejected')?.reason).toBeUndefined();
+    expect(house.style).toEqual({ f: 1, r: 1, p: 1 });
+  });
+
   it(`cada jogador tem ${PAUSE_POLICY.perPlayer} pausas; o outro não tira a pausa nos primeiros segundos; a pausa acaba sozinha`, async () => {
     const { send, a, b, room, clock, loop } = await pvpMatch();
     for (let i = 0; i < PAUSE_POLICY.perPlayer; i++) {

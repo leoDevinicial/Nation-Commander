@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { archLotApartment, archLotBack, archLotHouse } from './archBuildings.ts';
 import { C, layers, type ModelLayers, type PartBuilder } from './kit.ts';
 import { strut } from './rigging.ts';
 
@@ -822,6 +823,22 @@ export function lotBackModel(kind: LotKind, variant: number, level: number): Mod
   const key = `back:${kind}:${variant}:${level}`;
   let m = cache.get(key);
   if (!m) cache.set(key, (m = backPart(kind, ((variant % 4) + 4) % 4, level)));
+  return m;
+}
+
+/**
+ * Modelo do lote pelo estágio da arquitetura evolutiva (18/12): só o residencial muda. Estágio 1 é a casa básica; 2 e
+ * 3 seguem os modelos de sempre; 4 e 5 trocam casa e prédio pelos desenhos novos (e o fundo vira jardim).
+ */
+export function lotModelStaged(kind: LotKind, variant: number, level: number, stage: number, back: boolean): ModelLayers {
+  const st = kind === 'res' ? Math.max(1, Math.min(5, Math.round(stage))) : 2;
+  const v = ((variant % 4) + 4) % 4;
+  const tall = level >= 2;
+  // prédio no estágio 1 (raro) fica como o de sempre
+  if (st === 2 || st === 3 || (st === 1 && tall)) return back ? lotBackModel(kind, variant, level) : lotModel(kind, variant, level);
+  const key = `arch:${back ? 'back' : 'front'}:${v}:${tall ? 2 : 1}:${st}`;
+  let m = cache.get(key);
+  if (!m) cache.set(key, (m = back ? archLotBack(st, v, level) : tall ? archLotApartment(st, v) : archLotHouse(st, v)));
   return m;
 }
 

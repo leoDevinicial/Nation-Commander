@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.3.0',
+    date: '18/12/2026',
+    items: [
+      "Arquitetura evolutiva (sugestão de SeaMan): casas, residenciais, fazendas, escolas e as casas e prédios do zoneamento passam por cinco estágios: Básica, Intermediária, Desenvolvida, Moderna e Avançada. O estágio vem da cidade (serviços, empregos, prédios do governo, estátua), do investimento do país e das melhorias do próprio prédio. Nada moderniza só com o tempo, e a era é o teto: Guerra Fria até Intermediária, Futuro Próximo até Avançada.",
+      "Arquitetura: cada estágio tem modelo próprio. Na Básica, casa de alvenaria simples, quintal de terra e horta. Na Moderna, vidro, laje e placas solares. Na Avançada, telhado verde, piscina e pergolado. A fazenda ganha silos, estufas e trator, e a escola ganha quadra coberta, biblioteca e campo. Ao subir de estágio, o prédio fica alguns segundos com andaime de reforma.",
+      "Arquitetura: só muda a aparência. Vida, custo, produção e moradia não mudam. O painel do prédio mostra o estágio, o que pesa (cidade, investimento e melhorias) e o que falta para o próximo. Em Estilo, o dono escolhe fachada, telhado e paleta, para um prédio ou para todos os iguais da cidade; cada opção é liberada num estágio. Sem escolha, cada prédio sorteia o seu pela posição.",
+      "Mapa Deserto: as casas, residenciais, fazendas e escolas seguem a tradição da nação em todos os estágios. O estágio aparece no acabamento e no que vai no telhado ou no pátio: caixa-d'água e antena, aquecedor solar e ar-condicionado, placas solares e floreiras.",
+      "Escola: agora tem melhorias, até o nível 5 (o 4 pede Ensino Superior). Cada nível forma 20% a mais de conhecimento, até 1,8 vez a base no nível 5.",
+    ],
+  },
+  {
     version: '2.2.1',
     date: '18/12/2026',
     items: [

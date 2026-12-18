@@ -65,6 +65,13 @@ export interface BuildingSnapshot {
   /** Nível de melhoria (1..10) e especialização — visíveis no próprio modelo, logo para todos. */
   level: number;
   spec: SpecId | null;
+  /**
+   * Arquitetura evolutiva (18/12, `architecture.ts`): estágio 1..5 e estilo escolhido (visíveis no modelo, logo para
+   * todos); para o dono, a pontuação de agora em partes (cidade, investimento, nível) para o painel dizer o que falta.
+   */
+  arch?: number;
+  style?: { f: number; r: number; p: number };
+  archParts?: [number, number, number];
   /** Obra de melhoria: progresso só para o dono; para os demais, apenas que há obra (andaimes). */
   upgrade?: { toLevel: number; progress: number; spec: SpecId | null } | { visible: true };
   queue: { unitType: ProducibleType; progress: number }[];
@@ -268,12 +275,12 @@ export interface Snapshot {
    */
   depleted?: number[];
   /**
-   * Zoneamento (02/11). `lots` em grupos de 9 números: célula da frente, dono, setor (0 res, 1 com, 2 ind), modelo,
-   * nível, abandonado (0/1), com luz (0/1, só nos próprios), lado da rua (0 sul, 1 norte, 2 leste, 3 oeste) e célula
-   * de trás do lote fundo (−1 se não houver) — os próprios e os alheios em célula à vista. `zones` em pares
-   * (célula, setor) e o resto só do próprio jogador.
+   * Zoneamento (02/11). `lots` em grupos de `lotStride` números (10 desde 18/12; sem o campo, 9): célula da frente,
+   * dono, setor (0 res, 1 com, 2 ind), modelo, nível, abandonado (0/1), com luz (0/1, só nos próprios), lado da rua
+   * (0 sul, 1 norte, 2 leste, 3 oeste), célula de trás do lote fundo (−1 se não houver) e estágio da arquitetura
+   * (1..5) — os próprios e os alheios em célula à vista. `zones` em pares (célula, setor) e o resto só do próprio jogador.
    */
-  zoning?: { version: number; lots: number[]; zones: number[]; tax: ZoneTax; cities: CityZoneStats[] };
+  zoning?: { version: number; lots: number[]; lotStride?: number; zones: number[]; tax: ZoneTax; cities: CityZoneStats[] };
 }
 
 /**
@@ -408,6 +415,9 @@ export function makeSnapshot(sim: Simulation, events: SimEvent[], viewer?: Viewe
         progress: r2(e.progress),
         level: e.level,
         spec: e.spec,
+        ...(e.arch !== undefined ? { arch: e.arch } : {}),
+        ...(e.style ? { style: { ...e.style } } : {}),
+        ...(own && e.archParts ? { archParts: [...e.archParts] as [number, number, number] } : {}),
         ...(sim.cityName(e) ? { city: sim.cityName(e) } : {}),
         ...(sim.builders && e.progress < 1 ? { builders: e.builders ?? 0, ...(own ? { builderTarget: e.builderTarget ?? BUILDERS.max } : {}) } : {}),
         ...(own && e.repairTarget ? { repairers: e.repairers ?? 0, repairTarget: e.repairTarget, ...(e.repairStalled ? { repairStalled: true as const } : {}) } : {}),
@@ -918,8 +928,8 @@ function depletedFor(sim: Simulation, slot: Slot): { depleted?: number[] } {
 function zoningFor(sim: Simulation, slot: Slot): NonNullable<Snapshot['zoning']> {
   const z = sim.zones;
   const lots: number[] = [];
-  for (const [i, l] of z.visibleLots(slot)) lots.push(i, l.owner, ZONE_KINDS.indexOf(l.kind), l.variant, l.level, l.abandoned ? 1 : 0, l.owner === slot && z.isLit(i) ? 1 : 0, l.face ?? 0, l.back ?? -1);
+  for (const [i, l] of z.visibleLots(slot)) lots.push(i, l.owner, ZONE_KINDS.indexOf(l.kind), l.variant, l.level, l.abandoned ? 1 : 0, l.owner === slot && z.isLit(i) ? 1 : 0, l.face ?? 0, l.back ?? -1, l.arch ?? 2);
   const zones: number[] = [];
   for (const [i, k] of z.ownZones(slot)) zones.push(i, ZONE_KINDS.indexOf(k));
-  return { version: z.version, lots, zones, tax: { ...z.taxOf(slot) }, cities: z.cityStats(slot) };
+  return { version: z.version, lots, lotStride: 10, zones, tax: { ...z.taxOf(slot) }, cities: z.cityStats(slot) };
 }
