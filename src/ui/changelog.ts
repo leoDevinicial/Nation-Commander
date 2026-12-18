@@ -4,6 +4,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     version: '2.3.0',
     date: '18/12/2026',
     items: [
+      "Obrigado, SeaMan, pela ideia da arquitetura evolutiva! A sua sugestão, bem pensada e cheia de detalhes, deu origem a todas as novidades desta versão. É muito bom construir o jogo junto com vocês.",
       "Arquitetura evolutiva (sugestão de SeaMan): casas, residenciais, fazendas, escolas e as casas e prédios do zoneamento passam por cinco estágios: Básica, Intermediária, Desenvolvida, Moderna e Avançada. O estágio vem da cidade (serviços, empregos, prédios do governo, estátua), do investimento do país e das melhorias do próprio prédio. Nada moderniza só com o tempo, e a era é o teto: Guerra Fria até Intermediária, Futuro Próximo até Avançada.",
       "Arquitetura: cada estágio tem modelo próprio. Na Básica, casa de alvenaria simples, quintal de terra e horta. Na Moderna, vidro, laje e placas solares. Na Avançada, telhado verde, piscina e pergolado. A fazenda ganha silos, estufas e trator, e a escola ganha quadra coberta, biblioteca e campo. Ao subir de estágio, o prédio fica alguns segundos com andaime de reforma.",
       "Arquitetura: só muda a aparência. Vida, custo, produção e moradia não mudam. O painel do prédio mostra o estágio, o que pesa (cidade, investimento e melhorias) e o que falta para o próximo. Em Estilo, o dono escolhe fachada, telhado e paleta, para um prédio ou para todos os iguais da cidade; cada opção é liberada num estágio. Sem escolha, cada prédio sorteia o seu pela posição.",
