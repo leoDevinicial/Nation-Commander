@@ -3,6 +3,7 @@ import { Compass } from 'lucide-react';
 import { Frame } from '../components/Frame.tsx';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
 import { factionColor } from '../../game/render/palette.ts';
+import { factionInfo, factionOutline } from '../../game/factions.ts';
 import { MINIMAP_COLORS } from '../../game/render/TerrainFactory.ts';
 
 const SIZE = 180;
@@ -91,13 +92,25 @@ export function Minimap({ runtime }: { runtime: GameRuntime }) {
       for (const b of d.buildings) {
         ctx.fillStyle = factionColor(b.owner);
         ctx.fillRect(b.cx * cellPx, b.cy * cellPx, b.size * cellPx, b.size * cellPx);
-        ctx.strokeStyle = '#0b0f14';
+        // contorno da própria cor (escuro nas claras, claro no preto): o prédio não some no terreno
+        ctx.strokeStyle = factionInfo(b.owner).lowContrast ? factionOutline(b.owner) : '#0b0f14';
         ctx.strokeRect(b.cx * cellPx, b.cy * cellPx, b.size * cellPx, b.size * cellPx);
       }
       if (d.spring) drawSpring(ctx, d.spring, cellPx, performance.now());
       for (const u of d.units) {
-        ctx.fillStyle = u.selected ? '#ffffff' : factionColor(u.owner);
-        ctx.fillRect(u.x * scale - 1.5, u.y * scale - 1.5, 3, 3);
+        // seleção pelo tamanho e pela moldura, nunca só pela cor (a nação pode ser branca)
+        const info = factionInfo(u.owner);
+        if (u.selected) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(u.x * scale - 2.5, u.y * scale - 2.5, 5, 5);
+          ctx.fillStyle = '#0b0f14';
+          ctx.fillRect(u.x * scale - 1.5, u.y * scale - 1.5, 3, 3);
+        } else if (info.lowContrast) {
+          ctx.fillStyle = info.outline;
+          ctx.fillRect(u.x * scale - 2, u.y * scale - 2, 4, 4);
+        }
+        ctx.fillStyle = info.hex;
+        ctx.fillRect(u.x * scale - (u.selected ? 1 : 1.5), u.y * scale - (u.selected ? 1 : 1.5), u.selected ? 2 : 3, u.selected ? 2 : 3);
       }
       // sob ataque (03/11): anéis vermelhos que se expandem a partir do lugar do ataque, por 4 s
       const now = performance.now();

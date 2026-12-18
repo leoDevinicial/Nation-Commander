@@ -4,6 +4,7 @@ import { TICK_RATE } from '../../../shared/sim/config.ts';
 import type { AirView } from '../../../shared/sim/snapshot.ts';
 import type { Effects } from './Effects.ts';
 import { factionColor } from './palette.ts';
+import { factionColorId } from '../factions.ts';
 import type { ModelLayers } from './models/kit.ts';
 import { AIRBASE_RUNWAY, AIRBASE_SLOTS, DRONE_PROP_X, FIGHTER_SCALE, airframe, bomberStoresModel, type AirKind, cruiseMissileModel, droneModel, droneProp, missileModel } from './models/military.ts';
 import { aircraftBodyMaterial } from './materials.ts';
@@ -487,7 +488,7 @@ function meshes(l: ModelLayers, owner: number, shadow: boolean): THREE.Group {
   const g = new THREE.Group();
   for (const [geo, m] of [
     [l.body, aircraftBodyMaterial()],
-    [l.accent, mat(`accent-${owner}`, () => new THREE.MeshStandardMaterial({ color: factionColor(owner), roughness: 0.5, metalness: 0.2 }))],
+    [l.accent, mat(`accent-${factionColorId(owner)}`, () => new THREE.MeshStandardMaterial({ color: factionColor(owner), roughness: 0.5, metalness: 0.2 }))],
     [l.glass, mat('glass', () => new THREE.MeshStandardMaterial({ color: '#3d4f5c', emissive: '#0b141a', roughness: 0.1, metalness: 0.7 }))],
   ] as const) {
     if (!geo.getAttribute('position')) continue;

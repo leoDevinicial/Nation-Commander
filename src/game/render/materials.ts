@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { factionColor } from '../factions.ts';
+import { factionColor, factionColorId } from '../factions.ts';
 
 /**
  * Névoa de guerra: textura (1 texel por célula) amostrada pela posição de mundo de cada
@@ -357,7 +357,7 @@ export const glassMaterial = () =>
 
 /** Detalhes na cor da facção (faixas, bandeiras, insígnias), com pintura gasta. */
 export const accentMaterial = (slot: number) =>
-  cached(`accent-${slot}`, () => new THREE.MeshStandardMaterial({ color: factionColor(slot), roughness: 0.6, metalness: 0.1, envMapIntensity: 0.6 }), { weather: 0.5 });
+  cached(`accent-${factionColorId(slot)}`, () => new THREE.MeshStandardMaterial({ color: factionColor(slot), roughness: 0.6, metalness: 0.1, envMapIntensity: 0.6 }), { weather: 0.5 });
 
 /**
  * Aparência por era (docs/BALANCEAMENTO_E_PROGRESSAO.md, lote 1, §3.1). O corpo dos modelos usa
@@ -394,7 +394,7 @@ export const eraGlassMaterial = (era: number) => {
 export const eraAccentMaterial = (slot: number, era: number) =>
   era < 4
     ? accentMaterial(slot)
-    : cached(`accent-${slot}-e4`, () => new THREE.MeshStandardMaterial({ color: factionColor(slot), emissive: factionColor(slot), emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.3 }), { weather: 0.2 });
+    : cached(`accent-${factionColorId(slot)}-e4`, () => new THREE.MeshStandardMaterial({ color: factionColor(slot), emissive: factionColor(slot), emissiveIntensity: 0.55, roughness: 0.4, metalness: 0.3 }), { weather: 0.2 });
 
 /**
  * Corpo das tropas por era: as que saem da fábrica numa era nova (ou são modernizadas) ganham a

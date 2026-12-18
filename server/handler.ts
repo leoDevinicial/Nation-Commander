@@ -309,6 +309,11 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
     case 'remove_bot':
       room?.removeBot(conn, msg.slot);
       return;
+    case 'set_color': {
+      const err = room?.setColor(conn, msg.slot, msg.color);
+      if (err) conn.send({ t: 'error', code: 'room', message: err });
+      return;
+    }
     case 'set_team':
       room?.setTeam(conn, msg.slot, msg.team);
       return;

@@ -1,3 +1,4 @@
+import { setFactionColors } from '../game/factions.ts';
 import { onVoiceSignal, onVoiceState } from '../net/voice.ts';
 import { DEFAULT_COUNTRY } from '../../shared/data/countries.ts';
 import { currentMatch, gameClient, isSameMatch } from '../net/client.ts';
@@ -76,6 +77,8 @@ export function wireGameClient(): void {
         if (msg.match.mode !== 'tutorial') useTutorialStore.getState().set(null);
         // mesma partida (reconexão): mantém o objeto, e com ele a cena 3D montada
         const same = isSameMatch(currentMatch(), msg.match);
+        // cores das nações (2.4.0): antes de a cena montar os materiais
+        setFactionColors(msg.match.players);
         useAppStore.setState({ match: same ? app.match : msg.match, matchEnd: null, screen: 'game' });
         break;
       }
@@ -86,6 +89,7 @@ export function wireGameClient(): void {
         applyNationalMessage(msg.day, msg.date, msg.nations, msg.events, msg.diplomacy);
         break;
       case 'match_end':
+        if (msg.end.players.some((p) => p.color)) setFactionColors(msg.end.players);
         useAppStore.setState({ matchEnd: msg.end });
         break;
       case 'chat':

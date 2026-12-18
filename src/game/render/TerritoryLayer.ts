@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { factionColor } from '../factions.ts';
+import { factionColor, factionInfo } from '../factions.ts';
 import { withFog } from './materials.ts';
 
 /**
@@ -69,23 +69,36 @@ export class TerritoryLayer {
     const col: number[] = [];
     const band = 0.28;
     const lift = 0.12;
-    const push = (x0: number, z0: number, x1: number, z1: number, nx: number, nz: number, c: THREE.Color) => {
-      // quad entre a aresta e uma linha deslocada para dentro do território (normal n)
-      const a = [x0, z0];
-      const b = [x1, z1];
-      const a2 = [x0 + nx * band, z0 + nz * band];
-      const b2 = [x1 + nx * band, z1 + nz * band];
+    // contorno de contraste (2.4.0): preto, branco, cinza e amarelo ganham um fio na beira da faixa, para a fronteira
+    // seguir legível sobre neve, areia, rocha e sombra
+    const rim = 0.09;
+    const outline = new THREE.Color();
+    const quad = (x0: number, z0: number, x1: number, z1: number, nx: number, nz: number, c: THREE.Color, from: number, to: number) => {
+      // quad entre duas linhas paralelas à aresta, deslocadas para dentro do território (normal n)
+      const a = [x0 + nx * from, z0 + nz * from];
+      const b = [x1 + nx * from, z1 + nz * from];
+      const a2 = [x0 + nx * to, z0 + nz * to];
+      const b2 = [x1 + nx * to, z1 + nz * to];
       for (const [x, z] of [a, b, b2, a, b2, a2] as [number, number][]) {
         pos.push(x, this.heightAt(x, z) + lift, z);
         col.push(c.r, c.g, c.b);
       }
+    };
+    let contrast = false;
+    const push = (x0: number, z0: number, x1: number, z1: number, nx: number, nz: number, c: THREE.Color) => {
+      if (!contrast) return quad(x0, z0, x1, z1, nx, nz, c, 0, band);
+      quad(x0, z0, x1, z1, nx, nz, outline, 0, rim);
+      quad(x0, z0, x1, z1, nx, nz, c, rim, band + rim);
     };
     const owner = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? -2 : territory[y * w + x]!);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const o = territory[y * w + x]!;
         if (o < 0 || !known(y * w + x)) continue;
-        color.set(factionColor(o));
+        const info = factionInfo(o);
+        color.set(info.hex);
+        contrast = info.lowContrast;
+        if (contrast) outline.set(info.outline);
         const X = x * cs;
         const Z = y * cs;
         if (owner(x - 1, y) !== o) push(X, Z, X, Z + cs, 1, 0, color);

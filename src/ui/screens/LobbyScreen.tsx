@@ -45,6 +45,8 @@ import type { RoomInfo } from '../../../shared/protocol.ts';
 import { gameClient } from '../../net/client.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { factionColor } from '../../game/factions.ts';
+import { nationColor } from '../../../shared/colors.ts';
+import { ColorPicker, Swatch } from '../components/ColorPicker.tsx';
 import { formatPct, formatUsd } from '../../lib/format.ts';
 import { MAP_TYPE_INFO, MAP_TYPES, type MapType, MAX_NATIONS_FREE, MAX_NATIONS_SUBSCRIBER, REGION_INFO, mapSizeFor, regionOf } from '../../../shared/sim/matchMap.ts';
 import { ChatBox } from '../components/ChatBox.tsx';
@@ -391,7 +393,7 @@ export function LobbyScreen() {
           <div className="flex items-center gap-3">
             <div className="flex gap-1" aria-hidden>
               {room.players.map((p) => (
-                <span key={p.slot} className="h-1.5 w-6" style={ready(p) ? { background: factionColor(p.slot) } : { border: '1px solid var(--color-signal-amber)' }} />
+                <span key={p.slot} className="h-1.5 w-6" style={ready(p) ? { background: seatColor(p) } : { border: '1px solid var(--color-signal-amber)' }} />
               ))}
             </div>
             <div>
@@ -497,10 +499,15 @@ function SummaryChip({ icon: Icon, children }: { icon: LucideIcon; children: Rea
   );
 }
 
+/** Cor da vaga no lobby: a da sala (escolhida ou automática); servidor antigo sem o campo, a da vaga. */
+function seatColor(p: Player): string {
+  return p.color ? nationColor(p.color).hex : factionColor(p.slot);
+}
+
 /** Uma vaga ocupada: nação, jogador, país, time, ficha resumida (e a completa ao abrir) e o estado. */
 function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Player; room: RoomInfo; isMe: boolean; isHost: boolean; canTeam: boolean; open: boolean; onToggle: () => void; ready: boolean }) {
   const sandbox = room.mode === 'sandbox';
-  const color = factionColor(p.slot);
+  const color = seatColor(p);
   const ref = countryReference(p.countryId);
   const region = REGION_INFO[regionOf(p.countryId)];
   // no torneio não há anfitrião: o servidor decide a operação
@@ -513,7 +520,7 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
       <span className="absolute top-[7px] bottom-0 left-0 w-[3px]" style={{ background: color, boxShadow: `0 0 10px ${color}` }} aria-hidden />
       <div className="flex items-center gap-3">
         <button type="button" className="shrink-0 rounded-[3px] focus-visible:ring-2 focus-visible:ring-brass-400/60" onClick={onToggle} aria-expanded={open} title="Ficha do país">
-          <NationBadge slot={p.slot} countryId={p.countryId} />
+          <NationBadge slot={p.slot} countryId={p.countryId} {...(p.color ? { colorId: p.color } : {})} />
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -539,6 +546,16 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
                 <div className="py-1 text-sm text-ink-200">{countryName(p.countryId)}</div>
               )}
             </div>
+            {isMe || (p.isAI && isHost) ? (
+              <ColorPicker player={p} players={room.players} onPick={(color) => gameClient.send({ t: 'set_color', slot: p.slot, color })} />
+            ) : (
+              p.color && (
+                <span className="flex items-center gap-1 text-[11.5px] text-ink-300" title="Cor da nação">
+                  <Swatch id={p.color} size={11} />
+                  {nationColor(p.color).label}
+                </span>
+              )
+            )}
             {!sandbox && !room.tournament && room.maxPlayers > 2 && (
               <select
                 className="field w-auto py-1 font-mono text-[11px]"

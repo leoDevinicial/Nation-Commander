@@ -7,6 +7,7 @@ import { Connection } from './Connection.ts';
 import { handleClose, handleMessage, type HandlerDeps } from './handler.ts';
 import { parseClientMessage } from './messages.ts';
 import { RoomManager } from './RoomManager.ts';
+import { Room } from './Room.ts';
 import { CommunityChat } from './communityChat.ts';
 import { publicId } from './kac/identity.ts';
 import type { MatchRecord } from './supabase.ts';
@@ -876,5 +877,73 @@ describe('chat por canal e voz (05/12)', () => {
     expect(a.sent.some((m) => m.t === 'voice_signal')).toBe(false);
     await send(b.conn, { t: 'voice_leave' });
     expect(a.last('voice_state')!.members.map((m) => m.slot)).toEqual([slot('ana'), slot('caio')]);
+  });
+});
+
+describe('cores das nações (2.4.0, sugestão de Fireknight886)', () => {
+  async function twoInLobby() {
+    const ctx = setup();
+    const [a, b] = [fakeConn(), fakeConn()];
+    await ctx.send(a.conn, { t: 'hello', protocol: PROTOCOL_VERSION, token: 'ok-ana' });
+    await ctx.send(b.conn, { t: 'hello', protocol: PROTOCOL_VERSION, token: 'ok-beto' });
+    await ctx.send(a.conn, { t: 'create_room', mode: 'pvp', countryId: 'BRA' });
+    const code = a.last('room')!.room!.code;
+    await ctx.send(b.conn, { t: 'join_room', code, countryId: 'ARG' });
+    const players = () => a.last('room')!.room!.players;
+    const of = (name: string) => players().find((p) => p.name === name)!;
+    return { ...ctx, a, b, code, players, of };
+  }
+
+  it('sem escolha, cada nação recebe uma cor diferente (a ordem de antes: azul, vermelho)', async () => {
+    const { of } = await twoInLobby();
+    expect(of('ana').color).toBe('blue');
+    expect(of('beto').color).toBe('red');
+    expect(of('ana').colorPicked).toBeUndefined();
+  });
+
+  it('escolher uma cor é exclusivo; a automática de outro cede e ele passa à próxima livre', async () => {
+    const { send, a, b, of } = await twoInLobby();
+    // Beto pega o azul, que era só a automática da Ana
+    await send(b.conn, { t: 'set_color', slot: of('beto').slot, color: 'blue' });
+    expect(of('beto')).toMatchObject({ color: 'blue', colorPicked: true });
+    expect(of('ana').color).toBe('red');
+    // agora o azul é escolhido: Ana não pode pegar
+    await send(a.conn, { t: 'set_color', slot: of('ana').slot, color: 'blue' });
+    expect(a.last('error')?.message).toMatch(/já foi escolhida/);
+    expect(of('ana').color).toBe('red');
+    await send(a.conn, { t: 'set_color', slot: of('ana').slot, color: 'black' });
+    expect(of('ana').color).toBe('black');
+    // voltar à automática
+    await send(a.conn, { t: 'set_color', slot: of('ana').slot, color: null });
+    expect(of('ana').colorPicked).toBeUndefined();
+  });
+
+  it('KAC: ninguém muda a cor de outro jogador; cor fora da paleta é recusada', async () => {
+    const { send, a, of } = await twoInLobby();
+    await send(a.conn, { t: 'set_color', slot: of('beto').slot, color: 'yellow' });
+    expect(of('beto').color).toBe('red');
+    expect(parseClientMessage(JSON.stringify({ t: 'set_color', slot: 0, color: '#ff00ff' }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'set_color', slot: 9, color: 'red' }))).toBeNull();
+  });
+
+  it('a cor vai na partida, fica fixa e volta igual do salvamento', async () => {
+    const { send, a, b, rooms, code, of } = await twoInLobby();
+    await send(a.conn, { t: 'set_color', slot: of('ana').slot, color: 'white' });
+    await send(b.conn, { t: 'set_color', slot: of('beto').slot, color: 'yellow' });
+    await send(a.conn, { t: 'set_color', slot: of('ana').slot, color: 'gray' });
+    await send(b.conn, { t: 'set_ready', ready: true });
+    await send(a.conn, { t: 'start' });
+    const start = b.last('match_start')!.match;
+    expect(start.players.map((p) => p.color)).toEqual(['gray', 'yellow']);
+    // depois do início, trocar é recusado
+    await send(a.conn, { t: 'set_color', slot: 0, color: 'orange' });
+    expect(a.last('error')?.message).toMatch(/antes do início/);
+    const save = rooms.get(code)!.toSave()!;
+    expect(save.players.map((p) => p.color)).toEqual(['gray', 'yellow']);
+    const restored = Room.restore(save, { reconnectGraceMs: 1000, record: async () => true, onEmpty: () => {}, now: () => 0 });
+    expect(restored.publicPlayers().map((p) => p.color)).toEqual(['gray', 'yellow']);
+    // salvamento antigo, sem a cor: a ordem automática de antes
+    const old = Room.restore({ ...save, players: save.players.map(({ color: _c, ...p }) => p) }, { reconnectGraceMs: 1000, record: async () => true, onEmpty: () => {}, now: () => 0 });
+    expect(old.publicPlayers().map((p) => p.color)).toEqual(['blue', 'red']);
   });
 });

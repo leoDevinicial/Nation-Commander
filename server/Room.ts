@@ -15,6 +15,7 @@ import type {
   ServerMessage,
   VictoryMode,
 } from '../shared/protocol.ts';
+import { isNationColorId, resolveColors, type NationColorId } from '../shared/colors.ts';
 import { SAVED_MATCHES, type ChatChannel, type VoiceMember, type VoiceSignal } from '../shared/protocol.ts';
 import { GAME_VERSION } from '../shared/version.ts';
 import type { Command } from '../shared/sim/commands.ts';
@@ -80,7 +81,8 @@ export interface RoomSave {
   seed: number;
   startedAt: number;
   speed: GameSpeed;
-  players: { slot: Slot; userId: string | null; name: string; countryId: string; isAI: boolean }[];
+  /** `color` (2.4.0): cor da nação na partida; salvamento antigo sem ela usa a ordem automática. */
+  players: { slot: Slot; userId: string | null; name: string; countryId: string; isAI: boolean; color?: NationColorId }[];
   /** `Simulation.serialize()` (preserva ±Infinity). */
   sim: string;
   national: NationalSave;
@@ -99,6 +101,8 @@ export interface RoomSave {
 }
 
 interface RoomPlayer extends RoomPlayerInfo {
+  /** Cor escolhida no lobby (2.4.0); sem ela, a primeira livre (`resolveColors`). */
+  pickedColor?: NationColorId;
   conn: Connection | null;
   disconnectedAt: number | null;
 }
@@ -289,7 +293,7 @@ export class Room {
       // KAC-05: os outros jogadores recebem só ids públicos
       hostUserId: publicId(this.hostUserId),
       status: this.status,
-      players: this.players.map(publicPlayer),
+      players: this.publicPlayers(),
       maxPlayers: this.maxPlayers,
       balanceMode: this.balanceMode,
       mapType: this.mapType,
@@ -503,6 +507,34 @@ export class Room {
     this.broadcastRoom();
   }
 
+  /**
+   * Cor da nação (2.4.0, sugestão de Fireknight886): a própria vaga, ou a de um bot pelo anfitrião, só no lobby. Cor
+   * escolhida por outra nação não pode ser pega; a automática de quem não escolheu pode (ela passa para a próxima livre).
+   */
+  setColor(conn: Connection, slot: Slot, color: NationColorId | null): string | null {
+    if (this.status !== 'lobby') return 'A cor só muda antes do início';
+    const p = this.players.find((x) => x.slot === slot);
+    if (!p) return null;
+    const own = !p.isAI && p.userId === conn.user?.id;
+    const host = p.isAI && conn.user?.id === this.hostUserId;
+    if (!own && !host) return null;
+    if (color && this.players.some((x) => x !== p && x.pickedColor === color)) return 'Essa cor já foi escolhida por outra nação';
+    if (color) p.pickedColor = color;
+    else delete p.pickedColor;
+    this.broadcastRoom();
+    return null;
+  }
+
+  publicPlayers(): RoomPlayerInfo[] {
+    const colors = this.colors();
+    return this.players.map((p) => publicPlayer(p, colors.get(p.slot)));
+  }
+
+  /** Cor de cada vaga nesta sala (escolhidas primeiro, depois a primeira livre pela ordem das vagas). */
+  colors(): Map<Slot, NationColorId> {
+    return resolveColors(this.players.map((p) => ({ slot: p.slot, color: p.pickedColor ?? null })));
+  }
+
   /** Time do próprio jogador, ou de um bot pelo anfitrião (1 a 3; null = sem time). */
   setTeam(conn: Connection, slot: Slot, team: number | null): void {
     // torneio: todos contra todos (sem times)
@@ -618,6 +650,9 @@ export class Room {
     this.seed = this.deps.seed ?? (this.mode === 'tutorial' ? TUTORIAL_SEED : (Math.random() * 0xffffffff) >>> 0);
     // slots contínuos (0..n-1) na ordem do lobby: a simulação indexa nações por slot
     this.players.sort((a, b) => a.slot - b.slot).forEach((p, i) => (p.slot = i));
+    // a cor fica fixa na partida (quem sair depois não muda a cor de ninguém)
+    const colors = this.colors();
+    for (const p of this.players) p.pickedColor = colors.get(p.slot);
     const type = this.mapType === 'random' ? MAP_TYPES[this.seed % MAP_TYPES.length]! : this.mapType;
     const map = generateMatchMap(this.seed, { nations: this.players.length, type, countries: this.players.map((p) => p.countryId) });
     this.idKey = newIdKey();
@@ -778,6 +813,7 @@ export class Room {
   toSave(): RoomSave | null {
     // o tutorial não é retomado (o diretor não vai no salvamento): curto, recomeça do menu
     if (this.status !== 'playing' || !this.sim || !this.national || this.mode === 'tutorial') return null;
+    const colors = this.colors();
     return {
       format: 1,
       gameVersion: GAME_VERSION,
@@ -789,7 +825,7 @@ export class Room {
       seed: this.seed,
       startedAt: this.startedAt,
       speed: this.speed,
-      players: this.players.map((p) => ({ slot: p.slot, userId: p.userId, name: p.name, countryId: p.countryId, isAI: p.isAI })),
+      players: this.players.map((p) => ({ slot: p.slot, userId: p.userId, name: p.name, countryId: p.countryId, isAI: p.isAI, color: colors.get(p.slot) })),
       sim: this.sim.serialize(),
       national: this.national.toSave(),
       ops: this.ops?.toSave() ?? null,
@@ -818,7 +854,7 @@ export class Room {
     room.seed = save.seed;
     room.startedAt = save.startedAt;
     room.speed = save.speed;
-    for (const p of save.players) room.players.push({ ...p, ready: true, connected: p.isAI, conn: null, disconnectedAt: p.isAI ? null : now });
+    for (const { color, ...p } of save.players) room.players.push({ ...p, ...(isNationColorId(color) ? { pickedColor: color } : {}), ready: true, connected: p.isAI, conn: null, disconnectedAt: p.isAI ? null : now });
     room.players.sort((a, b) => a.slot - b.slot);
     room.sim = Simulation.deserialize(save.sim);
     // KAC-06: a mesma chave, para os ids seguintes continuarem únicos e iguais aos da partida original
@@ -895,7 +931,7 @@ export class Room {
     const match: MatchStartInfo = {
       seed: this.seed,
       yourSlot: p.slot,
-      players: this.players.map(publicPlayer),
+      players: this.publicPlayers(),
       terrain: this.terrainFor(p.slot),
       width: sim.map.width,
       height: sim.map.height,
@@ -1838,7 +1874,7 @@ export class Room {
       recorded,
       report,
       players: this.players.map((p) => ({
-        ...publicPlayer(p),
+        ...publicPlayer(p, p.pickedColor),
         stats: { ...sim.players[p.slot]!.stats },
         result: result(p.slot),
         national: this.nationalSummary(p.slot),
@@ -2092,7 +2128,7 @@ export class Room {
   }
 }
 
-function publicPlayer(p: RoomPlayer): RoomPlayerInfo {
+function publicPlayer(p: RoomPlayer, color?: NationColorId): RoomPlayerInfo {
   const ping = p.conn?.rtt.median;
   return {
     slot: p.slot,
@@ -2105,6 +2141,8 @@ function publicPlayer(p: RoomPlayer): RoomPlayerInfo {
     ...(p.team ? { team: p.team } : {}),
     ...(ping !== null && ping !== undefined && !p.isAI ? { ping: Math.round(ping / 5) * 5 } : {}),
     ...(p.abandoned ? { abandoned: true as const } : {}),
+    ...(color ? { color } : {}),
+    ...(p.pickedColor ? { colorPicked: true as const } : {}),
   };
 }
 

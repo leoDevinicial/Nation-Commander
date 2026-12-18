@@ -1,3 +1,4 @@
+import type { NationColorId } from './colors.ts';
 import type { TournamentInfo } from './tournament.ts';
 import type { TutorialFact, TutorialView } from './tutorial/script.ts';
 import type { Command } from './sim/commands.ts';
@@ -121,6 +122,10 @@ export interface RoomPlayerInfo {
   ping?: number;
   /** Perdeu por abandono: ficou desconectado além do prazo (21/11; a tela de derrota diz o motivo). */
   abandoned?: true;
+  /** Cor da nação (2.4.0, `shared/colors.ts`): a escolhida ou a primeira livre. Ausente só em servidor antigo. */
+  color?: NationColorId;
+  /** A cor foi escolhida (não é a automática): as outras nações não podem pegá-la. */
+  colorPicked?: true;
 }
 
 export interface RoomInfo {
@@ -263,6 +268,8 @@ export type ClientMessage =
   | { t: 'set_bot_country'; slot: Slot; countryId: string | 'random' }
   /** Time de um jogador (o próprio, ou de um bot pelo anfitrião); null = sem time. */
   | { t: 'set_team'; slot: Slot; team: number | null }
+  /** Cor da nação (2.4.0): a própria vaga, ou a de um bot pelo anfitrião; null volta à automática. */
+  | { t: 'set_color'; slot: Slot; color: NationColorId | null }
   | { t: 'pause'; paused: boolean }
   | { t: 'speed'; speed: GameSpeed }
   | { t: 'surrender' }

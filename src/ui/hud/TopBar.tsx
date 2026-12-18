@@ -1,3 +1,4 @@
+import { nationBadgeStyle } from '../components/NationBadge.tsx';
 import { useTutorialStore } from '../../state/useTutorialStore.ts';
 import { GAME_SPEEDS } from '../../../shared/protocol.ts';
 import { DIFFICULTY, prepTicks } from '../../../shared/sim/difficulty.ts';
@@ -79,8 +80,8 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
           aria-hidden
         />
         <span
-          className="nc-num ml-1 grid h-7 w-10 shrink-0 place-items-center text-[11px] font-bold text-white"
-          style={{ background: factionColor(mySlot), clipPath: 'polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px)', textShadow: '0 1px 2px rgb(0 0 0 / 0.5)' }}
+          className="nc-num ml-1 grid h-7 w-10 shrink-0 place-items-center text-[11px] font-bold"
+          style={nationBadgeStyle(mySlot)}
           title={countryName(myCountry)}
           aria-hidden
         >

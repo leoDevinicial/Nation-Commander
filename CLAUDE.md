@@ -303,6 +303,10 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `lotModelStaged`), reforma com andaime (`BuildingVisual.setArch`), cartão Arquitetura e estilo do dono (`set_style`,
   `archStyleValid`, intervalo por prédio). No Deserto a tradição vale em todos os estágios (só peças de uso, `desertArchExtras`).
   Escola com melhorias (`UPGRADES.school`, `knowledgeMul`).
+- Cores das nações (`shared/colors.ts`, `docs/CORES_DAS_NACOES.md`, 2.4.0, sugestão de Fireknight886): 9 cores escolhidas no
+  lobby (`set_color`, exclusivas, KAC no `Room.setColor`), guardadas na sala (`RoomPlayerInfo.color`, salvamento), nunca na
+  simulação; no cliente, `setFactionColors` no `match_start` e materiais em cache pela cor, nunca pela vaga. Preto, branco,
+  cinza e amarelo ganham contorno (`lowContrast`). A cor é identidade, nunca diplomacia.
 - Poça de petróleo das jazidas (`docs/POCA_DE_PETROLEO.md`, 2.0.8): `render/oilPool.ts` (contorno por semente, espessura `aThick`
   que dá cor, aspereza, verniz e arco-íris, assentada no chão desenhado, viscosidade e bolhas no pixel; um material e uma malha
   para todas). Só visual; teste em `src/test/oleo.test.ts`.

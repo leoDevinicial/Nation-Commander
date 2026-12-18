@@ -143,6 +143,11 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
 
 ## 0.4 O que mudou desde 31/10 (mais recente primeiro; detalhes no `git log` e nas docs citadas)
 
+**18/12 — 2.4.0, Cores das nações (sugestão de Fireknight886; não publicada, junto com a 2.3.0 e a 2.2.1):** cada
+jogador escolhe uma de 9 cores no lobby (exclusivas; o anfitrião escolhe a dos bots), que vale em insígnias, prédios,
+território, minimapa e interface, com contorno nas cores de pouco contraste. Detalhes em `docs/CORES_DAS_NACOES.md`
+(seção 3). Exige atualizar o Railway ao publicar.
+
 **18/12 — 2.3.0, Arquitetura evolutiva (não publicada; a 2.2.1, som gravado do sniper, também não):** casa,
 residencial, fazenda, escola e lotes residenciais em 5 estágios pela cidade, pelo investimento do país e pelas
 melhorias (a era é o teto; só aparência), modelos novos (`render/models/archKit.ts`, `archBuildings.ts`), reforma

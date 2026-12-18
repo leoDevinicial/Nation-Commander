@@ -1,8 +1,8 @@
+import { nationBadgeStyle } from '../components/NationBadge.tsx';
 import { useEffect, useState } from 'react';
 import { ChartColumn, FlaskConical, Handshake, LayoutDashboard, Scale, Ship, Stethoscope, Wallet, X } from 'lucide-react';
 import { Frame } from '../components/Frame.tsx';
 import { ScrollStrip } from '../components/ScrollStrip.tsx';
-import { factionColor } from '../../game/render/palette.ts';
 import { countryName } from '../../../shared/data/countries.ts';
 import type { Areas } from '../../../shared/strategic/areas.ts';
 import type { TechId } from '../../../shared/strategic/technologies.ts';
@@ -69,8 +69,8 @@ export function NationalPanel({ onClose }: { onClose: () => void }) {
         <div className="flex min-w-0 items-center gap-2.5">
           {nation && (
             <span
-              className="nc-num grid h-8 w-11 shrink-0 place-items-center text-xs font-bold text-white"
-              style={{ background: factionColor(mySlot), clipPath: 'polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px)', textShadow: '0 1px 2px rgb(0 0 0 / 0.5)' }}
+              className="nc-num grid h-8 w-11 shrink-0 place-items-center text-xs font-bold"
+              style={nationBadgeStyle(mySlot)}
               aria-hidden
             >
               {nation.countryId}

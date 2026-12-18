@@ -1,7 +1,7 @@
-# Cores das nações escolhidas pelo jogador (análise e plano, 18/12)
+# Cores das nações escolhidas pelo jogador (2.4.0, 18/12)
 
-Sugestão da comunidade (Fireknight886): cada jogador escolhe a cor que o representa na partida. Este documento é a
-análise do que existe hoje e o plano. **Nada foi implementado ainda.**
+Sugestão da comunidade (Fireknight886, agradecido no changelog da 2.4.0): cada jogador escolhe a cor que o representa
+na partida. As seções 1 e 2 são a análise e o plano; a seção 3 diz o que foi feito e onde ficou cada coisa.
 
 ## 1. O que existe hoje
 
@@ -58,3 +58,32 @@ areia; preto em grafite, não em preto puro, para não sumir na sombra). Adicion
 5. Traduções, guia, changelog e documentação.
 
 Muda o protocolo da sala e a simulação: **publicar exige atualizar o Railway**.
+
+## 3. Implementado (2.4.0)
+
+- **Paleta** em `shared/colors.ts`: `NATION_COLORS` (id, nome, `hex`, `dark`, `outline`, `ink` = cor da sigla,
+  `lowContrast`), `DEFAULT_COLOR_ORDER` (azul, vermelho, verde, amarelo, roxo, laranja, branco, cinza, preto) e
+  `resolveColors` (escolhidas primeiro; os demais, pela ordem das vagas, na primeira livre).
+- **Onde a cor mora:** na sala, não na simulação (diferente do plano 2.3; a regra nunca lê a cor). `RoomPlayer.pickedColor`;
+  `RoomPlayerInfo.color` (efetiva) e `colorPicked` saem em `Room.publicPlayers()`, no lobby, no `match_start` (também o
+  da reconexão) e no `match_end`. No início (`beginMatch`) a cor de cada um fica fixa. Salvamento: `RoomSave.players[].color`;
+  salvamento antigo sem ela volta com a ordem automática.
+- **Mensagem `set_color`** (`slot`, `color` ou `null` = automática): o parser só aceita id da paleta e vaga 0..5; o
+  `Room.setColor` confere o dono pela conexão (a própria vaga; a de um bot só pelo anfitrião), só no lobby, e recusa a
+  cor **escolhida** por outra nação. A automática de quem não escolheu pode ser pega: essa nação passa à próxima livre.
+- **Cliente:** `src/game/factions.ts` guarda a cor de cada vaga da partida (`setFactionColors`, chamado no `match_start`
+  antes de a cena montar e no `match_end`); `factionColor`/`factionInfo`/`factionColorId` atendem as chamadas de sempre.
+  Os materiais em cache são **por cor** (`accent-<id>`, `accent-<id>-e4`, `faction-<id>-*`, o acento da `AirLayer`): um
+  material por cor, nunca um por unidade; outra partida nunca herda a cor da anterior.
+- **Contraste:** fronteira com fio de contorno nas cores `lowContrast` (`TerritoryLayer`, `quad` em duas faixas);
+  minimapa com contorno nos prédios e nas tropas dessas cores, e seleção por tamanho e moldura (nunca só branco);
+  insígnias com sigla escura nas cores claras e contorno (`NationBadge`, `nationBadgeStyle` na barra de cima e no painel
+  nacional).
+- **Lobby:** `src/ui/components/ColorPicker.tsx` (abre por cima da página com portal, porque a vaga tem `clip-path`):
+  nove amostras com nome, a escolhida marcada, as escolhidas por outros riscadas com o nome de quem usa, "Automática"
+  e prévia (bandeira e soldado de braçadeira). Vagas dos outros mostram amostra + nome da cor.
+- **Testes:** `shared/test/colors.test.ts` (paleta, contraste do contorno e da sigla, resolução), `server/room.test.ts`
+  ("cores das nações": exclusividade, KAC, partida, salvamento novo e antigo), `src/test/coresNacoes.test.ts`
+  (material por cor). Visto no navegador: lobby com branco, preto e amarelo e a partida com a nação branca.
+- Muda o servidor: publicar exige atualizar o Railway (cliente novo com servidor antigo não manda `set_color` válido
+  para ele, e as cores voltam à ordem automática).

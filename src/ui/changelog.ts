@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.4.0',
+    date: '18/12/2026',
+    items: [
+      "Obrigado, Fireknight886, pela ideia das cores das nações! A sua sugestão, completa e cuidadosa até nos detalhes de contraste, virou esta versão inteira. Valeu por ajudar a construir o jogo com a gente.",
+      "Cores das nações: no lobby, cada jogador escolhe a cor da sua nação entre nove (laranja, azul, vermelho, verde, roxo, preto, branco, cinza e amarelo), com prévia da bandeira e do soldado. Duas nações nunca têm a mesma cor: a escolhida por outra aparece riscada com o nome de quem usa. O anfitrião escolhe a dos bots; quem não escolhe recebe a primeira livre.",
+      "A cor aparece nas faixas, bandeiras, insígnias e braçadeiras das tropas, nos prédios, no território, nas fronteiras e no minimapa. Uniformes e cascos continuam iguais. Preto, branco, cinza e amarelo ganham contorno na fronteira, no minimapa e na insígnia para não sumir na neve, na areia ou na sombra, e a sigla do país fica sempre junto da cor.",
+      "A cor é só identidade: aliados e inimigos continuam marcados pelos indicadores de relação, e a seleção no minimapa pelo tamanho e pela moldura. A cor fica fixa durante a partida, volta igual ao reconectar e vai no salvamento.",
+    ],
+  },
+  {
     version: '2.3.0',
     date: '18/12/2026',
     items: [

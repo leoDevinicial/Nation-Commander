@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { factionColor } from '../factions.ts';
+import { factionColor, factionColorId } from '../factions.ts';
 
 export { factionColor };
 
@@ -17,7 +17,7 @@ export function sharedMaterial(key: string, make: () => THREE.Material): THREE.M
 }
 
 export function factionMaterial(slot: number, variant: 'base' | 'dark' = 'base'): THREE.Material {
-  return sharedMaterial(`faction-${slot}-${variant}`, () => {
+  return sharedMaterial(`faction-${factionColorId(slot)}-${variant}`, () => {
     const c = new THREE.Color(factionColor(slot));
     if (variant === 'dark') c.multiplyScalar(0.55);
     return new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.25 });

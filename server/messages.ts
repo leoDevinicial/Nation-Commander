@@ -3,6 +3,7 @@ import { isDecreeId } from '../shared/strategic/policies.ts';
 import { isMapType } from '../shared/sim/matchMap.ts';
 import { isDifficulty } from '../shared/sim/difficulty.ts';
 import { isCountryId } from '../shared/data/countries.ts';
+import { isNationColorId } from '../shared/colors.ts';
 import { CLIENT_DIAG_KINDS, type ClientDevice, type ClientDiagKind, MAX_COMMUNITY_LENGTH, REPORT_REASONS, type ReportReason, FEEDBACK_CATEGORIES, GAME_SPEEDS, MAX_CHAT_LENGTH, type ClientMessage, type FeedbackCategory, type GameSpeed, type VoiceSignal } from '../shared/protocol.ts';
 import { parseCommand } from '../shared/sim/commands.ts';
 import { BUDGET_KEYS, type Budget } from '../shared/strategic/NationalSimulation.ts';
@@ -133,6 +134,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (typeof data.slot !== 'number' || !Number.isInteger(data.slot) || data.slot < 0 || data.slot >= 6) return null;
       const team = data.team === null ? null : typeof data.team === 'number' && Number.isInteger(data.team) && data.team >= 1 && data.team <= 3 ? data.team : undefined;
       return team === undefined ? null : { t: 'set_team', slot: data.slot, team };
+    }
+    case 'set_color': {
+      if (typeof data.slot !== 'number' || !Number.isInteger(data.slot) || data.slot < 0 || data.slot >= 6) return null;
+      if (data.color !== null && !isNationColorId(data.color)) return null;
+      return { t: 'set_color', slot: data.slot, color: data.color };
     }
     case 'cmd': {
       const cmd = parseCommand(data.cmd);
