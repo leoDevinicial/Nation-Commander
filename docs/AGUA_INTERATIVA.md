@@ -152,6 +152,10 @@ sem trocar a arquitetura.
   GLSL é indefinido e a deformação sumia (o mesmo erro estava no anel do `FoamField`).
 - **Espuma em renda** (`Water.ts`): Voronoi em duas escalas; a densidade do mapa de espuma decide a largura dos fios,
   e só a espuma muito densa vira mancha cheia. A esteira da hélice carimba metade da espuma de antes.
+  **19/12 (2.5.3): trocada.** A renda formava uma malha branca densa atrás dos navios. Agora são placas lisas de borda
+  macia: `fbm` com o domínio torcido duas vezes (redemoinhos lentos), limiar que vai de 0,62 (pouca espuma) a 0,5
+  (esteira cheia) e um véu leve (28%) só na espuma densa; a água aerada por baixo caiu para 18%. Mesmo custo da
+  renda (só onde há espuma).
 - **Impacto de míssil no mar** (`WaterHook.strike`, `WaterFx.strike`, ramo molhado de `Effects.missileImpact`):
   clarão na água (`WaterField.flash`, até `WATER_FLASHES = 4`, luz quente que some em ~0,4 s e reflete conforme o brilho
   e a espuma do lugar); perturbação `impact` (cratera rasa que se abre); coluna em **lóbulos** (icosaedros que incham,

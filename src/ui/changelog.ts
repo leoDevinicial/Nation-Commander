@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.3',
+    date: '19/12/2026',
+    items: [
+      "Espuma da água refeita: no lugar da renda de células (que formava uma malha branca densa atrás dos navios), a espuma agora são placas lisas de borda macia que escorrem devagar, com um véu leve onde a água está mais mexida. Bem menos abundante, mais fluida e mais limpa, e a água clara por baixo da esteira ficou mais discreta.",
+    ],
+  },
+  {
     version: '2.5.2',
     date: '19/12/2026',
     items: [

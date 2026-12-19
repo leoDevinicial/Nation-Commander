@@ -236,6 +236,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   que empurram a água (`shipsGlsl`, `markShip`; no GLSL use `sq()`, nunca `pow()` de base negativa), espuma em renda e
   impacto de míssil no mar (`WaterHook.strike` → `WaterFx.strike`: clarão na água, coluna em lóbulos, `impact`/`collapse`,
   névoa em `Effects.mistField`).
+  19/12 (2.5.3): a espuma deixou a renda de células; são placas lisas com domínio torcido (`fbm`) e véu na espuma densa,
+  limiar alto (pouca espuma por padrão).
 - Reforma naval (`docs/NAVIOS_REDESENHO.md`, 14/12): cascos em seções (`render/models/navalKit.ts`, `shipHull` com
   `Lines`: proa, flare, tosamento, popa, quina furtiva, tumblehome) em vez do polígono extrudado; material por superfície
   (`hull`, `deck`, `antifoul` no `SURFACE`, `withSurf` no material naval); perfis de movimento por classe

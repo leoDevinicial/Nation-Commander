@@ -436,21 +436,23 @@ const fragmentShader = /* glsl */ `
       col = mix(col, vec3(0.86, 0.9, 0.9) * foamW, caps * rough * 0.55);
     }
     if (uFoamOn > 0.5 && fm.r > 0.008) {
-      // espuma (13/12): renda de bolhas em duas escalas (bordas de células), com densidade que varia em placas e
-      // falhas. Pouca espuma é só fio fino nas bordas das células; muita engrossa os fios até encher as células e
-      // sobrar só furos. Assim ela nunca é um disco ou uma faixa branca lisa, e ao dissipar se desfaz em fios.
+      // espuma (19/12, refeita): placas lisas de borda macia que escorrem devagar (ruído com o domínio torcido duas
+      // vezes, marmorizado), com um véu leve por baixo onde a espuma é densa. Sem células: nada de malha ou renda.
+      // Pouca espuma é só uma ou outra placa pequena; muita junta as placas, sem nunca cobrir tudo de branco.
       float fr = fm.r;
-      float fn = wNoise(vWorld.xz * 1.3 + vec2(uTime * 0.08, -uTime * 0.06)) * 0.55 + wNoise(vWorld.xz * 3.1 - uTime * 0.05) * 0.3 + wNoise(vWorld.xz * 7.0) * 0.15;
-      float dens = clamp(fr * 1.1 + (fn - 0.5) * 0.75, 0.0, 1.0);
-      float e1 = cells(vWorld.xz * 2.6 + fn * 0.8);
-      float e2 = cells(vWorld.xz * 6.3 - 3.1);
-      float wdt = mix(0.012, 0.5, dens * dens);
-      float lace = max(1.0 - smoothstep(0.0, wdt, e1), (1.0 - smoothstep(0.0, wdt * 0.8, e2)) * 0.75);
-      float fa = lace * smoothstep(0.03, 0.28, dens);
+      vec2 w0 = vWorld.xz * 1.25;
+      vec2 fq = vec2(fbm(w0 + vec2(uTime * 0.03, -uTime * 0.02)), fbm(w0 + vec2(5.2, 1.3) - uTime * 0.025));
+      vec2 fw = vec2(fbm(w0 + fq * 2.2 + vec2(1.7, 9.2) + uTime * 0.04), fbm(w0 + fq * 2.2 + vec2(8.3, 2.8) - uTime * 0.035));
+      float body = fbm(w0 * 1.6 + fw * 1.8);
+      float dens = clamp(fr * 0.85, 0.0, 1.0);
+      float thr = mix(0.62, 0.5, dens);
+      float sheet = smoothstep(thr, thr + 0.1, body);
+      float veil = smoothstep(0.35, 0.85, dens) * smoothstep(thr - 0.14, thr + 0.02, body) * 0.28;
+      float fa = max(sheet, veil) * smoothstep(0.06, 0.32, fr);
       // água aerada por baixo: turquesa clara onde a esteira mexeu, antes e depois da espuma
-      col = mix(col, col * 1.1 + vec3(0.05, 0.11, 0.1) * (1.0 - uNight * 0.7), smoothstep(0.02, 0.45, fr) * 0.45);
-      col = mix(col, vec3(0.86, 0.92, 0.92) * foamW, fa * mix(0.5, 0.9, dens));
-      alpha = max(alpha, fa * 0.9);
+      col = mix(col, col * 1.1 + vec3(0.05, 0.11, 0.1) * (1.0 - uNight * 0.7), smoothstep(0.02, 0.45, fr) * 0.18);
+      col = mix(col, vec3(0.86, 0.92, 0.92) * foamW, fa * mix(0.42, 0.74, dens));
+      alpha = max(alpha, fa * 0.85);
     }
     // clarão de explosão (13/12): a superfície em volta pega luz quente que apaga em ~1 s; acende mais a espuma e o
     // reflexo do clarão cintila nas ondulações (nada de disco brilhante: cai com a distância e com a idade)
