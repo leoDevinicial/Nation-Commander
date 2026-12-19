@@ -255,7 +255,7 @@ describe('soldados articulados', () => {
     const free = walk(null, 330);
     expect(range(free.sway)).toBeGreaterThan(0.8);
     // o cano varre para os lados (bem mais que só o giro dos ombros já dava)
-    expect(range(free.yaw)).toBeGreaterThan(0.09);
+    expect(range(free.yaw)).toBeGreaterThan(0.14);
     // vai e volta no ritmo da passada: troca de lado a cada passo
     let flips = 0;
     for (let i = 1; i < free.sway.length; i++) if (Math.sign(free.sway[i]!) !== Math.sign(free.sway[i - 1]!)) flips++;

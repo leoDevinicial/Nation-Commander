@@ -496,3 +496,6 @@ pernas.
   com alvo (o atirador segura a arma), nada ajoelhado e menor no andar furtivo; parado, a mola assenta.
 - Só visual. Teste "a arma balança para os lados no ritmo da passada" em `src/test/unitAnim.test.ts` (amplitude, troca
   de lado a cada passo, correlação com o quadril, menos mirando, assenta parado).
+- **Mais forte (2.5.10, pedido do responsável):** `SWAY` subiu para 0,18 rad de giro do cano (~10° no pico), 0,12 rad
+  de inclinação e 0,016 u de deslize. A maleta do espião balança 45% disso (`SWAY.hanging`): pende do braço esticado e,
+  com o balanço inteiro, a mão sairia do alcance (o teste dos braços pega o cotovelo abrindo).

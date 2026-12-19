@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.10',
+    date: '19/12/2026',
+    items: [
+      "Balanço da arma na marcha mais forte, a pedido do responsável pelo projeto: o cano varre bem mais para os lados a cada passo, e agora dá para ver da câmera normal.",
+    ],
+  },
+  {
     version: '2.5.9',
     date: '19/12/2026',
     items: [
