@@ -60,9 +60,9 @@ trilha de 04/11.
 
 | Estado | Faixa | Arquivo | Inspiração declarada pelo autor |
 |---|---|---|---|
-| Construção (revezam na ordem) | Mahtob ("luar", em tajique) | `mahtob.wav` | Quirguistão, Tajiquistão e Arábia Saudita |
+| Construção (revezam na ordem) | Mahtob ("luar", em tajique; voz feminina) | `mahtob.wav` | Quirguistão, Tajiquistão e Arábia Saudita |
 | Construção | Ẓufār (nome árabe de Dhofar, Omã) | `zufar.wav` | Brunei, Bahrein e Omã |
-| Construção | Uzaq Yollar ("caminhos distantes", em azerbaijano; a única com voz) | `uzaq-yollar.wav` | Azerbaijão, Turcomenistão e Kuwait |
+| Construção | Uzaq Yollar ("caminhos distantes", em azerbaijano; voz masculina) | `uzaq-yollar.wav` | Azerbaijão, Turcomenistão e Kuwait |
 | Combate | Zawal (o sol passando do meio-dia, em árabe) | `zawal.wav` | Líbia, Egito e Meridiano |
 | Ataque massivo e nuclear | Rihla ("viagem", em árabe) | `rihla.wav` | Iêmen, Síria e Iraque |
 
@@ -104,3 +104,10 @@ corta muito da introdução da Uzaq Yollar".
 - **Conferido no Chromium** com o servidor de desenvolvimento: Ẓufār e Uzaq Yollar entram em 0 s com o ganho cheio
   enquanto a anterior termina; o laço de Zawal troca de cópia; pico no caminho da música com os volumes padrão:
   −9,8 dBFS.
+
+### Mahtob regravada (19/12)
+
+O autor trocou o `mahtob.wav` por uma versão nova (3:20, 48 kHz, 16 bits): a antiga chegou abafada, com os agudos 6–7 dB
+abaixo das outras faixas do Deserto acima de 6 kHz (som de "telefone"); a nova está no nível da Ẓufār. Áudio idêntico ao
+enviado (só os metadados e a capa embutida saíram). −14,0 LUFS (a antiga, −15,4): `gain` 0,85 para soar como antes. Fade
+de ~3,5 s e 1,6 s mudos no fim (`tail` 1,6). Troca discreta, sem nota de versão, por pedido do autor.

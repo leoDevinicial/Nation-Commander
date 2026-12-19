@@ -30,7 +30,7 @@ export const TRACKS: Record<TrackId, { file: string; calm: boolean; gain: number
   zero: { file: 'strike-at-zero.mp3', calm: false, gain: 0.8 },
   // trilha do mapa Deserto: WAV originais do autor, sem compressão (2.0.1). O volume fica no ganho (as faixas estão
   // entre −16,5 e −13,9 LUFS); no máximo 1, para o pico da faixa nunca passar do da gravação
-  mahtob: { file: 'mahtob.wav', calm: true, gain: 1, tail: 2.5 },
+  mahtob: { file: 'mahtob.wav', calm: true, gain: 0.85, tail: 1.6 },
   zufar: { file: 'zufar.wav', calm: true, gain: 1, tail: 2 },
   uzaq: { file: 'uzaq-yollar.wav', calm: true, gain: 0.82, tail: 2.8 },
   zawal: { file: 'zawal.wav', calm: false, gain: 1, tail: 0.4 },
