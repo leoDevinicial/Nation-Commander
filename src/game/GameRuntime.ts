@@ -2183,7 +2183,9 @@ export class GameRuntime {
     const w = this.map.width;
     const h = this.map.height;
     const cs = this.map.cellSize;
-    const visible = new Uint8Array(w * h);
+    // o mesmo buffer a cada snapshot (antes, um novo por snapshot: lixo para o coletor no meio da partida)
+    const visible = (this.fogVisible ??= new Uint8Array(w * h));
+    visible.fill(0);
     const mark = (px: number, py: number, sight: number) => {
       const cx = px / cs;
       const cy = py / cs;
@@ -2217,6 +2219,7 @@ export class GameRuntime {
     // Sandbox com o mapa revelado, ou satélite em órbita (Programa Espacial): tudo à vista
     if (this.snapshot?.sandbox?.reveal || this.snapshot?.players.find((p) => p.slot === this.mySlot)?.satellite) visible.fill(1);
     const tex = this.fogTexture.image.data as Uint8Array;
+    let texChanged = false;
     for (let i = 0; i < w * h; i++) {
       // célula descoberta agora: as fronteiras dela passam a aparecer
       if (this.fogState[i] === 0 && (visible[i] || this.territory[i] === this.mySlot)) this.bordersDirty = true;
@@ -2225,9 +2228,14 @@ export class GameRuntime {
       // o próprio território é terra conhecida: no mínimo explorado (só o visual do chão; o
       // servidor continua escondendo as unidades fora de visão)
       else if (this.fogState[i] === 0 && this.territory[i] === this.mySlot) this.fogState[i] = 1;
-      tex[i] = this.fogState[i] === 2 ? 255 : this.fogState[i] === 1 ? 115 : 0;
+      const v = this.fogState[i] === 2 ? 255 : this.fogState[i] === 1 ? 115 : 0;
+      if (tex[i] !== v) {
+        tex[i] = v;
+        texChanged = true;
+      }
     }
-    this.fogTexture.needsUpdate = true;
+    // a textura só volta para a placa quando alguma célula mudou (parado, a névoa fica igual)
+    if (texChanged) this.fogTexture.needsUpdate = true;
     // fronteiras só em terra já explorada (como no minimapa), redesenhadas no máximo 2× por segundo
     const now = performance.now();
     // no voo do drone a névoa se abre o tempo todo; as fronteiras esperam a volta ao mapa (reconstruir 2×/s engasgava)
@@ -2238,6 +2246,8 @@ export class GameRuntime {
     }
   }
 
+  /** Células vistas agora (reaproveitado entre snapshots). */
+  private fogVisible: Uint8Array | null = null;
   /** Há terra recém-explorada ou território novo: as fronteiras precisam ser redesenhadas. */
   private bordersDirty = false;
   private bordersAt = 0;
