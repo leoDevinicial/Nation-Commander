@@ -290,23 +290,24 @@ const BUILDERS: Record<UnitType, () => BuiltUnit> = {
 // ------------------------------------------------------------------ infantaria
 
 /** Esquadra de três em cunha: o da frente e dois atrás, um de cada lado (cada um com a sua função). */
-function squad(kits: [Kit, Kit, Kit]): { l: ReturnType<typeof layers>; muzzle: V3 } {
+function squad(kits: [Kit, Kit, Kit], pilot = false): { l: ReturnType<typeof layers>; muzzle: V3 } {
   const l = layers();
   // cada posição tem a sua aparência (máscara, cobertura, colete): a esquadra não é feita de cópias
-  const muzzle = soldier(l, 0.26, 0, kits[0], 0, 0);
+  // `pilot` (19/12): o da ponta é o soldado-piloto do padrão semirrealista (`pilotSoldier.ts`), em avaliação
+  const muzzle = soldier(l, 0.26, 0, kits[0], 0, 0, pilot);
   soldier(l, -0.24, 0.36, kits[1], 0.09, 1);
   soldier(l, -0.24, -0.36, kits[2], 0.17, 2);
   return { l, muzzle };
 }
 
-function squadUnit(kits: [Kit, Kit, Kit]): BuiltUnit {
-  const { l, muzzle } = squad(kits);
+function squadUnit(kits: [Kit, Kit, Kit], pilot = false): BuiltUnit {
+  const { l, muzzle } = squad(kits, pilot);
   return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle };
 }
 
 /** Infantaria: três fuzileiros com o HK416 (13/12: o do meio levava a metralhadora). */
 function buildInfantry(): BuiltUnit {
-  return squadUnit(['rifle', 'rifle', 'rifle']);
+  return squadUnit(['rifle', 'rifle', 'rifle'], true);
 }
 
 /** Antitanque: dois atiradores de lança-rojão e o municiador com rojões de reserva nas costas. */

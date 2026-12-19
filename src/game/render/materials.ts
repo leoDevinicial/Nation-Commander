@@ -370,6 +370,62 @@ export function withSurf<T extends THREE.Material>(m: T): T {
 }
 
 /**
+ * Camuflagem dos uniformes (19/12, soldado-piloto): estampa de manchas em três tons tirados da própria cor do tecido
+ * (marrom, escuro e claro), então a mesma estampa vira floresta no verde e deserto na areia. Só nas peças com `aCamo`
+ * (gravado por `finishSoldierPart`); sem o atributo, nada muda. A estampa usa a posição da própria peça (antes da
+ * instância), então acompanha o braço e a perna na animação sem escorregar. Bordas suavizadas pela derivada (sem serrilhado).
+ */
+const CAMO = { scale: 30, brown: [0.66, 0.58, 0.47] as const, deep: 0.46, light: [1.24, 1.2, 1.06] as const };
+function withCamo<T extends THREE.Material>(m: T): T {
+  if (m.userData.camo) return m;
+  m.userData.camo = true;
+  const prev = m.onBeforeCompile.bind(m);
+  const prevKey = m.customProgramCacheKey.bind(m);
+  const v3 = (a: readonly number[]) => `vec3(${a.map((x) => x.toFixed(3)).join(', ')})`;
+  m.onBeforeCompile = (shader, renderer) => {
+    prev(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aCamo;\nvarying float vCamo;\nvarying vec3 vCamoP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCamo = aCamo;\nvCamoP = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying float vCamo;
+        varying vec3 vCamoP;
+        float camoH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float camoN(vec3 x) {
+          vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(camoH(i), camoH(i + vec3(1, 0, 0)), f.x), mix(camoH(i + vec3(0, 1, 0)), camoH(i + vec3(1, 1, 0)), f.x), f.y),
+                     mix(mix(camoH(i + vec3(0, 0, 1)), camoH(i + vec3(1, 0, 1)), f.x), mix(camoH(i + vec3(0, 1, 1)), camoH(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        if (vCamo > 0.5) {
+          // domínio torcido: manchas de contorno orgânico (não bolhas redondas), um pouco esticadas na vertical
+          vec3 cq = vCamoP * vec3(${CAMO.scale.toFixed(1)}, ${(CAMO.scale * 0.72).toFixed(1)}, ${CAMO.scale.toFixed(1)});
+          cq += (vec3(camoN(cq * 0.55 + 3.0), camoN(cq * 0.55 + 17.0), camoN(cq * 0.55 + 29.0)) - 0.5) * 1.6;
+          float ca = camoN(cq) * 0.7 + camoN(cq * 2.6 + 11.0) * 0.3;
+          float cb = camoN(cq * 1.3 + 31.0) * 0.7 + camoN(cq * 2.8 + 5.0) * 0.3;
+          float cw = 0.6 * (fwidth(ca) + fwidth(cb)) + 0.002;
+          float cDark = smoothstep(0.54 - cw, 0.54 + cw, ca);
+          float cDeep = smoothstep(0.64 - cw, 0.64 + cw, ca) * smoothstep(0.5 - cw, 0.5 + cw, cb);
+          float cLight = smoothstep(0.58 - cw, 0.58 + cw, cb) * (1.0 - cDark);
+          vec3 cc = diffuseColor.rgb;
+          cc = mix(cc, cc * ${v3(CAMO.brown)}, cDark);
+          cc = mix(cc, cc * ${CAMO.deep.toFixed(3)}, cDeep);
+          cc = mix(cc, cc * ${v3(CAMO.light)}, cLight);
+          diffuseColor.rgb = cc;
+        }`,
+      );
+  };
+  m.customProgramCacheKey = () => prevKey() + '-camo1';
+  return m;
+}
+
+/**
  * Corpo de uma peça desenhada em lote dentro de um modelo (soldados articulados, 06/12): o mesmo material da tropa
  * na era, mas o desgaste e a lama usam a posição da peça no modelo (a matriz da instância), não a da peça sozinha.
  */
@@ -393,7 +449,7 @@ export const unitPartMaterial = (era: number): THREE.Material => {
     // e deixava a calça toda bege); desgaste em manchas leves (sem os escorridos das chapas): tecido sujo, não metal
     { weather: d ? 0.45 : 0.55, mudHeight: 0.1, mudAmount: 0.12, grade: true, gradeBase: false, rim: 0.06 },
   );
-  return withSurf(m);
+  return withCamo(withSurf(m));
 };
 
 /**

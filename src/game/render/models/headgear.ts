@@ -494,7 +494,32 @@ function fedora(h: HeadLayers, look: HeadLook): void {
 // ------------------------------------------------------------------ montagem
 
 /** Monta a cabeça inteira (máscara, olhos e cobertura) nas camadas do tronco. */
+/**
+ * Cabeça inteira: rosto coberto (máscara e o que vai nos olhos, `buildFace`) e a cobertura (capacete, chapéu ou capuz).
+ */
 export function buildHead(h: HeadLayers, look: HeadLook): void {
+  buildFace(h, look);
+  switch (look.helmet) {
+    case 'combat':
+      combatHelmet(h, look);
+      break;
+    case 'highcut':
+      highCut(h, look);
+      break;
+    case 'boonie':
+      boonie(h, look);
+      break;
+    case 'hood':
+      hood(h, look);
+      break;
+    case 'fedora':
+      fedora(h, look);
+      break;
+  }
+}
+
+/** Só o rosto coberto: máscara e o que vai nos olhos (19/12: separado para o soldado-piloto, que tem capacete próprio). */
+export function buildFace(h: HeadLayers, look: HeadLook): void {
   const under = look.mask === 'balaclava' ? look.maskColor : look.helmet === 'highcut' || look.mask === 'plate' ? HEAD_COLORS.knitBlack : HEAD_COLORS.knitCharcoal;
   switch (look.mask) {
     case 'balaclava':
@@ -521,21 +546,4 @@ export function buildHead(h: HeadLayers, look: HeadLook): void {
     else if (look.eyes === 'glasses') glasses(h);
     else if (look.eyes === 'nvgDown') nvgDown(h);
   } else if (look.eyes === 'nvgDown') nvgDown(h);
-  switch (look.helmet) {
-    case 'combat':
-      combatHelmet(h, look);
-      break;
-    case 'highcut':
-      highCut(h, look);
-      break;
-    case 'boonie':
-      boonie(h, look);
-      break;
-    case 'hood':
-      hood(h, look);
-      break;
-    case 'fedora':
-      fedora(h, look);
-      break;
-  }
 }

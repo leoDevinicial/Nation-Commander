@@ -178,13 +178,16 @@ const tmp = new THREE.Color();
  * faces viradas para baixo (sob o queixo, o colete, a mochila e a sola), o que separa as camadas de roupa sem textura.
  * Uma variação baixa e suave do tom pela posição tira o aspecto de plástico chapado.
  */
-export function finishSoldierPart(g: THREE.BufferGeometry): THREE.BufferGeometry {
+export function finishSoldierPart(g: THREE.BufferGeometry, o: FinishOpts = {}): THREE.BufferGeometry {
+  // facetado (19/12, soldado-piloto): uma normal por face, as faces pegam a luz cada uma de um jeito (low poly)
+  if (o.facet && !g.index && g.getAttribute('position')) g.computeVertexNormals();
   const pos = g.getAttribute('position');
   const col = g.getAttribute('color');
   const nor = g.getAttribute('normal');
   if (!pos || !col || !nor) return g;
   const n = pos.count;
   const out = new Float32Array(n * 2);
+  const camo = o.camo ? new Float32Array(n) : null;
   const cache = new Map<number, Surface | null>();
   for (let i = 0; i < n; i++) {
     const r = col.getX(i);
@@ -200,6 +203,10 @@ export function finishSoldierPart(g: THREE.BufferGeometry): THREE.BufferGeometry
     if (s) {
       out[i * 2] = SURFACE[s][0];
       out[i * 2 + 1] = SURFACE[s][1];
+    }
+    if (camo) {
+      tmp.setRGB(r, gg, bb);
+      if (o.camo!.has('#' + tmp.getHexString())) camo[i] = 1;
     }
     // oclusão: até 22% mais escuro nas faces viradas para baixo; tom com ±3% de variação lenta (só nos tecidos)
     const ny = nor.getY(i);
@@ -221,8 +228,18 @@ export function finishSoldierPart(g: THREE.BufferGeometry): THREE.BufferGeometry
     col.setXYZ(i, r * k, gg * k, bb * k);
   }
   g.setAttribute('aSurf', new THREE.BufferAttribute(out, 2));
+  if (camo) g.setAttribute('aCamo', new THREE.BufferAttribute(camo, 1));
   col.needsUpdate = true;
   return g;
+}
+
+/**
+ * Acabamento do soldado-piloto (19/12): `facet` troca o sombreamento liso por uma normal por face; `camo` lista as cores
+ * (em `#rrggbb`) que recebem a estampa de camuflagem (`aCamo`, desenhada pelo `unitPartMaterial`).
+ */
+export interface FinishOpts {
+  facet?: boolean;
+  camo?: Set<string>;
 }
 
 /** O mesmo acabamento para as outras peças com superfícies (navios, 14/12). */

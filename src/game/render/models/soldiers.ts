@@ -3,6 +3,7 @@ import { poseArm, type ArmBones } from '../armRig.ts';
 import { buildHead, HEAD_COLORS, type HeadLook } from './headgear.ts';
 import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, plate, ring, slab, tube, type V3 } from './soldierPrims.ts';
+import { pilotArms, pilotHead, pilotLegs, pilotTorso } from './pilotSoldier.ts';
 import { bren2, GUN_METAL, hk416, launcher, LENS, marksmanRifle, POLYMER, rocketCase, RPG_Y, RPG_Z } from './weapons.ts';
 
 /**
@@ -784,6 +785,8 @@ interface KitDef {
   buildTorso: () => ModelLayers;
   buildArms: () => { arms: ArmBuild; muzzle: V3 };
   head: HeadLook;
+  /** Soldado-piloto (19/12): peças próprias, com chaves próprias (não se misturam com as dos outros fuzileiros). */
+  pilot?: boolean;
 }
 
 function armsWith(u: Uniform, hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => V3, patch = true, pads = false): { arms: ArmBuild; muzzle: V3 } {
@@ -940,18 +943,34 @@ function baseLook(kit: Kit, slot: number): Look {
 export const NECK: V3 = [0, 0.33, 0];
 const HEAD_LIFT = 0.012;
 
-function headPart(look: HeadLook): ModelLayers {
+function headPart(look: HeadLook, pilot = false): ModelLayers {
   const l = layers();
-  buildHead({ b: l.body, a: l.accent, g: l.glass }, look);
-  const out = l.build();
+  // soldado-piloto (19/12): capacete próprio, facetado e camuflado (`pilotSoldier.ts`)
+  const out = pilot ? pilotHead(look, look.helmetColor) : (buildHead({ b: l.body, a: l.accent, g: l.glass }, look), l.build());
   // a cabeça sobe 1,2 cm sobre o pivô (13/12): aparece o pescoço entre a gola e a cobertura
   for (const g of [out.body, out.accent, out.glass]) if (g.getAttribute('position')) g.translate(-NECK[0], -NECK[1] + HEAD_LIFT, -NECK[2]);
-  finishSoldierPart(out.body);
+  if (!pilot) finishSoldierPart(out.body);
   return out;
 }
 
-function kitDef(kit: Kit, slot: number): KitDef {
-  return { ...kitBase(kit, slot), head: kit === 'spy' ? SPY_LOOK : lookFor(kit, slot).head };
+function kitDef(kit: Kit, slot: number, pilot = false): KitDef {
+  const def: KitDef = { ...kitBase(kit, slot), head: kit === 'spy' ? SPY_LOOK : lookFor(kit, slot).head };
+  if (!pilot || kit !== 'rifle') return def;
+  // soldado-piloto do padrão semirrealista (19/12, `pilotSoldier.ts`): mesmo kit (HK416, mesma pose, mesmo perfil da
+  // arma), corpo, equipamento e cabeça novos
+  const u = uniformOf('army');
+  const look = lookFor(kit, slot);
+  return {
+    ...def,
+    pilot: true,
+    torso: `pilot:${kit}:${slot}`,
+    buildTorso: () => pilotTorso(u, look.pouch ?? u.pouch, look.pack),
+    buildArms: () => {
+      let muzzle: V3 = [0.5, 0, 0];
+      const arms = pilotArms(u, SHOULDER_JOINT, RIFLE_HANDS, (b) => (muzzle = hk416(b, RIFLE_BUTT)));
+      return { arms, muzzle };
+    },
+  };
 }
 
 /** Binóculo nas duas mãos (explorador e observador do sniper): no peito andando, nos olhos com alvo. */
@@ -1150,15 +1169,16 @@ function kitBase(kit: Kit, slot: number): Omit<KitDef, 'head'> {
  * Soldado com o quadril em (x, z) no referencial da unidade. Dentro de `unitModel` vira peças animadas; fora (recruta
  * da reserva, desenhado em lote) é fundido parado em `l`. Devolve a boca da arma com a mira à frente.
  */
-export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: PartBuilder }, x: number, z: number, kit: Kit, delay = 0, slot = 0): V3 {
-  const def = kitDef(kit, slot);
+export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: PartBuilder }, x: number, z: number, kit: Kit, delay = 0, slot = 0, pilot = false): V3 {
+  const def = kitDef(kit, slot, pilot);
+  const legsOf = () => (def.pilot ? pilotLegs(uniformOf('army'), LEG) : buildLegs(uniformOf(def.uniform), def.uniform !== 'spy'));
   const hip: V3 = [x, HIP_Y, z];
   if (!collect) {
     // parado: arma baixa, pernas retas (cada peça na sua pose de repouso, fundidas)
     const torso = def.buildTorso();
-    const head = headPart(def.head);
+    const head = headPart(def.head, def.pilot);
     const built = def.buildArms();
-    const legs = buildLegs(uniformOf(def.uniform), def.uniform !== 'spy');
+    const legs = legsOf();
     const pieces = restPieces(hip, def.carry * 0.7, built.arms.bones);
     const list: [ModelLayers, THREE.Matrix4][] = [
       [torso, pieces.torso],
@@ -1194,9 +1214,9 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
     return i;
   };
   const torso = part(`torso:${def.torso}`, def.buildTorso);
-  const head = part(`head:${def.torso}`, () => headPart(def.head));
+  const head = part(`head:${def.torso}`, () => headPart(def.head, def.pilot));
   // arma, braços e antebraços saem da mesma montagem (os ossos medem a peça da arma)
-  const armsKey = `arms:${def.arms}`;
+  const armsKey = def.pilot ? `arms:pilot:${def.arms}` : `arms:${def.arms}`;
   let arms = c.keys.get(armsKey);
   if (arms === undefined) {
     const built = def.buildArms();
@@ -1210,11 +1230,12 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
   }
   const upper: [number, number] = [c.keys.get(`${armsKey}:upperR`)!, c.keys.get(`${armsKey}:upperL`)!];
   const fore: [number, number] = [c.keys.get(`${armsKey}:foreR`)!, c.keys.get(`${armsKey}:foreL`)!];
-  let legs = c.legKeys.get(def.uniform);
+  const legsKey = def.pilot ? 'pilot' : def.uniform;
+  let legs = c.legKeys.get(legsKey);
   if (legs === undefined) {
     legs = c.legs.length;
-    c.legs.push(buildLegs(uniformOf(def.uniform), def.uniform !== 'spy'));
-    c.legKeys.set(def.uniform, legs);
+    c.legs.push(legsOf());
+    c.legKeys.set(legsKey, legs);
   }
   c.soldiers.push({
     hip,
