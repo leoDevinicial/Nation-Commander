@@ -50,7 +50,7 @@ def segments(path: str, n: int) -> list[tuple[float, float]] | None:
 
 def main() -> None:
     chapters = steps_by_chapter()
-    for lang in ('pt', 'en', 'es'):
+    for lang in ('pt', 'en', 'es', 'fr'):
         for ch, ids in chapters.items():
             for take in ('a', 'b'):
                 src = os.path.join(SRC, f'{lang}-{ch}-{take}.mp3')

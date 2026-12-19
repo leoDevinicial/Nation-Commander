@@ -16,7 +16,9 @@ sfx_radio = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sfx_radio)
 
 SR = 44100
-LANGS = ('pt', 'en', 'es')
+LANGS = ('pt', 'en', 'es', 'fr')
+# rádio gravado só nestes (o francês usa o rádio em inglês)
+RADIO_LANGS = ('pt', 'en', 'es')
 # mesma ordem das falas gravadas (AnnounceId no AudioService)
 AVISOS = ['research', 'attack', 'era', 'contact', 'war_us', 'nuclear_ours', 'nuclear_other', 'project', 'satellite', 'pact_offer', 'cash']
 RADIO = [('selecao', 1), ('selecao', 2), ('selecao', 3), ('pronta', 1), ('pronta', 2), ('obra', 1), ('obra', 2)]
@@ -71,6 +73,8 @@ def main() -> None:
                 check=True,
             )
         print(f'avisos {lang}: {len(segs)} falas ({os.path.basename(src)})')
+        if lang not in RADIO_LANGS:
+            continue
         src, segs = pick(f'assets/sfx/originais/radio/radio2-{lang}', len(RADIO))
         for (kind, i), (a, b) in zip(RADIO, segs):
             dst = f'public/sfx/radio-{lang}-{kind}-{i}.mp3'

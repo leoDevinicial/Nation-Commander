@@ -4,7 +4,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     version: '2.5.11',
     date: '19/12/2026',
     items: [
-      "Nations Commander agora em francês: toda a interface, os avisos, as dicas e as novidades. Escolha FR no menu; quem entra de um país de língua francesa ou com o navegador em francês já começa nele. O Guia do Comandante em PDF segue em inglês por enquanto.",
+      "Nations Commander agora em francês: toda a interface, os avisos, as dicas e as novidades, e o narrador do tutorial e o assessor falam francês (o rádio das tropas segue em inglês). Escolha FR no menu; quem entra de um país de língua francesa ou com o navegador em francês já começa nele. O Guia do Comandante em PDF segue em inglês por enquanto.",
     ],
   },
   {

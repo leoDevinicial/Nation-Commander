@@ -876,3 +876,21 @@ Recortada nos silêncios, mono e no nível médio das falas de rádio (−22 dB)
 Toca em `AudioService.tankCrew()` quando um tanque (`tank`, `mbt`) do jogador é atacado, bem rara de propósito: no
 máximo uma vez a cada 4 min (`TANK_CREW_EVERY`) e em 1 de cada 4 ataques depois disso (`TANK_CREW_CHANCE`); quando toca,
 o aviso do assessor fica para a próxima.
+
+## Francês (19/12, 2.5.11) — narrador e avisos (ElevenLabs)
+
+Voz "Adrian Laurent - Audiobook Narrator" (Eleven v4, uma tomada "a" por arquivo, falas separadas por `[long pause]`).
+Originais em `assets/narration/originais/`: `fr-{1,2,3,4,6,8,9}-a.mp3` (tutorial; textos do `fr.ts`),
+`aviso-fr-a.mp3` (11 avisos na ordem de `AVISOS`) e `aviso-tsunami-fr-a.mp3`; cortados por `narracao-preparar.py` e
+`vozes-preparar.py` em `public/narration/fr/`. Avisos: "Recherche terminée." / "Commandant, nous sommes attaqués !" /
+"Une nouvelle ère a commencé." / "Contact établi avec une nouvelle nation." / "On nous a déclaré la guerre !" /
+"Les armes nucléaires sont prêtes." / "Attention : une autre nation possède désormais l'arme nucléaire." /
+"Grand Projet terminé." / "Satellite en orbite. Nous voyons maintenant toute la carte." / "Nous avons reçu une
+proposition de pacte." / "Le trésor national est dans le rouge." / tsunami "Attention : tsunami en approche ! La vague
+va frapper les navires et les côtes."
+
+Falta gravar (a conta gratuita do ElevenLabs foi bloqueada no meio do lote): capítulos 5 e 7 do tutorial e o rádio.
+Rádio planejado (voz francesa "Tony - Podcast Narrator", `radio-fr-a.mp3` com 6 falas e `radio2-fr-a.mp3` com 7):
+"Bien reçu, en route." / "Compris, on y va." / "Affirmatif, on se déplace." / "Cible confirmée, on engage !" /
+"Compris, ouvrez le feu !" / "On engage l'ennemi !" e "Prêt, Commandant." / "En attente." / "J'attends vos ordres." /
+"Unité prête au combat." / "Renforts prêts." / "Construction terminée." / "Bâtiment achevé, Commandant."

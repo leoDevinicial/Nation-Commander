@@ -438,6 +438,8 @@ const TSUNAMI_SIREN_GAIN = 0.28;
  */
 export type RadioReply = 'move' | 'attack' | 'select' | 'ready' | 'built';
 const RADIO_LANGS = ['pt', 'en', 'es'] as const;
+/** Narrador do tutorial e avisos do assessor: o francês (2.5.11) tem narrador e avisos, mas o rádio segue em inglês. */
+const VOICE_LANGS = ['pt', 'en', 'es', 'fr'] as const;
 const RADIO_FILE: Record<RadioReply, [string, number]> = { move: ['movendo', 3], attack: ['atacando', 3], select: ['selecao', 3], ready: ['pronta', 2], built: ['obra', 2] };
 const radioFiles = (lang: string, kind: RadioReply) => Array.from({ length: RADIO_FILE[kind][1] }, (_, i) => `radio-${lang}-${RADIO_FILE[kind][0]}-${i + 1}`);
 /** Intervalo mínimo (s) de cada tipo de resposta: selecionar e obras acontecem toda hora e não podem virar falatório. */
@@ -3748,7 +3750,7 @@ export class AudioService {
    */
   announce(id: AnnounceId): void {
     if (!this.ready || !this.ctx || this.narration || this.announcing || !this.gap(`announce_${id}`, ANNOUNCE_EVERY[id])) return;
-    const lang = (RADIO_LANGS as readonly string[]).includes(this.voiceLang) ? this.voiceLang : 'en';
+    const lang = (VOICE_LANGS as readonly string[]).includes(this.voiceLang) ? this.voiceLang : 'en';
     const key = `${lang}/aviso-${id}`;
     let buf = this.narrationBufs.get(key);
     if (!buf) {
@@ -3795,7 +3797,7 @@ export class AudioService {
     if (!id) return true;
     // áudio ainda travado (o navegador só libera depois de um toque): quem chamou tenta de novo depois
     if (!this.ready || !this.ctx) return false;
-    const lang = (RADIO_LANGS as readonly string[]).includes(this.voiceLang) ? this.voiceLang : 'en';
+    const lang = (VOICE_LANGS as readonly string[]).includes(this.voiceLang) ? this.voiceLang : 'en';
     const key = `${lang}/${id}`;
     let buf = this.narrationBufs.get(key);
     if (!buf) {

@@ -63,6 +63,11 @@ national, Tireur d'élite (Franco Atirador), Guide du Commandant.
   Centro-Africana, Burundi, Djibuti, Comores), Haiti e os territórios franceses (conjunto `FR` em `src/i18n/index.ts`).
   Suíça e Canadá ficam com o inglês (mais de uma língua oficial). Navegador `fr-*` também dá francês.
 - **Guia em PDF**: ainda não existe em francês; o botão do Manual abre o inglês (`guideUrl`).
-- **Vozes** (rádio, narrador do tutorial e avisos do assessor): idioma sem gravação usa o inglês (`RADIO_LANGS`).
+- **Vozes** (19/12, ElevenLabs `eleven_v4`): narrador do tutorial e avisos do assessor gravados em francês com a voz
+  "Adrian Laurent - Audiobook Narrator" (sotaque parisiense; `VOICE_LANGS` no `AudioService`). Falta a narração dos
+  capítulos 5 e 7 do tutorial (a geração falhou: a conta gratuita do ElevenLabs foi bloqueada no meio do lote); nesses
+  passos fica só a legenda. O rádio das tropas segue em inglês (`RADIO_LANGS` sem `fr`; textos prontos em
+  `assets/sfx/CATALOGO.md`, lote do francês). Para completar: gerar `fr-5-a.mp3`, `fr-7-a.mp3`, `radio-fr-a.mp3` e
+  `radio2-fr-a.mp3`, rodar os scripts e acrescentar `fr` ao `RADIO_LANGS` e ao `SEGS`/`RADIO_LANGS` dos scripts.
 - Texto novo na interface: acrescentar a tradução em `en.ts`, `es.ts` **e `fr.ts`**; `scripts/i18n-faltando.ts`
   aponta também o que falta só no francês.
