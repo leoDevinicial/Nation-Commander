@@ -756,7 +756,7 @@ export const UNITS: Record<UnitType, UnitDef> = {
     stealth: true,
   },
   sniper: {
-    label: 'Sniper',
+    label: 'Franco Atirador',
     cost: { food: 80, supplies: 90, iron: 30 },
     buildSeconds: 16,
     maxHp: 60,
@@ -766,7 +766,7 @@ export const UNITS: Record<UnitType, UnitDef> = {
     weapon: { damage: 60, range: 13, cooldown: 4.5, vsVehicle: 0.1, vsBuilding: 0.2 },
     producedBy: 'barracks',
     description:
-      'Dupla de atirador e observador (17/12): fuzil de precisão de longo alcance, dois tiros derrubam um soldado. Parado e sem atirar, se camufla: o inimigo só o vê de perto (2 células de uma tropa ou construção, 5 de um explorador, 8 de uma torre ou delegacia). O tiro o revela por alguns segundos. Prefere alvos valiosos (snipers, espiões, engenheiros, antitanque e forças especiais) e quase não fere veículos. Com metade da vida perde o observador e enxerga menos. Até 3 por nação; no Futuro Próximo, o fuzil antimaterial fere mais os veículos.',
+      'Dupla de atirador e observador (17/12): fuzil de precisão de longo alcance, dois tiros derrubam um soldado. Parado e sem atirar, se camufla: o inimigo só o vê de perto (2 células de uma tropa ou construção, 5 de um explorador, 8 de uma torre ou delegacia). O tiro o revela por alguns segundos. Prefere alvos valiosos (franco atiradores, espiões, engenheiros, antitanque e forças especiais) e quase não fere veículos. Com metade da vida perde o observador e enxerga menos. Até 3 por nação; no Futuro Próximo, o fuzil antimaterial fere mais os veículos.',
     hotkey: 'T',
     armor: 'infantry',
     requires: 'special_operations',

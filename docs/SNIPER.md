@@ -75,3 +75,9 @@ versões mono de 2,4 s (hoje de reserva, em `assets/sfx/gerados/`). Sem os arqui
 
 Ainda em 18/12 o responsável mandou a gravação definitiva (`assets/sfx/originais/sniper-tiro/sniper-tiro-gravado.wav`), que é a que toca
 (`public/sfx/sniper-gravado.mp3`, ganho 1,75, "minimamente mais fraco" que a montada). A montada fica de reserva em `assets/sfx/gerados/`.
+
+## Nome na tela (19/12, 2.5.10)
+
+Pedido do responsável, para fugir do genérico: `UNITS.sniper.label` é **Franco Atirador**; os dicionários traduzem
+para **Francotirador** (es) e **Sniper** (en). O id `sniper`, o código e os documentos seguem com "sniper". O guia em
+português foi regerado; o espanhol e o inglês já usavam esses nomes.

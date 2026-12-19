@@ -313,7 +313,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   ao dono e nunca vitória; míssil/ogiva/espião (`spy_spring`) põem em manutenção (3/7 min), cidadãos do dono aceleram
   (`spring_crew`). `SpringView` no snapshot (posse pública, captura só para quem vê), modelo em
   `render/models/springStation.ts`, `SpringLayer`, `SpringPanel`. Publicar exige o Railway.
-- Sniper (`UNITS.sniper`, `SNIPER`, `docs/SNIPER.md`, 2.2.0): dupla atirador e observador; camuflado parado (`Unit.still`,
+- Sniper (`UNITS.sniper`, `SNIPER`, `docs/SNIPER.md`, 2.2.0; na tela "Franco Atirador", es "Francotirador", en "Sniper" desde 2.5.10): dupla atirador e observador; camuflado parado (`Unit.still`,
   `Simulation.camouflaged`, `camoDetected`; o tiro revela por 4 s, `Unit.revealUntil`), alvos preferidos em `acquireTarget`,
   até 3 por nação (`sniperCount`). Ajoelha mirando ou camuflado (`SoldierPose.kneel`, `KNEEL`); fuzil `marksmanRifle`.
 - Arquitetura evolutiva (`shared/sim/architecture.ts`, `docs/ARQUITETURA_EVOLUTIVA.md`, 2.3.0): casa, residencial, fazenda,

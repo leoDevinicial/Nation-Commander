@@ -4,6 +4,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     version: '2.5.10',
     date: '19/12/2026',
     items: [
+      "A tropa Sniper ganhou nome próprio em cada idioma, a pedido do responsável pelo projeto: Franco Atirador em português, Francotirador em espanhol e Sniper em inglês.",
       "Balanço da arma na marcha mais forte, a pedido do responsável pelo projeto: o cano varre bem mais para os lados a cada passo, e agora dá para ver da câmera normal.",
     ],
   },
