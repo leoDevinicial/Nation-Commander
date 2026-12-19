@@ -800,8 +800,8 @@ export class BuildingVisual {
       this.damageStage = next;
     }
     this.hp.set(hpFraction);
-    this.hp.group.visible = showHp && !this.remembered;
-    if (showHp) this.hp.face(camera);
+    this.hp.tick(dt, showHp && !this.remembered);
+    if (this.hp.group.visible) this.hp.face(camera);
     this.rally.visible = showRally && rally !== null;
     if (rally) this.rally.position.set(rally.x, 0, rally.y);
   }

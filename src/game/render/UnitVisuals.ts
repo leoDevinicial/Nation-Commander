@@ -1392,8 +1392,8 @@ export class UnitVisual {
       }
     }
     this.hp.set(hpFraction);
-    this.hp.group.visible = showHp;
-    if (showHp) this.hp.face(camera);
+    this.hp.tick(dt, showHp);
+    if (this.hp.group.visible) this.hp.face(camera);
   }
 
   /** Altura do chassi do veículo (chão + mola), mantida nos quadros sem animação. */

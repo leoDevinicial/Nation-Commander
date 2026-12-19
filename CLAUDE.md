@@ -206,6 +206,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Rig (13/12, seção 10): braço e antebraço em ossos com IK (`render/armRig.ts`, `poseArm`; pulso preso na peça da arma,
   ossos de tamanho fixo), cabeça própria no pescoço (`NECK`, `headPart`), quadril que divide o giro da mira, passos ao
   virar no lugar e `personaOf` (variação por soldado); teste `src/test/bracos.test.ts`.
+- Indicadores de dano (19/12, 2.5.2): barra de vida animada (`HealthBar.tick`: corre, rastro do golpe, pulso, fade) e números
+  de dano (`render/DamageNumbers.ts`, malha instanciada única, tamanho fixo em px) pela queda de vida entre snapshots
+  (`GameRuntime.damageNumber`). Só visual: nunca lê nem muda a regra do dano.
 - Som e fogo (`docs/SOM_FLARE_E_INCENDIO.md`, 08/12, 1.8.8): tiros e explosões tratados pela distância (`combatPost`:
   ar, reverberação, eco `echoBus`, atraso e subgrave; o `combatGlue` desfaz o ganho automático do compressor do Web Audio),
   flare nos clarões (`Effects.lensFlare`) e prédios abaixo de 60% da vida pegando fogo (`render/FireLayer.ts`, luz própria
