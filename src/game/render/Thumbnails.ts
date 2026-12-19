@@ -57,13 +57,47 @@ function unitPieces(g: THREE.Group, type: UnitType, add: AddLayers, body: THREE.
   }
 }
 
+/** Miniaturas por quadro: poucas de cada vez, para a geração nunca segurar um quadro. */
+const THUMBS_PER_FRAME = 4;
+let thumbUrls: string[] = [];
+
+const nextFrame = (): Promise<void> => new Promise((ok) => requestAnimationFrame(() => ok()));
+
+/** PNG do canvas sem segurar o laço (o navegador codifica fora dele); sem `toBlob`, cai no `toDataURL`. */
+const encode = (canvas: HTMLCanvasElement): Promise<string> =>
+  new Promise((ok) => {
+    if (typeof canvas.toBlob !== 'function' || typeof URL.createObjectURL !== 'function') {
+      ok(canvas.toDataURL('image/png'));
+      return;
+    }
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        ok(canvas.toDataURL('image/png'));
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      thumbUrls.push(url);
+      ok(url);
+    }, 'image/png');
+  });
+
+/** Copia os pixels do alvo (de baixo para cima) para o canvas. */
+const blit = (canvas: HTMLCanvasElement, px: Uint8Array, size: number): void => {
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) img.data.set(px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4);
+  ctx.putImageData(img, 0, 0);
+};
+
 /**
  * Miniaturas 3D dos botões do HUD, renderizadas uma vez por partida com os próprios modelos do
  * jogo (mesmo nível de detalhe do preset), na cor da facção do jogador. Usa o renderizador da
- * partida com um alvo fora da tela — sem abrir um segundo contexto WebGL — e devolve PNGs
- * (data URL) que os botões mostram como imagem comum.
+ * partida com um alvo fora da tela — sem abrir um segundo contexto WebGL — e devolve imagens PNG
+ * que os botões mostram como imagem comum.
+ * 19/12: poucas por quadro e leitura dos pixels sem esperar a placa de vídeo (antes, as 69 de uma vez seguravam a
+ * entrada na partida por centenas de milissegundos). As imagens são as mesmas.
  */
-export function renderThumbnails(renderer: THREE.WebGLRenderer, slot: number): Partial<Record<ThumbKey, string>> {
+export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: number, alive: () => boolean = () => true): Promise<Partial<Record<ThumbKey, string>>> {
   const out: Partial<Record<ThumbKey, string>> = {};
   const rt = new THREE.WebGLRenderTarget(SIZE, SIZE, { samples: 4 });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
@@ -78,14 +112,6 @@ export function renderThumbnails(renderer: THREE.WebGLRenderer, slot: number): P
     accent: new THREE.MeshStandardMaterial({ color: factionColor(slot), roughness: 0.55, metalness: 0.1 }),
     glass: new THREE.MeshStandardMaterial({ color: '#4d6270', roughness: 0.2, metalness: 0.6, emissive: '#0f1d26' }),
   };
-  const pixels = new Uint8Array(SIZE * SIZE * 4);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SIZE;
-  const ctx = canvas.getContext('2d')!;
-  const prev = { target: renderer.getRenderTarget(), toneMapping: renderer.toneMapping, autoClear: renderer.autoClear };
-  const clear = new THREE.Color();
-  renderer.getClearColor(clear);
-  const prevAlpha = renderer.getClearAlpha();
 
   const add = (group: THREE.Group, l: ModelLayers, at?: [number, number, number]) => {
     for (const [geo, m] of [
@@ -100,7 +126,57 @@ export function renderThumbnails(renderer: THREE.WebGLRenderer, slot: number): P
     }
   };
 
-  const shoot = (key: ThumbKey, group: THREE.Group) => {
+  // a fila: cada item monta o modelo só na hora de fotografar
+  const shots: [ThumbKey, () => THREE.Group][] = [];
+  for (const type of Object.keys(BUILDINGS) as BuildingType[]) {
+    shots.push([
+      type,
+      () => {
+        const m = buildingModel(type);
+        const g = new THREE.Group();
+        add(g, m.base);
+        if (m.detail) add(g, m.detail);
+        if (m.moving) add(g, m.moving.layers, m.moving.pivot);
+        if (m.anims) m.anims.forEach((x, i) => add(g, x.layers, animRestPivot(m.anims!, i)));
+        for (const h of m.hatch ?? []) add(g, h.layers, h.pivot);
+        if (m.pump) {
+          add(g, m.pump.crank, m.pump.crankPivot);
+          add(g, m.pump.rod, m.pump.rodPivot);
+        }
+        return g;
+      },
+    ]);
+  }
+  for (const type of Object.keys(UNITS) as UnitType[]) {
+    shots.push([
+      type,
+      () => {
+        const g = new THREE.Group();
+        unitPieces(g, type, (to, l, at) => add(to, l, at), mats.body, false);
+        // frente (+x) virada para a câmera
+        g.rotation.y = -0.35;
+        return g;
+      },
+    ]);
+  }
+  for (const [key, make] of [
+    ['citizen', citizenModel],
+    ['recruit', recruitModel],
+  ] as const) {
+    shots.push([
+      key,
+      () => {
+        const g = new THREE.Group();
+        add(g, make());
+        g.rotation.y = -0.6;
+        return g;
+      },
+    ]);
+  }
+
+  // fotografa uma miniatura e pede os pixels (a leitura vai para a fila da placa; o mesmo alvo pode ser reusado em
+  // seguida, os comandos andam em ordem)
+  const shoot = (group: THREE.Group, px: Uint8Array): Promise<unknown> => {
     scene.add(group);
     // enquadra pelo volume do modelo, vista de três quartos de cima (como a câmera do jogo)
     const box = new THREE.Box3().setFromObject(group);
@@ -114,70 +190,74 @@ export function renderThumbnails(renderer: THREE.WebGLRenderer, slot: number): P
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
     renderer.render(scene, camera);
-    renderer.readRenderTargetPixels(rt, 0, 0, SIZE, SIZE, pixels);
-    const img = ctx.createImageData(SIZE, SIZE);
-    // o alvo é lido de baixo para cima: inverte as linhas
-    for (let y = 0; y < SIZE; y++) img.data.set(pixels.subarray((SIZE - 1 - y) * SIZE * 4, (SIZE - y) * SIZE * 4), y * SIZE * 4);
-    ctx.putImageData(img, 0, 0);
-    out[key] = canvas.toDataURL('image/png');
+    const read = renderer.readRenderTargetPixelsAsync(rt, 0, 0, SIZE, SIZE, px);
     scene.remove(group);
+    return read;
   };
 
+  const reads: Promise<void>[] = [];
   try {
-    renderer.toneMapping = THREE.NoToneMapping;
-    renderer.autoClear = false;
-    for (const type of Object.keys(BUILDINGS) as BuildingType[]) {
-      const m = buildingModel(type);
-      const g = new THREE.Group();
-      add(g, m.base);
-      if (m.detail) add(g, m.detail);
-      if (m.moving) add(g, m.moving.layers, m.moving.pivot);
-      if (m.anims) m.anims.forEach((x, i) => add(g, x.layers, animRestPivot(m.anims!, i)));
-      for (const h of m.hatch ?? []) add(g, h.layers, h.pivot);
-      if (m.pump) {
-        add(g, m.pump.crank, m.pump.crankPivot);
-        add(g, m.pump.rod, m.pump.rodPivot);
+    for (let i = 0; i < shots.length; i += THUMBS_PER_FRAME) {
+      if (i > 0) await nextFrame();
+      if (!alive()) break;
+      const prev = { target: renderer.getRenderTarget(), toneMapping: renderer.toneMapping, autoClear: renderer.autoClear };
+      const clear = new THREE.Color();
+      renderer.getClearColor(clear);
+      const prevAlpha = renderer.getClearAlpha();
+      try {
+        renderer.toneMapping = THREE.NoToneMapping;
+        renderer.autoClear = false;
+        for (const [key, make] of shots.slice(i, i + THUMBS_PER_FRAME)) {
+          const px = new Uint8Array(SIZE * SIZE * 4);
+          const read = shoot(make(), px);
+          reads.push(
+            read.then(async () => {
+              const canvas = document.createElement('canvas');
+              canvas.width = canvas.height = SIZE;
+              blit(canvas, px, SIZE);
+              out[key] = await encode(canvas);
+            }),
+          );
+        }
+      } finally {
+        renderer.setRenderTarget(prev.target);
+        renderer.toneMapping = prev.toneMapping;
+        renderer.autoClear = prev.autoClear;
+        renderer.setClearColor(clear, prevAlpha);
       }
-      shoot(type, g);
     }
-    for (const type of Object.keys(UNITS) as UnitType[]) {
-      const g = new THREE.Group();
-      unitPieces(g, type, (to, l, at) => add(to, l, at), mats.body, false);
-      // frente (+x) virada para a câmera
-      g.rotation.y = -0.35;
-      shoot(type, g);
-    }
-    for (const [key, l] of [
-      ['citizen', citizenModel()],
-      ['recruit', recruitModel()],
-    ] as const) {
-      const g = new THREE.Group();
-      add(g, l);
-      g.rotation.y = -0.6;
-      shoot(key, g);
-    }
+    await Promise.all(reads);
   } finally {
-    renderer.setRenderTarget(prev.target);
-    renderer.toneMapping = prev.toneMapping;
-    renderer.autoClear = prev.autoClear;
-    renderer.setClearColor(clear, prevAlpha);
     rt.dispose();
     for (const m of Object.values(mats)) m.dispose();
   }
   return out;
 }
 
+/** Solta as imagens da partida anterior (chamado quando um conjunto novo de miniaturas substitui o velho). */
+export function releaseThumbnails(keep: Partial<Record<string, string>>): void {
+  const live = new Set(Object.values(keep));
+  const old = thumbUrls.filter((u) => !live.has(u));
+  thumbUrls = thumbUrls.filter((u) => live.has(u));
+  for (const u of old) URL.revokeObjectURL(u);
+}
+
 const ICON = 128;
 const icons = new Map<UnitType, HTMLCanvasElement>();
+/** Ícones pedidos à placa de vídeo e ainda não lidos (null = a leitura falhou: sem ícone para o tipo). */
+const pendingIcons = new Map<UnitType, Promise<void> | null>();
 
 /**
  * Ícone da placa da tropa (2.5.5): silhueta clara do próprio modelo vista de lado, frente para a direita (um soldado só
  * nas esquadras), num cinza de luz suave e sem a cor da nação. Renderizado uma vez por tipo com o renderizador da
  * partida, num alvo fora da tela.
+ * 19/12: os pixels são lidos sem esperar a placa de vídeo; até chegarem (um ou dois quadros), devolve null e a placa
+ * desenha sem o ícone, redesenhando quando ele chega.
  */
-export function unitIcon(renderer: THREE.WebGLRenderer, type: UnitType): HTMLCanvasElement {
+export function unitIcon(renderer: THREE.WebGLRenderer, type: UnitType): HTMLCanvasElement | null {
   const hit = icons.get(type);
   if (hit) return hit;
+  if (pendingIcons.has(type)) return null;
   const rt = new THREE.WebGLRenderTarget(ICON, ICON, { samples: 4 });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
@@ -211,6 +291,8 @@ export function unitIcon(renderer: THREE.WebGLRenderer, type: UnitType): HTMLCan
   const clear = new THREE.Color();
   renderer.getClearColor(clear);
   const prevAlpha = renderer.getClearAlpha();
+  const px = new Uint8Array(ICON * ICON * 4);
+  let read: Promise<unknown>;
   try {
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.autoClear = false;
@@ -218,20 +300,31 @@ export function unitIcon(renderer: THREE.WebGLRenderer, type: UnitType): HTMLCan
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
     renderer.render(scene, camera);
-    const px = new Uint8Array(ICON * ICON * 4);
-    renderer.readRenderTargetPixels(rt, 0, 0, ICON, ICON, px);
-    const ctx = canvas.getContext('2d')!;
-    const img = ctx.createImageData(ICON, ICON);
-    for (let y = 0; y < ICON; y++) img.data.set(px.subarray((ICON - 1 - y) * ICON * 4, (ICON - y) * ICON * 4), y * ICON * 4);
-    ctx.putImageData(img, 0, 0);
+    read = renderer.readRenderTargetPixelsAsync(rt, 0, 0, ICON, ICON, px);
+  } catch (err) {
+    rt.dispose();
+    mat.dispose();
+    throw err;
   } finally {
     renderer.setRenderTarget(prev.target);
     renderer.toneMapping = prev.toneMapping;
     renderer.autoClear = prev.autoClear;
     renderer.setClearColor(clear, prevAlpha);
-    rt.dispose();
-    mat.dispose();
   }
-  icons.set(type, canvas);
-  return canvas;
+  const job = read
+    .then(() => {
+      blit(canvas, px, ICON);
+      icons.set(type, canvas);
+      pendingIcons.delete(type);
+    })
+    .catch((err: unknown) => {
+      pendingIcons.set(type, null);
+      console.warn('Ícone da placa indisponível', type, err);
+    })
+    .finally(() => {
+      rt.dispose();
+      mat.dispose();
+    });
+  pendingIcons.set(type, job);
+  return null;
 }

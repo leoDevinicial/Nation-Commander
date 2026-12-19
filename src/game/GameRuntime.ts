@@ -18,7 +18,7 @@ import type { GameClient } from '../net/GameClient.ts';
 import { useHudStore, type PointerMode, type SelectedBuildingInfo } from '../state/useHudStore.ts';
 import { gfxEvents } from '../lib/clientDiag.ts';
 import { BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
-import { renderThumbnails, unitIcon } from './render/Thumbnails.ts';
+import { releaseThumbnails, renderThumbnails, unitIcon } from './render/Thumbnails.ts';
 import { UnitPlate } from './render/UnitPlate.ts';
 import { factionColor } from './render/palette.ts';
 import { CameraController, blastShakeAmount } from './render/CameraController.ts';
@@ -687,11 +687,14 @@ export class GameRuntime {
     // miniaturas 3D dos botões: logo depois do primeiro quadro, para não atrasar a entrada
     window.setTimeout(() => {
       if (this.disposed || this.battleOp !== null) return;
-      try {
-        useHudStore.getState().set({ thumbs: renderThumbnails(this.renderer, this.mySlot) });
-      } catch (err) {
-        console.warn('Miniaturas indisponíveis', err);
-      }
+      // poucas por quadro e sem esperar a placa de vídeo (19/12): a entrada na partida não trava
+      renderThumbnails(this.renderer, this.mySlot, () => !this.disposed)
+        .then((thumbs) => {
+          if (this.disposed) return;
+          useHudStore.getState().set({ thumbs });
+          releaseThumbnails(thumbs);
+        })
+        .catch((err: unknown) => console.warn('Miniaturas indisponíveis', err));
     }, 50);
   }
 
