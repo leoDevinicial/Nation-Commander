@@ -18,7 +18,9 @@ import type { GameClient } from '../net/GameClient.ts';
 import { useHudStore, type PointerMode, type SelectedBuildingInfo } from '../state/useHudStore.ts';
 import { gfxEvents } from '../lib/clientDiag.ts';
 import { BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
-import { renderThumbnails } from './render/Thumbnails.ts';
+import { renderThumbnails, unitIcon } from './render/Thumbnails.ts';
+import { UnitPlate } from './render/UnitPlate.ts';
+import { factionColor } from './render/palette.ts';
 import { CameraController, blastShakeAmount } from './render/CameraController.ts';
 import { Effects } from './render/Effects.ts';
 import { FireLayer, fireLevel, type FireSite } from './render/FireLayer.ts';
@@ -30,7 +32,7 @@ import { heatSources } from './render/vfx/heat.ts';
 import { airExplosion, buildingExplosion, vehicleExplosion } from './render/vfx/explosions.ts';
 import { disposeSharedResources } from './render/palette.ts';
 import { RIPPLE, RocketLayer } from './render/RocketLayer.ts';
-import { useLangStore } from '../i18n/index.ts';
+import { t as tr, useLangStore } from '../i18n/index.ts';
 import { TrackMarks } from './render/TrackMarks.ts';
 import { Projectiles } from './render/Projectiles.ts';
 import { BIOME_TINT, buildTerrain, type TerrainHandle } from './render/TerrainFactory.ts';
@@ -402,6 +404,12 @@ export class GameRuntime {
   private ghostCell: Cell | null = null;
   private keys = new Set<string>();
   private pointer = { x: 0, y: 0, inside: false };
+  /** Mouse de verdade sobre o mapa (toque não tem cursor: sem placa por cima). */
+  private mouse = false;
+  /** Placas das tropas (2.5.5): a do cursor e a seleção pequena; `updatePlates`. */
+  private plates: UnitPlate[] = [];
+  private hoverUnit: number | null = null;
+  private hoverAt = 0;
   private drag: { x: number; y: number; active: boolean; button: number } | null = null;
   /** Posição de tela usada para o fantasma de construção (cursor no mouse, último toque no touch). */
   private ghostAt = { x: 0, y: 0 };
@@ -2276,6 +2284,7 @@ export class GameRuntime {
       v.setDescent(t.snap.descent, t.snap.descentSecs, dt);
       v.setCamo(t.snap.camo === true);
     }
+    this.updatePlates(dt, now);
     const sites = this.fireSites;
     sites.length = 0;
     // com o colisor do modelo (16/12) um estágio custa ~0,3–2 ms: dois prédios por quadro; sem destruição detalhada
@@ -4923,6 +4932,7 @@ export class GameRuntime {
       this.touch.move(touchPoint(e));
       return;
     }
+    this.mouse = true;
     const dx = e.clientX - this.pointer.x;
     const dy = e.clientY - this.pointer.y;
     this.pointer.x = e.clientX;
@@ -5089,6 +5099,99 @@ export class GameRuntime {
    * Navio de transporte (03/11): botão direito no próprio navio com tropas de terra selecionadas = embarcar; com
    * navios carregados selecionados, botão direito na terra = desembarcar na costa mais perto (o resto da seleção anda).
    */
+
+  /**
+   * Placas das tropas (2.5.5): a tropa sob o cursor e, com até 3 tropas selecionadas, cada uma delas (só infantaria e
+   * veículos de terra; no máximo 4 placas). A placa toma o lugar da barra fina dessas tropas, que segue animando
+   * escondida e dá à placa o preenchimento, o rastro e o pulso. Some na visão aproximada e na primeira pessoa.
+   */
+  private updatePlates(dt: number, now: number): void {
+    const off = this.cameraCtl.closeUp || this.fpv.active || this.battleOp !== null;
+    if (now - this.hoverAt > 90) {
+      this.hoverAt = now;
+      this.hoverUnit = null;
+      if (!off && this.mouse && this.pointer.inside && !this.drag?.active && this.mode.kind === 'normal') {
+        const g = this.groundAt(this.pointer.x, this.pointer.y);
+        const id = g ? this.pickEntity(g) : null;
+        if (id !== null && this.units.has(id)) this.hoverUnit = id;
+      }
+    }
+    const want: number[] = [];
+    const land = (id: number) => {
+      const u = this.units.get(id);
+      return !!u && !UNITS[u.snap.type].naval && u.snap.hp > 0;
+    };
+    if (!off) {
+      if (this.hoverUnit !== null && land(this.hoverUnit)) want.push(this.hoverUnit);
+      if (this.selection.size <= 3) for (const id of this.selection) if (want.length < 4 && !want.includes(id) && land(id)) want.push(id);
+    }
+    const plates = this.plates;
+    for (const p of plates) p.wanted = p.id !== null && want.includes(p.id);
+    for (const id of want) {
+      if (plates.some((p) => p.id === id)) continue;
+      // placa livre (ou a que mais já sumiu); a tela pequena ganha placa menor
+      let p = plates.find((q) => !q.wanted && q.alpha === 0);
+      if (!p && plates.length < 4) {
+        const w = this.renderer.domElement.clientWidth || 1;
+        p = new UnitPlate(w < 700 ? 196 : 246, Math.min(2.5, window.devicePixelRatio || 1));
+        plates.push(p);
+        this.scene.add(p.mesh);
+      }
+      if (!p) p = plates.filter((q) => !q.wanted).sort((a, b) => a.alpha - b.alpha)[0];
+      if (!p) break;
+      const t = this.units.get(id)!;
+      p.id = id;
+      p.wanted = true;
+      p.alpha = 0;
+      p.bar = t.visual.hp;
+      p.anchor = t.visual.hp.group;
+    }
+    const w = this.renderer.domElement.clientWidth || 1;
+    const h = this.renderer.domElement.clientHeight || 1;
+    for (const p of plates) {
+      const t = p.id !== null ? this.units.get(p.id) : undefined;
+      // a tropa que morreu ou saiu da visão: a placa some no lugar onde estava
+      if (!t) p.wanted = false;
+      const snap = t?.snap;
+      p.update(
+        dt,
+        snap
+          ? {
+              name: tr(UNITS[snap.type].label),
+              hp: snap.hp,
+              maxHp: snap.maxHp,
+              color: factionColor(snap.owner),
+              icon: this.plateIcon(snap.type),
+            }
+          : null,
+        w,
+        h,
+      );
+      if (p.alpha === 0 && !p.wanted) {
+        p.id = null;
+        p.bar = null;
+        p.anchor = null;
+      }
+    }
+    for (const t of this.units.values()) t.visual.hp.suppressed = false;
+    for (const p of plates) if (p.id !== null && p.alpha > 0.35) {
+      const t = this.units.get(p.id);
+      if (t) t.visual.hp.suppressed = true;
+    }
+  }
+
+  /** Ícone da placa: renderizado uma vez por tipo (um por quadro, para não pesar). */
+  private plateIcon(type: UnitType): HTMLCanvasElement | null {
+    if (this.plateIconFailed.has(type)) return null;
+    try {
+      return unitIcon(this.renderer, type);
+    } catch (err) {
+      this.plateIconFailed.add(type);
+      console.warn('Ícone da placa indisponível', type, err);
+      return null;
+    }
+  }
+  private readonly plateIconFailed = new Set<UnitType>();
 
   private navalOrder(ids: number[], hit: number | null, p: THREE.Vector2): boolean {
     const naval = (id: number) => {
@@ -5645,6 +5748,7 @@ export class GameRuntime {
     for (const t of this.units.values()) t.visual.dispose();
     for (const t of this.buildings.values()) t.visual.dispose();
     this.effects.dispose();
+    for (const p of this.plates) p.dispose();
     for (const c of this.collapses) this.endCollapse(c);
     this.collapses = [];
     this.rubble.dispose();

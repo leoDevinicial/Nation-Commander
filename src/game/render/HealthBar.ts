@@ -168,6 +168,14 @@ export class HealthBar {
     return this.alpha;
   }
 
+  /** Pulso do último golpe (0–1, decai sozinho). */
+  get pulseLevel(): number {
+    return this.pulse;
+  }
+
+  /** Placa da tropa à vista (2.5.5): a barra segue animando (a placa lê `fill`, `trailEnd` e o pulso), mas não se desenha. */
+  suppressed = false;
+
   set(fraction: number): void {
     if (this.dead) return;
     const f = Math.max(0, Math.min(1, fraction));
@@ -217,6 +225,7 @@ export class HealthBar {
       // escondida: fica pronta na vida atual, sem rastro velho para a próxima vez
       this.shown = this.trail = this.target;
       this.hold = this.pulse = 0;
+      this.draw(this.target, this.target, 0);
       return;
     }
     // preenchimento: desce rápido (o golpe se lê na hora) e sobe devagar (reparo, cura)
@@ -238,6 +247,7 @@ export class HealthBar {
     const h = this.height * (1 + 0.28 * p);
     this.mesh.scale.y = h;
     (u.uSize!.value as THREE.Vector2).set(this.width, h);
+    if (this.suppressed) this.group.visible = false;
   }
 
   private draw(f: number, trail: number, trailA: number): void {

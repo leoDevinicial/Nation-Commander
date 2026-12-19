@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.5',
+    date: '19/12/2026',
+    items: [
+      "Placa da tropa, pelo desenho do responsável pelo projeto: ao passar o mouse sobre uma tropa de infantaria ou um veículo, ou ao selecionar até três deles, aparece uma placa grafite de cantos chanfrados com o ícone da tropa em silhueta, o nome, a barra de vida e a vida em números (como 78 / 100), presa à tropa por um ponteiro. A barra desce suave a cada golpe, mostra por um instante o trecho perdido, pulsa de leve, e o número acompanha a barra. A faixa embaixo do ícone tem a cor da nação. Com muitas tropas selecionadas, fica a barra fina.",
+    ],
+  },
+  {
     version: '2.5.4',
     date: '19/12/2026',
     items: [
