@@ -374,8 +374,10 @@ export function withSurf<T extends THREE.Material>(m: T): T {
  * (marrom, escuro e claro), então a mesma estampa vira floresta no verde e deserto na areia. Só nas peças com `aCamo`
  * (gravado por `finishSoldierPart`); sem o atributo, nada muda. A estampa usa a posição da própria peça (antes da
  * instância), então acompanha o braço e a perna na animação sem escorregar. Bordas suavizadas pela derivada (sem serrilhado).
+ * Veículos (19/12, tanque-piloto): o valor de `aCamo` é a escala da estampa (1 na farda, ~0,1 no tanque) e o tom claro
+ * pesa `vehicleLight` nas manchas grandes.
  */
-const CAMO = { scale: 30, brown: [0.66, 0.58, 0.47] as const, deep: 0.46, light: [1.24, 1.2, 1.06] as const };
+const CAMO = { scale: 30, brown: [0.66, 0.58, 0.47] as const, deep: 0.46, light: [1.24, 1.2, 1.06] as const, vehicleLight: 0.5 };
 function withCamo<T extends THREE.Material>(m: T): T {
   if (m.userData.camo) return m;
   m.userData.camo = true;
@@ -403,9 +405,10 @@ function withCamo<T extends THREE.Material>(m: T): T {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        if (vCamo > 0.5) {
-          // domínio torcido: manchas de contorno orgânico (não bolhas redondas), um pouco esticadas na vertical
-          vec3 cq = vCamoP * vec3(${CAMO.scale.toFixed(1)}, ${(CAMO.scale * 0.72).toFixed(1)}, ${CAMO.scale.toFixed(1)});
+        if (vCamo > 0.001) {
+          // domínio torcido: manchas de contorno orgânico (não bolhas redondas), um pouco esticadas na vertical; o valor
+          // de aCamo é a escala (1 na farda; menor no veículo, manchas maiores)
+          vec3 cq = vCamoP * vec3(${CAMO.scale.toFixed(1)}, ${(CAMO.scale * 0.72).toFixed(1)}, ${CAMO.scale.toFixed(1)}) * vCamo;
           cq += (vec3(camoN(cq * 0.55 + 3.0), camoN(cq * 0.55 + 17.0), camoN(cq * 0.55 + 29.0)) - 0.5) * 1.6;
           float ca = camoN(cq) * 0.7 + camoN(cq * 2.6 + 11.0) * 0.3;
           float cb = camoN(cq * 1.3 + 31.0) * 0.7 + camoN(cq * 2.8 + 5.0) * 0.3;
@@ -414,14 +417,16 @@ function withCamo<T extends THREE.Material>(m: T): T {
           float cDeep = smoothstep(0.64 - cw, 0.64 + cw, ca) * smoothstep(0.5 - cw, 0.5 + cw, cb);
           float cLight = smoothstep(0.58 - cw, 0.58 + cw, cb) * (1.0 - cDark);
           vec3 cc = diffuseColor.rgb;
+          // no veículo (escala < 1) o tom claro pesa menos: manchas grandes claras deixavam o tanque cáqui de longe
+          float cLk = vCamo < 0.5 ? ${CAMO.vehicleLight.toFixed(2)} : 1.0;
           cc = mix(cc, cc * ${v3(CAMO.brown)}, cDark);
           cc = mix(cc, cc * ${CAMO.deep.toFixed(3)}, cDeep);
-          cc = mix(cc, cc * ${v3(CAMO.light)}, cLight);
+          cc = mix(cc, cc * ${v3(CAMO.light)}, cLight * cLk);
           diffuseColor.rgb = cc;
         }`,
       );
   };
-  m.customProgramCacheKey = () => prevKey() + '-camo1';
+  m.customProgramCacheKey = () => prevKey() + '-camo2';
   return m;
 }
 
@@ -546,6 +551,27 @@ export const eraUnitBodyMaterial = (era: number, naval = false) => {
     );
   if (!d) return bodyMaterial();
   return cached(`unit-body-e${era}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, color: d.color, roughness: d.roughness, metalness: d.metalness, envMapIntensity: 0.8 }), { weather: 0.7, seams: true });
+};
+
+/**
+ * Corpo dos veículos no padrão novo (19/12, tanque-piloto, `models/pilotTank.ts`): o tom e o desgaste da era, a
+ * superfície por vértice (`aSurf`: tinta fosca da blindagem, aço da esteira, borracha) e a camuflagem em manchas grandes
+ * (`aCamo`). A tinta de blindado é fosca: um passo mais áspera e menos metálica que a lataria das outras tropas da era.
+ * Só as peças com `aCamo` usam este material (`UnitVisual`); as outras seguem com `eraUnitBodyMaterial`.
+ * `raised`: torre e canhão. A lama do shader vai pela altura local da peça, e a torre e o cano ficam perto de y = 0 no
+ * próprio referencial: sem isto, saíam inteiros cor de barro (o tanque anterior tinha o cano bege por isso).
+ */
+export const eraUnitCamoMaterial = (era: number, raised = false): THREE.Material => {
+  const d = UNIT_ERA_BODY[era];
+  const m = cached(
+    `unit-camo-e${d ? era : 1}${raised ? '-up' : ''}`,
+    () =>
+      d
+        ? new THREE.MeshStandardMaterial({ vertexColors: true, color: d.color, roughness: Math.min(0.9, d.roughness + 0.12), metalness: Math.max(0.06, d.metalness - 0.1), envMapIntensity: 0.65 })
+        : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.1, envMapIntensity: 0.6 }),
+    { weather: d ? 0.7 : 0.9, seams: true, grade: true, gradeBase: false, rim: 0.06, mud: !raised },
+  );
+  return withCamo(withSurf(m));
 };
 
 /**

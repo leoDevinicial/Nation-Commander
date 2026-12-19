@@ -160,6 +160,9 @@ export const SURFACE = {
   composite: [0.14, -0.2],
   exhaust: [-0.18, 0.42],
   tire: [0.3, -0.25],
+  /** veículos no padrão novo (19/12, tanque-piloto): tinta fosca da blindagem e aço sujo da esteira */
+  armor: [0.06, -0.08],
+  tread: [0.02, 0.16],
 } as const satisfies Record<string, readonly [number, number]>;
 export type Surface = keyof typeof SURFACE;
 
@@ -188,6 +191,7 @@ export function finishSoldierPart(g: THREE.BufferGeometry, o: FinishOpts = {}): 
   const n = pos.count;
   const out = new Float32Array(n * 2);
   const camo = o.camo ? new Float32Array(n) : null;
+  const camoScale = o.camoScale ?? 1;
   const cache = new Map<number, Surface | null>();
   for (let i = 0; i < n; i++) {
     const r = col.getX(i);
@@ -206,7 +210,7 @@ export function finishSoldierPart(g: THREE.BufferGeometry, o: FinishOpts = {}): 
     }
     if (camo) {
       tmp.setRGB(r, gg, bb);
-      if (o.camo!.has('#' + tmp.getHexString())) camo[i] = 1;
+      if (o.camo!.has('#' + tmp.getHexString())) camo[i] = camoScale;
     }
     // oclusão: até 22% mais escuro nas faces viradas para baixo; tom com ±3% de variação lenta (só nos tecidos)
     const ny = nor.getY(i);
@@ -235,11 +239,13 @@ export function finishSoldierPart(g: THREE.BufferGeometry, o: FinishOpts = {}): 
 
 /**
  * Acabamento do soldado-piloto (19/12): `facet` troca o sombreamento liso por uma normal por face; `camo` lista as cores
- * (em `#rrggbb`) que recebem a estampa de camuflagem (`aCamo`, desenhada pelo `unitPartMaterial`).
+ * (em `#rrggbb`) que recebem a estampa de camuflagem (`aCamo`, desenhada pelo `unitPartMaterial`). `camoScale` é o
+ * tamanho da estampa (1 = farda; o veículo usa manchas bem maiores), gravado no próprio `aCamo`.
  */
 export interface FinishOpts {
   facet?: boolean;
   camo?: Set<string>;
+  camoScale?: number;
 }
 
 /** O mesmo acabamento para as outras peças com superfícies (navios, 14/12). */

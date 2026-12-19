@@ -203,6 +203,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Padrão novo dos soldados (19/12, 2.5.14, `docs/SOLDADO_PILOTO.md`): todos os militares a pé e os recrutas, facetados
   (`finishSoldierPart` `facet`) e camuflados (`camo` → `aCamo`, `withCamo`), em `render/models/pilotSoldier.ts` (`pilotTorso`
   com colete e `extras` da tropa, `pilotArms`, `pilotLegs`, `pilotHead`); espião e cidadãos só facetados.
+  Tanque-piloto (19/12, `docs/TANQUE_PILOTO.md`, aguardando aprovação): o `tank` no padrão novo em `render/models/pilotTank.ts`
+  (chapas facetadas, rodagem cheia por `finishPilotRig`, camuflagem com escala no `aCamo`, `eraUnitCamoMaterial`; torre e
+  canhão sem a lama pela altura local, `raised`); os outros veículos seguem como eram.
   Balanço lateral da arma na marcha (19/12, 2.5.9): mola `man.sway` na fase da troca de apoio, peso da arma, `SWAY` no `UnitVisuals`.
   Cidadãos e recrutas (13/12, seção 11) usam o mesmo rig em lote (`render/walkers.ts`, `WalkerBatch`; `civilianMotion`,
   `recruitMotion`): o civil anda solto (braços balançando), o recruta marcha; teste `src/test/caminhantes.test.ts`.

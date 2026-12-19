@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../../shared/sim/config.ts';
 import { C, layers, PartBuilder, type ModelLayers } from './kit.ts';
 import { beginSoldiers, civilianMotion, disposeSoldierMotion, endSoldiers, soldier, soldierTheater, stillSoldiers, type Kit, type SoldierMotion } from './soldiers.ts';
+import { pilotIdler, pilotLinks, pilotRoadWheel, pilotSprocket, pilotTank, PILOT_PITCH } from './pilotTank.ts';
 import { buildCarrier, buildCargoShip, buildFishingBoat, buildFrigateEra1, buildFrigateEra2, buildFrigateEra4, buildL402, buildMissileSubmarine, buildSubmarine } from './naval.ts';
 
 /**
@@ -75,6 +76,8 @@ interface Rig {
   sprockets: V3[];
   idlers: V3[];
   rolling: Map<string, { r: number; w: number; at: V3[] }>;
+  /** Rodagem no padrão novo (19/12, tanque-piloto): rodas, motriz, tensora e elos de `pilotTank.ts`, um jogo por lado. */
+  pilot?: true;
 }
 let rig: Rig | null = null;
 
@@ -85,6 +88,7 @@ const SPROCKET_R = 0.16;
 const IDLER_R = 0.13;
 
 function finishRig(r: Rig): UnitMotion {
+  if (r.pilot) return finishPilotRig(r);
   let treads: UnitMotion['treads'] = null;
   if (r.treads.length) {
     const links: NonNullable<UnitMotion['treads']>['links'] = [];
@@ -146,6 +150,28 @@ function finishRig(r: Rig): UnitMotion {
       g.box(0.05, 0.03, w + 0.01, '#1c1d1e', [Math.cos(a) * rad, Math.sin(a) * rad, 0], [0, 0, a]);
     }
     wheels.push({ geo: g.build(), at, r: rad, kind: 'tire' });
+  }
+  return { treads, wheels, soldiers: null };
+}
+
+/**
+ * Rodagem do tanque-piloto: as mesmas peças animadas (elos por lado, rodas com o pivô no eixo), com as geometrias de
+ * `pilotTank.ts`. O detalhe das rodas fica só no lado de fora, então cada lado tem o seu jogo (espelhado).
+ */
+function finishPilotRig(r: Rig): UnitMotion {
+  const links = r.treads.map((t) => ({ z: t.z, ...pilotLinks(t.z) }));
+  const t0 = r.treads[0]!;
+  const treads: UnitMotion['treads'] = { links, pitch: PILOT_PITCH, gauge: Math.abs(t0.z), width: t0.width, length: t0.length };
+  const wheels: UnitMotion['wheels'] = [];
+  const road = [...r.road.values()].flatMap((e) => e.at);
+  const rad = [...r.road.values()][0]?.r ?? 0.19;
+  for (const side of [1, -1]) {
+    const at = road.filter((a) => Math.sign(a[2]) === side);
+    if (at.length) wheels.push({ geo: pilotRoadWheel(side), at, r: rad, kind: 'road' });
+    const sp = r.sprockets.filter((a) => Math.sign(a[2]) === side);
+    if (sp.length) wheels.push({ geo: pilotSprocket(side), at: sp, r: SPROCKET_R, kind: 'drive' });
+    const id = r.idlers.filter((a) => Math.sign(a[2]) === side);
+    if (id.length) wheels.push({ geo: pilotIdler(side), at: id, r: IDLER_R, kind: 'drive' });
   }
   return { treads, wheels, soldiers: null };
 }
@@ -417,12 +443,21 @@ function trackDetail(b: PartBuilder, length: number, z: number, height: number, 
   for (const x of [-L * 0.45, L * 0.35]) b.cyl(0.05, 0.05, 0.05, C.metal, [x, height - 0.06, z + side * 0.6], [Math.PI / 2, 0, 0], 6);
 }
 
+/** Tanque (19/12): o tanque-piloto do padrão novo dos veículos (`pilotTank.ts`); o Tanque Moderno segue no T-90M. */
 function buildTank(): BuiltUnit {
-  return t90(false);
+  const { gear, ...unit } = pilotTank();
+  if (rig) {
+    rig.pilot = true;
+    rig.treads.push(...gear.treads);
+    rig.road.set('pilot', { r: gear.wheelR, w: 0, color: '', at: gear.road });
+    rig.sprockets.push(...gear.sprockets);
+    rig.idlers.push(...gear.idlers);
+  }
+  return unit;
 }
 
 /**
- * Tanque no estilo T-90 (o comum) e T-90M (o moderno). Casco baixo e comprido com glacis em cunha
+ * Tanque no estilo T-90M (o Tanque Moderno; o `modern = false` era o tanque comum até o tanque-piloto de 19/12). Casco baixo e comprido com glacis em cunha
  * coberto de blindagem reativa em "V", seis rodas de apoio grandes à mostra e saias de borracha
  * com painéis reativos só na frente; torre arredondada com os blocos reativos em "V" na frente, os
  * bloqueadores infravermelhos (Shtora) dos dois lados do canhão, cúpula do comandante com

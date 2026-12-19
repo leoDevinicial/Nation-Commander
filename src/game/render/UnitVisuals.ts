@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../shared/sim/config.ts';
 import { HealthBar, selectionRing } from './HealthBar.ts';
-import { accentMaterial, bodyMaterial, climateUniforms, eraUnitBodyMaterial, glassMaterial, unitPartMaterial } from './materials.ts';
+import { accentMaterial, bodyMaterial, climateUniforms, eraUnitBodyMaterial, eraUnitCamoMaterial, glassMaterial, unitPartMaterial } from './materials.ts';
 import { layers, type ModelLayers } from './models/kit.ts';
 import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts';
 import { LEG, LEG_SIDE, NECK, WEAPON_PROFILES, type SoldierMotion, type SoldierPose, type WeaponProfile } from './models/soldiers.ts';
@@ -300,16 +300,27 @@ function rankChevrons(rank: number): THREE.Group {
   return g;
 }
 
-function layerMeshes(l: ModelLayers, owner: number, era = 1, naval = false): THREE.Mesh[] {
+/**
+ * Corpo de um veículo na era: o do padrão novo (camuflado, `aCamo`) ou o de sempre. `raised`: peça da torre (torre,
+ * canhão, casulo), sem a lama pela altura local (ver `eraUnitCamoMaterial`).
+ */
+function unitBodyMaterial(geo: THREE.BufferGeometry, era: number, naval: boolean, raised = false): THREE.Material {
+  return geo.getAttribute('aCamo') ? eraUnitCamoMaterial(era, raised) : eraUnitBodyMaterial(era, naval);
+}
+
+function layerMeshes(l: ModelLayers, owner: number, era = 1, naval = false, raised = false): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
   for (const [geo, mat] of [
-    [l.body, eraUnitBodyMaterial(era, naval)],
+    [l.body, unitBodyMaterial(l.body, era, naval, raised)],
     [l.accent, accentMaterial(owner)],
     [l.glass, glassMaterial()],
   ] as const) {
     if (!geo.getAttribute('position')) continue;
     const m = new THREE.Mesh(geo, mat);
-    if (geo === l.body) m.userData.unitBody = true;
+    if (geo === l.body) {
+      m.userData.unitBody = true;
+      if (raised) m.userData.raised = true;
+    }
     m.castShadow = true;
     m.receiveShadow = true;
     out.push(m);
@@ -616,7 +627,7 @@ export class UnitVisual {
     if (era === this.era) return;
     this.era = era;
     this.group.traverse((o) => {
-      if (o.userData.unitBody && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = eraUnitBodyMaterial(era, !!UNITS[this.type].naval);
+      if (o.userData.unitBody && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = unitBodyMaterial((o as THREE.Mesh).geometry, era, !!UNITS[this.type].naval, !!o.userData.raised);
       else if (o.userData.unitPart && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = unitPartMaterial(era);
     });
   }
@@ -637,7 +648,7 @@ export class UnitVisual {
     if (model.turret) {
       this.turret = new THREE.Group();
       this.turret.position.set(...model.turretPivot);
-      for (const m of layerMeshes(model.turret, owner, era, !!UNITS[type].naval)) this.turret.add(m);
+      for (const m of layerMeshes(model.turret, owner, era, !!UNITS[type].naval, true)) this.turret.add(m);
       this.body.add(this.turret);
     }
     // lentes acesas (Shtora do tanque do Futuro Próximo): disco brilhante e halo aditivo, sem sombra
@@ -674,7 +685,7 @@ export class UnitVisual {
       mount.position.set(...def.pivot);
       mount.rotation.z = def.elev;
       const barrel = new THREE.Group();
-      for (const m of layerMeshes(def.layers, owner, era)) {
+      for (const m of layerMeshes(def.layers, owner, era, false, true)) {
         m.position.y = -(def.lift ?? 0);
         barrel.add(m);
       }
