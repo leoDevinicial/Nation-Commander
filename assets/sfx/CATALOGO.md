@@ -868,3 +868,11 @@ drone, marinha, fanfarra de era, motores, apito do navio, resposta pelo rádio (
 Sem gravação ou em aberto:
 - **Sob ataque** (`ui('attack')`): o toque curto sintetizado só soa enquanto a sirene gravada não carregou.
 - **Motores e obras** não têm sintetizado de reserva: sem o arquivo, ficam calados (como antes do lote 36).
+
+## Tripulação do tanque sob ataque (19/12, 2.5.7)
+
+Fala enviada pelo responsável pelo projeto (gerada no ElevenLabs), original em `originais/tripulacao/tanque-sob-ataque.mp3`.
+Recortada nos silêncios, mono e no nível médio das falas de rádio (−22 dB): `public/sfx/tanque-tripulacao-ataque-1.mp3`.
+Toca em `AudioService.tankCrew()` quando um tanque (`tank`, `mbt`) do jogador é atacado, bem rara de propósito: no
+máximo uma vez a cada 4 min (`TANK_CREW_EVERY`) e em 1 de cada 4 ataques depois disso (`TANK_CREW_CHANCE`); quando toca,
+o aviso do assessor fica para a próxima.

@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.7',
+    date: '19/12/2026',
+    items: [
+      "Rádio da tripulação do tanque: de vez em quando, bem raramente, quando um dos seus tanques é atacado, a própria tripulação avisa pelo rádio que está sob ataque. Obrigado ao responsável pelo projeto pela gravação.",
+    ],
+  },
+  {
     version: '2.5.6',
     date: '19/12/2026',
     items: [

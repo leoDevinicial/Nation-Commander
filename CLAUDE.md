@@ -135,6 +135,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   combate toca gravações (sem o arquivo, cai no sintetizado), mais guerra ao longe (`warAt`), energia desligando
   (`powerDown`), sirenes (aviso de ataque e silo armado), vento ambiente, chuva, vento de neve e o trabalho dos prédios
   (`PRODUCTION_SFX`) em loop e o ronco da salva (`rocketSalvo`).
+  Tripulação do tanque sob ataque (2.5.7, `tankCrew`): rara de propósito (4 min + 25%), no lugar do aviso do assessor quando toca.
   Lote novo: guardar e catalogar, recortar em `scripts/sfx-preparar.py`, ligar no `SAMPLES` e calibrar o ganho contra o
   sintetizado; o que ainda falta gravar está no fim do catálogo.
 - Trilha sonora (`public/music/`, `docs/TRILHA_SONORA.md`): 4 faixas trocadas por estado de ameaça (`threat.ts`) com crossfade de

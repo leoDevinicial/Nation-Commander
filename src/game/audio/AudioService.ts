@@ -256,6 +256,8 @@ const SFX = {
   thunder: ['trovao-1', 'trovao-2'],
   // bordo do drone de asa fixa (lote 34, em loop): hélice do turboélice e vento
   droneOnboard: ['drone-asa-fixa-1', 'drone-asa-fixa-2'],
+  // tripulação do tanque avisando que está sob ataque (19/12, gravação enviada pelo responsável; rara de propósito)
+  tankCrew: ['tanque-tripulacao-ataque-1'],
   // marinha (lote 35): canhão da fragata, torpedo dos submarinos, a explosão na água e o navio afundando
   navalGun: ['canhao-naval-1', 'canhao-naval-2'],
   torpedo: ['torpedo-lancamento-1', 'torpedo-lancamento-2'],
@@ -448,6 +450,9 @@ export type AnnounceId = 'research' | 'attack' | 'era' | 'contact' | 'war_us' | 
 const ANNOUNCE_EVERY: Record<AnnounceId, number> = { research: 4, attack: 45, era: 10, contact: 8, war_us: 10, nuclear_ours: 10, nuclear_other: 30, project: 10, satellite: 10, pact_offer: 20, cash: 180, tsunami: 10 };
 // uns 3 dB acima da energia do anúncio mundial gravado (`calibrar.cjs`): a fala fica clara sem gritar
 const RADIO_GAIN = 0.3;
+/** Fala da tripulação do tanque sob ataque: intervalo mínimo (s) e chance em cada ataque depois dele. */
+const TANK_CREW_EVERY = 240;
+const TANK_CREW_CHANCE = 0.25;
 /** Narrador do tutorial: no nível da resposta pelo rádio (fala clara por cima do jogo). */
 const NARRATION_GAIN = 0.42;
 /** Enquanto o narrador fala: música e o resto do mundo (ambiente, combate, produção) descem; a interface não. */
@@ -468,6 +473,7 @@ export const EXTRA_SAMPLES = [
   ...SFX.rain,
   ...SFX.snowWind,
   ...SFX.droneOnboard,
+  ...SFX.tankCrew,
   ...SFX.engineTracked,
   ...SFX.engineWheeled,
   ...SFX.shipUnderway,
@@ -3707,6 +3713,29 @@ export class AudioService {
     this.radioVoice = { order, end: now + buf.duration, stop: () => src.stop() };
   }
   private lastRadio: string | null = null;
+
+  /**
+   * Tripulação do tanque pelo rádio quando o tanque do jogador é atacado (2.5.7): bem rara de propósito, no máximo uma
+   * vez a cada 4 min e só em 1 de cada 4 ataques que passam desse prazo; nunca por cima do narrador, de um aviso ou de
+   * outra fala. Devolve se tocou (aí o aviso do assessor fica para a próxima).
+   */
+  tankCrew(): boolean {
+    if (!this.ready || !this.useSamples || !this.ctx || this.narration || this.announcing) return false;
+    const now = this.ctx.currentTime;
+    if (this.radioVoice && now < this.radioVoice.end) return false;
+    if (now - (this.lastPlayed.get('tank_crew') ?? -Infinity) < TANK_CREW_EVERY) return false;
+    if (Math.random() > TANK_CREW_CHANCE) return false;
+    const pick = SFX.tankCrew[Math.floor(Math.random() * SFX.tankCrew.length)]!;
+    const buf = this.sampleBufs.get(pick);
+    if (!buf) return false;
+    this.lastPlayed.set('tank_crew', now);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(this.out('ui', RADIO_GAIN, 0));
+    src.start();
+    this.radioVoice = { order: true, end: now + buf.duration, stop: () => src.stop() };
+    return true;
+  }
   private radioVoice: { order: boolean; end: number; stop: () => void } | null = null;
 
   /** Aviso do assessor tocando agora (o rádio e outro aviso esperam ele acabar; o narrador do tutorial o corta). */

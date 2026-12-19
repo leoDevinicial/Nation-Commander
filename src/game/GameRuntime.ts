@@ -4583,7 +4583,9 @@ export class GameRuntime {
         if (mine(e.owner)) {
           // sirene e aviso pulsante no minimapa onde o ataque está acontecendo
           audio.ui('attack');
-          audio.announce('attack');
+          // tanque atacado: às vezes (bem raro) a própria tripulação avisa pelo rádio no lugar do assessor
+          const hit = this.units.get(e.id)?.snap.type;
+          if (!((hit === 'tank' || hit === 'mbt') && audio.tankCrew())) audio.announce('attack');
           this.attackPings.push({ x: e.pos.x, y: e.pos.y, at: performance.now() });
           if (this.attackPings.length > 6) this.attackPings.shift();
         }
