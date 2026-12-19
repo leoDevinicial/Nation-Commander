@@ -437,14 +437,19 @@ export function StatsPage() {
             Indicadores: {insights.error}
           </p>
         )}
-        {current === 'overview' && <Overview results={results ?? []} ok={ok} insights={insights} />}
+        {current === 'overview' && (
+          <div className="flex flex-col gap-4">
+            <Overview results={results ?? []} ok={ok} insights={insights} />
+            {/* feedbacks e últimas partidas na primeira tela, como no painel antigo (só com a chave de detalhes) */}
+            {details.length > 0 && <DetailsPanels details={details} />}
+          </div>
+        )}
         {current === 'growth' && insights && <Growth ins={insights} period={period} />}
         {current === 'matches' && (insights ? <Matches ins={insights} period={period} details={details} /> : <Waiting />)}
         {current === 'health' && (insights ? <Health ins={insights} period={period} results={results ?? []} /> : <Waiting />)}
         {current === 'players' && (
           <div className="flex flex-col gap-4">
             {insights && <PlayersTop ins={insights} />}
-            {details.length > 0 && <DetailsPanels details={details} />}
             {details.length > 0 && <AccountsPanel details={details} />}
           </div>
         )}

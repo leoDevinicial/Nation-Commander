@@ -94,7 +94,7 @@ continua em `/painel#<chave>` e a chave pública continua mostrando só números
     engasgos, placas de vídeo (classificadas no navegador por `classifyGpu`), qualidade gráfica, diagnósticos por tipo,
     problemas por dia (erros, páginas que caíram ou perderam os gráficos, quedas de conexão), motivos das quedas
     (`matches.report.connection`) e os últimos 25 erros de script.
-  - *Jogadores:* os 15 mais ativos com vitórias, nota média e categorias dos feedbacks, mais os quadros antigos
-    (feedbacks, últimas partidas, contas com e-mail).
+  - *Jogadores:* os 15 mais ativos com vitórias, nota média e categorias dos feedbacks, mais a tabela de contas com
+    e-mail. Os feedbacks e as últimas partidas ficam na Visão geral, embaixo dos servidores, como no painel antigo.
 - O `/stats/insights` só existe no servidor depois de publicar (Railway); antes disso, as abas novas mostram o aviso de
   espera e a Visão geral continua funcionando.
