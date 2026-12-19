@@ -34,6 +34,7 @@ import { battleSnapshotBuffer, useOpsStore } from '../../state/useOpsStore.ts';
 import { OperationalMap } from '../geo/OperationalMap.tsx';
 import { ToolWheel } from '../hud/ToolWheel.tsx';
 import { PowerAlert } from '../hud/PowerAlert.tsx';
+import { GpuSlowAlert } from '../hud/GpuSlowAlert.tsx';
 import { SpringPanel } from '../hud/SpringPanel.tsx';
 import { CapitalAlert } from '../hud/CapitalAlert.tsx';
 import { SuspendVote } from '../hud/SuspendVote.tsx';
@@ -352,6 +353,7 @@ export function GameScreen() {
           )}
           {!globeOpen && !nationalOpen && !battleActive && <ToolWheel runtime={runtime} />}
           {!globeOpen && !nationalOpen && !battleActive && !fpv && <PowerAlert runtime={runtime} />}
+          {!globeOpen && !nationalOpen && <GpuSlowAlert runtime={runtime} />}
           {!globeOpen && !battleActive && <CapitalAlert runtime={runtime} />}
           {touchUi && !nationalOpen && !globeOpen && <TouchToolbar runtime={active} />}
           {!nationalOpen && !globeOpen && !battleActive && <RouteInspector />}

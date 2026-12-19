@@ -435,3 +435,21 @@ Na corrida rápida (`sprint`, a partir de 3,6 u/s; a infantaria a 3,2 não muda)
 Resultado a 5,2 u/s: coxa abrindo 1,32 rad, os dois pés no ar 55% do tempo, pé de apoio sem escorregar e quadril
 sem pular. O teste "marcham sem pular e sem escorregar o pé de apoio (scout, 5.2 u/s)" em `src/test/unitAnim.test.ts`
 trava esses números. Bancada usada: página temporária que desenha o soldado de lado com passo fixo de 1/60 s.
+
+## Aviso de jogo lento na placa integrada (19/12, 2.5.1)
+
+Caso real: notebook com RTX 4050 rodando a 28–45 FPS. O `chrome://gpu` mostrou a Intel UHD como `*ACTIVE*`: o Windows
+deixava o navegador na integrada, apesar do `powerPreference: 'high-performance'` (é só um pedido; um site não consegue
+forçar a placa). Com o Chrome em "Alto desempenho" nos Elementos gráficos do Windows, o jogo foi a 165 FPS cravados no Ultra.
+
+O aviso antigo (06/12) era um evento de 4 s no registro e passava despercebido. Agora:
+- `GameRuntime.gpuName` guarda o nome da placa do contexto do jogo.
+- `lib/slowGpu.ts` (`SlowGpuWatch`): depois de 15 s de aquecimento, mede blocos de 20 s; bloco com média abaixo de 40 FPS
+  dispara uma vez. Quadros acima de 1 s (aba em segundo plano) não contam. Só vale para `integrated` e `software`
+  (`slowGpuApplies`).
+- `ui/hud/GpuSlowAlert.tsx`: cartão no alto da tela com o passo a passo (Elementos gráficos → Adicionar aplicativo de área
+  de trabalho → chrome.exe/msedge.exe → Alto desempenho → reabrir o navegador), ou o da aceleração de hardware no caso
+  `software`. "Entendi" fecha até recarregar a página; "Não mostrar de novo" grava `nc.slowGpu.never` no aparelho.
+- O cartão das Configurações (`GpuCard`, em Qualidade gráfica) continua mostrando a placa em uso.
+
+Teste em `src/test/slowGpu.test.ts`.

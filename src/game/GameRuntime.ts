@@ -2,7 +2,6 @@ import { lotStrideOf } from './render/ZoneLayers.ts';
 import * as THREE from 'three';
 import type { GameSpeed, MatchStartInfo, ServerMessage } from '../../shared/protocol.ts';
 import type { Command, SandboxToggle } from '../../shared/sim/commands.ts';
-import { classifyGpu, gpuLabel } from '../lib/gpuInfo.ts';
 import { BUILDINGS, CITIZEN, CITY, REPAIR, MILITARY_RESEARCH, MILITARY_RESEARCH_IDS, RECRUIT, RESOURCE_TYPES, ROAD, HIGHWAY, TUNNEL_TERRAIN, SERVICES, TICK_RATE, UNITS, emptyStockpile, type BuildingType, type MilitaryResearchId, type Terrain, type UnitType } from '../../shared/sim/config.ts';
 import { waterField } from './render/water/WaterField.ts';
 import { FoamField } from './render/water/FoamField.ts';
@@ -203,12 +202,11 @@ const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
 const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'rocket_artillery', 'mobile_aa', 'ciws']);
 const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.22, mbt: 0.26, artillery: 0.32, rocket_artillery: 0.07 };
 
-/** Aviso da placa integrada: uma vez por sessão (06/12). */
-let gpuWarned = false;
-
 export class GameRuntime {
   readonly map: MapData;
   readonly mySlot: number;
+  /** Placa de vídeo que o WebGL informa ("ANGLE (Intel, Intel(R) UHD Graphics ...)"); vazio se o navegador esconde. */
+  gpuName = '';
   private readonly renderer: THREE.WebGLRenderer;
   private postFx: PostFx | null = null;
   private sun: THREE.DirectionalLight | null = null;
@@ -497,20 +495,11 @@ export class GameRuntime {
       { signal: this.canvasEvents.signal },
     );
     gfxEvents.attach(this.renderer.getContext());
-    // placa em uso (06/12): na integrada ou sem aceleração, avisa uma vez por sessão onde trocar
+    // placa em uso (06/12): o nome fica em `gpuName` para o cartão de jogo lento na integrada (`GpuSlowAlert`, 19/12)
     {
       const gl = this.renderer.getContext();
       const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-      const name = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
-      const kind = classifyGpu(name);
-      if ((kind === 'integrated' || kind === 'software') && !gpuWarned) {
-        gpuWarned = true;
-        const text =
-          kind === 'software'
-            ? 'O navegador está sem aceleração de hardware: o jogo fica lento. Veja Configurações › Placa de vídeo'
-            : `Jogo rodando no gráfico integrado (${gpuLabel(name)}). Tem placa dedicada? Veja Configurações › Placa de vídeo`;
-        setTimeout(() => useHudStore.getState().pushEvent({ tick: 0, text, tone: 'warn' }), 4000);
-      }
+      this.gpuName = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
     }
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       gfxEvents.restored();

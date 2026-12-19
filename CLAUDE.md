@@ -185,7 +185,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Infantaria, efeitos de imagem e placa de vídeo (`docs/INFANTARIA_EFEITOS_E_GPU.md`, 06/12): soldados articulados em
   `render/models/soldiers.ts` (tronco, braços com arma, coxa e canela em lote; pose por quadro em `UnitVisual.poseSquad`;
   material `unitPartMaterial` com `OBJ_INSTANCED`); efeitos escolhidos pelo jogador (`imageFx`, `resolveFx`, `PostFx`,
-  `FinishPass`); todo contexto WebGL pede `'high-performance'` e `lib/gpuInfo.ts` avisa da placa integrada.
+  `FinishPass`); todo contexto WebGL pede `'high-performance'` e `lib/gpuInfo.ts` avisa da placa integrada (19/12, 2.5.1: cartão
+  `GpuSlowAlert` quando a partida fica abaixo de 40 FPS na integrada, `lib/slowGpu.ts`, seção do fim do doc).
   07/12 (1.8.7): marcha sem pulo (`SQUAD_STRIDE`, perna de apoio por cinemática inversa; teste "marcham sem pular") e
   armas com referência de forma real (HK416 `hk416`, CZ BREN 2 `bren2`, RPG-7 `rpg7`, 1 m ≈ 0,61).
   13/12: bonecos de formas lisas (tubos e elipsoides de `render/models/sculpt.ts`; equipamento de quinas) e BREN 2 refeita

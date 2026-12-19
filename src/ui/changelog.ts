@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.1',
+    date: '19/12/2026',
+    items: [
+      "Placa de vídeo: em notebooks com duas placas, o Windows às vezes deixa o navegador na placa integrada, e o jogo roda a 30 FPS num computador que daria 165. Agora, se a partida ficar lenta (abaixo de 40 FPS) na placa integrada, aparece um aviso com o passo a passo para o navegador usar a placa dedicada. Ele aparece uma vez e tem a opção \"Não mostrar de novo\".",
+    ],
+  },
+  {
     version: '2.5.0',
     date: '18/12/2026',
     items: [
