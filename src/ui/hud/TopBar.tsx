@@ -3,7 +3,7 @@ import { useTutorialStore } from '../../state/useTutorialStore.ts';
 import { GAME_SPEEDS } from '../../../shared/protocol.ts';
 import { DIFFICULTY, prepTicks } from '../../../shared/sim/difficulty.ts';
 import { ERAS, type Era } from '../../../shared/sim/eras.ts';
-import { GOODS, VICTORY, POP_ABSOLUTE_CAP, RESOURCE_LABELS, RESOURCE_TYPES, STORAGE_LABEL, TICK_RATE } from '../../../shared/sim/config.ts';
+import { GOODS, VICTORY, POP_ABSOLUTE_CAP, RESOURCE_LABELS, RESOURCE_TYPES, STORAGE_LABEL, TICK_RATE, isGem } from '../../../shared/sim/config.ts';
 import { RESOURCE_STYLE, ResourceIcon } from '../components/Resources.tsx';
 import { Frame } from '../components/Frame.tsx';
 import { countryName } from '../../../shared/data/countries.ts';
@@ -135,12 +135,14 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
             const net = me?.income?.[r] ?? 0;
             const full = cap > 0 && have >= cap;
             const alarm = (r === 'food' && me?.hungry) || (r === 'oil' && me?.noFuel);
+            // gemas (2.5.0): só aparecem depois da primeira extração (a maioria dos países nunca terá)
+            if (isGem(r) && have <= 0 && Math.abs(net) < 1e-6) return null;
             return (
               <BarItem
                 key={r}
                 label={RESOURCE_LABELS[r]}
                 icon={<ResourceIcon type={r} size={15} />}
-                title={`${RESOURCE_LABELS[r]}: ${have} de ${cap} (guardado em: ${STORAGE_LABEL[r]}). Saldo: ${net >= 0 ? '+' : ''}${net.toFixed(2)}/s${full ? ' — CHEIO: a produção pausa' : ''}${r === 'oil' ? `\nVeículos e navios gastam petróleo ao andar (o Combustível da Refinaria sai primeiro)${me?.noFuel ? ' — SEM COMBUSTÍVEL: andam a meia velocidade' : ''}` : ''}`}
+                title={`${RESOURCE_LABELS[r]}: ${have} de ${cap} (guardado em: ${STORAGE_LABEL[r]}). Saldo: ${net >= 0 ? '+' : ''}${net.toFixed(2)}/s${full ? ' — CHEIO: a produção pausa' : ''}${isGem(r) ? '\nBem de luxo: rende pouco no país; o lucro vem da venda no Terminal Comercial (mercado mundial ou outras nações)' : ''}${r === 'oil' ? `\nVeículos e navios gastam petróleo ao andar (o Combustível da Refinaria sai primeiro)${me?.noFuel ? ' — SEM COMBUSTÍVEL: andam a meia velocidade' : ''}` : ''}`}
                 fill={cap > 0 ? have / cap : undefined}
                 fillColor={full ? 'var(--color-signal-amber)' : RESOURCE_STYLE[r].color}
                 valueClass={full ? 'text-signal-amber' : alarm ? 'text-red-300' : ''}

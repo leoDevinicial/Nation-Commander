@@ -538,7 +538,8 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
     // jazidas de petróleo com algo por cima: a poça some (o centro da jazida dentro de um retângulo)
     const cs = map.cellSize;
     const covered = new Set<number>();
-    map.resourceNodes.forEach((n, i) => {
+    // (2.5.0) as jazidas de gemas vêm depois das de petróleo, na mesma contagem
+    [...map.resourceNodes, ...(map.gemNodes ?? [])].forEach((n, i) => {
       const x = (n.cx + 1) * cs;
       const z = (n.cy + 1) * cs;
       if (rects.some((r) => x + cs * 0.75 > r.x0 && x - cs * 0.75 < r.x1 && z + cs * 0.75 > r.z0 && z - cs * 0.75 < r.z1)) covered.add(i);
@@ -676,6 +677,14 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
         oil.box(0.12, 0.06, 0.02, C.yellow, [px, 0.47, pz]);
       }
     });
+    // jazidas de gemas (2.5.0): afloramento visível de longe, pela cor, antes de qualquer obra
+    const nOil = map.resourceNodes.length;
+    (map.gemNodes ?? []).forEach((n, gi) => {
+      if (covered.has(nOil + gi)) return;
+      const x = (n.cx + 1) * map.cellSize;
+      const z = (n.cy + 1) * map.cellSize;
+      gemOutcrop(oil, n.gem, x, z, hash2(x, z) * 100, underRect);
+    });
     if (!oil.isEmpty) {
       const m = new THREE.Mesh(drapeOil(oil.build()), oilMat);
       m.receiveShadow = true;
@@ -793,6 +802,53 @@ function blobGeometry(r: number, wobble: number, seed: number, h = 0, segments =
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
+}
+
+/**
+ * Afloramento de uma jazida de gemas (2.5.0, `docs/DIAMANTES_E_JADE.md`). Chaminé de kimberlito: mancha circular de
+ * rocha azul-escura com cascalho claro em volta, blocos facetados e brilhos azul-gelo; estacas de prospecção com
+ * bandeirola azul. Veio de jade: lajes cinza-esverdeadas com blocos verdes expostos; bandeirolas verdes.
+ */
+function gemOutcrop(b: PartBuilder, gem: 'diamond' | 'jade', x: number, z: number, seed: number, under: (x: number, z: number) => boolean): void {
+  const rnd = (k: number) => Math.abs(Math.sin(seed * 12.9898 + k * 78.233)) % 1;
+  if (gem === 'diamond') {
+    b.add(blobGeometry(1.5, 0.12, seed + 5), '#878072', { pos: [x, 0.03, z] });
+    b.add(blobGeometry(1.15, 0.1, seed + 9), '#3f4855', { pos: [x, 0.036, z] });
+    for (let k = 0; k < 6; k++) {
+      const a = seed + k * 1.05;
+      const d = 0.25 + rnd(k) * 0.75;
+      const s = 0.1 + rnd(k + 7) * 0.12;
+      b.add(new THREE.IcosahedronGeometry(s, 0), k % 2 ? '#4b5665' : '#56657a', { pos: [x + Math.cos(a) * d, s * 0.35, z + Math.sin(a) * d], scale: [1.25, 0.75, 1], rot: [0, a, 0] });
+    }
+    for (let k = 0; k < 4; k++) {
+      const a = seed * 0.7 + k * 1.6;
+      const d = 0.2 + rnd(k + 20) * 0.6;
+      b.add(new THREE.OctahedronGeometry(0.045, 0), '#dff4fb', { pos: [x + Math.cos(a) * d, 0.07, z + Math.sin(a) * d], scale: [1, 1.3, 1] });
+    }
+  } else {
+    b.add(blobGeometry(1.45, 0.2, seed + 5), '#6c7562', { pos: [x, 0.03, z] });
+    b.add(blobGeometry(0.95, 0.25, seed + 13), '#4e7a63', { pos: [x, 0.035, z] });
+    for (let k = 0; k < 3; k++) {
+      const a = seed + k * 1.3;
+      const d = 0.15 + rnd(k) * 0.8;
+      const s = 0.16 + rnd(k + 3) * 0.16;
+      b.add(new THREE.IcosahedronGeometry(s, 0), '#7f7d6b', { pos: [x + Math.cos(a) * d, s * 0.3, z + Math.sin(a) * d], scale: [1.4, 0.6, 1.1], rot: [0, a, 0] });
+    }
+    for (let k = 0; k < 6; k++) {
+      const a = seed * 0.9 + k * 1.05;
+      const d = 0.1 + rnd(k + 11) * 0.75;
+      const s = 0.16 + rnd(k + 15) * 0.14;
+      b.add(new THREE.IcosahedronGeometry(s, 0), k % 2 ? '#4f9a78' : '#79c4a0', { pos: [x + Math.cos(a) * d, s * 0.5, z + Math.sin(a) * d], scale: [1.2, 0.85, 1], rot: [0, a, 0] });
+    }
+  }
+  const flag = gem === 'diamond' ? '#bfe6f2' : '#3fbf98';
+  for (let k = 0; k < 3; k++) {
+    const px = x + Math.cos(k * 2.09 + 0.9) * 1.5;
+    const pz = z + Math.sin(k * 2.09 + 0.9) * 1.5;
+    if (under(px, pz)) continue;
+    b.cyl(0.03, 0.03, 0.5, C.wood, [px, 0.25, pz], undefined, 5);
+    b.box(0.12, 0.07, 0.02, flag, [px + 0.06, 0.45, pz]);
+  }
 }
 
 function hash2(x: number, z: number): number {

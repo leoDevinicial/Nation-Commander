@@ -1,7 +1,7 @@
-import { CELL_SIZE, TERRAIN, Terrain } from './config.ts';
+import { CELL_SIZE, TERRAIN, Terrain, type GemType } from './config.ts';
 import { Random } from './Random.ts';
 import { SPRING, springSite, type SpringSite } from './spring.ts';
-import type { Cell, MapData } from './types.ts';
+import type { Cell, GemNode, MapData } from './types.ts';
 
 /**
  * Mapas das partidas com 2 a 6 nações (docs/BALANCEAMENTO_E_PROGRESSAO.md, lote 4):
@@ -407,10 +407,31 @@ export function generateMatchMap(seed: number, opts: MatchMapOptions): MapData {
     if (desert || regionOf(opts.countries?.[k]) === 'oil') nodeAt(extra, k);
   }
 
+  // jazidas de gemas (2.5.0, sugestão de CommanderChad; docs/DIAMANTES_E_JADE.md). Jade: um veio na encosta da serra do
+  // flanco de cada base (mais um na região Serrana), fora do território inicial: é preciso crescer até ele. Diamante:
+  // uma chaminé de kimberlito por setor, na terra neutra entre duas nações (cada nação tem uma puxada para o seu lado e
+  // outra para o do vizinho); poucas no mapa inteiro, e todas disputadas
+  const gemNodes: GemNode[] = [];
+  const gemAt = (cell: Cell, k: number, gem: GemType) => {
+    const nd = rotNode(cell, k);
+    for (let dy = -2; dy <= 3; dy++) for (let dx = -2; dx <= 3; dx++) if ((dx - 0.5) ** 2 + (dy - 0.5) ** 2 <= 7) setOne(nd.cx + dx, nd.cy + dy, Terrain.Plains);
+    gemNodes.push({ ...nd, gem });
+  };
+  const jadeCell = cellOf(at(10, -13));
+  const jadeExtra = cellOf(at(-7, -13));
+  const da = base + 0.62 * sector;
+  const dr = type === 'islands' ? R * 0.12 : type === 'ocean' ? R * 0.68 : n === 2 ? R * 0.38 : R * 0.47;
+  const diamondCell: Cell = { cx: Math.round(c + dr * Math.cos(da)), cy: Math.round(c + dr * Math.sin(da)) };
+  for (let k = 0; k < n; k++) {
+    gemAt(jadeCell, k, 'jade');
+    if (regionOf(opts.countries?.[k]) === 'mountains') gemAt(jadeExtra, k, 'jade');
+    gemAt(diamondCell, k, 'diamond');
+  }
+
   // --- passagens: de cada base ao centro, só onde o caminho cruza água ou rocha (pontes e cortes na serra). Antes era
   // uma estrada de cascalho inteira: denunciava onde ficavam as outras nações e impedia o jogador de pavimentar por
   // cima (pedido do usuário, 01/11). Em terreno transitável o caminho não deixa marca
-  const onNode = (x: number, y: number) => resourceNodes.some((nd) => x >= nd.cx && x <= nd.cx + 1 && y >= nd.cy && y <= nd.cy + 1);
+  const onNode = (x: number, y: number) => [...resourceNodes, ...gemNodes].some((nd) => x >= nd.cx && x <= nd.cx + 1 && y >= nd.cy && y <= nd.cy + 1);
   const road = (x: number, y: number) => {
     if (!inside(x, y) || onNode(x, y)) return;
     // Oceano Central e Arquipélago: o caminho até o centro morre no mar (sem ponte; o contato é por navio e avião)
@@ -482,5 +503,5 @@ export function generateMatchMap(seed: number, opts: MatchMapOptions): MapData {
     spring = springSite(size);
   }
 
-  return { width: size, height: size, cellSize: CELL_SIZE, seed: seed >>> 0, terrain, resourceNodes, spawns, kind: type, ...(spring ? { spring } : {}) };
+  return { width: size, height: size, cellSize: CELL_SIZE, seed: seed >>> 0, terrain, resourceNodes, gemNodes, spawns, kind: type, ...(spring ? { spring } : {}) };
 }

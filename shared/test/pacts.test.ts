@@ -17,7 +17,7 @@ function national(players = 3) {
   const pacts: string[] = [];
   const peace: string[] = [];
   const wars: string[] = [];
-  const stock = { supplies: 5000, food: 0, wood: 0, stone: 0, iron: 0, oil: 5000, coal: 0 };
+  const stock = { supplies: 5000, food: 0, wood: 0, stone: 0, iron: 0, oil: 5000, coal: 0, diamond: 0, jade: 0 };
   nat.attachTheater({
     resources: () => ({ ...stock }),
     spend: () => undefined,

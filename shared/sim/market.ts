@@ -6,7 +6,8 @@ import { TICK_RATE, type ResourceType } from './config.ts';
  * volta ao normal com o tempo, como num mercado local saturado: vender aos poucos rende o mesmo que vender de uma
  * vez, e despejar o estoque inteiro rende cada vez menos.
  */
-export type MarketResource = Exclude<ResourceType, 'supplies'>;
+/** Recursos do mercado interno (as gemas ficam de fora: são de exportação, `trade.ts`). */
+export type MarketResource = Exclude<ResourceType, 'supplies' | 'diamond' | 'jade'>;
 export const MARKET_RESOURCES: MarketResource[] = ['food', 'wood', 'stone', 'iron', 'oil', 'coal'];
 export const isMarketResource = (v: unknown): v is MarketResource => typeof v === 'string' && (MARKET_RESOURCES as string[]).includes(v);
 

@@ -53,7 +53,7 @@ import { useHudStore, type ZoneBrush } from '../../state/useHudStore.ts';
 import { ZONING, type ZoneKind } from '../../../shared/sim/zoning.ts';
 import { CardButton, usdDay } from './CardButton.tsx';
 import { Frame } from '../components/Frame.tsx';
-import { buildingDayUsd } from '../../../shared/strategic/treasury.ts';
+import { buildingDayUsd, TREASURY } from '../../../shared/strategic/treasury.ts';
 import { ArrowBigUp, Brain, Check, CircleDot, Cog, Construction, Crosshair, Eraser, Factory, Fuel, Globe, GraduationCap, Grid3x3, HardHat, Hospital, Hourglass, House, Landmark, type LucideIcon, Milestone, Pickaxe, RadioTower, Rocket, Route, RouteOff, Satellite, Shield, ShieldPlus, Siren, Square, Star, Store, Swords, Target, Telescope, TriangleAlert, Truck, Undo2, Wrench, X, Zap, ZapOff } from 'lucide-react';
 import { AirbaseButtons, AirbaseInfo, CarrierButtons, DomeInfo, HoldToConfirm, SiloButtons, SiloInfo, SubMissileButtons, airTargetText } from './AirPanels.tsx';
 import { useNationalStore } from '../../state/useNationalStore.ts';
@@ -74,7 +74,7 @@ const EMPTY_TECHS: readonly string[] = [];
  */
 type BuildTab = 'production' | 'energy' | 'civic' | 'military' | 'projects';
 const BUILD_TABS: { id: BuildTab; label: string; icon: LucideIcon; types: BuildingType[] }[] = [
-  { id: 'production', label: 'Produção', icon: Factory, types: ['farm', 'sawmill', 'quarry', 'mine', 'oil_well', 'oil_tank', 'warehouse', 'silo', 'refinery', 'steel_mill', 'eucalyptus_forest', 'charcoal_kiln', 'underground_mine'] },
+  { id: 'production', label: 'Produção', icon: Factory, types: ['farm', 'sawmill', 'quarry', 'mine', 'oil_well', 'oil_tank', 'jade_quarry', 'diamond_mine', 'warehouse', 'silo', 'refinery', 'steel_mill', 'eucalyptus_forest', 'charcoal_kiln', 'underground_mine'] },
   // rede elétrica: as usinas (a nuclear e a hidrelétrica continuam nos Grandes Projetos)
   { id: 'energy', label: 'Energia', icon: Zap, types: ['coal_plant', 'wind_farm', 'solar_farm'] },
   { id: 'civic', label: 'Cívicas', icon: Landmark, types: ['house', 'residential', 'city_hall', 'school', 'university', 'hospital', 'police_station', 'market', 'port', 'honor_commander', 'honor_knight', 'honor_seaman'] },
@@ -1742,6 +1742,14 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
         <div className="text-[11px] text-ink-400">
           Depósito {DEPOSIT_SIZE_LABELS[b.deposit.size]} (até {b.deposit.maxSites} {b.deposit.maxSites === 1 ? 'instalação' : 'instalações'}): restam{' '}
           <span className="font-mono text-ink-200">{b.deposit.remaining}</span> de {b.deposit.initial}
+        </div>
+      )}
+      {done && BUILDINGS[b.type].opUsd !== undefined && (
+        <div
+          className="text-[11px] text-ink-400"
+          title={`Mina parada (armazém cheio, sem trabalhadores ou sem luz) ainda paga ${Math.round(TREASURY.idleOpShare * 100)}% da operação. ${b.type === 'diamond_mine' ? 'O diamante rende pouco no país: o lucro vem da exportação. Com a Assistência abaixo de 90%, a renda se concentra e a aprovação cai; a 110% ou mais, ela chega às regiões e a aprovação sobe.' : 'Muitos empregos: cada trabalhador da pedreira melhora a aprovação.'}`}
+        >
+          Operação: <span className="font-mono text-ink-200">{usdShort(BUILDINGS[b.type].opUsd!)}</span>/dia · venda no Terminal Comercial
         </div>
       )}
       {b.stored !== null && (

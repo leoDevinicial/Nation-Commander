@@ -7,7 +7,7 @@ import { flatMap } from './helpers.ts';
 
 /** Sniper (17/12): camuflagem parado, revelado pelo tiro, alvos preferidos, observador, limite e fuzil antimaterial. */
 function setup() {
-  const sim = new Simulation({ map: flatMap(60), playerCount: 2, startingUnits: [], startingResources: { supplies: 900, food: 900, wood: 500, stone: 500, iron: 500, oil: 500, coal: 500 } });
+  const sim = new Simulation({ map: flatMap(60), playerCount: 2, startingUnits: [], startingResources: { supplies: 900, food: 900, wood: 500, stone: 500, iron: 500, oil: 500, coal: 500, diamond: 0, jade: 0 } });
   const cs = sim.map.cellSize;
   const sniper = sim.addUnit('sniper', 0, { x: 20 * cs, y: 30 * cs });
   return { sim, cs, sniper };
@@ -110,7 +110,7 @@ describe('sniper', () => {
       spec: null,
       progress: 1,
       queueLength: 0,
-      resources: { supplies: 9999, food: 9999, wood: 0, stone: 0, iron: 9999, oil: 0, coal: 0 },
+      resources: { supplies: 9999, food: 9999, wood: 0, stone: 0, iron: 9999, oil: 0, coal: 0, diamond: 0, jade: 0 },
       recruits: 9,
       popTotal: 0,
       popCap: 99,

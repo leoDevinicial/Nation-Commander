@@ -65,6 +65,11 @@ export function Minimap({ runtime }: { runtime: GameRuntime }) {
       }
     bctx.fillStyle = '#111';
     for (const n of map.resourceNodes) bctx.fillRect(n.cx * cellPx, n.cy * cellPx, cellPx * 2, cellPx * 2);
+    // jazidas de gemas (2.5.0): azul-gelo (diamante) e verde-jade
+    for (const n of map.gemNodes ?? []) {
+      bctx.fillStyle = n.gem === 'diamond' ? '#bfe6f2' : '#3fbf98';
+      bctx.fillRect(n.cx * cellPx, n.cy * cellPx, cellPx * 2, cellPx * 2);
+    }
 
     const draw = () => {
       const d = runtime.minimapData();

@@ -866,6 +866,8 @@ const RES_NAMES: Record<ResourceType, string> = {
   iron: 'ferro',
   oil: 'petróleo',
   coal: 'carvão',
+  diamond: 'diamante',
+  jade: 'jade',
 };
 
 export function formatUsd(usd: number): string {

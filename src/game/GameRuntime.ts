@@ -449,6 +449,7 @@ export class GameRuntime {
       seed: match.seed,
       terrain: [...match.terrain].map((ch) => Number(ch) as Terrain),
       resourceNodes: match.resourceNodes,
+      ...(match.gemNodes ? { gemNodes: match.gemNodes } : {}),
       spawns: match.spawns,
       ...(match.mapKind ? { kind: match.mapKind } : {}),
       ...(match.spring ? { spring: match.spring } : {}),
@@ -5356,7 +5357,7 @@ export class GameRuntime {
     const type = this.mode.buildingType;
     const cs = this.map.cellSize;
     const cursor = { cx: Math.floor(p.x / cs), cy: Math.floor(p.y / cs) };
-    const cell = anchorForCursor(type, cursor, this.map.resourceNodes);
+    const cell = anchorForCursor(type, cursor, this.map.resourceNodes, this.map.gemNodes);
     this.ghostCell = cell;
     const size = BUILDINGS[type].size;
     this.ghost.group.position.set((cell.cx + size / 2) * cs, 0, (cell.cy + size / 2) * cs);
@@ -5437,9 +5438,10 @@ export class GameRuntime {
         cellSize: this.map.cellSize,
         terrain: this.map.terrain,
         resourceNodes: this.map.resourceNodes,
+        gemNodes: this.map.gemNodes,
         buildings: this.placementBuildings(),
         units: [...this.units.values()].map((t) => ({ type: t.snap.type, pos: { x: t.visual.renderPos.x, y: t.visual.renderPos.y } })),
-        resources: me?.resources ?? { supplies: 0, food: 0, wood: 0, stone: 0, iron: 0, oil: 0, coal: 0 },
+        resources: me?.resources ?? emptyStockpile(),
         territory: this.territory,
         // obstáculos perto de um engenheiro próprio: fora do território (a guerra o servidor confere)
         ...(BUILDINGS[type].engineerOutside && this.engineerNearCell(cell) ? { outsideOk: () => true } : {}),

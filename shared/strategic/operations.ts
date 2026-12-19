@@ -1,4 +1,4 @@
-import { TICK_RATE, UNITS, type UnitType } from '../sim/config.ts';
+import { TICK_RATE, UNITS, emptyStockpile, type UnitType } from '../sim/config.ts';
 import { generateBattleMap } from '../sim/MapGen.ts';
 import { Simulation } from '../sim/Simulation.ts';
 import type { ModId } from '../sim/modernization.ts';
@@ -298,7 +298,7 @@ export class OperationsSystem {
     const def = sectorById(op.sectorId)!;
     const st = this.sector(op.target, op.sectorId)!;
     const map = generateBattleMap(op.seed, def, OPS.battleMapSize);
-    const sim = new Simulation({ map, playerCount: 2, startingUnits: [], startingResources: { supplies: 0, food: 0, wood: 0, stone: 0, iron: 0, oil: 0, coal: 0 }, allAtWar: true, battle: true, idCipher: this.theater.idCipher });
+    const sim = new Simulation({ map, playerCount: 2, startingUnits: [], startingResources: emptyStockpile(), allAtWar: true, battle: true, idCipher: this.theater.idCipher });
     for (const p of sim.players) p.recruits = 0;
     // atacantes: as mesmas unidades enviadas, com vida e equipamento preservados
     const fieldHq = sim.hqOf(0)!;

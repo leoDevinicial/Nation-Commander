@@ -123,6 +123,8 @@ export interface TheaterStats {
   services?: { health: number; education: number; security: number };
   /** O que entra e sai do caixa do país (ver `treasury.ts`). */
   economy?: TreasuryInputs;
+  /** Gemas (2.5.0): trabalhadores nas pedreiras de jade e minas de diamante produzindo. */
+  gems?: { jadeWorkers: number; diamondMines: number };
 }
 
 export type Demand =

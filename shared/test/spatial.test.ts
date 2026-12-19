@@ -32,7 +32,8 @@ describe('grade espacial', () => {
     };
     const a = run(true, setup, 40);
     expect(a).toBe(run(false, setup, 40));
-  });
+    // ~4,5 s numa máquina folgada: com a suíte inteira em paralelo passava dos 5 s do padrão
+  }, 20_000);
 
   it('pilha densa (força a volta para a comparação completa): mesmo estado com e sem a grade', () => {
     const setup = (sim: Simulation) => {

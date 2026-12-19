@@ -29,7 +29,7 @@ import { REPORT_EVERY_TICKS, medalsFor, pushSample, reportSample, type MatchRepo
 import { AI_THINK_TICKS, AI_HARASS_SECONDS, TacticalAI, type TacticalAISave } from '../shared/sim/TacticalAI.ts';
 import { DIFFICULTY, type Difficulty } from '../shared/sim/difficulty.ts';
 import { policyEffects, type TheaterStats } from '../shared/strategic/policies.ts';
-import { SERVICE_BUILDINGS, type TreasuryInputs } from '../shared/strategic/treasury.ts';
+import { SERVICE_BUILDINGS, TREASURY, type TreasuryInputs } from '../shared/strategic/treasury.ts';
 import type { BuildingSnapshot } from '../shared/sim/snapshot.ts';
 import type { EntityId, SimEvent, Slot } from '../shared/sim/types.ts';
 import { NationalAI } from '../shared/strategic/NationalAI.ts';
@@ -937,6 +937,7 @@ export class Room {
       height: sim.map.height,
       cellSize: sim.map.cellSize,
       resourceNodes: sim.map.resourceNodes,
+      ...(sim.map.gemNodes?.length ? { gemNodes: sim.map.gemNodes } : {}),
       spawns: sim.map.spawns,
       ...(sim.map.kind ? { mapKind: sim.map.kind } : {}),
       ...(sim.map.spring ? { spring: sim.map.spring } : {}),
@@ -2174,6 +2175,13 @@ export function theaterStats(sim: Simulation, slot: Slot): TheaterStats {
   const pop = sim.population(slot);
   const homes = sim.pavedHomes(slot);
   const leftoverMines = sim.atWarAny(slot) ? 0 : sim.mines.mines.filter((m) => m.owner === slot).length;
+  let jadeWorkers = 0;
+  let diamondMines = 0;
+  for (const b of sim.buildings) {
+    if (b.owner !== slot || b.progress < 1 || b.hp <= 0) continue;
+    if (b.type === 'jade_quarry') jadeWorkers += b.workers;
+    else if (b.type === 'diamond_mine' && b.status === 'ok') diamondMines++;
+  }
   return {
     buildings,
     military: sim.population(slot).military,
@@ -2187,6 +2195,7 @@ export function theaterStats(sim: Simulation, slot: Slot): TheaterStats {
     leftoverMines,
     services: sim.serviceCoverage(slot),
     economy: treasuryInputs(sim, slot),
+    ...(jadeWorkers || diamondMines ? { gems: { jadeWorkers, diamondMines } } : {}),
   };
 }
 
@@ -2195,6 +2204,7 @@ export function treasuryInputs(sim: Simulation, slot: Slot): TreasuryInputs {
   const production: TreasuryInputs['production'] = {};
   let buildingCells = 0;
   let services = 0;
+  let operations = 0;
   const serviceCounts: Partial<Record<BuildingType, number>> = {};
   for (const b of sim.buildings) {
     if (b.owner !== slot || b.progress < 1 || b.hp <= 0) continue;
@@ -2205,6 +2215,7 @@ export function treasuryInputs(sim: Simulation, slot: Slot): TreasuryInputs {
       serviceCounts[b.type] = (serviceCounts[b.type] ?? 0) + 1;
     }
     if (def.gather && b.status === 'ok') production[def.gather.resource] = (production[def.gather.resource] ?? 0) + sim.buildingRate(b);
+    if (def.opUsd) operations += def.opUsd * (b.status === 'ok' ? 1 : TREASURY.idleOpShare);
   }
   let infantry = 0;
   let vehicles = 0;
@@ -2229,6 +2240,7 @@ export function treasuryInputs(sim: Simulation, slot: Slot): TreasuryInputs {
     roads: sim.roads.filter((r) => r.owner === slot).length,
     services,
     serviceCounts,
+    ...(operations ? { operations } : {}),
     citizens: sim.population(slot).citizens,
     zoning: { base: sim.zones.taxBase(slot), tax: { ...sim.zones.taxOf(slot) } },
   };

@@ -16,6 +16,8 @@ export const BUILDING_SOLID_HEIGHT: Record<BuildingType, number> = {
   quarry: 2.4,
   mine: 2.3,
   oil_well: 2.3,
+  diamond_mine: 2.0,
+  jade_quarry: 1.5,
   tower: 4.3,
   refinery: 3.6,
   steel_mill: 3.5,

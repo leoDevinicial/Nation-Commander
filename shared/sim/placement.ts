@@ -3,7 +3,7 @@ import type { DepositIndex } from './deposits.ts';
 import { chooseClaims, claimedBy, sitesByDeposit } from './gathering.ts';
 import { cityCount } from './cities.ts';
 import { SPRING, springGap, type SpringSite } from './spring.ts';
-import type { Cell, Slot } from './types.ts';
+import type { Cell, GemNode, Slot } from './types.ts';
 
 const WATER = 4 as Terrain;
 const ROAD = 1 as Terrain;
@@ -23,6 +23,8 @@ export interface PlacementWorld {
   cellSize: number;
   terrain: ArrayLike<Terrain>;
   resourceNodes: Cell[];
+  /** Jazidas de diamante e jade (2.5.0): cada uma só aceita a extração do seu tipo. */
+  gemNodes?: GemNode[];
   buildings: Iterable<{ type: BuildingType; owner: Slot; cell: Cell; progress: number; hp?: number; claims?: number[]; depositId?: number | null }>;
   /** Células com lote privado do zoneamento (nada se constrói em cima; o dono demole antes). */
   lots?: { has(i: number): boolean };
@@ -87,11 +89,18 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
     if (outside) return 'Fora do seu território: amplie a fronteira com casas, bases ou torres';
   }
   // a poça de petróleo (2×2 células a partir da jazida) e uma célula de margem em volta ficam reservadas para o poço
-  if (def.gather?.terrain !== null) {
+  const node = def.gather?.terrain === null ? (def.gather.node ?? 'oil') : null;
+  if (node !== 'oil') {
     for (const n of w.resourceNodes) {
       const overlaps = cell.cx < n.cx + 2 + OIL_MARGIN && cell.cx + def.size > n.cx - OIL_MARGIN && cell.cy < n.cy + 2 + OIL_MARGIN && cell.cy + def.size > n.cy - OIL_MARGIN;
       if (overlaps) return 'Jazida de petróleo: aqui só cabe um Poço de Petróleo';
     }
+  }
+  // 2.5.0: a chaminé de kimberlito e o veio de jade ficam para a extração do seu tipo
+  for (const n of w.gemNodes ?? []) {
+    if (n.gem === node) continue;
+    if (cell.cx < n.cx + 2 && cell.cx + def.size > n.cx && cell.cy < n.cy + 2 && cell.cy + def.size > n.cy)
+      return n.gem === 'diamond' ? 'Chaminé de kimberlito: aqui só cabe uma Mina de Diamante' : 'Veio de jade: aqui só cabe uma Pedreira de Jade';
   }
   if (type === 'city_hall') {
     // cidades espaçadas: a prefeitura precisa de distância de outra prefeitura e de qualquer QG
@@ -165,12 +174,14 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
 }
 
 /** Célula âncora (canto superior esquerdo) para centralizar um edifício sob o cursor. */
-export function anchorForCursor(type: BuildingType, cursor: Cell, resourceNodes: Cell[]): Cell {
-  if (BUILDINGS[type].gather?.terrain === null) {
-    // encaixa na jazida mais próxima do cursor, se houver uma a até 2 células
+export function anchorForCursor(type: BuildingType, cursor: Cell, resourceNodes: Cell[], gemNodes: GemNode[] = []): Cell {
+  const g = BUILDINGS[type].gather;
+  if (g?.terrain === null) {
+    // encaixa na jazida (do tipo da extração) mais próxima do cursor, se houver uma a até 2 células
     let best: Cell | null = null;
     let bestD = Infinity;
-    for (const n of resourceNodes) {
+    const nodes: Cell[] = g.node ? gemNodes.filter((n) => n.gem === g.node) : resourceNodes;
+    for (const n of nodes) {
       const d = Math.hypot(n.cx + 0.5 - cursor.cx, n.cy + 0.5 - cursor.cy);
       if (d < bestD) {
         bestD = d;

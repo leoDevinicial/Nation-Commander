@@ -7,7 +7,7 @@ import type { Simulation } from './Simulation.ts';
 import type { Building, Cell, Entity, Slot, Unit, Vec2 } from './types.ts';
 import type { SpecId } from './upgrades.ts';
 import { MOD_IDS, MODS, checkModernize } from './modernization.ts';
-import { REF_PRICE, TRADE_RESOURCES, TRANSPORT_MODES, type TradeResource } from './trade.ts';
+import { isGemTrade, REF_PRICE, TRADE, TRADE_RESOURCES, TRANSPORT_MODES, type TradeResource } from './trade.ts';
 import { DIPLO } from '../strategic/Diplomacy.ts';
 import { DIFFICULTY, firstAttackTicks } from './difficulty.ts';
 import { ERAS, buildingEra, type Era } from './eras.ts';
@@ -56,6 +56,8 @@ const AI_MARKET_LOT = 100;
 /** Comércio entre nações (02/11): a cada 10 s; lote de 100; só compra do mundo com folga no caixa. */
 const AI_TRADE_EVERY_TICKS = TICK_RATE * 10;
 const AI_TRADE_LOT = 100;
+/** Gemas (2.5.0): lote de venda ao mercado mundial. */
+const AI_GEM_LOT = { diamond: 8, jade: 20 } as const;
 const AI_WORLD_MIN_CAIXA = 20_000_000;
 const AI_MARKET_MIN_PRICE = 0.5;
 export const AI_MARKET_EVERY_TICKS = TICK_RATE * 5;
@@ -342,7 +344,7 @@ export class TacticalAI {
         spots.set(
           type,
           BUILDINGS[type].gather?.terrain === null
-            ? this.freeNode(sim, hq, mine)
+            ? this.freeNode(sim, hq, type)
             : type === 'oil_tank'
               ? this.tankSpot(sim, mine)
               : type === 'tower' && expandTo
@@ -579,6 +581,8 @@ export class TacticalAI {
       ['city_hall', cityWanted],
       // mercado interno: com material sobrando e suprimentos curtos, o Terminal Comercial troca um pelo outro
       ['market', count('market') === 0 && this.surplus(sim, cap, res) !== null && res.supplies < cap.supplies * 0.5],
+      // gemas guardadas (2.5.0) só viram dinheiro vendidas: o terminal leva ao mercado mundial
+      ['market', count('market') === 0 && res.jade + res.diamond >= 30],
       ['warehouse', ((nearlyFull('wood') && done('sawmill')) || (nearlyFull('stone') && done('quarry')) || (nearlyFull('iron') && done('mine'))) && count('warehouse') < 4],
       ['silo', nearlyFull('food') && done('farm') && count('silo') < (savingCore ? 1 : 3)],
       // o mínimo de cada coleta; o resto vem do gargalo
@@ -597,6 +601,9 @@ export class TacticalAI {
       ['quarry', active('quarry') === 0 && done('barracks')],
       ['mine', active('mine') === 0 && done('barracks')],
       ['oil_well', count('oil_well') === 0 && done('barracks')],
+      // gemas (2.5.0): o jade dá emprego e renda estável; o diamante só com o Terminal Comercial (sem vender, a mina só custa)
+      ['jade_quarry', count('jade_quarry') === 0 && done('research_center') && !saving],
+      ['diamond_mine', count('diamond_mine') === 0 && done('market') && done('research_center') && !saving && !savingCore],
       [bottleneck ?? 'farm', bottleneck !== null && worst > AI_BOTTLENECK_SECONDS],
       ['tower', expandTo !== null && count('tower') < 3],
       ['research_center', count('research_center') === 0 && done('barracks') && sim.tick >= AI_RESEARCH_TICK],
@@ -1233,6 +1240,7 @@ export class TacticalAI {
     if (!t.listings.some((l) => l.seller === me && l.status === 'open')) {
       let best: { r: TradeResource; extra: number } | null = null;
       for (const r of TRADE_RESOURCES) {
+        if (isGemTrade(r)) continue;
         const extra = t.sellable(me, r) - Math.max(AI_MARKET_KEEP, cap[r] * 0.35);
         if (extra >= AI_TRADE_LOT && (!best || extra * REF_PRICE[r] > best.extra * REF_PRICE[best.r])) best = { r, extra };
       }
@@ -1243,7 +1251,7 @@ export class TacticalAI {
     }
     // armazém quase cheio (03/11): o excedente vai para o mercado mundial em vez de parar a produção
     for (const r of TRADE_RESOURCES) {
-      if (cap[r] <= 0 || res[r] < cap[r] * 0.85) continue;
+      if (isGemTrade(r) || cap[r] <= 0 || res[r] < cap[r] * 0.85) continue;
       const quantity = Math.min(AI_TRADE_LOT * 2, Math.floor((res[r] - cap[r] * 0.6) / 50) * 50);
       const mode = TRANSPORT_MODES.find((m) => quantity > 0 && t.worldBlocker(me, 'sell', r, quantity, m) === null);
       if (mode) {
@@ -1251,9 +1259,21 @@ export class TacticalAI {
         break;
       }
     }
+    // gemas (2.5.0): vende em lotes pequenos quando o preço mundial está bom (ou o armazém enche), nunca tudo de uma
+    // vez (a venda derruba o preço); o resto fica guardado esperando a alta
+    for (const r of ['diamond', 'jade'] as const) {
+      const have = Math.floor(t.sellable(me, r));
+      if (have < AI_GEM_LOT[r] / 2) continue;
+      const q = t.worldQuote(me, r);
+      const full = cap[r] > 0 && res[r] >= cap[r] * 0.8;
+      if (!full && q.sell < REF_PRICE[r] * TRADE.worldSellMul * (r === 'diamond' ? 1.05 : 0.95)) continue;
+      const quantity = Math.min(have, q.left, AI_GEM_LOT[r]);
+      const mode = TRANSPORT_MODES.find((m) => quantity > 0 && t.worldBlocker(me, 'sell', r, quantity, m) === null);
+      if (mode) cmds.push({ type: 'trade_world', side: 'sell', resource: r, quantity, mode });
+    }
     // compra: o recurso mais em falta
     for (const r of TRADE_RESOURCES) {
-      if (cap[r] <= 0 || res[r] >= cap[r] * 0.2) continue;
+      if (isGemTrade(r) || cap[r] <= 0 || res[r] >= cap[r] * 0.2) continue;
       const room = cap[r] - res[r];
       for (const l of t.listings) {
         if (l.status !== 'open' || l.seller === me) continue;
@@ -1807,13 +1827,18 @@ export class TacticalAI {
     return null;
   }
 
-  /** Jazida de petróleo livre no território, a mais perto do QG (ignora o custo: serve também para reservar). */
-  private freeNode(sim: Simulation, hq: Building, _mine?: Building[]): Cell | null {
-    const nodes = [...sim.map.resourceNodes].sort(
+  /**
+   * Jazida livre no território para a extração do tipo (petróleo, ou a chaminé de kimberlito e o veio de jade da 2.5.0),
+   * a mais perto do QG (ignora o custo: serve também para reservar).
+   */
+  private freeNode(sim: Simulation, hq: Building, type: BuildingType = 'oil_well'): Cell | null {
+    const gem = BUILDINGS[type].gather?.node;
+    const pool: Cell[] = gem ? (sim.map.gemNodes ?? []).filter((n) => n.gem === gem) : sim.map.resourceNodes;
+    const nodes = [...pool].sort(
       (a, b) => dist(sim.grid.cellCenter(a), hq.pos) - dist(sim.grid.cellCenter(b), hq.pos),
     );
     return nodes.find((n) => {
-      const err = sim.placementError(this.slot, 'oil_well', n);
+      const err = sim.placementError(this.slot, type, n);
       return err === null || err === 'Recursos insuficientes';
     }) ?? null;
   }

@@ -16,7 +16,7 @@ function setup(opts: { war?: boolean; players?: number } = {}) {
   const map = flatMap(SIZE);
   map.spring = springSite(SIZE);
   if (opts.players === 3) map.spawns.push({ cx: 3, cy: SIZE - 4 });
-  const sim = new Simulation({ map, playerCount: opts.players ?? 2, startingUnits: [], startingResources: { supplies: 500, food: 0, wood: 500, stone: 500, iron: 500, oil: 500, coal: 0 } });
+  const sim = new Simulation({ map, playerCount: opts.players ?? 2, startingUnits: [], startingResources: { supplies: 500, food: 0, wood: 500, stone: 500, iron: 500, oil: 500, coal: 0, diamond: 0, jade: 0 } });
   if (opts.war) sim.setWar(0, 1, true);
   const cs = sim.map.cellSize;
   const c = springCenter(map.spring);

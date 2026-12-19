@@ -19,7 +19,12 @@ import { AREA_COST, SERVICE_AREA, level, type Areas } from './areas.ts';
  */
 export const TREASURY = {
   /** US$ por unidade produzida (1 dia de jogo = 1 s; a coleta é medida por segundo). */
-  price: { food: 7_000, wood: 7_000, stone: 7_000, iron: 12_500, oil: 15_500, coal: 9_500, supplies: 9_500 } as Record<ResourceType, number>,
+  price: { food: 7_000, wood: 7_000, stone: 7_000, iron: 12_500, oil: 15_500, coal: 9_500, supplies: 9_500, diamond: 80_000, jade: 18_000 } as Record<ResourceType, number>,
+  /**
+   * Gemas (2.5.0): a mina parada (armazém cheio, sem gente ou sem luz) ainda paga esta fração do custo de operação
+   * (`BuildingDef.opUsd`): guarda, bombas e vigilância não param.
+   */
+  idleOpShare: 0.3,
   /** Acordos comerciais: fração da produção por ponto percentual de crescimento vindo dos acordos (até 1 ponto). */
   tradePactShare: 0.2,
   /** Manutenção do exército por dia: infantaria, veículo e aeronave (08/11: 1/5 do original, "absurdos de caro"). */
@@ -58,6 +63,8 @@ export interface TreasuryInputs {
   serviceCounts?: Partial<Record<BuildingType, number>>;
   /** Cidadãos (16/11: pagam o imposto residencial). */
   citizens?: number;
+  /** Custo de operação do dia das minas de gemas (2.5.0, `BuildingDef.opUsd`; parada paga `idleOpShare`). */
+  operations?: number;
   /** Zoneamento: lotes ativos por setor (prédio conta 3) e alíquotas (%). */
   zoning?: { base: Record<ZoneKind, number>; tax: Record<ZoneKind, number> };
 }
@@ -120,6 +127,7 @@ export function treasuryDay(
         { key: 'roads', label: a ? `Manutenção das estradas (infraestrutura ${a.infrastructure}%)` : 'Manutenção das estradas', usd: inputs.roads * TREASURY.road * k * infra },
       ]
     : [];
+  if (inputs?.operations) expense.push({ key: 'mining_ops', label: 'Operação das minas de gemas', usd: inputs.operations * k });
   if (inputs && a) {
     // 16/11: cada serviço paga pela área que o governa (hospital → Saúde, escola → Educação...)
     const by: Partial<Record<keyof Areas, number>> = {};
@@ -166,6 +174,6 @@ export function buildingDayUsd(type: BuildingType, opts: { era: number; scale: n
   const produce = g ? rate * TREASURY.price[g.resource] * k : 0;
   const area = type === 'hq' ? 0 : def.size * def.size * TREASURY.buildingPerCell * k;
   const service = SERVICE_BUILDINGS.has(type) ? TREASURY.service * k : 0;
-  const energy = powerUse(type, opts.era) * TREASURY.energy * k;
+  const energy = powerUse(type, opts.era) * TREASURY.energy * k + (def.opUsd ?? 0) * k;
   return { produce, area, service, energy, net: produce - area - service - energy };
 }

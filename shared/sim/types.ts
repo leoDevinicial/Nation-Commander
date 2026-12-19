@@ -1,7 +1,7 @@
 import type { SpringCause, SpringPhase, SpringSite } from './spring.ts';
 import type { Era, EraAdvance } from './eras.ts';
 import type { MapType } from './matchMap.ts';
-import type { BuildingType, Cost, Goods, MilitaryResearchId, ProducibleType, ResourceType, Stockpile, Terrain, UnitType } from './config.ts';
+import type { BuildingType, Cost, GemType, Goods, MilitaryResearchId, ProducibleType, ResourceType, Stockpile, Terrain, UnitType } from './config.ts';
 import type { SpecId } from './upgrades.ts';
 import type { ModId } from './modernization.ts';
 import type { MarketResource } from './market.ts';
@@ -308,6 +308,11 @@ export interface PlayerState {
   marketDemand?: Partial<Record<MarketResource, number>>;
 }
 
+/** Jazida de gema (2.5.0): chaminé de kimberlito (diamante) ou veio de jade, âncora de um edifício 2×2. */
+export interface GemNode extends Cell {
+  gem: GemType;
+}
+
 export interface MapData {
   width: number;
   height: number;
@@ -316,6 +321,8 @@ export interface MapData {
   terrain: Terrain[];
   /** Jazidas de petróleo (célula âncora de um poço 2×2). */
   resourceNodes: Cell[];
+  /** Jazidas de gemas (2.5.0): âncora 2×2 de uma Mina de Diamante ou Pedreira de Jade. Ausente nos mapas antigos. */
+  gemNodes?: GemNode[];
   spawns: Cell[];
   /** Tipo de mapa da partida (lote 4); ausente nos mapas antigos de dois jogadores. */
   kind?: MapType;

@@ -12,7 +12,7 @@
 import { Simulation } from '../shared/sim/Simulation.ts';
 import { generateMatchMap, isMapType } from '../shared/sim/matchMap.ts';
 import { AI_HARASS_SECONDS, TacticalAI } from '../shared/sim/TacticalAI.ts';
-import { BUILDINGS, RESOURCE_TYPES, TICK_RATE, type ResourceType } from '../shared/sim/config.ts';
+import { BUILDINGS, RESOURCE_TYPES, TICK_RATE, isGem, type ResourceType } from '../shared/sim/config.ts';
 import { DIFFICULTY, isDifficulty, type Difficulty } from '../shared/sim/difficulty.ts';
 import { NationalSimulation } from '../shared/strategic/NationalSimulation.ts';
 import { NationalAI } from '../shared/strategic/NationalAI.ts';
@@ -352,7 +352,8 @@ for (const difficulty of difficulties) {
     );
     check(
       'nenhum recurso abaixo de 40 por mais de 60% do tempo',
-      all.every(({ r, s }) => RESOURCE_TYPES.every((k) => r.low[s]![k] <= 60)),
+      // gemas (2.5.0) ficam de fora: só existem para quem tem jazida e não são gastas na produção
+      all.every(({ r, s }) => RESOURCE_TYPES.every((k) => isGem(k) || r.low[s]![k] <= 60)),
     );
     check(
       'IA nunca travada (sem coleta nova nem cidadão novo empregado por mais de 5 min antes dos 15:00)',

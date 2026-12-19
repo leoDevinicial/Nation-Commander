@@ -60,8 +60,15 @@ export const HUNGER_EFFICIENCY = 0.5;
 
 // ------------------------------------------------------------------ recursos
 
-export type ResourceType = 'supplies' | 'food' | 'wood' | 'stone' | 'iron' | 'oil' | 'coal';
-export const RESOURCE_TYPES: readonly ResourceType[] = ['supplies', 'food', 'wood', 'stone', 'iron', 'oil', 'coal'];
+export type ResourceType = 'supplies' | 'food' | 'wood' | 'stone' | 'iron' | 'oil' | 'coal' | 'diamond' | 'jade';
+export const RESOURCE_TYPES: readonly ResourceType[] = ['supplies', 'food', 'wood', 'stone', 'iron', 'oil', 'coal', 'diamond', 'jade'];
+/**
+ * Recursos de luxo (2.5.0, sugestão de CommanderChad; `docs/DIAMANTES_E_JADE.md`): não entram em custo de obra nem de
+ * tropa. Valem pelo que rendem: exportação, comércio entre nações e, com a riqueza bem distribuída, aprovação.
+ */
+export type GemType = 'diamond' | 'jade';
+export const GEM_TYPES: readonly GemType[] = ['diamond', 'jade'];
+export const isGem = (r: string): r is GemType => r === 'diamond' || r === 'jade';
 
 /**
  * Bens industriais das cadeias produtivas (lote 1, §4): a Refinaria transforma petróleo em
@@ -119,6 +126,8 @@ export const RESOURCE_LABELS: Record<ResourceType, string> = {
   iron: 'Ferro',
   oil: 'Petróleo',
   coal: 'Carvão',
+  diamond: 'Diamante',
+  jade: 'Jade',
 };
 
 /**
@@ -134,6 +143,8 @@ export const STORAGE_LABEL: Record<ResourceType, string> = {
   iron: 'Armazéns de Recursos',
   oil: 'Tanques de Petróleo',
   coal: 'Armazéns de Recursos',
+  diamond: 'Cofre do Centro de Comando e Minas de Diamante',
+  jade: 'Armazéns de Recursos e Pedreiras de Jade',
 };
 
 export type Cost = Partial<Record<ResourceType, number>>;
@@ -141,10 +152,10 @@ export type Stockpile = Record<ResourceType, number>;
 
 /** Começo enxuto (só o essencial para a primeira fazenda e a primeira serraria): administrar recursos é o centro do jogo. */
 /** O carvão inicial abastece a termelétrica do começo por alguns minutos, até a primeira mina. */
-export const STARTING_RESOURCES: Stockpile = { supplies: 200, food: 100, wood: 150, stone: 60, iron: 0, oil: 50, coal: 160 };
+export const STARTING_RESOURCES: Stockpile = { supplies: 200, food: 100, wood: 150, stone: 60, iron: 0, oil: 50, coal: 160, diamond: 0, jade: 0 };
 
 export function emptyStockpile(): Stockpile {
-  return { supplies: 0, food: 0, wood: 0, stone: 0, iron: 0, oil: 0, coal: 0 };
+  return { supplies: 0, food: 0, wood: 0, stone: 0, iron: 0, oil: 0, coal: 0, diamond: 0, jade: 0 };
 }
 
 export function canAfford(have: Stockpile, cost: Cost): boolean {
@@ -232,6 +243,11 @@ export const DEPOSIT_RULES: Partial<Record<Terrain, DepositRule>> = {
 export const PLACE_MAX_SITES = 2;
 /** Solo fértil é renovável (sem esgotamento), limitado só pelas células livres. */
 export const OIL_DEPOSIT_AMOUNT = 15000;
+/**
+ * Jazidas de gemas (2.5.0, `docs/DIAMANTES_E_JADE.md`): poucas e finitas. A chaminé de kimberlito dá pouco diamante e
+ * esgota numa partida longa; o veio de jade dá mais, mais devagar no valor. Uma extração por jazida.
+ */
+export const GEM_DEPOSIT_AMOUNT: Record<GemType, number> = { diamond: 420, jade: 1100 };
 
 // ------------------------------------------------------------------ unidades
 
@@ -289,7 +305,10 @@ export type BuildingType =
   // estátuas em homenagem aos fundadores do mundo (10/12; uma de cada por nação)
   | 'honor_commander'
   | 'honor_knight'
-  | 'honor_seaman';
+  | 'honor_seaman'
+  // recursos de luxo (2.5.0, sugestão de CommanderChad): extração sobre as jazidas de gemas
+  | 'diamond_mine'
+  | 'jade_quarry';
 
 /** O que uma fila de produção pode produzir. */
 export type ProducibleType = UnitType | 'citizen' | 'recruit';
@@ -920,8 +939,10 @@ export function militaryResearchBlocker(id: MilitaryResearchId, done: readonly s
 /** Coleta de recurso por edifícios posicionados perto da fonte (estilo Rise of Nations). */
 export interface GatherDef {
   resource: ResourceType;
-  /** Terreno explorado (null = jazida de petróleo sob o edifício). */
+  /** Terreno explorado (null = jazida sob o edifício: petróleo, ou a gema de `node`). */
   terrain: Terrain | null;
+  /** Jazida de gema sob o edifício (2.5.0): chaminé de kimberlito (diamante) ou veio de jade. Sem ela, petróleo. */
+  node?: GemType;
   /** Distância máxima (em células, a partir da borda do edifício) das células exploradas. */
   radius: number;
   /** Máximo de células reivindicadas por edifício. */
@@ -995,6 +1016,11 @@ export interface BuildingDef {
    * `HONOR.radius` células que atrai casas e comércios e reforça o produtor `boosts` coberto (`HONOR`).
    */
   honor?: { player: string; boosts: 'barracks' | 'factory' | 'port' };
+  /**
+   * Custo de operação em US$ por dia de trabalho (2.5.0, minas de gemas: segurança, maquinário, lapidação). Sai do caixa
+   * só enquanto a extração anda; parada (sem luz, sem trabalhadores, esgotada, cofre cheio), não custa.
+   */
+  opUsd?: number;
 }
 
 /**
@@ -1204,7 +1230,7 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     territoryRadius: 13,
     territoryWeight: 1.5,
     housing: 20,
-    storage: { supplies: 1500, food: 300, wood: 300, stone: 300, iron: 200, oil: 200, coal: 300 },
+    storage: { supplies: 1500, food: 300, wood: 300, stone: 300, iron: 200, oil: 200, coal: 300, diamond: 60, jade: 60 },
     buildable: false,
     description: 'Sede do governo no teatro: forma cidadãos, abriga 20 habitantes, guarda suprimentos e projeta o maior território. Se for destruído, a operação está perdida.',
   },
@@ -1518,7 +1544,7 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     size: 3,
     income: {},
     sight: 6,
-    storage: { wood: 1000, stone: 1000, iron: 1000, coal: 1000 },
+    storage: { wood: 1000, stone: 1000, iron: 1000, coal: 1000, jade: 300 },
     buildable: true,
     description: 'Guarda madeira, pedra, ferro e carvão (1000 de cada). Destruído, o excedente acima da capacidade restante se perde.',
     hotkey: 'R',
@@ -1871,6 +1897,46 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     buildable: true,
     honor: { player: 'SeaMan', boosts: 'port' },
     description: `Monumento ao deus dos mares com o tridente, sobre as ondas. Uma por nação. Área de ${HONOR_RADIUS} células: casas e comércios surgem mais rápido em volta, e o Porto coberto produz navios 20% mais rápido, 30% mais barato e com 10% a mais de vida.`,
+  },
+  // recursos de luxo (2.5.0, sugestão de CommanderChad; docs/DIAMANTES_E_JADE.md)
+  diamond_mine: {
+    ...NONE,
+    label: 'Mina de Diamante',
+    cost: { wood: 120, stone: 160, iron: 100, supplies: 80 },
+    buildSeconds: 22,
+    maxHp: 600,
+    size: 2,
+    income: {},
+    gather: { resource: 'diamond', terrain: null, node: 'diamond', radius: 0, maxCells: 1, minCells: 1, ratePerCell: 0.14 },
+    sight: 7,
+    // cava a céu aberto mecanizada: poucos postos, muita máquina (custo de operação alto)
+    workers: 4,
+    storage: { diamond: 40 },
+    opUsd: 30_000,
+    minHqLevel: 2,
+    buildable: true,
+    description:
+      'Construída sobre uma chaminé de kimberlito (finita). Mecanizada: poucos empregos, muita energia e custo de operação alto. O diamante rende pouco no país; o lucro vem da exportação, com o preço mundial subindo e descendo.',
+    hotkey: 'X',
+  },
+  jade_quarry: {
+    ...NONE,
+    label: 'Pedreira de Jade',
+    cost: { wood: 100, stone: 60, supplies: 60 },
+    buildSeconds: 18,
+    maxHp: 500,
+    size: 2,
+    income: {},
+    gather: { resource: 'jade', terrain: null, node: 'jade', radius: 0, maxCells: 1, minCells: 1, ratePerCell: 0.32 },
+    sight: 7,
+    // corte e polimento à mão: muitos empregos, pouca máquina
+    workers: 10,
+    storage: { jade: 150 },
+    opUsd: 6_000,
+    buildable: true,
+    description:
+      'Construída sobre um veio de jade (finito). Corte e polimento à mão: muitos empregos e pouca energia. Preço estável; vende bem no país e lá fora.',
+    hotkey: 'V',
   },
 
 };

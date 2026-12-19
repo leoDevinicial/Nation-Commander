@@ -143,6 +143,13 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
 
 ## 0.4 O que mudou desde 31/10 (mais recente primeiro; detalhes no `git log` e nas docs citadas)
 
+**19/12 — 2.5.0, Diamantes e jade (ideia de CommanderChad; não publicada, junto com a 2.4.0, a 2.3.0 e a 2.2.1):**
+dois recursos de luxo como `ResourceType` (sem sistema paralelo): chaminés de kimberlito disputadas e um veio de jade por
+nação (`gemNodes`), Mina de Diamante (cara, pouca gente, lucro só exportando) e Pedreira de Jade (estável, muitos
+empregos), custo de operação no caixa, mercado mundial com ciclo e pressão de venda, aprovação contextual (empregos;
+diamante pela Assistência), IA e salvamento compatível. Detalhes em `docs/DIAMANTES_E_JADE.md`; testes em
+`server/gems.test.ts`. Exige atualizar o Railway ao publicar.
+
 **18/12 — 2.4.0, Cores das nações (sugestão de Fireknight886; não publicada, junto com a 2.3.0 e a 2.2.1):** cada
 jogador escolhe uma de 9 cores no lobby (exclusivas; o anfitrião escolhe a dos bots), que vale em insígnias, prédios,
 território, minimapa e interface, com contorno nas cores de pouco contraste. Detalhes em `docs/CORES_DAS_NACOES.md`

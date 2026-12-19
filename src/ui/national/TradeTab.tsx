@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type LucideIcon, Plane, Ship, Truck, X } from 'lucide-react';
+import { type LucideIcon, Plane, Ship, TrendingDown, TrendingUp, Truck, X } from 'lucide-react';
 import type { NationView } from '../../../shared/protocol.ts';
 import type { Command } from '../../../shared/sim/commands.ts';
 import type { ListingView, ShipmentView, TradeView } from '../../../shared/sim/snapshot.ts';
@@ -425,7 +425,23 @@ function WorldMarket({ trade, disabled }: { trade: TradeView; disabled: string |
                   <td className="text-right font-mono text-ink-200" title={`Referência ${formatUsd(REF_PRICE[r])}`}>
                     {formatUsd(q.buy)}
                   </td>
-                  <td className="text-right font-mono text-ink-200">{formatUsd(q.sell)}</td>
+                  <td
+                    className="text-right font-mono text-ink-200"
+                    title={
+                      q.trend
+                        ? `Bem de luxo: cada venda ao mercado mundial derruba um pouco o preço para todas as nações (ele se recupera devagar); venda em lotes pequenos. ${q.trend > 0 ? 'Preço mundial subindo' : 'Preço mundial caindo'}.`
+                        : undefined
+                    }
+                  >
+                    {q.trend ? (
+                      q.trend > 0 ? (
+                        <TrendingUp size={11} className="mr-1 inline text-signal-green" aria-label="Subindo" />
+                      ) : (
+                        <TrendingDown size={11} className="mr-1 inline text-red-300" aria-label="Caindo" />
+                      )
+                    ) : null}
+                    {formatUsd(q.sell)}
+                  </td>
                   <td className="text-right font-mono text-ink-400">{q.left}</td>
                   <td className="py-1 pl-1.5 text-right whitespace-nowrap">
                     <button

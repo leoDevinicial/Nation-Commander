@@ -767,6 +767,11 @@ export class Simulation {
     sim.players.splice(0, sim.players.length, ...data.players);
     // salvamentos de antes do carvão (versão 1.0) não tinham o recurso
     for (const p of sim.players) p.resources.coal ??= 0;
+    // nem as gemas (2.5.0): mapa sem jazidas de gemas, estoque zero
+    for (const p of sim.players) {
+      p.resources.diamond ??= 0;
+      p.resources.jade ??= 0;
+    }
     for (const e of data.entities) {
       // salvamentos de antes da Fase 5 não tinham equipamento por unidade
       if (e.kind === 'unit') {
@@ -2786,6 +2791,7 @@ export class Simulation {
         cellSize: this.map.cellSize,
         terrain: this.map.terrain,
         resourceNodes: this.map.resourceNodes,
+        gemNodes: this.map.gemNodes,
         buildings: this.buildings,
         units: this.units,
         resources: player.resources,

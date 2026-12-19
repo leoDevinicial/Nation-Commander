@@ -1,6 +1,18 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.0',
+    date: '18/12/2026',
+    items: [
+      "Obrigado, CommanderChad, pela ideia dos recursos de luxo! O seu documento sobre diamantes e jade, pensado com muito cuidado para não desequilibrar o jogo, deu origem a esta versão inteira. Muito obrigado por construir o jogo junto com a gente.",
+      "Diamante (ideia de CommanderChad): chaminés de kimberlito na terra neutra entre as nações, em azul-gelo no minimapa. A Mina de Diamante (QG nível 2, tecla X) é mecanizada: 4 empregos, muita energia e US$ 30 mil por dia de operação. No país o diamante rende pouco; o lucro vem da exportação. Cada chaminé tem 420 e se esgota.",
+      "Jade: um veio verde na encosta perto de cada nação (dois na região Serrana). A Pedreira de Jade (tecla V) corta e pule à mão: 10 empregos, pouca energia e US$ 6 mil por dia. O preço é estável: quase se paga no país e rende mais vendido. Cada veio tem 1.100 e se esgota.",
+      "Mercado das gemas: o preço mundial do diamante sobe e desce num ciclo longo (até 35% para cima ou para baixo), e cada venda ao mercado mundial derruba um pouco o preço para todas as nações; ele se recupera devagar. O jade oscila pouco. O mundo compra até 12 diamantes e 30 de jade por dia de cada país. Também dá para anunciar, fazer contrato e mandar de presente a aliados. O Terminal Comercial mostra se o preço está subindo ou caindo.",
+      "Aprovação: cada trabalhador das pedreiras de jade ajuda, até 3 pontos. A mina de diamante divide o país: com a Assistência a 110% ou mais, a renda chega às regiões (1,5 ponto por mina); abaixo de 90%, ela fica com poucos (menos 2 por mina). Mina parada (armazém cheio, sem gente ou sem luz) ainda paga 30% da operação.",
+      "As gemas ficam no cofre do Centro de Comando (60 de cada), nos Armazéns (jade) e na própria mina, e só aparecem na barra de recursos depois da primeira extração. Modelos novos: a cava a céu aberto em bancadas, com caminhão na rampa, esteira e usina de triagem, e a encosta cortada com o veio verde, oficina e cábrea. A IA também explora e vende quando o preço está bom.",
+    ],
+  },
+  {
     version: '2.4.0',
     date: '18/12/2026',
     items: [

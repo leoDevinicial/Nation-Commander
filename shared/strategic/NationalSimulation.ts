@@ -1277,6 +1277,16 @@ export class NationalSimulation {
       factors.push({ key: 'power', label: lit >= 0.999 ? 'Bairros com energia elétrica' : 'Bairros sem energia elétrica', value: POWER.approvalLit * lit - POWER.approvalDark * (1 - lit) });
     }
     if (stats?.leftoverMines) factors.push({ key: 'mines', label: 'Minas esquecidas no território', value: Math.max(-ROAD_APPROVAL.minesMax, -ROAD_APPROVAL.perMine * stats.leftoverMines) });
+    // gemas (2.5.0): o jade emprega; o diamante agrada ou divide conforme a renda chega (ou não) às regiões
+    const gems = stats?.gems;
+    if (gems?.jadeWorkers) factors.push({ key: 'jade_jobs', label: 'Empregos nas pedreiras de jade', value: Math.min(MAP_APPROVAL.jadeMax, MAP_APPROVAL.jadePerWorker * gems.jadeWorkers) });
+    if (gems?.diamondMines) {
+      const social = lv('social');
+      if (social >= MAP_APPROVAL.diamondSocial.shared - 1e-9)
+        factors.push({ key: 'diamond_shared', label: 'Renda do diamante distribuída às regiões', value: Math.min(MAP_APPROVAL.diamondMax.shared, MAP_APPROVAL.diamondShared * gems.diamondMines) });
+      else if (social < MAP_APPROVAL.diamondSocial.concentrated - 1e-9)
+        factors.push({ key: 'diamond_concentrated', label: 'Concentração da renda do diamante (Assistência baixa)', value: -Math.min(MAP_APPROVAL.diamondMax.concentrated, MAP_APPROVAL.diamondConcentrated * gems.diamondMines) });
+    }
     const shock = this.shockLevel();
     if (shock > 0.01) factors.push({ key: 'nuclear', label: 'Medo e crise do lançamento nuclear', value: NUCLEAR_SHOCK.approval * shock });
     const target = clamp(COEF.approvalBase + sum(factors), 0, 100);

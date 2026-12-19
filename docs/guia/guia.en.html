@@ -304,7 +304,7 @@
 <!-- ============================== 5 -->
 <section class="page">
   <h1><span class="num">5</span>Resources</h1>
-  <p class="lead">Seven resources drive your base. Each comes from a different place on the map.</p>
+  <p class="lead">Seven resources drive your base, and two luxury goods (diamond and jade) fill the treasury. Each comes from a different place on the map.</p>
   <table>
     <tr><th style="width:17%">Resource</th><th style="width:33%">Where it comes from</th><th style="width:21%">Stored in</th><th>What it's for</th></tr>
     <tr><td><b>📦 Supplies</b></td><td>Fixed income from the Command Center and city halls, the logistics paid by the Defense budget, a working <b>Refinery</b> and <b>Steel Mill</b> (0.35/s each) and every active, powered <b>zoning industry</b> (0.05/s)</td><td>Command Center</td><td>Vehicles, recruits, many buildings</td></tr>
@@ -314,6 +314,8 @@
     <tr><td><b>⛓ Iron</b></td><td><b>Mine</b> on the ore veins in the mountains</td><td>Warehouse</td><td>Vehicles, aircraft, research</td></tr>
     <tr><td><b>🛢 Oil</b></td><td><b>Oil Well</b> on top of an oil field (dark patch). Needs an <b>Oil Tank</b> nearby.</td><td>Oil Tank</td><td>Vehicles, aircraft, declaring war and the <b>fuel</b> that moving vehicles and ships burn</td></tr>
     <tr><td><b>⚫ Coal</b></td><td>Comes out of the <b>Mine</b> along with iron (about 1 coal for every 7 iron)</td><td>Command Center and Warehouse</td><td>Fuel for the <b>Coal Power Plant</b> (chapter 17)</td></tr>
+    <tr><td><b>💎 Diamond</b></td><td><b>Diamond Mine</b> (HQ level 2) on a kimberlite pipe (dark blue patch with glints), on the neutral land between nations. Runs out (420).</td><td>Command Center and the mine itself</td><td>Luxury good: worth little at home and a lot when sold abroad</td></tr>
+    <tr><td><b>🟢 Jade</b></td><td><b>Jade Quarry</b> on the green vein on the slope near your base. Runs out (1,100).</td><td>Command Center, Warehouse and the quarry itself</td><td>Stable-price luxury good, with many jobs</td></tr>
   </table>
   <h2>How gathering works</h2>
   <ul>
@@ -671,6 +673,14 @@
     <li><b>The buyer picks the transport:</b> 🚚 <b>truck</b>, with both Trade Terminals linked by road or <b>highway</b>; 🚢 <b>ship</b>, with a Port on both sides linked by water and a seller's <b>Cargo Ship</b> (each cargo ship carries one shipment at a time); ✈️ <b>air</b>, with an Air Base or HQ level 4 on both sides, in a straight line and with little cargo per flight.</li>
     <li><b>Danger on the way:</b> troops, towers and anti-air of anyone at war with the seller <b>or</b> the buyer destroy the vehicle. Nobody pays, and the cargo is lost.</li>
     <li>There is no trade between nations at war. If war starts, cargo on the way is seized and the contract drops.</li>
+  </ul>
+  <h2>Diamonds and jade (CommanderChad's idea)</h2>
+  <p>Luxury goods do not pay for buildings or troops: they turn into money when sold at the Trade Terminal. Owning the deposit is not enough.</p>
+  <ul>
+    <li><b>Diamond:</b> the mine costs US$ 30k a day and diamonds are worth little at home, so it only pays when sold. The world price rises and falls on a long cycle (up to 35%), and every sale to the world lowers the price a little for every nation; it recovers slowly. Sell in small lots and on the rise (the arrow at the Terminal shows whether it is going up). The world buys up to 12 a day from each country.</li>
+    <li><b>Jade:</b> stable price, almost pays for itself at home and earns more when sold (up to 30 a day to the world). The quarry employs 10 citizens and each one improves approval.</li>
+    <li><b>Approval:</b> with Welfare at 110% or more, diamond income reaches the regions and pleases people; below 90%, it concentrates and approval falls.</li>
+    <li>An idle mine (full storage, no workers or no power) still pays 30% of operations. The deposit runs out.</li>
   </ul>
   <h2>World market</h2>
   <p>Countries outside the match buy and sell directly, without listings, but pay worse: they buy at <b>80%</b> of the reference price and sell at <b>160%</b>, up to 300 of each resource per day. Cargo leaves or enters through the edge of the map and is also paid only on arrival. It's for tight spots; a neighbor usually pays better.</p>

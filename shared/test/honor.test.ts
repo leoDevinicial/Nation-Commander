@@ -92,7 +92,7 @@ describe('estátuas dos fundadores', () => {
   });
 
   it('o desconto vale para tropas e navios militares, não para recrutas, cidadãos e pesqueiros', () => {
-    const rich = { supplies: 9000, food: 9000, wood: 9000, stone: 9000, iron: 9000, oil: 9000, coal: 0 };
+    const rich = { supplies: 9000, food: 9000, wood: 9000, stone: 9000, iron: 9000, oil: 9000, coal: 0, diamond: 0, jade: 0 };
     const ctx = (over: Partial<ProduceContext>): ProduceContext => ({
       buildingType: 'barracks', level: 1, spec: null, progress: 1, queueLength: 0, resources: rich, recruits: 9,
       popTotal: 10, popCap: 40, techs: null, militaryResearch: ['tracked_armor', 'field_artillery'], ...over,

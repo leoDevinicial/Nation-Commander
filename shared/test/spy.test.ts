@@ -6,7 +6,7 @@ import { flatMap } from './helpers.ts';
 
 /** Espião (23/11): invisível de longe, informação sobre a fila e sabotagem de usina. */
 function setup() {
-  const sim = new Simulation({ map: flatMap(60), playerCount: 2, startingUnits: [], power: true, startingResources: { supplies: 500, food: 500, wood: 500, stone: 500, iron: 500, oil: 500, coal: 500 } });
+  const sim = new Simulation({ map: flatMap(60), playerCount: 2, startingUnits: [], power: true, startingResources: { supplies: 500, food: 500, wood: 500, stone: 500, iron: 500, oil: 500, coal: 500, diamond: 0, jade: 0 } });
   for (let cy = 0; cy < 60; cy++) for (let cx = 0; cx < 60; cx++) sim.territory[cy * 60 + cx] = cx < 30 ? 0 : 1;
   const cs = sim.map.cellSize;
   const plant = sim.addBuilding('coal_plant', 1, { cx: 44, cy: 30 }, 1);

@@ -303,6 +303,10 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `lotModelStaged`), reforma com andaime (`BuildingVisual.setArch`), cartão Arquitetura e estilo do dono (`set_style`,
   `archStyleValid`, intervalo por prédio). No Deserto a tradição vale em todos os estágios (só peças de uso, `desertArchExtras`).
   Escola com melhorias (`UPGRADES.school`, `knowledgeMul`).
+- Diamantes e jade (`docs/DIAMANTES_E_JADE.md`, 2.5.0, ideia de CommanderChad): dois `ResourceType` de luxo (`isGem`), jazidas em
+  `MapData.gemNodes` (depósitos depois dos de petróleo, ids antigos iguais), `diamond_mine`/`jade_quarry` com `GatherDef.node` e
+  `opUsd` (linha "Operação das minas de gemas"), mercado mundial com ciclo e pressão (`GEM_MARKET`, `gemCycle`, `gemPressure`),
+  aprovação por `TheaterStats.gems`; fora do mercado interno. Modelos em `render/models/gemMines.ts`, afloramento em `gemOutcrop`.
 - Cores das nações (`shared/colors.ts`, `docs/CORES_DAS_NACOES.md`, 2.4.0, sugestão de Fireknight886): 9 cores escolhidas no
   lobby (`set_color`, exclusivas, KAC no `Room.setColor`), guardadas na sala (`RoomPlayerInfo.color`, salvamento), nunca na
   simulação; no cliente, `setFactionColors` no `match_start` e materiais em cache pela cor, nunca pela vaga. Preto, branco,

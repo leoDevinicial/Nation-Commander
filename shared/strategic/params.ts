@@ -206,6 +206,17 @@ export const MAP_APPROVAL = {
   /** Contas do dia sem pagar e cortes por falta de caixa. */
   unpaid: 8,
   cuts: 3,
+  /**
+   * Gemas (2.5.0, ideia de CommanderChad). Cada trabalhador das pedreiras de jade vale +0,25 (até +3): emprego e
+   * desenvolvimento na região mineradora. A mina de diamante produzindo divide o país: com a Assistência a 110% ou mais
+   * a renda chega às regiões (+1,5 por mina, até +3); abaixo de 90% ela fica com poucos (−2 por mina, até −4).
+   */
+  jadePerWorker: 0.25,
+  jadeMax: 3,
+  diamondShared: 1.5,
+  diamondConcentrated: 2,
+  diamondMax: { shared: 3, concentrated: 4 },
+  diamondSocial: { shared: 1.1, concentrated: 0.9 },
 } as const;
 
 /** Tamanho para a diplomacia: as nações do mapa contam como o PIB de referência (paridade); as de fora, o real. */

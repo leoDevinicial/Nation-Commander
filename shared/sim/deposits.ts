@@ -1,5 +1,5 @@
-import { DEPOSIT_RULES, OIL_DEPOSIT_AMOUNT, Terrain, type DepositSize } from './config.ts';
-import type { Cell } from './types.ts';
+import { DEPOSIT_RULES, GEM_DEPOSIT_AMOUNT, OIL_DEPOSIT_AMOUNT, Terrain, type DepositSize, type GemType } from './config.ts';
+import type { Cell, GemNode } from './types.ts';
 
 /**
  * Depósito natural: agrupamento contínuo (4-vizinhança) de um terreno de recurso, ou uma jazida
@@ -8,8 +8,10 @@ import type { Cell } from './types.ts';
  */
 export interface Deposit {
   id: number;
-  /** null = jazida de petróleo. */
+  /** null = jazida sob o edifício: petróleo, ou a gema de `gem`. */
   terrain: Terrain | null;
+  /** Jazida de gema (2.5.0): chaminé de kimberlito ou veio de jade. */
+  gem?: GemType;
   cells: number[];
   size: DepositSize;
   maxSites: number;
@@ -34,7 +36,7 @@ export function sizeClass(terrain: Terrain, cells: number): DepositSize {
 }
 
 /** Determinístico: mesma grade → mesmos depósitos, na mesma ordem. */
-export function findDeposits(map: { width: number; height: number; terrain: ArrayLike<Terrain>; resourceNodes: Cell[] }): DepositIndex {
+export function findDeposits(map: { width: number; height: number; terrain: ArrayLike<Terrain>; resourceNodes: Cell[]; gemNodes?: GemNode[] }): DepositIndex {
   const { width: w, height: h } = map;
   const cellDeposit = new Int32Array(w * h).fill(-1);
   const deposits: Deposit[] = [];
@@ -90,6 +92,14 @@ export function findDeposits(map: { width: number; height: number; terrain: Arra
     const i = n.cy * w + n.cx;
     cellDeposit[i] = id;
     deposits.push({ id, terrain: null, cells: [i], size: 'small', maxSites: 1, place: id, initial: OIL_DEPOSIT_AMOUNT, remaining: OIL_DEPOSIT_AMOUNT });
+  }
+  // gemas (2.5.0): depois do petróleo, para os ids das jazidas antigas não mudarem
+  for (const n of map.gemNodes ?? []) {
+    const id = deposits.length;
+    const i = n.cy * w + n.cx;
+    cellDeposit[i] = id;
+    const amount = GEM_DEPOSIT_AMOUNT[n.gem];
+    deposits.push({ id, terrain: null, gem: n.gem, cells: [i], size: 'small', maxSites: 1, place: id, initial: amount, remaining: amount });
   }
   return { deposits, cellDeposit };
 }

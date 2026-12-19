@@ -52,6 +52,9 @@ export const POWER_USE: Partial<Record<BuildingType, { use: number; stops: boole
   quarry: { use: 1, stops: false, slows: true },
   mine: { use: 2, stops: false, slows: true },
   oil_well: { use: 2, stops: false, slows: true },
+  // gemas (2.5.0): a mina de diamante é mecanizada (britador, separador por raio X) e para sem luz; o jade é cortado à mão
+  diamond_mine: { use: 6, stops: true },
+  jade_quarry: { use: 1, stops: false, slows: true },
   warehouse: { use: 1, stops: false },
   silo: { use: 1, stops: false },
   oil_tank: { use: 1, stops: false },

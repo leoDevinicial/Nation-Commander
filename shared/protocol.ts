@@ -1,4 +1,5 @@
 import type { NationColorId } from './colors.ts';
+import type { GemNode } from './sim/types.ts';
 import type { TournamentInfo } from './tournament.ts';
 import type { TutorialFact, TutorialView } from './tutorial/script.ts';
 import type { Command } from './sim/commands.ts';
@@ -180,6 +181,8 @@ export interface MatchStartInfo {
   height: number;
   cellSize: number;
   resourceNodes: { cx: number; cy: number }[];
+  /** Jazidas de gemas (2.5.0); ausente no servidor antigo. */
+  gemNodes?: GemNode[];
   spawns: { cx: number; cy: number }[];
   tickRate: number;
   /** Mensagem enviada a cada N ticks de simulação. */

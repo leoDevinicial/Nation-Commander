@@ -198,7 +198,7 @@ export interface TradeView {
   contracts: TradeContract[];
   shipments: ShipmentView[];
   /** Mercado mundial: preço de compra e venda por unidade e quanto ainda se negocia hoje. */
-  world: Record<TradeResource, { buy: number; sell: number; left: number }>;
+  world: Record<TradeResource, { buy: number; sell: number; left: number; trend?: 1 | -1 }>;
   /** O que falta para cada transporte (null = disponível), veículos simultâneos e a rota até a borda do mapa. */
   modes: Record<TransportMode, { blocker: string | null; limit: number; world: string | null }>;
   /** Estoque vendável e espaço livre por recurso. */

@@ -309,7 +309,7 @@
 <!-- ============================== 5 -->
 <section class="page">
   <h1><span class="num">5</span>Recursos</h1>
-  <p class="lead">Sete recursos movem a sua base. Cada um vem de um lugar diferente do mapa.</p>
+  <p class="lead">Sete recursos movem a sua base, e dois bens de luxo (diamante e jade) enchem o caixa. Cada um vem de um lugar diferente do mapa.</p>
   <table>
     <tr><th style="width:17%">Recurso</th><th style="width:33%">De onde vem</th><th style="width:21%">Onde guarda</th><th>Para que serve</th></tr>
     <tr><td><b>📦 Suprimentos</b></td><td>Renda fixa do Centro de Comando e das prefeituras, a logística do orçamento de defesa, a <b>Refinaria</b> e a <b>Siderúrgica</b> trabalhando (0,35/s cada) e cada <b>indústria do zoneamento</b> ativa e com luz (0,05/s)</td><td>Centro de Comando</td><td>Veículos, recrutas, várias construções</td></tr>
@@ -319,6 +319,8 @@
     <tr><td><b>⛓ Ferro</b></td><td><b>Mina</b> nos veios de minério das montanhas</td><td>Armazém</td><td>Veículos, aviões, pesquisas</td></tr>
     <tr><td><b>🛢 Petróleo</b></td><td><b>Poço</b> em cima de uma jazida (mancha escura). Precisa de um <b>Tanque de Petróleo</b> por perto.</td><td>Tanque de Petróleo</td><td>Veículos, aviões, declaração de guerra e o <b>combustível</b> de veículos e navios em movimento</td></tr>
     <tr><td><b>⚫ Carvão</b></td><td>Sai da <b>Mina</b> junto com o ferro (cerca de 1 de carvão para cada 7 de ferro)</td><td>Centro de Comando e Armazém</td><td>Combustível da <b>Termelétrica</b> (capítulo 17)</td></tr>
+    <tr><td><b>💎 Diamante</b></td><td><b>Mina de Diamante</b> (QG nível 2) sobre uma chaminé de kimberlito (mancha azul-escura com brilhos), na terra neutra entre as nações. Acaba (420).</td><td>Centro de Comando e a própria mina</td><td>Bem de luxo: rende pouco no país e muito vendido lá fora</td></tr>
+    <tr><td><b>🟢 Jade</b></td><td><b>Pedreira de Jade</b> sobre o veio verde na encosta perto da base. Acaba (1.100).</td><td>Centro de Comando, Armazém e a própria pedreira</td><td>Bem de luxo de preço estável, com muitos empregos</td></tr>
   </table>
   <h2>Como a coleta funciona</h2>
   <ul>
@@ -677,6 +679,14 @@
     <li><b>Quem compra escolhe o transporte:</b> 🚚 <b>caminhão</b>, com os dois Terminais Comerciais ligados por estrada ou <b>rodovia</b>; 🚢 <b>navio</b>, com Porto dos dois lados ligados pela água e um <b>Cargueiro</b> do vendedor (cada cargueiro leva uma remessa por vez); ✈️ <b>avião</b>, com Base Aérea ou QG nível 4 dos dois lados, em linha reta e com pouca carga por voo.</li>
     <li><b>Perigo no caminho:</b> tropas, torres e antiaérea de quem está em guerra com o vendedor <b>ou</b> com o comprador destroem o veículo. Ninguém paga, e a carga se perde.</li>
     <li>Entre nações em guerra não há comércio. Se a guerra começa, a carga a caminho é apreendida e o contrato cai.</li>
+  </ul>
+  <h2>Diamantes e jade (ideia de CommanderChad)</h2>
+  <p>Os bens de luxo não pagam obras nem tropas: viram dinheiro quando vendidos no Terminal Comercial. Ter a jazida não basta.</p>
+  <ul>
+    <li><b>Diamante:</b> a mina custa US$ 30 mil por dia e o diamante vale pouco no país, então só dá lucro vendido. O preço mundial sobe e desce num ciclo longo (até 35%), e cada venda ao mundo derruba um pouco o preço para todas as nações; ele se recupera devagar. Venda em lotes pequenos e na alta (a seta no Terminal mostra se está subindo). O mundo compra até 12 por dia de cada país.</li>
+    <li><b>Jade:</b> preço estável, quase se paga no país e rende mais vendido (até 30 por dia ao mundo). A pedreira emprega 10 cidadãos e cada um melhora a aprovação.</li>
+    <li><b>Aprovação:</b> com a Assistência a 110% ou mais, a renda do diamante chega às regiões e agrada; abaixo de 90%, ela se concentra e a aprovação cai.</li>
+    <li>Mina parada (armazém cheio, sem gente ou sem luz) ainda paga 30% da operação. A jazida acaba.</li>
   </ul>
   <h2>Mercado mundial</h2>
   <p>Os países de fora da partida compram e vendem direto, sem anúncio, mas pagam pior: compram a <b>80%</b> do preço de referência e vendem a <b>160%</b>, até 300 de cada recurso por dia. A carga sai ou entra pela borda do mapa e também paga só na chegada. Serve para o aperto; um vizinho costuma pagar melhor.</p>

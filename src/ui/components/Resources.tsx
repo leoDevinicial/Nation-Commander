@@ -35,6 +35,28 @@ export function CoalIcon({ size = 24, strokeWidth = 2, color = 'currentColor', .
   );
 }
 
+/** Diamante lapidado (2.5.0): coroa facetada e pavilhão em ponta, com a mesa clara. */
+export function DiamondIcon({ size = 24, strokeWidth = 2, color = 'currentColor', ...rest }: SVGProps<SVGSVGElement> & { size?: number; strokeWidth?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...rest}>
+      <path d="M6.5 3.5h11l4 5.5L12 21 2.5 9z" fill={color} fillOpacity={0.22} />
+      <path d="M2.5 9h19" />
+      <path d="M9 3.5 7.5 9 12 21l4.5-12L15 3.5" />
+    </svg>
+  );
+}
+
+/** Jade polido (2.5.0): seixo arredondado com veio e brilho, sem facetas (lê diferente do diamante). */
+export function JadeIcon({ size = 24, strokeWidth = 2, color = 'currentColor', ...rest }: SVGProps<SVGSVGElement> & { size?: number; strokeWidth?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...rest}>
+      <path d="M4 14.5C3 9.5 7 4.5 12.5 4.5c5 0 8 3.5 7.5 8-.5 4.5-4.5 7-9 7-3.5 0-6.3-1.8-7-5z" fill={color} fillOpacity={0.7} />
+      <path d="M6.5 15.5c2.5-1 4-3.5 7.5-4.5" stroke="#0e2a22" strokeOpacity={0.55} />
+      <path d="M9 8.3c1-.8 2.2-1.2 3.4-1.2" stroke="#fff" strokeOpacity={0.8} />
+    </svg>
+  );
+}
+
 /**
  * Ícone e cor fixa de cada recurso, iguais em todo o jogo (identidade "Sala de Situação", 05/11): comida dourada,
  * madeira verde, pedra cinza, ferro cobre, petróleo azul-violeta, carvão grafite, suprimentos areia.
@@ -47,6 +69,8 @@ export const RESOURCE_STYLE: Record<ResourceType, { icon: LucideIcon | typeof In
   oil: { icon: OilIcon, color: '#8f8cff' },
   coal: { icon: CoalIcon, color: '#a7adb7' },
   supplies: { icon: Package, color: '#e2c48a' },
+  diamond: { icon: DiamondIcon, color: '#bfe6f2' },
+  jade: { icon: JadeIcon, color: '#3fbf98' },
 };
 
 export function ResourceIcon({ type, size = 14, color }: { type: ResourceType; size?: number; color?: string }) {

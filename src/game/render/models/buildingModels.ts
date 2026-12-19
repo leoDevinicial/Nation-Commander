@@ -18,6 +18,7 @@ import { tractor } from './crops.ts';
 import { DESERT_DRESSED, desertExtras, tonedLayers } from './desertDress.ts';
 import { barracksDetail, factoryDetail, houseDetail, oilTankDetail, SILO_LEG, SILO_WALL_TOP, SILO_X, SILO_Z, siloBin, siloRoof } from './details.ts';
 import { buildMineModel, buildQuarryModel, buildSawmillModel } from './industry.ts';
+import { buildDiamondMine, buildJadeQuarry } from './gemMines.ts';
 import { buildMarketModel, buildPortModel, buildRailStationModel } from './logistics.ts';
 import { buildAaBatteryModel, buildAirbaseModel, buildMissileSiloModel, buildResearchCenterModel } from './military.ts';
 import { buildCityHallModel } from './civic.ts';
@@ -313,6 +314,8 @@ const BUILDERS: Record<BuildingType, () => Omit<BuildingModel, 'detail'>> = {
   oil_well: buildOilWell,
   tower: buildTower,
   mine: buildMineModel,
+  diamond_mine: buildDiamondMine,
+  jade_quarry: buildJadeQuarry,
   house: buildHouse,
   residential: buildResidential,
   warehouse: buildWarehouse,

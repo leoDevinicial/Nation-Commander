@@ -15,7 +15,7 @@ describe('correções da análise (03/11)', () => {
       spec: null,
       progress: 1,
       queueLength: 0,
-      resources: { food: 9999, wood: 9999, stone: 9999, iron: 9999, oil: 9999, supplies: 9999, coal: 9999 },
+      resources: { food: 9999, wood: 9999, stone: 9999, iron: 9999, oil: 9999, supplies: 9999, coal: 9999, diamond: 0, jade: 0 },
       popTotal: 0,
       popCap: 999,
       militaryResearch: [],

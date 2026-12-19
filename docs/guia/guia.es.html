@@ -304,7 +304,7 @@
 <!-- ============================== 5 -->
 <section class="page">
   <h1><span class="num">5</span>Recursos</h1>
-  <p class="lead">Siete recursos mueven tu base. Cada uno viene de un lugar distinto del mapa.</p>
+  <p class="lead">Siete recursos mueven tu base, y dos bienes de lujo (diamante y jade) llenan la caja. Cada uno viene de un lugar distinto del mapa.</p>
   <table>
     <tr><th style="width:17%">Recurso</th><th style="width:33%">De dónde viene</th><th style="width:21%">Dónde se guarda</th><th>Para qué sirve</th></tr>
     <tr><td><b>📦 Suministros</b></td><td>Renta fija del Centro de Mando y de los ayuntamientos, la logística que paga la Defensa del presupuesto, la <b>Refinería</b> y la <b>Siderúrgica</b> trabajando (0,35/s cada una) y cada <b>industria de la zonificación</b> activa y con luz (0,05/s)</td><td>Centro de Mando</td><td>Vehículos, reclutas, varias construcciones</td></tr>
@@ -314,6 +314,8 @@
     <tr><td><b>⛓ Hierro</b></td><td><b>Mina</b> en las vetas de mineral de las montañas</td><td>Almacén</td><td>Vehículos, aviones, investigaciones</td></tr>
     <tr><td><b>🛢 Petróleo</b></td><td><b>Pozo de Petróleo</b> sobre un yacimiento (mancha oscura). Necesita un <b>Tanque de Petróleo</b> cerca.</td><td>Tanque de Petróleo</td><td>Vehículos, aviones, declarar la guerra y el <b>combustible</b> de vehículos y buques en movimiento</td></tr>
     <tr><td><b>⚫ Carbón</b></td><td>Sale de la <b>Mina</b> junto con el hierro (más o menos 1 de carbón por cada 7 de hierro)</td><td>Centro de Mando y Almacén</td><td>Combustible de la <b>Termoeléctrica</b> (capítulo 17)</td></tr>
+    <tr><td><b>💎 Diamante</b></td><td><b>Mina de Diamantes</b> (CG nivel 2) sobre una chimenea de kimberlita (mancha azul oscura con destellos), en la tierra neutral entre las naciones. Se agota (420).</td><td>Centro de Mando y la propia mina</td><td>Bien de lujo: rinde poco en el país y mucho vendido afuera</td></tr>
+    <tr><td><b>🟢 Jade</b></td><td><b>Cantera de Jade</b> sobre la veta verde en la ladera cerca de la base. Se agota (1.100).</td><td>Centro de Mando, Almacén y la propia cantera</td><td>Bien de lujo de precio estable, con muchos empleos</td></tr>
   </table>
   <h2>Cómo funciona la recolección</h2>
   <ul>
@@ -670,6 +672,14 @@
     <li><b>El comprador elige el transporte:</b> 🚚 <b>camión</b>, con las dos Terminales Comerciales unidas por carretera o <b>autopista</b>; 🚢 <b>buque</b>, con Puerto en ambos lados unidos por agua y un <b>Carguero</b> del vendedor (cada carguero lleva un envío a la vez); ✈️ <b>aéreo</b>, con Base Aérea o CG nivel 4 en ambos lados, en línea recta y con poca carga por vuelo.</li>
     <li><b>Peligro en el camino:</b> tropas, torres y antiaéreas de quien está en guerra con el vendedor <b>o</b> el comprador destruyen el vehículo. Nadie paga, y la carga se pierde.</li>
     <li>No hay comercio entre naciones en guerra. Si empieza la guerra, la carga en camino se confisca y el contrato cae.</li>
+  </ul>
+  <h2>Diamantes y jade (idea de CommanderChad)</h2>
+  <p>Los bienes de lujo no pagan obras ni tropas: se convierten en dinero al venderlos en la Terminal Comercial. Tener el yacimiento no basta.</p>
+  <ul>
+    <li><b>Diamante:</b> la mina cuesta US$ 30 mil por día y el diamante vale poco en el país, así que solo da ganancia vendido. El precio mundial sube y baja en un ciclo largo (hasta 35%), y cada venta al mundo baja un poco el precio para todas las naciones; se recupera despacio. Vende en lotes pequeños y en el alza (la flecha en la Terminal muestra si sube). El mundo compra hasta 12 por día a cada país.</li>
+    <li><b>Jade:</b> precio estable, casi se paga en el país y rinde más vendido (hasta 30 por día al mundo). La cantera emplea a 10 ciudadanos y cada uno mejora la aprobación.</li>
+    <li><b>Aprobación:</b> con la Asistencia al 110% o más, la renta del diamante llega a las regiones y agrada; por debajo del 90%, se concentra y la aprobación cae.</li>
+    <li>Una mina parada (almacén lleno, sin gente o sin luz) todavía paga el 30% de la operación. El yacimiento se agota.</li>
   </ul>
   <h2>Mercado mundial</h2>
   <p>Los países fuera de la partida compran y venden directamente, sin anuncio, pero pagan peor: compran al <b>80%</b> del precio de referencia y venden al <b>160%</b>, hasta 300 de cada recurso por día. La carga sale o entra por el borde del mapa y también se paga solo al llegar. Es para apuros; un vecino suele pagar mejor.</p>

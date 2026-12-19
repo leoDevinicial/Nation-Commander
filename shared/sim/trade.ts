@@ -21,8 +21,10 @@ import type { Building, Cell, EntityId, Slot, Vec2 } from './types.ts';
  *   o veículo.
  */
 
-export type TradeResource = 'food' | 'wood' | 'stone' | 'iron' | 'oil' | 'coal';
-export const TRADE_RESOURCES: TradeResource[] = ['food', 'wood', 'stone', 'iron', 'oil', 'coal'];
+export type TradeResource = 'food' | 'wood' | 'stone' | 'iron' | 'oil' | 'coal' | 'diamond' | 'jade';
+export const TRADE_RESOURCES: TradeResource[] = ['food', 'wood', 'stone', 'iron', 'oil', 'coal', 'diamond', 'jade'];
+/** Diamante e jade (2.5.0): bens de luxo, com mercado mundial próprio (`GEM_MARKET`). */
+export const isGemTrade = (r: TradeResource): r is 'diamond' | 'jade' => r === 'diamond' || r === 'jade';
 export type TransportMode = 'road' | 'sea' | 'air';
 export const TRANSPORT_MODES: TransportMode[] = ['road', 'sea', 'air'];
 
@@ -38,7 +40,27 @@ export const REF_PRICE: Record<TradeResource, number> = {
   iron: 8_000,
   oil: 10_000,
   coal: 6_000,
+  diamond: 450_000,
+  jade: 60_000,
 };
+
+/**
+ * Mercado mundial das gemas (2.5.0, ideia de CommanderChad). O diamante é especulativo: o preço sobe e desce num ciclo
+ * longo e largo (±35%), e quem despeja muito de uma vez derruba o próprio preço (a "pressão" das vendas de todas as
+ * nações, que se desfaz devagar). O jade é estável: ciclo curto e raso, mercado mais fundo. Os dois ciclos são
+ * determinísticos (semente do mapa); ninguém compra barato e vende caro no mesmo dia (compra 1,6×, venda 0,8×).
+ */
+export const GEM_MARKET = {
+  /** Duração do ciclo (dias = segundos), amplitude e quantas unidades vendidas tiram 100% do preço (linear, com piso). */
+  diamond: { cycleDays: 540, swing: 0.35, depth: 90 },
+  jade: { cycleDays: 900, swing: 0.08, depth: 260 },
+  /** Fração da pressão que some a cada dia. */
+  recover: 0.012,
+  /** O preço de venda nunca cai abaixo desta fração do ciclo. */
+  floor: 0.4,
+  /** Unidades por dia e jogador no mercado mundial (as gemas saem em lotes pequenos). */
+  dailyUnits: { diamond: 12, jade: 30 },
+} as const;
 
 export interface TransportDef {
   label: string;
@@ -213,6 +235,8 @@ export interface TradeSave {
   shipments: Shipment[];
   worldUsed: Record<number, Partial<Record<TradeResource, number>>>;
   worldDay: number;
+  /** Gemas (2.5.0): vendas recentes de todas as nações ao mercado mundial (derrubam o preço). Ausente nos salvamentos antigos. */
+  gemPressure?: Partial<Record<'diamond' | 'jade', number>>;
 }
 
 /** Ligação com a camada nacional: diplomacia e caixa. */
@@ -248,6 +272,8 @@ export class TradeSystem {
   /** Mercado mundial: unidades negociadas hoje por jogador e recurso. */
   worldUsed: Record<number, Partial<Record<TradeResource, number>>> = {};
   worldDay = 0;
+  /** Gemas (2.5.0): pressão de venda no mercado mundial, de todas as nações. */
+  gemPressure: Partial<Record<'diamond' | 'jade', number>> = {};
   link: TradeLink | null = null;
   /** Rotas calculadas há pouco (a busca roda no máximo a cada 2 s por par e modal). */
   private routeCache = new Map<string, { tick: number; route: Route | string }>();
@@ -265,6 +291,7 @@ export class TradeSystem {
         shipments: this.shipments,
         worldUsed: this.worldUsed,
         worldDay: this.worldDay,
+        gemPressure: this.gemPressure,
       }),
     ) as TradeSave;
   }
@@ -279,6 +306,7 @@ export class TradeSystem {
     this.shipments = (c.shipments ?? []).filter((x) => Array.isArray(x.items));
     this.worldUsed = c.worldUsed ?? {};
     this.worldDay = c.worldDay ?? 0;
+    this.gemPressure = c.gemPressure ?? {};
     this.routeCache.clear();
   }
 
@@ -435,13 +463,28 @@ export class TradeSystem {
   }
 
   /** Mercado mundial: preço por unidade (compra e venda) e o que ainda cabe hoje. */
-  worldQuote(slot: Slot, r: TradeResource): { buy: number; sell: number; left: number } {
+  worldQuote(slot: Slot, r: TradeResource): { buy: number; sell: number; left: number; trend?: 1 | -1 } {
     const used = this.worldDay === this.day ? (this.worldUsed[slot]?.[r] ?? 0) : 0;
+    if (!isGemTrade(r))
+      return {
+        buy: Math.round(REF_PRICE[r] * TRADE.worldBuyMul),
+        sell: Math.round(REF_PRICE[r] * TRADE.worldSellMul),
+        left: Math.max(0, TRADE.worldDailyUnits - used),
+      };
+    const { cycle, trend } = gemCycle(r, this.day, this.sim.map.seed);
+    const m = GEM_MARKET[r];
+    const depth = Math.max(GEM_MARKET.floor, 1 - (this.gemPressure[r] ?? 0) / m.depth);
     return {
-      buy: Math.round(REF_PRICE[r] * TRADE.worldBuyMul),
-      sell: Math.round(REF_PRICE[r] * TRADE.worldSellMul),
-      left: Math.max(0, TRADE.worldDailyUnits - used),
+      buy: Math.round(REF_PRICE[r] * TRADE.worldBuyMul * cycle),
+      sell: Math.round(REF_PRICE[r] * TRADE.worldSellMul * cycle * depth),
+      left: Math.max(0, GEM_MARKET.dailyUnits[r] - used),
+      trend,
     };
+  }
+
+  /** Limite diário do mercado mundial para um recurso. */
+  worldCap(r: TradeResource): number {
+    return isGemTrade(r) ? GEM_MARKET.dailyUnits[r] : TRADE.worldDailyUnits;
   }
 
   // -------------------------------------------------------------- anúncios
@@ -615,7 +658,7 @@ export class TradeSystem {
     if (!this.link) return 'Comércio indisponível nesta partida';
     if (!TRADE_RESOURCES.includes(r)) return 'Recurso inválido';
     if (!TRANSPORT_MODES.includes(mode)) return 'Transporte inválido';
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > TRADE.worldDailyUnits) return `Quantidade entre 1 e ${TRADE.worldDailyUnits}`;
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > this.worldCap(r)) return `Quantidade entre 1 e ${this.worldCap(r)}`;
     const mb = this.modeBlocker(slot, mode);
     if (mb) return mb;
     const q = this.worldQuote(slot, r);
@@ -642,6 +685,8 @@ export class TradeSystem {
     const items = [{ resource: r, quantity }];
     if (side === 'sell') {
       this.sim.takeForTrade(slot, r, quantity);
+      // gemas: a venda pesa no preço de todos (o preço desta carga já foi fixado acima)
+      if (isGemTrade(r)) this.gemPressure[r] = (this.gemPressure[r] ?? 0) + quantity;
       this.ship({
         seller: slot,
         buyer: WORLD,
@@ -678,6 +723,11 @@ export class TradeSystem {
 
   private daily(): void {
     const tick = this.sim.tick;
+    for (const g of ['diamond', 'jade'] as const) {
+      const p = (this.gemPressure[g] ?? 0) * (1 - GEM_MARKET.recover);
+      if (p < 0.01) delete this.gemPressure[g];
+      else this.gemPressure[g] = Math.round(p * 1000) / 1000;
+    }
     for (const l of this.listings) {
       if (l.status !== 'open') continue;
       if (tick >= l.expiresTick) this.closeListing(l, 'expired');
@@ -1333,7 +1383,20 @@ export const RES_LABEL: Record<TradeResource, string> = {
   iron: 'ferro',
   oil: 'petróleo',
   coal: 'carvão',
+  diamond: 'diamante',
+  jade: 'jade',
 };
+
+/**
+ * Ciclo do preço mundial de uma gema (2.5.0) no dia: fator sobre a referência e o sentido (sobe ou desce). A fase vem
+ * da semente do mapa: cada partida tem a sua, igual para todos os jogadores.
+ */
+export function gemCycle(r: 'diamond' | 'jade', day: number, seed: number): { cycle: number; trend: 1 | -1 } {
+  const m = GEM_MARKET[r];
+  const phase = (((seed >>> 0) % 997) / 997 + (r === 'jade' ? 0.37 : 0)) * Math.PI * 2;
+  const a = (day / m.cycleDays) * Math.PI * 2 + phase;
+  return { cycle: 1 + m.swing * Math.sin(a), trend: Math.cos(a) >= 0 ? 1 : -1 };
+}
 
 export function itemsText(items: readonly TradeItem[]): string {
   return items.map((i) => `${Math.round(i.quantity)} de ${RES_LABEL[i.resource]}`).join(', ');
