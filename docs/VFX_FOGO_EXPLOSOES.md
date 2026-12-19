@@ -35,7 +35,7 @@ tempo). As explosões de prédio, veículo e queda de avião deixam um desses fo
 | --- | --- | --- |
 | `building_s/m/l` | prédio destruído, pelo tamanho | clarão, bola de fogo em ondas, poeira de concreto rente ao chão, entulho, fumaça densa; ruína queimando 35/50/70 s |
 | `vehicle_l` | veículo leve | bola compacta, fumaça oleosa, carcaça queimando 16 s |
-| `vehicle_h` | tanque, artilharia, CIWS | jato de fogo vertical, carcaça queimando 26 s |
+| `vehicle_h` | tanque, artilharia | jato de fogo vertical, carcaça queimando 26 s |
 | `rocket_vehicle` | lança-foguetes | munição estourando em sequência (6 estouros em 2,4 s), carcaça 28 s |
 | `salvo` | impacto da salva | chafariz de terra e bola achatada |
 | `bazooka` | rojão do antitanque | projétil com rastro (`rocketShot`), explosão curta e direcional |

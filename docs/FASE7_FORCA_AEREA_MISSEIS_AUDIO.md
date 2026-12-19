@@ -289,7 +289,7 @@ A onda de choque (os anéis no chão) e o tremor forte de câmera chegam 0,8 s d
 ### Explosão de veículos
 
 Veículo destruído toca `vehicle_explosion`. Os pesados (Tanque, Tanque Moderno, Artilharia, Lança-Foguetes, as duas
-antiaéreas e o CIWS) tocam `vehicle_explosion_heavy`. O som tem várias camadas, que somem em tempos diferentes:
+antiaéreas e, até 2.5.14, o CIWS) tocam `vehicle_explosion_heavy`. O som tem várias camadas, que somem em tempos diferentes:
 
 - o estalo da detonação;
 - a bola de fogo saturada, com o filtro fechando do agudo ao grave;

@@ -1,7 +1,7 @@
 # Veículos motorizados: movimento, suspensão e chão (14/12, 1.8.21)
 
 Reforma da animação dos veículos: tanque, carro de combate principal, blindado de transporte, artilharia
-autopropulsada, lança-foguetes, antiaérea móvel e Phalanx móvel. **Só visual**: a posição e o rumo da simulação seguem
+autopropulsada, lança-foguetes, antiaérea móvel e Phalanx móvel (este saiu do jogo em 2.5.14). **Só visual**: a posição e o rumo da simulação seguem
 sendo a verdade. Nada muda em regra, velocidade, alcance ou combate, e nenhuma animação de arma foi criada (mira,
 disparo e casulo seguem como eram).
 
@@ -81,7 +81,6 @@ pivô no eixo; a esteira ganhou uma malha por lado.
 | `apc` | rodas | 1,9 | O mais leve: responde já e repica um pouco ao parar |
 | `aa_tracked` (antiaérea de lagartas) | esteira | 1,5 | Médio e ágil |
 | `aa_wheeled` (8×8, era 4) | rodas | 1,2 | Radar alto: rolagem contida |
-| `ciws` (Phalanx móvel 8×8) | rodas | 0,9 | Plataforma rígida, quase não balança |
 
 Os números completos estão em `VEHICLE_PROFILES`. O teste garante que nenhum perfil é cópia de outro e que o tipo de
 tração do perfil bate com o modelo.
@@ -127,7 +126,7 @@ tração do perfil bate com o modelo.
 - O contorno lateral da esteira continua no casco. A roda de apoio sobe no máximo 1,8–2,2 cm nas esteiras, então a
   esteira não "abraça" a roda.
 - A infantaria continua em `y = 0` (fora do escopo; na lama ela segue rente ao nível do chão seco).
-- Nada de operação de armas: a torre, o casulo e o Phalanx giram e atiram como antes.
+- Nada de operação de armas: a torre e o casulo giram e atiram como antes.
 
 
 ## Motorista: vira primeiro, depois anda (14/12, 1.8.24)

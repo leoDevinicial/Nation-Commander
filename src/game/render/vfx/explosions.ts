@@ -378,7 +378,7 @@ export function buildingExplosion(size: number): ExplosionName {
   return size >= 4.2 ? 'building_l' : size >= 2.6 ? 'building_m' : 'building_s';
 }
 
-const HEAVY = new Set(['tank', 'mbt', 'artillery', 'ciws']);
+const HEAVY = new Set(['tank', 'mbt', 'artillery']);
 
 /** Preset de destruição de uma tropa motorizada pelo tipo. */
 export function vehicleExplosion(type: string): ExplosionName {

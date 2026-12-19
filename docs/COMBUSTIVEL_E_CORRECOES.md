@@ -6,7 +6,7 @@ consumindo petróleo (gasolina da refinaria) como combustível, submarino sem pa
 ## Combustível ⛽ (`FUEL` e `fuelPerWorld` em `shared/sim/config.ts`)
 
 - Veículos e navios gastam petróleo ao andar, por unidade de mundo percorrida: blindados leves (APC, antiaérea móvel)
-  0,025; pesados (tanque, tanque moderno, artilharia, lança-foguetes, CIWS) 0,04; navios 0,05; porta-aviões 0,1.
+  0,025; pesados (tanque, tanque moderno, artilharia, lança-foguetes; o CIWS também, até sair do jogo em 2.5.14) 0,04; navios 0,05; porta-aviões 0,1.
   Infantaria, engenheiro, explorador e aeronaves não entram (as missões aéreas já cobram combustível próprio).
 - A conta é do país (`PlayerState.fuelAcc`), cobrada em unidades inteiras na manutenção (`Simulation.chargeFuel`):
   primeiro o **Combustível** da Refinaria (cada unidade vale `GOODS.saves` = 2 de petróleo), depois o petróleo.

@@ -92,9 +92,6 @@ MORE = [
     ('bomba-assobio-4', 'bomba-assobio/bomba-assobio-4', 1.4, 2.7, 0.15, -18, 0.25),
     ('bombardeio-tapete-1', 'bombardeio-tapete/bombardeio-tapete-2', 0.0, 5.0, 2.0, -19, 0),
     ('bombardeio-tapete-2', 'bombardeio-tapete/bombardeio-tapete-3', 0.2, 5.2, 2.0, -19, 0),
-    # CIWS (lote 18): rajada de ~1,8 s
-    ('ciws-gatling-1', 'ciws-gatling/ciws-gatling-1', 0.1, 1.9, 0.15, -19, 0),
-    *[(f'ciws-gatling-{i}', f'ciws-gatling/ciws-gatling-{i}', 0.0, 1.8, 0.15, -19, 0) for i in (2, 3, 4)],
     # nuclear (lote 19)
     ('explosao-nuclear-1', 'explosao-nuclear/explosao-nuclear-1', 0.04, 8.0, 3.0, -18, 0),
     ('explosao-nuclear-2', 'explosao-nuclear/explosao-nuclear-2', 0.11, 8.1, 3.0, -18, 0),

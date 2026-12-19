@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS, MILITARY_RESEARCH, TICK_RATE, UNITS, militaryResearchBlocker, type BuildingType } from '../sim/config.ts';
+import { BUILDINGS, MILITARY_RESEARCH, TICK_RATE, UNITS, type BuildingType } from '../sim/config.ts';
 import { parseCommand } from '../sim/commands.ts';
 import { RESEARCH_CANCEL_REFUND, SPLASH_FRACTION, Simulation, targetMultiplier, type NationalLink } from '../sim/Simulation.ts';
 import { MISSILE, missileSpec } from '../sim/air.ts';
-import { UNIT_ERA } from '../sim/eras.ts';
 import { FogMemory, makeSnapshot } from '../sim/snapshot.ts';
 import type { Building, SimEvent, Unit } from '../sim/types.ts';
 import { militaryResearchSpeed } from '../strategic/params.ts';
@@ -268,84 +267,38 @@ describe('progressão militar — tropas novas em combate', () => {
     expect(old.drop - future.drop).toBeCloseTo(UNITS.rocket_artillery.weapon.damage / 2, 0);
   });
 
-  it('Phalanx CIWS Móvel derruba 40% da salva com o Gatling já na Era Digital; fora do alcance, não', () => {
-    const run = (gap: number) => {
-      const { sim } = setup();
-      const rl = sim.spawnUnitNear(sim.hqOf(0)!, 'rocket_artillery')!;
-      const a = sim.spawnUnitNear(sim.hqOf(1)!, 'infantry')!;
-      a.pos = { x: rl.pos.x + 8.6, y: rl.pos.y };
-      a.maxHp = a.hp = 10_000;
-      const ciws = sim.spawnUnitNear(sim.hqOf(1)!, 'ciws')!;
-      ciws.era = 3;
-      ciws.maxHp = ciws.hp = 10_000;
-      ciws.pos = { x: a.pos.x + gap, y: a.pos.y + gap };
-      const pa = { ...a.pos };
-      const pc = { ...ciws.pos };
-      sim.drainEvents();
-      let intercepted: Extract<SimEvent, { type: 'salvo_intercepted' }> | null = null;
-      let impact: Extract<SimEvent, { type: 'salvo_impact' }> | null = null;
-      for (let i = 0; i < TICK_RATE * 12 && !impact; i++) {
-        a.pos = { ...pa };
-        ciws.pos = { ...pc };
-        ciws.cooldown = 99;
-        sim.step();
-        for (const e of sim.drainEvents()) {
-          if (e.type === 'salvo_intercepted' && e.attackerId === rl.id) intercepted ??= e;
-          if (e.type === 'salvo_impact' && e.attackerId === rl.id) impact = e;
-        }
-      }
-      return { intercepted, impact };
-    };
-    const near = run(3);
-    expect(near.intercepted?.gun).toBe(true);
-    expect(near.intercepted?.rockets).toBe(5); // 40% de 12, arredondado para cima
-    expect(near.impact?.rockets).toBe(7);
-    const far = run(9);
-    expect(far.intercepted).toBeNull();
-    expect(far.impact?.rockets).toBe(UNITS.rocket_artillery.weapon.salvo);
-  });
-
-  it('Phalanx CIWS Móvel atira em rajadas longas (8 tiros, 1 a cada 0,25 s) e para 2,5 s entre elas', () => {
+  it('Phalanx CIWS Móvel (removido em 2.5.14): partidas salvas carregam com Antiaérea Móvel no lugar dele', () => {
     const { sim } = setup();
-    const ciws = sim.spawnUnitNear(sim.hqOf(0)!, 'ciws')!;
-    const alvo = sim.spawnUnitNear(sim.hqOf(1)!, 'infantry')!;
-    alvo.maxHp = alvo.hp = 1e6;
-    alvo.pos = { x: ciws.pos.x + 4, y: ciws.pos.y };
-    const pa = { ...alvo.pos };
-    const pc = { ...ciws.pos };
-    sim.drainEvents();
-    const shots: { tick: number; start: boolean; damage: number }[] = [];
-    for (let i = 0; i < TICK_RATE * 9; i++) {
-      alvo.pos = { ...pa };
-      ciws.pos = { ...pc };
-      sim.step();
-      for (const e of sim.drainEvents()) if (e.type === 'shot' && e.attackerId === ciws.id) shots.push({ tick: e.tick, start: !!e.burstStart, damage: e.damage });
-    }
-    expect(shots.length).toBeGreaterThanOrEqual(16);
-    const gaps = shots.slice(1).map((s, i) => s.tick - shots[i]!.tick);
-    // 7 intervalos curtos dentro da rajada, depois a pausa
-    expect(gaps.slice(0, 7).every((g) => g === Math.round(0.25 * TICK_RATE))).toBe(true);
-    expect(gaps[7]).toBe(Math.round(2.5 * TICK_RATE));
-    expect(shots.filter((s) => s.start).map((s) => shots.indexOf(s)).slice(0, 2)).toEqual([0, 8]);
-    // dano 2,5% maior que os 9 de antes
-    expect(UNITS.ciws.weapon.damage).toBeCloseTo(9 * 1.025, 5);
-  });
+    const hq = sim.hqOf(1)!;
+    const aa = sim.spawnUnitNear(hq, 'mobile_aa')!;
+    const ship = sim.spawnUnitNear(hq, 'infantry')!;
+    const save = JSON.parse(sim.serialize()) as { entities: Record<string, unknown>[]; players: { militaryResearch?: string[]; knowledge?: number; resources: Record<string, number> }[] };
+    // monta o salvamento de uma partida de antes: um CIWS ferido em campo, outro a bordo, um na fila e a pesquisa
+    const unit = save.entities.find((e) => e.id === aa.id)!;
+    Object.assign(unit, { type: 'ciws', maxHp: 170, hp: 85, burstShots: 3 });
+    Object.assign(save.entities.find((e) => e.id === ship.id)!, { cargo: [{ ...unit, id: 9_999, hp: 170 }] });
+    const hqSave = save.entities.find((e) => e.id === hq.id) as { queue: { unitType: string }[]; research?: unknown };
+    hqSave.queue.push({ unitType: 'ciws', remainingTicks: 10_000, totalTicks: 10_000 } as { unitType: string });
+    hqSave.research = { id: 'point_defense', remaining: 100, total: 200, paid: { supplies: 220 }, kp: 30 };
+    save.players[1]!.militaryResearch = ['mobile_air_defense', 'point_defense'];
+    save.players[1]!.resources.supplies = 100;
+    const knowledge = save.players[1]!.knowledge ?? 0;
 
-  it('Phalanx CIWS Móvel: Era Digital, pesquisa de defesa de ponto depois da antiaérea móvel, conta como defesa antiaérea', () => {
-    expect(UNITS.ciws.requires).toBe('point_defense');
-    expect(UNITS.ciws.airDefense).toBe(true);
-    expect(UNITS.ciws.producedBy).toBe('factory');
-    // o veículo mais caro da Era Digital: acima de todas as tropas da era em cada recurso
-    const total = (c: object) => Object.values(c).reduce((a: number, v: number) => a + v, 0);
-    for (const t of Object.keys(UNIT_ERA) as (keyof typeof UNITS)[]) {
-      if (t === 'ciws' || UNIT_ERA[t] !== 3 || UNITS[t].naval) continue;
-      expect(total(UNITS.ciws.cost)).toBeGreaterThan(total(UNITS[t].cost));
-      for (const [r, v] of Object.entries(UNITS[t].cost)) if (r !== 'food') expect(UNITS.ciws.cost[r as 'oil'] ?? 0).toBeGreaterThan(v);
-    }
-    expect(militaryResearchBlocker('point_defense', ['mobile_air_defense'], 2, 2)).toMatch(/Era Digital/);
-    expect(militaryResearchBlocker('point_defense', [], 2, 3)).toMatch(/Defesa antiaérea móvel/);
-    expect(militaryResearchBlocker('point_defense', ['mobile_air_defense'], 1, 3)).toMatch(/nível 2/);
-    expect(militaryResearchBlocker('point_defense', ['mobile_air_defense'], 2, 3)).toBeNull();
+    const copy = Simulation.deserialize(JSON.stringify(save));
+    const u = copy.entities.get(aa.id) as Unit;
+    expect(u.type).toBe('mobile_aa');
+    expect(u.maxHp).toBe(UNITS.mobile_aa.maxHp);
+    expect(u.hp).toBe(Math.round(UNITS.mobile_aa.maxHp / 2));
+    expect('burstShots' in u).toBe(false);
+    expect((copy.entities.get(ship.id) as Unit).cargo![0]!.type).toBe('mobile_aa');
+    const b = copy.entities.get(hq.id) as Building;
+    expect(b.queue.at(-1)!.unitType).toBe('mobile_aa');
+    expect(b.research).toBeNull();
+    expect(copy.players[1]!.militaryResearch).toEqual(['mobile_air_defense']);
+    expect(copy.players[1]!.knowledge).toBe(knowledge + 30);
+    expect(copy.players[1]!.resources.supplies).toBe(100 + 220);
+    // e a simulação segue rodando com eles
+    run(copy, 2);
   });
 
   it('lança-foguetes: quem sai da área durante o voo escapa; salvar e carregar mantém a salva no ar', () => {

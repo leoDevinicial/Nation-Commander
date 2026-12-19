@@ -316,6 +316,9 @@ perto da câmera (as do lote 12 ficam como estouro alto e longe). Ao implementar
 normalizar, converter para mono.
 
 ## Lote 18 (04/11) — gatling do CIWS (4 variações)
+**Fora de uso desde 2.5.14:** o Phalanx CIWS Móvel saiu do jogo (`docs/CIWS.md`). Os recortes em `public/sfx/` foram
+apagados e saíram do `scripts/sfx-preparar.py`; os originais seguem aqui.
+
 Pasta `originais/ciws-gatling/`. Todos MP3 48 kHz estéreo, 192 kbps, 4,0 s (≈ 97 KB). Arquivo de origem:
 "23 - ciws gatling Du N". As 4 são distintas. Cada uma é **uma rajada contínua** ("brrrt") com volume plano do começo
 ao fim da rajada e corte limpo, seguida de cauda curta e silêncio. Brilhantes (centro do espectro 2,6–3,2 kHz).

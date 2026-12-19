@@ -88,7 +88,7 @@ const GEN: Record<string, () => object> = {
       'special_operations',
       'rocket_systems',
       'modern_armor',
-      'point_defense',
+      'point_defense', // removida em 2.5.14 (o CIWS saiu): o servidor recusa, como o 'x'
       'x',
     ]),
   }),

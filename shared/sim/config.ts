@@ -96,7 +96,6 @@ export const GOODS_USE: Partial<Record<UnitType, Partial<Goods>>> = {
   artillery: { steel: 5 },
   rocket_artillery: { steel: 10, fuel: 5 },
   mobile_aa: { steel: 10, fuel: 5 },
-  ciws: { steel: 14, fuel: 8 },
   mbt: { steel: 20, fuel: 10 },
 };
 export const emptyGoods = (): Goods => ({ fuel: 0, steel: 0 });
@@ -251,7 +250,7 @@ export const GEM_DEPOSIT_AMOUNT: Record<GemType, number> = { diamond: 420, jade:
 
 // ------------------------------------------------------------------ unidades
 
-export type UnitType = 'infantry' | 'apc' | 'tank' | 'artillery' | 'at_infantry' | 'special_forces' | 'mbt' | 'rocket_artillery' | 'mobile_aa' | 'ciws' | 'engineer' | 'scout' | 'transport_ship' | 'frigate' | 'submarine' | 'missile_submarine' | 'aircraft_carrier' | 'cargo_ship' | 'fishing_boat' | 'spy' | 'sniper';
+export type UnitType = 'infantry' | 'apc' | 'tank' | 'artillery' | 'at_infantry' | 'special_forces' | 'mbt' | 'rocket_artillery' | 'mobile_aa' | 'engineer' | 'scout' | 'transport_ship' | 'frigate' | 'submarine' | 'missile_submarine' | 'aircraft_carrier' | 'cargo_ship' | 'fishing_boat' | 'spy' | 'sniper';
 
 /** Classe de blindagem do alvo: define os bônus das armas (antitanque contra veículos, etc.). */
 export type ArmorClass = 'infantry' | 'vehicle';
@@ -332,8 +331,6 @@ export interface WeaponDef {
   salvo?: number;
   /** Alcance mínimo: alvos mais perto que isso não podem ser atingidos (o lançador recua). */
   minRange?: number;
-  /** Rajada: depois de `shots` tiros seguidos (no ritmo do `cooldown`), a arma para por `pause` segundos. */
-  burst?: { shots: number; pause: number };
 }
 
 export interface UnitDef {
@@ -381,7 +378,7 @@ export interface UnitDef {
  * dois, os veículos e navios do país andam a `emptySpeedMul` da velocidade até chegar petróleo de novo.
  */
 export const FUEL = { light: 0.025, heavy: 0.04, ship: 0.05, carrier: 0.1, emptySpeedMul: 0.5 };
-const HEAVY_VEHICLES: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'rocket_artillery', 'ciws']);
+const HEAVY_VEHICLES: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'rocket_artillery']);
 export function fuelPerWorld(t: UnitType): number {
   const d = UNITS[t];
   if (t === 'fishing_boat') return FUEL.ship * 0.4; // barco pequeno: gasta pouco
@@ -720,24 +717,6 @@ export const UNITS: Record<UnitType, UnitDef> = {
     requires: 'mobile_air_defense',
     airDefense: true,
   },
-  ciws: {
-    label: 'Phalanx CIWS Móvel',
-    // o veículo mais caro da Era Digital (acima do Lança-Foguetes em cada recurso)
-    cost: { oil: 95, iron: 105, supplies: 95 },
-    buildSeconds: 20,
-    maxHp: 170,
-    speed: 4.4,
-    radius: 0.95,
-    sight: 15,
-    weapon: { damage: 9.225, range: 7.5, cooldown: 0.25, vsVehicle: 0.35, vsBuilding: 0.3, burst: { shots: 8, pause: 2.5 } },
-    producedBy: 'factory',
-    description:
-      'Canhão Gatling de 20 mm guiado por radar sobre um 8×8 blindado (Era Digital): rajadas de 75 tiros por segundo derrubam no ar boa parte de cada salva do Lança-Foguetes que cair por perto, além de aeronaves e mísseis (como uma bateria antiaérea). Arrasa infantaria; fraco contra blindados.',
-    hotkey: 'G',
-    armor: 'vehicle',
-    requires: 'point_defense',
-    airDefense: true,
-  },
   spy: {
     label: 'Espião',
     cost: { food: 40, supplies: 70 },
@@ -810,7 +789,7 @@ export const SPY = {
 
 // ------------------------------------------------------------------ pesquisa militar
 
-export type MilitaryResearchId = 'tracked_armor' | 'field_artillery' | 'antitank_weapons' | 'mobile_air_defense' | 'special_operations' | 'rocket_systems' | 'modern_armor' | 'combat_engineering' | 'point_defense';
+export type MilitaryResearchId = 'tracked_armor' | 'field_artillery' | 'antitank_weapons' | 'mobile_air_defense' | 'special_operations' | 'rocket_systems' | 'modern_armor' | 'combat_engineering';
 
 /**
  * Pesquisa militar feita no Centro de Pesquisa durante a partida (fila no próprio edifício, com
@@ -900,15 +879,6 @@ export const MILITARY_RESEARCH: Record<MilitaryResearchId, MilitaryResearchDef> 
     prereqs: ['tracked_armor', 'rocket_systems'],
     tier: 3,
     hotkey: 'M',
-  },
-  point_defense: {
-    label: 'Defesa de ponto (CIWS)',
-    description: 'Canhão Gatling de 20 mm com radar próprio que acompanha e derruba foguetes em voo: libera o Phalanx CIWS Móvel.',
-    cost: { supplies: 220, iron: 160, oil: 100 },
-    seconds: 70,
-    prereqs: ['mobile_air_defense'],
-    tier: 2,
-    hotkey: 'G',
   },
 };
 

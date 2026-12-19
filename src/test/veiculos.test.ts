@@ -15,7 +15,6 @@ const ROSTER: [UnitType, number][] = [
   ['rocket_artillery', 4],
   ['mobile_aa', 1],
   ['mobile_aa', 4],
-  ['ciws', 1],
 ];
 
 function motionFor(type: UnitType, era: number): VehicleMotion {

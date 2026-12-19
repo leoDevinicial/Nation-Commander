@@ -192,7 +192,6 @@ const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
   mbt: 'tracked',
   artillery: 'tracked',
   mobile_aa: 'tracked',
-  ciws: 'tracked',
   apc: 'wheeled',
   rocket_artillery: 'wheeled',
   transport_ship: 'naval',
@@ -201,7 +200,7 @@ const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
   cargo_ship: 'naval',
   fishing_boat: 'naval',
 };
-const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'rocket_artillery', 'mobile_aa', 'ciws']);
+const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'rocket_artillery', 'mobile_aa']);
 const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.22, mbt: 0.26, artillery: 0.32, rocket_artillery: 0.07 };
 
 export class GameRuntime {
@@ -384,8 +383,6 @@ export class GameRuntime {
   private readonly raycaster = new THREE.Raycaster();
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private snapshot: Snapshot | null = null;
-  /** Tick do último som de rajada de cada CIWS (o som cobre a rajada inteira). */
-  private readonly gatlingAt = new Map<number, number>();
   private readonly launchLightAt = new THREE.Vector3();
   /** Cogumelos nucleares em andamento. */
   private readonly nukes: NuclearBlast[] = [];
@@ -1727,22 +1724,6 @@ export class GameRuntime {
         },
       });
       attacker?.visual.onFire();
-    } else if (e.type === 'salvo_intercepted' && e.gun) {
-      // Phalanx CIWS: a torre vira para cada foguete e o Gatling o corta no ar com uma rajada de traçantes
-      const ciws = this.units.get(e.aaId)?.visual;
-      this.rocketLayer.gunIntercept({
-        attackerId: e.attackerId,
-        count: e.rockets,
-        muzzle: (pos, dir) => {
-          if (ciws) ciws.fireGun(pos, dir);
-          else {
-            pos.set(e.from.x, 2, e.from.y);
-            dir.set(0, 1, 0);
-          }
-        },
-        onStart: (at) => ciws?.aimToward(at.x, at.z, 0.6),
-      });
-      audio.playAt('gatling', e.from.x, e.from.y);
     } else if (e.type === 'salvo_intercepted') {
       // antiaérea do Futuro Próximo: mísseis pequenos saem dos casulos e derrubam foguetes da salva no ar
       const aa = this.units.get(e.aaId)?.visual;
@@ -1846,7 +1827,6 @@ export class GameRuntime {
         }
       }
     } else if (e.type === 'destroyed') {
-      this.gatlingAt.delete(e.id);
       const heavy = e.entity === 'building' || e.entityType === 'tank' || e.entityType === 'mbt';
       const ship = e.entity === 'unit' ? (UNITS as Record<string, { naval?: boolean; submarine?: boolean }>)[e.entityType] : undefined;
       if (ship?.submarine && this.waterFx) {
@@ -4563,36 +4543,28 @@ export class GameRuntime {
         // a salva toca um sopro por foguete (na saída de cada um)
         if (e.salvo) break;
         const attacker = this.units.get(e.attackerId);
-        // Gatling do CIWS: o som cobre a rajada inteira, então toca só no primeiro tiro (ou se o começo ficou fora de vista)
-        if (attacker?.visual.type === 'ciws') {
-          const last = this.gatlingAt.get(e.attackerId) ?? -Infinity;
-          if (!e.burstStart && e.tick - last < 2 * TICK_RATE) break;
-          this.gatlingAt.set(e.attackerId, e.tick);
-        }
         const sound = attacker
           ? attacker.visual.type === 'artillery'
             ? 'howitzer'
-            : attacker.visual.type === 'ciws'
-              ? 'gatling'
-              : attacker.visual.type === 'mobile_aa'
-                ? attacker.visual.modelKey === unitModelKey('mobile_aa', 4)
-                  ? 'aa_twin'
-                  : 'aa_gun'
-                : attacker.visual.type === 'mbt'
-                  ? 'mbt_gun'
-                  : attacker.visual.type === 'tank'
-                    ? 'tank_gun'
-                    : attacker.visual.type === 'rocket_artillery'
-                      ? 'cannon'
-                      : attacker.visual.type === 'apc'
-                        ? 'apc_gun'
-                        : attacker.visual.type === 'frigate'
-                          ? 'naval_gun'
-                          : attacker.visual.type === 'submarine' || attacker.visual.type === 'missile_submarine'
-                            ? 'torpedo'
-                            : attacker.visual.type === 'sniper'
-                              ? 'sniper'
-                              : 'rifle'
+            : attacker.visual.type === 'mobile_aa'
+              ? attacker.visual.modelKey === unitModelKey('mobile_aa', 4)
+                ? 'aa_twin'
+                : 'aa_gun'
+              : attacker.visual.type === 'mbt'
+                ? 'mbt_gun'
+                : attacker.visual.type === 'tank'
+                  ? 'tank_gun'
+                  : attacker.visual.type === 'rocket_artillery'
+                    ? 'cannon'
+                    : attacker.visual.type === 'apc'
+                      ? 'apc_gun'
+                      : attacker.visual.type === 'frigate'
+                        ? 'naval_gun'
+                        : attacker.visual.type === 'submarine' || attacker.visual.type === 'missile_submarine'
+                          ? 'torpedo'
+                          : attacker.visual.type === 'sniper'
+                            ? 'sniper'
+                            : 'rifle'
           : 'tower';
         audio.playAt(sound, e.from.x, e.from.y);
         // o torpedo explode na água junto ao alvo (a gravação já começa ~1 s depois)

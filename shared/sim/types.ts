@@ -85,8 +85,6 @@ export interface Unit {
   /** Sniper (17/12): ticks parado (camuflagem) e tick até o qual o último tiro o deixa visível. */
   still?: number;
   revealUntil?: number;
-  /** Tiros já dados na rajada atual (armas com `burst`). */
-  burstShots?: number;
   /** Navio de transporte (03/11): tropas a bordo (fora do mapa enquanto embarcadas). */
   cargo?: Unit[];
   /** Mísseis de cruzeiro a bordo (Submarino Lançador). */
@@ -342,8 +340,6 @@ export type SimEvent =
       /** Salva de foguetes: quantos saíram e quantos ticks até chegarem (o impacto vem em `salvo_impact`). */
       salvo?: number;
       flightTicks?: number;
-      /** Primeiro tiro de uma rajada (armas com `burst`, como o Gatling do CIWS): o som da rajada inteira sai daqui. */
-      burstStart?: boolean;
     }
   /**
    * Domo de Ferro disparou interceptadores contra o míssil `launchId`: saem da bateria em `pos` depois de `fireDelay` s,
@@ -354,7 +350,7 @@ export type SimEvent =
   /** Chegada de uma salva de foguetes: explosões espalhadas na área (dano já aplicado). */
   | { type: 'salvo_impact'; tick: number; owner: Slot; attackerId: EntityId; pos: Vec2; radius: number; rockets: number }
   /** Antiaérea Móvel do Futuro Próximo derrubou `rockets` foguetes de uma salva em voo (dono da antiaérea em `owner`). */
-  | { type: 'salvo_intercepted'; tick: number; owner: Slot; aaId: EntityId; attackerId: EntityId; from: Vec2; at: Vec2; rockets: number; /** Derrubados pelo Gatling do CIWS (traçantes), não por mísseis. */ gun?: boolean }
+  | { type: 'salvo_intercepted'; tick: number; owner: Slot; aaId: EntityId; attackerId: EntityId; from: Vec2; at: Vec2; rockets: number }
   | { type: 'destroyed'; tick: number; id: EntityId; owner: Slot; entity: 'unit' | 'building'; entityType: string; pos: Vec2; killerOwner: Slot | null }
   | { type: 'construction_started'; tick: number; id: EntityId; owner: Slot; buildingType: BuildingType; pos: Vec2 }
   | { type: 'construction_completed'; tick: number; id: EntityId; owner: Slot; buildingType: BuildingType; pos: Vec2 }

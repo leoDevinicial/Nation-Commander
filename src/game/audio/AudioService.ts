@@ -60,7 +60,7 @@ export type Volumes = Record<Channel | 'master', number>;
 export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.35, ui: 0.7, ambient: 0.5, combat: 0.8, production: 0.6 };
 
 export type UiSound = 'click' | 'confirm' | 'error' | 'alert' | 'success' | 'hold' | 'herald' | 'warning' | 'attack' | 'era';
-export type CombatSound = 'rifle' | 'sniper' | 'cannon' | 'howitzer' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'gatling' | 'bomber' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'naval_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
+export type CombatSound = 'rifle' | 'sniper' | 'cannon' | 'howitzer' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'naval_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
 /**
  * Só os sons grandes abaixam a música, e pouco (fração do volume dela). Tiro de fuzil, metralhadora e canhão leve não
  * mexem nela. A música não passa por filtro nem compressor (2.0.2): o som dela é o da faixa, só o volume muda.
@@ -153,7 +153,6 @@ const PRIORITY: Record<CombatSound, number> = {
   space_liftoff: 9,
   dome_launch: 6,
   dome_intercept: 7,
-  gatling: 3,
   tank_gun: 3,
   apc_gun: 2,
   cannon: 2,
@@ -235,7 +234,6 @@ const SFX = {
   intercept: ['interceptacao-no-ar-1', 'interceptacao-no-ar-2', 'interceptacao-no-ar-3', 'interceptacao-no-ar-4'],
   whistle: ['bomba-assobio-1', 'bomba-assobio-2', 'bomba-assobio-3', 'bomba-assobio-4'],
   carpet: ['bombardeio-tapete-1', 'bombardeio-tapete-2', 'bombardeio-tapete-3', 'bombardeio-tapete-4'],
-  gatling: ['ciws-gatling-1', 'ciws-gatling-2', 'ciws-gatling-3', 'ciws-gatling-4'],
   nuclear: ['explosao-nuclear-1', 'explosao-nuclear-2', 'explosao-nuclear-3', 'explosao-nuclear-4'],
   apcShot: ['blindado-canhao-1', 'blindado-canhao-2'],
   apcBurst: ['blindado-canhao-3'],
@@ -335,7 +333,6 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
   bomb_whistle: { files: SFX.whistle, gain: 0.33 },
   // o trovão gravado é quase todo subgrave: o sintetizado (mais médio) fica por cima, mais baixo
   carpet_rumble: { files: SFX.carpet, gain: 1.25, synth: 0.5 },
-  gatling: { files: SFX.gatling, gain: 2.6 },
   nuclear_blast: { files: SFX.nuclear, gain: 1.65, synth: 0.5 },
   // contagem: pedida 10 s antes da decolagem; o "zero" da gravação (~9,7 s) cai na decolagem da animação. Com o jogo
   // em inglês vai a voz; nos outros idiomas, só a partir da ignição. As bombas e válvulas do sintetizado seguem por baixo.
@@ -489,7 +486,7 @@ export const EXTRA_SAMPLES = [
 ];
 
 /** Intervalo mínimo (s) entre dois sons iguais: vários fuzis no mesmo quadro viram um. */
-const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, gatling: 0.15, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, apc_gun: 0.25, naval_gun: 0.15, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
+const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, apc_gun: 0.25, naval_gun: 0.15, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
 
 /**
  * Pós-processamento do combate (08/12, 1.8.8): o que muda num tiro ou explosão conforme a distância de quem ouve.
@@ -514,7 +511,6 @@ const POST: Partial<Record<CombatSound, PostClass>> = {
   sniper: { ...GUN, wet: 0.12, echo: 0.28, sub: 0.1 },
   tower: GUN,
   air_mg: GUN,
-  gatling: GUN,
   apc_gun: { ...GUN, echo: 0.18 },
   jet_cannon: GUN,
   cannon: CANNON,
@@ -925,46 +921,6 @@ export class AudioService {
     }
     this.rocketCrackle = buf;
     return buf;
-  }
-
-  private readonly gatlingBursts: { buffer: AudioBuffer; firing: number; lead: number }[] = [];
-
-  /**
-   * Rajada do Gatling desenhada amostra a amostra (três variantes guardadas, sorteadas a cada uso). Cada tiro:
-   * estalo de ruído branco de ~1,5 ms, corpo em duas senoides amortecidas (~200 e ~420 Hz) e sopro grave filtrado, com
-   * pequenas variações de tempo e força. Os primeiros tiros saem mais espaçados (os canos ainda ganhando velocidade).
-   */
-  private gatlingBurst(): { buffer: AudioBuffer; firing: number; lead: number } {
-    if (this.gatlingBursts.length < 3) {
-      const ctx = this.ctx!;
-      const rate = ctx.sampleRate;
-      const lead = 0.12;
-      const firing = 1.75 + Math.random() * 0.1;
-      const rof = 72 + Math.random() * 6;
-      const len = Math.round((lead + firing + 0.08) * rate);
-      const buffer = ctx.createBuffer(1, len, rate);
-      const d = buffer.getChannelData(0);
-      let time = lead;
-      let shot = 0;
-      while (time < lead + firing) {
-        const at = Math.round((time + (Math.random() - 0.5) * 0.0016) * rate);
-        const amp = (0.82 + Math.random() * 0.18) * Math.min(1, 0.55 + shot * 0.15);
-        const f1 = 195 + Math.random() * 30;
-        let blast = 0;
-        for (let i = 0; i < Math.round(0.014 * rate) && at + i < len; i++) {
-          const s = i / rate;
-          const crack = s < 0.002 ? (Math.random() * 2 - 1) * Math.exp(-s / 0.0005) * 1.25 : 0;
-          const body = Math.sin(2 * Math.PI * f1 * s) * Math.exp(-s / 0.0042) * 0.6 + Math.sin(2 * Math.PI * f1 * 2.13 * s) * Math.exp(-s / 0.0022) * 0.3;
-          blast += ((Math.random() * 2 - 1) - blast) * 0.08;
-          d[at + i]! += amp * (crack + body + blast * Math.exp(-s / 0.005) * 2.6);
-        }
-        // spin-up: os primeiros tiros mais espaçados até a cadência plena
-        time += (1 / rof) * (shot < 4 ? 1.6 - shot * 0.15 : 1);
-        shot++;
-      }
-      this.gatlingBursts.push({ buffer, firing, lead });
-    }
-    return this.gatlingBursts[Math.floor(Math.random() * this.gatlingBursts.length)]!;
   }
 
   private readonly cannonBursts: { buffer: AudioBuffer; firing: number }[] = [];
@@ -1459,72 +1415,6 @@ export class AudioService {
         thump(64, 30, 0.015, 0.35, 0.5, tail + 0.36, 'sine', mix);
         burst('lowpass', 300, 0.5, 0.05, 0.24, 0.9, tail + 0.7, mix);
         end = burst('lowpass', 170, 0.5, 0.12, 0.16, 1.6, tail + 1.1, mix);
-        break;
-      }
-      case 'gatling': {
-        // Gatling de 20 mm do CIWS: uma rajada inteira (~1,8 s, ~75 tiros por segundo). Cada tiro é desenhado na
-        // amostra (`gatlingBurst`): estalo, corpo e sopro curtos, mais curtos que o intervalo entre os tiros. Por isso
-        // eles se fundem no rasgo grave e contínuo ("brrrrt") sem virar zumbido. Por cima: o motor que gira os canos
-        // (sobe antes do primeiro tiro e desce depois do último), o ronco grave da rajada e o eco do terreno.
-        const { buffer, firing, lead } = this.gatlingBurst();
-        const mix = ctx.createGain();
-        mix.connect(out);
-        const wet = ctx.createGain();
-        wet.gain.value = gain * 0.3;
-        mix.connect(wet).connect(this.outdoorReverb());
-        const src = ctx.createBufferSource();
-        src.buffer = buffer;
-        src.playbackRate.value = vary;
-        const hp = ctx.createBiquadFilter();
-        hp.type = 'highpass';
-        hp.frequency.value = 55;
-        const drive = ctx.createWaveShaper();
-        drive.curve = this.driveCurve(2.4);
-        drive.oversample = '4x';
-        const level = ctx.createGain();
-        level.gain.value = 0.95;
-        src.connect(hp).connect(drive).connect(level).connect(mix);
-        src.start(t);
-        nodes.push(src);
-        const start = t + lead / vary;
-        const stop = t + (lead + firing) / vary;
-        // ronco grave contínuo da rajada (a pressão dos tiros somada)
-        const n = this.noiseSource();
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 240;
-        const ng = ctx.createGain();
-        ng.gain.setValueAtTime(0.0001, start);
-        ng.gain.exponentialRampToValueAtTime(0.55, start + 0.08);
-        ng.gain.setValueAtTime(0.55, stop - 0.05);
-        ng.gain.exponentialRampToValueAtTime(0.0001, stop + 0.15);
-        n.connect(lp).connect(ng).connect(mix);
-        n.start(t, Math.random());
-        n.stop(stop + 0.2);
-        nodes.push(n);
-        // motor elétrico do feixe de canos: sobe antes do primeiro tiro e desce depois do último
-        const whine = ctx.createOscillator();
-        whine.type = 'sawtooth';
-        whine.frequency.setValueAtTime(140, t);
-        whine.frequency.exponentialRampToValueAtTime(820, start);
-        whine.frequency.setValueAtTime(820, stop);
-        whine.frequency.exponentialRampToValueAtTime(160, stop + 0.6);
-        const wf = ctx.createBiquadFilter();
-        wf.type = 'bandpass';
-        wf.frequency.value = 900;
-        wf.Q.value = 2;
-        const wg = ctx.createGain();
-        wg.gain.setValueAtTime(0.0001, t);
-        wg.gain.exponentialRampToValueAtTime(0.05, start);
-        wg.gain.setValueAtTime(0.035, stop);
-        wg.gain.exponentialRampToValueAtTime(0.0001, stop + 0.6);
-        whine.connect(wf).connect(wg).connect(mix);
-        whine.start(t);
-        whine.stop(stop + 0.65);
-        nodes.push(whine);
-        // eco do terreno depois da rajada
-        burst('lowpass', 420, 0.6, 0.03, 0.35, 0.7, stop + 0.12, mix);
-        end = burst('lowpass', 200, 0.5, 0.1, 0.2, 1.3, stop + 0.45, mix);
         break;
       }
       // canhão da fragata e torpedo sem a gravação: o estampido abafado do canhão

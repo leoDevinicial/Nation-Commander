@@ -144,6 +144,11 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
 
 ## 0.4 O que mudou desde 31/10 (mais recente primeiro; detalhes no `git log` e nas docs citadas)
 
+**19/12 — 2.5.14, Phalanx CIWS Móvel removido (pedido do responsável; não publicado):** a tropa `ciws`, a pesquisa
+`point_defense`, a interceptação pelo Gatling, a arma em rajada (`burst`), o modelo, o som `gatling` e os textos
+saíram. Partidas salvas carregam com Antiaérea Móvel no lugar (`Simulation.retireCiws`). Detalhes em `docs/CIWS.md`.
+Exige atualizar o Railway ao publicar (o servidor recusa a pesquisa antiga).
+
 **19/12 — 2.5.0, Diamantes e jade (ideia de CommanderChad; não publicada, junto com a 2.4.0, a 2.3.0 e a 2.2.1):**
 dois recursos de luxo como `ResourceType` (sem sistema paralelo): chaminés de kimberlito disputadas e um veio de jade por
 nação (`gemNodes`), Mina de Diamante (cara, pouca gente, lucro só exportando) e Pedreira de Jade (estável, muitos
@@ -305,8 +310,8 @@ edifício do tipo em diante e Porto, Refinaria, Siderúrgica, usinas, hospital e
   cliente, as árvores da célula não voltam se a estrada cair (`clearedCells`).
 - Energia na barra com uma casa decimal (aparecia 28.800000000000008). Conhecimento: QG forma 0,05/s, escola 0,15,
   universidade 0,4 (antes 0 / 0,1 / 0,3).
-- Tiros: variação de ±2 ticks no intervalo de cada disparo (`fireJitter`, determinística, média zero; rajadas do CIWS
-  não variam) para o pelotão não atirar em uníssono; infantaria com rajada de 2–3 traçantes curtos que viajam
+- Tiros: variação de ±2 ticks no intervalo de cada disparo (`fireJitter`, determinística, média zero; as rajadas
+  do CIWS, que saiu em 2.5.14, não variavam) para o pelotão não atirar em uníssono; infantaria com rajada de 2–3 traçantes curtos que viajam
   (`Effects.bullet`), clarão no cano e faísca/poeira no impacto (antes uma linha inteira acesa de uma vez).
 - Iluminação pública: cada poste de rua ganhou luminária sobre a pista; à noite a lâmpada brilha e deixa uma poça de
   luz no asfalto (brilho aditivo, sem luz real; `RoadLayer.lights`/`setNight`).
@@ -691,7 +696,7 @@ npm test && npm run lint && npm run typecheck
   - A rede elétrica ficou registrada como o próximo grande bloco (`docs/BALANCEAMENTO_E_PROGRESSAO.md`).
   - Publicada na `claude/serene-bell-7cjnhp` como versão 1.0.0.
 
-- **Phalanx CIWS Móvel** (30/10, conta atual; `docs/CIWS.md`): tropa nova da Era Digital (`ciws`, Fábrica, pesquisa
+- **Phalanx CIWS Móvel** (30/10, conta atual; `docs/CIWS.md`; **removido em 2.5.14**, a pedido do responsável): tropa nova da Era Digital (`ciws`, Fábrica, pesquisa
    Defesa de ponto). Gatling de 20 mm que derruba 40% de cada salva do Lança-Foguetes por perto e conta como defesa
    antiaérea. Modelo 8×8 fiel à foto do usuário (`buildCiws`, com casco facetado por `PartBuilder.convex`). Feixe de
    canos que gira, traçantes de interceptação (`RocketLayer.gunIntercept`) e som `gatling`. A IA usa o CIWS contra

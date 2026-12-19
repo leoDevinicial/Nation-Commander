@@ -14,7 +14,7 @@ import type { UnitType } from '../../../shared/sim/config.ts';
  * Sem three.js aqui: a classe só faz contas (testável em `src/test/veiculos.test.ts`); `UnitVisual` aplica a pose.
  */
 
-export type VehicleClass = 'mbt' | 'tank' | 'spg' | 'spg_wheeled' | 'mlrs' | 'mlrs_heavy' | 'apc' | 'aa_tracked' | 'aa_wheeled' | 'ciws';
+export type VehicleClass = 'mbt' | 'tank' | 'spg' | 'spg_wheeled' | 'mlrs' | 'mlrs_heavy' | 'apc' | 'aa_tracked' | 'aa_wheeled';
 
 /** Mola de segunda ordem: frequência natural (rad/s) e amortecimento (1 = crítico, sem passar do ponto). */
 interface Spring {
@@ -77,8 +77,6 @@ export const VEHICLE_PROFILES: Record<VehicleClass, VehicleProfile> = {
   aa_tracked: { drive: 'tracks', yawRate: 1.5, yaw: S(6, 1), pitch: S(8, 0.55), roll: S(8.5, 0.6), heave: S(10, 0.62), accelPitch: 0.006, brakePitch: 0.008, turnRoll: 0.005, maxPitch: 0.05, maxRoll: 0.04, travel: 0.022, wheelRate: 17, bumpGain: 0.7, idle: { amp: 0.0016, hz: 11 }, run: 0.0028, steer: 0, steerAxles: 0, dust: 0.9 },
   // Antiaérea 8×8 (Futuro Próximo): plataforma sobre rodas com radar alto — rolagem contida
   aa_wheeled: { drive: 'wheels', yawRate: 1.2, yaw: S(5.5, 1), pitch: S(7, 0.5), roll: S(6.5, 0.55), heave: S(9, 0.55), accelPitch: 0.0065, brakePitch: 0.009, turnRoll: 0.0075, maxPitch: 0.05, maxRoll: 0.045, travel: 0.038, wheelRate: 15, bumpGain: 0.85, idle: { amp: 0.0018, hz: 13 }, run: 0.0013, steer: 0.42, steerAxles: 2, dust: 0.8 },
-  // Phalanx móvel 8×8: plataforma pesada e rígida (o canhão no alto precisa de base firme) — quase não balança
-  ciws: { drive: 'wheels', yawRate: 0.9, yaw: S(4.2, 1), pitch: S(7.5, 0.7), roll: S(7.5, 0.75), heave: S(9, 0.75), accelPitch: 0.005, brakePitch: 0.0075, turnRoll: 0.0055, maxPitch: 0.04, maxRoll: 0.035, travel: 0.03, wheelRate: 14, bumpGain: 0.7, idle: { amp: 0.0013, hz: 12 }, run: 0.0011, steer: 0.38, steerAxles: 2, dust: 0.8 },
 };
 
 /** Classe de movimento do veículo na era dada (a era 4 troca alguns de lagartas por rodas); null se não é veículo. */
@@ -96,8 +94,6 @@ export function vehicleClass(type: UnitType, era = 1): VehicleClass | null {
       return 'apc';
     case 'mobile_aa':
       return era >= 4 ? 'aa_wheeled' : 'aa_tracked';
-    case 'ciws':
-      return 'ciws';
     default:
       return null;
   }

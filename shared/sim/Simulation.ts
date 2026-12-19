@@ -312,16 +312,13 @@ export interface SalvoInFlight {
  */
 export const ROCKET_INTERCEPT = { era: 4, range: 9, share: 0.5, cooldownTicks: 4 * TICK_RATE, minProgress: 0.3 } as const;
 
-/**
- * Phalanx CIWS Móvel (Era Digital): o Gatling guiado por radar derruba 40% dos foguetes que restam de uma salva que
- * vá cair perto dele (depois de 30% do voo), com 3 s entre rajadas. Funciona desde a entrada em serviço.
- */
-export const CIWS_INTERCEPT = { range: 8, share: 0.4, cooldownTicks: 3 * TICK_RATE, minProgress: 0.3 } as const;
+/** Phalanx CIWS Móvel (removido em 2.5.14): vida-base e pesquisa, só para converter as partidas salvas. */
+const RETIRED_CIWS_HP = 170;
+const RETIRED_CIWS_RESEARCH = 'point_defense';
 
-/** Regra de interceptação da unidade (antiaérea do Futuro Próximo ou CIWS), ou null. */
 /**
  * Variação do intervalo entre tiros (05/11): ±2 ticks, média zero, determinística (id e tick). Sem ela, um pelotão que
- * abria fogo junto atirava em uníssono para sempre. Intervalos curtos e rajadas (CIWS) não variam.
+ * abria fogo junto atirava em uníssono para sempre. Intervalos curtos não variam.
  */
 export function fireJitter(id: number, tick: number, ticks: number): number {
   if (ticks < 10) return 0;
@@ -329,8 +326,8 @@ export function fireJitter(id: number, tick: number, ticks: number): number {
   return ((h >>> 13) % 5) - 2;
 }
 
+/** Regra de interceptação da unidade (antiaérea do Futuro Próximo), ou null. */
 function interceptSpec(u: Unit): { range: number; share: number; cooldownTicks: number; minProgress: number } | null {
-  if (u.type === 'ciws') return CIWS_INTERCEPT;
   if (u.type === 'mobile_aa' && (u.era ?? 1) >= ROCKET_INTERCEPT.era) return ROCKET_INTERCEPT;
   return null;
 }
@@ -781,6 +778,7 @@ export class Simulation {
       sim.entities.set(e.id, e);
       if (e.kind === 'building') sim.grid.setOccupied(e.cell, BUILDINGS[e.type].size, e.id);
     }
+    sim.retireCiws();
     // salvamentos antigos: lavouras que ficaram embaixo de edifícios construídos depois
     for (const b of sim.buildings) {
       if (!b.claims.length || BUILDINGS[b.type].gather?.terrain === null) continue;
@@ -851,6 +849,38 @@ export class Simulation {
     sim.countries = [...(data.countries ?? [])];
     sim.sandbox = data.sandbox ? { ...data.sandbox, slots: [...data.sandbox.slots] } : null;
     return sim;
+  }
+
+  /**
+   * O Phalanx CIWS Móvel saiu do jogo (2.5.14, pedido do responsável). Nas partidas salvas e nas que voltam depois de
+   * reiniciar o servidor, os que estavam em campo e na fila da fábrica viram Antiaérea Móvel (a vida em proporção), a
+   * pesquisa concluída some e a que estava em andamento é devolvida inteira (recursos e conhecimento).
+   */
+  private retireCiws(): void {
+    const OLD = 'ciws';
+    const convert = (u: Unit & { burstShots?: number }): void => {
+      for (const c of u.cargo ?? []) convert(c);
+      if ((u.type as string) !== OLD) return;
+      const share = u.maxHp > 0 ? u.hp / u.maxHp : 1;
+      u.type = 'mobile_aa';
+      u.maxHp = Math.max(1, Math.round(u.maxHp * (UNITS.mobile_aa.maxHp / RETIRED_CIWS_HP)));
+      u.hp = Math.max(1, Math.min(u.maxHp, Math.round(u.maxHp * share)));
+      delete u.burstShots;
+    };
+    for (const e of this.entities.values()) {
+      if (e.kind === 'unit') {
+        convert(e);
+        continue;
+      }
+      for (const q of e.queue) if ((q.unitType as string) === OLD) q.unitType = 'mobile_aa';
+      if (e.research && (e.research.id as string) === RETIRED_CIWS_RESEARCH) {
+        this.refund(e.owner, e.research.paid);
+        const p = this.players[e.owner];
+        if (p) p.knowledge = (p.knowledge ?? 0) + (e.research.kp ?? 0);
+        e.research = null;
+      }
+    }
+    for (const p of this.players) if (p.militaryResearch) p.militaryResearch = p.militaryResearch.filter((id) => (id as string) !== RETIRED_CIWS_RESEARCH);
   }
 
   // ---------------------------------------------------------------- guerra
@@ -4596,7 +4626,7 @@ export class Simulation {
     return false;
   }
 
-  /** Antiaéreas do Futuro Próximo e CIWS derrubam parte das salvas em voo (ver `ROCKET_INTERCEPT` e `CIWS_INTERCEPT`). */
+  /** Antiaéreas do Futuro Próximo derrubam parte das salvas em voo (ver `ROCKET_INTERCEPT`). */
   private updateInterceptions(): void {
     if (!this.salvos.length) return;
     const aa = this.units.filter((u) => u.hp > 0 && !u.refit && interceptSpec(u));
@@ -4624,7 +4654,6 @@ export class Simulation {
           from: { ...u.pos },
           at: { ...v.at },
           rockets: killed,
-          ...(u.type === 'ciws' ? { gun: true } : {}),
         });
       }
       if (left === total) continue;
@@ -4702,20 +4731,8 @@ export class Simulation {
         }
       }
     }
-    // rajada (Gatling do CIWS): tiros seguidos no ritmo da arma e, completada a rajada, a pausa
-    const burst = attacker.kind === 'unit' ? UNITS[attacker.type].weapon.burst : undefined;
-    let burstStart = false;
-    let cooldown = cooldownSeconds;
-    if (burst && attacker.kind === 'unit') {
-      burstStart = !attacker.burstShots;
-      attacker.burstShots = (attacker.burstShots ?? 0) + 1;
-      if (attacker.burstShots >= burst.shots) {
-        attacker.burstShots = 0;
-        cooldown = burst.pause;
-      }
-    }
-    const baseTicks = Math.round(cooldown * TICK_RATE);
-    attacker.cooldown = burst ? baseTicks : baseTicks + fireJitter(attacker.id, this.tick, baseTicks);
+    const baseTicks = Math.round(cooldownSeconds * TICK_RATE);
+    attacker.cooldown = baseTicks + fireJitter(attacker.id, this.tick, baseTicks);
     this.noteUnseenFire(target, attacker.owner, attacker.pos);
     const dealt = Math.min(damage, target.hp);
     target.hp -= damage;
@@ -4728,7 +4745,6 @@ export class Simulation {
       from: { ...attacker.pos },
       to: { ...target.pos },
       damage: dealt,
-      ...(burstStart ? { burstStart: true } : {}),
     });
     if (this.tick - (this.lastAlertTick[target.owner] ?? -Infinity) >= UNDER_ATTACK_ALERT_TICKS) {
       this.lastAlertTick[target.owner] = this.tick;

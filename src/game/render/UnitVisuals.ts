@@ -490,9 +490,7 @@ export class UnitVisual {
   private readonly turretRock = { x: 0, v: 0 };
   private kickAmp = 0;
   /** Canos: o recuo de cada um (1 no disparo, volta a 0) e o próximo a atirar (antiaérea alterna). */
-  private readonly guns: { barrel: THREE.Group; recoil: number; spin: number; age: number; def: NonNullable<ReturnType<typeof unitModel>['guns']>[number] }[] = [];
-  /** Mira forçada por um instante (o CIWS vira para os foguetes que derruba): ângulo no plano e segundos restantes. */
-  private aimHold: { angle: number; left: number } | null = null;
+  private readonly guns: { barrel: THREE.Group; recoil: number; age: number; def: NonNullable<ReturnType<typeof unitModel>['guns']>[number] }[] = [];
   private nextGun = 0;
   /** Ogivas dos foguetes nos tubos do casulo (somem na saída e voltam na recarga). */
   private noses: THREE.InstancedMesh | null = null;
@@ -685,13 +683,10 @@ export class UnitVisual {
       mount.position.set(...def.pivot);
       mount.rotation.z = def.elev;
       const barrel = new THREE.Group();
-      for (const m of layerMeshes(def.layers, owner, era, false, true)) {
-        m.position.y = -(def.lift ?? 0);
-        barrel.add(m);
-      }
+      for (const m of layerMeshes(def.layers, owner, era, false, true)) barrel.add(m);
       mount.add(barrel);
       this.turret.add(mount);
-      this.guns.push({ barrel, recoil: 0, spin: 0, age: 1, def });
+      this.guns.push({ barrel, recoil: 0, age: 1, def });
     }
     if (model.pod && this.turret) {
       this.pod = new THREE.Group();
@@ -1233,7 +1228,6 @@ export class UnitVisual {
     this.nextGun++;
     g.recoil = 1;
     g.age = 0;
-    g.spin = 1;
     this.recoil = 1;
     this.shotKick(g.def.recoil);
     const mount = g.barrel.parent!;
@@ -1276,11 +1270,6 @@ export class UnitVisual {
     this.turret.updateWorldMatrix(true, false);
     outPos.set(...l[index % l.length]!).applyMatrix4(this.turret.matrixWorld);
     outDir.set(0.6, 0.8, 0).transformDirection(this.turret.matrixWorld);
-  }
-
-  /** Vira a torre para o ponto (x, z do mundo) por `seconds`, por cima do alvo da simulação. */
-  aimToward(x: number, z: number, seconds: number): void {
-    this.aimHold = { angle: Math.atan2(z - this.renderPos.y, x - this.renderPos.x), left: seconds };
   }
 
   /** Posição de mundo da boca do cano (para efeitos de disparo). */
@@ -1399,11 +1388,6 @@ export class UnitVisual {
     }
     // facing da simulação: ângulo no plano (x, y) → rotação em torno do eixo Y (x, z)
     this.body.rotation.y = -this.drawnFacing;
-    if (this.aimHold) {
-      aimAngle = this.aimHold.angle;
-      this.aimHold.left -= dt;
-      if (this.aimHold.left <= 0) this.aimHold = null;
-    }
     if (this.turret) {
       const target = aimAngle === null ? 0 : -(aimAngle - this.drawnFacing);
       let diff = target - this.turretAngle;
@@ -1427,11 +1411,6 @@ export class UnitVisual {
       const travel = g.def.recoil > 0.05 ? smoothstep(0, 0.045, g.age) : 1;
       g.barrel.position.x = -g.def.recoil * travel * (g.recoil > 0.85 ? 1 : Math.pow(g.recoil / 0.85, 2));
       g.recoil = Math.max(0, g.recoil - dt * (g.def.recoil > 0.3 ? 1.6 : 6));
-      // Gatling: o feixe gira forte na rajada e perde velocidade aos poucos depois dela
-      if (g.def.spin && g.spin > 0) {
-        g.barrel.rotation.x += dt * g.def.spin * g.spin;
-        g.spin = Math.max(0, g.spin - dt * 0.9);
-      }
     }
     this.reloadPod(dt);
     const podDef = this.model.pod;
