@@ -436,11 +436,22 @@ export const eraBodyMaterial = (era: number) => {
   );
 };
 
+/**
+ * Vidro e janelas das construções (19/12, tom mais sério, pedido do responsável pelo projeto): separado do vidro das
+ * tropas e veículos. Vidro comum de prédio, um pouco fosco e sem espelho de plástico; as janelas que acendem à noite
+ * continuam iguais. Os lotes do zoneamento usam o mesmo.
+ */
+export const buildingGlassMaterial = () =>
+  cached('building-glass', () => new THREE.MeshStandardMaterial({ color: '#4d5a60', emissive: '#0a1115', emissiveIntensity: 0.25, roughness: 0.3, metalness: 0.35, envMapIntensity: 0.85 }), {
+    panes: true,
+  });
+
+// 19/12: Era Digital e Futuro Próximo com menos espelho e menos brilho (a era 4 segue com os vidros como telas, mais calmos)
 export const eraGlassMaterial = (era: number) => {
-  if (era <= 2) return glassMaterial();
+  if (era <= 2) return buildingGlassMaterial();
   return era === 3
-    ? cached('glass-e3', () => new THREE.MeshStandardMaterial({ color: '#6f8a9a', emissive: '#14303f', emissiveIntensity: 0.5, roughness: 0.07, metalness: 0.82, envMapIntensity: 1.7 }), { panes: true })
-    : cached('glass-e4', () => new THREE.MeshStandardMaterial({ color: '#4a6b7d', emissive: '#2a8fb8', emissiveIntensity: 0.85, roughness: 0.06, metalness: 0.7, envMapIntensity: 1.5 }), { panes: true });
+    ? cached('glass-e3', () => new THREE.MeshStandardMaterial({ color: '#62798a', emissive: '#10242f', emissiveIntensity: 0.35, roughness: 0.2, metalness: 0.5, envMapIntensity: 1.1 }), { panes: true })
+    : cached('glass-e4', () => new THREE.MeshStandardMaterial({ color: '#43606f', emissive: '#23708f', emissiveIntensity: 0.55, roughness: 0.18, metalness: 0.45, envMapIntensity: 1.05 }), { panes: true });
 };
 
 export const eraAccentMaterial = (slot: number, era: number) =>

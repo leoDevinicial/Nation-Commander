@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { accentMaterial, buildingBodyMaterial, glassMaterial } from './materials.ts';
+import { accentMaterial, buildingBodyMaterial, buildingGlassMaterial } from './materials.ts';
 import { lotModelStaged, type LotKind } from './models/zoneLots.ts';
 import { desertLotModel, type DesertTradition } from './models/desertStyle.ts';
 
@@ -132,7 +132,7 @@ export class LotLayer {
         ? desertLotModel(style, e.variant + (e.back ? 1 : 0), e.back)
         : lotModelStaged(e.kind, e.variant, e.level, e.stage, e.back);
       const parts: [THREE.BufferGeometry, THREE.Material][] = [[model.body, buildingBodyMaterial()]];
-      if (!e.abandoned) parts.push([model.accent, accentMaterial(e.owner)], [model.glass, glassMaterial()]);
+      if (!e.abandoned) parts.push([model.accent, accentMaterial(e.owner)], [model.glass, buildingGlassMaterial()]);
       for (const [geo, mat] of parts) {
         if (!geo.attributes.position) continue;
         const im = new THREE.InstancedMesh(geo, mat, e.cells.length);

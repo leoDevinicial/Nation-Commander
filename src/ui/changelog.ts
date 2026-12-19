@@ -4,7 +4,8 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     version: '2.5.14',
     date: '19/12/2026',
     items: [
-      "Construções com tom mais sério, a pedido do responsável pelo projeto: paredes, telhados e pátios ficaram foscos e com cores mais sóbrias (pedra e concreto no lugar do branco de maquete, tijolo e telha no lugar do vermelho e do laranja de brinquedo, ônibus e cúpulas mais discretos) e a base das paredes ganhou peso. Vale para todas as eras, principalmente nos prédios cívicos. A cor da nação, os vidros, as formas e as tropas não mudaram.",
+      "Construções com tom mais sério, a pedido do responsável pelo projeto: paredes, telhados e pátios ficaram foscos e com cores mais sóbrias (pedra e concreto no lugar do branco de maquete, tijolo e telha no lugar do vermelho e do laranja de brinquedo, ônibus e cúpulas mais discretos) e a base das paredes ganhou peso. Vale para todas as eras, principalmente nos prédios cívicos. A cor da nação, as formas e as tropas não mudaram.",
+      "Vidros e janelas das construções também com tom mais sério, a pedido do responsável pelo projeto: menos espelhados e sem brilho de plástico, como vidro comum de prédio. No Futuro Próximo, os vidros continuam como telas, mais calmos. As janelas que acendem à noite não mudaram.",
     ],
   },
   {
