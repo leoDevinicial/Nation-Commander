@@ -259,7 +259,7 @@ export class Effects {
     add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: glowTexture(), color: '#000000', transparent: true, depthWrite: false, opacity: 0 })));
     add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide })));
     // pétalas do clarão de boca (19/12)
-    add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: muzzleFlameTexture(), color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
+    add(new THREE.Mesh((this.flameGeo ??= flameCrossGeometry()), new THREE.MeshBasicMaterial({ map: muzzleFlameTexture(), color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
     add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#6b6a66', transparent: true, depthWrite: false, roughness: 1 })));
     add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), transparent: true, depthWrite: false })));
     add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), transparent: true, depthWrite: false, fog: false })));

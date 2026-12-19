@@ -25,7 +25,7 @@ import { CameraController, blastShakeAmount } from './render/CameraController.ts
 import { Effects } from './render/Effects.ts';
 import { FireLayer, fireLevel, type FireSite } from './render/FireLayer.ts';
 import type { FireAnchor } from './render/vfx/fireAnchors.ts';
-import { damageBudget, rngOf, seedOf, C as DAMAGE_COLORS, type Break } from './render/buildingDamage.ts';
+import { damageBudget, damageKeeper, rngOf, seedOf, C as DAMAGE_COLORS, type Break } from './render/buildingDamage.ts';
 import { RubbleField } from './render/vfx/RubbleField.ts';
 import { BuildingCollapse, paletteOf } from './render/vfx/Collapse.ts';
 import { heatSources } from './render/vfx/heat.ts';
@@ -754,7 +754,7 @@ export class GameRuntime {
     this.sharpenTextures(this.terrain.group);
     // modelos do Nature Kit chegam depois; até lá, vegetação procedural
     this.terrain
-      .upgrade()
+      .upgrade((obj) => this.precompile(obj))
       .then(() => {
         this.sharpenTextures(this.terrain.group);
         this.compilingUntil = performance.now() + 1500;
@@ -2475,6 +2475,12 @@ export class GameRuntime {
         // a sonda olha em volta inteira: a decoração fora da vista volta só para ela (o próximo quadro recorta de novo)
         this.terrain.cullDecor(this.camera, null, true);
         this.probe.update(this.cameraCtl.target, now, [this.terrain.water]);
+        // a primeira captura troca o mapa de ambiente (outro tamanho = outra variante dos shaders): os guardiões, que
+        // ficam ocultos, compilam de novo agora, em segundo plano, e não no primeiro tiro
+        if (!this.keepersRewarmed) {
+          this.keepersRewarmed = true;
+          for (const o of this.shaderKeepers) void this.precompile(o).catch(() => undefined);
+        }
       }
       if (this.exposureLive && !this.fpv.active) this.exposure?.update(this.scene, this.camera, now, dt, [this.terrain.water]);
       this.gpuTimer?.end();
@@ -2844,8 +2850,13 @@ export class GameRuntime {
    * de travar no primeiro tiro ou no primeiro tanque inimigo. Sob o portão `compilando`, nada é
    * medido nem ajustado. `localStorage['nc.perf.prewarm'] = 'off'` desliga (teste antes/depois).
    */
+  /** Guardiões de shader e grupos com objetos ocultos que seguram programas (ver `prewarm`). */
+  private shaderKeepers: THREE.Object3D[] = [];
+  private keepersRewarmed = false;
+
   private prewarm(): void {
-    this.scene.add(this.effects.keepers());
+    this.shaderKeepers = [this.effects.keepers(), damageKeeper(), this.projectiles.group, this.effects.flares.group];
+    this.scene.add(this.shaderKeepers[0]!, this.shaderKeepers[1]!);
     this.scene.add(this.rubble.mesh);
     // choque forte de um pedaço: baforada de pó e duas lascas (no máximo ~8 por segundo)
     this.rubble.onImpact = (x, y, z, speed, size) => {
@@ -2906,6 +2917,8 @@ export class GameRuntime {
       compile();
       r.setRenderTarget(prev);
       if (!this.postFx) compile();
+      // acabamento da tela (ar quente das chamas liga o passe na primeira fonte de calor)
+      this.postFx?.warm(r);
     } catch (err) {
       r.setRenderTarget(prev);
       console.warn('pré-aquecimento de shaders falhou', err);
@@ -2929,6 +2942,30 @@ export class GameRuntime {
       clearTimeout(timeout);
       finish();
     });
+  }
+
+  /**
+   * Compila os shaders de um objeto que vai entrar na cena (arbustos do Nature Kit), nas duas variantes que o quadro
+   * usa (alvo intermediário do pós-processamento e tela), antes de adicioná-lo: sem travada no primeiro quadro dele.
+   */
+  private precompile(obj: THREE.Object3D): Promise<unknown> {
+    const r = this.renderer;
+    const prev = r.getRenderTarget();
+    const jobs: Promise<unknown>[] = [];
+    const rt = this.postFx ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }) : null;
+    try {
+      if (rt) {
+        r.setRenderTarget(rt);
+        jobs.push(r.compileAsync(obj, this.camera, this.scene));
+      }
+      r.setRenderTarget(null);
+      jobs.push(r.compileAsync(obj, this.camera, this.scene));
+    } catch {
+      // sem compilação antecipada: compila no primeiro quadro, como antes
+    } finally {
+      r.setRenderTarget(prev);
+    }
+    return Promise.all(jobs).finally(() => rt?.dispose());
   }
 
   /** Travadas (> 50 ms) e congelamentos (> 1 s) nos primeiros 60 s de partida (R-SHD-02). */

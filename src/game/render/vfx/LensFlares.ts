@@ -210,6 +210,9 @@ export class LensFlares {
     this.group.matrixAutoUpdate = false;
     this.group.frustumCulled = false;
     scene.add(this.group);
+    // uma vaga pronta e apagada desde o início (19/12): o pré-aquecimento compila os materiais dela e o primeiro
+    // foguete, silo ou explosão grande só acende o que já existe, sem travada
+    this.makeSlot();
   }
 
   /** Quantas fontes estão acesas (para os testes e o painel). */

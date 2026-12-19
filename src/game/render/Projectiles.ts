@@ -73,6 +73,11 @@ export class Projectiles {
     private readonly maxRounds = 80,
     smokeBudget = 120,
   ) {
+    // guardião da granada da artilharia (19/12): segura o programa do material dela desde o pré-aquecimento
+    const keeper = new THREE.Mesh(this.shellGeo, this.shellMat);
+    keeper.visible = false;
+    keeper.frustumCulled = false;
+    this.group.add(keeper);
     const smoke = volumetricSmokeTexture();
     for (let i = 0; i < smokeBudget; i++) {
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: smoke, color: '#cfccc4', transparent: true, depthWrite: false, opacity: 0 }));

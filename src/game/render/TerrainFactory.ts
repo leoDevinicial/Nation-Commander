@@ -224,7 +224,8 @@ const BUSH_MODELS = ['Bush001', 'Bush002'];
 export interface TerrainHandle {
   group: THREE.Group;
   /** Carrega modelos do Nature Kit e substitui a vegetação procedural (assíncrono). */
-  upgrade: () => Promise<void>;
+  /** `prepare` compila os shaders do objeto novo antes de ele entrar na cena (sem travada no primeiro quadro). */
+  upgrade: (prepare?: (obj: THREE.Object3D) => Promise<unknown>) => Promise<void>;
   /** Superfície da água (oculta durante a medição de exposição para não refletir duas vezes). */
   water: THREE.Mesh;
   /** Anima as ondulações da água (segundos). */
@@ -750,7 +751,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   buildOil(new Set());
   disposables.push({ dispose: () => oilMeshes.forEach((m) => m.geometry.dispose()) });
 
-  const upgrade = async (): Promise<void> => {
+  const upgrade = async (prepare?: (obj: THREE.Object3D) => Promise<unknown>): Promise<void> => {
     const loader = new GLTFLoader();
     const load = async (name: string, weather: number, sway = 0): Promise<{ geo: THREE.BufferGeometry; mat: THREE.Material; height: number } | null> => {
       try {
@@ -777,7 +778,9 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
     // as rochas ficam nas formações procedurais (low poly da casa); do kit vêm só os arbustos
     const bushKit = (await Promise.all(BUSH_MODELS.map((n) => load(n, 0.4, 0.04)))).filter((x) => x !== null);
     if (bushKit.length === 0) return;
-    decor.add(instanced(bushKit, bushes, 0.7, 0, true, FOLIAGE_TINT, track));
+    const bushMesh = instanced(bushKit, bushes, 0.7, 0, true, FOLIAGE_TINT, track);
+    if (prepare) await prepare(bushMesh).catch(() => undefined);
+    decor.add(bushMesh);
     for (const t of tracks) {
       t.hidden.fill(0);
       t.mesh.castShadow = decorShadows && t.shadow;

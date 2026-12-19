@@ -169,6 +169,15 @@ export class PostFx {
     this.composer.render();
   }
 
+  /** Compila antes da partida o shader do acabamento, que pode começar desligado (ver `FinishPass.warm`). */
+  warm(renderer: THREE.WebGLRenderer): void {
+    try {
+      this.finish.warm(renderer);
+    } catch {
+      // sem compilação antecipada: compila na primeira vez que ligar
+    }
+  }
+
   dispose(): void {
     this.bloom?.dispose();
     for (const p of this.extra) p.dispose();

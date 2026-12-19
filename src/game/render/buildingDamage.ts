@@ -105,6 +105,25 @@ export function damageMaterial(): THREE.MeshStandardMaterial {
   return material;
 }
 
+/**
+ * Guardião do shader do dano (19/12): malha invisível com o mesmo material e os mesmos atributos (posição, cor, normal)
+ * e a mesma sombra das peças de dano. Fica na cena: o pré-aquecimento compila o programa antes do primeiro prédio
+ * atingido e ele não é apagado quando o último prédio danificado some.
+ */
+export function damageKeeper(): THREE.Mesh {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+  g.computeVertexNormals();
+  const mesh = new THREE.Mesh(g, damageMaterial());
+  mesh.name = 'dano-guardiao';
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  mesh.visible = false;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 /** Acumula triângulos com cor chapada (coordenadas do grupo do prédio). */
 export class Mesher {
   readonly pos: number[] = [];

@@ -181,6 +181,32 @@ export class FinishPass extends Pass {
     this.quad.render(renderer);
   }
 
+  /**
+   * Compila o shader do acabamento na tela antes da partida (19/12): o passe pode começar desligado e só ligar na
+   * primeira fonte de calor. Mesma geometria do quadro inteiro (posição e uv), sem desenhar nada.
+   */
+  warm(renderer: THREE.WebGLRenderer): void {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2));
+    const mesh = new THREE.Mesh(g, this.material);
+    const prev = renderer.getRenderTarget();
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    // o compositor muda quem é o último passe conforme os efeitos ligados: as duas variantes, nos alvos dele (meia
+    // precisão) e na tela
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    try {
+      renderer.setRenderTarget(rt);
+      renderer.compile(mesh, cam);
+      renderer.setRenderTarget(null);
+      renderer.compile(mesh, cam);
+    } finally {
+      renderer.setRenderTarget(prev);
+      g.dispose();
+      rt.dispose();
+    }
+  }
+
   dispose(): void {
     this.material.dispose();
     this.quad.dispose();

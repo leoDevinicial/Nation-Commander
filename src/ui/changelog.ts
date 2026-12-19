@@ -6,6 +6,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     items: [
       "Contador de vida da placa da tropa com letra reta, a pedido do responsável pelo projeto: os números da vida não ficam mais inclinados.",
       "Jogo mais leve para a placa de vídeo: árvores, arbustos e pedras fora da tela, do reflexo da água e da sombra deixam de ser desenhados. Na câmera padrão, a placa desenha menos da metade dos triângulos de antes, com o mesmo visual. A névoa de guerra também ficou mais leve.",
+      "Sem travadinhas na primeira explosão, no primeiro tiro de artilharia, no primeiro prédio atingido e no primeiro lens flare do foguete ou do silo: o jogo prepara esses efeitos no carregamento da partida, em vez de no meio do combate. O visual dos efeitos continua exatamente o mesmo.",
     ],
   },
   {
