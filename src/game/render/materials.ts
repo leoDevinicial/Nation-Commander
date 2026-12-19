@@ -559,17 +559,29 @@ export const eraUnitBodyMaterial = (era: number, naval = false) => {
  * (`aCamo`). A tinta de blindado é fosca: um passo mais áspera e menos metálica que a lataria das outras tropas da era.
  * Só as peças com `aCamo` usam este material (`UnitVisual`); as outras seguem com `eraUnitBodyMaterial`.
  * `raised`: torre e canhão. A lama do shader vai pela altura local da peça, e a torre e o cano ficam perto de y = 0 no
- * próprio referencial: sem isto, saíam inteiros cor de barro (o tanque anterior tinha o cano bege por isso).
+ * próprio referencial: sem isto, saíam inteiros cor de barro (o tanque anterior tinha o cano bege por isso). `'gear'`:
+ * rodas e elos da esteira (19/12), com um pó leve por igual no lugar da lama.
  */
-export const eraUnitCamoMaterial = (era: number, raised = false): THREE.Material => {
-  const d = UNIT_ERA_BODY[era];
+export const eraUnitCamoMaterial = (era: number, raised: boolean | 'gear' = false): THREE.Material => {
+  // Futuro Próximo (19/12, todos os veículos no padrão novo): o compósito cinza-azulado da era num tom mais claro, o
+  // mesmo da farda (`unitPartMaterial`); o da lataria antiga (#8e97a4) multiplicava a tinta camuflada até quase o preto
+  const d = era === 4 ? { ...UNIT_ERA_BODY[4]!, color: '#aeb6c1' } : UNIT_ERA_BODY[era];
   const m = cached(
-    `unit-camo-e${d ? era : 1}${raised ? '-up' : ''}`,
+    `unit-camo2-e${d ? era : 1}${raised === 'gear' ? '-gear' : raised ? '-up' : ''}`,
     () =>
       d
-        ? new THREE.MeshStandardMaterial({ vertexColors: true, color: d.color, roughness: Math.min(0.9, d.roughness + 0.12), metalness: Math.max(0.06, d.metalness - 0.1), envMapIntensity: 0.65 })
+        ? new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            color: d.color,
+            roughness: Math.min(0.9, Math.max(0.66, d.roughness + 0.12)),
+            metalness: Math.min(0.18, Math.max(0.06, d.metalness - 0.1)),
+            envMapIntensity: 0.65,
+          })
         : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.1, envMapIntensity: 0.6 }),
-    { weather: d ? 0.7 : 0.9, seams: true, grade: true, gradeBase: false, rim: 0.06, mud: !raised },
+    raised === 'gear'
+      ? // rodas e elos: o referencial é o do eixo (a peça inteira fica "perto do chão"), então só um pó leve por igual
+        { weather: d ? 0.7 : 0.9, grade: true, gradeBase: false, rim: 0.06, mudHeight: 4, mudAmount: 0.16 }
+      : { weather: d ? 0.7 : 0.9, seams: true, grade: true, gradeBase: false, rim: 0.06, mud: !raised },
   );
   return withCamo(withSurf(m));
 };

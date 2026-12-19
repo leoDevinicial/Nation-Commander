@@ -626,6 +626,7 @@ export class UnitVisual {
     this.era = era;
     this.group.traverse((o) => {
       if (o.userData.unitBody && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = unitBodyMaterial((o as THREE.Mesh).geometry, era, !!UNITS[this.type].naval, !!o.userData.raised);
+      else if (o.userData.gear && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = eraUnitCamoMaterial(era, 'gear');
       else if (o.userData.unitPart && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = unitPartMaterial(era);
     });
   }
@@ -691,7 +692,7 @@ export class UnitVisual {
     if (model.pod && this.turret) {
       this.pod = new THREE.Group();
       this.pod.position.set(...model.pod.hinge);
-      for (const m of layerMeshes(model.pod.layers, owner, era)) this.pod.add(m);
+      for (const m of layerMeshes(model.pod.layers, owner, era, false, true)) this.pod.add(m);
       this.podElev = model.pod.stowed;
       this.pod.rotation.z = this.podElev;
       this.turret.add(this.pod);
@@ -731,20 +732,26 @@ export class UnitVisual {
   }
 
   private buildMotion(motion: ReturnType<typeof unitModel>['motion']): void {
-    const mat = bodyMaterial();
+    // rodas e elos do padrão novo (19/12, `vehicleKit.ts`): o material da era, com a borracha e o aço pela superfície
+    const mat = (g: THREE.BufferGeometry) => (g.getAttribute('aCamo') ? eraUnitCamoMaterial(this.era, 'gear') : bodyMaterial());
+    const gear = (m: THREE.Mesh) => {
+      if (m.geometry.getAttribute('aCamo')) m.userData.gear = true;
+    };
     for (const l of motion.treads?.links ?? []) {
-      const top = new THREE.Mesh(l.top, mat);
-      const bottom = new THREE.Mesh(l.bottom, mat);
+      const top = new THREE.Mesh(l.top, mat(l.top));
+      const bottom = new THREE.Mesh(l.bottom, mat(l.bottom));
       for (const m of [top, bottom]) {
         m.castShadow = true;
+        gear(m);
         this.body.add(m);
       }
       this.treadSets.push({ top, bottom, positive: l.z > 0 });
     }
     const contacts: { x: number; z: number }[] = [];
     for (const w of motion.wheels) {
-      const mesh = new THREE.InstancedMesh(w.geo, mat, w.at.length);
+      const mesh = new THREE.InstancedMesh(w.geo, mat(w.geo), w.at.length);
       mesh.castShadow = true;
+      gear(mesh);
       mesh.frustumCulled = false;
       this.body.add(mesh);
       this.wheelSets.push({ mesh, at: w.at, r: w.r, kind: w.kind });

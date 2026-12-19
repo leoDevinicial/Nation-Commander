@@ -1,7 +1,28 @@
-import * as THREE from 'three';
-import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
-import { layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
-import { finishSoldierPart, paint, SURFACE, type V3 } from './soldierPrims.ts';
+import { layers, type ModelLayers } from './kit.ts';
+import type { V3 } from './soldierPrims.ts';
+import {
+  ALONG_X,
+  ALONG_Z,
+  ARMOR,
+  ARMOR_DK,
+  box,
+  CANVAS,
+  convex,
+  crate,
+  cyl,
+  finishLayers,
+  fine,
+  GUN,
+  JERRY,
+  lathe,
+  SPARE,
+  STEEL,
+  trackSpec,
+  VOID,
+  WOOD,
+  wrapTrack,
+  type PilotGear,
+} from './vehicleKit.ts';
 
 /**
  * Tanque-piloto (19/12, pedido do responsável pelo projeto: o padrão novo dos soldados levado aos veículos, com a
@@ -29,174 +50,17 @@ import { finishSoldierPart, paint, SURFACE, type V3 } from './soldierPrims.ts';
  * alças, grades) só no Alto e no Ultra (`fine`).
  */
 
-// ------------------------------------------------------------------ cores e superfícies
-
-/** Chapas pintadas (levam a camuflagem). */
-const ARMOR = paint('#5b6642', 'armor');
-/** Segundo tom de chapa (saias, mantelete, caixas): mesma tinta, peça de outra fornada. */
-const ARMOR_DK = paint('#4f5a3a', 'armor');
-/** Galões e caixas de munição: pintados, sem a estampa. */
-const JERRY = paint('#4a5537', 'armor');
-const TRACK = paint('#3a3934', 'tread');
-/** Sapatas de reserva no glacis: o mesmo aço, mais gasto (ficam ao sol). */
-const SPARE = paint('#57544b', 'tread');
-const STEEL = paint('#45494a', 'metal');
-const GUN = paint('#3c4041', 'gunmetal');
-const RUBBER = paint('#252624', 'rubber');
-const CANVAS = paint('#77704f', 'fabric');
-const WOOD = paint('#6a5538', 'fabric');
-/** Fundo das grades, furos e frestas: escuro, sem superfície. */
-const VOID = '#151614';
-
-const CAMO = new Set([ARMOR, ARMOR_DK]);
-/** Escala da estampa no veículo (a farda usa 1): manchas de ~0,3 a 0,6 de largura num tanque de 2,3. */
-const CAMO_SCALE = 0.11;
-
-const fine = () => modelDetail() !== 'standard';
-/** Lados dos cilindros: poucos de propósito (facetas), um pouco mais no Alto e no Ultra. */
-const seg = (n: number) => (modelDetail() === 'cinematic' ? Math.round(n * 1.75) : modelDetail() === 'ultra' ? Math.round(n * 1.4) : n);
-
 // ------------------------------------------------------------------ medidas (as do tanque anterior)
 
-/** Esteira: comprimento, centro (|z|), altura do ramo de cima e largura. */
-const TL = 2.3;
-const TZ = 0.62;
-const TH = 0.465;
-const TW = 0.3;
-/** Passo das sapatas (o mesmo que a animação usa para correr a esteira). */
-export const PILOT_PITCH = 0.09;
-const WHEEL_R = 0.19;
-const WHEEL_W = 0.2;
-const WHEEL_Y = 0.255;
-const WHEEL_XS = [-0.84, -0.5, -0.17, 0.17, 0.5, 0.84];
-/** Motriz (atrás) e tensora (na frente): centro e raio da volta da esteira. */
-const SPROCKET: [number, number] = [-1.12, 0.3];
-const IDLER: [number, number] = [1.12, 0.3];
-const WRAP_R = TH - 0.3;
-/** Ramo de baixo (animado): de onde a esteira sobe para a motriz até onde sobe para a tensora. */
-const BOTTOM_X = 0.98;
-const BOTTOM_Y = 0.04;
+/** Esteira (as rodas de apoio assentam nas sapatas; motriz atrás, tensora na frente). */
+export const TANK_TRACK = trackSpec({ length: 2.3, z: 0.62, wheelR: 0.19, wheelXs: [-0.84, -0.5, -0.17, 0.17, 0.5, 0.84] });
+const TZ = TANK_TRACK.z;
+const TW = TANK_TRACK.width;
 
 /** Pivô da torre (no casco), canhão (na torre). */
 const TURRET_PIVOT: V3 = [-0.1, 0.68, 0];
 const GUN_PIVOT: V3 = [0.6, 0.16, 0];
 const GUN_LEN = 1.95;
-
-// ------------------------------------------------------------------ primitivas
-
-/** Caixa de quinas vivas (as quinas arredondadas do Ultra viram plástico; o chanfro aqui é desenhado). */
-function box(b: PartBuilder, w: number, h: number, d: number, color: string, pos: V3, rot?: V3): void {
-  b.add(new THREE.BoxGeometry(w, h, d), color, { pos, rot });
-}
-
-function cyl(b: PartBuilder, rTop: number, rBottom: number, h: number, color: string, pos: V3, rot: V3 | undefined, n: number): void {
-  b.add(new THREE.CylinderGeometry(rTop, rBottom, h, seg(n)), color, { pos, rot });
-}
-
-/** Cilindro deitado ao longo de z (rodas, cubos, rolos). */
-const ALONG_Z: V3 = [Math.PI / 2, 0, 0];
-/** Cilindro deitado ao longo de x (canos, cabos). */
-const ALONG_X: V3 = [0, 0, Math.PI / 2];
-
-function convex(b: PartBuilder, pts: V3[], color: string): void {
-  b.add(new ConvexGeometry(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z))), color);
-}
-
-/**
- * Caixa com as quinas de cima chanfradas (`c`): a aresta pega a luz e a peça lê como chapa dobrada, não como bloco.
- * `rotY` gira em torno do centro.
- */
-function crate(b: PartBuilder, w: number, h: number, d: number, c: number, color: string, pos: V3, rotY = 0): void {
-  const [cx, cy, cz] = pos;
-  const co = Math.cos(rotY);
-  const si = Math.sin(rotY);
-  const pts: V3[] = [];
-  const put = (x: number, y: number, z: number) => pts.push([cx + x * co + z * si, cy + y, cz - x * si + z * co]);
-  const hw = w / 2;
-  const hd = d / 2;
-  const hh = h / 2;
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) {
-      put(sx * hw, -hh, sz * hd);
-      put(sx * hw, hh - c, sz * hd);
-      put(sx * (hw - c), hh, sz * (hd - c));
-    }
-  convex(b, pts, color);
-}
-
-/**
- * Sólido de revolução ao longo de x: `profile` = [x, raio] de trás para a frente. Seguir para trás num raio menor
- * desenha a parede de dentro (a alma do cano vista pela boca).
- */
-function lathe(b: PartBuilder, profile: [number, number][], color: string, pos: V3, n: number): void {
-  const g = new THREE.LatheGeometry(
-    profile.map(([x, r]) => new THREE.Vector2(r, x)),
-    seg(n),
-  );
-  g.rotateZ(-Math.PI / 2);
-  b.add(g, color, { pos });
-}
-
-/**
- * Sapata da esteira: chapa com a face de fora mais estreita (as garras), centrada em (x, y) com a normal de fora no
- * ângulo `phi` (−π/2 = para baixo, no ramo de baixo). Vista de lado, a fila de sapatas desenha os dentes da esteira.
- */
-function shoe(b: PartBuilder, x: number, y: number, z: number, phi: number, width: number, inner = 0.078, outer = 0.05, h = 0.045): void {
-  const nx = Math.cos(phi);
-  const ny = Math.sin(phi);
-  const tx = -ny;
-  const ty = nx;
-  const pts: V3[] = [];
-  for (const sz of [-1, 1])
-    for (const [off, len] of [
-      [-h / 2, inner],
-      [h / 2, outer],
-    ] as const)
-      for (const st of [-1, 1]) pts.push([x + nx * off + tx * st * (len / 2), y + ny * off + ty * st * (len / 2), z + (sz * width) / 2]);
-  convex(b, pts, TRACK);
-}
-
-// ------------------------------------------------------------------ acabamento
-
-const ARMOR_SURF = SURFACE.armor;
-const tone = new THREE.Vector3();
-
-/**
- * Acabamento das chapas: normal por face, superfície e camuflagem por cor (`finishSoldierPart`), e um tom por chapa: cada
- * plano (normal e distância) tem a sua leve variação (±3%) e as faces de cima ficam um pouco mais claras (tinta
- * queimada de sol). O tom é o mesmo em todos os triângulos de um plano, então a chapa não ganha emenda na diagonal.
- */
-function finishArmor(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  finishSoldierPart(g, { facet: true, camo: CAMO, camoScale: CAMO_SCALE });
-  const pos = g.getAttribute('position');
-  const nor = g.getAttribute('normal');
-  const col = g.getAttribute('color');
-  const surf = g.getAttribute('aSurf');
-  if (!pos || !nor || !col || !surf) return g;
-  for (let i = 0; i + 2 < pos.count; i += 3) {
-    if (Math.abs(surf.getX(i) - ARMOR_SURF[0]) > 1e-4 || Math.abs(surf.getY(i) - ARMOR_SURF[1]) > 1e-4) continue;
-    const nx = nor.getX(i);
-    const ny = nor.getY(i);
-    const nz = nor.getZ(i);
-    const d = nx * pos.getX(i) + ny * pos.getY(i) + nz * pos.getZ(i);
-    tone.set(Math.round(nx * 20), Math.round(ny * 20), Math.round(nz * 20));
-    const h = Math.abs(Math.sin(tone.x * 12.9898 + tone.y * 78.233 + tone.z * 37.719 + Math.round(d * 40) * 4.581) * 43758.5453) % 1;
-    const k = (1 + (h - 0.5) * 0.06) * (1 + 0.035 * Math.max(0, ny) ** 2);
-    for (let j = i; j < i + 3; j++) col.setXYZ(j, col.getX(j) * k, col.getY(j) * k, col.getZ(j) * k);
-  }
-  col.needsUpdate = true;
-  return g;
-}
-
-/** Peças da rodagem (rodas e elos): facetadas e com superfície, sem a estampa. */
-function finishGear(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  return finishSoldierPart(g, { facet: true });
-}
-
-function finishLayers(l: ModelLayers): ModelLayers {
-  finishArmor(l.body);
-  return l;
-}
 
 // ------------------------------------------------------------------ casco
 
@@ -263,7 +127,7 @@ function buildHull(): ModelLayers {
     box(b, 0.1, 0.014, TW + 0.04, ARMOR_DK, [-1.205, 0.435, s * TZ], [0, 0, 0.8]);
   }
   // esteira: a volta em sapatas na tensora (frente) e na motriz (atrás), com a rampa até o ramo de baixo
-  for (const s of [-1, 1]) wrap(b, s * TZ);
+  for (const s of [-1, 1]) wrapTrack(b, TANK_TRACK, s * TZ);
   // sapatas de reserva no glacis (duas fileiras de três)
   {
     const ang = Math.atan2(0.21, -0.5);
@@ -339,34 +203,6 @@ function buildHull(): ModelLayers {
   // cor da nação: faixa na chapa de trás
   hull.accent.box(0.012, 0.05, 0.5, '#ffffff', [-1.172, 0.6, 0]);
   return finishLayers(hull.build());
-}
-
-/** A volta da esteira em sapatas inclinadas (estática): rampa do ramo de baixo e meia-volta na tensora e na motriz. */
-function wrap(b: PartBuilder, z: number): void {
-  for (const dir of [1, -1]) {
-    const [cx, cy] = dir > 0 ? IDLER : SPROCKET;
-    // ponto onde a rampa encontra a roda: o ângulo de −60° (frente) ou −120° (atrás)
-    const a0 = dir > 0 ? -Math.PI / 3 : (-2 * Math.PI) / 3;
-    const ex = cx + Math.cos(a0) * WRAP_R;
-    const ey = cy + Math.sin(a0) * WRAP_R;
-    const sx = dir * BOTTOM_X;
-    const run = Math.hypot(ex - sx, ey - BOTTOM_Y);
-    const steps = Math.max(1, Math.round(run / PILOT_PITCH));
-    const ramp = Math.atan2(ey - BOTTOM_Y, ex - sx);
-    for (let k = 0; k < steps; k++) {
-      const t = (k + 0.5) / steps;
-      // normal de fora da rampa: perpendicular, para baixo e para fora
-      shoe(b, sx + (ex - sx) * t, BOTTOM_Y + (ey - BOTTOM_Y) * t, z, ramp - (dir * Math.PI) / 2, TW + 0.02);
-    }
-    // meia-volta: da rampa até o alto (π/2), pela frente (frente) ou por trás (motriz)
-    const a1 = Math.PI / 2;
-    const span = dir > 0 ? a1 - a0 : a0 + 2 * Math.PI - a1;
-    const n = Math.max(2, Math.round((span * WRAP_R) / PILOT_PITCH));
-    for (let k = 0; k <= n; k++) {
-      const a = dir > 0 ? a0 + (span * k) / n : a0 - (span * k) / n;
-      shoe(b, cx + Math.cos(a) * WRAP_R, cy + Math.sin(a) * WRAP_R, z, a, TW + 0.02);
-    }
-  }
 }
 
 // ------------------------------------------------------------------ torre
@@ -538,70 +374,7 @@ function buildGun(): ModelLayers {
   return finishLayers(gun.build());
 }
 
-// ------------------------------------------------------------------ rodagem (peças animadas, ver `unitModels.finishRig`)
-
-/** Roda de apoio com aro de borracha, disco no tom da chapa, cubo e dois rebaixos (mostram o giro). `side` = lado de fora (±z). */
-export function pilotRoadWheel(side: number): THREE.BufferGeometry {
-  const b = new PartBuilder();
-  const r = WHEEL_R;
-  const w = WHEEL_W;
-  cyl(b, r, r, w, RUBBER, [0, 0, 0], ALONG_Z, 10);
-  const f = side * (w / 2);
-  cyl(b, r * 0.78, r * 0.84, 0.016, ARMOR_DK, [0, 0, f + side * 0.008], ALONG_Z, 10);
-  cyl(b, r * 0.3, r * 0.34, 0.03, STEEL, [0, 0, f + side * 0.02], ALONG_Z, 6);
-  for (const a of [0, Math.PI]) box(b, 0.045, 0.03, 0.008, VOID, [Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55, f + side * 0.017], [0, 0, a]);
-  if (fine()) for (let k = 0; k < 6; k++) box(b, 0.014, 0.014, 0.01, STEEL, [Math.cos((k * Math.PI) / 3) * r * 0.22, Math.sin((k * Math.PI) / 3) * r * 0.22, f + side * 0.037]);
-  return finishGear(b.build());
-}
-
-/** Motriz dentada (atrás): disco, a coroa de dentes e o cubo para fora. */
-export function pilotSprocket(side: number): THREE.BufferGeometry {
-  const b = new PartBuilder();
-  cyl(b, 0.14, 0.14, 0.16, STEEL, [0, 0, 0], ALONG_Z, 10);
-  for (let k = 0; k < 10; k++) {
-    const a = (k / 10) * Math.PI * 2;
-    box(b, 0.045, 0.04, 0.14, STEEL, [Math.cos(a) * 0.15, Math.sin(a) * 0.15, 0], [0, 0, a]);
-  }
-  cyl(b, 0.06, 0.07, 0.05, ARMOR_DK, [0, 0, side * 0.1], ALONG_Z, 6);
-  return finishGear(b.build());
-}
-
-/** Tensora (frente): roda dupla lisa com cubo. */
-export function pilotIdler(side: number): THREE.BufferGeometry {
-  const b = new PartBuilder();
-  cyl(b, 0.13, 0.13, WHEEL_W, STEEL, [0, 0, 0], ALONG_Z, 10);
-  cyl(b, 0.12, 0.12, 0.03, VOID, [0, 0, 0], ALONG_Z, 10);
-  cyl(b, 0.05, 0.06, 0.04, ARMOR_DK, [0, 0, side * (WHEEL_W / 2 + 0.015)], ALONG_Z, 6);
-  box(b, 0.035, 0.035, 0.012, VOID, [0.07, 0, side * (WHEEL_W / 2 + 0.002)]);
-  return finishGear(b.build());
-}
-
-/**
- * Elos animados de um lado: o ramo de baixo em sapatas com garras (as que pisam no chão e aparecem por baixo das rodas)
- * e o de cima em chapas finas (fica escondido sob o para-lama; só as pontas aparecem).
- */
-export function pilotLinks(z: number): { top: THREE.BufferGeometry; bottom: THREE.BufferGeometry } {
-  const top = new PartBuilder();
-  const bottom = new PartBuilder();
-  for (let x = -TL / 2 + 0.06; x <= TL / 2 - 0.06 - PILOT_PITCH; x += PILOT_PITCH) {
-    const p = new THREE.PlaneGeometry(0.075, TW);
-    p.rotateX(-Math.PI / 2);
-    top.add(p, TRACK, { pos: [x, TH, z] });
-  }
-  for (let x = -BOTTOM_X + PILOT_PITCH / 2; x <= BOTTOM_X - PILOT_PITCH / 2 + 1e-6; x += PILOT_PITCH) shoe(bottom, x, BOTTOM_Y, z, -Math.PI / 2, TW + 0.02);
-  return { top: finishGear(top.build()), bottom: finishGear(bottom.build()) };
-}
-
 // ------------------------------------------------------------------ montagem
-
-export interface PilotTankGear {
-  treads: { length: number; z: number; height: number; width: number }[];
-  /** Rodas de apoio por lado (z > 0 e z < 0), motriz e tensora. */
-  road: V3[];
-  sprockets: V3[];
-  idlers: V3[];
-  wheelR: number;
-}
 
 export interface PilotTank {
   hull: ModelLayers;
@@ -610,12 +383,10 @@ export interface PilotTank {
   muzzle: V3;
   guns: { layers: ModelLayers; pivot: V3; elev: number; muzzle: V3; recoil: number }[];
   shot: 'apfsds';
-  gear: PilotTankGear;
+  gear: PilotGear;
 }
 
 export function pilotTank(): PilotTank {
-  const road: V3[] = [];
-  for (const s of [-1, 1]) for (const x of WHEEL_XS) road.push([x, WHEEL_Y, s * TZ]);
   return {
     hull: buildHull(),
     turret: buildTurret(),
@@ -623,12 +394,6 @@ export function pilotTank(): PilotTank {
     muzzle: [GUN_PIVOT[0] + GUN_LEN + 0.02, GUN_PIVOT[1], 0],
     guns: [{ layers: buildGun(), pivot: [...GUN_PIVOT], elev: 0, muzzle: [GUN_LEN + 0.02, 0, 0], recoil: 0.32 }],
     shot: 'apfsds',
-    gear: {
-      treads: [-1, 1].map((s) => ({ length: TL, z: s * TZ, height: TH, width: TW })),
-      road,
-      sprockets: [-1, 1].map((s): V3 => [SPROCKET[0], SPROCKET[1], s * TZ]),
-      idlers: [-1, 1].map((s): V3 => [IDLER[0], IDLER[1], s * TZ]),
-      wheelR: WHEEL_R,
-    },
+    gear: { track: TANK_TRACK },
   };
 }
