@@ -521,11 +521,15 @@ export class VehicleMotion {
     const P = this.profile;
     const pose = this.pose;
     const t = this.clock;
-    const idle = P.idle.amp * (Math.sin(t * P.idle.hz * Math.PI * 2) * 0.6 + Math.sin(t * P.idle.hz * 1.37 * Math.PI * 2) * 0.4);
+    // motor parado (19/12): um balanço lento e pequeno. Os 9–14 Hz do perfil, desenhados a 30–60 quadros por segundo,
+    // viravam tremedeira (cada quadro pegava a onda num ponto ao acaso); agora a 18% do ritmo e com metade da amplitude
+    const w = P.idle.hz * 0.18 * Math.PI * 2;
+    const idle = P.idle.amp * 0.5 * (Math.sin(t * w) * 0.6 + Math.sin(t * w * 1.37) * 0.4);
     // esteira: um "tranco" por elo que passa (frequência = velocidade / passo do elo); rodas: um por volta da banda
     const phase = (P.drive === 'tracks' ? (pose.travelPos + pose.travelNeg) * 0.5 / 0.09 : (pose.travelPos + pose.travelNeg) * 0.5 / 0.18) * Math.PI * 2;
     const run = P.run * pose.going * Math.min(1, Math.abs(pose.speed) / 2) * Math.sin(phase);
-    return { pitch: idle * (1 - 0.5 * pose.going) + run, y: Math.abs(idle) * 0.6 + Math.abs(run) * 0.8 };
+    // a altura do motor parado segue a onda suave (o valor absoluto fazia um bico a cada meia volta, o dobro do ritmo)
+    return { pitch: idle * (1 - 0.5 * pose.going) + run, y: (idle + P.idle.amp * 0.5) * 0.6 * (1 - pose.going) + Math.abs(run) * 0.8 };
   }
 
   /** Alturas do chão nas quatro quinas (frente/trás × lado +z/−z) do último quadro, para as rodas no meio. */

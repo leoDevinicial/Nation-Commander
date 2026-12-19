@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.15',
+    date: '19/12/2026',
+    items: [
+      'Veículos parados sem tremedeira, a pedido do responsável pelo projeto: a vibração do motor ligado era rápida demais para a tela e aparecia como tremeliques. Agora é um balanço lento e bem leve.',
+    ],
+  },
+  {
     version: '2.5.14',
     date: '19/12/2026',
     items: [

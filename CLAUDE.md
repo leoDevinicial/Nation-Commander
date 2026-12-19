@@ -203,7 +203,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Padrão novo dos soldados (19/12, 2.5.14, `docs/SOLDADO_PILOTO.md`): todos os militares a pé e os recrutas, facetados
   (`finishSoldierPart` `facet`) e camuflados (`camo` → `aCamo`, `withCamo`), em `render/models/pilotSoldier.ts` (`pilotTorso`
   com colete e `extras` da tropa, `pilotArms`, `pilotLegs`, `pilotHead`); espião e cidadãos só facetados.
-  Veículos no padrão novo (19/12, `docs/TANQUE_PILOTO.md`): tanque, Tanque Moderno, blindado, artilharia, lança-foguetes e
+  Veículos no padrão novo (19/12, `docs/TANQUE_PILOTO.md`; motor parado com balanço lento desde 2.5.15, `VehicleMotion.vibration`): tanque, Tanque Moderno, blindado, artilharia, lança-foguetes e
   antiaérea, em todas as eras, em `render/models/pilot*.ts` sobre o kit `render/models/vehicleKit.ts` (chapas facetadas,
   esteira por `trackSpec`, pneus `tire`, camuflagem com escala no `aCamo`, `eraUnitCamoMaterial`; torre e canhão com
   `raised`, rodas e elos com `'gear'`); cada um devolve um `PilotVehicle` que o `pilotUnit` transforma no modelo.
