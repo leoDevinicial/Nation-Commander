@@ -15,6 +15,12 @@ import { SHIP_PROFILES, ShipFloat, type ShipClass } from './water/ShipFloat.ts';
 import { waterField } from './water/WaterField.ts';
 import { contactsFor, FLAT_GROUND, VEHICLE_PROFILES, VehicleMotion, vehicleClass, type VehicleGround } from './vehicleMotion.ts';
 
+/**
+ * Balanço lateral da arma na marcha (19/12): amplitudes no pico do apoio (rad e u), corte na corrida e mirando, e a
+ * frequência da mola em relação à da arma (`WEAPON_PROFILES.freq`). Só visual.
+ */
+export const SWAY = { yaw: 0.1, cant: 0.07, slide: 0.008, runCut: 0.4, aiming: 0.3, freq: 1.3 };
+
 /** Tiro de um soldado: boca e direção da arma no mundo, a arma (perfil) e a posição dele na esquadra. */
 export type SquadShot = (pos: THREE.Vector3, dir: THREE.Vector3, weapon: WeaponProfile, index: number) => void;
 
@@ -405,6 +411,11 @@ export class UnitVisual {
        */
       flip: { x: number; v: number };
       recoil: { x: number; v: number };
+      /**
+       * Balanço lateral da arma (19/12): segue a troca de apoio das pernas (o peso vai de um pé para o outro) com o
+       * atraso da massa da arma; o cano varre para os lados, a arma inclina e desliza de leve (`SWAY`).
+       */
+      sway: { x: number; v: number };
       /** Base de tiro (0–1), altura e velocidade vertical do quadril no quadro anterior. */
       stance: number;
       /** Ajoelhado (0–1; sniper e observador, 17/12). */
@@ -834,6 +845,7 @@ export class UnitVisual {
         lean: { x: 0, v: 0 },
         flip: { x: 0, v: 0 },
         recoil: { x: 0, v: 0 },
+        sway: { x: 0, v: 0 },
         stance: 0,
         kneel: 0,
         hy: def.hip[1],
@@ -1039,10 +1051,20 @@ export class UnitVisual {
       // arma baixa (13/12): além de girar, a arma desce e vem um pouco à frente (a coronha sai do ombro), e os
       // cotovelos dobram para acompanhar (IK); com o tubo no ombro (carga positiva) ela só gira
       const low = THREE.MathUtils.clamp(-man.arm.x / 0.6, 0, 1.4);
-      armsM.makeTranslation(0.018 * low, -0.022 * low, -0.006 * low);
-      // a arma fica mais firme que o tronco: desfaz parte do giro dos ombros (estabiliza a mira na marcha)
-      armsM.multiply(tmpM.makeRotationY(man.twist.x * 0.45));
+      // balanço lateral (19/12): o alvo é o lado do pé de apoio (o mesmo cosseno que leva o quadril para o lado), e a
+      // mola com a frequência da arma dá o atraso da massa: arma leve acompanha o passo, a pesada vai atrás e passa um
+      // pouco do ponto. Menor na corrida (o quadril quase não vai para o lado), bem menor mirando, nada ajoelhado
+      const side = Math.sign(LEG_SIDE[0]!) * Math.cos((phase - g.duty / 2) * Math.PI * 2);
+      const swayAmp = gw * (1 - SWAY.runCut * g.run) * (1 - 0.5 * sneak) * (aimRel !== null ? SWAY.aiming : 1) * (1 - kn) * (0.85 + pr.tempo * 0.15);
+      spring(man.sway, side * swayAmp, w.freq * SWAY.freq, w.damp, dt);
+      const sw = man.sway.x;
+      armsM.makeTranslation(0.018 * low, -0.022 * low, -0.006 * low + sw * SWAY.slide);
+      // a arma fica mais firme que o tronco: desfaz parte do giro dos ombros (estabiliza a mira na marcha); o cano
+      // varre para o lado do apoio
+      armsM.multiply(tmpM.makeRotationY(man.twist.x * 0.45 - sw * SWAY.yaw));
       armsM.multiply(tmpM.makeRotationZ(man.arm.x + man.flip.x + man.lean.x * 0.35));
+      // inclinação em torno do próprio cano (depois do giro para baixo: não desvia para onde ele aponta)
+      armsM.multiply(tmpM.makeRotationX(sw * SWAY.cant));
       armsM.multiply(tmpM.makeTranslation(man.back.x, 0, 0));
       armsM.premultiply(shoulderM);
       for (const mesh of sq.parts[d.arms]!) mesh.setMatrixAt(man.armsSlot, armsM);

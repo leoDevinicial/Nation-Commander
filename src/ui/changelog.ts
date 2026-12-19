@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.9',
+    date: '19/12/2026',
+    items: [
+      "Arma balançando na marcha, a pedido do responsável pelo projeto: enquanto o soldado anda, a arma vai para a esquerda e para a direita no ritmo das pernas, acompanhando o peso que passa de um pé para o outro. Arma leve acompanha o passo de perto; a pesada vai um pouco atrás. Balança menos na corrida, quase nada mirando, e assenta quando ele para.",
+    ],
+  },
+  {
     version: '2.5.7',
     date: '19/12/2026',
     items: [

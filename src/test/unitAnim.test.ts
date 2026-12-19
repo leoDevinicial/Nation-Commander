@@ -225,6 +225,63 @@ describe('soldados articulados', () => {
     u.dispose();
   });
 
+  // 19/12: a arma balança para os lados no ritmo das pernas (o peso passa de um pé para o outro), com o atraso da massa
+  it('a arma balança para os lados no ritmo da passada, menos mirando e nada parado', () => {
+    const u = new UnitVisual(23, 'infantry', 0, true);
+    type Man = { sway: { x: number }; torsoSlot: number; armsSlot: number; def: { torso: number; arms: number } };
+    const sq = (u as unknown as { squad: { men: Man[]; parts: THREE.InstancedMesh[][] } }).squad;
+    const man = sq.men[0]!;
+    const m = new THREE.Matrix4();
+    const p = new THREE.Vector3();
+    const walk = (aim: number | null, frames: number) => {
+      const sway: number[] = [];
+      const hip: number[] = [];
+      const yaw: number[] = [];
+      for (let i = 0; i < frames; i++) {
+        u.renderPos.x += 1.6 / 60;
+        u.update(1 / 60, true, aim, 1, false, cam);
+        if (i < 90) continue;
+        sway.push(man.sway.x);
+        sq.parts[man.def.torso]![0]!.getMatrixAt(man.torsoSlot, m);
+        hip.push(p.setFromMatrixPosition(m).z);
+        sq.parts[man.def.arms]![0]!.getMatrixAt(man.armsSlot, m);
+        // direção do cano (eixo x da peça da arma) no plano: o lado para onde ela aponta
+        p.set(1, 0, 0).transformDirection(m);
+        yaw.push(Math.atan2(p.z, p.x));
+      }
+      return { sway, hip, yaw };
+    };
+    const range = (a: number[]) => Math.max(...a) - Math.min(...a);
+    const free = walk(null, 330);
+    expect(range(free.sway)).toBeGreaterThan(0.8);
+    // o cano varre para os lados (bem mais que só o giro dos ombros já dava)
+    expect(range(free.yaw)).toBeGreaterThan(0.09);
+    // vai e volta no ritmo da passada: troca de lado a cada passo
+    let flips = 0;
+    for (let i = 1; i < free.sway.length; i++) if (Math.sign(free.sway[i]!) !== Math.sign(free.sway[i - 1]!)) flips++;
+    expect(flips).toBeGreaterThanOrEqual(6);
+    // sincronizado com o quadril indo para o lado do pé de apoio (com atraso pequeno, a correlação fica positiva)
+    const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
+    const ms = mean(free.sway);
+    const mh = mean(free.hip);
+    let num = 0;
+    let da = 0;
+    let db = 0;
+    free.sway.forEach((x, i) => {
+      num += (x - ms) * (free.hip[i]! - mh);
+      da += (x - ms) ** 2;
+      db += (free.hip[i]! - mh) ** 2;
+    });
+    expect(num / Math.sqrt(da * db)).toBeGreaterThan(0.5);
+    // mirando andando: o atirador segura a arma
+    const aimed = walk(0, 240);
+    expect(range(aimed.sway)).toBeLessThan(range(free.sway) * 0.5);
+    // parado: assenta
+    for (let i = 0; i < 120; i++) u.update(1 / 60, false, null, 1, false, cam);
+    expect(Math.abs(man.sway.x)).toBeLessThan(0.03);
+    u.dispose();
+  });
+
   // 07/12: "andam pulando"; 14/12: o pé de apoio escorregava ~0,5 a cada passo (passada fixa de 1,9 com as pernas
   // balançando ±0,42 rad, alcance de ~0,44): agora a passada sai da velocidade e o pé fica plantado
   // 15/12: o explorador (5,2 u/s) corria com a passada de 2,6 u e as pernas varrendo só ±0,17 sob o quadril: os dois

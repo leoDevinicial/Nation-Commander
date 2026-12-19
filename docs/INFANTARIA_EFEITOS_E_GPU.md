@@ -478,3 +478,21 @@ O que entrou (em `UnitVisual.poseSquad`, dois campos novos por soldado e um no p
 Teste em `src/test/bracos.test.ts`: o teste de juntas agora também atira em rajadas (pulso preso < 1e-4, juntas unidas,
 osso esticado no máximo 6%), e "o tiro balança o tronco para trás, o cano salta logo e tudo volta" compara um soldado que
 atira com um gêmeo que não atira. Só visual.
+
+## Balanço lateral da arma (19/12, 2.5.9)
+
+Pedido do responsável: a arma balança para a esquerda e para a direita enquanto o soldado anda, sincronizada com as
+pernas.
+
+- **De onde vem:** o mesmo cosseno da fase da passada que leva o quadril para o lado do pé de apoio
+  (`(phase - duty/2)`) é o alvo de uma mola nova por soldado (`man.sway`). A mola usa a frequência e o amortecimento da
+  arma (`WEAPON_PROFILES`, vezes `SWAY.freq`): a carabina acompanha o passo de perto, a metralhadora e o fuzil de
+  precisão vão atrás e passam um pouco do ponto. Cada soldado da esquadra tem a sua fase (já tinha), então não
+  balançam juntos.
+- **O que mexe:** o cano varre para o lado do apoio (giro em Y, `SWAY.yaw`), a arma inclina em torno do próprio cano
+  (`SWAY.cant`, aplicado depois do giro para baixo para não desviar a direção do cano) e desliza de leve para o lado
+  (`SWAY.slide`). Os braços seguem pela IK, então os pulsos continuam presos na arma.
+- **Quando:** cheio no passo e no trote, 40% menor na corrida (o quadril quase não vai para o lado), 70% menor andando
+  com alvo (o atirador segura a arma), nada ajoelhado e menor no andar furtivo; parado, a mola assenta.
+- Só visual. Teste "a arma balança para os lados no ritmo da passada" em `src/test/unitAnim.test.ts` (amplitude, troca
+  de lado a cada passo, correlação com o quadril, menos mirando, assenta parado).
