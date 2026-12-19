@@ -4,6 +4,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     version: '2.5.15',
     date: '19/12/2026',
     items: [
+      'Vidros e retrovisores dos veículos mais realistas, a pedido do responsável pelo projeto: o para-brisa usava o vidro dos prédios, com a grade de vidraças que parecia blocos (e acendia janelas à noite). Agora tropas e veículos têm vidro próprio, liso e escurecido, que reflete o céu, com moldura de borracha e palhetas; os retrovisores das cabines ganharam braço em tubo fino, escora e carcaça delgada.',
       'Veículos parados sem tremedeira, a pedido do responsável pelo projeto: a vibração do motor ligado era rápida demais para a tela e aparecia como tremeliques. Agora é um balanço lento e bem leve.',
     ],
   },

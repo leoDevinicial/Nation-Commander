@@ -52,6 +52,38 @@ function fender(b: PartBuilder, x: number, w: number, y: number, z: number): voi
 }
 
 /**
+ * Retrovisor da cabine (19/12): braço em tubo fino que sai da porta, escora por baixo, carcaça delgada com as quinas
+ * cortadas e o espelho (vidro) na face de trás. `s` é o lado; a carcaça fica a ~0,15 da lateral `hw`.
+ */
+function sideMirror(b: PartBuilder, glass: PartBuilder, x: number, y: number, s: number, hw: number): void {
+  const zc = s * (hw + 0.15);
+  cyl(b, 0.011, 0.011, 0.13, STEEL, [x, y + 0.03, s * (hw + 0.065)], ALONG_Z, 6);
+  const brace = Math.atan2(0.1, 0.12);
+  cyl(b, 0.009, 0.009, Math.hypot(0.1, 0.12), STEEL, [x, y - 0.03, s * (hw + 0.06)], [s * (Math.PI / 2 - brace), 0, 0], 6);
+  const pts: V3[] = [];
+  const hy = 0.085;
+  const hz = 0.042;
+  const c = 0.018;
+  for (const [dx, k] of [
+    [0.016, 0.85],
+    [-0.016, 1],
+  ] as const)
+    for (const [py, pz] of [
+      [hy, hz - c],
+      [hy - c, hz],
+      [-hy + c, hz],
+      [-hy, hz - c],
+      [-hy, -hz + c],
+      [-hy + c, -hz],
+      [hy - c, -hz],
+      [hy, -hz + c],
+    ] as const)
+      pts.push([x + dx, y + py * k, zc + pz * k]);
+  convex(b, pts, ARMOR_DK);
+  glass.box(0.004, hy * 1.7, hz * 1.6, '#ffffff', [x - 0.018, y, zc]);
+}
+
+/**
  * Cabine blindada facetada, de `x0` (trás) a `x1` (frente), do chão `y0` ao teto `y1`, meia largura `hw`: frente com a
  * grade em lâminas e o para-choque, para-brisa inclinado e dividido, janelas laterais, portas, espelhos, faróis com
  * grade, lanternas âmbar, a escotilha do teto e a antena.
@@ -76,15 +108,20 @@ function armoredCab(hull: ReturnType<typeof layers>, x0: number, x1: number, y0:
   const wy = (yHood + y1) / 2 + 0.004;
   const wl = Math.hypot(y1 - yHood, 0.18) * 0.78;
   for (const s of [-1, 1]) hull.glass.box(wl, 0.012, hw * 0.78, '#ffffff', [wx, wy, s * hw * 0.44], [0, 0, ws]);
-  box(b, wl + 0.02, 0.02, 0.04, ARMOR_DK, [wx + 0.004, wy + 0.004, 0], [0, 0, ws]);
+  // moldura de borracha em volta do vidro: montante no meio, colunas nas quinas, travessas em cima e embaixo, palhetas
+  const ux = Math.cos(ws);
+  const uy = Math.sin(ws);
+  box(b, wl + 0.02, 0.02, 0.03, RUBBER, [wx + 0.004, wy + 0.004, 0], [0, 0, ws]);
+  for (const s of [-1, 1]) box(b, wl + 0.03, 0.022, 0.026, RUBBER, [wx + 0.004, wy + 0.004, s * (hw * 0.83 + 0.012)], [0, 0, ws]);
+  for (const k of [-1, 1]) box(b, 0.018, 0.02, hw * 1.7, RUBBER, [wx + ux * k * (wl / 2 + 0.006) + 0.004, wy + uy * k * (wl / 2 + 0.006) + 0.004, 0], [0, 0, ws]);
+  for (const s of [-1, 1]) box(b, 0.008, 0.01, hw * 0.55, VOID, [wx - ux * wl * 0.4 + 0.012, wy - uy * wl * 0.4 + 0.012, s * hw * 0.44], [0, 0, ws]);
   // janelas laterais e as portas (frestas e maçanetas)
   for (const s of [-1, 1]) {
     hull.glass.box(0.26, 0.18, 0.012, '#ffffff', [(x0 + x1) / 2 - 0.02, y1 - 0.2, s * (hw - 0.045)], [s * 0.18, 0, 0]);
     box(b, 0.014, y1 - y0 - 0.2, 0.012, VOID, [x0 + 0.12, (y0 + y1) / 2 - 0.05, s * (hw + 0.002)]);
     box(b, 0.06, 0.018, 0.016, STEEL, [x0 + 0.2, (y0 + y1) / 2 - 0.02, s * (hw + 0.006)]);
-    // espelho no braço
-    box(b, 0.03, 0.03, 0.12, ARMOR_DK, [x1 - 0.14, y1 - 0.18, s * (hw + 0.06)]);
-    crate(b, 0.04, 0.18, 0.1, 0.01, ARMOR_DK, [x1 - 0.14, y1 - 0.18, s * (hw + 0.16)]);
+    // retrovisor: braço em tubo fino com escora, carcaça delgada de quinas cortadas e o espelho virado para trás
+    sideMirror(b, hull.glass, x1 - 0.12, y1 - 0.16, s, hw);
   }
   // frente: grade em lâminas, para-choque, faróis com grade, lanternas âmbar e os ganchos
   const gy = y0 + (y1 - y0) * 0.2;

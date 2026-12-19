@@ -3,7 +3,7 @@ import { BUILDINGS, TERRAIN, type BuildingType, type ResourceType, type Terrain 
 import { findPath } from '../../../shared/sim/pathfinding/AStar.ts';
 import { Grid } from '../../../shared/sim/pathfinding/Grid.ts';
 import type { BuildingSnapshot } from '../../../shared/sim/snapshot.ts';
-import { accentMaterial, glassMaterial, walkerPartMaterial } from './materials.ts';
+import { accentMaterial, unitGlassMaterial, walkerPartMaterial } from './materials.ts';
 import { civilianMotion, disposeSoldierMotion, recruitMotion, type CivilDress } from './models/soldiers.ts';
 import { newWalkerState, WalkerBatch, type WalkerState } from './walkers.ts';
 
@@ -205,7 +205,7 @@ export class CitizenLayer {
     dress: CivilDress | null = null,
   ) {
     this.motions = [civilianMotion(dress), recruitMotion()];
-    const mats = { body: walkerPartMaterial(), accent: accentMaterial(owner), glass: glassMaterial() };
+    const mats = { body: walkerPartMaterial(), accent: accentMaterial(owner), glass: unitGlassMaterial() };
     this.civil = new WalkerBatch(this.motions[0]!, mats, MAX, 'civil');
     this.drill = new WalkerBatch(this.motions[1]!, mats, MAX, 'drill');
     this.group.add(this.civil.group, this.drill.group);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ShipmentView } from '../../../shared/sim/snapshot.ts';
-import { accentMaterial, aircraftBodyMaterial, bodyMaterial, glassMaterial } from './materials.ts';
+import { accentMaterial, aircraftBodyMaterial, bodyMaterial, unitGlassMaterial } from './materials.ts';
 import { lerpAngle } from '../net/interp.ts';
 import type { ModelLayers } from './models/kit.ts';
 import { cargoVehicle, loadingBay } from './models/logistics.ts';
@@ -78,7 +78,7 @@ export class CargoLayer {
         for (const [geo, mat] of [
           [l.body, s.mode === 'air' ? aircraftBodyMaterial() : bodyMaterial()],
           [l.accent, accentMaterial(s.seller < 100 ? s.seller : s.buyer)],
-          [l.glass, glassMaterial()],
+          [l.glass, unitGlassMaterial()],
         ] as const) {
           if (!geo.getAttribute('position')) continue;
           const mesh = new THREE.Mesh(geo, mat);

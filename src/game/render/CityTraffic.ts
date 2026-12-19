@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Random } from '../../../shared/sim/Random.ts';
-import { bodyMaterial, glassMaterial } from './materials.ts';
+import { bodyMaterial, unitGlassMaterial } from './materials.ts';
 import { PartBuilder } from './models/kit.ts';
 
 /**
@@ -232,7 +232,7 @@ export class CityTraffic {
     this.group.name = 'city-traffic';
     const paintMat = bodyMaterial();
     const trimMat = bodyMaterial();
-    const glassMat = glassMaterial();
+    const glassMat = unitGlassMaterial();
     // um pouco maiores que os carros estacionados nos lotes: leem melhor andando, na câmera do RTS
     const k = (cellSize / 2) * 1.15;
     for (const model of this.models) {

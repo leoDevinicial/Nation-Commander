@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../shared/sim/config.ts';
 import { HealthBar, selectionRing } from './HealthBar.ts';
-import { accentMaterial, bodyMaterial, climateUniforms, eraUnitBodyMaterial, eraUnitCamoMaterial, glassMaterial, unitPartMaterial } from './materials.ts';
+import { accentMaterial, bodyMaterial, climateUniforms, eraUnitBodyMaterial, eraUnitCamoMaterial, unitGlassMaterial, unitPartMaterial } from './materials.ts';
 import { layers, type ModelLayers } from './models/kit.ts';
 import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts';
 import { LEG, LEG_SIDE, NECK, WEAPON_PROFILES, type SoldierMotion, type SoldierPose, type WeaponProfile } from './models/soldiers.ts';
@@ -167,7 +167,7 @@ function equipmentParts(type: UnitType, mods: readonly ModId[], fit: EquipmentFi
   ] as const)
     for (const [geo, mat, isBody] of [
       [l.body, eraUnitBodyMaterial(era), true],
-      [l.glass, glassMaterial(), false],
+      [l.glass, unitGlassMaterial(), false],
     ] as const) {
       if (!geo.getAttribute('position')) continue;
       const m = new THREE.Mesh(geo, mat);
@@ -313,7 +313,7 @@ function layerMeshes(l: ModelLayers, owner: number, era = 1, naval = false, rais
   for (const [geo, mat] of [
     [l.body, unitBodyMaterial(l.body, era, naval, raised)],
     [l.accent, accentMaterial(owner)],
-    [l.glass, glassMaterial()],
+    [l.glass, unitGlassMaterial()],
   ] as const) {
     if (!geo.getAttribute('position')) continue;
     const m = new THREE.Mesh(geo, mat);
@@ -829,7 +829,7 @@ export class UnitVisual {
       if (!uses[i]) return out;
       if (p.body.getAttribute('position')) out.push(inst(p.body, bodyMat, uses[i]!, true));
       if (p.accent.getAttribute('position')) out.push(inst(p.accent, accentMaterial(this.owner), uses[i]!, false));
-      if (p.glass.getAttribute('position')) out.push(inst(p.glass, glassMaterial(), uses[i]!, false));
+      if (p.glass.getAttribute('position')) out.push(inst(p.glass, unitGlassMaterial(), uses[i]!, false));
       return out;
     });
     const thighs = m.legs.map((l, i) => inst(l.thigh, bodyMat, legUses[i]!, true));

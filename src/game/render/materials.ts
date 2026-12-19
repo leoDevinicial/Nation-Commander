@@ -470,6 +470,16 @@ export const walkerPartMaterial = () =>
 export const glassMaterial = () =>
   cached('glass', () => new THREE.MeshStandardMaterial({ color: '#56656e', emissive: '#0b141a', emissiveIntensity: 0.35, roughness: 0.14, metalness: 0.65, envMapIntensity: 1.3 }), { panes: true });
 
+/**
+ * Vidro das tropas e veículos (19/12, pedido do responsável pelo projeto): vidro de verdade, liso e escurecido, que
+ * reflete o céu, com um pó leve. Sem as vidraças do vidro dos prédios (`panes`: a grade quadriculada parecia blocos e
+ * acendia janelas à noite num para-brisa).
+ */
+export const unitGlassMaterial = () =>
+  cached('unit-glass', () => new THREE.MeshStandardMaterial({ color: '#27333a', emissive: '#060b0e', emissiveIntensity: 0.3, roughness: 0.08, metalness: 0.35, envMapIntensity: 1.25 }), {
+    weather: 0.2,
+  });
+
 /** Detalhes na cor da facção (faixas, bandeiras, insígnias), com pintura gasta. */
 export const accentMaterial = (slot: number) =>
   cached(`accent-${factionColorId(slot)}`, () => new THREE.MeshStandardMaterial({ color: factionColor(slot), roughness: 0.6, metalness: 0.1, envMapIntensity: 0.6 }), { weather: 0.5 });

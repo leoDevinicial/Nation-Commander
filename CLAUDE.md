@@ -206,7 +206,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Veículos no padrão novo (19/12, `docs/TANQUE_PILOTO.md`; motor parado com balanço lento desde 2.5.15, `VehicleMotion.vibration`): tanque, Tanque Moderno, blindado, artilharia, lança-foguetes e
   antiaérea, em todas as eras, em `render/models/pilot*.ts` sobre o kit `render/models/vehicleKit.ts` (chapas facetadas,
   esteira por `trackSpec`, pneus `tire`, camuflagem com escala no `aCamo`, `eraUnitCamoMaterial`; torre e canhão com
-  `raised`, rodas e elos com `'gear'`); cada um devolve um `PilotVehicle` que o `pilotUnit` transforma no modelo.
+  `raised`, rodas e elos com `'gear'`; vidro de tropa e veículo em `unitGlassMaterial`, sem as vidraças dos prédios); cada um devolve um `PilotVehicle` que o `pilotUnit` transforma no modelo.
   Balanço lateral da arma na marcha (19/12, 2.5.9): mola `man.sway` na fase da troca de apoio, peso da arma, `SWAY` no `UnitVisuals`.
   Cidadãos e recrutas (13/12, seção 11) usam o mesmo rig em lote (`render/walkers.ts`, `WalkerBatch`; `civilianMotion`,
   `recruitMotion`): o civil anda solto (braços balançando), o recruta marcha; teste `src/test/caminhantes.test.ts`.
