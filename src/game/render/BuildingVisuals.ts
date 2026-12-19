@@ -5,7 +5,8 @@ import { eucalyptusCell } from './models/production.ts';
 import * as THREE from 'three';
 import { BUILDINGS, type BuildingType } from '../../../shared/sim/config.ts';
 import { HealthBar, selectionRing } from './HealthBar.ts';
-import { eraLayerMaterial, accentMaterial, bodyMaterial, withFog } from './materials.ts';
+import { eraLayerMaterial, accentMaterial, bodyMaterial, withFog, type BodyTone } from './materials.ts';
+import type { EraAnchors } from './models/hq.ts';
 import { cinematicSmokeTexture, smokeTexture, volumetricSmokeTexture } from './textures.ts';
 import { animRestPivot, buildingModel, type BuildingModel, type ModelAnim } from './models/buildingModels.ts';
 import { PUMP, pumpPose } from './models/pumpjack.ts';
@@ -19,7 +20,7 @@ import { box, cyl, factionColor, mat, mesh, sharedMaterial } from './palette.ts'
 import { findFireAnchors, type FireAnchor } from './vfx/fireAnchors.ts';
 import { SurfaceField } from './vfx/surfaceField.ts';
 
-function layerMeshes(l: ModelLayers, owner: number, era = 1): THREE.Mesh[] {
+function layerMeshes(l: ModelLayers, owner: number, era = 1, tone: BodyTone | null = null): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
   for (const [geo, layer] of [
     [l.body, 'body'],
@@ -27,9 +28,10 @@ function layerMeshes(l: ModelLayers, owner: number, era = 1): THREE.Mesh[] {
     [l.glass, 'glass'],
   ] as const) {
     if (!geo.getAttribute('position')) continue;
-    const m = new THREE.Mesh(geo, eraLayerMaterial(layer, owner, era));
+    const m = new THREE.Mesh(geo, eraLayerMaterial(layer, owner, era, tone));
     // a camada fica marcada para a troca de aparência quando a nação muda de era
     m.userData.layer = layer;
+    m.userData.tone = tone;
     m.castShadow = true;
     m.receiveShadow = true;
     out.push(m);
@@ -375,7 +377,7 @@ export class BuildingVisual {
     this.spec = opts.spec ?? null;
     this.era = opts.era ?? 1;
     this.archSel = opts.arch ?? null;
-    const def = buildingModel(type, this.level, this.spec, opts.tradition ?? null, this.archSel);
+    const def = buildingModel(type, this.level, this.spec, opts.tradition ?? null, this.archSel, this.era);
     if (def.moving) {
       this.moving = new THREE.Group();
       this.moving.position.set(...def.moving.pivot);
@@ -497,8 +499,11 @@ export class BuildingVisual {
     this.era = era;
     this.model.traverse((o) => {
       const layer = o.userData.layer as 'body' | 'accent' | 'glass' | undefined;
-      if (layer && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = eraLayerMaterial(layer, this.owner, era);
+      if (layer && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = eraLayerMaterial(layer, this.owner, era, (o.userData.tone as BodyTone | null) ?? null);
     });
+    // modelo que muda com a era (Centro de Comando do Deserto no Futuro Próximo, 19/12)
+    const def = buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel, era);
+    if (def.base !== this.modelBase) this.applyModel(def);
     this.rebuildEraProps();
     if (!first) this.eraFlash = 1;
   }
@@ -506,7 +511,7 @@ export class BuildingVisual {
   private rebuildEraProps(): void {
     if (this.eraProps) this.eraProps.group.removeFromParent();
     // as peças se apoiam no telhado real do modelo (amostrado nas malhas do corpo)
-    this.eraProps = this.era > 1 ? buildEraProps(this.type, this.size, this.height, this.era, this.owner, roofSampler(this.parts), (this.archSel?.stage ?? 0) >= 4) : null;
+    this.eraProps = this.era > 1 ? buildEraProps(this.type, this.size, this.height, this.era, this.owner, roofSampler(this.parts), (this.archSel?.stage ?? 0) >= 4, this.eraAnchors) : null;
     if (this.eraProps) this.model.add(this.eraProps.group);
   }
 
@@ -515,11 +520,15 @@ export class BuildingVisual {
     if (level === this.level && spec === this.spec) return;
     this.level = level;
     this.spec = spec;
-    this.applyModel(buildingModel(this.type, level, spec, this.opts.tradition ?? null, this.archSel));
+    this.applyModel(buildingModel(this.type, level, spec, this.opts.tradition ?? null, this.archSel, this.era));
   }
 
   /** Estágio e estilo da arquitetura evolutiva (18/12) em uso, a reforma pendente e o tempo que falta dela. */
   private archSel: { stage: number; style: ArchStyle } | null = null;
+  /** Modelo em uso (as geometrias são do cache: comparar diz se a troca de era mudou o modelo), os pontos das peças de era e o tom do corpo. */
+  private modelBase: ModelLayers | null = null;
+  private eraAnchors: EraAnchors | null = null;
+  private tone: BodyTone | null = null;
   private archPending: { stage: number; style: ArchStyle } | null = null;
   private renovation = 0;
 
@@ -539,7 +548,7 @@ export class BuildingVisual {
     this.archPending = null;
     this.renovation = 0;
     this.archSel = { stage, style };
-    this.applyModel(buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel));
+    this.applyModel(buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel, this.era));
   }
 
   /** Reforma em andamento (andaime). */
@@ -554,7 +563,7 @@ export class BuildingVisual {
     this.archSel = this.archPending;
     this.archPending = null;
     this.eraFlash = 1;
-    this.applyModel(buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel));
+    this.applyModel(buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel, this.era));
   }
 
   private applyModel(def: BuildingModel): void {
@@ -564,7 +573,10 @@ export class BuildingVisual {
     this.col = null;
     this.parts.clear();
     this.detail.clear();
-    for (const m of layerMeshes(def.base, this.owner, this.era)) this.parts.add(m);
+    this.modelBase = def.base;
+    this.eraAnchors = def.eraAnchors ?? null;
+    this.tone = def.tone ?? null;
+    for (const m of layerMeshes(def.base, this.owner, this.era, this.tone)) this.parts.add(m);
     if (def.panels?.body.getAttribute('position')) {
       // mesas de painéis com um leve giro próprio de cada usina (o reflexo do sol muda de uma para outra)
       const panels = new THREE.Mesh(def.panels.body, solarPanelMaterial());
@@ -573,7 +585,7 @@ export class BuildingVisual {
       this.parts.add(panels);
     }
     if (def.detail)
-      for (const m of layerMeshes(def.detail, this.owner, this.era)) {
+      for (const m of layerMeshes(def.detail, this.owner, this.era, this.tone)) {
         m.castShadow = false;
         this.detail.add(m);
       }
@@ -754,7 +766,10 @@ export class BuildingVisual {
       const d = this.eraProps.drone;
       if (d) {
         const a = this.t * 0.45;
-        d.position.set(Math.cos(a) * this.size * 0.7, this.height + 2.2 + Math.sin(this.t * 1.7) * 0.2, Math.sin(a) * this.size * 0.7);
+        // com heliponto (Deserto, 19/12), paira sobre ele num círculo curto; sem ele, faz a ronda em volta do prédio
+        const pad = this.eraAnchors?.drone;
+        if (pad) d.position.set(pad[0] + Math.cos(a) * 0.35, pad[1] + Math.sin(this.t * 1.7) * 0.12, pad[2] + Math.sin(a) * 0.35);
+        else d.position.set(Math.cos(a) * this.size * 0.7, this.height + 2.2 + Math.sin(this.t * 1.7) * 0.2, Math.sin(a) * this.size * 0.7);
         // frente (+Z) na direção do voo; inclina para dentro da curva e baixa o nariz, com leve oscilação
         d.rotation.y = -a;
         d.rotation.z = 0.16 + Math.sin(this.t * 1.3) * 0.03;

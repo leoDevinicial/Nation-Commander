@@ -233,3 +233,36 @@ dentes de serra, radome, módulos de melhoria), só com um toque do clima (`rend
 É adaptação ao sol e à poeira, não ornamento: nada de ameia, arco ou padrão de nenhuma tradição. A exceção à regra
 "prédio novo com modelo próprio" vale só para esses dois, por decisão do responsável. Até ~300 triângulos a mais.
 
+
+## Centro de Comando no Futuro Próximo (19/12, 2.5.2)
+
+Pedido do responsável: "futurismo misturado com essa vibe bem desértica, não totalmente futurista, meio que uma mistura,
+agridoce". Na era 4, o Centro de Comando do Deserto troca de modelo (`render/models/desertFuture.ts`,
+`desertFutureModel`; `buildingModel(..., era)` e `BuildingVisual.setEra` trocam o modelo quando a era muda). A regra da
+tradição continua: cada nação na sua, nada religioso, nenhuma escrita. A técnica nova entra sem apagar a planta, a cor e
+o ritmo de cada tradição:
+- **Golfo:** a mesma casa-sede de pátio em U, com o térreo de gesso, os nichos, a galeria em arcos, o portão de teca e as
+  ameias na coroa. O andar de cima vira vidro atrás de aletas verticais claras (os nichos relidos como quebra-sol), e
+  as torres de vento viram torres modernas de taipa com venezianas e anel de luz (forma da torre de vento de Masdar).
+  Entram também a pérgola fotovoltaica sobre meio pátio, o canal de água (falaj) entre as tamareiras, a torre de
+  operações de taipa com a sala de vidro (o radar vai em cima) e o heliponto do drone.
+- **Tajique:** o mesmo prédio cívico em U. As alas mantêm o telhado verde de quatro águas e as janelas azuis (agora
+  altas). O bloco do fundo ganha laje fina em balanço, pérgola solar e heliponto. A torre sobe com um andar de vidro
+  num quadro de ganch, coroado por uma faixa de azulejo turquesa; o pórtico ganha marquise com luz, e a praça ganha o
+  canal de irrigação (aryk) com plátanos e choupos.
+- Cor da nação só nas faixas de luz, no anel do heliponto e na bandeira (a camada `accent` brilha na era 4).
+- Tom: o corpo usa `BodyTone` `desert` (`eraLayerMaterial(..., tone)`), um branco quente com o brilho da era. O
+  compósito cinza-azulado da era 4 deixava o gesso e a taipa cinza-escuros (era o que aparecia na captura do relato).
+- Orçamento: Golfo ~6,4 mil triângulos com os painéis (o modelo antigo tem 6,1 mil); tajique ~2,3 mil.
+
+**Peças de era soltas (corrigido):** os Centros de Comando do Deserto usavam os pontos de apoio (`HQ_ANCHORS`) do
+Centro de Comando de fora do Deserto, e o radar, os painéis e as antenas ficavam no ar. Agora cada modelo traz os seus
+(`BuildingModel.eraAnchors`, `EraAnchors` em `hq.ts`, `DESERT_HQ_ANCHORS` para os modelos da tradição):
+- Golfo, eras 2 e 3: radar no telhado da ala direita, painel no telhado do fundo, antenas no mastro e faixas de LED sob
+  a platibanda.
+- Tajique, eras 2 e 3: radar na cumeeira do fundo, sem painéis (telhados de quatro águas) e sem antenas.
+- Era 4: o próprio modelo desenha painéis e faixas. O radar vai no topo da torre, e o drone paira sobre o heliponto
+  num círculo curto (`EraAnchors.drone`), em vez de dar a volta no prédio.
+
+Teste em `src/test/qgDeserto.test.ts`: o modelo só troca no Deserto e na era 4, cabe no orçamento, e o radar, os
+painéis, as antenas e o drone estão apoiados no modelo (raio contra a malha). Só visual.

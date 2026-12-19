@@ -422,8 +422,24 @@ export const eraUnitBodyMaterial = (era: number, naval = false) => {
   return cached(`unit-body-e${era}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, color: d.color, roughness: d.roughness, metalness: d.metalness, envMapIntensity: 0.8 }), { weather: 0.7, seams: true });
 };
 
+/**
+ * Tom do corpo de um modelo que não segue o tom geral da era. `desert` (19/12): o Centro de Comando do Deserto no Futuro
+ * Próximo tem as cores de terra, gesso e taipa desenhadas no próprio modelo; o compósito cinza-azulado da era 4 as
+ * apagava. Ele fica com o brilho e o metal da era, num branco quente que quase não tinge.
+ */
+export type BodyTone = 'desert';
+
+const desertBodyMaterial = () =>
+  withSurf(
+    cached('body-e4-desert', () => new THREE.MeshStandardMaterial({ vertexColors: true, color: '#f6f1ea', roughness: 0.55, metalness: 0.14, envMapIntensity: 1.05 }), {
+      weather: 0.5,
+      seams: true,
+    }),
+  );
+
 /** Material da camada de um modelo (corpo, cor da facção ou vidro) na era dada. */
-export function eraLayerMaterial(layer: 'body' | 'accent' | 'glass', owner: number, era: number): THREE.Material {
+export function eraLayerMaterial(layer: 'body' | 'accent' | 'glass', owner: number, era: number, tone: BodyTone | null = null): THREE.Material {
+  if (layer === 'body' && tone === 'desert' && era >= 4) return desertBodyMaterial();
   return layer === 'body' ? eraBodyMaterial(era) : layer === 'accent' ? eraAccentMaterial(owner, era) : eraGlassMaterial(era);
 }
 

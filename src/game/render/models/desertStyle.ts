@@ -152,7 +152,7 @@ export function burj(b: PartBuilder, x: number, y: number, z: number, r: number,
 }
 
 /** Porta de madeira do Golfo com moldura de gesso e cravos de latão (voltada para +z). */
-function gulfDoor(b: PartBuilder, x: number, z: number, w = 0.22, h = 0.36): void {
+export function gulfDoor(b: PartBuilder, x: number, z: number, w = 0.22, h = 0.36): void {
   b.box(w + 0.08, h + 0.06, 0.03, GULF.shade, [x, 0.04 + (h + 0.06) / 2, z]);
   b.box(w, h, 0.03, GULF.teak, [x, 0.04 + h / 2, z + 0.01]);
   b.box(0.012, h, 0.032, GULF.wood, [x, 0.04 + h / 2, z + 0.012]);
@@ -284,7 +284,7 @@ function fruitTree(b: PartBuilder, x: number, z: number): void {
 // ------------------------------------------------------------------ casas dos lotes
 
 /** Platibanda com sharafat e danchal em volta de um bloco (centro x, z; largura w, fundo d; telhado em y). */
-function gulfParapet(b: PartBuilder, x: number, z: number, w: number, d: number, y: number, poles = true): void {
+export function gulfParapet(b: PartBuilder, x: number, z: number, w: number, d: number, y: number, poles = true): void {
   for (const s of [-1, 1]) {
     b.box(w, 0.05, 0.035, GULF.plaster, [x, y + 0.025, z + s * (d / 2 - 0.018)]);
     b.box(0.035, 0.05, d, GULF.plaster, [x + s * (w / 2 - 0.018), y + 0.025, z]);
@@ -459,7 +459,7 @@ export function disposeDesertLots(): void {
 // ------------------------------------------------------------------ prédios do jogo com modelo próprio
 
 /** Fileira de nichos rebaixados numa face: ao longo de `ax` (de `from` a `to`), na face `fixed` com sinal `s`. */
-function niches(b: PartBuilder, ax: 'x' | 'z', from: number, to: number, fixed: number, s: number, y0: number, h: number, color: string = GULF.shade): void {
+export function niches(b: PartBuilder, ax: 'x' | 'z', from: number, to: number, fixed: number, s: number, y0: number, h: number, color: string = GULF.shade): void {
   const n = Math.max(2, Math.round((to - from) / 0.26));
   for (let i = 0; i < n; i++) {
     const t = from + ((to - from) * (i + 0.5)) / n;
@@ -486,13 +486,13 @@ function gulfBlock(b: PartBuilder, x: number, z: number, w: number, d: number, h
 }
 
 /** Mastro com bandeira na cor da nação. */
-function flagpole(b: PartBuilder, a: PartBuilder, x: number, y: number, z: number, h = 1.1): void {
+export function flagpole(b: PartBuilder, a: PartBuilder, x: number, y: number, z: number, h = 1.1): void {
   b.cyl(0.022, 0.03, h, '#8a8478', [x, y + h / 2, z], undefined, 6);
   a.box(0.42, 0.26, 0.015, '#ffffff', [x + 0.23, y + h - 0.16, z]);
 }
 
 /** Muro de forte (segmento ao longo de x ou z) com ameias e seteiras, de barro. */
-function fortWall(b: PartBuilder, ax: 'x' | 'z', from: number, to: number, fixed: number, h: number, t: number, color: string, merlon: string): void {
+export function fortWall(b: PartBuilder, ax: 'x' | 'z', from: number, to: number, fixed: number, h: number, t: number, color: string, merlon: string): void {
   const len = to - from;
   const c = (from + to) / 2;
   if (ax === 'x') b.box(len, h, t, color, [c, 0.04 + h / 2, fixed]);
@@ -679,7 +679,7 @@ function tajikBlock(b: PartBuilder, x: number, z: number, w: number, d: number, 
 }
 
 /** Janela de madeira pintada de azul numa face +z. */
-function blueWindow(b: PartBuilder, g: PartBuilder, x: number, y: number, z: number, w = 0.18, h = 0.22): void {
+export function blueWindow(b: PartBuilder, g: PartBuilder, x: number, y: number, z: number, w = 0.18, h = 0.22): void {
   b.box(w + 0.05, h + 0.05, 0.012, TAJIK.blue, [x, y, z]);
   g.box(w, h, 0.01, '#ffffff', [x, y, z + 0.004]);
   b.box(0.012, h, 0.016, TAJIK.blue, [x, y, z + 0.006]);
@@ -886,7 +886,7 @@ function roundArch(w: number, s: number): [number, number][] {
  * Galeria em arcos numa face (Golfo): vãos escuros em arco pleno ao longo de `len`, centrados em (cx, cz) na face,
  * voltados pelo giro `rotY` (0 = +z, π/2 = +x), com o parapeito de madeira quando `rail`.
  */
-function gulfArcade(b: PartBuilder, cx: number, cz: number, len: number, rotY: number, y0: number, h: number, rail = false): void {
+export function gulfArcade(b: PartBuilder, cx: number, cz: number, len: number, rotY: number, y0: number, h: number, rail = false): void {
   const n = Math.max(2, Math.round(len / 0.5));
   const aw = (len / n) * 0.68;
   const c = Math.cos(rotY);
@@ -906,13 +906,13 @@ function ghafTree(b: PartBuilder, x: number, z: number, k = 1): void {
 }
 
 /** Choupo (terak), a árvore alta e estreita que margeia ruas, canais e pátios no Tajiquistão. */
-function poplar(b: PartBuilder, x: number, z: number, h = 1.5): void {
+export function poplar(b: PartBuilder, x: number, z: number, h = 1.5): void {
   b.cyl(0.018, 0.026, h * 0.3, '#8f8a78', [x, 0.04 + h * 0.15, z], undefined, 5);
   b.sphere(0.13, '#587e3a', [x, 0.04 + h * 0.62, z], [1, (h * 0.78) / 0.26, 1], 6);
 }
 
 /** Plátano (chinar), árvore de copa enorme e casca clara que faz sombra em praças e jardins tajiques. */
-function chinar(b: PartBuilder, x: number, z: number, k = 1): void {
+export function chinar(b: PartBuilder, x: number, z: number, k = 1): void {
   b.cyl(0.05 * k, 0.08 * k, 0.6 * k, '#a59c86', [x, 0.04 + 0.3 * k, z], undefined, 7);
   b.sphere(0.5 * k, TAJIK.leaf, [x, 0.04 + 0.85 * k, z], [1, 0.72, 1], 8);
   b.sphere(0.32 * k, '#5d8c40', [x + 0.25 * k, 0.04 + 1.0 * k, z - 0.12 * k], [1, 0.8, 1], 7);
@@ -920,7 +920,7 @@ function chinar(b: PartBuilder, x: number, z: number, k = 1): void {
 }
 
 /** Janela de moldura azul numa face ±x (`s` = lado). */
-function blueWindowX(b: PartBuilder, g: PartBuilder, x: number, y: number, z: number, s: number, w = 0.18, h = 0.22): void {
+export function blueWindowX(b: PartBuilder, g: PartBuilder, x: number, y: number, z: number, s: number, w = 0.18, h = 0.22): void {
   b.box(0.012, h + 0.05, w + 0.05, TAJIK.blue, [x + s * 0.006, y, z]);
   g.box(0.01, h, w, '#ffffff', [x + s * 0.012, y, z]);
 }

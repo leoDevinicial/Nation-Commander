@@ -3,7 +3,7 @@ import type { BuildingType } from '../../../../shared/sim/config.ts';
 import { eraAccentMaterial } from '../materials.ts';
 import { sharedGeometry, sharedMaterial } from '../palette.ts';
 import { buildDrone, type DroneParts } from './droneModel.ts';
-import { HQ_ANCHORS } from './hq.ts';
+import { HQ_ANCHORS, type EraAnchors } from './hq.ts';
 
 /**
  * Peças que marcam a era de cada construção (lote 1, §3.1), por cima do modelo:
@@ -93,8 +93,21 @@ function roofNear(roofAt: RoofSampler, x: number, z: number, r = 0.25): { x: num
   return null;
 }
 
-/** `ownSolar`: o modelo já traz painéis próprios (arquitetura evolutiva, estágio 4 ou 5) e a era não põe outros. */
-export function buildEraProps(type: BuildingType, size: number, height: number, era: number, owner: number, roofAt: RoofSampler | null = null, ownSolar = false): EraProps {
+/**
+ * `ownSolar`: o modelo já traz painéis próprios (arquitetura evolutiva, estágio 4 ou 5) e a era não põe outros.
+ * `anchors`: pontos do Centro de Comando do modelo em uso (os do Deserto, 19/12); sem eles, os de `HQ_ANCHORS`.
+ */
+export function buildEraProps(
+  type: BuildingType,
+  size: number,
+  height: number,
+  era: number,
+  owner: number,
+  roofAt: RoofSampler | null = null,
+  ownSolar = false,
+  anchors: EraAnchors | null = null,
+): EraProps {
+  const A = anchors ?? HQ_ANCHORS;
   const group = new THREE.Group();
   let radar: THREE.Object3D | null = null;
   let drone: THREE.Object3D | null = null;
@@ -105,7 +118,7 @@ export function buildEraProps(type: BuildingType, size: number, height: number, 
   if (era >= 2 && RADAR_ON.includes(type)) {
     // mastro curto apoiado no telhado e prato parabólico que gira
     // Centro de Comando (14/12): o radar tem lugar desenhado no fundo da ala direita
-    const at = type === 'hq' ? { x: HQ_ANCHORS.radar[0], y: HQ_ANCHORS.radar[1], z: HQ_ANCHORS.radar[2] } : roofNear(roof, half * 0.55, -half * 0.55);
+    const at = type === 'hq' ? { x: A.radar[0], y: A.radar[1], z: A.radar[2] } : roofNear(roof, half * 0.55, -half * 0.55);
     if (at) {
       // escala com o edifício: em construções pequenas (torre, antiaérea) o prato não pode dominar o modelo
       const k = Math.max(0.55, Math.min(1, size / 6));
@@ -145,7 +158,7 @@ export function buildEraProps(type: BuildingType, size: number, height: number, 
   }
   if (era >= 3 && type === 'hq') {
     // Centro de Comando: duas mesas de painéis no telhado da ala esquerda (lugar desenhado, entre as platibandas)
-    for (const [x, y, z] of HQ_ANCHORS.solar) {
+    for (const [x, y, z] of A.solar) {
       const p = mesh(box('solar-hq', 1.15, 0.05, 0.68), panel(), x, y + 0.26, z);
       p.rotation.x = -0.5;
       group.add(p);
@@ -156,8 +169,8 @@ export function buildEraProps(type: BuildingType, size: number, height: number, 
         for (const dx of [-0.4, 0.4]) group.add(mesh(box(`solar-leg-${h}`, 0.04, h, 0.04), dark(), x + dx, y + h / 2, z + dz, false));
     }
     // e antenas de setor (telefonia e enlace de dados) presas no alto do mastro treliçado
-    const [mx, my, mz] = HQ_ANCHORS.mastTop;
-    for (let i = 0; i < 3; i++) {
+    const [mx, my, mz] = A.mastTop ?? [0, 0, 0];
+    for (let i = 0; A.mastTop && i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + 0.5;
       const m = mesh(box('hq-sector', 0.08, 0.42, 0.14), white(), mx + Math.cos(a) * 0.16, my - 0.5, mz + Math.sin(a) * 0.16, false);
       m.rotation.y = -a;
@@ -227,7 +240,7 @@ export function buildEraProps(type: BuildingType, size: number, height: number, 
   if (era >= 4 && type === 'hq') {
     // Centro de Comando: faixas de LED desenhadas sob as cornijas das alas e na torre de operações
     const led = eraAccentMaterial(owner, 4);
-    for (const [x, y, z, l, rot] of HQ_ANCHORS.led) {
+    for (const [x, y, z, l, rot] of A.led) {
       const m = mesh(box(`led-${l.toFixed(2)}`, l, 0.045, 0.03), led, x, y, z, false);
       m.rotation.y = rot;
       group.add(m);
@@ -266,7 +279,8 @@ export function buildEraProps(type: BuildingType, size: number, height: number, 
     const parts = buildDrone(owner);
     const d = parts.group;
     d.userData.drone = parts;
-    d.position.set(0, height + 2.2, 0);
+    if (A.drone) d.position.set(...A.drone);
+    else d.position.set(0, height + 2.2, 0);
     group.add(d);
     drone = d;
   }

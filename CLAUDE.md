@@ -287,6 +287,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   areia jogada nas explosões e atrás das rodas (`Effects.sand`, `sandBurst`) e o visual do Deserto Ocidental egípcio (calcário, `DESERT_SEA`).
   Uniforme de deserto da infantaria (1.8.46, `setSoldierTheater`, `DESERT_UNIFORMS`, `desertLook`): genérico, sem nada de país real.
   Fábrica de Veículos e Centro de Pesquisa Militar (2.0.9, `render/models/desertDress.ts`): mesmo desenho, só tom de sol e peças de clima.
+  Centro de Comando no Futuro Próximo (2.5.2, `render/models/desertFuture.ts`): tradição + técnica nova, `buildingModel(..., era)`,
+  tom `BodyTone` `desert` e peças de era pelos pontos do modelo (`BuildingModel.eraAnchors`, `DESERT_HQ_ANCHORS`), nunca `HQ_ANCHORS`.
   Cidadãos (2.0.3, `civilianMotion(dress)`, `CIVIL_OUTFIT`): roupa de trabalho pela tradição (Golfo: camisa comprida clara e pano de sol; tajique: jaqueta anil e belbog), colete e capacete na cor da nação.
 - Fonte Central (`docs/FONTE_CENTRAL.md`, 2.1.0): só no Deserto, estação de água no centro exato (`springSite`, mesma
   distância e custo de caminho para todos; `shared/test/spring.test.ts`). Não é entidade: `SpringSystem`

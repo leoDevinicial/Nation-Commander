@@ -51,10 +51,23 @@ const TOWER_ROOF = 4.1;
 const MAST = { x: -0.78, z: -1.45, top: 6.0 };
 
 /**
+ * Onde as peças de era de um Centro de Comando se apoiam (referencial do edifício): o radar (pé do mastro), as mesas de
+ * painéis, o topo do mastro onde vão as antenas de setor (null = sem antenas), as faixas de LED (centro, comprimento,
+ * giro em y) e, opcional, o ponto em que o drone paira (sem ele, acima do centro).
+ */
+export interface EraAnchors {
+  radar: V3;
+  solar: V3[];
+  mastTop: V3 | null;
+  led: [number, number, number, number, number][];
+  drone?: V3;
+}
+
+/**
  * Pontos das peças de era e dos módulos (referencial do edifício): o radar da Pós-Guerra Fria, os painéis da Era
  * Digital, as antenas da Era Digital no mastro e as faixas de LED do Futuro Próximo.
  */
-export const HQ_ANCHORS = {
+export const HQ_ANCHORS: EraAnchors & { dish: V3; towerRoof: V3; centerRoof: number; wingRoof: number; mastTop: V3 } = {
   radar: [RW.x + 0.25, WING_ROOF, RW.z - 0.75] as V3,
   solar: [
     [LW.x, WING_ROOF, 0.75],

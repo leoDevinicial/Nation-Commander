@@ -5,6 +5,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     date: '19/12/2026',
     items: [
       "Tiro da infantaria mais convincente: o cano salta logo no disparo, o ombro cede junto com a coronha, o tronco balança um pouco para trás e volta, e o cotovelo da mão de apoio absorve o coice. As mãos continuam presas na arma. Metralhadora e fuzil de precisão dão coice mais forte; o lança-rojão, quase nenhum.",
+      "Centro de Comando do Deserto no Futuro Próximo: um modelo novo, metade tradição e metade futuro. No Golfo, a casa-sede de pátio continua com o térreo de gesso, os arcos e as ameias, e ganha o andar de vidro atrás de aletas claras, torres de vento modernas com venezianas, pérgola solar, canal de água entre as tamareiras, torre de operações e heliponto do drone. Na tradição tajique, as alas mantêm o telhado verde e as janelas azuis, e a torre sobe com um andar de vidro coroado de azulejo turquesa, além de marquise com luz, painéis solares e o canal de irrigação na praça. Em todas as eras, o radar, os painéis e as antenas do Centro de Comando do Deserto agora ficam apoiados no prédio, e não mais soltos no ar.",
     ],
   },
   {

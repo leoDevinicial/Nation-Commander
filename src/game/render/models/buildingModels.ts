@@ -22,7 +22,9 @@ import { buildDiamondMine, buildJadeQuarry } from './gemMines.ts';
 import { buildMarketModel, buildPortModel, buildRailStationModel } from './logistics.ts';
 import { buildAaBatteryModel, buildAirbaseModel, buildMissileSiloModel, buildResearchCenterModel } from './military.ts';
 import { buildCityHallModel } from './civic.ts';
-import { buildHq } from './hq.ts';
+import { buildHq, type EraAnchors } from './hq.ts';
+import { DESERT_HQ_ANCHORS, desertFutureModel, forgetDesertFuture } from './desertFuture.ts';
+import type { BodyTone } from '../materials.ts';
 import { desertModel, forgetDesertModels, type DesertTradition } from './desertStyle.ts';
 import { buildHonorCommander, buildHonorKnight, buildHonorSeaman } from './statues.ts';
 
@@ -59,6 +61,10 @@ export interface BuildingModel {
   panels?: ModelLayers;
   /** Topos de chaminé que soltam fumaça (coordenadas locais). */
   smoke?: [number, number, number][];
+  /** Pontos das peças de era do Centro de Comando deste modelo (Deserto, 19/12); sem eles, os de `HQ_ANCHORS`. */
+  eraAnchors?: EraAnchors;
+  /** Tom próprio do corpo na era (`BodyTone`): o modelo não segue o tom geral da era. */
+  tone?: BodyTone;
 }
 
 type V3 = [number, number, number];
@@ -176,6 +182,7 @@ export function buildingModel(
   spec: SpecId | null = null,
   tradition: DesertTradition | null = null,
   arch: { stage: number; style: ArchStyle } | null = null,
+  era = 1,
 ): BuildingModel {
   // arquitetura evolutiva (18/12, `archBuildings.ts`): casa, residencial, fazenda e escola pelo estágio e pelo estilo; o
   // nível de melhoria não cola módulos nelas (ele entra na pontuação do estágio)
@@ -209,11 +216,19 @@ export function buildingModel(
   }
   // mapa Deserto (16/12): casa, residencial, prefeitura, quartel e mercado no modelo da tradição da nação, sem módulos
   if (tradition) {
+    // Futuro Próximo (19/12): o Centro de Comando ganha o modelo que mistura a tradição com a técnica nova
+    const f = era >= 4 ? desertFutureModel(type, tradition) : null;
+    if (f) {
+      const key = `desert-future|${type}|${tradition}`;
+      let m = variants.get(key);
+      if (!m) variants.set(key, (m = { base: f.base, panels: f.panels, detail: null, moving: null, height: f.height, eraAnchors: f.anchors, tone: 'desert' }));
+      return m;
+    }
     const d = desertModel(type, tradition);
     if (d) {
       const key = `desert|${type}|${tradition}`;
       let m = variants.get(key);
-      if (!m) variants.set(key, (m = { base: d.base, detail: null, moving: null, height: d.height }));
+      if (!m) variants.set(key, (m = { base: d.base, detail: null, moving: null, height: d.height, ...(type === 'hq' ? { eraAnchors: DESERT_HQ_ANCHORS[tradition] } : {}) }));
       return m;
     }
   }
@@ -290,10 +305,13 @@ export function disposeBuildingModels(): void {
   for (const [key, m] of variants) {
     // as variantes do Deserto (2.0.9) têm cópias próprias também das partes animadas
     const own = key.startsWith('dressed|') ? [m.moving?.layers, m.shutter?.layers, ...(m.anims ?? []).map((x) => x.layers)] : [];
-    for (const l of [m.base, m.detail, ...own]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
+    // o modelo do Futuro Próximo do Deserto (19/12) tem os painéis em camada própria
+    const panels = key.startsWith('desert-future|') ? [m.panels] : [];
+    for (const l of [m.base, m.detail, ...own, ...panels]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
   }
   variants.clear();
   forgetDesertModels();
+  forgetDesertFuture();
   for (const m of cache.values()) {
     for (const l of [m.base, m.moving?.layers, m.pump?.crank, m.pump?.pitman, m.pump?.rod, ...(m.anims ?? []).map((x) => x.layers)])
       if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
