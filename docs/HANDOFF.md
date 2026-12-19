@@ -46,8 +46,9 @@ Se o `merge-base` falhar (alguém publicou algo que não está na sua branch), *
 **Antes de publicar novidade para o jogador:** subir `GAME_VERSION` (`shared/version.ts`) e pôr a entrada no topo de
 `src/ui/changelog.ts` (com en/es). É a versão nova no changelog que dispara o popup de novidades; o lote de 23/11 saiu
 sem isso e o jogo seguiu dizendo 1.6.3 até a 1.6.4.
-**Railway não se atualiza sozinho** (13/12): depois do push na `claude/serene-bell-7cjnhp`, pedir autorização ao usuário
-para disparar o deploy do serviço `nation-commander-server` no Railway (pela ferramenta do Railway ou pelo painel).
+**Railway atualiza sozinho** (19/12, confirmado pelo usuário; a nota de 13/12 dizia o contrário): o push na
+`claude/serene-bell-7cjnhp` dispara o deploy do serviço `nation-commander-server`. Publicar reinicia o servidor e derruba
+as partidas em andamento: só publicar quando o usuário pedir.
 Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, sem pedido; publicar, não.
 
 ## 0.1 Contas e branches (histórico)
