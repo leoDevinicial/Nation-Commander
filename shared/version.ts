@@ -1,4 +1,4 @@
-export const GAME_VERSION = '2.5.11';
+export const GAME_VERSION = '2.5.12';
 /** Incrementar sempre que o formato das mensagens cliente/servidor mudar. */
 export const PROTOCOL_VERSION = 7;
 /** Título oficial do jogo (exibido exatamente assim no menu). */

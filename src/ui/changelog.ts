@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.12',
+    date: '19/12/2026',
+    items: [
+      "Contador de vida da placa da tropa com letra reta, a pedido do responsável pelo projeto: os números da vida não ficam mais inclinados.",
+      "Jogo mais leve para a placa de vídeo: árvores, arbustos e pedras fora da tela, do reflexo da água e da sombra deixam de ser desenhados. Na câmera padrão, a placa desenha menos da metade dos triângulos de antes, com o mesmo visual. A névoa de guerra também ficou mais leve.",
+    ],
+  },
+  {
     version: '2.5.11',
     date: '19/12/2026',
     items: [

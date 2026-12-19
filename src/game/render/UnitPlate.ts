@@ -137,8 +137,11 @@ const OUTLINE = [
 
 let fontsReady = typeof document === 'undefined' || !document.fonts;
 if (!fontsReady) {
-  void document.fonts.load('italic 700 20px "Barlow Condensed"').finally(() => (fontsReady = true));
-  void document.fonts.load('600 17px "Barlow Semi Condensed"');
+  // as placas são redesenhadas quando as duas fontes chegam (antes só a do nome era esperada, e o contador podia ficar
+  // na fonte reserva até a vida mudar)
+  void Promise.allSettled([document.fonts.load('italic 700 20px "Barlow Condensed"'), document.fonts.load('normal 600 17px "Barlow Semi Condensed"')]).finally(
+    () => (fontsReady = true),
+  );
 }
 
 /** Desenha o quadro estático da placa (tudo menos o preenchimento da barra). */
@@ -238,13 +241,13 @@ export function drawPlate(ctx: CanvasRenderingContext2D, scale: number, info: Pl
   track.addColorStop(1, 'rgba(22,24,26,0.95)');
   ctx.fillStyle = track;
   ctx.fill();
-  // vida / máxima
+  // vida / máxima: letra reta (19/12, pedido do responsável pelo projeto)
   const num = `${shown} / ${Math.ceil(info.maxHp)}`;
   let ns = 17;
-  ctx.font = `600 ${ns}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
+  ctx.font = `normal 600 ${ns}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
   while (ns > 11 && ctx.measureText(num).width > 290 - BAR.x1 - 7) {
     ns -= 1;
-    ctx.font = `600 ${ns}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
+    ctx.font = `normal 600 ${ns}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
   }
   ctx.textAlign = 'right';
   ctx.fillStyle = '#e9ecef';
