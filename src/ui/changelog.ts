@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.13',
+    date: '19/12/2026',
+    items: [
+      "Painéis solares refeitos, a pedido do responsável pelo projeto: da Era Digital em diante, os telhados ganham arranjos de módulos com moldura de alumínio, em fileiras alinhadas e centradas. Em laje plana ficam num cavalete inclinado; em telhado de duas águas, rentes à água da frente, longe da cumeeira e das claraboias.",
+    ],
+  },
+  {
     version: '2.5.12',
     date: '19/12/2026',
     items: [
