@@ -154,7 +154,7 @@ export function checkProduce(unit: ProducibleType, c: ProduceContext): ProduceCh
       const label = TECHNOLOGIES[def.requiresTech as TechId]?.label ?? def.requiresTech;
       return no(`Requer a pesquisa nacional "${label}"`, 'pesquisar');
     }
-    if (unit === 'sniper' && (c.snipers ?? 0) >= SNIPER.maxPerNation) return no(`Limite de ${SNIPER.maxPerNation} snipers por nação (prontos e na fila)`, `máx. ${SNIPER.maxPerNation}`);
+    if (unit === 'sniper' && (c.snipers ?? 0) >= SNIPER.maxPerNation) return no(`Limite de ${SNIPER.maxPerNation} franco atiradores por nação (prontos e na fila)`, `máx. ${SNIPER.maxPerNation}`);
     if (unit === 'fishing_boat' && (c.fishing?.atPort ?? 0) >= FISHING.perPort) return no(`Este Porto já tem ${FISHING.perPort} pesqueiros (o máximo por porto)`, `máx. ${FISHING.perPort}`);
     // cada unidade militar precisa de recrutas da reserva como tripulação (navios: vários)
     const crew = recruitsFor(unit);
