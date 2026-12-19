@@ -206,9 +206,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Rig (13/12, seção 10): braço e antebraço em ossos com IK (`render/armRig.ts`, `poseArm`; pulso preso na peça da arma,
   ossos de tamanho fixo), cabeça própria no pescoço (`NECK`, `headPart`), quadril que divide o giro da mira, passos ao
   virar no lugar e `personaOf` (variação por soldado); teste `src/test/bracos.test.ts`.
-- Indicadores de dano (19/12, 2.5.2): barra de vida animada (`HealthBar.tick`: corre, rastro do golpe, pulso, fade) e números
-  de dano (`render/DamageNumbers.ts`, malha instanciada única, tamanho fixo em px) pela queda de vida entre snapshots
-  (`GameRuntime.damageNumber`). Só visual: nunca lê nem muda a regra do dano.
+- Indicadores de dano (19/12, 2.5.2; 2.5.4): barra de vida em cápsula num shader só (`HealthBar`: SDF com `fwidth`, corre, rastro
+  do golpe, pulso que engrossa, marcas a cada quarto, discreta parada e inteira com `focus` = seleção, `kill` esvazia na queda).
+  Os números de dano flutuantes saíram na 2.5.4 (pedido do responsável). Só visual: nunca lê nem muda a regra do dano.
 - Disparos (19/12, 2.5.2): cada soldado atira da boca da própria arma no quadro do próprio coice (`UnitVisual.fireSquad`,
   `SoldierPose.muzzle`; sem pose por 0,6 s, sai pela boca da esquadra); clarão em pétalas cruzadas no eixo do cano + estrela
   (`Effects.muzzleFlash`, `brake`/`smoke`); coice do veículo em molas pelo rumo do cano (`shotKick`, `hullPitch/hullRoll`,

@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.4',
+    date: '19/12/2026',
+    items: [
+      "Barra de vida nova, no lugar dos números de dano flutuando: uma cápsula fina de bordas suaves, com a vida em gradiente (verde, âmbar, vermelho) e marcas discretas a cada quarto. A cada golpe ela desce suave, deixa por um instante o trecho perdido em tom claro e pulsa de leve; parada, fica mais discreta, e a tropa selecionada mostra a barra inteira. Quando a tropa cai, a barra esvazia até o fim e some junto com ela.",
+    ],
+  },
+  {
     version: '2.5.3',
     date: '19/12/2026',
     items: [

@@ -1269,7 +1269,8 @@ export class UnitVisual {
     this.death = { t: 0, tilt: 0.25 + Math.random() * 0.25, side: Math.random() < 0.5 ? -1 : 1 };
     this.ring.visible = false;
     this.refitRing.visible = false;
-    this.hp.group.visible = false;
+    // a barra esvazia até o fim e some junto com a queda (`updateDeath`)
+    this.hp.kill();
     if (this.reloadBar) this.reloadBar.group.visible = false;
   }
 
@@ -1282,6 +1283,7 @@ export class UnitVisual {
     const d = this.death;
     if (!d) return false;
     d.t += dt;
+    this.hp.tick(dt, false);
     const vehicle = UNITS[this.type].armor === 'vehicle';
     if (UNITS[this.type].naval) {
       // naufrágio (14/12): aderna, embica e afunda devagar; a água ferve com o ar saindo e a espuma fica no lugar
@@ -1484,7 +1486,7 @@ export class UnitVisual {
       }
     }
     this.hp.set(hpFraction);
-    this.hp.tick(dt, showHp);
+    this.hp.tick(dt, showHp, this.ring.visible);
     if (this.hp.group.visible) this.hp.face(camera);
   }
 

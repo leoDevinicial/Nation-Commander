@@ -21,7 +21,6 @@ import { BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
 import { renderThumbnails } from './render/Thumbnails.ts';
 import { CameraController, blastShakeAmount } from './render/CameraController.ts';
 import { Effects } from './render/Effects.ts';
-import { DamageNumbers } from './render/DamageNumbers.ts';
 import { FireLayer, fireLevel, type FireSite } from './render/FireLayer.ts';
 import type { FireAnchor } from './render/vfx/fireAnchors.ts';
 import { damageBudget, rngOf, seedOf, C as DAMAGE_COLORS, type Break } from './render/buildingDamage.ts';
@@ -263,8 +262,6 @@ export class GameRuntime {
   private readonly camera: THREE.PerspectiveCamera;
   readonly cameraCtl: CameraController;
   private readonly effects: Effects;
-  /** Números de dano das tropas (19/12): só visual, pela queda de vida entre snapshots. */
-  private readonly damageNumbers: DamageNumbers;
   /** Incêndio dos prédios danificados (08/12). */
   private readonly fires: FireLayer;
   /** Pedaços de prédio com física, desabamentos em curso e as ruínas que ficam (só visual; `docs/DANO_EM_PREDIOS.md`). */
@@ -571,7 +568,6 @@ export class GameRuntime {
     this.citizens = new CitizenLayer(this.map, this.mySlot, (x, z) => this.groundHeight(x, z), this.desertTradition(this.mySlot));
     this.scene.add(this.citizens.group);
     this.scene.add(this.cargo.group);
-    this.damageNumbers = new DamageNumbers(this.scene);
     this.effects = new Effects(this.scene, opts.profile.maxEffects, opts.profile.dynamicLights, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic');
     this.effects.onExplosion = (at, big) => this.blastShake(at, big);
     // areia do Deserto (1.8.43): crateras e areia jogada nas explosões no chão
@@ -1032,8 +1028,6 @@ export class GameRuntime {
         t.prevFacing = lerpAngle(t.prevFacing, t.currFacing, a0);
         t.curr.set(u.x, u.y);
         t.currFacing = u.facing;
-        // vida que caiu desde o snapshot anterior: o número de dano (a vida máxima igual exclui modernização)
-        if (u.maxHp === t.snap.maxHp && t.snap.hp - u.hp >= 0.5) this.damageNumber(t.visual, t.snap.owner, t.snap.hp - u.hp, u.maxHp, false);
         t.snap = u;
         // modernizada numa era que troca o veículo (ex.: Lança-Foguetes do Futuro Próximo): refaz o modelo
         if (unitModelKey(u.type, u.era ?? 1) !== t.visual.modelKey) {
@@ -1055,8 +1049,6 @@ export class GameRuntime {
     for (const [id, t] of this.units) {
       if (!seen.has(id)) {
         if (killed.has(id)) {
-          // o golpe que derrubou: a vida que restava
-          if (t.snap.hp >= 0.5) this.damageNumber(t.visual, t.snap.owner, t.snap.hp, t.snap.maxHp, true);
           t.visual.beginDeath();
           this.dying.push(t.visual);
         } else t.visual.dispose();
@@ -2284,7 +2276,6 @@ export class GameRuntime {
       v.setDescent(t.snap.descent, t.snap.descentSecs, dt);
       v.setCamo(t.snap.camo === true);
     }
-    this.damageNumbers.update(dt, this.camera, this.renderer.domElement.clientWidth || 1, this.renderer.domElement.clientHeight || 1);
     const sites = this.fireSites;
     sites.length = 0;
     // com o colisor do modelo (16/12) um estágio custa ~0,3–2 ms: dois prédios por quadro; sem destruição detalhada
@@ -5098,17 +5089,6 @@ export class GameRuntime {
    * Navio de transporte (03/11): botão direito no próprio navio com tropas de terra selecionadas = embarcar; com
    * navios carregados selecionados, botão direito na terra = desembarcar na costa mais perto (o resto da seleção anda).
    */
-  /**
-   * Número de dano sobre a tropa, logo acima da barra de vida. Coral nas tropas do jogador, branco quente no dano
-   * causado e âmbar no golpe que derruba uma tropa alheia.
-   */
-  private damageNumber(v: UnitVisual, owner: number, value: number, maxHp: number, kill: boolean): void {
-    const at = v.hp.group.getWorldPosition(this.dmgAt);
-    at.y += 0.28;
-    const mine = owner === this.mySlot;
-    this.damageNumbers.add(v.id, value, at, mine ? 'taken' : kill ? 'kill' : 'dealt', maxHp > 0 ? value / maxHp : 0);
-  }
-  private readonly dmgAt = new THREE.Vector3();
 
   private navalOrder(ids: number[], hit: number | null, p: THREE.Vector2): boolean {
     const naval = (id: number) => {
@@ -5665,7 +5645,6 @@ export class GameRuntime {
     for (const t of this.units.values()) t.visual.dispose();
     for (const t of this.buildings.values()) t.visual.dispose();
     this.effects.dispose();
-    this.damageNumbers.dispose();
     for (const c of this.collapses) this.endCollapse(c);
     this.collapses = [];
     this.rubble.dispose();
