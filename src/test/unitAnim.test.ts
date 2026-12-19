@@ -120,8 +120,12 @@ describe('canos e casulo', () => {
     // a boca fica à frente do tanque e a saída aponta para a frente
     expect(p.x).toBeGreaterThan(1.8);
     expect(d.x).toBeGreaterThan(0.95);
+    // o cano corre para trás em ~45 ms (19/12): no primeiro quadro já saiu do lugar, no terceiro está todo atrás
     tank.update(1 / 60, false, 0, 1, false, cam);
     const barrel = (tank as unknown as { guns: { barrel: THREE.Group }[] }).guns[0]!.barrel;
+    expect(barrel.position.x).toBeLessThan(-0.05);
+    tank.update(1 / 60, false, 0, 1, false, cam);
+    tank.update(1 / 60, false, 0, 1, false, cam);
     expect(barrel.position.x).toBeLessThan(-0.25);
     for (let i = 0; i < 90; i++) tank.update(1 / 60, false, 0, 1, false, cam);
     expect(barrel.position.x).toBeCloseTo(0, 3);

@@ -4,7 +4,7 @@ import { HealthBar, selectionRing } from './HealthBar.ts';
 import { accentMaterial, bodyMaterial, climateUniforms, eraUnitBodyMaterial, glassMaterial, unitPartMaterial } from './materials.ts';
 import { layers, type ModelLayers } from './models/kit.ts';
 import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts';
-import { LEG, LEG_SIDE, NECK, type SoldierMotion, type SoldierPose } from './models/soldiers.ts';
+import { LEG, LEG_SIDE, NECK, type SoldierMotion, type SoldierPose, type WeaponProfile } from './models/soldiers.ts';
 import { poseArm } from './armRig.ts';
 import { footAt, gaitFor, hipReach, smoothstep, solveLeg, spring, type FootPose, type Gait, type LegAngles } from './squadGait.ts';
 import type { ModId } from '../../../shared/sim/modernization.ts';
@@ -14,6 +14,9 @@ import type { SandField } from './sandField.ts';
 import { SHIP_PROFILES, ShipFloat, type ShipClass } from './water/ShipFloat.ts';
 import { waterField } from './water/WaterField.ts';
 import { contactsFor, FLAT_GROUND, VEHICLE_PROFILES, VehicleMotion, vehicleClass, type VehicleGround } from './vehicleMotion.ts';
+
+/** Tiro de um soldado: boca e direção da arma no mundo, a arma (perfil) e a posição dele na esquadra. */
+export type SquadShot = (pos: THREE.Vector3, dir: THREE.Vector3, weapon: WeaponProfile, index: number) => void;
 
 const tmpM = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion();
@@ -409,6 +412,8 @@ export class UnitVisual {
       hy: number;
       hyVel: number;
       shot: number;
+      /** Tiro esperando o instante do disparo deste soldado (sai da boca da arma dele, `releaseShot`). */
+      fire: boolean;
       seed: number;
     }[];
     clock: number;
@@ -452,8 +457,17 @@ export class UnitVisual {
   private pitchTilt = 0;
   /** Coice do disparo na suspensão (1 no tiro, decai). */
   private fireKick = 0;
+  /**
+   * Coice do disparo nos veículos (19/12), em molas: o chassi balança contra o rumo do cano (arfagem com a torre à
+   * frente, rolagem com ela de lado) e assenta em duas ou três oscilações; a torre levanta o cano um pouco e escorrega
+   * para trás no anel. A força sai do recuo do cano (`guns[].recoil`): canhão de tanque forte, automático leve.
+   */
+  private readonly hullPitch = { x: 0, v: 0 };
+  private readonly hullRoll = { x: 0, v: 0 };
+  private readonly turretRock = { x: 0, v: 0 };
+  private kickAmp = 0;
   /** Canos: o recuo de cada um (1 no disparo, volta a 0) e o próximo a atirar (antiaérea alterna). */
-  private readonly guns: { barrel: THREE.Group; recoil: number; spin: number; def: NonNullable<ReturnType<typeof unitModel>['guns']>[number] }[] = [];
+  private readonly guns: { barrel: THREE.Group; recoil: number; spin: number; age: number; def: NonNullable<ReturnType<typeof unitModel>['guns']>[number] }[] = [];
   /** Mira forçada por um instante (o CIWS vira para os foguetes que derruba): ângulo no plano e segundos restantes. */
   private aimHold: { angle: number; left: number } | null = null;
   private nextGun = 0;
@@ -654,7 +668,7 @@ export class UnitVisual {
       }
       mount.add(barrel);
       this.turret.add(mount);
-      this.guns.push({ barrel, recoil: 0, spin: 0, def });
+      this.guns.push({ barrel, recoil: 0, spin: 0, age: 1, def });
     }
     if (model.pod && this.turret) {
       this.pod = new THREE.Group();
@@ -823,6 +837,7 @@ export class UnitVisual {
         hy: def.hip[1],
         hyVel: 0,
         shot: 1,
+        fire: false,
         // cada soldado tem o seu ritmo de respiração e de troca de apoio (não se mexem todos juntos)
         seed: i * 2.39 + (this.id % 7) * 0.61,
       };
@@ -993,6 +1008,7 @@ export class UnitVisual {
         man.back.v -= w.back * 28;
         man.recoil.v += w.shove * 26;
       }
+      const releasing = man.fire && man.shot >= 0;
       spring(man.flip, 0, 30, 0.5, dt);
       spring(man.recoil, 0, 15, 0.62, dt);
       // o tronco balança para trás com o coice (~1,4° no fuzil), menos ajoelhado (o corpo apoiado segura mais)
@@ -1028,6 +1044,7 @@ export class UnitVisual {
       armsM.multiply(tmpM.makeTranslation(man.back.x, 0, 0));
       armsM.premultiply(shoulderM);
       for (const mesh of sq.parts[d.arms]!) mesh.setMatrixAt(man.armsSlot, armsM);
+      if (releasing) this.releaseShot(i, armsM, sq.parts[d.arms]![0]);
       // braços (IK): do ombro, que sobe e avança um pouco com a arma no ombro (clavícula) e acompanha o passo, até o
       // pulso preso na arma
       const shouldered = 1 - THREE.MathUtils.clamp(Math.abs(man.arm.x) / 0.5, 0, 1);
@@ -1066,12 +1083,74 @@ export class UnitVisual {
     for (const part of equipmentParts(this.type, mods, equipmentFit(this.type, this.era), this.era)) (part.userData.onTurret && this.turret ? this.turretEquipment : this.equipment).add(part);
   }
 
+  /** Tiros da esquadra (19/12): cada soldado armado dispara no seu tempo, da boca da própria arma. */
+  private volley: { cb: SquadShot; age: number } | null = null;
+
+  /**
+   * Disparo da esquadra: igual a `onFire` (cada soldado dá o coice no seu tempo), e `cb` recebe a boca e a direção da
+   * arma de cada soldado armado no quadro em que ele atira. Devolve falso quando a unidade não é uma esquadra.
+   */
+  fireSquad(cb: SquadShot): boolean {
+    if (!this.squad) return false;
+    this.onFire();
+    // um tiro ainda pendente sai agora, do jeito que der (nova rajada antes da anterior terminar)
+    this.flushVolley();
+    let any = false;
+    for (const man of this.squad.men) if ((man.fire = man.def.weapon.kick > 0)) any = true;
+    this.volley = any ? { cb, age: 0 } : null;
+    return true;
+  }
+
+  private releaseShot(i: number, arms: THREE.Matrix4, mesh: THREE.Object3D | undefined): void {
+    const man = this.squad!.men[i]!;
+    man.fire = false;
+    const v = this.volley;
+    if (!v) return;
+    const pos = new THREE.Vector3(...man.def.muzzle).applyMatrix4(arms);
+    const dir = new THREE.Vector3(1, 0, 0).transformDirection(arms);
+    if (mesh) {
+      mesh.updateWorldMatrix(true, false);
+      pos.applyMatrix4(mesh.matrixWorld);
+      dir.transformDirection(mesh.matrixWorld);
+    }
+    v.cb(pos, dir, man.def.weapon, i);
+    if (!this.squad!.men.some((m) => m.fire)) this.volley = null;
+  }
+
+  /** Solta o que sobrou da rajada pela boca da esquadra (unidade sem pose por um tempo: longe ou escondida). */
+  private flushVolley(): void {
+    const v = this.volley;
+    if (!v || !this.squad) return;
+    this.volley = null;
+    const dir = new THREE.Vector3(Math.cos(this.drawnFacing), 0, Math.sin(this.drawnFacing));
+    this.squad.men.forEach((man, i) => {
+      if (!man.fire) return;
+      man.fire = false;
+      v.cb(this.muzzleWorld(), dir.clone(), man.def.weapon, i);
+    });
+  }
+
   onFire(): void {
     this.recoil = 1;
     // esquadra: cada soldado dá o seu tiro, um pouco depois do outro
     if (this.squad) for (const man of this.squad.men) man.shot = -man.def.delay - Math.random() * 0.04;
     // veículo de rodas: o tiro empurra o chassi para trás na suspensão (a traseira afunda e volta)
     if (!this.model.motion.treads) this.fireKick = 1;
+    // veículo sem projétil desenhado: o coice vem aqui (com projétil, a cada tiro em `fireGun`)
+    if (!this.model.shot) this.shotKick(0.2);
+  }
+
+  /** Impulso do tiro no chassi e na torre (veículos), na direção do cano; `recoil` é o recuo do cano do modelo. */
+  private shotKick(recoil: number): void {
+    if (UNITS[this.type].armor !== 'vehicle' || UNITS[this.type].naval || this.squad) return;
+    const amp = THREE.MathUtils.clamp(recoil / 0.32, 0.25, 1.3);
+    this.kickAmp = amp;
+    // mais massa nas lagartas: o tanque balança menos que o blindado de rodas com o mesmo tiro
+    const mass = this.model.motion.treads ? 0.75 : 1;
+    const a = this.turret ? this.turretAngle : 0;
+    this.hullPitch.v += amp * 0.34 * mass * Math.cos(a);
+    this.hullRoll.v += amp * 0.34 * mass * Math.sin(a);
+    this.turretRock.v += amp * 0.55;
   }
 
   /** Cada foguete que sai sacode o casulo um pouco (sem mexer no chassi). */
@@ -1109,6 +1188,7 @@ export class UnitVisual {
   fireGun(outPos: THREE.Vector3, outDir: THREE.Vector3): void {
     if (!this.guns.length) {
       this.recoil = 1;
+      this.shotKick(0.2);
       this.muzzleWorld(outPos);
       outDir.set(Math.cos(this.drawnFacing), 0, Math.sin(this.drawnFacing)).normalize();
       return;
@@ -1116,7 +1196,10 @@ export class UnitVisual {
     const g = this.guns[this.nextGun % this.guns.length]!;
     this.nextGun++;
     g.recoil = 1;
+    g.age = 0;
     g.spin = 1;
+    this.recoil = 1;
+    this.shotKick(g.def.recoil);
     const mount = g.barrel.parent!;
     mount.updateWorldMatrix(true, false);
     outPos.set(...g.def.muzzle).applyMatrix4(mount.matrixWorld);
@@ -1259,6 +1342,7 @@ export class UnitVisual {
       this.tubeOpen += ((this.tubeWant ? 1 : 0) - this.tubeOpen) * Math.min(1, dt * 3);
       this.tube.rotation.x = this.tubeOpen * 1.9;
     }
+    if (this.volley && (this.volley.age += dt) > 0.6) this.flushVolley();
     if (!animate) {
       // soldados: o rumo desenhado segue com atraso (poseSquad); não volta ao da tropa nos quadros sem animação
       if (!this.squad) this.body.rotation.y = -this.drawnFacing;
@@ -1288,12 +1372,22 @@ export class UnitVisual {
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       this.turretAngle += diff * Math.min(1, dt * (this.model.turretSlew ?? 5));
       this.turret.rotation.y = this.turretAngle;
-      this.turret.position.x = this.model.turretPivot[0] - this.recoil * 0.08;
+      // a torre escorrega um pouco para trás no anel, no eixo do cano (não no do chassi), e o cano sobe no coice
+      const slide = this.recoil * this.recoil * (this.guns.length ? 0.025 : 0.06) * Math.max(0.4, this.kickAmp);
+      this.turret.position.x = this.model.turretPivot[0] - Math.cos(this.turretAngle) * slide;
+      this.turret.position.z = this.model.turretPivot[2] + Math.sin(this.turretAngle) * slide;
+      spring(this.turretRock, 0, 15, 0.42, dt);
+      this.turret.rotation.z = this.turretRock.x * 0.5;
     }
+    spring(this.hullPitch, 0, this.model.motion.treads ? 11 : 9, this.model.motion.treads ? 0.32 : 0.26, dt);
+    spring(this.hullRoll, 0, this.model.motion.treads ? 12 : 10, 0.3, dt);
     this.recoil = Math.max(0, this.recoil - dt * 4);
     // recuo do cano: volta rápida no disparo e retorno amortecido (sistema hidráulico)
     for (const g of this.guns) {
-      g.barrel.position.x = -g.def.recoil * (g.recoil > 0.85 ? 1 : Math.pow(g.recoil / 0.85, 2));
+      // o cano corre para trás em ~45 ms (o clarão nasce na boca antes de ela sair do lugar), segura e volta
+      g.age += dt;
+      const travel = g.def.recoil > 0.05 ? smoothstep(0, 0.045, g.age) : 1;
+      g.barrel.position.x = -g.def.recoil * travel * (g.recoil > 0.85 ? 1 : Math.pow(g.recoil / 0.85, 2));
       g.recoil = Math.max(0, g.recoil - dt * (g.def.recoil > 0.3 ? 1.6 : 6));
       // Gatling: o feixe gira forte na rajada e perde velocidade aos poucos depois dela
       if (g.def.spin && g.spin > 0) {
@@ -1356,13 +1450,12 @@ export class UnitVisual {
       // veículo (14/12): pose das molas + vibração do motor e da marcha + coice do tiro (rodas)
       const vib = this.vm.vibration();
       this.fireKick *= Math.exp(-dt * 6);
-      const kick = this.fireKick * Math.sin((1 - this.fireKick) * Math.PI * 1.6) * 0.035;
       this.vmY = vp.y + vib.y;
       this.vmOffX = vp.x - this.renderPos.x;
       this.vmOffZ = vp.z - this.renderPos.y;
       this.group.position.set(vp.x, this.vmY + this.airborne, vp.z);
-      this.body.rotation.x = vp.roll;
-      this.body.rotation.z = vp.pitch + vib.pitch + kick;
+      this.body.rotation.x = vp.roll + this.hullRoll.x;
+      this.body.rotation.z = vp.pitch + vib.pitch + this.hullPitch.x;
       this.emitDust(vp.speed);
     } else {
       // suspensão: o chassi inclina para fora nas curvas, afunda a traseira ao acelerar e a
@@ -1384,11 +1477,10 @@ export class UnitVisual {
       if (moving) this.bob += dt * 9;
       const rumble = moving ? Math.sin(this.bob) * 0.012 + Math.sin(this.bob * 2.3) * 0.006 : 0;
       this.fireKick *= Math.exp(-dt * 6);
-      // mola amortecida: afunda a traseira no tiro e volta passando um pouco do ponto
-      const kick = this.fireKick * Math.sin((1 - this.fireKick) * Math.PI * 1.6) * 0.035;
+      // coice nas molas (`shotKick`): afunda a traseira no tiro e volta passando um pouco do ponto
       if (!fp) {
-        this.body.rotation.x = this.roll;
-        this.body.rotation.z = this.pitchTilt + rumble + kick;
+        this.body.rotation.x = this.roll + this.hullRoll.x;
+        this.body.rotation.z = this.pitchTilt + rumble + this.hullPitch.x;
       }
     }
     this.hp.set(hpFraction);

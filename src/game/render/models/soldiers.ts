@@ -197,6 +197,8 @@ export interface SoldierPose {
   stealth: number;
   /** Sniper e observador (17/12): ajoelham para mirar e quando camuflados, em vez da base de tiro em pé. */
   kneel: boolean;
+  /** Boca da arma no referencial da peça dos braços (o ombro): de onde sai o tiro deste soldado (19/12). */
+  muzzle: V3;
 }
 
 /**
@@ -1225,6 +1227,7 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
     weapon: WEAPON_PROFILES[def.arms],
     stealth: kit === 'spy' ? 1 : 0,
     kneel: kit === 'sniper' || kit === 'spotter',
+    muzzle: c.muzzles!.get(arms)!,
   });
   return muzzleOf(hip, c.muzzles!.get(arms)!);
 }
@@ -1431,6 +1434,7 @@ export function civilianMotion(dress: CivilDress | null = null): SoldierMotion {
         weapon: { freq: 6, damp: 0.5, heave: 0.6, kick: 0, back: 0, rest: 0, shove: 0 },
         stealth: 0,
         kneel: false,
+        muzzle: [0, 0, 0],
       },
     ],
   };

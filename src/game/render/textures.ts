@@ -418,6 +418,67 @@ export function streakTexture(): THREE.Texture {
 }
 
 /**
+ * Pétala do clarão de boca (19/12): chama vista de lado, larga e quente na boca (esquerda, u = 0) e afinando em ponta
+ * irregular para a frente. Branca com o degradê na transparência (o material dá a cor); usada em quads cruzados.
+ */
+export function muzzleFlameTexture(): THREE.Texture {
+  return cached('muzzle-flame', () => {
+    const w = 128;
+    const h = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d')!;
+    const img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const u = x / (w - 1);
+        const v = Math.abs(y / (h - 1) - 0.5) * 2;
+        // perfil: abre logo depois da boca e afina até a ponta, com duas línguas (ondulação no comprimento)
+        const width = Math.sin(Math.min(1, u * 3.2) * Math.PI * 0.5) * Math.pow(1 - u, 0.9) * (0.82 + 0.18 * Math.sin(u * 19));
+        const edge = width > 0 ? 1 - Math.min(1, v / Math.max(width, 1e-3)) : 0;
+        const a = Math.pow(Math.max(0, edge), 1.4) * Math.pow(1 - u, 0.6) + Math.exp(-(u * u * 60 + v * v * 8)) * 0.8;
+        const i = (y * w + x) * 4;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+        img.data[i + 3] = Math.round(Math.min(1, a) * 255);
+      }
+    ctx.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  });
+}
+
+/** Estrela do clarão de boca (19/12): o clarão visto de frente, núcleo redondo com cinco pontas finas e desiguais. */
+export function muzzleStarTexture(): THREE.Texture {
+  return cached('muzzle-star', () => {
+    const size = 128;
+    const [canvas, ctx] = canvasOf(size);
+    const img = ctx.createImageData(size, size);
+    const rays = [1, 0.7, 0.92, 0.6, 0.85];
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const dx = x / (size - 1) - 0.5;
+        const dy = y / (size - 1) - 0.5;
+        const r = Math.hypot(dx, dy) * 2;
+        const ang = Math.atan2(dy, dx) + Math.PI;
+        const k = (ang / (Math.PI * 2)) * rays.length;
+        const ray = rays[Math.floor(k) % rays.length]!;
+        const f = Math.abs((k % 1) - 0.5) * 2;
+        const spike = Math.pow(f, 10) * Math.max(0, 1 - r / ray);
+        const a = Math.min(1, Math.exp(-r * r * 22) + spike * 0.9 + Math.exp(-r * r * 5) * 0.25);
+        const i = (y * size + x) * 4;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+        img.data[i + 3] = Math.round(a * 255);
+      }
+    ctx.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  });
+}
+
+/**
  * Sombra macia no chão (07/12), para usar como `alphaMap`: o WebGL lê a máscara pelo canal verde, então o degradê é
  * de cinza sobre fundo preto opaco. A `glowTexture` (branca, com o degradê só na transparência) dava verde quase 1 em
  * todo o disco: a sombra dos aviões e do drone saía uma mancha escura uniforme, de borda dura.

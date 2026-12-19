@@ -209,6 +209,10 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Indicadores de dano (19/12, 2.5.2): barra de vida animada (`HealthBar.tick`: corre, rastro do golpe, pulso, fade) e números
   de dano (`render/DamageNumbers.ts`, malha instanciada única, tamanho fixo em px) pela queda de vida entre snapshots
   (`GameRuntime.damageNumber`). Só visual: nunca lê nem muda a regra do dano.
+- Disparos (19/12, 2.5.2): cada soldado atira da boca da própria arma no quadro do próprio coice (`UnitVisual.fireSquad`,
+  `SoldierPose.muzzle`; sem pose por 0,6 s, sai pela boca da esquadra); clarão em pétalas cruzadas no eixo do cano + estrela
+  (`Effects.muzzleFlash`, `brake`/`smoke`); coice do veículo em molas pelo rumo do cano (`shotKick`, `hullPitch/hullRoll`,
+  `turretRock`) e cano que corre para trás em ~45 ms. Teste em `src/test/disparo.test.ts`. Só visual.
 - Som e fogo (`docs/SOM_FLARE_E_INCENDIO.md`, 08/12, 1.8.8): tiros e explosões tratados pela distância (`combatPost`:
   ar, reverberação, eco `echoBus`, atraso e subgrave; o `combatGlue` desfaz o ganho automático do compressor do Web Audio),
   flare nos clarões (`Effects.lensFlare`) e prédios abaixo de 60% da vida pegando fogo (`render/FireLayer.ts`, luz própria

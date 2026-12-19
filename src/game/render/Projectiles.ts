@@ -136,21 +136,24 @@ export class Projectiles {
     r.fired = true;
     const heavy = r.kind === 'apfsds' || r.kind === 'howitzer' || r.kind === 'twin';
     // clarão na boca (estrela de fogo) e luz no entorno
-    this.effects.muzzleFlash(tmpA, tmpDir, heavy ? 0.75 : 0.28);
+    // canhão e obus com freio de boca (jatos para os lados); rajadas deixam um fio de fumaça a cada tiro
+    this.effects.muzzleFlash(tmpA, tmpDir, heavy ? 0.75 : 0.28, { brake: r.kind === 'apfsds' || r.kind === 'howitzer', smoke: r.kind === 'gatling' ? 0 : heavy ? 3 : 1 });
     if (heavy) {
       this.effects.light(tmpA, '#ffcf8a', r.kind === 'howitzer' ? 70 : r.kind === 'twin' ? 35 : 45, 10, 0.14);
       // fumaça da boca: anel que se abre para a frente e para os lados, e poeira levantada no chão
+      // (19/12) velocidades diferentes para a frente: os puffs formam um cone contínuo a partir da boca, sem bola solta
       for (let k = 0; k < 5; k++) {
         const a = (k / 5) * Math.PI * 2;
-        this.emit(tmpB.copy(tmpA).addScaledVector(tmpDir, 0.3), {
-          life: 1.6 + Math.random() * 0.6,
-          size0: 0.35,
-          size1: 1.6,
-          peak: 0.55,
+        const fwd = 0.35 + k * 0.45;
+        this.emit(tmpB.copy(tmpA).addScaledVector(tmpDir, 0.1 + k * 0.06), {
+          life: 1.4 + Math.random() * 0.6,
+          size0: 0.22 + k * 0.05,
+          size1: 1 + k * 0.18,
+          peak: 0.5,
           tone: 0.92,
-          vx: tmpDir.x * 2.2 + Math.cos(a) * 0.9,
-          vy: tmpDir.y * 2.2 + 0.25,
-          vz: tmpDir.z * 2.2 + Math.sin(a) * 0.9,
+          vx: tmpDir.x * fwd + Math.cos(a) * 0.45,
+          vy: tmpDir.y * fwd + 0.25,
+          vz: tmpDir.z * fwd + Math.sin(a) * 0.45,
         });
       }
       this.emit(tmpB.set(tmpA.x, 0.2, tmpA.z), { life: 1.8, size0: 0.8, size1: 2.6, peak: 0.35, tone: 0.8, vy: 0.2 });

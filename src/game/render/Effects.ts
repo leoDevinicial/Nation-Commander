@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { climateUniforms } from './materials.ts';
 import type { FireLayer } from './FireLayer.ts';
-import { glowTexture, streakTexture } from './textures.ts';
+import { glowTexture, muzzleFlameTexture, muzzleStarTexture, streakTexture } from './textures.ts';
 import { EXPLOSIONS, spawnExplosion, type ExplosionName, type ExplosionPreset } from './vfx/explosions.ts';
 import { addHeat, stepHeat } from './vfx/heat.ts';
 import { LensFlares } from './vfx/LensFlares.ts';
@@ -55,6 +55,28 @@ interface PooledLight {
  * Efeitos curtos e contidos: traçantes, clarões e explosões. Disparos e explosões também acendem
  * por um instante o entorno (luzes pontuais de um conjunto fixo, conforme o preset gráfico).
  */
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+const tmpSide = new THREE.Vector3();
+const tmpJet = new THREE.Vector3();
+const tmpJet2 = new THREE.Vector3();
+const tmpPos = new THREE.Vector3();
+
+/** Dois quads cruzados ao longo de +x (de 0 a 1), um no plano XY e outro no XZ: a chama do clarão vista de lado. */
+function flameCrossGeometry(): THREE.BufferGeometry {
+  const a = new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0);
+  const b = a.clone().rotateX(Math.PI / 2);
+  const pos = [...a.attributes.position!.array, ...b.attributes.position!.array];
+  const uv = [...a.attributes.uv!.array, ...b.attributes.uv!.array];
+  const idx = [...a.index!.array, ...[...b.index!.array].map((i) => i + 4)];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  a.dispose();
+  b.dispose();
+  return g;
+}
+
 export class Effects {
   private readonly lights: PooledLight[] = [];
   private readonly items: Effect[] = [];
@@ -145,7 +167,7 @@ export class Effects {
    * acesa de uma vez), com clarão na boca na hora da saída e um pouco de poeira ou faísca no impacto. `delay` atrasa
    * a saída (rajadas e pelotões não disparam todos no mesmo quadro).
    */
-  bullet(from: THREE.Vector3, to: THREE.Vector3, o: { heavy?: boolean; delay?: number; speed?: number; suppressed?: boolean } = {}): void {
+  bullet(from: THREE.Vector3, to: THREE.Vector3, o: { heavy?: boolean; delay?: number; speed?: number; suppressed?: boolean; dir?: THREE.Vector3 } = {}): void {
     if (this.items.length >= this.cap) return;
     const heavy = !!o.heavy;
     const delay = o.delay ?? 0;
@@ -171,7 +193,8 @@ export class Effects {
         if (el < 0) return;
         if (!fired) {
           fired = true;
-          this.muzzleFlash(from, dir, heavy ? 0.42 : o.suppressed ? 0.08 : 0.22);
+          // o clarão segue o cano (`o.dir`, a arma do soldado) e não a linha até o alvo; o supressor quase não solta fumaça
+          this.muzzleFlash(from, o.dir ?? dir, heavy ? 0.42 : o.suppressed ? 0.08 : 0.22, { smoke: o.suppressed ? 0 : 1 });
           if (heavy) this.glow(from, '#ffd59a', 22, 8, 0.1);
         }
         const k = Math.min(1, el / flight);
@@ -235,6 +258,8 @@ export class Effects {
     add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false })));
     add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: glowTexture(), color: '#000000', transparent: true, depthWrite: false, opacity: 0 })));
     add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide })));
+    // pétalas do clarão de boca (19/12)
+    add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: muzzleFlameTexture(), color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
     add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#6b6a66', transparent: true, depthWrite: false, roughness: 1 })));
     add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), transparent: true, depthWrite: false })));
     add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), transparent: true, depthWrite: false, fog: false })));
@@ -715,29 +740,95 @@ export class Effects {
   }
 
   /**
-   * Clarão de boca de cano: brilho macio (sem borda) e um jato curto de fogo à frente, que somem em
-   * poucos centésimos de segundo; respeita a profundidade (não aparece por cima dos prédios).
+   * Clarão de boca de cano (19/12, refeito): a chama vista de lado é um par de quads cruzados no eixo do cano (pétala
+   * que abre e afina para a frente, com uma língua menor girada), a vista de frente é a estrela de pontas desiguais, e
+   * o núcleo é o brilho macio na boca. Dura 2–4 quadros. `brake` (canhão com freio de boca) solta dois jatos para os
+   * lados; `smoke` deixa um fio de fumaça que sai para a frente e sobe. Respeita a profundidade.
    */
-  muzzleFlash(at: THREE.Vector3, dir: THREE.Vector3, size: number): void {
+  muzzleFlash(at: THREE.Vector3, dir: THREE.Vector3, size: number, o: { brake?: boolean; smoke?: number } = {}): void {
     if (this.items.length >= this.cap) return;
-    const map = glowTexture();
-    const parts: [number, number, string][] = [
-      [0, 1, '#ffe6a8'],
-      [0.45, 0.75, '#ffb453'],
-      [0.9, 0.5, '#ff8a2a'],
-    ];
-    for (const [ahead, scale, color] of parts) {
-      const m = new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-      const sp = new THREE.Sprite(m);
-      sp.position.copy(at).addScaledVector(dir, ahead * size);
-      const sz = size * scale * (0.85 + Math.random() * 0.3);
-      this.add(sp, 0.07 + size * 0.03, (t) => {
-        sp.scale.setScalar(sz * (1 + t * 0.6));
-        m.opacity = Math.pow(1 - t, 1.5);
-      }, () => m.dispose());
+    const life = 0.045 + size * 0.04;
+    // núcleo na boca
+    const core = new THREE.SpriteMaterial({ map: glowTexture(), color: '#fff0c8', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const cs = new THREE.Sprite(core);
+    cs.position.copy(at).addScaledVector(dir, size * 0.12);
+    const cz = size * (0.8 + Math.random() * 0.25);
+    this.add(cs, life * 1.3, (t) => {
+      cs.scale.setScalar(cz * (1 + t * 0.5));
+      core.opacity = Math.pow(1 - t, 1.6);
+    }, () => core.dispose());
+    // estrela de frente, girada ao acaso a cada tiro
+    const star = new THREE.SpriteMaterial({ map: muzzleStarTexture(), color: '#ffcf7a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, rotation: Math.random() * Math.PI * 2 });
+    const ss = new THREE.Sprite(star);
+    ss.position.copy(at).addScaledVector(dir, size * 0.3);
+    const sz = size * (1.1 + Math.random() * 0.4);
+    this.add(ss, life, (t) => {
+      ss.scale.setScalar(sz * (0.85 + t * 0.4));
+      star.opacity = 0.9 * (1 - t);
+    }, () => star.dispose());
+    // chama de lado: comprimento e abertura variam a cada tiro (nenhum clarão igual ao outro)
+    this.flameCross(at, dir, size * (1.5 + Math.random() * 0.7), size * (0.5 + Math.random() * 0.2), life, '#ffc46a');
+    if (o.brake) {
+      // freio de boca: dois jatos curtos para os lados, no plano do chão
+      tmpSide.set(-dir.z, 0, dir.x);
+      if (tmpSide.lengthSq() < 1e-6) tmpSide.set(1, 0, 0);
+      tmpSide.normalize();
+      for (const s of [1, -1]) {
+        tmpJet.copy(tmpSide).multiplyScalar(s).addScaledVector(dir, 0.35).normalize();
+        this.flameCross(tmpPos.copy(at).addScaledVector(dir, size * 0.08), tmpJet, size * 0.75, size * 0.32, life * 0.9, '#ffb25a');
+      }
+    }
+    if (o.smoke && this.density > 0.3) {
+      // fio de fumaça da boca: sai com o gás para a frente, perde velocidade e sobe com o vento
+      const n = Math.max(1, Math.round(o.smoke * (0.5 + this.density * 0.5)));
+      for (let i = 0; i < n; i++) {
+        const sp = 0.6 + Math.random() * 0.8;
+        this.smokeField.emit({
+          x: at.x + dir.x * size * 0.4,
+          y: at.y + dir.y * size * 0.4,
+          z: at.z + dir.z * size * 0.4,
+          vx: dir.x * sp * (1 + size),
+          vy: dir.y * sp + 0.25,
+          vz: dir.z * sp * (1 + size),
+          life: 0.7 + Math.random() * 0.5 + size * 0.6,
+          delay: i * 0.03,
+          s0: size * 0.25,
+          s1: size * (0.9 + Math.random() * 0.4),
+          grow: 0.45,
+          drag: 3,
+          windK: 0.6,
+          r: 0.78,
+          g: 0.77,
+          b: 0.74,
+          r1: 0.84,
+          g1: 0.83,
+          b1: 0.8,
+          alpha: 0.32,
+        });
+      }
     }
     this.lensFlare(at, size * 4.2, '#ffd9a0', 0.06 + size * 0.05, 0.75);
   }
+
+  /** Par de pétalas cruzadas no eixo `dir` (chama do clarão vista de lado), aditivas, que abrem e apagam. */
+  private flameCross(at: THREE.Vector3, dir: THREE.Vector3, length: number, width: number, life: number, color: string): void {
+    if (this.items.length >= this.cap) return;
+    this.flameGeo ??= flameCrossGeometry();
+    const m = new THREE.MeshBasicMaterial({ map: muzzleFlameTexture(), color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const mesh = new THREE.Mesh(this.flameGeo, m);
+    mesh.position.copy(at);
+    mesh.quaternion.setFromUnitVectors(X_AXIS, tmpJet2.copy(dir).normalize());
+    mesh.rotateX(Math.random() * Math.PI);
+    mesh.frustumCulled = false;
+    this.add(mesh, life, (t) => {
+      // abre rápido (o gás sai da boca) e apaga encolhendo na largura
+      const open = 1 - Math.pow(1 - Math.min(1, t * 2.2), 2);
+      mesh.scale.set(length * (0.55 + 0.45 * open), width * (1 - t * 0.45), width * (1 - t * 0.45));
+      m.opacity = Math.pow(1 - t, 1.3);
+    }, () => m.dispose());
+  }
+
+  private flameGeo: THREE.BufferGeometry | null = null;
 
   /**
    * Flare de lente (08/12): raio horizontal na tela sobre um clarão (disparo, explosão, ignição), que acende de uma
@@ -1005,6 +1096,7 @@ export class Effects {
     for (const l of this.lights) l.light.removeFromParent();
     this.lights.length = 0;
     this.sphereGeo.dispose();
+    this.flameGeo?.dispose();
     this.lineMatLight.dispose();
     this.lineMatHeavy.dispose();
     if (this.keeperGroup) {

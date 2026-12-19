@@ -40,7 +40,7 @@ import type { Dock } from './render/caravanDock.ts';
 import { climateUniforms, cloudUniforms, disposeMaterials, fogUniforms, setCloudShadows, weatherUniforms, windUniforms } from './render/materials.ts';
 import { disposeBuildingModels } from './render/models/buildingModels.ts';
 import { disposeCitizenModel, disposeUnitModels, unitModel, unitModelKey } from './render/models/unitModels.ts';
-import { setSoldierTheater } from './render/models/soldiers.ts';
+import { setSoldierTheater, WEAPON_PROFILES } from './render/models/soldiers.ts';
 import { NuclearBlast } from './render/NuclearBlast.ts';
 import { TsunamiWave } from './render/TsunamiWave.ts';
 import { tsunamiField } from '../../shared/sim/tsunami.ts';
@@ -1806,23 +1806,40 @@ export class GameRuntime {
     } else if (e.type === 'shot') {
       const attacker = this.units.get(e.attackerId);
       const heavy = attacker ? attacker.visual.type === 'tank' : true;
-      attacker?.visual.onFire();
       const target = this.units.get(e.targetId);
       const tp = target ? target.visual.drawnXY.clone() : new THREE.Vector2(e.to.x, e.to.y);
-      const from = attacker ? attacker.visual.muzzleWorld() : new THREE.Vector3(e.from.x, 2, e.from.y);
       const to = new THREE.Vector3(tp.x, target ? 0.7 : 1.4, tp.y);
-      // antitanque: foguete da bazuca com sopro traseiro e o impacto compacto próprio
-      if (attacker?.visual.type === 'at_infantry') this.effects.rocketShot(from, to, Math.random() * 0.15);
-      // sniper (17/12): um tiro só, rápido, com o clarão pequeno do supressor
-      else if (attacker?.visual.type === 'sniper') this.effects.bullet(from, to, { speed: 140, suppressed: true });
-      else if (heavy) this.effects.tracer(from, to, true);
-      else {
-        // rajada curta de 2 a 3 tiros, com atraso inicial próprio e um pouco de dispersão no alvo
-        const n = 2 + (Math.random() < 0.4 ? 1 : 0);
-        const start = Math.random() * 0.12;
-        for (let k = 0; k < n; k++) {
-          const spread = new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.5);
-          this.effects.bullet(from, to.clone().add(spread), { delay: start + k * (0.08 + Math.random() * 0.04) });
+      // esquadra (19/12): cada soldado armado atira no instante do próprio coice, da boca da própria arma
+      const type = attacker?.visual.type;
+      const atPick = Math.random() < 0.5 ? 0 : 1;
+      const squad = attacker?.visual.fireSquad((from, dir, w, i) => {
+        const aim = () => to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.5));
+        if (type === 'at_infantry') {
+          // um foguete por tiro, de um dos dois atiradores (alternado ao acaso); o municiador não atira
+          if (w === WEAPON_PROFILES.at && i === atPick) this.effects.rocketShot(from, to, 0);
+        } else if (w === WEAPON_PROFILES.marksman) this.effects.bullet(from, to, { speed: 140, suppressed: true, dir });
+        else if (type !== 'sniper') {
+          // fuzil: um ou dois tiros; metralhadora: rajada curta de três
+          const n = w === WEAPON_PROFILES.mg ? 3 : Math.random() < 0.4 ? 2 : 1;
+          for (let k = 0; k < n; k++) this.effects.bullet(from, aim(), { delay: k * (w === WEAPON_PROFILES.mg ? 0.07 : 0.1 + Math.random() * 0.04), dir });
+        }
+      });
+      if (!squad) {
+        attacker?.visual.onFire();
+        const from = attacker ? attacker.visual.muzzleWorld() : new THREE.Vector3(e.from.x, 2, e.from.y);
+        // antitanque: foguete da bazuca com sopro traseiro e o impacto compacto próprio
+        if (attacker?.visual.type === 'at_infantry') this.effects.rocketShot(from, to, Math.random() * 0.15);
+        // sniper (17/12): um tiro só, rápido, com o clarão pequeno do supressor
+        else if (attacker?.visual.type === 'sniper') this.effects.bullet(from, to, { speed: 140, suppressed: true });
+        else if (heavy) this.effects.tracer(from, to, true);
+        else {
+          // rajada curta de 2 a 3 tiros, com atraso inicial próprio e um pouco de dispersão no alvo
+          const n = 2 + (Math.random() < 0.4 ? 1 : 0);
+          const start = Math.random() * 0.12;
+          for (let k = 0; k < n; k++) {
+            const spread = new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.5);
+            this.effects.bullet(from, to.clone().add(spread), { delay: start + k * (0.08 + Math.random() * 0.04) });
+          }
         }
       }
     } else if (e.type === 'destroyed') {
