@@ -106,8 +106,7 @@ describe('modelos dos soldados', () => {
     // na infantaria (animada) cada soldado é articulado: tronco, braços com a arma e pernas em peças à parte
     const inf = unitModel('infantry').motion.soldiers;
     expect(inf?.soldiers.length).toBe(3);
-    // duas pernas: a do soldado-piloto da ponta (19/12, docs/SOLDADO_PILOTO.md) e a dos outros dois
-    expect(inf?.legs.length).toBe(2);
+    expect(inf?.legs.length).toBe(1);
   });
 });
 

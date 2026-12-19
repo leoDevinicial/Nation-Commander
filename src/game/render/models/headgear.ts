@@ -304,6 +304,32 @@ function combatHelmet(h: HeadLayers, look: HeadLook): void {
   a.add(new THREE.LatheGeometry([new THREE.Vector2(0.0893, 0.014), new THREE.Vector2(0.0888, 0.027)], seg), '#ffffff');
   // suporte da visão noturna na testa
   box(b, 0.012, 0.022, 0.032, HARDWARE, [0.086, 0.04, 0], [0, 0, -0.28]);
+  helmetOptions(b, look, seg);
+  onHead(h, b, a, [-0.006, 0.43, 0], 0.1, [1.07, 1, 1.02]);
+  if (look.earPro) earPro(h);
+  else if (fine())
+    // jugular até o queixo
+    tube(
+      h.b,
+      [
+        [-0.004, 0.43, -0.062],
+        [0.026, 0.372, -0.044],
+        [0.048, 0.354, 0],
+        [0.026, 0.372, 0.044],
+        [-0.004, 0.43, 0.062],
+      ],
+      0.004,
+      STRAP,
+      3,
+      5,
+    );
+}
+
+/**
+ * Óculos erguidos e rede com tiras de pano do capacete de combate, no referencial do capacete (19/12: separado para o
+ * capacete do padrão novo, `pilotSoldier.ts`, usar as mesmas peças).
+ */
+export function helmetOptions(b: PartBuilder, look: HeadLook, seg: number): void {
   if (look.gogglesUp) {
     b.add(new THREE.LatheGeometry([new THREE.Vector2(0.0905, 0.032), new THREE.Vector2(0.0885, 0.046)], seg), STRAP);
     tube(b, faceArcRaised(0.052), 0.016, FRAME, 4, 4, { ref: [0, 1, 0], ell: [0.9, 0.55] });
@@ -327,24 +353,6 @@ function combatHelmet(h: HeadLayers, look: HeadLook): void {
       egg(b, [Math.cos(ang) * r, y, Math.sin(ang) * r], [0.02, 0.0055, 0.014], col, 4, [0, -ang, -0.55]);
     }
   }
-  onHead(h, b, a, [-0.006, 0.43, 0], 0.1, [1.07, 1, 1.02]);
-  if (look.earPro) earPro(h);
-  else if (fine())
-    // jugular até o queixo
-    tube(
-      h.b,
-      [
-        [-0.004, 0.43, -0.062],
-        [0.026, 0.372, -0.044],
-        [0.048, 0.354, 0],
-        [0.026, 0.372, 0.044],
-        [-0.004, 0.43, 0.062],
-      ],
-      0.004,
-      STRAP,
-      3,
-      5,
-    );
 }
 
 /** Arco dos óculos erguidos sobre a aba (no referencial do capacete). */
@@ -353,7 +361,7 @@ function faceArcRaised(y: number): V3[] {
 }
 
 /** Abafadores eletrônicos por cima das orelhas, com o microfone na frente da boca. */
-function earPro(h: HeadLayers): void {
+export function earPro(h: HeadLayers): void {
   for (const s of [-1, 1]) {
     cyl(h.b, 0.027, 0.027, 0.024, CUP, [0.0, 0.418, s * 0.063], [Math.PI / 2, 0, 0], 7);
     if (fine()) cyl(h.b, 0.017, 0.017, 0.006, HARDWARE, [0.0, 0.418, s * 0.077], [Math.PI / 2, 0, 0], 7);
@@ -499,6 +507,11 @@ function fedora(h: HeadLayers, look: HeadLook): void {
  */
 export function buildHead(h: HeadLayers, look: HeadLook): void {
   buildFace(h, look);
+  buildCover(h, look);
+}
+
+/** Só a cobertura: capacete, chapéu ou capuz. */
+export function buildCover(h: HeadLayers, look: HeadLook): void {
   switch (look.helmet) {
     case 'combat':
       combatHelmet(h, look);

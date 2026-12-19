@@ -456,8 +456,10 @@ export const unitPartMaterial = (era: number): THREE.Material => {
  * Peças dos cidadãos e recrutas articulados (13/12): desenhadas em lote com a matriz de mundo na instância, então o
  * desgaste fica na posição da própria peça (sem a lama pela altura do modelo, que dependeria do relevo).
  */
+// 19/12 (padrão novo dos soldados): o recruta leva a camuflagem da farda (`aCamo`); os cidadãos não têm o atributo e
+// não mudam
 export const walkerPartMaterial = () =>
-  withSurf(cached('walker-part', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.1, envMapIntensity: 0.7 }), { weather: 0.35 }));
+  withCamo(withSurf(cached('walker-part', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.1, envMapIntensity: 0.7 }), { weather: 0.35 })));
 
 /** Vidros escuros e reflexivos (refletem o céu pelo mapa de ambiente). */
 export const glassMaterial = () =>

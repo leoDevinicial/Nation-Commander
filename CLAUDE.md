@@ -200,8 +200,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   em `render/models/headgear.ts`, uma aparência por posição da esquadra (`lookFor`, `soldier(..., slot)`), primitivas e
   material por superfície em `render/models/soldierPrims.ts` (`paint`, `finishSoldierPart` → `aSurf` no `unitPartMaterial`).
   Espião com andar furtivo (`stealth`, `gaitFor(v, out, stealth)`) e chapéu no tamanho da cabeça.
-  Soldado-piloto (19/12, 2.5.14, `docs/SOLDADO_PILOTO.md`): só o fuzileiro da ponta da infantaria, facetado (`finishSoldierPart`
-  `facet`) e camuflado (`camo` → `aCamo`, `withCamo`), em `render/models/pilotSoldier.ts`; outras classes só depois da aprovação.
+  Padrão novo dos soldados (19/12, 2.5.14, `docs/SOLDADO_PILOTO.md`): todos os militares a pé e os recrutas, facetados
+  (`finishSoldierPart` `facet`) e camuflados (`camo` → `aCamo`, `withCamo`), em `render/models/pilotSoldier.ts` (`pilotTorso`
+  com colete e `extras` da tropa, `pilotArms`, `pilotLegs`, `pilotHead`); espião e cidadãos só facetados.
   Balanço lateral da arma na marcha (19/12, 2.5.9): mola `man.sway` na fase da troca de apoio, peso da arma, `SWAY` no `UnitVisuals`.
   Cidadãos e recrutas (13/12, seção 11) usam o mesmo rig em lote (`render/walkers.ts`, `WalkerBatch`; `civilianMotion`,
   `recruitMotion`): o civil anda solto (braços balançando), o recruta marcha; teste `src/test/caminhantes.test.ts`.

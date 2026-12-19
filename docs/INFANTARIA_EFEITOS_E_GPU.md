@@ -506,8 +506,8 @@ A pedido do responsável pelo projeto ("parece soldadinho do Toy Story"): paleta
 todas as eras (aspereza 0,82, metal 0,08, reflexo 0,5, contorno 0,06, `grade` sem `gradeBase`). O metal das armas segue
 pelo `aSurf`. Formas, rig e a cor da nação não mudaram.
 
-## Soldado-piloto semirrealista (19/12, 2.5.14)
-O fuzileiro da ponta da esquadra de infantaria é o piloto do novo padrão (facetado, proporções de adulto equipado,
-equipamento com espessura e camuflagem por atributo `aCamo`): `render/models/pilotSoldier.ts`, ligado por
-`squadUnit(..., true)`. Os outros soldados seguem como estão até a aprovação; padrão, orçamento e avaliação em
-[`SOLDADO_PILOTO.md`](SOLDADO_PILOTO.md).
+## Padrão novo semirrealista (19/12, 2.5.14)
+Todos os soldados militares e os recrutas seguem o padrão novo (facetado, proporções de adulto equipado, equipamento
+com espessura e camuflagem por atributo `aCamo`): `render/models/pilotSoldier.ts`, chamado por `kitBase` em
+`soldiers.ts`. Começou com um piloto (o fuzileiro da ponta), aprovado e expandido no mesmo dia; espião e cidadãos só
+facetados. Padrão, orçamento e avaliação em [`SOLDADO_PILOTO.md`](SOLDADO_PILOTO.md).

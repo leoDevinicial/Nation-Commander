@@ -5,9 +5,10 @@ reformular os soldados em low poly facetado e semirrealista, **começando por um
 depois levar o padrão às outras classes. Este documento registra as etapas A–D e o padrão que a expansão (etapa E)
 deve seguir.
 
-Estado: **piloto pronto, aguardando aprovação.** Só o fuzileiro da ponta (posição 0) de cada esquadra de infantaria
-(`infantry`) usa o modelo novo. Os outros dois fuzileiros, as outras classes (antitanque, forças especiais,
-engenheiro, explorador, espião, sniper), os recrutas e os cidadãos seguem com `soldiers.ts` sem mudança.
+Estado: **aprovado e expandido (19/12, etapa E).** O piloto foi aprovado pelo responsável pelo projeto e o padrão vale
+para todas as tropas a pé militares: infantaria, antitanque, forças especiais, engenheiros, explorador, sniper e
+observador e os recrutas do quartel. O espião (roupa civil) e os cidadãos ficaram só facetados, sem camuflagem. Ver a
+seção E no fim.
 
 ## A. Análise do soldado anterior
 
@@ -29,11 +30,9 @@ braços (`armRig.ts`, `SHOULDER_JOINT`, mãos na arma), comprimentos da perna (`
 
 ## B. O piloto (`src/game/render/models/pilotSoldier.ts`)
 
-Ligado por `squadUnit(['rifle','rifle','rifle'], true)` em `unitModels.ts` → `squad(kits, pilot)` passa `pilot` só ao
-soldado 0 → `soldier(..., slot, pilot)` e `kitDef(..., pilot)` em `soldiers.ts` trocam as peças:
-`pilotTorso`, `pilotArms` (braço, antebraço, luvas e arma), `pilotLegs` (coxa, canela, pé) e `pilotHead`. As chaves
-das peças em lote são próprias (`torso:pilot:rifle:slot`, `arms:pilot:rifle`, perna `pilot`), então a infantaria tem
-duas pernas no lote (teste `unitAnim.test.ts`).
+Na fase do piloto, só o soldado 0 da infantaria usava estas peças (com chaves de lote próprias). Desde a etapa E,
+`kitBase` em `soldiers.ts` monta todo militar com `pilotTorso` (colete, mochila e o equipamento da tropa em
+`extras`), `pilotArms` (por `armsWith`), `pilotLegs` (por farda) e `pilotHead` (`headPart`).
 
 ### 1. Facetado, não liso
 - Toda peça do piloto passa por `finishSoldierPart(g, { facet: true })`: normais por face, cada plano pega a luz
@@ -83,6 +82,8 @@ da manga e etiqueta da mochila (camada `accent`). Nada copiado de outro jogo, na
 
 ### 6. Orçamento (triângulos)
 
+Medido no fuzileiro da ponta, na fase do piloto (antes dos cortes da etapa E, que tiraram mais ~140 no padrão):
+
 | Peça | Soldado anterior | Piloto (padrão) | Piloto (Ultra) |
 | --- | ---: | ---: | ---: |
 | Tronco (com mochila) | 474 | 548 | 850 |
@@ -111,7 +112,7 @@ a 48. Conferido:
 - **Detalhe:** padrão e Ultra com a mesma silhueta; o Ultra só soma ferragens e garras.
 - **Rig:** testes de soldado (`soldados`, `unitAnim`, `bracos`, `armas`, `caminhantes`) passam sem mudar a animação.
 
-## D. Padrão para a expansão (etapa E, só depois da aprovação)
+## D. Padrão para a expansão
 
 1. Cada classe ganha as próprias funções `pilot*` (ou um `kitDef` piloto por kit) e o piloto passa a valer para os
    três soldados da esquadra; manter as chaves de lote separadas por kit.
@@ -124,3 +125,46 @@ a 48. Conferido:
 
 Ordem sugerida: os dois outros fuzileiros da infantaria → antitanque → forças especiais → engenheiro → explorador →
 sniper e observador → espião (furtivo, roupa civil, sem camuflagem) → recrutas e cidadãos em lote (`walkers.ts`).
+
+## E. Expansão (19/12, depois da aprovação)
+
+Pedido: "Sim, lógico" à pergunta de levar o padrão às outras classes. Feito de uma vez, classe por classe na bancada:
+
+- **Tronco** (`pilotTorso(u, { vest, pack, pouch }, extras)`): o colete vem da posição (`lookFor`): `plate`
+  (porta-placas comum), `heavy` (metralhador: protetor de pescoço, aba da virilha, bolsa grande de munição no quadril,
+  ombreiras nos braços), `sf` (placas mais finas, carregadores juntos, bolsa canguru, rádio com antena sempre e coldre
+  na coxa) e `rig` (colete de peito com quatro bolsas e o arnês cruzado, sem placas). O equipamento de cada tropa
+  (estojos de rojão do municiador, cargas e pá do sapador, fita do demarcador, rádio do explorador e do observador,
+  capa da arma do sniper, bolsa de hidratação das forças especiais, fuzil pendurado) entra em `extras` e fica
+  facetado com o tronco.
+- **Cabeça** (`pilotHead(look)`): o capacete de combate é o do padrão novo, com as opções da posição (rede com tiras,
+  óculos erguidos, abafadores; `helmetOptions` e `earPro` de `headgear.ts`, as mesmas peças de antes). As outras
+  coberturas (corte alto das forças especiais, chapéu de abas do explorador, capuz do municiador) saem de
+  `buildCover`, facetadas e camufladas; o chapéu do espião, só facetado.
+- **Braços e pernas**: `pilotArms` e `pilotLegs` para as fardas `army` e `sf`, no verde e no Deserto. A farda das
+  forças especiais (cinza) vira uma camuflagem cinza e escura pela mesma estampa.
+- **Espião**: sobretudo, mangas, calça e sapato com as peças de `soldiers.ts`, facetados (`FACET`), sem camuflagem.
+- **Recrutas** (`recruitMotion`, `recruitModel`): saem do mesmo `soldier(..., 'rifle')`, então já usam o padrão; o
+  material dos caminhantes (`walkerPartMaterial`) ganhou o `withCamo`.
+- **Cidadãos** (`civilianMotion`): só o acabamento facetado; roupas, cores e tradições do Deserto iguais.
+- Código antigo retirado: `buildTorso` e `vest` de `soldiers.ts` (o espião e os cidadãos seguem com `buildArms` e
+  `buildLegs`).
+
+Cortes para caber no orçamento, só no detalhe padrão (no Alto e no Ultra ficam): polegar e reforço dos nós da luva,
+punho da manga, trilhos do capacete e casco de 7 lados (9 nos altos), borda de borracha e jugular do capacete, tira do
+peito e alça de mão da mochila e as ferragens miúdas.
+
+Triângulos por esquadra (padrão / Ultra), antes → depois:
+
+| Esquadra | Padrão antes | Padrão depois | Ultra antes | Ultra depois |
+| --- | ---: | ---: | ---: | ---: |
+| Infantaria | 7 076 | 6 792 | 12 568 | 11 802 |
+| Antitanque | 6 922 | 6 916 | 12 158 | 11 162 |
+| Forças especiais | 7 048 | 7 126 | 12 470 | 11 594 |
+| Engenheiros | 7 088 | 7 048 | 13 012 | 11 936 |
+| Explorador | 2 386 | 2 360 | 4 276 | 3 928 |
+| Sniper e observador | 4 628 | 4 652 | 8 364 | 7 732 |
+| Espião | 1 418 | 1 418 | 1 990 | 1 990 |
+
+("Antes" na infantaria já com o piloto na ponta.) Avaliado na bancada: todas as esquadras de frente e de costas, no
+verde e no Deserto, e os recrutas e cidadãos.
