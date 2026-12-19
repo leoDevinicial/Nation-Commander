@@ -93,7 +93,7 @@ export function disposeTextures(): void {
 }
 
 /**
- * Desgaste (tons de cinza, ~0.55–1.0): manchas, sujeira acumulada e escorridos verticais.
+ * Desgaste (tons de cinza, ~0.55–1.0): manchado irregular, sujeira acumulada e escorridos verticais.
  * Multiplicado sobre as cores dos modelos para dar aparência de concreto e metal usados.
  */
 export function grimeTexture(size = 512): THREE.Texture {
@@ -111,29 +111,10 @@ export function grimeTexture(size = 512): THREE.Texture {
       v -= Math.max(0, s - 0.52) * 1.3;
       return [v * 255, v * 255, v * 255];
     });
-    // juntas de forma do concreto (painéis), só no canal verde: construções e veículos usam,
-    // vegetação e rochas leem o vermelho e ficam sem linhas
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = 'rgb(255,215,255)';
-    const panel = size / 4;
-    for (let k = 0; k < 4; k++) {
-      ctx.fillRect(0, k * panel, size, Math.max(1, size / 256));
-      ctx.fillRect(k * panel * 2, 0, Math.max(1, size / 256), size);
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    const rng = new Random(14);
-    // manchas escuras e lascas
-    for (let k = 0; k < 90; k++) {
-      const x = rng.next() * size;
-      const y = rng.next() * size;
-      const r = 2 + rng.next() * (size / 40);
-      strokeWrapped(size, (ox, oy) => {
-        ctx.fillStyle = `rgba(0,0,0,${0.04 + rng.next() * 0.08})`;
-        ctx.beginPath();
-        ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    }
+    // 19/12 (pedido do responsável pelo projeto): sem a grade de juntas e sem as manchas redondas. A grade era
+    // projetada no modelo inteiro e cortava parede, janela e telhado sem lógica, e os círculos perfeitos pareciam
+    // bolhas; fica só o manchado do ruído e os escorridos, irregulares como sujeira de verdade. O canal verde (antes
+    // com as juntas) é igual ao vermelho.
     return toTexture(canvas, false);
   });
 }

@@ -4,6 +4,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     version: '2.5.12',
     date: '19/12/2026',
     items: [
+      "Construções e veículos menos plastificados, a pedido do responsável pelo projeto: saíram as linhas retas que cortavam paredes, janelas e telhados e as manchas redondas que pareciam bolhas. Fica só um desgaste irregular, como sujeira de verdade.",
       "Contador de vida da placa da tropa com letra reta, a pedido do responsável pelo projeto: os números da vida não ficam mais inclinados.",
       "Jogo mais leve para a placa de vídeo: árvores, arbustos e pedras fora da tela, do reflexo da água e da sombra deixam de ser desenhados. Na câmera padrão, a placa desenha menos da metade dos triângulos de antes, com o mesmo visual. A névoa de guerra também ficou mais leve.",
       "Sem travadinhas na primeira explosão, no primeiro tiro de artilharia, no primeiro prédio atingido e no primeiro lens flare do foguete ou do silo: o jogo prepara esses efeitos no carregamento da partida, em vez de no meio do combate. O visual dos efeitos continua exatamente o mesmo.",
