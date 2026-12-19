@@ -701,6 +701,8 @@ export class UnitVisual {
     this.buildMotion(model.motion);
     const vehicle = UNITS[type].armor === 'vehicle';
     this.hp = new HealthBar(vehicle ? 1.8 : 1.2, type === 'artillery' || type === 'rocket_artillery' ? 2.4 : type === 'mbt' ? 2.3 : vehicle ? 2.1 : 1.6);
+    // a barra fina não aparece nas tropas (2.5.6): só anima por baixo da placa (`UnitPlate`)
+    this.hp.suppressed = true;
     this.group.add(this.hp.group);
     if (UNITS[type].weapon.salvo) {
       // barra de recarga da salva, logo abaixo da de vida (só enquanto recarrega)

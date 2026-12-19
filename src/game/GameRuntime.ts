@@ -5101,9 +5101,9 @@ export class GameRuntime {
    */
 
   /**
-   * Placas das tropas (2.5.5): a tropa sob o cursor e, com até 3 tropas selecionadas, cada uma delas (só infantaria e
-   * veículos de terra; no máximo 4 placas). A placa toma o lugar da barra fina dessas tropas, que segue animando
-   * escondida e dá à placa o preenchimento, o rastro e o pulso. Some na visão aproximada e na primeira pessoa.
+   * Placas das tropas (2.5.5): a tropa sob o cursor e, com até 3 tropas selecionadas, cada uma delas (infantaria,
+   * veículos e navios; no máximo 4 placas). A barra fina das tropas nunca aparece (2.5.6, pedido do responsável): segue
+   * animando escondida e dá à placa o preenchimento, o rastro e o pulso. Some na visão aproximada e na primeira pessoa.
    */
   private updatePlates(dt: number, now: number): void {
     const off = this.cameraCtl.closeUp || this.fpv.active || this.battleOp !== null;
@@ -5119,7 +5119,7 @@ export class GameRuntime {
     const want: number[] = [];
     const land = (id: number) => {
       const u = this.units.get(id);
-      return !!u && !UNITS[u.snap.type].naval && u.snap.hp > 0;
+      return !!u && u.snap.hp > 0;
     };
     if (!off) {
       if (this.hoverUnit !== null && land(this.hoverUnit)) want.push(this.hoverUnit);
@@ -5172,11 +5172,6 @@ export class GameRuntime {
         p.bar = null;
         p.anchor = null;
       }
-    }
-    for (const t of this.units.values()) t.visual.hp.suppressed = false;
-    for (const p of plates) if (p.id !== null && p.alpha > 0.35) {
-      const t = this.units.get(p.id);
-      if (t) t.visual.hp.suppressed = true;
     }
   }
 

@@ -209,7 +209,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Indicadores de dano (19/12, 2.5.2; 2.5.4): barra de vida em cápsula num shader só (`HealthBar`: SDF com `fwidth`, corre, rastro
   do golpe, pulso que engrossa, marcas a cada quarto, discreta parada e inteira com `focus` = seleção, `kill` esvazia na queda).
   Os números de dano flutuantes saíram na 2.5.4 (pedido do responsável). Só visual: nunca lê nem muda a regra do dano.
-  Placa da tropa (2.5.5, desenho do responsável; `render/UnitPlate.ts`): cursor + seleção de até 3 tropas de terra, até 4
+  Placa da tropa (2.5.5, desenho do responsável; `render/UnitPlate.ts`): cursor + seleção de até 3 tropas (navios também
+  desde 2.5.6, quando a barra fina das tropas saiu: `hp.suppressed` sempre), até 4
   placas, tamanho fixo em px; quadro em canvas (redesenha só quando o texto muda), barra no shader lendo a `HealthBar`
   da tropa (`suppressed` esconde a fina), ícone em silhueta `unitIcon` (`Thumbnails.ts`); `GameRuntime.updatePlates`.
 - Disparos (19/12, 2.5.2): cada soldado atira da boca da própria arma no quadro do próprio coice (`UnitVisual.fireSquad`,

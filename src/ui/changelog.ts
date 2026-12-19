@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.6',
+    date: '19/12/2026',
+    items: [
+      "A barra de vida fina sobre as tropas saiu, a pedido do responsável pelo projeto: a vida das tropas agora aparece só na placa, ao passar o mouse ou selecionar até três tropas. Os navios também ganharam a placa.",
+    ],
+  },
+  {
     version: '2.5.5',
     date: '19/12/2026',
     items: [
