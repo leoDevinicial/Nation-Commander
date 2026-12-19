@@ -68,3 +68,33 @@ detalhes** (`/stats/details`); a chave pública continua só com os números.
   Supabase no servidor, que já existe no Render), cruza com `profiles`, `match_players` e `feedback`. O id da conta
   nunca sai na resposta: as partidas da memória guardam o `uid` só para o `server/index.ts` trocar pelo e-mail.
   Teste em `server/stats.test.ts` com um Supabase falso.
+
+## Painel novo (19/12, 2.5.8)
+
+Pedido do responsável: um painel mais sério, prático e moderno, com mais conforto para os desenvolvedores. A página
+continua em `/painel#<chave>` e a chave pública continua mostrando só números.
+
+- **Interface:** cabeçalho fixo com abas (Visão geral, Crescimento, Partidas, Saúde técnica, Jogadores), período de
+  7, 14 ou 30 dias nas abas de série, atualização a cada 20 s e botão de atualizar. Cartões planos (não usa a moldura
+  `Frame` do jogo), indicadores com variação contra o período anterior e minigráfico. Gráficos em SVG próprio
+  (`src/ui/screens/panel/charts.tsx`: linha com régua e dica, barras, lista em barras e minigráfico), cores validadas
+  para daltonismo no fundo escuro (azul `#338ced`, laranja `#e76624`, verde `#00a888`). Botão **CSV** (separado por `;`,
+  com BOM para o Excel) na atividade diária, nas partidas por dia e nos jogadores mais ativos.
+- **Com a chave pública:** só a Visão geral (online, contas, partidas e duração de hoje e da semana, servidores com
+  versão, ordem p95 e maior atraso do laço do `/health`, e o tempo de resposta).
+- **Com a chave de detalhes:** `GET /stats/insights` (`server/insights.ts`, `DbInsightsCache`, cache de 5 min, 30 dias
+  do banco; teste em `server/insights.test.ts`):
+  - *Crescimento:* contas novas por dia, jogadores ativos por dia (contas com partida gravada), DAU/MAU, contas que
+    nunca jogaram, retenção D1/D7/D30 (das contas com idade suficiente, quantas jogaram de novo N dias depois) e o
+    horário das partidas (Brasília).
+  - *Partidas:* partidas e duração média por dia, faixas de duração, motivo do fim, modo, vitórias contra a IA, países
+    mais escolhidos (com a taxa de vitória), mapas (só da memória dos servidores: o banco não grava o mapa), versões do
+    jogo e o torneio diário (inscrições e partidas).
+  - *Saúde técnica:* FPS médio e 1% pior dos relatórios `perf` do `client_diag`, distribuição de FPS, ping mediano e
+    engasgos, placas de vídeo (classificadas no navegador por `classifyGpu`), qualidade gráfica, diagnósticos por tipo,
+    problemas por dia (erros, páginas que caíram ou perderam os gráficos, quedas de conexão), motivos das quedas
+    (`matches.report.connection`) e os últimos 25 erros de script.
+  - *Jogadores:* os 15 mais ativos com vitórias, nota média e categorias dos feedbacks, mais os quadros antigos
+    (feedbacks, últimas partidas, contas com e-mail).
+- O `/stats/insights` só existe no servidor depois de publicar (Railway); antes disso, as abas novas mostram o aviso de
+  espera e a Visão geral continua funcionando.

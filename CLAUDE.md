@@ -69,6 +69,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Painel de números (`docs/PAINEL_DE_NUMEROS.md`): `/painel#<STATS_TOKEN>` no site chama `GET /stats` de cada região
   (Bearer, só agregados): contas, online, partidas do dia e duração média. `GET /stats/details` (feedbacks e últimas
   partidas com os comandantes) só abre com a chave de detalhes, guardada no código só pelo hash.
+  19/12 (2.5.8): abas, gráficos SVG (`ui/screens/panel/charts.tsx`), CSV e `GET /stats/insights` (`server/insights.ts`:
+  tendência de 30 dias, retenção D1/D7/D30, partidas por modo/motivo/país, saúde técnica do `client_diag`), só com a chave de detalhes.
 - KNPS — Kaiser Network Performance System (`server/knps/`, `src/net/netStats.ts`, `docs/knps/`): compressão do
   WebSocket, fila de saída limitada (só snapshot é descartável), snapshot extra no tick da ordem e painel de conexão.
   Várias regiões (KNPS-08): `KNPS_REGION*` no servidor e `VITE_GAME_SERVERS` no cliente; a letra da região abre o

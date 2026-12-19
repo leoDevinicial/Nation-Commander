@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.8',
+    date: '19/12/2026',
+    items: [
+      "Painel dos desenvolvedores renovado, a pedido do responsável pelo projeto: visual mais sério e moderno, com abas (visão geral, crescimento, partidas, saúde técnica e jogadores), escolha de período, gráficos de tendência dos últimos 30 dias, retenção de jogadores, partidas por modo, motivo e país, desempenho dos jogadores (FPS, placas de vídeo, quedas e erros) e exportação em CSV. Não muda nada na partida.",
+    ],
+  },
+  {
     version: '2.5.7',
     date: '19/12/2026',
     items: [

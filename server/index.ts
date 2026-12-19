@@ -20,6 +20,7 @@ import { getSupabase, kacSupabaseBackend, recordMatch, verifyAccessToken } from 
 import { LeaderboardCache } from './leaderboard.ts';
 import { supabaseTournamentBackend, TournamentDesk } from './tournament.ts';
 import { DbDetailsCache, DbStatsCache, PROVISIONAL_DETAILS_KEY_SHA256, PROVISIONAL_STATS_TOKEN, StatsGate, matchTally, recentMatches } from './stats.ts';
+import { DbInsightsCache } from './insights.ts';
 
 // partidas em andamento sobrevivem a reinícios: Supabase em produção, arquivos no desenvolvimento
 const sb = getSupabase();
@@ -69,6 +70,8 @@ const statsGate = new StatsGate(config.statsToken || PROVISIONAL_STATS_TOKEN, Da
 const detailsGate = config.statsToken ? new StatsGate(config.statsToken) : new StatsGate(undefined, Date.now, [detailsHash]);
 const dbStats = new DbStatsCache(getSupabase);
 const dbDetails = new DbDetailsCache(getSupabase);
+// indicadores do painel (19/12): tendência, retenção, partidas e saúde técnica, só com a chave de detalhes
+const dbInsights = new DbInsightsCache(getSupabase);
 const leaderboard = new LeaderboardCache(getSupabase);
 if (config.statsToken && !statsGate.enabled) log.warn('STATS_TOKEN curto demais (mínimo 24 caracteres): painel /stats desligado');
 
@@ -114,7 +117,7 @@ const http = createServer((req, res) => {
     });
     return;
   }
-  if (path === '/stats' || path === '/stats/details') {
+  if (path === '/stats' || path === '/stats/details' || path === '/stats/insights') {
     // a página /painel do site chama daqui: CORS só para as origens do jogo, com o cabeçalho Authorization
     const origin = req.headers.origin;
     const allowed = isOriginAllowed(origin, config.allowedOrigins);
@@ -132,6 +135,13 @@ const http = createServer((req, res) => {
       return;
     }
     const now = Date.now();
+    if (path === '/stats/insights') {
+      void dbInsights.get(now).then((insights) => {
+        res.writeHead(200, { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(JSON.stringify({ region: region.id || null, ...insights }));
+      });
+      return;
+    }
     if (path === '/stats/details') {
       void dbDetails.get(now).then(({ emails, ...db }) => {
         // e-mail de quem tem conta nas partidas da memória (11/11); o id da conta não sai daqui
