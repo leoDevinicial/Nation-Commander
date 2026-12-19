@@ -453,3 +453,28 @@ O aviso antigo (06/12) era um evento de 4 s no registro e passava despercebido. 
 - O cartão das Configurações (`GpuCard`, em Qualidade gráfica) continua mostrando a placa em uso.
 
 Teste em `src/test/slowGpu.test.ts`.
+
+## Controles do tiro (19/12, 2.5.2)
+
+Pedido: melhorar braços e mãos no disparo como extensão do rig, sem estrutura paralela. Primeiro foi medido o que o
+rig atual já fazia (bancada com a esquadra parada mirando e atirando, quadro a quadro a 60 Hz):
+- mãos e pulsos já estavam bem: dobra máxima do pulso ~15° (correndo) e 2–10° atirando; cotovelos numa faixa plausível
+  (fuzil: direito 53–73°, esquerdo 117–139°). Nenhum controle novo de pulso ou dedos: as luvas low poly já fecham na
+  empunhadura e no guarda-mão, e um dedo no gatilho não aparece na câmera do RTS;
+- o problema estava no coice: só a peça da arma se mexia (subida de 3,1° com pico em ~100 ms, tarde, e 10 mm de recuo).
+  O tronco, o ombro e a cabeça não reagiam, e a coronha "entrava" num ombro parado.
+
+O que entrou (em `UnitVisual.poseSquad`, dois campos novos por soldado e um no perfil da arma):
+- `flip`: mola rápida (30 rad/s, amortecimento 0,5) somada ao giro da arma. O cano salta em ~35 ms, e a mola antiga
+  (`arm`, com o peso da arma) recebe só 55% do impulso para o seguimento lento;
+- `recoil`: o coice que chega ao corpo (mola de 15 rad/s). O tronco balança para trás (`0,025 × recoil`, ~1° no fuzil,
+  40% menos ajoelhado) e a cabeça desfaz metade desse balanço (o rosto fica na coronha);
+- o ombro da coronha cede junto com a arma: a clavícula do lado direito anda `0,85 × back` e a esquerda `0,25 × back`,
+  só com a arma no ombro. A IK (`poseArm`) continua ligando ombro, cotovelo e pulso; o cotovelo da mão de apoio fecha
+  alguns graus e absorve o recuo;
+- `WeaponProfile.shove`: quanto o coice chega ao corpo (fuzil 1, carabina 0,8, metralhadora 1,25, fuzil de precisão 1,6,
+  lança-rojão 0,45 por ser sem recuo; binóculo, detector e maleta 0).
+
+Teste em `src/test/bracos.test.ts`: o teste de juntas agora também atira em rajadas (pulso preso < 1e-4, juntas unidas,
+osso esticado no máximo 6%), e "o tiro balança o tronco para trás, o cano salta logo e tudo volta" compara um soldado que
+atira com um gêmeo que não atira. Só visual.

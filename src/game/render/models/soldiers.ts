@@ -205,7 +205,9 @@ export interface SoldierPose {
  * - `freq` (rad/s) e `damp` (fração do amortecimento crítico): arma pesada responde devagar e passa um pouco do ponto;
  * - `heave`: quanto o sobe-e-desce do quadril balança a arma (inércia da massa à frente do ombro);
  * - `kick` (rad/s de subida do cano) e `back` (recuo para trás) no tiro;
- * - `rest`: fração da pose de marcha usada parado sem alvo (pronto baixo); 0 = arma à frente.
+ * - `rest`: fração da pose de marcha usada parado sem alvo (pronto baixo); 0 = arma à frente;
+ * - `shove` (19/12): quanto o coice chega ao corpo: o ombro da coronha cede para trás com a arma, o tronco balança um
+ *   pouco para trás e volta (0 = nada; 1 = fuzil). O tubo sem recuo quase não empurra.
  */
 export interface WeaponProfile {
   freq: number;
@@ -214,19 +216,20 @@ export interface WeaponProfile {
   kick: number;
   back: number;
   rest: number;
+  shove: number;
 }
 
 export const WEAPON_PROFILES = {
-  rifle: { freq: 13, damp: 0.72, heave: 0.9, kick: 2.2, back: 0.03, rest: 0.6 },
-  carbine: { freq: 15, damp: 0.78, heave: 0.75, kick: 1.7, back: 0.025, rest: 0.55 },
-  mg: { freq: 8.5, damp: 0.68, heave: 1.3, kick: 2.8, back: 0.04, rest: 0.75 },
-  at: { freq: 7.5, damp: 0.85, heave: 0.6, kick: 5.5, back: 0.06, rest: 0.85 },
-  binoculars: { freq: 11, damp: 0.9, heave: 0.5, kick: 0, back: 0, rest: 1 },
+  rifle: { freq: 13, damp: 0.72, heave: 0.9, kick: 2.2, back: 0.03, rest: 0.6, shove: 1 },
+  carbine: { freq: 15, damp: 0.78, heave: 0.75, kick: 1.7, back: 0.025, rest: 0.55, shove: 0.8 },
+  mg: { freq: 8.5, damp: 0.68, heave: 1.3, kick: 2.8, back: 0.04, rest: 0.75, shove: 1.25 },
+  at: { freq: 7.5, damp: 0.85, heave: 0.6, kick: 5.5, back: 0.06, rest: 0.85, shove: 0.45 },
+  binoculars: { freq: 11, damp: 0.9, heave: 0.5, kick: 0, back: 0, rest: 1, shove: 0 },
   // fuzil de precisão (sniper, 17/12): comprido e pesado na ponta (supressor), coice forte e lento
-  marksman: { freq: 9.5, damp: 0.8, heave: 1.05, kick: 3.4, back: 0.05, rest: 0.7 },
-  detector: { freq: 9, damp: 0.8, heave: 0.8, kick: 0, back: 0, rest: 0 },
+  marksman: { freq: 9.5, damp: 0.8, heave: 1.05, kick: 3.4, back: 0.05, rest: 0.7, shove: 1.6 },
+  detector: { freq: 9, damp: 0.8, heave: 0.8, kick: 0, back: 0, rest: 0, shove: 0 },
   // maleta (espião, 14/12): balanço macio e contido, sem chacoalhar (andar furtivo)
-  briefcase: { freq: 5, damp: 0.62, heave: 1.1, kick: 0, back: 0, rest: 0 },
+  briefcase: { freq: 5, damp: 0.62, heave: 1.1, kick: 0, back: 0, rest: 0, shove: 0 },
 } satisfies Record<string, WeaponProfile>;
 
 export interface LegParts {
@@ -1425,7 +1428,7 @@ export function civilianMotion(dress: CivilDress | null = null): SoldierMotion {
         shoulder: SHOULDER,
         carry: 0,
         delay: 0,
-        weapon: { freq: 6, damp: 0.5, heave: 0.6, kick: 0, back: 0, rest: 0 },
+        weapon: { freq: 6, damp: 0.5, heave: 0.6, kick: 0, back: 0, rest: 0, shove: 0 },
         stealth: 0,
         kneel: false,
       },

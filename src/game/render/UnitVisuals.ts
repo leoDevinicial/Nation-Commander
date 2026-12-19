@@ -395,6 +395,13 @@ export class UnitVisual {
       twist: { x: number; v: number };
       aim: { x: number; v: number };
       lean: { x: number; v: number };
+      /**
+       * Controles do tiro (19/12, extensão do rig): `flip` é o salto rápido do cano (pico em ~40 ms, somado ao giro da
+       * arma) e `recoil` o coice que chega ao corpo (0–~1: o ombro da coronha cede junto com a arma e o tronco balança
+       * para trás e volta). Os braços continuam pela IK, presos na arma: o cotovelo de apoio absorve o recuo.
+       */
+      flip: { x: number; v: number };
+      recoil: { x: number; v: number };
       /** Base de tiro (0–1), altura e velocidade vertical do quadril no quadro anterior. */
       stance: number;
       /** Ajoelhado (0–1; sniper e observador, 17/12). */
@@ -809,6 +816,8 @@ export class UnitVisual {
         twist: { x: 0, v: 0 },
         aim: { x: 0, v: 0 },
         lean: { x: 0, v: 0 },
+        flip: { x: 0, v: 0 },
+        recoil: { x: 0, v: 0 },
         stance: 0,
         kneel: 0,
         hy: def.hip[1],
@@ -974,7 +983,21 @@ export class UnitVisual {
       const swing = Math.sin(phase * Math.PI * 2) * (0.07 + 0.06 * g.run) * gw * (1 - 0.55 * sneak);
       spring(man.twist, swing, 18, 0.8, dt);
       const breath = Math.sin(sq.clock * 1.6 * pr.tempo + man.seed) * 0.01 * (1 - gw);
-      tmpE.set(roll + shift * 1.5 + pr.tilt * 0.15 * (1 - gw), man.pelvis.x + torsoRel - man.twist.x * 0.6, -man.lean.x + breath, 'YZX');
+      // tiro (19/12): o disparo dá três impulsos, cada um na sua mola: o cano salta rápido (`flip`) e segue subindo
+      // devagar com o peso da arma (`arm`), a arma recua no ombro (`back`) e o coice chega ao corpo (`recoil`)
+      const before = man.shot;
+      man.shot += dt;
+      if (before < 0 && man.shot >= 0) {
+        man.flip.v += w.kick * 0.9;
+        man.arm.v += w.kick * 0.55;
+        man.back.v -= w.back * 28;
+        man.recoil.v += w.shove * 26;
+      }
+      spring(man.flip, 0, 30, 0.5, dt);
+      spring(man.recoil, 0, 15, 0.62, dt);
+      // o tronco balança para trás com o coice (~1,4° no fuzil), menos ajoelhado (o corpo apoiado segura mais)
+      const rock = man.recoil.x * 0.025 * (1 - 0.4 * kn);
+      tmpE.set(roll + shift * 1.5 + pr.tilt * 0.15 * (1 - gw), man.pelvis.x + torsoRel - man.twist.x * 0.6, -man.lean.x + breath + rock, 'YZX');
       tmpQ.setFromEuler(tmpE);
       torsoM.compose(tmpV.set(hx, hy, hz), tmpQ, ONE);
       for (const mesh of sq.parts[d.torso]!) mesh.setMatrixAt(man.torsoSlot, torsoM);
@@ -983,7 +1006,8 @@ export class UnitVisual {
       const aiming = aimRel !== null ? 1 : 0;
       const headWant = THREE.MathUtils.clamp((aimRel === null ? look * 0.7 : man.aim.x - man.pelvis.x - torsoRel) + man.twist.x * 0.5, -0.95, 0.95);
       spring(man.headYaw, headWant, 7, 0.85, dt);
-      const nodWant = man.lean.x * 0.6 - 0.07 * aiming * (1 - gw * 0.5) + Math.cos(mid) * 0.02 * gw * g.run - pr.slump * 0.5;
+      // no coice a cabeça desfaz metade do balanço do tronco (o rosto fica na coronha, o olhar no alvo)
+      const nodWant = man.lean.x * 0.6 - 0.07 * aiming * (1 - gw * 0.5) + Math.cos(mid) * 0.02 * gw * g.run - pr.slump * 0.5 - rock * 0.5;
       spring(man.nod, nodWant, 9, 0.8, dt, -hyAcc * 0.04);
       tmpE.set(pr.tilt * (1 - aiming), man.headYaw.x, man.nod.x + breath * 0.5, 'YZX');
       headM.makeTranslation(NECK[0], NECK[1], NECK[2]).multiply(tmpM.makeRotationFromEuler(tmpE)).premultiply(torsoM);
@@ -991,12 +1015,6 @@ export class UnitVisual {
       // arma (mola com o peso da arma): pronto baixo parado, arma baixa na marcha, à frente com alvo; o tiro dá a
       // subida do cano e o recuo no ombro, cada soldado no seu tempo
       const wantArm = aimRel !== null ? 0 : d.carry * (moving || gw > 0.3 ? 1 : w.rest) + pr.carry * Math.sign(d.carry);
-      const before = man.shot;
-      man.shot += dt;
-      if (before < 0 && man.shot >= 0) {
-        man.arm.v += w.kick;
-        man.back.v -= w.back * 28;
-      }
       spring(man.arm, wantArm + Math.sin(sq.clock * 0.7 * pr.tempo + man.seed) * 0.012 * (1 - gw), w.freq, w.damp, dt, -hyAcc * w.heave * 0.9);
       spring(man.back, 0, 26, 0.55, dt);
       shoulderM.makeTranslation(d.shoulder[0], d.shoulder[1], d.shoulder[2]).premultiply(torsoM);
@@ -1006,7 +1024,7 @@ export class UnitVisual {
       armsM.makeTranslation(0.018 * low, -0.022 * low, -0.006 * low);
       // a arma fica mais firme que o tronco: desfaz parte do giro dos ombros (estabiliza a mira na marcha)
       armsM.multiply(tmpM.makeRotationY(man.twist.x * 0.45));
-      armsM.multiply(tmpM.makeRotationZ(man.arm.x + man.lean.x * 0.35));
+      armsM.multiply(tmpM.makeRotationZ(man.arm.x + man.flip.x + man.lean.x * 0.35));
       armsM.multiply(tmpM.makeTranslation(man.back.x, 0, 0));
       armsM.premultiply(shoulderM);
       for (const mesh of sq.parts[d.arms]!) mesh.setMatrixAt(man.armsSlot, armsM);
@@ -1014,7 +1032,8 @@ export class UnitVisual {
       // pulso preso na arma
       const shouldered = 1 - THREE.MathUtils.clamp(Math.abs(man.arm.x) / 0.5, 0, 1);
       for (let j = 0; j < 2; j++) {
-        clav.x = (j === 0 ? 0.008 : 0.004) * shouldered;
+        // no coice o ombro da coronha cede junto com a arma (a coronha nunca entra no ombro) e o outro um pouco
+        clav.x = (j === 0 ? 0.008 : 0.004) * shouldered + man.back.x * (j === 0 ? 0.85 : 0.25) * shouldered;
         clav.y = (j === 0 ? 0.008 : 0.004) * shouldered + breath * 0.4 + pr.shrug + Math.sin((phase + j * 0.5) * Math.PI * 2) * 0.005 * gw;
         clav.z = 0;
         poseArm(d.bones[j]!, shoulderM, armsM, clav, upperM, foreM, undefined, Math.min(1, low));

@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.2',
+    date: '19/12/2026',
+    items: [
+      "Tiro da infantaria mais convincente: o cano salta logo no disparo, o ombro cede junto com a coronha, o tronco balança um pouco para trás e volta, e o cotovelo da mão de apoio absorve o coice. As mãos continuam presas na arma. Metralhadora e fuzil de precisão dão coice mais forte; o lança-rojão, quase nenhum.",
+    ],
+  },
+  {
     version: '2.5.1',
     date: '19/12/2026',
     items: [
