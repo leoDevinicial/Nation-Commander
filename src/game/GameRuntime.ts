@@ -2162,6 +2162,23 @@ export class GameRuntime {
    * Névoa de guerra do cliente, calculada a partir das próprias entidades (o servidor já filtra o
    * que é enviado; aqui é só a representação visual: inexplorado, explorado e visível).
    */
+  /**
+   * Recorte da decoração pela vista (19/12, `render/decorView.ts`): árvores, arbustos e pedras fora da câmera, do reflexo
+   * da água e do volume da sombra saem do buffer. Cada passe continua desenhando tudo o que enxerga.
+   */
+  private cullDecor(): void {
+    this.camera.updateMatrixWorld();
+    const sun = this.sun;
+    let shadow: THREE.Frustum | null = null;
+    if (sun) {
+      sun.updateMatrixWorld();
+      sun.target.updateMatrixWorld();
+      sun.shadow.updateMatrices(sun);
+      shadow = sun.shadow.getFrustum();
+    }
+    this.terrain.cullDecor(this.camera, shadow);
+  }
+
   private updateFog(): void {
     const w = this.map.width;
     const h = this.map.height;
@@ -2428,6 +2445,7 @@ export class GameRuntime {
       // vento das folhas (movimento reduzido: parado)
       windUniforms.uWindTime.value = useSettingsStore.getState().reducedMotion || prefersReducedMotion() ? 0 : now / 1000;
       this.shadowFollow?.update(this.cameraCtl.target, this.cameraCtl.distance);
+      this.cullDecor();
       // tempo de GPU do quadro inteiro (sombra, cena, reflexo, pós-processamento), 1 a cada 10 quadros
       this.gpuTimer?.begin();
       if (this.opts.shadows && (this.shadowDirty || this.frameNo % this.shadowInterval === 0)) {
@@ -2443,7 +2461,11 @@ export class GameRuntime {
       // medições extras depois do quadro principal (o mapa de sombra já existe e está atualizado)
       // pilotando o drone: a câmera anda o tempo todo, e a sonda de reflexos (6 renderizações + filtro a cada 2,5 s) e a
       // medição de exposição (cena inteira de novo a cada 0,6 s) davam engasgos periódicos; ficam congeladas no voo
-      if (this.probeLive && !this.fpv.active) this.probe?.update(this.cameraCtl.target, now, [this.terrain.water]);
+      if (this.probeLive && !this.fpv.active && this.probe?.due(this.cameraCtl.target, now)) {
+        // a sonda olha em volta inteira: a decoração fora da vista volta só para ela (o próximo quadro recorta de novo)
+        this.terrain.cullDecor(this.camera, null, true);
+        this.probe.update(this.cameraCtl.target, now, [this.terrain.water]);
+      }
       if (this.exposureLive && !this.fpv.active) this.exposure?.update(this.scene, this.camera, now, dt, [this.terrain.water]);
       this.gpuTimer?.end();
     }

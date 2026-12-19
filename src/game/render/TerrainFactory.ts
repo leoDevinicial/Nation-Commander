@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { Terrain } from '../../../shared/sim/config.ts';
 import { Random } from '../../../shared/sim/Random.ts';
 import type { MapData } from '../../../shared/sim/types.ts';
@@ -8,6 +9,7 @@ import { createWater, groundHeightTexture, groundTexel, shoreTexture, type Water
 import { asphaltTexture, dirtTexture, grassTexture, rockTexture } from './textures.ts';
 import { C, PartBuilder } from './models/kit.ts';
 import { decorKept } from './decorThinning.ts';
+import { DecorView, compactInstances, countFor } from './decorView.ts';
 import { detailedTrees } from './Trees.ts';
 import { proceduralRocks, type RockInstance } from './Rocks.ts';
 import { cellHeight, mountainDepth, snowAt } from './relief.ts';
@@ -264,6 +266,12 @@ export interface TerrainHandle {
   /** Sombra projetada pela decoração (só afeta o passe de sombra; não recompila shaders). */
   setDecorShadows: (on: boolean) => void;
   readonly decorShadows: boolean;
+  /**
+   * Recorte da decoração pela vista (19/12, `decorView.ts`): chamar a cada quadro antes de desenhar, com a câmera
+   * (matrizes atualizadas) e o volume da sombra do sol. `all` deixa tudo visível (sonda de ambiente). Devolve true se
+   * os buffers mudaram.
+   */
+  cullDecor: (camera: THREE.Camera, shadow: THREE.Frustum | null, all?: boolean) => boolean;
   dispose: () => void;
 }
 
@@ -297,9 +305,14 @@ export interface DecorRect {
 interface DecorTrack {
   mesh: THREE.InstancedMesh;
   items: readonly { x: number; z: number }[];
-  base: THREE.Matrix4[];
-  colors: THREE.Color[] | null;
+  /** Matriz (16 números) e cor (3) originais de cada instância. */
+  base: Float32Array;
+  colors: Float32Array | null;
   hidden: Uint8Array;
+  /** Bloco da vista de cada instância (`DecorView`). */
+  chunk: Uint16Array;
+  /** Instâncias desenhadas pela câmera, pela câmera + reflexo e por todas as vistas (`countFor`). */
+  counts: [number, number, number];
   /** A malha foi criada projetando sombra (o KGPS só desliga e religa o que o preset ligou). */
   shadow: boolean;
 }
@@ -479,27 +492,65 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
     list.length = w;
   }
 
-  // decoração que some sob construções e que o KGPS pode rarear (as malhas são registradas ao
-  // serem criadas)
+  // decoração que some sob construções, que o KGPS pode rarear e que sai do buffer fora de todas as vistas (19/12,
+  // `decorView.ts`); as malhas são registradas ao serem criadas
   const tracks: DecorTrack[] = [];
   let density = 1;
   let decorShadows = true;
+  const view = new DecorView(W, H, map.cellSize);
+  let viewCam: THREE.Camera | null = null;
+  let mirrorCam: THREE.Camera | null = null;
+  const trackMat = new THREE.Matrix4();
+  const trackBox = new THREE.Box3();
   const track = (mesh: THREE.InstancedMesh, items: readonly { x: number; z: number }[]): void => {
-    const base = items.map((_, i) => {
-      const m = new THREE.Matrix4();
-      mesh.getMatrixAt(i, m);
-      return m;
-    });
-    const colors = mesh.instanceColor
-      ? items.map((_, i) => {
-          const c = new THREE.Color();
-          mesh.getColorAt(i, c);
-          return c;
-        })
-      : null;
+    const n = items.length;
+    const base = Float32Array.from((mesh.instanceMatrix.array as Float32Array).subarray(0, n * 16));
+    const colors = mesh.instanceColor ? Float32Array.from((mesh.instanceColor.array as Float32Array).subarray(0, n * 3)) : null;
+    // caixa real de cada instância no seu bloco (a vista recorta pelo que a malha de fato ocupa)
+    const geo = mesh.geometry;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const chunk = new Uint16Array(n);
+    for (let i = 0; i < n; i++) {
+      chunk[i] = view.chunkOf(items[i]!.x, items[i]!.z);
+      trackBox.copy(geo.boundingBox!).applyMatrix4(trackMat.fromArray(base, i * 16));
+      view.grow(chunk[i]!, trackBox);
+    }
     const shadow = mesh.castShadow;
     mesh.castShadow = shadow && decorShadows;
-    tracks.push({ mesh, items, base, colors, hidden: new Uint8Array(items.length), shadow });
+    const t: DecorTrack = { mesh, items, base, colors, hidden: new Uint8Array(n), chunk, counts: [n, n, n], shadow };
+    // cada passe desenha só o prefixo do buffer que enxerga (câmera, reflexo, sombra e outras vistas)
+    mesh.onBeforeRender = (_r, _s, camera) => {
+      mesh.count = countFor(camera, viewCam, mirrorCam, t.counts);
+    };
+    mesh.onBeforeShadow = () => {
+      mesh.count = t.counts[2];
+    };
+    tracks.push(t);
+    compact(t);
+  };
+  /** Põe as instâncias visíveis no começo do buffer, na ordem das classes da vista (câmera, reflexo, o resto). */
+  const compact = (t: DecorTrack): void => {
+    const dstC = t.mesh.instanceColor ? (t.mesh.instanceColor.array as Float32Array) : null;
+    const [c0, c01, total] = compactInstances(t.base, t.colors, t.hidden, t.chunk, view.cls, t.mesh.instanceMatrix.array as Float32Array, dstC);
+    t.counts[0] = c0;
+    t.counts[1] = c01;
+    t.counts[2] = total;
+    // só a parte usada vai para a placa
+    t.mesh.instanceMatrix.clearUpdateRanges();
+    t.mesh.instanceMatrix.addUpdateRange(0, Math.max(1, total) * 16);
+    t.mesh.instanceMatrix.needsUpdate = true;
+    if (t.mesh.instanceColor) {
+      t.mesh.instanceColor.clearUpdateRanges();
+      t.mesh.instanceColor.addUpdateRange(0, Math.max(1, total) * 3);
+      t.mesh.instanceColor.needsUpdate = true;
+    }
+    // o volume de recorte cobre todos os blocos visíveis (o `count` muda por passe; com o volume nulo o three.js o
+    // recalcularia sobre o prefixo do último passe e a sombra perderia árvores)
+    t.mesh.count = total;
+    t.mesh.boundingSphere ??= new THREE.Sphere();
+    if (total > 0) view.visibleSphere(t.mesh.boundingSphere);
+    else t.mesh.boundingSphere.makeEmpty();
+    t.mesh.boundingBox = null;
   };
   let lastRects: readonly DecorRect[] = [];
   /** Recalcula o que fica visível e compacta as instâncias visíveis no começo do buffer. */
@@ -515,23 +566,19 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
         dirty = true;
       });
       if (!dirty) continue;
-      let n = 0;
-      for (let i = 0; i < t.items.length; i++) {
-        if (t.hidden[i]) continue;
-        t.mesh.setMatrixAt(n, t.base[i]!);
-        if (t.colors) t.mesh.setColorAt(n, t.colors[i]!);
-        n++;
-      }
-      t.mesh.count = n;
-      t.mesh.instanceMatrix.needsUpdate = true;
-      if (t.mesh.instanceColor) t.mesh.instanceColor.needsUpdate = true;
-      // o volume de recorte é recalculado sobre as instâncias visíveis (senão pode ficar menor que
-      // o conjunto quando ele volta a crescer e a câmera recortaria árvores visíveis)
-      t.mesh.boundingSphere = null;
-      t.mesh.boundingBox = null;
+      compact(t);
       changed = true;
     }
     return changed;
+  };
+  const cullDecor = (camera: THREE.Camera, shadow: THREE.Frustum | null, all = false): boolean => {
+    const refl = water.reflection;
+    const planar = !!refl && !refl.sky && water.mesh.visible;
+    viewCam = camera;
+    mirrorCam = planar ? (water.mesh as Reflector).getReflectionCamera(camera) : null;
+    if (!view.classify(camera, planar ? water.mesh.position.y : null, shadow, all)) return false;
+    for (const t of tracks) compact(t);
+    return true;
   };
   const clearUnder = (rects: readonly DecorRect[]): boolean => {
     lastRects = rects;
@@ -579,14 +626,15 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   const markDepleted = (depleted: (x: number, z: number) => boolean): boolean => {
     let changed = false;
     const sc = new THREE.Matrix4().makeScale(0.72, 0.55, 0.72);
+    const m = new THREE.Matrix4();
     for (const t of rockTracks) {
       let flags = spent.get(t);
       if (!flags) spent.set(t, (flags = new Uint8Array(t.items.length)));
       t.items.forEach((it, i) => {
         if (flags![i] || !depleted(it.x, it.z)) return;
         flags![i] = 1;
-        t.base[i]!.multiply(sc);
-        if (t.colors) t.colors[i]!.multiplyScalar(0.55);
+        m.fromArray(t.base, i * 16).multiply(sc).toArray(t.base, i * 16);
+        if (t.colors) for (let k = 0; k < 3; k++) t.colors[i * 3 + k]! *= 0.55;
         changed = true;
       });
     }
@@ -757,6 +805,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
       return density;
     },
     setDecorShadows,
+    cullDecor,
     get decorShadows() {
       return decorShadows;
     },

@@ -154,8 +154,13 @@ export class EnvironmentProbe {
     this.pmrem = new THREE.PMREMGenerator(renderer);
   }
 
+  /** A próxima chamada de `update` vai capturar (passou o intervalo e a câmera andou)? */
+  due(target: THREE.Vector3, now: number): boolean {
+    return !(now - this.last < this.interval || this.at.distanceToSquared(target) < 64);
+  }
+
   update(target: THREE.Vector3, now: number, hide: THREE.Object3D[]): void {
-    if (now - this.last < this.interval || this.at.distanceToSquared(target) < 64) return;
+    if (!this.due(target, now)) return;
     this.last = now;
     this.at.copy(target);
     const vis = hide.map((o) => o.visible);
