@@ -72,17 +72,20 @@ const UNIFORMS: Record<'army' | 'sf' | 'spy', Uniform> = {
     glove: paint('#1a1a1c', 'leather'),
     pad: paint('#393b3f', 'fabric'),
   },
+  // 19/12 (tom mais sério, pedido do responsável pelo projeto): a farda, o colete e as bolsas eram o mesmo verde-oliva
+  // vivo e o soldado parecia moldado numa peça só (soldadinho de brinquedo). Agora é um conjunto de peças diferentes:
+  // farda verde-acinzentada, colete e bolsas coiote, cinto escuro e bota de couro marrom, tudo menos saturado
   army: {
-    cloth: paint('#4b5139', 'fabric'),
-    clothDark: paint('#3b4030', 'fabric'),
-    vest: paint('#41452f', 'fabric'),
-    pouch: paint('#58563c', 'fabric'),
-    webbing: paint('#30332a', 'fabric'),
-    pack: paint('#535239', 'fabric'),
-    boot: paint('#463c30', 'leather'),
-    sole: paint('#1f1d1a', 'rubber'),
-    glove: paint('#37362f', 'leather'),
-    pad: paint('#3d4032', 'rigid'),
+    cloth: paint('#5a5c4a', 'fabric'),
+    clothDark: paint('#494b3d', 'fabric'),
+    vest: paint('#665b46', 'fabric'),
+    pouch: paint('#5f5541', 'fabric'),
+    webbing: paint('#3b382f', 'fabric'),
+    pack: paint('#56533f', 'fabric'),
+    boot: paint('#4a3e31', 'leather'),
+    sole: paint('#1f1d1b', 'rubber'),
+    glove: paint('#35322c', 'leather'),
+    pad: paint('#47483c', 'rigid'),
   },
   sf: {
     cloth: paint('#3c4245', 'fabric'),
@@ -866,8 +869,9 @@ function buildSpyTorso(u: Uniform): ModelLayers {
 
 // ------------------------------------------------------------------ aparência de cada soldado da esquadra
 
-const ARMY_HELMET = paint('#4b5434', 'rigid');
-const ARMY_HELMET_B = paint('#56583d', 'rigid');
+// 19/12: capacete pintado em verde-acinzentado fosco (antes um verde vivo, de plástico)
+const ARMY_HELMET = paint('#52563f', 'rigid');
+const ARMY_HELMET_B = paint('#5c5a45', 'rigid');
 const SF_HELMET = paint('#4b4a40', 'rigid');
 const HOOD = paint('#4a5131', 'fabric');
 const BOONIE = paint('#6a6148', 'fabric');

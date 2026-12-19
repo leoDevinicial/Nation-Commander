@@ -499,3 +499,9 @@ pernas.
 - **Mais forte (2.5.10, pedido do responsável):** `SWAY` subiu para 0,18 rad de giro do cano (~10° no pico), 0,12 rad
   de inclinação e 0,016 u de deslize. A maleta do espião balança 45% disso (`SWAY.hanging`): pende do braço esticado e,
   com o balanço inteiro, a mão sairia do alcance (o teste dos braços pega o cotovelo abrindo).
+
+## Tom mais sério (19/12, 2.5.14)
+A pedido do responsável pelo projeto ("parece soldadinho do Toy Story"): paleta `UNIFORMS.army` em peças diferentes
+(farda verde-acinzentada, colete e bolsas coiote, bota marrom, capacete fosco `ARMY_HELMET`) e `unitPartMaterial` fosco em
+todas as eras (aspereza 0,82, metal 0,08, reflexo 0,5, contorno 0,06, `grade` sem `gradeBase`). O metal das armas segue
+pelo `aSurf`. Formas, rig e a cor da nação não mudaram.

@@ -114,6 +114,8 @@ interface EnhanceOpts {
   grade?: boolean;
   /** Força da luz de contorno (padrão 0,16; as construções usam menos). */
   rim?: number;
+  /** Com `grade`: escurece a base pela altura (construções; padrão sim). As tropas não usam (a altura é do soldado). */
+  gradeBase?: boolean;
 }
 
 /**
@@ -247,7 +249,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
             gc *= 1.0 - ${BUILDING_GRADE.whiteDrop.toFixed(3)} * smoothstep(0.5, 0.95, gl);
             gc *= vec3(${BUILDING_GRADE.warm.map((v) => v.toFixed(3)).join(', ')});
             // peso: a base da parede um pouco mais escura que o alto (luz rebatida do chão, anos de chuva e poeira)
-            gc *= mix(${BUILDING_GRADE.baseShade.toFixed(3)}, 1.0, smoothstep(0.0, ${BUILDING_GRADE.baseHeight.toFixed(2)}, vObjPos.y));
+            ${opts.gradeBase === false ? '' : `gc *= mix(${BUILDING_GRADE.baseShade.toFixed(3)}, 1.0, smoothstep(0.0, ${BUILDING_GRADE.baseHeight.toFixed(2)}, vObjPos.y));`}
             diffuseColor.rgb = gc;
           }`
               : ''
@@ -307,7 +309,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
         ${FOG_GLSL}`,
     );
   };
-  material.customProgramCacheKey = () => `nc-fog-v8-w${weather}-p${panes ? 1 : 0}-${ch}-c${clouds ? 1 : 0}-s${sway}-m${opts.mud === false ? 0 : 1}-h${opts.mudHeight ?? 0.6}-a${opts.mudAmount ?? 0.38}-g${opts.grade ? 1 : 0}-r${opts.rim ?? 0.16}`;
+  material.customProgramCacheKey = () => `nc-fog-v8-w${weather}-p${panes ? 1 : 0}-${ch}-c${clouds ? 1 : 0}-s${sway}-m${opts.mud === false ? 0 : 1}-h${opts.mudHeight ?? 0.6}-a${opts.mudAmount ?? 0.38}-g${opts.grade ? 1 : 0}${opts.gradeBase === false ? 'n' : ''}-r${opts.rim ?? 0.16}`;
   return material;
 }
 
@@ -374,19 +376,22 @@ export function withSurf<T extends THREE.Material>(m: T): T {
 export const unitPartMaterial = (era: number): THREE.Material => {
   // Futuro Próximo (13/12): o compósito dos veículos deixava os soldados quase pretos; no tecido, tom mais claro e
   // menos metal (os veículos seguem com UNIT_ERA_BODY[4])
-  const d = era === 4 ? { color: '#aeb6c1', roughness: 0.55, metalness: 0.28 } : UNIT_ERA_BODY[era];
+  // 19/12 (tom mais sério, pedido do responsável pelo projeto): tecido fosco em todas as eras (antes, nas eras 2–4, o
+  // soldado herdava o brilho e o metal da lataria dos veículos e parecia de plástico), pouco reflexo do céu, contorno
+  // discreto e o tom sóbrio sem o escurecimento da base; o metal das armas e das ferragens segue pelo `aSurf`
+  const d = era === 4 ? { color: '#aeb6c1', roughness: 0.8, metalness: 0.08 } : UNIT_ERA_BODY[era] ? { ...UNIT_ERA_BODY[era]!, roughness: 0.82, metalness: 0.08 } : undefined;
   const m = cached(
     `unit-part-e${d ? era : 0}`,
     () => {
       const m = d
-        ? new THREE.MeshStandardMaterial({ vertexColors: true, color: d.color, roughness: d.roughness, metalness: d.metalness, envMapIntensity: 0.8 })
-        : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.12, envMapIntensity: 0.7 });
+        ? new THREE.MeshStandardMaterial({ vertexColors: true, color: d.color, roughness: d.roughness, metalness: d.metalness, envMapIntensity: 0.5 })
+        : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.08, envMapIntensity: 0.5 });
       m.defines = { OBJ_INSTANCED: '' };
       return m;
     },
     // com a posição da peça no modelo, a poeira do chão fica nas botas (14/12: só até o cano; antes subia até o quadril
     // e deixava a calça toda bege); desgaste em manchas leves (sem os escorridos das chapas): tecido sujo, não metal
-    d ? { weather: 0.45, mudHeight: 0.1, mudAmount: 0.12 } : { weather: 0.55, mudHeight: 0.1, mudAmount: 0.12 },
+    { weather: d ? 0.45 : 0.55, mudHeight: 0.1, mudAmount: 0.12, grade: true, gradeBase: false, rim: 0.06 },
   );
   return withSurf(m);
 };
