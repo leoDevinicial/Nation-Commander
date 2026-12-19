@@ -1,7 +1,7 @@
 import { Languages } from 'lucide-react';
 import { LANGS, LANG_LABEL, useLangStore, type Lang } from '../../i18n/index.ts';
 
-const FLAG: Record<Lang, string> = { pt: '🇧🇷', en: '🇺🇸', es: '🇪🇸' };
+const FLAG: Record<Lang, string> = { pt: '🇧🇷', en: '🇺🇸', es: '🇪🇸', fr: '🇫🇷' };
 
 /**
  * Seletor de idioma (04/11), no menu principal e nas configurações. Os nomes ficam sempre no próprio idioma

@@ -125,9 +125,9 @@ export function manualRead(): boolean {
   }
 }
 
-/** O Guia do Comandante em PDF (public/guia/), no idioma da tela. */
+/** O Guia do Comandante em PDF (public/guia/), no idioma da tela (francês: o inglês, até haver o guia em francês). */
 export function guideUrl(lang: string): string {
-  if (lang === 'en') return '/guia/commanders-guide.pdf';
+  if (lang === 'en' || lang === 'fr') return '/guia/commanders-guide.pdf';
   if (lang === 'es') return '/guia/guia-del-comandante.pdf';
   return '/guia/guia-do-comandante.pdf';
 }

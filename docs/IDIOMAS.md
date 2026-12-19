@@ -1,4 +1,4 @@
-# Idiomas: português, inglês e espanhol (04/11)
+# Idiomas: português, inglês, espanhol (04/11) e francês (19/12)
 
 Pedido do usuário: identificar a região do jogador pelo IP e trocar o idioma, com versões em espanhol e inglês além do
 português, e uma opção no menu para mudar.
@@ -49,3 +49,20 @@ A lista inclui palavras iguais nos três idiomas (Hospital, Argentina, nomes de 
 A documentação segue em português. Números usam vírgula decimal nos três idiomas na tela. O Guia do Comandante em PDF
 existe em português, inglês e espanhol desde 21/11/2026 (`docs/guia/README.md`; o PDF em inglês usa ponto decimal); o
 botão do Manual abre o do idioma da tela.
+
+## Francês (19/12, 2.5.11)
+
+Quarto idioma, pedido do responsável pelo projeto. `src/i18n/fr.ts` (`FR`) tem as mesmas chaves que o inglês e o
+espanhol juntos (cerca de 4.400), traduzidas a partir do inglês; tratamento por "vous" e tipografia francesa (espaço
+antes de `:` `;` `!` `?`, vírgula decimal, `15 %`). Nomes que valem para o francês: Centre de commandement, QG,
+Ravitaillement (supplies), Mairie, Autoroute, Génie de combat, Bac à sable, Salle de crise, salon (sala), Trésor
+national, Tireur d'élite (Franco Atirador), Guide du Commandant.
+
+- **Região**: França, Bélgica, Luxemburgo, Mônaco, a África francófona (Senegal, Costa do Marfim, Camarões, Mali,
+  Burkina Faso, Níger, Chade, Guiné, Benin, Togo, as duas Repúblicas do Congo, Gabão, Madagascar, República
+  Centro-Africana, Burundi, Djibuti, Comores), Haiti e os territórios franceses (conjunto `FR` em `src/i18n/index.ts`).
+  Suíça e Canadá ficam com o inglês (mais de uma língua oficial). Navegador `fr-*` também dá francês.
+- **Guia em PDF**: ainda não existe em francês; o botão do Manual abre o inglês (`guideUrl`).
+- **Vozes** (rádio, narrador do tutorial e avisos do assessor): idioma sem gravação usa o inglês (`RADIO_LANGS`).
+- Texto novo na interface: acrescentar a tradução em `en.ts`, `es.ts` **e `fr.ts`**; `scripts/i18n-faltando.ts`
+  aponta também o que falta só no francês.

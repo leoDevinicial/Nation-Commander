@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Translator } from './translate.ts';
 import { EN } from './en.ts';
 import { ES } from './es.ts';
+import { FR } from './fr.ts';
 import { langForBrowser, langForCountry } from './index.ts';
 
 describe('tradução da interface (04/11)', () => {
@@ -31,7 +32,7 @@ describe('tradução da interface (04/11)', () => {
     expect(en.t('Configurações')).toBe('Settings');
     expect(es.t('Configurações')).toBe('Configuración');
     expect(en.t('Recursos insuficientes: faltam 20 petróleo')).toMatch(/^Not enough resources: missing 20/);
-    for (const d of [EN, ES]) for (const [k, v] of Object.entries(d)) expect([...v.matchAll(/\{(\d+)\}/g)].length, k).toBeLessThanOrEqual([...k.matchAll(/\{(\d+)\}/g)].length);
+    for (const d of [EN, ES, FR]) for (const [k, v] of Object.entries(d)) expect([...v.matchAll(/\{(\d+)\}/g)].length, k).toBeLessThanOrEqual([...k.matchAll(/\{(\d+)\}/g)].length);
   });
   it('idioma pela região do IP e pelo navegador', () => {
     expect(langForCountry('BR')).toBe('pt');
@@ -42,6 +43,9 @@ describe('tradução da interface (04/11)', () => {
     expect(langForCountry('DE')).toBe('en');
     expect(langForCountry(null)).toBeNull();
     expect(langForBrowser(['es-419', 'en'])).toBe('es');
-    expect(langForBrowser(['fr-FR'])).toBe('en');
+    expect(langForBrowser(['fr-FR'])).toBe('fr');
+    expect(langForBrowser(['de-DE'])).toBe('en');
+    expect(langForCountry('FR')).toBe('fr');
+    expect(langForCountry('SN')).toBe('fr');
   });
 });

@@ -5,26 +5,27 @@ import { LANGS, Translator, type Dict, type Lang } from './translate.ts';
 export { LANGS, LANG_LABEL, type Lang } from './translate.ts';
 
 /**
- * Idioma do jogo (04/11): português (original), inglês ou espanhol. Na primeira visita o idioma sai da região do
+ * Idioma do jogo (04/11): português (original), inglês, espanhol ou francês (19/12). Na primeira visita o idioma sai da região do
  * jogador (país do IP, informado pela Vercel em `/api/geo`; sem ele, o idioma do navegador). A escolha no menu fica
  * salva e passa a valer sempre.
  */
 const KEY = 'nc.lang.v1';
 
-/** Países de língua espanhola e portuguesa (ISO 3166-1); o resto do mundo recebe inglês. */
+/** Países de língua espanhola, portuguesa e francesa (ISO 3166-1); o resto do mundo recebe inglês. */
 const ES = new Set(['ES', 'MX', 'AR', 'CO', 'CL', 'PE', 'VE', 'EC', 'GT', 'CU', 'BO', 'DO', 'HN', 'PY', 'SV', 'NI', 'CR', 'PA', 'UY', 'PR', 'GQ', 'AD']);
 const PT = new Set(['BR', 'PT', 'AO', 'MZ', 'CV', 'GW', 'ST', 'TL']);
+const FR = new Set(['FR', 'BE', 'LU', 'MC', 'SN', 'CI', 'CM', 'ML', 'BF', 'NE', 'TD', 'GN', 'BJ', 'TG', 'CD', 'CG', 'GA', 'MG', 'HT', 'CF', 'BI', 'DJ', 'KM', 'RE', 'GP', 'MQ', 'GF', 'PF', 'NC', 'PM', 'YT']);
 
 export function langForCountry(country: string | null | undefined): Lang | null {
   if (!country) return null;
   const c = country.toUpperCase();
-  return PT.has(c) ? 'pt' : ES.has(c) ? 'es' : /^[A-Z]{2}$/.test(c) ? 'en' : null;
+  return PT.has(c) ? 'pt' : ES.has(c) ? 'es' : FR.has(c) ? 'fr' : /^[A-Z]{2}$/.test(c) ? 'en' : null;
 }
 
 export function langForBrowser(langs: readonly string[]): Lang {
   for (const l of langs) {
     const p = l.toLowerCase().slice(0, 2);
-    if (p === 'pt' || p === 'es' || p === 'en') return p;
+    if (p === 'pt' || p === 'es' || p === 'en' || p === 'fr') return p;
   }
   return 'en';
 }
@@ -73,6 +74,7 @@ export const useLangStore = create<LangState>((set) => ({
 const loaders: Record<Exclude<Lang, 'pt'>, () => Promise<Dict>> = {
   en: () => import('./en.ts').then((m) => m.EN),
   es: () => import('./es.ts').then((m) => m.ES),
+  fr: () => import('./fr.ts').then((m) => m.FR),
 };
 const translators = new Map<Lang, Translator>();
 let current: Translator | null = null;

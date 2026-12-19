@@ -1,15 +1,15 @@
 /**
  * Tradução da interface (04/11). O jogo foi escrito em português e o texto continua no código: os dicionários
- * (`en.ts`, `es.ts`) mapeiam o texto em português para o outro idioma. Três formas de casar um texto:
+ * (`en.ts`, `es.ts`, `fr.ts`) mapeiam o texto em português para o outro idioma. Três formas de casar um texto:
  *  1. exato (sem espaços sobrando);
  *  2. molde com lacunas: a chave `Nível {0}: especialização` casa "Nível 3: especialização", e o que caiu em cada
  *     lacuna também é traduzido (nomes de prédios, recursos...);
  *  3. prefixo conhecido seguido de pontuação ("Tempo: 12 s" usa a chave "Tempo:").
  * Sem tradução, o texto fica em português (nunca some).
  */
-export type Lang = 'pt' | 'en' | 'es';
-export const LANGS: readonly Lang[] = ['pt', 'en', 'es'];
-export const LANG_LABEL: Record<Lang, string> = { pt: 'Português (Brasil)', en: 'English', es: 'Español' };
+export type Lang = 'pt' | 'en' | 'es' | 'fr';
+export const LANGS: readonly Lang[] = ['pt', 'en', 'es', 'fr'];
+export const LANG_LABEL: Record<Lang, string> = { pt: 'Português (Brasil)', en: 'English', es: 'Español', fr: 'Français' };
 
 export type Dict = Record<string, string>;
 

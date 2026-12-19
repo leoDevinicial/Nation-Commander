@@ -2,6 +2,7 @@ import ts from 'typescript';
 import { readFileSync } from 'node:fs';
 import { EN } from '../src/i18n/en.ts';
 import { ES } from '../src/i18n/es.ts';
+import { FR } from '../src/i18n/fr.ts';
 import { Translator } from '../src/i18n/translate.ts';
 import { execSync } from 'node:child_process';
 const R = process.cwd();
@@ -39,16 +40,20 @@ for (const f of files) {
 }
 // textos da interface sem tradução (o que o tradutor devolve igual, em português)
 const ex = ['shared/data/cities.ts', 'shared/data/reference'];
-const tr = { en: new Translator(EN), es: new Translator(ES) };
+const tr = { en: new Translator(EN), es: new Translator(ES), fr: new Translator(FR) };
 let missing = 0;
+let frOnly = 0;
 for (const [s, fs] of out) {
   if ([...fs].every((f) => ex.some((e) => f.startsWith(e)))) continue;
   if (/void main|uniform |varying |gl_|px\b.*sans|^[A-Z_0-9]+$/.test(s)) continue;
   const probe = s.replace(/\{\d+\}/g, '7');
-  const miss = (['en', 'es'] as const).filter((l) => tr[l].t(probe) === probe && /[a-zà-ÿ]{3}/i.test(probe));
-  if (miss.length === 2) {
+  const miss = (['en', 'es', 'fr'] as const).filter((l) => tr[l].t(probe) === probe && /[a-zà-ÿ]{3}/i.test(probe));
+  if (miss.length === 3) {
     missing++;
     console.log(`${[...fs][0]}\t${s}`);
+  } else if (miss.includes('fr') && !miss.includes('en')) {
+    frOnly++;
+    console.log(`${[...fs][0]}\t[fr] ${s}`);
   }
 }
-console.log(`\n${missing} texto(s) sem tradução em en/es. Acrescente em src/i18n/en.ts e es.ts (chave = texto em português).`);
+console.log(`\n${missing} texto(s) sem tradução em en/es/fr e ${frOnly} só sem fr. Acrescente em src/i18n/en.ts, es.ts e fr.ts (chave = texto em português).`);

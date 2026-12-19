@@ -153,8 +153,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   reserva (`VITE_GAME_SERVER_URL` da Vercel), alternância automática em `src/net/failover.ts`.
 - Apoio e comunidade (22/11): caixa do Patreon no menu (`SupportCard`, `PATREON_URL`), botão e convite do Discord
   (`DiscordInvite`, `DISCORD_URL`). Recompensas do Patreon nunca dão vantagem na partida.
-- Idiomas (`src/i18n/`, `docs/IDIOMAS.md`): o código segue em português; `en.ts`/`es.ts` traduzem o texto da tela
-  (escolha no menu, ou região pelo IP via `api/geo.js` da Vercel). Texto novo na interface: acrescente a tradução nos dois
+- Idiomas (`src/i18n/`, `docs/IDIOMAS.md`): o código segue em português; `en.ts`/`es.ts`/`fr.ts` traduzem o texto da tela
+  (escolha no menu, ou região pelo IP via `api/geo.js` da Vercel; francês desde 2.5.11). Texto novo na interface: acrescente a tradução nos três
   dicionários; `npx tsx scripts/i18n-faltando.ts` lista o que falta. Chat e nomes de jogadores ficam com `translate="no"`.
 - Tutorial (`docs/TUTORIAL.md`): modo de sala `tutorial` (sem lobby, 3 nações, IA parada); roteiro em `shared/tutorial/script.ts`,
   diretor no servidor (`server/tutorial/Director.ts`) e painel/destaque no cliente (`TutorialOverlay`, âncoras `data-tour`).
