@@ -16,7 +16,8 @@ Tudo é gerado no próprio navegador (texturas em canvas e shaders); nenhum arqu
 | Janelas | `materials.ts` (`panes`) | vidros em grade com caixilhos e vidros quebrados/variados |
 | Fumaça | `BuildingVisuals.ts` | partículas nas chaminés da fábrica (desligadas no preset Baixo) |
 | Oclusão de ambiente | `src/game/render/PostFx.ts` | GTAO em espaço de tela: sombras de contato no chão, cantos e frestas (só no preset Alto) |
-| Juntas de concreto | `textures.ts` (`grimeTexture`, canal verde) | painéis de forma nas paredes e chapas; vegetação e rochas usam o canal sem linhas |
+| Juntas de concreto | `textures.ts` (`grimeTexture`, canal verde) | saíram em 2.5.12 (pareciam riscos de plástico): ficou só o desgaste irregular e os escorridos |
+| Tom sóbrio das construções | `materials.ts` (`buildingBodyMaterial`, `grade`, `BUILDING_GRADE`) | 2.5.14: corpo dos prédios e lotes separado do das tropas, fosco e quase sem metal; cor viva perde mais saturação que a sóbria, brancos viram pedra, leve calor e base da parede mais escura; contorno 0,07. Eras 2–4 um passo mais foscas. Cor da nação, vidros, tropas e veículos não passam por aqui |
 | Vegetação e rochas | `TerrainFactory.ts` (`FOLIAGE_TINT`, `ROCK_TINT`) | cor variada por instância (verde-oliva, seco, escuro) e textura de desgaste |
 | Árvores com folhagem | `Trees.ts` (`detailedTrees`) | 3 folhosas e 2 coníferas procedurais, em lote: tronco com raízes e galhos; copa de cachos com miolo fechado e cartões de folhas (textura desenhada folha a folha, com nervura, recortada por `alphaTest`) com normais "de copa" para volume suave; pinheiros com camadas de ramos de agulhas caídos. Preset Baixo usa menos cartões |
 | Objetos de cena | `buildingModels.ts` (`jersey`, `container`) | barreiras de concreto "New Jersey" no QG e na fábrica, contêineres com nervuras |

@@ -106,7 +106,22 @@ interface EnhanceOpts {
   mudHeight?: number;
   /** Quanto a lama cobre a cor (padrão 0,38). */
   mudAmount?: number;
+  /**
+   * Tom sóbrio das construções (19/12, `BUILDING_GRADE`): tira parte da saturação das cores pintadas, baixa os brancos
+   * para pedra e concreto e esquenta um pouco o cinza. As cores continuam as mesmas (mesmo tijolo, mesmo telhado), só
+   * menos "plástico". A cor da nação e os vidros não passam por aqui.
+   */
+  grade?: boolean;
+  /** Força da luz de contorno (padrão 0,16; as construções usam menos). */
+  rim?: number;
 }
+
+/**
+ * Tom sóbrio (19/12): saturação que fica (cor sóbria e cor viva), quanto os brancos descem, a mistura para o cinza
+ * quente e o peso da base (quanto escurece no pé da parede e até que altura). Pedra calcária e concreto em vez de branco
+ * de maquete; tijolo, telha e cúpula de cobre em vez de vermelho e verde de brinquedo.
+ */
+const BUILDING_GRADE = { satMuted: 0.84, satVivid: 0.64, whiteDrop: 0.2, warm: [1.025, 1.0, 0.95] as const, baseShade: 0.86, baseHeight: 2.4 };
 
 /**
  * Injeta no shader padrão do three.js a névoa de guerra (sempre) e, opcionalmente, o desgaste
@@ -220,6 +235,23 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
+          ${
+            opts.grade
+              ? `{
+            vec3 gc = diffuseColor.rgb;
+            float gl = dot(gc, vec3(0.299, 0.587, 0.114));
+            // a cor viva (amarelo de ônibus, laranja, verde-água) perde mais saturação que a já sóbria (cinza, pedra)
+            float gMax = max(gc.r, max(gc.g, gc.b));
+            float gSat = (gMax - min(gc.r, min(gc.g, gc.b))) / max(gMax, 1e-3);
+            gc = mix(vec3(gl), gc, mix(${BUILDING_GRADE.satMuted.toFixed(3)}, ${BUILDING_GRADE.satVivid.toFixed(3)}, smoothstep(0.35, 0.9, gSat)));
+            gc *= 1.0 - ${BUILDING_GRADE.whiteDrop.toFixed(3)} * smoothstep(0.5, 0.95, gl);
+            gc *= vec3(${BUILDING_GRADE.warm.map((v) => v.toFixed(3)).join(', ')});
+            // peso: a base da parede um pouco mais escura que o alto (luz rebatida do chão, anos de chuva e poeira)
+            gc *= mix(${BUILDING_GRADE.baseShade.toFixed(3)}, 1.0, smoothstep(0.0, ${BUILDING_GRADE.baseHeight.toFixed(2)}, vObjPos.y));
+            diffuseColor.rgb = gc;
+          }`
+              : ''
+          }
           vec3 tw = pow(abs(normalize(vObjNormal)), vec3(4.0));
           tw /= (tw.x + tw.y + tw.z + 1e-5);
           vec3 gp = vObjPos * uGrimeScale;
@@ -235,7 +267,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
           float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-          totalEmissiveRadiance += uRimColor * rimF * 0.16 * (0.35 + 0.65 * diffuseColor.rgb);`,
+          totalEmissiveRadiance += uRimColor * rimF * ${(opts.rim ?? 0.16).toFixed(3)} * (0.35 + 0.65 * diffuseColor.rgb);`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
@@ -275,7 +307,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
         ${FOG_GLSL}`,
     );
   };
-  material.customProgramCacheKey = () => `nc-fog-v8-w${weather}-p${panes ? 1 : 0}-${ch}-c${clouds ? 1 : 0}-s${sway}-m${opts.mud === false ? 0 : 1}-h${opts.mudHeight ?? 0.6}-a${opts.mudAmount ?? 0.38}`;
+  material.customProgramCacheKey = () => `nc-fog-v8-w${weather}-p${panes ? 1 : 0}-${ch}-c${clouds ? 1 : 0}-s${sway}-m${opts.mud === false ? 0 : 1}-h${opts.mudHeight ?? 0.6}-a${opts.mudAmount ?? 0.38}-g${opts.grade ? 1 : 0}-r${opts.rim ?? 0.16}`;
   return material;
 }
 
@@ -295,6 +327,21 @@ function cached<T extends THREE.Material>(key: string, make: () => T, opts: Enha
 // atributo, nada muda
 export const bodyMaterial = () =>
   withSurf(cached('body', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.12, envMapIntensity: 0.7 }), { weather: 0.9, seams: true }));
+
+/**
+ * Corpo das construções na Guerra Fria (19/12): separado do corpo das tropas e veículos. Fosco (concreto, reboco,
+ * tijolo e telha não brilham como plástico), quase sem metal, pouco reflexo do céu, contorno discreto e o tom sóbrio
+ * (`grade`). Os lotes do zoneamento usam o mesmo.
+ */
+export const buildingBodyMaterial = () =>
+  withSurf(
+    cached('building-body', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.04, envMapIntensity: 0.55 }), {
+      weather: 0.9,
+      seams: true,
+      grade: true,
+      rim: 0.07,
+    }),
+  );
 
 /**
  * Material por vértice (14/12): `aSurf` (gravado por `finishSoldierPart`/`finishPart`) desvia a aspereza e o metal de
@@ -367,19 +414,24 @@ export const accentMaterial = (slot: number) =>
  * 3 Era Digital — vidro e aço claros e lisos;
  * 4 Futuro Próximo — compósito escuro, vidros como telas e faixas de LED na cor da facção.
  */
+// 19/12 (tom mais sério, pedido do responsável pelo projeto): cada era continua com o seu tom e o seu brilho, um passo
+// mais fosca e menos metálica (o painel pré-fabricado, o aço e o compósito brilhavam como plástico), com o tom sóbrio
+// das construções e o contorno discreto
 const ERA_BODY: Record<number, { color: string; roughness: number; metalness: number; env: number }> = {
-  2: { color: '#d3dbe2', roughness: 0.66, metalness: 0.3, env: 0.9 },
-  3: { color: '#f1f5f8', roughness: 0.48, metalness: 0.4, env: 1.15 },
-  4: { color: '#a5aebb', roughness: 0.38, metalness: 0.52, env: 1.25 },
+  2: { color: '#d4d9dd', roughness: 0.78, metalness: 0.16, env: 0.72 },
+  3: { color: '#e6eaec', roughness: 0.64, metalness: 0.24, env: 0.9 },
+  4: { color: '#a5aebb', roughness: 0.5, metalness: 0.4, env: 1.05 },
 };
 
 export const eraBodyMaterial = (era: number) => {
   const d = ERA_BODY[era];
-  if (!d) return bodyMaterial();
+  if (!d) return buildingBodyMaterial();
   return withSurf(
     cached(`body-e${era}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, color: d.color, roughness: d.roughness, metalness: d.metalness, envMapIntensity: d.env }), {
       weather: era >= 3 ? 0.45 : 0.75,
       seams: true,
+      grade: true,
+      rim: 0.07,
     }),
   );
 };
@@ -431,9 +483,11 @@ export type BodyTone = 'desert';
 
 const desertBodyMaterial = () =>
   withSurf(
-    cached('body-e4-desert', () => new THREE.MeshStandardMaterial({ vertexColors: true, color: '#f6f1ea', roughness: 0.55, metalness: 0.14, envMapIntensity: 1.05 }), {
+    cached('body-e4-desert', () => new THREE.MeshStandardMaterial({ vertexColors: true, color: '#f6f1ea', roughness: 0.62, metalness: 0.12, envMapIntensity: 0.95 }), {
       weather: 0.5,
       seams: true,
+      grade: true,
+      rim: 0.07,
     }),
   );
 

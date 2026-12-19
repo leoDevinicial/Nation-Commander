@@ -5,7 +5,7 @@ import { eucalyptusCell } from './models/production.ts';
 import * as THREE from 'three';
 import { BUILDINGS, type BuildingType } from '../../../shared/sim/config.ts';
 import { HealthBar, selectionRing } from './HealthBar.ts';
-import { eraLayerMaterial, accentMaterial, bodyMaterial, withFog, type BodyTone } from './materials.ts';
+import { eraLayerMaterial, accentMaterial, buildingBodyMaterial, withFog, type BodyTone } from './materials.ts';
 import type { EraAnchors } from './models/hq.ts';
 import { cinematicSmokeTexture, smokeTexture, volumetricSmokeTexture } from './textures.ts';
 import { animRestPivot, buildingModel, type BuildingModel, type ModelAnim } from './models/buildingModels.ts';
@@ -954,7 +954,7 @@ function buildClaimMarkers(type: BuildingType, opts: BuildingVisualOptions, orig
     }
   }
   if (b.isEmpty) return null;
-  const m = new THREE.Mesh(b.build(), bodyMaterial());
+  const m = new THREE.Mesh(b.build(), buildingBodyMaterial());
   m.receiveShadow = true;
   return m;
 }
