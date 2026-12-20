@@ -85,6 +85,13 @@ export interface Unit {
   /** Sniper (17/12): ticks parado (camuflagem) e tick até o qual o último tiro o deixa visível. */
   still?: number;
   revealUntil?: number;
+  /**
+   * Obuseiro Rebocado (19/12): montagem da peça em ticks. Positivo: montando (até `towedLayTicks`, quando fica montada e
+   * atira); negativo: desmontando (sobe até 0, quando volta a andar). Ausente: em marcha. `aim` é o rumo da carreta
+   * montada (o obuseiro moderno só atira em volta dele).
+   */
+  lay?: number;
+  aim?: number;
   /** Navio de transporte (03/11): tropas a bordo (fora do mapa enquanto embarcadas). */
   cargo?: Unit[];
   /** Mísseis de cruzeiro a bordo (Submarino Lançador). */

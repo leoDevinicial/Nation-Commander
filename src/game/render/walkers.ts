@@ -99,6 +99,8 @@ export class WalkerBatch {
     mats: { body: THREE.Material; accent: THREE.Material; glass: THREE.Material },
     readonly max: number,
     private readonly style: WalkerStyle,
+    /** Escala do boneco (a guarnição do obuseiro rebocado é desenhada na escala da peça, um pouco menor). */
+    private readonly scale = 1,
   ) {
     const inst = (g: THREE.BufferGeometry, m: THREE.Material, count: number) => {
       const mesh = new THREE.InstancedMesh(g, m, count);
@@ -159,6 +161,7 @@ export class WalkerBatch {
     s.phase = (s.phase + g.cadence * (civil ? 1.6 : 1) * dt) % 1;
     const gw = Math.max(smoothstep(0.04, 0.45, v), turning);
     root.makeRotationY(s.yaw).setPosition(x, y, z);
+    if (this.scale !== 1) root.scale(tmpV.setScalar(this.scale));
 
     // pés e quadril (o mesmo do soldado)
     for (let j = 0; j < 2; j++) {

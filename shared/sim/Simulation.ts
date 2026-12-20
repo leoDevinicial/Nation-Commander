@@ -30,6 +30,11 @@ import {
   TUNNEL_TERRAIN,
   SPY,
   SNIPER,
+  TOWED,
+  towedCrew,
+  towedLayTicks,
+  towedVariant,
+  unitWeapon,
   CAPITAL,
   HIGHWAY,
   NAVAL,
@@ -391,6 +396,13 @@ const MAX_UNIT_RADIUS = Math.max(...Object.values(UNITS).map((u) => u.radius));
  */
 const maxRadius = (naval: boolean) => Math.max(...Object.values(UNITS).filter((u) => !!u.naval === naval).map((u) => u.radius));
 const MAX_SEPARATION = { land: maxRadius(false) * 2 * 0.9, naval: maxRadius(true) * 2 * 0.9 };
+/** Diferença de rumos em (-π, π]. */
+const angleDelta = (a: number, b: number): number => {
+  let d = (a - b) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  else if (d <= -Math.PI) d += Math.PI * 2;
+  return d;
+};
 /** Liga a grade espacial; o teste de equivalência desliga para comparar com a busca completa. */
 export const SPATIAL = { enabled: true };
 /** Hostilidade guardada por tick para os primeiros slots (`hostile` é chamada milhões de vezes nas batalhas grandes). */
@@ -3911,7 +3923,7 @@ export class Simulation {
     }
     const fx = combineMods(u.mods);
     const def = UNITS[u.type];
-    const reach = Math.max(def.sight + fx.sightAdd, def.weapon.range + fx.rangeAdd);
+    const reach = Math.max(def.sight + fx.sightAdd, unitWeapon(u.type, u.era).range + fx.rangeAdd);
 
     // navios (03/11): o de transporte e o cargueiro só andam e desembarcam; os de guerra (fragata, submarinos) lutam
     // como as tropas, na grade naval (o caminho até um alvo em terra para na água mais perto)
@@ -4013,6 +4025,8 @@ export class Simulation {
           u.engageId = null;
           u.activity = 'idle';
           u.path = [];
+          // obuseiro sem alvo: termina o que começou (montar ou desmontar) e fica
+          if (u.lay !== undefined) this.settleTowed(u);
           return;
         }
         if (u.engageId !== target.id) {
@@ -4099,7 +4113,7 @@ export class Simulation {
    * lança-foguetes não recua de novo de um alvo colado (já recuou dele, ou recebeu "Parar"): a unidade fica.
    */
   private engage(u: Unit, target: Entity, auto = false): boolean {
-    const weapon = UNITS[u.type].weapon;
+    const weapon = unitWeapon(u.type, u.era);
     // armamento conforme o equipamento instalado nesta unidade
     const fx = combineMods(u.mods);
     const d = this.distanceToEdge(u.pos, target);
@@ -4129,6 +4143,10 @@ export class Simulation {
       return true;
     }
     if (d <= weapon.range + fx.rangeAdd) {
+      if (u.type === 'towed_artillery') {
+        this.engageTowed(u, target, weapon, fx);
+        return true;
+      }
       // lança-foguetes: ao parar, baixa os macacos e ergue o casulo antes da primeira salva
       if (weapon.salvo && u.activity !== 'attacking') u.cooldown = Math.max(u.cooldown, SALVO_DEPLOY_TICKS);
       u.activity = 'attacking';
@@ -4139,6 +4157,13 @@ export class Simulation {
       // sniper no Futuro Próximo (17/12): fuzil antimaterial, fere mais os veículos
       const antiMaterial = u.type === 'sniper' && target.kind === 'unit' && UNITS[target.type].armor === 'vehicle' && (u.era ?? 1) >= SNIPER.antiMaterialEra;
       if (u.cooldown <= 0) this.fire(u, target, weapon.damage * dmgMul * (antiMaterial ? SNIPER.antiMaterialVsVehicle : targetMultiplier(weapon, target)), weapon.cooldown * fx.cooldownMul, weapon.splash ? { radius: weapon.splash, weapon, base: weapon.damage * dmgMul } : undefined);
+      return true;
+    }
+    // obuseiro montado, parado sem ordem: não desmonta para perseguir quem saiu do alcance
+    if (u.type === 'towed_artillery' && auto && u.order.kind === 'idle' && u.lay !== undefined) {
+      u.engageId = null;
+      u.activity = 'idle';
+      this.settleTowed(u);
       return true;
     }
     u.activity = 'chasing';
@@ -4159,6 +4184,61 @@ export class Simulation {
       else u.engageId = null;
     }
     return true;
+  }
+
+  /**
+   * Obuseiro Rebocado (19/12) com o alvo ao alcance: desmonta se estiver desmontando, monta a peça virada para o alvo e
+   * atira montado. O moderno só atira em volta do rumo da carreta (`aim`): alvo fora do setor, desmonta e monta de novo
+   * virado para ele. A guarnição (pela vida) deixa a recarga mais lenta.
+   */
+  private engageTowed(u: Unit, target: Entity, weapon: WeaponDef, fx: ReturnType<typeof combineMods>): void {
+    const bearing = Math.atan2(target.pos.y - u.pos.y, target.pos.x - u.pos.x);
+    if (!this.towedReady(u, bearing)) return;
+    u.facing = bearing;
+    if (u.cooldown > 0) return;
+    const dmg = weapon.damage * fx.damageMul * rankDamageMul(u.rank ?? 0) * targetMultiplier(weapon, target);
+    this.fire(u, target, dmg, weapon.cooldown * fx.cooldownMul * towedCrew(u.era, u.hp / u.maxHp).mul);
+  }
+
+  /**
+   * Obuseiro parado para atirar no rumo `bearing`: um tick de desmontar (se estava desmontando), de montar virado para o
+   * alvo ou de virar a carreta (moderno com o alvo fora do setor). True quando a peça está montada e o alvo no setor.
+   */
+  private towedReady(u: Unit, bearing: number): boolean {
+    u.activity = 'attacking';
+    u.path = [];
+    if (u.lay !== undefined && u.lay < 0) {
+      this.settleTowed(u);
+      return false;
+    }
+    if (u.lay === undefined) {
+      u.lay = 1;
+      u.aim = bearing;
+      u.facing = bearing;
+      return false;
+    }
+    const full = towedLayTicks(u.era);
+    if (u.lay < full) {
+      u.lay++;
+      return false;
+    }
+    const arc = TOWED[towedVariant(u.era)].arc;
+    if (arc < Math.PI && Math.abs(angleDelta(bearing, u.aim ?? bearing)) > arc) {
+      u.lay = -full;
+      return false;
+    }
+    return true;
+  }
+
+  /** Obuseiro: um tick do montar ou desmontar em andamento (montado ou em marcha, nada muda). */
+  private settleTowed(u: Unit): void {
+    if (u.lay === undefined) return;
+    if (u.lay < 0) {
+      if (++u.lay >= 0) {
+        delete u.lay;
+        delete u.aim;
+      }
+    } else u.lay = Math.min(u.lay + 1, towedLayTicks(u.era));
   }
 
   // ---------------------------------------------------------------- navio de transporte (03/11)
@@ -4188,6 +4268,8 @@ export class Simulation {
       u.order = { kind: 'idle' };
       u.engageId = null;
       u.path = [];
+      delete u.lay;
+      delete u.aim;
       (ship.cargo ??= []).push(u);
       this.emit({ type: 'embarked', tick: this.tick, owner: ship.owner, shipId: ship.id, count: 1, pos: { ...ship.pos } });
     }
@@ -4530,17 +4612,19 @@ export class Simulation {
 
   /** Ataque a uma célula de estrada: aproxima até o alcance e atira no asfalto até destruir a célula. */
   private engageRoad(u: Unit, cell: number): void {
-    const weapon = UNITS[u.type].weapon;
+    const weapon = unitWeapon(u.type, u.era);
     const fx = combineMods(u.mods);
     const c = this.grid.cellCenter({ cx: cell % this.map.width, cy: Math.floor(cell / this.map.width) });
     const d = Math.max(0, dist(u.pos, c) - this.map.cellSize * 0.5);
     if (d <= weapon.range + fx.rangeAdd) {
+      const towed = u.type === 'towed_artillery';
+      if (towed && !this.towedReady(u, Math.atan2(c.y - u.pos.y, c.x - u.pos.x))) return;
       u.activity = 'attacking';
       u.path = [];
       u.facing = Math.atan2(c.y - u.pos.y, c.x - u.pos.x);
       if (u.cooldown <= 0) {
         const dmg = weapon.damage * fx.damageMul * rankDamageMul(u.rank ?? 0) * (weapon.vsBuilding ?? 1);
-        u.cooldown = Math.round(weapon.cooldown * fx.cooldownMul * TICK_RATE);
+        u.cooldown = Math.round(weapon.cooldown * fx.cooldownMul * (towed ? towedCrew(u.era, u.hp / u.maxHp).mul : 1) * TICK_RATE);
         this.emit({ type: 'shot', tick: this.tick, attackerId: u.id, targetId: 0, from: { ...u.pos }, to: { ...c }, damage: Math.round(dmg) });
         this.damageRoad(cell, dmg, u.owner);
       }
@@ -4876,6 +4960,12 @@ export class Simulation {
   private followPath(u: Unit): boolean {
     const wp = u.path[u.pathIndex];
     if (!wp) return true;
+    // obuseiro montado (ou montando): desmonta antes de andar (quanto já montou, tanto leva para desmontar)
+    if (u.lay !== undefined) {
+      if (u.lay > 0) u.lay = -Math.min(u.lay, towedLayTicks(u.era));
+      this.settleTowed(u);
+      return false;
+    }
     const cell = this.grid.worldToCell(u.pos);
     const terrain = this.grid.inBounds(cell.cx, cell.cy) ? this.grid.terrainAt(cell.cx, cell.cy) : null;
     let terrainMul = terrain !== null ? TERRAIN[terrain].speedMultiplier : 1;
@@ -4971,10 +5061,13 @@ export class Simulation {
     // num bloco denso a maioria dos pares só serve para descobrir que estão longe)
     const rad = new Float64Array(n);
     const nav = new Uint8Array(n);
+    // obuseiro montado ou montando (19/12): fica no chão; quem encosta nele é que se afasta
+    const fixed = new Uint8Array(n);
     for (let k = 0; k < n; k++) {
       const spec = UNITS[units[k]!.type];
       rad[k] = spec.radius;
       nav[k] = spec.naval ? 1 : 0;
+      if (units[k]!.lay !== undefined) fixed[k] = 1;
     }
     const pair = (i: number, j: number) => {
       // navio e tropa em terra não se empurram; navio com navio, só pela água (03/11)
@@ -4993,6 +5086,19 @@ export class Simulation {
       const nx = d > 1e-6 ? dx / d : Math.cos(a.id * 2.399);
       const ny = d > 1e-6 ? dy / d : Math.sin(a.id * 2.399);
       const push = Math.min((minD - d) / 2, 0.15);
+      if (fixed[i] || fixed[j]) {
+        // uma das duas não sai do lugar: só a outra se afasta (o mesmo passo, para a grade seguir exata)
+        if (fixed[i] && fixed[j]) return;
+        const k = fixed[i] ? j : i;
+        const sgn = fixed[i] ? 1 : -1;
+        const u = units[k]!;
+        const pk = { x: u.pos.x + sgn * nx * push, y: u.pos.y + sgn * ny * push };
+        if (this.grid.isWorldPassable(pk)) {
+          u.pos = pk;
+          if (drift[k]! <= LIMIT && (drift[k]! += push) > LIMIT) moved.push(k);
+        }
+        return;
+      }
       const pa = { x: a.pos.x - nx * push, y: a.pos.y - ny * push };
       const pb = { x: b.pos.x + nx * push, y: b.pos.y + ny * push };
       if (this.grid.isWorldPassable(pa)) {

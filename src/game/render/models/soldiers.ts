@@ -36,7 +36,7 @@ const SHOULDER: V3 = [0, 0.3, 0];
 /** Afastamento lateral de cada perna. */
 const HIP_Z = 0.058;
 
-export type Kit = 'rifle' | 'mg' | 'at' | 'loader' | 'detector' | 'sapper' | 'tape' | 'scout' | 'sf' | 'spy' | 'sniper' | 'spotter';
+export type Kit = 'rifle' | 'mg' | 'at' | 'loader' | 'detector' | 'sapper' | 'tape' | 'scout' | 'sf' | 'spy' | 'sniper' | 'spotter' | 'gunner';
 
 interface Uniform {
   /** Camisa e calça. */
@@ -238,6 +238,8 @@ export const WEAPON_PROFILES = {
   detector: { freq: 9, damp: 0.8, heave: 0.8, kick: 0, back: 0, rest: 0, shove: 0 },
   // maleta (espião, 14/12): balanço macio e contido, sem chacoalhar (andar furtivo)
   briefcase: { freq: 5, damp: 0.62, heave: 1.1, kick: 0, back: 0, rest: 0, shove: 0 },
+  // granada nas mãos (municiador do obuseiro, 19/12): pesada, firme junto ao peito
+  shell: { freq: 7, damp: 0.85, heave: 0.7, kick: 0, back: 0, rest: 0, shove: 0 },
 } satisfies Record<string, WeaponProfile>;
 
 export interface LegParts {
@@ -725,6 +727,11 @@ function baseLook(kit: Kit, slot: number): Look {
       return { head: { mask: 'balaclava', maskColor: K.knitOlive, helmet: 'combat', helmetColor: ARMY_HELMET_B, eyes: 'goggles' }, vest: 'plate', pack: false, pouch: RANGER };
     case 'spotter':
       return { head: { mask: 'balaclava', maskColor: K.knitCharcoal, helmet: 'combat', helmetColor: ARMY_HELMET, eyes: 'goggles' }, vest: 'plate', pack: false };
+    // guarnição do obuseiro (19/12): capacete, abafador de ouvido (o tiro é alto) e colete leve, sem mochila
+    case 'gunner':
+      return slot % 2
+        ? { head: { mask: 'shemagh', maskColor: K.knitCoyote, helmet: 'combat', helmetColor: ARMY_HELMET_B, eyes: 'glasses', earPro: true }, vest: 'rig', pack: false }
+        : { head: { mask: 'balaclava', maskColor: K.knitOlive, helmet: 'combat', helmetColor: ARMY_HELMET, eyes: 'none', earPro: true }, vest: 'rig', pack: false };
   }
 }
 
@@ -745,6 +752,31 @@ function headPart(look: HeadLook): ModelLayers {
 
 function kitDef(kit: Kit, slot: number): KitDef {
   return { ...kitBase(kit, slot), head: kit === 'spy' ? SPY_LOOK : lookFor(kit, slot).head };
+}
+
+/** Granada de artilharia nas mãos (guarnição do obuseiro): corpo, cinta de forçamento e ogiva, apontada à frente. */
+function shellHeld(b: PartBuilder): void {
+  const g = new THREE.LatheGeometry(
+    [
+      [0, 0],
+      [0.034, 0],
+      [0.036, 0.02],
+      [0.039, 0.025],
+      [0.036, 0.032],
+      [0.036, 0.2],
+      [0.026, 0.29],
+      [0.008, 0.33],
+      [0, 0.33],
+    ].map(([r, y]) => new THREE.Vector2(r, y)),
+    7,
+  );
+  // junto ao peito, de ponta para cima e para a frente (a base apoiada na mão de baixo)
+  g.rotateZ(-Math.PI / 2 + 0.75);
+  b.add(g, '#5c6141', { pos: [0.06, -0.27, 0] });
+  // espoleta na ponta, no mesmo eixo
+  const tilt = -Math.PI / 2 + 0.75;
+  const tip = 0.33 + 0.02;
+  b.add(new THREE.CylinderGeometry(0.012, 0.02, 0.04, 6).rotateZ(tilt), '#8c7a3e', { pos: [0.06 - Math.sin(tilt) * tip, -0.27 + Math.cos(tilt) * tip, 0] });
 }
 
 /** Binóculo nas duas mãos (explorador e observador do sniper): no peito andando, nos olhos com alvo. */
@@ -902,6 +934,21 @@ function kitBase(kit: Kit, slot: number): Omit<KitDef, 'head'> {
             slungRifle(b, u.webbing);
           }),
         buildArms: binocularArms,
+      };
+    case 'gunner':
+      return {
+        uniform: 'army',
+        torso: torsoKey,
+        arms: 'shell',
+        carry: 0,
+        // sem a carabina nas costas (fica no caminhão; e poupa triângulos: a peça já leva 3 ou 4); nas mãos, a granada
+        // junto ao peito, de ponta para cima
+        buildTorso: () => body(() => {}),
+        buildArms: () =>
+          armsWith(u, { r: [0.07, -0.24, 0.07], l: [0.2, -0.13, -0.04], er: [-0.04, -0.2, 0.17], el: [0.05, -0.22, -0.18] }, (b) => {
+            shellHeld(b);
+            return [0.5, -0.05, 0];
+          }),
       };
     case 'sf':
       return {

@@ -94,6 +94,7 @@ export const GOODS_USE: Partial<Record<UnitType, Partial<Goods>>> = {
   apc: { fuel: 5 },
   tank: { steel: 10, fuel: 5 },
   artillery: { steel: 5 },
+  towed_artillery: { steel: 5 },
   rocket_artillery: { steel: 10, fuel: 5 },
   mobile_aa: { steel: 10, fuel: 5 },
   mbt: { steel: 20, fuel: 10 },
@@ -250,7 +251,7 @@ export const GEM_DEPOSIT_AMOUNT: Record<GemType, number> = { diamond: 420, jade:
 
 // ------------------------------------------------------------------ unidades
 
-export type UnitType = 'infantry' | 'apc' | 'tank' | 'artillery' | 'at_infantry' | 'special_forces' | 'mbt' | 'rocket_artillery' | 'mobile_aa' | 'engineer' | 'scout' | 'transport_ship' | 'frigate' | 'submarine' | 'missile_submarine' | 'aircraft_carrier' | 'cargo_ship' | 'fishing_boat' | 'spy' | 'sniper';
+export type UnitType = 'infantry' | 'apc' | 'tank' | 'artillery' | 'at_infantry' | 'special_forces' | 'mbt' | 'rocket_artillery' | 'mobile_aa' | 'engineer' | 'scout' | 'transport_ship' | 'frigate' | 'submarine' | 'missile_submarine' | 'aircraft_carrier' | 'cargo_ship' | 'fishing_boat' | 'spy' | 'sniper' | 'towed_artillery';
 
 /** Classe de blindagem do alvo: define os bônus das armas (antitanque contra veículos, etc.). */
 export type ArmorClass = 'infantry' | 'vehicle';
@@ -476,6 +477,21 @@ export const UNITS: Record<UnitType, UnitDef> = {
     hotkey: 'R',
     armor: 'vehicle',
     requires: 'field_artillery',
+  },
+  towed_artillery: {
+    label: 'Obuseiro Rebocado',
+    cost: { oil: 20, iron: 40, stone: 20, supplies: 40 },
+    buildSeconds: 11,
+    maxHp: 90,
+    speed: 3,
+    radius: 1,
+    sight: 8,
+    weapon: { damage: 42, range: 14, cooldown: 4.5 },
+    producedBy: 'factory',
+    description:
+      'Obuseiro puxado por caminhão, com a guarnição a bordo (19/12). Para atirar, para e monta a peça; para andar, desmonta antes. Alcance longo e pouca visão: precisa de outras unidades para enxergar os alvos. Até a Pós-Guerra Fria é o obuseiro clássico de três pernas, que gira para qualquer lado; da Era Digital em diante vira o obuseiro leve moderno, com mais alcance e dano e montagem mais rápida, mas que só atira num setor à frente da carreta (alvo fora dele: desmonta e vira a peça). A guarnição cai com a vida: com menos gente, a recarga fica mais lenta.',
+    hotkey: 'H',
+    armor: 'vehicle',
   },
   // ---- liberadas por pesquisa militar (Centro de Pesquisa) ----
   at_infantry: {
@@ -772,6 +788,51 @@ export const SNIPER = {
   antiMaterialEra: 4,
   antiMaterialVsVehicle: 0.3,
 };
+
+/**
+ * Obuseiro Rebocado (19/12): duas variantes pela era da unidade (`Unit.era`; a modernização troca). A clássica (Guerra
+ * Fria e Pós-Guerra Fria) usa a arma de `UNITS.towed_artillery` e gira 360° montada; a leve moderna (da `modernEra` em
+ * diante) tem arma própria, monta mais depressa e só atira num setor de ±`arc` em volta do rumo da carreta. Montar e
+ * desmontar levam `laySeconds` cada (parada, sem atirar). A guarnição acompanha a vida: abaixo de cada limiar sai um
+ * soldado e a recarga fica `mul` vezes mais lenta (o reparo devolve a guarnição junto com a vida).
+ */
+export const TOWED = {
+  modernEra: 3,
+  classic: {
+    laySeconds: 3.5,
+    arc: Math.PI,
+    crew: [
+      { above: 0.6, crew: 3, mul: 1 },
+      { above: 0.3, crew: 2, mul: 1.3 },
+      { above: 0, crew: 1, mul: 1.7 },
+    ],
+  },
+  modern: {
+    weapon: { damage: 58, range: 18, cooldown: 4.5 } as WeaponDef,
+    laySeconds: 2,
+    arc: Math.PI / 4,
+    crew: [
+      { above: 0.75, crew: 4, mul: 1 },
+      { above: 0.5, crew: 3, mul: 1.2 },
+      { above: 0.25, crew: 2, mul: 1.45 },
+      { above: 0, crew: 1, mul: 1.75 },
+    ],
+  },
+};
+
+export type TowedVariant = 'classic' | 'modern';
+/** Variante do obuseiro pela era da unidade. */
+export const towedVariant = (era: number | undefined): TowedVariant => ((era ?? 1) >= TOWED.modernEra ? 'modern' : 'classic');
+/** Arma da unidade: a do tipo, exceto o obuseiro moderno. */
+export const unitWeapon = (type: UnitType, era: number | undefined): WeaponDef => (type === 'towed_artillery' && towedVariant(era) === 'modern' ? TOWED.modern.weapon : UNITS[type].weapon);
+/** Ticks para montar (ou desmontar) a peça. */
+export const towedLayTicks = (era: number | undefined): number => Math.round(TOWED[towedVariant(era)].laySeconds * TICK_RATE);
+/** Guarnição pela fração de vida: soldados de pé e multiplicador da recarga. */
+export function towedCrew(era: number | undefined, hpFrac: number): { crew: number; mul: number } {
+  const steps = TOWED[towedVariant(era)].crew;
+  for (const s of steps) if (hpFrac > s.above) return { crew: s.crew, mul: s.mul };
+  return { crew: steps[steps.length - 1]!.crew, mul: steps[steps.length - 1]!.mul };
+}
 
 /**
  * Espião (23/11): alcance de detecção pelo inimigo (células), alcance de informação e de sabotagem (células), tempo

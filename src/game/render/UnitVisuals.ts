@@ -14,6 +14,7 @@ import type { SandField } from './sandField.ts';
 import { SHIP_PROFILES, ShipFloat, type ShipClass } from './water/ShipFloat.ts';
 import { waterField } from './water/WaterField.ts';
 import { contactsFor, FLAT_GROUND, VEHICLE_PROFILES, VehicleMotion, vehicleClass, type VehicleGround } from './vehicleMotion.ts';
+import { TowedRig, type TowedFrame } from './towedRig.ts';
 
 /**
  * Balanço lateral da arma na marcha (19/12): amplitudes no pico do apoio (rad e u), corte na corrida e mirando, e a
@@ -332,6 +333,9 @@ function layerMeshes(l: ModelLayers, owner: number, era = 1, naval = false, rais
 /** Segundos que a carcaça de um veículo destruído fica no chão antes de afundar. */
 export const WRECK_SINK = 18;
 
+const tmpDir = new THREE.Vector3();
+const towedFrame: TowedFrame = { truck: new THREE.Matrix4(), parent: new THREE.Matrix4(), ground: FLAT_GROUND, aim: null as number | null, hp: 1, era: 1 };
+
 export class UnitVisual {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -361,6 +365,8 @@ export class UnitVisual {
   readonly renderPos = new THREE.Vector2();
   facing = 0;
   turretAngle = 0;
+  /** Obuseiro Rebocado: a peça e a guarnição (o casco é o caminhão). */
+  private towed: TowedRig | null = null;
 
   /** Rumo desenhado: no navio e nos veículos, segue o da simulação com inércia; na infantaria, é o mesmo. */
   get drawnFacing(): number {
@@ -621,6 +627,11 @@ export class UnitVisual {
     this.body.add(hole, this.tube);
   }
 
+  /** Obuseiro Rebocado: montagem vinda do snapshot (`UnitSnapshot.lay`/`aim`). */
+  setLay(lay: number | undefined, aim: number | undefined): void {
+    this.towed?.setLay(lay, aim);
+  }
+
   setEra(era: number): void {
     if (era === this.era) return;
     this.era = era;
@@ -706,6 +717,12 @@ export class UnitVisual {
         this.loaded.push(true);
       });
       this.pod.add(this.noses);
+    }
+    if (model.towed) {
+      // Obuseiro Rebocado (19/12): a peça engatada atrás do caminhão, com a guarnição (`towedRig.ts`)
+      const t = model.towed;
+      this.towed = new TowedRig(t.gun, t.pintle, t.tailgate, t.modern, owner, era, (l) => layerMeshes(l, owner, era, false, true));
+      this.group.add(this.towed.root);
     }
     this.muzzleLocal = new THREE.Vector3(...model.muzzle);
     this.ring = selectionRing(UNITS[type].radius + 0.3, friendly ? '#8fe0a4' : '#ff8a7a');
@@ -1170,6 +1187,7 @@ export class UnitVisual {
 
   onFire(): void {
     this.recoil = 1;
+    this.towed?.fire();
     // esquadra: cada soldado dá o seu tiro, um pouco depois do outro
     if (this.squad) for (const man of this.squad.men) man.shot = -man.def.delay - Math.random() * 0.04;
     // veículo de rodas: o tiro empurra o chassi para trás na suspensão (a traseira afunda e volta)
@@ -1224,6 +1242,11 @@ export class UnitVisual {
    * (a antiaérea alterna os dois canos). Sem canos próprios, usa a boca da torre.
    */
   fireGun(outPos: THREE.Vector3, outDir: THREE.Vector3): void {
+    if (this.towed) {
+      this.towed.fire();
+      this.towed.muzzleWorld(outPos, outDir);
+      return;
+    }
     if (!this.guns.length) {
       this.recoil = 1;
       this.shotKick(0.2);
@@ -1281,6 +1304,10 @@ export class UnitVisual {
 
   /** Posição de mundo da boca do cano (para efeitos de disparo). */
   muzzleWorld(out = new THREE.Vector3()): THREE.Vector3 {
+    if (this.towed) {
+      this.towed.muzzleWorld(out, tmpDir);
+      return out;
+    }
     const parent = this.turret ?? this.body;
     parent.updateWorldMatrix(true, false);
     return out.copy(this.muzzleLocal).applyMatrix4(parent.matrixWorld);
@@ -1381,12 +1408,17 @@ export class UnitVisual {
       // soldados: o rumo desenhado segue com atraso (poseSquad); não volta ao da tropa nos quadros sem animação
       if (!this.squad) this.body.rotation.y = -this.drawnFacing;
       this.skippedDt += dt;
+      // a guarnição é desenhada em lote a cada quadro: sem animar, fica no lugar (passo zero)
+      if (this.towed) this.updateTowed(0, aimAngle, hpFraction);
       return;
     }
     dt += this.skippedDt;
     this.skippedDt = 0;
     // veículo: rumo com inércia e chassi nas molas (antes de tudo que usa o rumo desenhado)
-    const vp = this.vm && this.death === null ? this.vm.step(dt, this.renderPos.x, this.renderPos.y, this.facing, moving, this.ground) : null;
+    // (o caminhão do obuseiro rebocado sai da frente da peça ao montar: `park`)
+    const park = this.towed?.park;
+    const vp =
+      this.vm && this.death === null ? this.vm.step(dt, this.renderPos.x + (park?.x ?? 0), this.renderPos.y + (park?.y ?? 0), this.facing, moving || !!this.towed?.parking, this.ground) : null;
     // entrada em cena: cresce um pouco ao sair da fábrica ou aparecer na visão
     if (this.appear < 1) {
       this.appear = Math.min(1, this.appear + dt * 3.2);
@@ -1507,6 +1539,7 @@ export class UnitVisual {
         this.body.rotation.z = this.pitchTilt + rumble + this.hullPitch.x;
       }
     }
+    if (this.towed) this.updateTowed(dt, aimAngle, hpFraction);
     this.hp.set(hpFraction);
     this.hp.tick(dt, showHp, this.ring.visible);
     if (this.hp.group.visible) this.hp.face(camera);
@@ -1689,7 +1722,22 @@ export class UnitVisual {
     return this.fireKick * Math.sin((1 - this.fireKick) * Math.PI * 1.6) * 0.035 * 0.5;
   }
 
+  /** Obuseiro Rebocado: a peça segue o gancho do caminhão (já posado neste quadro) e a guarnição vai aos postos. */
+  private updateTowed(dt: number, aim: number | null, hp: number): void {
+    const rig = this.towed!;
+    this.group.updateMatrix();
+    this.body.updateMatrix();
+    towedFrame.truck.multiplyMatrices(this.group.matrix, this.body.matrix);
+    towedFrame.parent.copy(this.group.matrix);
+    towedFrame.ground = this.ground;
+    towedFrame.aim = aim;
+    towedFrame.hp = hp;
+    towedFrame.era = this.era;
+    rig.update(dt, towedFrame, this.death === null);
+  }
+
   dispose(): void {
+    this.towed?.dispose();
     for (const w of this.wheelSets) w.mesh.dispose();
     this.dust = null;
     this.sand = null;

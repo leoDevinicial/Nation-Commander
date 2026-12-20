@@ -37,13 +37,13 @@ import {
 // ------------------------------------------------------------------ peças comuns
 
 /** Chassi: as duas longarinas e as travessas (no Alto), de `x0` a `x1`, na altura `y`, com as longarinas em ±`z`. */
-function chassis(b: PartBuilder, x0: number, x1: number, y: number, z: number): void {
+export function chassis(b: PartBuilder, x0: number, x1: number, y: number, z: number): void {
   for (const s of [-1, 1]) box(b, x1 - x0, 0.1, 0.07, ARMOR_DK, [(x0 + x1) / 2, y, s * z]);
   if (fine()) for (let x = x0 + 0.2; x < x1 - 0.1; x += 0.4) box(b, 0.05, 0.06, 2 * z, STEEL, [x, y, 0]);
 }
 
 /** Para-lama sobre um grupo de rodas (centro `x`, largura `w`): chapa de cima, aba dobrada e a aba de borracha atrás. */
-function fender(b: PartBuilder, x: number, w: number, y: number, z: number): void {
+export function fender(b: PartBuilder, x: number, w: number, y: number, z: number): void {
   for (const s of [-1, 1]) {
     box(b, w, 0.035, 0.3, ARMOR_DK, [x, y, s * z]);
     box(b, w, 0.1, 0.02, ARMOR_DK, [x, y - 0.05, s * (z + 0.15)]);
@@ -88,7 +88,7 @@ function sideMirror(b: PartBuilder, glass: PartBuilder, x: number, y: number, s:
  * grade em lâminas e o para-choque, para-brisa inclinado e dividido, janelas laterais, portas, espelhos, faróis com
  * grade, lanternas âmbar, a escotilha do teto e a antena.
  */
-function armoredCab(hull: ReturnType<typeof layers>, x0: number, x1: number, y0: number, y1: number, hw: number): void {
+export function armoredCab(hull: ReturnType<typeof layers>, x0: number, x1: number, y0: number, y1: number, hw: number): void {
   const b = hull.body;
   const yHood = y0 + (y1 - y0) * 0.5;
   const pts: V3[] = [
@@ -141,7 +141,7 @@ function armoredCab(hull: ReturnType<typeof layers>, x0: number, x1: number, y0:
 // ------------------------------------------------------------------ lança-foguetes (eras 1–3)
 
 /** Pneus nas posições dadas (os dois lados) e o raio e a largura. */
-function wheelsAt(xs: number[], y: number, z: number, r: number, w: number): NonNullable<PilotVehicle['gear']['tires']> {
+export function wheelsAt(xs: number[], y: number, z: number, r: number, w: number): NonNullable<PilotVehicle['gear']['tires']> {
   const at: V3[] = [];
   for (const x of xs) for (const s of [1, -1]) at.push([x, y, s * z]);
   return [{ at, r, w }];

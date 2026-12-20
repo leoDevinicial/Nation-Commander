@@ -1,4 +1,4 @@
-import { BUILDINGS, buildingCost, emptyStockpile, Terrain, ROAD, ROAD_STEPS, TUNNEL_TERRAIN, HIGHWAY, CITIZEN, GOODS_TYPES, MINE, OIL_TANK_RANGE, emptyGoods, RECRUIT, type ResourceType, POP_ABSOLUTE_CAP, RESOURCE_TYPES, TICK_RATE, UNITS, CAPITAL, NAVAL, MILITARY_RESEARCH, militaryResearchBlocker, militaryResearchKnowledge, canAfford, type MilitaryResearchId, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
+import { BUILDINGS, buildingCost, emptyStockpile, Terrain, ROAD, ROAD_STEPS, TUNNEL_TERRAIN, HIGHWAY, CITIZEN, GOODS_TYPES, MINE, OIL_TANK_RANGE, emptyGoods, RECRUIT, type ResourceType, POP_ABSOLUTE_CAP, RESOURCE_TYPES, TICK_RATE, UNITS, unitWeapon, CAPITAL, NAVAL, MILITARY_RESEARCH, militaryResearchBlocker, militaryResearchKnowledge, canAfford, type MilitaryResearchId, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
 import { claimableCells, claimedBy } from './gathering.ts';
 import { reachable } from './MapGen.ts';
 import { checkProduce } from './production.ts';
@@ -160,7 +160,7 @@ export const AI_SPRING: Record<Difficulty, { fromMinutes: number; group: number;
 };
 
 export function unitStrength(u: Unit): number {
-  const w = UNITS[u.type].weapon;
+  const w = unitWeapon(u.type, u.era);
   return Math.sqrt((w.damage / w.cooldown) * Math.max(1, u.hp));
 }
 
@@ -723,7 +723,8 @@ export class TacticalAI {
       has('mbt') ? 'mbt' : has('tank') ? 'tank' : 'apc',
       'apc',
       has('tank') ? 'tank' : 'apc',
-      has('rocket_artillery') ? 'rocket_artillery' : has('artillery') ? 'artillery' : 'apc',
+      // sem artilharia pesquisada, o Obuseiro Rebocado (19/12) faz o fogo de longe
+      has('rocket_artillery') ? 'rocket_artillery' : has('artillery') ? 'artillery' : 'towed_artillery',
       (airThreat || enemyRockets) && has('mobile_aa') ? 'mobile_aa' : has('mbt') ? 'mbt' : has('tank') ? 'tank' : 'apc',
     ];
     // força aérea depois das reservas: aviões caros consumiam os suprimentos do QG e da era
@@ -1040,7 +1041,7 @@ export class TacticalAI {
     if (sim.tick < AI_HARASS_FIRST_TICK || sim.tick - this.lastHarassTick < AI_HARASS_EVERY_TICKS) return;
     const objective = this.enemyObjective(sim);
     if (!objective || sim.formalWar(this.slot, objective.slot) || sim.pacted(this.slot, objective.slot)) return;
-    const raiders = army.filter((u) => !committed.has(u.id) && u.order.kind === 'idle' && !u.refit && UNITS[u.type].weapon.minRange === undefined).slice(0, 3);
+    const raiders = army.filter((u) => !committed.has(u.id) && u.order.kind === 'idle' && !u.refit && UNITS[u.type].weapon.minRange === undefined && u.type !== 'towed_artillery').slice(0, 3);
     if (raiders.length < 2) return;
     const edge = this.territoryEdge(sim, hq.pos, objective.slot);
     if (!edge) return;

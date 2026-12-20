@@ -90,6 +90,8 @@ export function vehicleClass(type: UnitType, era = 1): VehicleClass | null {
       return era >= 4 ? 'spg_wheeled' : 'spg';
     case 'rocket_artillery':
       return era >= 4 ? 'mlrs_heavy' : 'mlrs';
+    case 'towed_artillery':
+      return 'mlrs';
     case 'apc':
       return 'apc';
     case 'mobile_aa':

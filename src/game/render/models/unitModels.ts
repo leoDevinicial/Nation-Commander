@@ -8,6 +8,7 @@ import { pilotApc } from './pilotApc.ts';
 import { pilotArtillery, pilotMobileAa } from './pilotTracked.ts';
 import { pilotArtilleryFuture, pilotMobileAaFuture, pilotRocket, pilotRocketFuture } from './pilotTrucks.ts';
 import { PILOT_PITCH, tire, trackGear, trackIdler, trackLinks, trackRoadWheel, trackSprocket, type PilotGear, type TrackSpec } from './vehicleKit.ts';
+import { towedClassic, towedModern, towTruckClassic, towTruckModern, disposeTowedGun, type TowedGun } from './towedGuns.ts';
 import { buildCarrier, buildCargoShip, buildFishingBoat, buildFrigateEra1, buildFrigateEra2, buildFrigateEra4, buildL402, buildMissileSubmarine, buildSubmarine } from './naval.ts';
 
 /**
@@ -48,6 +49,11 @@ export interface UnitModel {
   launchers?: V3[];
   /** Luzes de navegação dos navios (referencial do casco): acendem ao anoitecer (`UnitVisual`). */
   navLights?: { at: V3; color: string }[];
+  /**
+   * Obuseiro Rebocado (19/12, `towedGuns.ts`): o casco é o caminhão; a peça vai à parte (`render/towedRig.ts`), engatada
+   * no gancho (`pintle`) na marcha e solta no chão montada; a guarnição sobe e desce pela traseira (`tailgate`).
+   */
+  towed?: { gun: TowedGun; pintle: V3; tailgate: V3; modern: boolean };
 }
 
 type V3 = [number, number, number];
@@ -131,6 +137,8 @@ const cache = new Map<string, UnitModel>();
  */
 const ERA_BUILDERS: Partial<Record<UnitType, { from: number; build: () => BuiltUnit }[]>> = {
   rocket_artillery: [{ from: 4, build: () => pilotUnit(pilotRocketFuture()) }],
+  // Obuseiro Rebocado (19/12): o leve moderno de 155 mm e o caminhão de cabine blindada da Era Digital em diante
+  towed_artillery: [{ from: 3, build: () => towedUnit(true) }],
   artillery: [{ from: 4, build: () => pilotUnit(pilotArtilleryFuture()) }],
   mbt: [{ from: 4, build: () => pilotUnit(pilotMbt(true)) }],
   mobile_aa: [{ from: 4, build: () => pilotUnit(pilotMobileAaFuture()) }],
@@ -184,6 +192,7 @@ export function disposeUnitModels(): void {
     }
     for (const w of m.motion.wheels) w.geo.dispose();
     disposeSoldierMotion(m.motion.soldiers);
+    if (m.towed) disposeTowedGun(m.towed.gun);
   }
   cache.clear();
 }
@@ -220,7 +229,15 @@ const BUILDERS: Record<UnitType, () => BuiltUnit> = {
   cargo_ship: buildCargoShip,
   fishing_boat: buildFishingBoat,
   spy: buildSpy,
+  towed_artillery: () => towedUnit(false),
 };
+
+/** Obuseiro Rebocado: o caminhão (casco, com os pneus no rig) e a peça com as suas partes (`towedGuns.ts`). */
+function towedUnit(modern: boolean): BuiltUnit {
+  const { pintle, tailgate, ...truck } = modern ? towTruckModern() : towTruckClassic();
+  const gun = modern ? towedModern() : towedClassic();
+  return { ...pilotUnit(truck), towed: { gun, pintle, tailgate, modern } };
+}
 
 // ------------------------------------------------------------------ infantaria
 

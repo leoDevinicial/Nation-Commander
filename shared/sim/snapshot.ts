@@ -1,5 +1,5 @@
 import { ZONE_KINDS, type CityZoneStats, type ZoneTax } from './zoning.ts';
-import { BUILDERS, BUILDINGS, MINE, RESOURCE_TYPES, SPACE, TICK_RATE, UNITS, type BuildingType, type DepositSize, type MilitaryResearchId, type ProducibleType, type Stockpile, type UnitType } from './config.ts';
+import { BUILDERS, BUILDINGS, MINE, RESOURCE_TYPES, SPACE, TICK_RATE, UNITS, towedLayTicks, type BuildingType, type DepositSize, type MilitaryResearchId, type ProducibleType, type Stockpile, type UnitType } from './config.ts';
 import type { PlayerPower, Population, Simulation } from './Simulation.ts';
 import { encodeTerritory } from './territory.ts';
 import { POWER_USE } from './power.ts';
@@ -48,6 +48,12 @@ export interface UnitSnapshot {
   /** Paraquedas: fração da descida que falta (1 → 0) e duração total em segundos. */
   descent?: number;
   descentSecs?: number;
+  /**
+   * Obuseiro Rebocado (19/12): montagem da peça (0..1 montando, 1 montada; -1..0 desmontando) e rumo da carreta montada.
+   * Ausentes: em marcha.
+   */
+  lay?: number;
+  aim?: number;
   /** Sniper camuflado (17/12; só chega a quem o enxerga: o dono, os aliados e quem está perto). */
   camo?: true;
 }
@@ -400,6 +406,7 @@ export function makeSnapshot(sim: Simulation, events: SimEvent[], viewer?: Viewe
         // descida de paraquedas (visível a quem vê a tropa): 1 = acabou de sair do avião, 0 = no chão
         ...(sim.camouflaged(e) ? { camo: true as const } : {}),
         ...(e.descent ? { descent: r2(e.descent.left / e.descent.total), descentSecs: r2(e.descent.total / TICK_RATE) } : {}),
+        ...(e.lay !== undefined ? { lay: r2(e.lay / towedLayTicks(e.era)), aim: r2(e.aim ?? e.facing) } : {}),
         ...(e.refit && (!viewer || e.owner === viewer.slot) ? { refit: { mod: e.refit.mod, progress: r2(1 - e.refit.remainingTicks / e.refit.totalTicks), facility: e.refit.facilityId } } : {}),
       });
     } else {
