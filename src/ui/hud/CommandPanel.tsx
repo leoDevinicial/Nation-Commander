@@ -999,6 +999,7 @@ export function producibleIcon(t: ProducibleType): string {
     mbt: '◼',
     apc: '▤',
     artillery: '⟋',
+    towed_artillery: '⟀',
     rocket_artillery: '⋰',
     mobile_aa: '⌖',
     at_infantry: '➹',
@@ -1221,7 +1222,7 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
     const u = units[0]!;
     const def = UNITS[u.type];
     // cada número com a origem do ganho: pacote instalado → pesquisa
-    const lines = unitStatLines(u.type, u.mods, u.maxHp).filter((l) => l.key !== 'hp' && (l.key !== 'attrition' || l.value !== 100));
+    const lines = unitStatLines(u.type, u.mods, u.maxHp, u.era).filter((l) => l.key !== 'hp' && (l.key !== 'attrition' || l.value !== 100));
     return (
       <div>
         <div className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">

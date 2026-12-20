@@ -320,6 +320,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   ao dono e nunca vitória; míssil/ogiva/espião (`spy_spring`) põem em manutenção (3/7 min), cidadãos do dono aceleram
   (`spring_crew`). `SpringView` no snapshot (posse pública, captura só para quem vê), modelo em
   `render/models/springStation.ts`, `SpringLayer`, `SpringPanel`. Publicar exige o Railway.
+- Obuseiro Rebocado (`UNITS.towed_artillery`, `TOWED`, `docs/OBUSEIRO_REBOCADO.md`, 2.6.0): D-30 nas eras 1–2 e M777 da era 3 (setor ±45°, arma `unitWeapon`);
+  para e monta antes de atirar (`Unit.lay`, `lay`/`aim` no snapshot), guarnição pela vida (`towedCrew`); visual em `render/towedRig.ts`
+  (reboque, montagem, guarnição em lote `TowedCrewLayer`, leque `sectorFan`) e modelos em `render/models/towedGuns.ts`.
 - Sniper (`UNITS.sniper`, `SNIPER`, `docs/SNIPER.md`, 2.2.0; na tela "Franco Atirador", es "Francotirador", en "Sniper" desde 2.5.10): dupla atirador e observador; camuflado parado (`Unit.still`,
   `Simulation.camouflaged`, `camoDetected`; o tiro revela por 4 s, `Unit.revealUntil`), alvos preferidos em `acquireTarget`,
   até 3 por nação (`sniperCount`). Ajoelha mirando ou camuflado (`SoldierPose.kneel`, `KNEEL`); fuzil `marksmanRifle`.

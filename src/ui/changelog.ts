@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.6.0',
+    date: '20/12/2026',
+    items: [
+      "Nova tropa, o Obuseiro Rebocado, a pedido do responsável pelo projeto: sai da Fábrica desde a Guerra Fria, puxado por um caminhão com a guarnição a bordo. Para atirar, ele para e monta: o caminhão solta a peça, os soldados descem, abrem as pernas e apontam o cano; para andar, desmonta antes. Até a Pós-Guerra Fria é o obuseiro clássico de três pernas, que gira para qualquer lado; da Era Digital em diante vira o obuseiro leve moderno, com mais alcance e dano, mas que só atira num setor à frente (selecionado e montado, um leque no chão mostra o setor). A guarnição cai com a vida e, com menos gente, a recarga fica mais lenta. Cada peça tem o seu som de tiro gravado.",
+    ],
+  },
+  {
     version: '2.5.16',
     date: '20/12/2026',
     items: [

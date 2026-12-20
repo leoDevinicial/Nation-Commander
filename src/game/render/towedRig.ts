@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TOWED, towedCrew, type TowedVariant } from '../../../shared/sim/config.ts';
+import { TOWED, towedCrew, unitWeapon, type TowedVariant } from '../../../shared/sim/config.ts';
 import { accentMaterial, eraUnitCamoMaterial, unitGlassMaterial, walkerPartMaterial } from './materials.ts';
 import { layers, type ModelLayers } from './models/kit.ts';
 import { beginSoldiers, disposeSoldierMotion, endSoldiers, soldier, type Kit, type SoldierMotion } from './models/soldiers.ts';
@@ -26,7 +26,7 @@ import { newWalkerState, WalkerBatch, type WalkerState } from './walkers.ts';
  */
 
 /** Trechos da montagem (fração de `d`): caminhão sai, carreta gira, pernas abrem, cano aponta. */
-const PARK = { from: 0.03, to: 0.3, dist: 1.7 };
+const PARK = { from: 0.03, to: 0.3, dist: 0.9 };
 const SWING = { from: 0.2, to: 0.55 };
 const UNFOLD = { from: 0.45, to: 0.82 };
 const LAYGUN = { from: 0.7, to: 1 };
@@ -144,6 +144,9 @@ export class TowedRig {
   private pitch = 0;
   /** Montagem desenhada (0 = marcha, 1 = montada) e a pedida pela simulação. */
   private d = 0;
+  /** Leque do setor de tiro (só a moderna, que não gira inteira): aparece com a peça selecionada e montada. */
+  private fan: THREE.Group | null = null;
+  private selected = false;
   private lay: number | undefined;
   private layAim: number | undefined;
   /** Onde a carreta ficou ao soltar: centro, rumo de marcha e o rumo do caminhão. */
@@ -208,6 +211,11 @@ export class TowedRig {
     this.ammo.visible = false;
     this.carriage.add(this.ammo);
     this.ell = Math.abs(gun.hitch[0] - gun.wheels.axle[0]);
+    if (gun.arc < Math.PI - 1e-3) this.fan = sectorFan(unitWeapon('towed_artillery', modern ? 4 : 1).range, gun.arc);
+    if (this.fan) {
+      this.fan.visible = false;
+      this.carriage.add(this.fan);
+    }
     this.hitchSide = Math.sign(gun.hitch[0] - gun.wheels.axle[0]) || 1;
     this.rel = gun.upper.travel;
     // guarnição: os últimos postos (o chefe da peça por último, com o binóculo); os outros com a granada
@@ -251,6 +259,7 @@ export class TowedRig {
       this.d += THREE.MathUtils.clamp(target - this.d, -rate, rate);
     }
     const d = this.d;
+    if (this.fan) this.fan.visible = this.selected && d > 0.6;
     // gancho do caminhão no mundo e o rumo dele
     const e = f.truck.elements;
     const truckYaw = Math.atan2(e[2]!, e[0]!);
@@ -462,7 +471,36 @@ export class TowedRig {
     return out.set(this.dropX, this.dropZ);
   }
 
+  /** Seleção da tropa: mostra o leque do setor de tiro (peça moderna montada). */
+  setSelected(v: boolean): void {
+    this.selected = v;
+  }
+
   dispose(): void {
+    if (this.fan) for (const c of this.fan.children) (c as THREE.Mesh).geometry.dispose();
     this.root.removeFromParent();
   }
+}
+
+const fanFill = new THREE.MeshBasicMaterial({ color: '#d9b45a', transparent: true, opacity: 0.1, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+const fanEdge = new THREE.MeshBasicMaterial({ color: '#d9b45a', transparent: true, opacity: 0.55, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+
+/**
+ * Leque do setor de tiro no chão, no referencial da carreta (+x para onde o cano aponta com a parte de cima centrada):
+ * preenchimento claro e a borda (arco e os dois raios) em latão, a cor das ordens. Só visual.
+ */
+function sectorFan(range: number, arc: number): THREE.Group {
+  const g = new THREE.Group();
+  const flat = (geo: THREE.BufferGeometry) => geo.rotateX(-Math.PI / 2);
+  const fill = new THREE.Mesh(flat(new THREE.CircleGeometry(range, 40, -arc, arc * 2)), fanFill);
+  const rim = new THREE.Mesh(flat(new THREE.RingGeometry(range - 0.25, range, 40, 1, -arc, arc * 2)), fanEdge);
+  g.add(fill, rim);
+  for (const a of [-arc, arc]) {
+    const ray = new THREE.Mesh(flat(new THREE.PlaneGeometry(range, 0.14).translate(range / 2, 0, 0)), fanEdge);
+    ray.rotation.y = a;
+    g.add(ray);
+  }
+  g.position.y = 0.12;
+  for (const c of g.children) c.renderOrder = 6;
+  return g;
 }

@@ -740,7 +740,7 @@ export class UnitVisual {
     this.turret?.add(this.turretEquipment);
     this.buildMotion(model.motion);
     const vehicle = UNITS[type].armor === 'vehicle';
-    this.hp = new HealthBar(vehicle ? 1.8 : 1.2, type === 'artillery' || type === 'rocket_artillery' ? 2.4 : type === 'mbt' ? 2.3 : vehicle ? 2.1 : 1.6);
+    this.hp = new HealthBar(vehicle ? 1.8 : 1.2, type === 'artillery' || type === 'towed_artillery' || type === 'rocket_artillery' ? 2.4 : type === 'mbt' ? 2.3 : vehicle ? 2.1 : 1.6);
     // a barra fina não aparece nas tropas (2.5.6): só anima por baixo da placa (`UnitPlate`)
     this.hp.suppressed = true;
     this.group.add(this.hp.group);
@@ -1125,6 +1125,7 @@ export class UnitVisual {
 
   setSelected(v: boolean): void {
     this.ring.visible = v;
+    this.towed?.setSelected(v);
   }
 
   /** Mostra as peças dos pacotes instalados e se a unidade está em modernização. */

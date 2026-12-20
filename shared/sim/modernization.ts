@@ -1,4 +1,4 @@
-import { BUILDINGS, RESOURCE_TYPES, UNITS, canAfford, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
+import { BUILDINGS, RESOURCE_TYPES, UNITS, canAfford, unitWeapon, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
 import { formatUsd, missingText } from './upgrades.ts';
 import { TECHNOLOGIES, type TechId } from '../strategic/technologies.ts';
 
@@ -198,9 +198,9 @@ export interface StatLine {
 
 const pct = (m: number) => `${m >= 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
 
-/** Atributos efetivos de uma unidade e a explicação de cada ganho. `hpMul`: equipamento do edifício produtor. */
-export function unitStatLines(type: UnitType, mods: readonly ModId[], maxHp?: number): StatLine[] {
-  const def = UNITS[type];
+/** Atributos efetivos de uma unidade e a explicação de cada ganho. `hpMul`: equipamento do edifício produtor. `era`: a arma da era (Obuseiro Rebocado). */
+export function unitStatLines(type: UnitType, mods: readonly ModId[], maxHp?: number, era?: number): StatLine[] {
+  const def = { ...UNITS[type], weapon: unitWeapon(type, era) };
   const fx = combineMods(mods);
   const src = (pick: (e: Partial<ModEffects>) => number | undefined, fmt: (v: number) => string) =>
     mods

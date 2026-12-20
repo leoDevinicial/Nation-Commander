@@ -37,6 +37,48 @@ function unitPieces(g: THREE.Group, type: UnitType, add: AddLayers, body: THREE.
     add(pod, m.pod.layers);
     g.add(pod);
   }
+  if (m.towed) {
+    // Obuseiro Rebocado: a peça engatada atrás do caminhão, na pose de marcha (olhal no gancho)
+    const gun = m.towed.gun;
+    const car = new THREE.Group();
+    car.rotation.y = gun.travelYaw;
+    add(car, gun.base);
+    if (gun.foot) {
+      const foot = new THREE.Group();
+      foot.position.y = gun.foot.travel;
+      add(foot, gun.foot.layers);
+      car.add(foot);
+    }
+    for (const t of gun.trails) {
+      const tr = new THREE.Group();
+      tr.position.set(...t.hinge);
+      tr.rotation.order = 'YZX';
+      tr.rotation.y = t.travel[0];
+      tr.rotation.z = t.travel[1];
+      add(tr, t.layers);
+      car.add(tr);
+    }
+    gun.wheels.tires.forEach((geo, i) => {
+      const w = new THREE.Mesh(geo, body);
+      w.position.set(gun.wheels.axle[0], gun.wheels.axle[1], (i === 0 ? -1 : 1) * gun.wheels.z);
+      car.add(w);
+    });
+    const upper = new THREE.Group();
+    upper.position.set(...gun.upper.pivot);
+    upper.rotation.y = -gun.upper.travel;
+    add(upper, gun.upper.layers);
+    const cradle = new THREE.Group();
+    cradle.position.set(...gun.cradle.pivot);
+    cradle.rotation.z = gun.cradle.travel;
+    add(cradle, gun.cradle.layers);
+    add(cradle, gun.barrel.layers);
+    upper.add(cradle);
+    car.add(upper);
+    car.updateMatrix();
+    const eye = new THREE.Vector3(...gun.hitch).applyMatrix4(car.matrix);
+    car.position.set(m.towed.pintle[0] - eye.x, m.towed.pintle[1] - eye.y, m.towed.pintle[2] - eye.z);
+    g.add(car);
+  }
   // peças animadas em repouso: esteiras, rodas e pernas
   const still = (geo: THREE.BufferGeometry, at: [number, number, number] = [0, 0, 0]) => {
     const mesh = new THREE.Mesh(geo, body);

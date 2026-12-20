@@ -32,6 +32,8 @@ export interface SelectedUnitInfo {
   missiles?: number;
   /** Sniper camuflado agora (17/12). */
   camo?: boolean;
+  /** Era da tropa (o Obuseiro Rebocado muda de peça e de arma na Era Digital). */
+  era?: number;
 }
 
 export interface SelectedBuildingInfo {

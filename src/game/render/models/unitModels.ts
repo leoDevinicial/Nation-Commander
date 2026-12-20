@@ -236,7 +236,7 @@ const BUILDERS: Record<UnitType, () => BuiltUnit> = {
 function towedUnit(modern: boolean): BuiltUnit {
   const { pintle, tailgate, ...truck } = modern ? towTruckModern() : towTruckClassic();
   const gun = modern ? towedModern() : towedClassic();
-  return { ...pilotUnit(truck), towed: { gun, pintle, tailgate, modern } };
+  return { ...pilotUnit(truck), shot: 'howitzer', towed: { gun, pintle, tailgate, modern } };
 }
 
 // ------------------------------------------------------------------ infantaria

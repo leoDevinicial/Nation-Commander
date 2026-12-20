@@ -59,6 +59,7 @@ import { PowerGridLayer } from './render/PowerGridLayer.ts';
 import { traditionFor, type DesertTradition } from './render/models/desertStyle.ts';
 import { RoadLayer } from './render/RoadLayer.ts';
 import { LotLayer, ZoneOverlay } from './render/ZoneLayers.ts';
+import { TowedCrewLayer, setTowedCrewLayer } from './render/towedRig.ts';
 import { SpringLayer } from './render/SpringLayer.ts';
 import { ZONING, type ZoneKind } from '../../shared/sim/zoning.ts';
 import { FACTORY_BAY, FACTORY_SLAB_HALF, FACTORY_SLAB_TOP } from './render/models/buildingModels.ts';
@@ -200,7 +201,7 @@ const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
   cargo_ship: 'naval',
   fishing_boat: 'naval',
 };
-const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'rocket_artillery', 'mobile_aa']);
+const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'towed_artillery', 'rocket_artillery', 'mobile_aa']);
 const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.22, mbt: 0.26, artillery: 0.32, rocket_artillery: 0.07 };
 
 export class GameRuntime {
@@ -372,6 +373,8 @@ export class GameRuntime {
   /** Interceptações do Domo neste quadro: o som sai do ponto de encontro (ver `eventSound`). */
   private readonly domeBursts = new Map<number, THREE.Vector3>();
   private readonly trackMarks: TrackMarks;
+  /** Guarnição dos Obuseiros Rebocados, em lote (todas as peças). */
+  private readonly towedCrew = new TowedCrewLayer();
   private readonly projectiles: Projectiles;
   /** Visão aproximada: entidade acompanhada pela câmera e o zoom de antes (para voltar). */
   private follow: number | null = null;
@@ -617,6 +620,7 @@ export class GameRuntime {
     // rastros de esteira: menos marcas guardadas nos presets leves
     this.trackMarks = new TrackMarks(opts.profile.maxEffects > 60 ? 3000 : 1200);
     this.scene.add(this.trackMarks.mesh);
+    this.scene.add(this.towedCrew.group);
     this.projectiles = new Projectiles(this.effects, opts.profile.maxEffects > 60 ? 80 : 40, opts.profile.maxEffects > 60 ? 140 : 60);
     this.scene.add(this.projectiles.group);
 
@@ -2275,6 +2279,9 @@ export class GameRuntime {
     // K-08: com o quadro pesado, tropas longe da câmera animam a cada 2 quadros (metade por vez)
     const farR = this.farAnimEvery > 1 ? Math.max(30, this.cameraCtl.distance * 0.8) : Infinity;
     const camT = this.cameraCtl.target;
+    // guarnição dos obuseiros: as peças desenham no lote desta cena durante o laço das tropas
+    setTowedCrewLayer(this.towedCrew);
+    this.towedCrew.begin();
     for (const t of this.units.values()) {
       const v = t.visual;
       v.renderPos.lerpVectors(t.prev, t.curr, alpha);
@@ -2289,6 +2296,7 @@ export class GameRuntime {
       // na visão aproximada a barra de vida (em escala do mundo) cobriria a tela: fica só no painel
       const far = farR !== Infinity && (v.renderPos.x - camT.x) ** 2 + (v.renderPos.y - camT.z) ** 2 > farR * farR;
       const animate = !far || ((this.frameNo + t.snap.id) & 1) === 0;
+      v.setLay(t.snap.lay, t.snap.aim);
       v.update(dt, t.snap.activity === 'moving' || t.snap.activity === 'chasing', aim, frac, (selected || frac < 0.999) && !this.cameraCtl.closeUp, this.camera, t.snap.activity === 'attacking', animate);
       v.setReload(t.snap.reload !== undefined && !this.cameraCtl.closeUp ? t.snap.reload : null, this.camera);
       v.setRank(t.snap.rank ?? 0, !this.cameraCtl.closeUp, this.camera);
@@ -2296,6 +2304,7 @@ export class GameRuntime {
       v.setDescent(t.snap.descent, t.snap.descentSecs, dt);
       v.setCamo(t.snap.camo === true);
     }
+    this.towedCrew.end();
     this.updatePlates(dt, now);
     const sites = this.fireSites;
     sites.length = 0;
@@ -3230,6 +3239,7 @@ export class GameRuntime {
             ...(u.snap.cargo ? { cargo: u.snap.cargo } : {}),
             ...(u.snap.missiles !== undefined ? { missiles: u.snap.missiles } : {}),
             ...(u.snap.camo ? { camo: true } : {}),
+            ...(u.snap.era !== undefined ? { era: u.snap.era } : {}),
           });
         else inspected = { kind: 'unit' as const, type: u.snap.type, owner: u.snap.owner, hp: u.snap.hp, maxHp: u.snap.maxHp, level: 1, spec: null };
         continue;
@@ -5827,6 +5837,7 @@ export class GameRuntime {
       this.rocketLayer.dispose();
       this.domeLayer.dispose();
       this.trackMarks.dispose();
+      this.towedCrew.dispose();
       this.projectiles.dispose();
       for (const v of this.dying.splice(0)) v.dispose();
       this.disposeWater();
@@ -5870,6 +5881,7 @@ export class GameRuntime {
       this.rocketLayer.dispose();
       this.domeLayer.dispose();
       this.trackMarks.dispose();
+      this.towedCrew.dispose();
       this.projectiles.dispose();
       for (const v of this.dying.splice(0)) v.dispose();
     disposeAirModels();

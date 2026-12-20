@@ -489,7 +489,7 @@ export const UNITS: Record<UnitType, UnitDef> = {
     weapon: { damage: 42, range: 14, cooldown: 4.5 },
     producedBy: 'factory',
     description:
-      'Obuseiro puxado por caminhão, com a guarnição a bordo (19/12). Para atirar, para e monta a peça; para andar, desmonta antes. Alcance longo e pouca visão: precisa de outras unidades para enxergar os alvos. Até a Pós-Guerra Fria é o obuseiro clássico de três pernas, que gira para qualquer lado; da Era Digital em diante vira o obuseiro leve moderno, com mais alcance e dano e montagem mais rápida, mas que só atira num setor à frente da carreta (alvo fora dele: desmonta e vira a peça). A guarnição cai com a vida: com menos gente, a recarga fica mais lenta.',
+      'Obuseiro puxado por caminhão, com a guarnição a bordo. Para atirar, para e monta a peça; para andar, desmonta antes. Alcance longo e pouca visão: precisa de outras unidades para enxergar os alvos. Até a Pós-Guerra Fria é o obuseiro clássico de três pernas, que gira para qualquer lado; da Era Digital em diante vira o obuseiro leve moderno, com mais alcance e dano e montagem mais rápida, mas que só atira num setor à frente da carreta (alvo fora dele: desmonta e vira a peça). A guarnição cai com a vida: com menos gente, a recarga fica mais lenta.',
     hotkey: 'H',
     armor: 'vehicle',
   },
