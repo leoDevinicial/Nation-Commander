@@ -130,7 +130,7 @@ export class TowedRig {
   private readonly barrel = new THREE.Group();
   private readonly foot: THREE.Group | null = null;
   private readonly ammo = new THREE.Group();
-  private readonly variant: TowedVariant;
+  readonly variant: TowedVariant;
   private readonly crew: CrewMember[];
   /** Comprimento do eixo das rodas ao olhal (reboque) e o lado do olhal (+1 à frente da peça, -1 atrás). */
   private readonly ell: number;

@@ -367,6 +367,10 @@ export class UnitVisual {
   turretAngle = 0;
   /** Obuseiro Rebocado: a peça e a guarnição (o casco é o caminhão). */
   private towed: TowedRig | null = null;
+  /** Peça do Obuseiro Rebocado (D-30 clássico ou M777 moderno), para o som do tiro. */
+  get towedVariant(): 'classic' | 'modern' | null {
+    return this.towed?.variant ?? null;
+  }
 
   /** Rumo desenhado: no navio e nos veículos, segue o da simulação com inércia; na infantaria, é o mesmo. */
   get drawnFacing(): number {

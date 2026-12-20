@@ -115,6 +115,9 @@ MORE = [
     ('obus-tiro-3', 'obus-tiro/obus-tiro-3', 2.03, 4.2, 0.8, -20, 0),
     ('obus-tiro-4', 'obus-tiro/obus-tiro-3', 4.2, 6.0, 0.8, -20, 0),
     ('obus-distante', 'obus-tiro/obus-tiro-4', 0.0, 4.0, 1.5, -24, 0),
+    # Obuseiro Rebocado (20/12, gravações enviadas pelo responsável): D-30 (2A18) nas eras antigas, M777 nas novas
+    ('obuseiro-d30', 'obuseiro-rebocado/d30-tiro', 0.04, 4.2, 1.8, -20, 0),
+    ('obuseiro-m777', 'obuseiro-rebocado/m777-tiro', 0.04, 4.8, 2.0, -20, 0),
     *[(f'explosao-pequena-{i}', f'explosao-pequena/explosao-pequena-{i}', 0.0, 1.0, 0.35, -19, 0) for i in range(1, 5)],
     # lança-foguetes (lote 27): um lançamento por foguete e o ronco da salva inteira
     ('foguete-lancamento-1', 'lanca-foguetes/lanca-foguetes-lancamentos', 0.0, 2.6, 0.8, -20, 0),

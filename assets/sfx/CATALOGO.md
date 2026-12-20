@@ -897,3 +897,14 @@ Rádio planejado (voz francesa "Tony - Podcast Narrator", `radio-fr-a.mp3` com 6
 "Bien reçu, en route." / "Compris, on y va." / "Affirmatif, on se déplace." / "Cible confirmée, on engage !" /
 "Compris, ouvrez le feu !" / "On engage l'ennemi !" e "Prêt, Commandant." / "En attente." / "J'attends vos ordres." /
 "Unité prête au combat." / "Renforts prêts." / "Construction terminée." / "Bâtiment achevé, Commandant."
+
+## Obuseiro Rebocado (20/12) — gravações enviadas pelo responsável pelo projeto
+
+Originais em `originais/obuseiro-rebocado/` (convertidos dos WAV de 12 s, 48 kHz, estéreo, um disparo cada com a cauda).
+
+| Arquivo no jogo | Original | Trecho | Som |
+|---|---|---|---|
+| `obuseiro-d30.mp3` | `d30-tiro` | 0,04–4,2 s, fade 1,8 s | tiro do D-30 (2A18), eras 1–2 (`towed_d30`) |
+| `obuseiro-m777.mp3` | `m777-tiro` | 0,04–4,8 s, fade 2,0 s | tiro do M777, eras 3–4 (`towed_m777`) |
+
+Nível médio −20 dB, igual aos `obus-tiro-*`, com o mesmo ganho (5) e o mesmo tratamento pela distância do `howitzer`.

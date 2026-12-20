@@ -60,7 +60,7 @@ export type Volumes = Record<Channel | 'master', number>;
 export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.35, ui: 0.7, ambient: 0.5, combat: 0.8, production: 0.6 };
 
 export type UiSound = 'click' | 'confirm' | 'error' | 'alert' | 'success' | 'hold' | 'herald' | 'warning' | 'attack' | 'era';
-export type CombatSound = 'rifle' | 'sniper' | 'cannon' | 'howitzer' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'naval_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
+export type CombatSound = 'rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'naval_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
 /**
  * Só os sons grandes abaixam a música, e pouco (fração do volume dela). Tiro de fuzil, metralhadora e canhão leve não
  * mexem nela. A música não passa por filtro nem compressor (2.0.2): o som dela é o da faixa, só o volume muda.
@@ -157,6 +157,8 @@ const PRIORITY: Record<CombatSound, number> = {
   apc_gun: 2,
   cannon: 2,
   howitzer: 4,
+  towed_d30: 4,
+  towed_m777: 4,
   rocket: 2,
   jet: 2,
   bomber: 3,
@@ -351,6 +353,9 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
   ],
   cannon: { files: SFX.cannon, gain: 0.35 },
   howitzer: { files: SFX.howitzer, gain: 5 },
+  // Obuseiro Rebocado (20/12): gravações próprias do D-30 e do M777, no mesmo nível dos tiros de obus
+  towed_d30: { files: ['obuseiro-d30'], gain: 5 },
+  towed_m777: { files: ['obuseiro-m777'], gain: 5 },
   rocket: { files: SFX.rocket, gain: 0.1 },
   tower: { files: SFX.tower, gain: 0.073, rate: 1.03 },
   jet_cannon: { files: SFX.jetCannon, gain: 3.45 },
@@ -486,7 +491,7 @@ export const EXTRA_SAMPLES = [
 ];
 
 /** Intervalo mínimo (s) entre dois sons iguais: vários fuzis no mesmo quadro viram um. */
-const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, apc_gun: 0.25, naval_gun: 0.15, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
+const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, towed_d30: 0.35, towed_m777: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, apc_gun: 0.25, naval_gun: 0.15, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
 
 /**
  * Pós-processamento do combate (08/12, 1.8.8): o que muda num tiro ou explosão conforme a distância de quem ouve.
@@ -521,6 +526,8 @@ const POST: Partial<Record<CombatSound, PostClass>> = {
   flak: { ...CANNON, sub: 0.15 },
   naval_gun: { ...CANNON, sub: 0.45, echo: 0.42 },
   howitzer: { ...CANNON, sub: 0.45, echo: 0.45 },
+  towed_d30: { ...CANNON, sub: 0.45, echo: 0.45 },
+  towed_m777: { ...CANNON, sub: 0.45, echo: 0.45 },
   explosion: { ...BLAST, sub: 0.45 },
   explosion_big: { ...BLAST, sub: 0.85, echo: 0.45 },
   bomb: { ...BLAST, sub: 0.8, echo: 0.45 },
@@ -1424,6 +1431,8 @@ export class AudioService {
         end = burst('lowpass', 900, 0.8, 0.003, 0.9, 0.45);
         thump(110, 38, 0.004, 0.9, 0.38);
         break;
+      case 'towed_d30':
+      case 'towed_m777':
       case 'howitzer': {
         // obus de 155 mm: estampido supersônico seco, onda de pressão subgrave saturada que "empurra"
         // o ar, jato lateral do freio de boca, estalos do recuo e do retorno do tubo, e o eco do
