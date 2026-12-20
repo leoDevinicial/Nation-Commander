@@ -45,6 +45,13 @@ export class CameraController {
   /** Tremor (0..1), que decai sozinho; o deslocamento cresce com o quadrado (pancadas secas). */
   private trauma = 0;
   private shakeTime = 0;
+  /**
+   * Altura do chão desenhado (20/12): a câmera nunca entra no relevo (montanha, encosta). Sem ela, o olho podia
+   * descer para dentro da montanha na visão aproximada e mostrar o avesso do terreno e as pedras enterradas.
+   */
+  ground: ((x: number, z: number) => number) | null = null;
+  /** Folga mínima entre o olho e o chão (acima do plano de corte próximo). */
+  private static readonly CLEARANCE = 1.4;
 
   constructor(
     readonly camera: THREE.PerspectiveCamera,
@@ -125,7 +132,9 @@ export class CameraController {
   apply(): void {
     const pitch = this.pitch;
     // de perto, mira o corpo das tropas (não o chão sob elas)
-    const lookY = this.blend * 0.6 * (1 - smoothstep((this.distance - CLOSE_MIN) / (CLOSE_FAR - CLOSE_MIN)));
+    // 20/12: de perto, o alvo fica sobre o chão desenhado (no alto do morro, não dentro dele)
+    const floorY = this.ground && this.blend > 0 ? this.blend * Math.max(0, this.ground(this.target.x, this.target.z)) : 0;
+    const lookY = floorY + this.blend * 0.6 * (1 - smoothstep((this.distance - CLOSE_MIN) / (CLOSE_FAR - CLOSE_MIN)));
     const horiz = Math.cos(pitch) * this.distance;
     this.camera.position.set(this.target.x + Math.sin(this.yaw) * horiz, lookY + Math.sin(pitch) * this.distance, this.target.z + Math.cos(this.yaw) * horiz);
     if (this.trauma > 0) {
@@ -136,6 +145,24 @@ export class CameraController {
       this.camera.position.y += a * (Math.sin(t * 1.7 + 1) * 0.6 + Math.sin(t * 3.1) * 0.4) * 0.6;
       this.camera.position.z += a * (Math.sin(t * 1.3 + 2) * 0.6 + Math.sin(t * 2.9) * 0.4);
     }
+    this.keepAboveGround();
     this.camera.lookAt(this.target.x, lookY, this.target.z);
+  }
+
+  /** Levanta o olho para fora do relevo: o chão sob ele, em volta (o plano de corte próximo) e no meio do caminho. */
+  private keepAboveGround(): void {
+    const g = this.ground;
+    if (!g) return;
+    const p = this.camera.position;
+    const r = 1.2;
+    let floor = Math.max(g(p.x, p.z), g(p.x + r, p.z), g(p.x - r, p.z), g(p.x, p.z + r), g(p.x, p.z - r));
+    // o raio até o alvo também não pode atravessar a encosta (olhando para um vale atrás do morro)
+    for (const t of [0.25, 0.5]) {
+      const x = p.x + (this.target.x - p.x) * t;
+      const z = p.z + (this.target.z - p.z) * t;
+      floor = Math.max(floor, g(x, z) - (p.y - this.target.y) * t * 0.6);
+    }
+    floor += CameraController.CLEARANCE;
+    if (p.y < floor) p.y = floor;
   }
 }

@@ -524,6 +524,8 @@ export class GameRuntime {
     const H = this.map.height * this.map.cellSize;
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.5, 600);
     this.cameraCtl = new CameraController(this.camera, W, H);
+    // a câmera não entra no relevo: altura da malha desenhada (fora do mapa, a da borda)
+    this.cameraCtl.ground = (x, z) => (this.terrain ? this.terrain.heightAt(Math.min(W, Math.max(0, x)), Math.min(H, Math.max(0, z))) : 0);
     this.cameraCtl.panSpeed = opts.panSpeed;
     const spawn = this.map.spawns[this.mySlot] ?? this.map.spawns[0]!;
     this.cameraCtl.lookAt((spawn.cx + 0.5) * this.map.cellSize + 6, (spawn.cy + 0.5) * this.map.cellSize + 6);

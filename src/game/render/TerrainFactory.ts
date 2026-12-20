@@ -133,13 +133,18 @@ function groundMaterial(
         vec3 sandCol = vec3(0.93, 0.84, 0.63) * (0.86 + 0.2 * texture2D(uDirt, tuv * 1.9).r) * (0.94 + 0.12 * macro);
         diffuseColor.rgb = mix(diffuseColor.rgb, sandCol * uTint, sandK);`,
       );
+    // 20/12: grama não espelha o sol; o brilho (direto e do ambiente) cai 35% onde o chão é grama
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <aomap_fragment>',
+      '#include <aomap_fragment>\n{ float grassK = 1.0 - 0.35 * (sw.r / sum); reflectedLight.directSpecular *= grassK; reflectedLight.indirectSpecular *= grassK; }',
+    );
     if (sand) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SAND_NORMAL_GLSL);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aSand;\nvarying float vSand;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSand = aSand;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSand;');
   };
-  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v6-desert' : 'nc-ground-v3');
+  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v7-desert' : 'nc-ground-v4');
   // células que mudaram de terreno durante a partida (estradas construídas pelos jogadores)
   const repaint = (cells: readonly number[], look?: (i: number) => Terrain | undefined) => {
     for (const i of cells) paint(i, look?.(i));
@@ -201,6 +206,12 @@ function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispos
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: desert ? dirtTexture(quality === 'high' ? 512 : 256) : grassTexture(quality === 'high' ? 512 : 256), roughness: 1, metalness: 0, envMapIntensity: 0.3 });
+  // 20/12: a mesma grama de dentro do mapa, com 35% menos brilho do sol
+  if (!desert) {
+    mat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.65; reflectedLight.indirectSpecular *= 0.65;');
+    };
+  }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   disposables.push(geo, mat);
@@ -612,15 +623,19 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   const decor = new THREE.Group();
   const rockTracks: DecorTrack[] = [];
   decor.add(
-    proceduralRocks(rocks, (mesh, items) => {
-      // Deserto: calcário claro, creme e bege, em vez da rocha cinza
-      if (desert && mesh.instanceColor) {
-        const c = new THREE.Color();
-        for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, mesh.getColorAt(i, c).multiply(DESERT_ROCK));
-      }
-      track(mesh, items);
-      rockTracks.push(tracks[tracks.length - 1]!);
-    }),
+    proceduralRocks(
+      rocks,
+      (mesh, items) => {
+        // Deserto: calcário claro, creme e bege, em vez da rocha cinza
+        if (desert && mesh.instanceColor) {
+          const c = new THREE.Color();
+          for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, mesh.getColorAt(i, c).multiply(DESERT_ROCK));
+        }
+        track(mesh, items);
+        rockTracks.push(tracks[tracks.length - 1]!);
+      },
+      heightAt,
+    ),
   );
   // pedras já marcadas como esgotadas (cor e matriz originais guardadas para não escurecer duas vezes)
   const spent = new Map<DecorTrack, Uint8Array>();
@@ -647,7 +662,9 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
 
   // veios de minério: blocos ferruginosos entre as rochas da montanha
   const ore = new PartBuilder();
-  for (const o of ores) ore.box(0.5 * o.s, 0.35 * o.s, 0.45 * o.s, o.v > 0.5 ? '#8a4b32' : '#6e3d2b', [o.x, 0.45 + 0.15 * o.s, o.z], [o.r * 0.3, o.r, 0]);
+  // 20/12: só os blocos que aparecem acima da encosta (na borda do maciço o chão já está a 0,9 e quase todos ficavam dentro)
+  for (const o of ores)
+    if (0.45 + 0.15 * o.s + 0.26 * o.s > heightAt(o.x, o.z) + 0.02) ore.box(0.5 * o.s, 0.35 * o.s, 0.45 * o.s, o.v > 0.5 ? '#8a4b32' : '#6e3d2b', [o.x, 0.45 + 0.15 * o.s, o.z], [o.r * 0.3, o.r, 0]);
   if (!ore.isEmpty) {
     const m = new THREE.Mesh(ore.build(), withFog(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.35, flatShading: true })));
     m.castShadow = true;

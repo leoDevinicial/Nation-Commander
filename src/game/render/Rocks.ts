@@ -192,12 +192,33 @@ function scree(seed: number): THREE.BufferGeometry {
   return mergeGeometries(parts)!;
 }
 
+const probe = new THREE.Vector3();
+
+/**
+ * A pedra aparece acima do chão desenhado (20/12)? Na borda do maciço a encosta já está a 0,9 de altura e boa parte
+ * das pedras ficava inteira dentro da montanha: nunca vista, só peso. Some só a que não tem nenhum vértice de fora.
+ */
+function pokesOut(geo: THREE.BufferGeometry, p: RockInstance, ground: (x: number, z: number) => number): boolean {
+  const pos = geo.getAttribute('position');
+  const s = p.s * 1.3;
+  const c = Math.cos(p.r);
+  const sn = Math.sin(p.r);
+  for (let i = 0; i < pos.count; i++) {
+    probe.fromBufferAttribute(pos, i);
+    const x = p.x + (probe.x * c + probe.z * sn) * s;
+    const z = p.z + (-probe.x * sn + probe.z * c) * s;
+    if (probe.y * s - 0.04 > ground(x, z) + 0.02) return true;
+  }
+  return false;
+}
+
 export function proceduralRocks(
   points: readonly RockInstance[],
   track?: (
     mesh: THREE.InstancedMesh,
     items: readonly { x: number; z: number }[],
   ) => void,
+  ground?: (x: number, z: number) => number,
 ): THREE.Group {
   const g = new THREE.Group();
   if (points.length === 0) return g;
@@ -224,7 +245,7 @@ export function proceduralRocks(
     const mine = points.filter(
       (p) =>
         Math.min(variants.length - 1, Math.floor(p.v * variants.length)) ===
-        idx,
+        idx && (!ground || pokesOut(geo, p, ground)),
     );
     if (!mine.length) {
       geo.dispose();

@@ -178,7 +178,7 @@ export function oilPoolMaterial(motion: boolean): THREE.MeshPhysicalMaterial {
       roughness: 0.06,
       metalness: 0.08,
       clearcoat: 1,
-      clearcoatRoughness: 0.03,
+      clearcoatRoughness: 0.07,
       iridescence: 0.85,
       iridescenceIOR: 1.47,
       iridescenceThicknessRange: [180, 640],
@@ -216,7 +216,16 @@ export function oilPoolMaterial(motion: boolean): THREE.MeshPhysicalMaterial {
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
         // película fosca (poeira grudada), corpo liso como espelho
-        roughnessFactor = mix(0.75, 0.045, smoothstep(0.2, 0.34, vThick));`,
+        roughnessFactor = mix(0.75, 0.08, smoothstep(0.2, 0.34, vThick));`,
+      )
+      .replace(
+        '#include <aomap_fragment>',
+        `#include <aomap_fragment>
+        // 20/12: o clarão do sol que piscava ao virar a câmera fica bem mais fraco (o reflexo do céu continua)
+        reflectedLight.directSpecular *= 0.3;
+        #ifdef USE_CLEARCOAT
+          clearcoatSpecularDirect *= 0.3;
+        #endif`,
       )
       .replace(
         '#include <lights_physical_fragment>',
@@ -272,6 +281,6 @@ export function oilPoolMaterial(motion: boolean): THREE.MeshPhysicalMaterial {
       );
     shader.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => (motion ? 'nc-oil-v2-m' : 'nc-oil-v2');
+  mat.customProgramCacheKey = () => (motion ? 'nc-oil-v3-m' : 'nc-oil-v3');
   return mat;
 }

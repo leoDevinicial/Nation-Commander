@@ -221,7 +221,8 @@ export function drawPlate(ctx: CanvasRenderingContext2D, scale: number, info: Pl
     size -= 1;
     ctx.font = `italic 700 ${size}px "Barlow Condensed", "Arial Narrow", sans-serif`;
   }
-  ctx.fillStyle = '#f2f4f6';
+  // 20/12: letra clara, mas sem acender (o branco puro estourava no brilho da tela)
+  ctx.fillStyle = '#c3c8cd';
   ctx.textBaseline = 'alphabetic';
   ctx.shadowColor = 'rgba(0,0,0,0.6)';
   ctx.shadowBlur = 2;
@@ -250,7 +251,7 @@ export function drawPlate(ctx: CanvasRenderingContext2D, scale: number, info: Pl
     ctx.font = `normal 600 ${ns}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
   }
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#e9ecef';
+  ctx.fillStyle = '#b9bfc5';
   ctx.shadowColor = 'rgba(0,0,0,0.6)';
   ctx.shadowBlur = 2;
   ctx.fillText(num, 290, 53);

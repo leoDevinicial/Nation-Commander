@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.5.16',
+    date: '20/12/2026',
+    items: [
+      "Montanhas ocas e sem câmera por dentro, a pedido do responsável pelo projeto: a câmera não entra mais no relevo (nem girando com Q ou E e rolando o zoom ao mesmo tempo, nem na visão aproximada, que agora sobe junto com o morro), e as pedras e os veios de minério que ficavam inteiros enterrados na montanha deixaram de ser desenhados. Por fora a montanha está igual, e há menos peso para a placa de vídeo.",
+      "Menos brilho onde não faz sentido, a pedido do responsável pelo projeto: a grama reflete 35% menos o sol, o clarão que piscava nas poças de petróleo ao virar a câmera ficou bem mais fraco (o reflexo do céu no óleo continua) e as letras da placa de vida das tropas não acendem mais na tela.",
+    ],
+  },
+  {
     version: '2.5.15',
     date: '19/12/2026',
     items: [
