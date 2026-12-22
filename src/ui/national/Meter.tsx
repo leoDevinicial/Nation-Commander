@@ -4,7 +4,7 @@ import { CircleCheck, OctagonAlert, TriangleAlert } from 'lucide-react';
 export function Meter({ label, value, hint }: { label: string; value: number; hint?: string }) {
   const v = Math.max(0, Math.min(100, value));
   const level =
-    v >= 50 ? { color: '#5cc47a', text: 'Estável', Icon: CircleCheck } : v >= 30 ? { color: '#e6a53c', text: 'Atenção', Icon: TriangleAlert } : { color: '#e85c4e', text: 'Crítico', Icon: OctagonAlert };
+    v >= 50 ? { color: 'var(--color-signal-green)', text: 'Estável', Icon: CircleCheck } : v >= 30 ? { color: '#e6a53c', text: 'Atenção', Icon: TriangleAlert } : { color: '#e85c4e', text: 'Crítico', Icon: OctagonAlert };
   return (
     <div title={hint}>
       <div className="flex items-baseline justify-between text-[11px]">

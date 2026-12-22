@@ -20,8 +20,8 @@ interface Props {
 const W = 200;
 const H = 44;
 const PAD = 5;
-const LINE = '#4ca3e0';
-const SURFACE = '#0d131b';
+const LINE = 'var(--stat-line, #4ca3e0)';
+const SURFACE = 'var(--stat-surface, #0d131b)';
 
 /**
  * Indicador com valor atual, variação e minigráfico. Série única: sem legenda (o rótulo do
@@ -73,16 +73,15 @@ export function StatTile({ label, value, delta, series, format, baseline }: Prop
           onPointerLeave={() => setHover(null)}
         >
           {baseline !== undefined && <line x1={PAD} x2={W - PAD} y1={y(baseline)} y2={y(baseline)} stroke="#243243" strokeWidth={1} />}
-          {area && <path d={area} fill={LINE} opacity={0.1} />}
-          <path d={path} fill="none" stroke={LINE} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          {area && <path d={area} style={{ fill: LINE }} opacity={0.1} />}
+          <path d={path} fill="none" style={{ stroke: LINE }} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {hp && hover !== null && <line x1={x(hover)} x2={x(hover)} y1={PAD - 2} y2={H - PAD + 2} stroke="#7d8ea3" strokeWidth={1} />}
           {series.length > 0 && (
             <circle
               cx={x(hover ?? last)}
               cy={y(series[hover ?? last]!.value)}
               r={4}
-              fill={LINE}
-              stroke={SURFACE}
+              style={{ fill: LINE, stroke: SURFACE }}
               strokeWidth={2}
             />
           )}

@@ -2,6 +2,8 @@ import { RESOURCE_LABELS, RESOURCE_TYPES, type Cost, type ResourceType, type Sto
 
 import { Mountain, Package, TreePine, Wheat, type LucideIcon } from 'lucide-react';
 import type { SVGProps } from 'react';
+import { useEpoch } from '../epoch/epoch.ts';
+import { EpochIcon } from '../epoch/EpochIcon.tsx';
 
 /** Lingote de ferro no mesmo traço do Lucide (a bigorna não era reconhecida como ferro; 05/11). */
 export function IngotIcon({ size = 24, strokeWidth = 2, ...rest }: SVGProps<SVGSVGElement> & { size?: number; strokeWidth?: number }) {
@@ -75,6 +77,7 @@ export const RESOURCE_STYLE: Record<ResourceType, { icon: LucideIcon | typeof In
 
 export function ResourceIcon({ type, size = 14, color }: { type: ResourceType; size?: number; color?: string }) {
   const { icon: Icon, color: c } = RESOURCE_STYLE[type];
+  if (useEpoch()) return <EpochIcon name={type} size={size <= 12 ? size + 2 : size + 3} color={color} className="inline-block" />;
   return <Icon size={size} strokeWidth={size <= 12 ? 2.25 : 2} color={color ?? c} aria-hidden className="inline-block shrink-0" />;
 }
 

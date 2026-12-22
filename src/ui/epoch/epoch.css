@@ -1,0 +1,296 @@
+/*
+ * Pele da Grande Guerra (22/12, docs/GRANDE_GUERRA_INTERFACE.md): bronze gasto na Primeira ([data-epoch="1"]) e aço na
+ * Segunda ("2"). Só troca material, cor e letra: nada muda de lugar nem de função. Os relevos vêm de
+ * scripts/epoca-texturas.py; aqui não se desenha metal com degradê.
+ */
+:root[data-epoch] {
+  --font-mono: "Barlow Semi Condensed", "Segoe UI", system-ui, sans-serif;
+  --radius-ctl: 2px;
+  --radius-panel: 0px;
+  --slab: "Besley", "Rockwell", "Georgia", serif;
+}
+:root[data-epoch="1"] {
+  --ep-frame: url("/epoca/bronze-moldura.webp");
+  --ep-plate: url("/epoca/bronze-chapa.webp");
+  --ep-rail: url("/epoca/bronze-trilho.webp");
+  --ep-key: url("/epoca/bronze-tecla.webp");
+  --ep-slice: 66;
+  --ep-b: 7px;
+  --ep-c: 22px;
+  --ep-title: var(--slab);
+  --ep-metal: #cfa468;
+  --ep-lit: #f0cd8c;
+  --ep-key-a: #4b4035;
+  --ep-key-b: #2a231c;
+  --ep-edge: 255 232 196;
+  --ep-line: 214 178 124;
+
+  --color-ink-950: #0e0c0a;
+  --color-ink-900: #15120f;
+  --color-ink-850: #1b1713;
+  --color-ink-800: #241f19;
+  --color-ink-700: #362d24;
+  --color-ink-600: #524537;
+  --color-ink-400: #a19079;
+  --color-ink-300: #bfae95;
+  --color-ink-200: #d9cbb2;
+  --color-ink-100: #efe6d3;
+  --color-brass-400: #d8ab66;
+  --color-brass-500: #ad8148;
+}
+:root[data-epoch="2"] {
+  --ep-frame: url("/epoca/aco-moldura.webp");
+  --ep-plate: url("/epoca/aco-chapa.webp");
+  --ep-rail: url("/epoca/aco-trilho.webp");
+  --ep-key: url("/epoca/aco-tecla.webp");
+  --ep-slice: 81;
+  --ep-b: 8px;
+  --ep-c: 25px;
+  --ep-title: "League Gothic", "Bahnschrift", "Arial Narrow", sans-serif;
+  --ep-metal: #c9ab72;
+  --ep-lit: #f2d592;
+  --ep-key-a: #43454a;
+  --ep-key-b: #232529;
+  --ep-edge: 236 240 246;
+  --ep-line: 176 182 190;
+
+  --color-ink-950: #0c0d0e;
+  --color-ink-900: #131416;
+  --color-ink-850: #181a1c;
+  --color-ink-800: #202225;
+  --color-ink-700: #303337;
+  --color-ink-600: #4a4e54;
+  --color-ink-400: #979a9d;
+  --color-ink-300: #b3b4b3;
+  --color-ink-200: #d2d1cb;
+  --color-ink-100: #eceae2;
+  --color-brass-400: #d4b06c;
+  --color-brass-500: #a5874d;
+}
+:root[data-epoch] {
+  --stat-line: var(--ep-metal);
+  --stat-surface: var(--color-ink-900);
+  --color-signal-green: #93b56c;
+  --color-signal-red: #cf5c4a;
+  --color-signal-amber: #dda24a;
+  --color-signal-blue: #7ba3bd;
+  --color-red-300: #e58f7c;
+  --color-red-400: #d3634f;
+  --color-emerald-300: #a5bf86;
+  --color-diplo-ally: #7ba3bd;
+  --color-diplo-friendly: #93b56c;
+  --color-diplo-war: #cf5c4a;
+}
+
+/* ------------------------------------------------------------ painéis: chapa escura dentro da moldura de metal */
+:root[data-epoch] .nc-frame,
+:root[data-epoch] .panel {
+  --fb: var(--ep-b);
+  --fc: var(--ep-c);
+  clip-path: none;
+  filter: none;
+  backdrop-filter: none;
+  background: var(--ep-plate) 0 0 / 384px padding-box, linear-gradient(var(--color-ink-900), var(--color-ink-950)) padding-box;
+  border: var(--fb) solid transparent;
+  border-image: var(--ep-frame) var(--ep-slice) / var(--fc) / 0 round;
+  border-radius: 0;
+  box-shadow: 0 7px 16px -3px rgb(0 0 0 / 0.55);
+}
+:root[data-epoch] .nc-frame { padding: 0; }
+:root[data-epoch] .nc-frame-in {
+  background: none;
+  clip-path: none;
+  backdrop-filter: none;
+}
+:root[data-epoch] .nc-frame-in::before,
+:root[data-epoch] .nc-brk,
+:root[data-epoch] .panel-frame::before,
+:root[data-epoch] .panel-frame::after { display: none; }
+/* molduras pequenas dentro de outra: só um filete rebaixado, não metal sobre metal */
+:root[data-epoch] .panel .panel,
+:root[data-epoch] .nc-frame .panel {
+  border: 1px solid rgb(var(--ep-line) / 0.28);
+  border-image: none;
+  box-shadow: inset 0 1px 5px rgb(0 0 0 / 0.6);
+}
+
+/* ------------------------------------------------------------ barra de cima: trilho de chapas com as peças encaixadas */
+.ep-rail {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 62px;
+  background: var(--ep-rail) 0 0 / 1500px 62px repeat-x;
+  pointer-events: none;
+  z-index: 39;
+  filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.55));
+}
+:root[data-epoch] .ep-top { top: 4px; height: 50px; gap: 7px; }
+:root[data-epoch] .ep-top .nc-frame { --fb: 5px; --fc: 16px; box-shadow: 0 1px 0 rgb(var(--ep-edge) / 0.13), 0 2px 5px rgb(0 0 0 / 0.5); }
+:root[data-epoch="2"] .ep-top .nc-frame { --fc: 18px; }
+/* o bloco dos recursos encolhe até o que mostra: o que sobra é trilho à vista */
+:root[data-epoch] .ep-top .ep-fit { flex: 0 1 auto; }
+:root[data-epoch] .ep-top .ep-gap { flex: 1 0 0; }
+
+:root[data-epoch] .ep-top .min-w-9 { min-width: 26px; }
+:root[data-epoch] .ep-top .nc-seg .nc-icon-btn { font-size: 13px; }
+
+.ep-tag {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  min-width: 46px;
+  padding: 0 8px;
+  font: 700 14px/1 var(--ep-title);
+  letter-spacing: 0.06em;
+  background-image: var(--ep-key);
+  background-size: 192px;
+  background-blend-mode: soft-light;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 -2px 3px rgb(0 0 0 / 0.38), 0 0 0 1px rgb(0 0 0 / 0.8), 0 0 0 2px rgb(var(--ep-line) / 0.34);
+}
+:root[data-epoch="2"] .ep-tag { font-size: 18px; font-weight: 400; }
+.ep-era { font: 600 10.5px/1 var(--font-sans); letter-spacing: 0.01em; color: var(--ep-metal); white-space: nowrap; }
+.ep-gauge { display: block; overflow: visible; }
+
+/* ------------------------------------------------------------ letra */
+:root[data-epoch] .nc-title,
+:root[data-epoch] .font-display { font-family: var(--ep-title); text-transform: none; letter-spacing: 0.005em; }
+:root[data-epoch="1"] .nc-title { font-size-adjust: 0.485; }
+:root[data-epoch="2"] .nc-title,
+:root[data-epoch="2"] .font-display { font-weight: 400; letter-spacing: 0.035em; text-transform: uppercase; font-size-adjust: 0.62; }
+:root[data-epoch] .nc-num,
+:root[data-epoch] .font-mono { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+:root[data-epoch] .nc-kicker { letter-spacing: 0.05em; text-transform: none; font-size: 11px; font-weight: 500; }
+:root[data-epoch] .nc-tab { letter-spacing: 0.01em; text-transform: none; font-size: 12px; }
+
+/* ------------------------------------------------------------ teclas e botões */
+:root[data-epoch] .nc-icon-btn,
+:root[data-epoch] .btn {
+  color: var(--color-ink-200);
+  background: var(--ep-key) 0 0 / 192px, linear-gradient(var(--ep-key-a), var(--ep-key-b));
+  background-blend-mode: soft-light, normal;
+  border: 1px solid #080706;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgb(var(--ep-edge) / 0.24), inset 1px 0 0 rgb(var(--ep-edge) / 0.07), inset 0 -2px 2px rgb(0 0 0 / 0.36), 0 1px 0 rgb(var(--ep-edge) / 0.1);
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.65);
+}
+:root[data-epoch] .nc-icon-btn { color: var(--ep-metal); }
+:root[data-epoch] .nc-icon-btn:hover:not(:disabled),
+:root[data-epoch] .btn:hover:not(:disabled) {
+  color: var(--color-ink-100);
+  background: var(--ep-key) 0 0 / 192px, linear-gradient(color-mix(in oklab, var(--ep-key-a), white 9%), color-mix(in oklab, var(--ep-key-b), white 7%));
+  background-blend-mode: soft-light, normal;
+}
+:root[data-epoch] .nc-icon-btn:active:not(:disabled),
+:root[data-epoch] .btn:active:not(:disabled),
+:root[data-epoch] .nc-icon-btn[aria-pressed="true"],
+:root[data-epoch] .nc-icon-btn.is-on {
+  color: var(--ep-lit);
+  background: var(--ep-key) 0 0 / 192px, linear-gradient(#17130f, #2b241c);
+  background-blend-mode: soft-light, normal;
+  border-color: #050404;
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.75), inset 0 0 0 1px rgb(var(--ep-line) / 0.2), 0 1px 0 rgb(var(--ep-edge) / 0.16);
+}
+:root[data-epoch="2"] .nc-icon-btn[aria-pressed="true"],
+:root[data-epoch="2"] .nc-icon-btn.is-on { background: var(--ep-key) 0 0 / 192px, linear-gradient(#101113, #232528); background-blend-mode: soft-light, normal; }
+:root[data-epoch] .nc-seg { border: 0; border-radius: 0; overflow: visible; gap: 3px; }
+:root[data-epoch] .nc-seg .nc-icon-btn { border: 1px solid #080706; border-radius: 2px; font-family: var(--font-sans); font-weight: 700; }
+:root[data-epoch] .btn-primary {
+  color: #231708;
+  border-color: #120c05;
+  text-shadow: 0 1px 0 rgb(255 240 210 / 0.35);
+  background: var(--ep-key) 0 0 / 192px, linear-gradient(#d3a563, #94693a);
+  background-blend-mode: soft-light, normal;
+}
+:root[data-epoch] .btn-primary:hover:not(:disabled) { color: #1b1105; background: var(--ep-key) 0 0 / 192px, linear-gradient(#e0b574, #a57744); background-blend-mode: soft-light, normal; }
+:root[data-epoch] .btn-danger { background: var(--ep-key) 0 0 / 192px, linear-gradient(#6a2f27, #3b1814); background-blend-mode: soft-light, normal; }
+
+:root[data-epoch] .cmd-btn {
+  border: 1px solid #080706;
+  border-radius: 1px;
+  background: linear-gradient(rgb(var(--ep-edge) / 0.075), rgb(0 0 0 / 0.16)), var(--color-ink-850);
+  box-shadow: inset 0 1px 0 rgb(var(--ep-edge) / 0.14), 0 0 0 1px rgb(var(--ep-line) / 0.17);
+}
+:root[data-epoch] .cmd-btn:hover:not(:disabled) { border-color: #080706; background: linear-gradient(rgb(var(--ep-edge) / 0.13), rgb(0 0 0 / 0.08)), var(--color-ink-850); box-shadow: inset 0 1px 0 rgb(var(--ep-edge) / 0.2), 0 0 0 1px var(--ep-metal); }
+:root[data-epoch] .cmd-btn[aria-pressed="true"] { box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.6), 0 0 0 1px var(--ep-metal); }
+:root[data-epoch] .cmd-btn.cmd-card { clip-path: none; margin: 1px; }
+:root[data-epoch] .cmd-card-view { background: radial-gradient(ellipse at 50% 100%, rgb(var(--ep-line) / 0.2), transparent 72%), rgb(0 0 0 / 0.26); border-bottom-color: rgb(var(--ep-line) / 0.2); }
+:root[data-epoch] .cmd-card-view img { filter: sepia(0.22) saturate(0.85); }
+:root[data-epoch] .cmd-btn .hotkey { border-color: rgb(var(--ep-line) / 0.3); color: var(--color-ink-300); }
+:root[data-epoch] .nc-tab[aria-selected="true"] { color: var(--ep-lit); }
+:root[data-epoch] .nc-tab[aria-selected="true"]::after { box-shadow: none; height: 3px; background: var(--ep-metal); }
+:root[data-epoch] .nc-tab { border-bottom-color: rgb(var(--ep-line) / 0.2); }
+:root[data-epoch] .nc-strip-arrow-l { background: linear-gradient(90deg, var(--color-ink-900) 68%, transparent); }
+:root[data-epoch] .nc-strip-arrow-r { background: linear-gradient(270deg, var(--color-ink-900) 68%, transparent); }
+:root[data-epoch] .nc-event { background: var(--ep-plate) 0 0 / 384px, var(--color-ink-900); clip-path: none; backdrop-filter: none; box-shadow: inset 0 0 0 1px rgb(var(--ep-line) / 0.26), 0 3px 8px rgb(0 0 0 / 0.45); }
+:root[data-epoch] .field { border-color: rgb(var(--ep-line) / 0.3); box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.55); }
+
+/* ------------------------------------------------------------ roda de ferramentas: volante de bronze */
+:root[data-epoch] .tool-wheel-core,
+:root[data-epoch] .tool-wheel-item {
+  clip-path: none;
+  border-radius: 50%;
+  color: var(--ep-lit);
+  border: 1px solid #080706;
+  background: radial-gradient(circle at 50% 42%, transparent 57%, rgb(0 0 0 / 0.5) 60%, transparent 64%), var(--ep-key) 0 0 / 192px, linear-gradient(155deg, color-mix(in oklab, var(--ep-key-a), var(--ep-metal) 34%), var(--ep-key-b));
+  background-blend-mode: normal, soft-light, normal;
+  box-shadow: inset 0 2px 1px rgb(var(--ep-edge) / 0.32), inset 0 -3px 5px rgb(0 0 0 / 0.5), 0 5px 12px rgb(0 0 0 / 0.55);
+}
+:root[data-epoch] .tool-wheel-core.is-open { color: var(--ep-metal); filter: brightness(0.8); }
+:root[data-epoch] .tool-wheel-item:hover { filter: brightness(1.22); }
+:root[data-epoch] .tool-wheel-label { font-family: var(--font-sans); font-weight: 600; letter-spacing: 0; text-transform: none; font-size: 14px; }
+
+/* ------------------------------------------------------------ ícones, mapa e ficha */
+.ep-icon { flex-shrink: 0; color: var(--ep-metal); filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.75)); }
+.is-on > .ep-icon, [aria-pressed="true"] > .ep-icon, .tool-wheel-core > .ep-icon, .tool-wheel-item > .ep-icon { color: inherit; }
+.ep-flag { display: inline-block; flex-shrink: 0; position: relative; box-shadow: 0 0 0 1px #070605, 0 0 0 2px rgb(var(--ep-line) / 0.42), 0 3px 7px rgb(0 0 0 / 0.5); }
+.ep-flag svg { display: block; }
+.ep-flag::after { content: ""; position: absolute; inset: 0; background: var(--ep-key) 0 0 / 150px; mix-blend-mode: soft-light; opacity: 0.8; }
+
+.ep-screen { background: var(--color-ink-950); }
+.ep-screen canvas { display: block; touch-action: none; }
+.ep-menu button {
+  display: flex; align-items: center; gap: 13px; width: 100%; min-height: 43px; padding: 0 14px 0 12px; text-align: left;
+  font: 500 15px/1.1 var(--font-sans); color: var(--color-ink-200); border-bottom: 1px solid rgb(0 0 0 / 0.75); box-shadow: 0 1px 0 rgb(var(--ep-edge) / 0.065); cursor: pointer;
+}
+.ep-menu button:last-child { border-bottom: 0; box-shadow: none; }
+.ep-menu button:hover { background: rgb(var(--ep-edge) / 0.055); color: var(--color-ink-100); }
+.ep-menu button:focus-visible { outline: 2px solid var(--ep-metal); outline-offset: -2px; }
+.ep-name { font: 700 19px/1.1 var(--ep-title); color: var(--color-ink-100); text-wrap: balance; }
+:root[data-epoch="2"] .ep-name { font-weight: 400; font-size: 27px; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1; }
+.ep-rule { height: 0; border-top: 1px solid rgb(0 0 0 / 0.8); box-shadow: 0 1px 0 rgb(var(--ep-edge) / 0.1); }
+.ep-fact { display: grid; grid-template-columns: 26px 1fr; column-gap: 11px; align-items: center; }
+.ep-fact dt { font-size: 12px; line-height: 1.2; color: var(--color-ink-400); }
+.ep-fact dd { font-size: 15px; line-height: 1.2; font-weight: 600; color: var(--color-ink-100); }
+
+@media (max-width: 1023px), (max-height: 520px) {
+  :root[data-epoch] { --ep-b: 5px; --ep-c: 16px; }
+  :root[data-epoch] .ep-top { height: 42px; top: 3px; }
+  :root[data-epoch] .ep-top .nc-frame { --fb: 3px; --fc: 10px; }
+  .ep-rail { height: 50px; background-size: 1210px 50px; }
+  .ep-menu button { min-height: 40px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .ep-gauge * { transition: none; } }
+
+/* ------------------------------------------------------------ tela do mapa-múndi */
+.ep-bezel { position: absolute; inset: 58px 0 0; pointer-events: none; border: 7px solid transparent; border-image: var(--ep-frame) var(--ep-slice) / 22px / 0 round; box-shadow: inset 0 0 70px rgb(0 0 0 / 0.55); }
+.ep-at-left { position: absolute !important; left: 14px; top: 78px; width: 208px; }
+.ep-europe { position: absolute !important; left: 14px; bottom: 14px; width: 372px; height: 286px; }
+.ep-corner { position: absolute; right: 14px; bottom: 14px; display: flex; align-items: stretch; gap: 6px; }
+.ep-keys { display: flex; flex-direction: column; justify-content: space-between; }
+.ep-keys .nc-icon-btn { width: 40px; height: 35px; }
+.ep-mini { width: 268px; height: 154px; }
+.ep-card { position: absolute !important; right: 14px; top: 78px; width: 268px; max-height: calc(100% - 78px - 14px - 154px - 14px); display: flex; }
+.ep-card > .nc-frame-in { flex: 1; height: auto; }
+.ep-legend { position: absolute !important; bottom: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 460px; }
+.ep-europe .nc-frame-in, .ep-mini .nc-frame-in { height: 100%; }
+
+@media (max-width: 1023px), (max-height: 520px) {
+  .ep-bezel { inset: 47px 0 0; border-width: 4px; border-image-width: 13px; }
+  .ep-at-left { left: 8px; top: 56px; width: 164px; max-height: calc(100% - 64px); overflow-y: auto; }
+  .ep-europe, .ep-mini { display: none; }
+  .ep-card { right: 8px; top: 56px; width: 236px; max-height: calc(100% - 64px); }
+  .ep-corner { right: 252px; bottom: 8px; }
+  .ep-keys { flex-direction: row; gap: 5px; }
+  .ep-keys .nc-icon-btn { width: 42px; height: 38px; }
+  .ep-legend { bottom: 8px; left: 180px; transform: none; max-width: 220px; }
+}

@@ -1,3 +1,4 @@
+import { SCENARIO_START } from '../../shared/strategic/params.ts';
 export function formatDuration(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -40,7 +41,14 @@ export function formatNumber(v: number | null | undefined, digits = 0): string {
   return nf(digits).format(v);
 }
 
+let dateShiftMs = 0;
+/** Época da interface (Grande Guerra): o mesmo dia de jogo, contado a partir de outra data de início. */
+export function setScenarioStart(startMs: number | null): void {
+  dateShiftMs = startMs === null ? 0 : startMs - Date.parse(SCENARIO_START);
+}
+
 export function formatDate(iso: string): string {
+  if (dateShiftMs) iso = new Date(Date.parse(iso) + dateShiftMs).toISOString().slice(0, 10);
   const [y, m, d] = iso.split('-');
   return `${d}/${m}/${y}`;
 }

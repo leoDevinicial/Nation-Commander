@@ -1,3 +1,5 @@
+import { useEpoch } from '../epoch/epoch.ts';
+import { EpochIcon } from '../epoch/EpochIcon.tsx';
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { enterFullscreen, fullscreenMode, isFullscreen, toggleFullscreen, useFullscreen } from '../../lib/fullscreen.ts';
@@ -16,6 +18,7 @@ export function autoFullscreen(): void {
 }
 
 function FullscreenIcon({ active }: { active: boolean }) {
+  if (useEpoch()) return <EpochIcon name="expand" size={18} />;
   // cantos para fora (entrar) ou para dentro (sair); SVG porque ⛶ falta em muitas fontes móveis
   const d = active ? 'M5 1v4H1M11 1v4h4M5 15v-4H1M11 15v-4h4' : 'M1 5V1h4M15 5V1h-4M1 11v4h4M15 11v4h-4';
   return (

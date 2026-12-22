@@ -22,6 +22,9 @@ import { MoneyChip, MoneyPopover, ProductionChip, ProductionPopover, type TopBar
 import { PerfChip, PerfPopover } from './PerfPanel.tsx';
 import { NetChip, NetPopover } from './NetPanel.tsx';
 import { SandboxChip, SandboxPanel } from './SandboxPanel.tsx';
+import { useLangStore } from '../../i18n/index.ts';
+import { epochDate, localDate, useEpoch } from '../epoch/epoch.ts';
+import { EpochOr, EpochPlate } from '../epoch/EpochHud.tsx';
 
 /** Lista vazia fixa para seletores do estado: `?? []` cria uma lista nova a cada leitura e o zustand 5 entra em laço (erro 185 do React, tela preta ao voltar para a partida; 22/11). */
 const EMPTY: never[] = [];
@@ -55,6 +58,12 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
   const locked = useTutorialStore((s) => s.view?.locked ?? NO_LOCKS);
   const openGlobe = useNationalStore((s) => s.openGlobe);
   const closeGlobe = useNationalStore((s) => s.closeGlobe);
+  // modo Grande Guerra (22/12): mesma barra, em metal de época (src/ui/epoch); nada muda de lugar nem de função
+  const epoch = useEpoch();
+  const lang = useLangStore((s) => s.lang);
+  const day = useNationalStore((s) => s.day);
+  const epDate = epoch ? epochDate(epoch, day) : null;
+  const solid = epoch ? '' : 'max-lg:![background:rgb(12_17_24)]';
   const nextSpeed = GAME_SPEEDS[(GAME_SPEEDS.indexOf(speed) + 1) % GAME_SPEEDS.length]!;
   const [pop, setPop] = useState<TopBarPopover>(null);
   // celular (< 1024 px, 05/11): só a barra de recursos fica no topo; nação, relógio e menus abrem por um botão
@@ -68,12 +77,18 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
   return (
     // Sala de Situação (05/11, docs/ui_maquete): quatro blocos com a moldura de comando — nação, recursos, tempo e
     // menus. Os menus que abrem para baixo ficam fora das molduras (o recorte delas cortaria).
-    <div className="pointer-events-none absolute top-2 right-2 left-2 z-40 flex h-11 items-stretch gap-1.5 text-xs sm:top-2.5 sm:right-3 sm:left-3 sm:gap-2 sm:text-sm">
+    <>
+    {epoch > 0 && <div className="ep-rail" aria-hidden />}
+    <div className="ep-top pointer-events-none absolute top-2 right-2 left-2 z-40 flex h-11 items-stretch gap-1.5 text-xs sm:top-2.5 sm:right-3 sm:left-3 sm:gap-2 sm:text-sm">
       {/* nação: insígnia na cor da nação com a sigla do país, nome, era e aprovação */}
       {/* nação, relógio e menus: no computador ficam na barra; no celular, numa linha que abre e fecha pelo botão ao lado
           dos recursos (fica por cima dos avisos enquanto aberta) */}
       <div className={`lg:contents ${more ? 'max-lg:absolute max-lg:top-[calc(100%+5px)] max-lg:left-0 max-lg:z-10 max-lg:flex max-lg:h-11 max-lg:gap-1.5' : 'max-lg:hidden'}`}>
-      <Frame className="pointer-events-auto shrink-0 lg:order-1" innerClassName="flex items-center gap-2 pr-2.5 pl-2 max-lg:![background:rgb(12_17_24)] sm:gap-2.5 sm:pr-3">
+      <Frame className="pointer-events-auto shrink-0 lg:order-1" innerClassName={`flex items-center gap-2 pr-2.5 pl-2 ${solid} sm:gap-2.5 sm:pr-3`}>
+        {epoch ? (
+          <EpochPlate epoch={epoch} slot={mySlot} countryId={myCountry} approval={approval} advance={me?.eraAdvance} />
+        ) : (
+          <>
         <span
           className="absolute top-2 bottom-0 left-0 w-[3px]"
           style={{ background: factionColor(mySlot), boxShadow: `0 0 10px ${factionColor(mySlot)}` }}
@@ -107,6 +122,8 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
             </span>
           </div>
         )}
+          </>
+        )}
       </Frame>
 
       </div>
@@ -116,7 +133,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
           (o detalhe completo fica na dica de cada item) */}
       <Frame
         tour="topbar:resources"
-        className="pointer-events-auto min-w-0 flex-1 lg:order-2"
+        className={`pointer-events-auto min-w-0 lg:order-2 ${epoch ? 'ep-fit' : 'flex-1'}`}
         innerClassName="flex"
       >
         {/* 16/11: o que não cabe rola com a roda do mouse, por arrasto ou pelas setas nas bordas (antes só pelo teclado) */}
@@ -161,7 +178,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
         {!sandbox && me?.goods && (me.goods.fuel > 0 || me.goods.steel > 0 || me.goods.cap > GOODS.baseCap) && (
           <BarItem
             label="Bens"
-            icon={<Fuel size={15} color="#c9a26b" aria-hidden />}
+            icon={<EpochOr name="goods"><Fuel size={15} color="#c9a26b" aria-hidden /></EpochOr>}
             title={`Bens industriais (cadeias produtivas), até ${me.goods.cap} de cada: ${GOODS.label.fuel} ${me.goods.fuel} (Refinaria, substitui petróleo) · ${GOODS.label.steel} ${me.goods.steel} (Siderúrgica, substitui ferro). Cada unidade poupa ${GOODS.saves} do recurso bruto na produção de veículos e aeronaves, nas missões aéreas e no deslocamento de veículos e navios.`}
           >
             {me.goods.fuel}
@@ -172,7 +189,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
         {!sandbox && me?.population && (
           <BarItem
             label="População"
-            icon={<Users size={15} className="text-ink-300" aria-hidden />}
+            icon={<EpochOr name="people"><Users size={15} className="text-ink-300" aria-hidden /></EpochOr>}
             title={`População ${me.population.total}/${me.population.cap} (teto nacional ${POP_ABSOLUTE_CAP}). Cidadãos: ${me.population.citizens} (${me.population.employed} empregados${me.population.builders ? `, ${me.population.builders} em obras` : ''}, ${me.population.idle} ociosos) · Recrutas na reserva: ${me.population.recruits} (+${me.population.queuedRecruits} em alistamento no quartel) · Militares: ${me.population.military} em campo, ${me.population.queuedMilitary} em formação · Cidadãos em formação: ${me.population.queuedCitizens}`}
             valueClass={me.population.total >= me.population.cap ? 'text-brass-400' : ''}
           >
@@ -183,7 +200,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
         {!sandbox && me?.knowledge !== undefined && (
           <BarItem
             label="Conhecimento"
-            icon={<Brain size={15} color="#b9a4f2" aria-hidden />}
+            icon={<EpochOr name="knowledge"><Brain size={15} color="#b9a4f2" aria-hidden /></EpochOr>}
             title={`Pontos de conhecimento: ${me.knowledge}. Formados por Escolas e Universidades (uma de cada por cidade, com trabalhadores e luz); pagam as pesquisas militares e nacionais junto com o US$ do caixa.`}
             ariaLabel={`Conhecimento: ${me.knowledge} pontos`}
           >
@@ -203,7 +220,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
             <BarItem
               key={`${v.kind}-${v.slot}`}
               label={v.kind === 'territory' ? 'Domínio' : 'Crise'}
-              icon={v.kind === 'territory' ? <Map size={15} aria-hidden /> : <Scale size={15} aria-hidden />}
+              icon={v.kind === 'territory' ? <EpochOr name="flag"><Map size={15} aria-hidden /></EpochOr> : <EpochOr name="scale"><Scale size={15} aria-hidden /></EpochOr>}
               title={text}
               fill={v.progress}
               fillColor={good ? 'var(--color-signal-green)' : 'var(--color-signal-red)'}
@@ -216,7 +233,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
         {!sandbox && tick < prep && (
           <BarItem
             label="Preparo"
-            icon={<ShieldCheck size={15} className="text-emerald-300" aria-hidden />}
+            icon={<EpochOr name="shield"><ShieldCheck size={15} className="text-emerald-300" aria-hidden /></EpochOr>}
             title={`Período de preparo (${DIFFICULTY[difficulty].label}): os governos de IA não declaram guerra nem lançam ofensivas.${DIFFICULTY[difficulty].harassment ? ' Podem provocar incidentes de fronteira com poucas tropas.' : ''} Use para montar a economia e as defesas.`}
             valueClass="text-emerald-300"
           >
@@ -236,6 +253,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
         </div>
         </ScrollStrip>
       </Frame>
+      {epoch > 0 && <div className="ep-gap lg:order-2" aria-hidden />}
 
       <Frame className="pointer-events-auto shrink-0 lg:hidden" innerClassName="flex items-center px-1.5">
         <button className={`nc-icon-btn ${more ? 'is-on' : ''}`} onClick={() => setMore(!more)} data-tour="topbar:more" aria-expanded={more} aria-label={more ? 'Fechar a barra' : 'Nação, relógio e menus'} title={more ? 'Fechar a barra' : 'Nação, relógio e menus'}>
@@ -245,15 +263,29 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
 
       <div className={`lg:contents ${more ? 'max-lg:absolute max-lg:top-[calc(100%+5px)] max-lg:right-0 max-lg:z-10 max-lg:flex max-lg:h-11 max-lg:gap-1.5' : 'max-lg:hidden'}`}>
       {/* tempo: relógio da operação, hora do dia, pausa e velocidade */}
-      <Frame className="pointer-events-auto shrink-0 lg:order-3" innerClassName="flex items-center gap-2 pr-2 pl-2.5 max-lg:![background:rgb(12_17_24)] sm:gap-2.5">
+      <Frame className="pointer-events-auto shrink-0 lg:order-3" innerClassName={`flex items-center gap-2 pr-2 pl-2.5 ${solid} sm:gap-2.5`}>
         <div className="flex flex-col justify-center" title={date ? `Tempo de operação · data do cenário ${formatDate(date)} (1 dia de jogo por segundo a 1×)` : 'Tempo de operação'}>
-          <span className="nc-num text-base leading-none font-bold sm:text-lg">{formatDuration(Math.floor(tick / TICK_RATE))}</span>
-          {sky && <SkyChip sky={sky} />}
+          {epDate ? (
+            <>
+              <span className="nc-num text-[15px] leading-none font-bold whitespace-nowrap sm:text-[17px]">
+                {localDate(`${epDate.day} ${epDate.month} ${epDate.year}`, lang)}
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="nc-num mt-0.5 text-[10px] text-ink-300">{formatDuration(Math.floor(tick / TICK_RATE))}</span>
+                {sky && <SkyChip sky={sky} />}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="nc-num text-base leading-none font-bold sm:text-lg">{formatDuration(Math.floor(tick / TICK_RATE))}</span>
+              {sky && <SkyChip sky={sky} />}
+            </>
+          )}
         </div>
         {paused && <span className="hidden text-[11px] font-semibold tracking-wider text-brass-400 uppercase md:inline">Pausado{pausedBy ? ` · ${pausedBy}` : ''}</span>}
         <div className="nc-seg">
           <button className="nc-icon-btn" onClick={() => runtime.togglePause()} title="Pausar/retomar (Espaço)" aria-label={paused ? 'Retomar' : 'Pausar'}>
-            {paused ? <Play size={14} aria-hidden /> : <Pause size={14} aria-hidden />}
+            {paused ? <EpochOr name="play" size={15}><Play size={14} aria-hidden /></EpochOr> : <EpochOr name="pause" size={15}><Pause size={14} aria-hidden /></EpochOr>}
           </button>
           {GAME_SPEEDS.map((s) => (
             <button
@@ -279,7 +311,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
       </Frame>
 
       {/* menus: conexão (só o ponto), visão de perto, globo, nação, música, tela cheia e menu */}
-      <Frame className="pointer-events-auto shrink-0 lg:order-4" innerClassName="flex items-center gap-1 px-1.5 max-lg:![background:rgb(12_17_24)] sm:gap-1.5 sm:px-2">
+      <Frame className="pointer-events-auto shrink-0 lg:order-4" innerClassName={`flex items-center gap-1 px-1.5 ${solid} sm:gap-1.5 sm:px-2`}>
         {connStatus !== 'connected' && (
           <span className="flex items-center gap-1 text-xs text-brass-400" title={connDetail ?? 'Reconectando ao servidor'}>
             <TriangleAlert size={15} aria-hidden />
@@ -296,17 +328,21 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
           aria-label="Visão aproximada"
           aria-pressed={closeUp}
         >
-          <Video size={17} aria-hidden />
+          <EpochOr name="camera" size={19}><Video size={17} aria-hidden /></EpochOr>
         </button>
         {!locked.includes('globe') && (
           <button
             className={`nc-icon-btn ${globeOpen ? 'is-on' : ''}`}
-            onClick={() => (globeOpen ? closeGlobe() : openGlobe())}
-            title="Globo diplomático: países, contatos, relações, tratados e guerras (Tab)"
-            aria-label="Globo"
+            onClick={() => {
+              if (globeOpen) closeGlobe();
+              else openGlobe();
+              if (epoch) setMore(false); // no celular a gaveta cobriria a ficha do país
+            }}
+            title={epoch ? 'Mapa-múndi da época: países, relações e guerras (Tab)' : 'Globo diplomático: países, contatos, relações, tratados e guerras (Tab)'}
+            aria-label={epoch ? 'Mapa' : 'Globo'}
             data-tour="topbar:globe"
           >
-            <Globe size={17} aria-hidden />
+            <EpochOr name="globe" size={19}><Globe size={17} aria-hidden /></EpochOr>
           </button>
         )}
         {!locked.includes('nation') && (
@@ -317,13 +353,13 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
             aria-label="Nação"
             data-tour="topbar:nation"
           >
-            <Landmark size={17} aria-hidden />
+            <EpochOr name="nation" size={19}><Landmark size={17} aria-hidden /></EpochOr>
           </button>
         )}
         <MusicButton />
         <FullscreenButton variant="bar" />
         <button className="nc-icon-btn" onClick={onMenu} title="Menu (F10)" aria-label="Menu">
-          <MenuIcon size={17} aria-hidden />
+          <EpochOr name="menu" size={18}><MenuIcon size={17} aria-hidden /></EpochOr>
         </button>
       </Frame>
       </div>
@@ -347,6 +383,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
         </>
       )}
     </div>
+    </>
   );
 }
 
@@ -448,7 +485,7 @@ function PowerChip({ power }: { power: { supply: number; demand: number; served:
     <BarItem
       tour="topbar:power"
       label="Energia"
-      icon={<Zap size={15} className={short ? 'text-red-300' : 'text-brass-400'} aria-hidden />}
+      icon={<EpochOr name="power" color={short ? 'var(--color-signal-red)' : undefined}><Zap size={15} className={short ? 'text-red-300' : 'text-brass-400'} aria-hidden /></EpochOr>}
       title={`Energia: geração ${kw(power.supply)}, consumo ${kw(power.demand)}${power.coalPerMin > 0 ? ` · termelétricas queimam ${kw(power.coalPerMin)} de carvão/min` : ''}${short ? ` — ${power.dark} construção(ões) PARADA(S) sem luz: ${why}` : ''}`}
       ariaLabel={`Energia ${kw(power.supply)} de geração, ${kw(power.demand)} de consumo`}
       fill={power.supply > 0 ? power.demand / power.supply : undefined}
@@ -472,7 +509,7 @@ function MusicButton() {
       aria-label={musicMuted ? 'Ligar a música' : 'Silenciar a música'}
       aria-pressed={musicMuted}
     >
-      {musicMuted ? <VolumeX size={17} aria-hidden /> : <Music size={17} aria-hidden />}
+      {musicMuted ? <EpochOr name="mute" size={18}><VolumeX size={17} aria-hidden /></EpochOr> : <EpochOr name="music" size={18}><Music size={17} aria-hidden /></EpochOr>}
     </button>
   );
 }

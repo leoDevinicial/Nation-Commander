@@ -54,6 +54,8 @@ import { ZONING, type ZoneKind } from '../../../shared/sim/zoning.ts';
 import { CardButton, usdDay } from './CardButton.tsx';
 import { Frame } from '../components/Frame.tsx';
 import { buildingDayUsd, TREASURY } from '../../../shared/strategic/treasury.ts';
+import { EpochOr } from '../epoch/EpochHud.tsx';
+import type { EpochIconName } from '../epoch/EpochIcon.tsx';
 import { ArrowBigUp, Brain, Check, CircleDot, Cog, Construction, Crosshair, Eraser, Factory, Fuel, Globe, GraduationCap, Grid3x3, HardHat, Hospital, Hourglass, House, Landmark, type LucideIcon, Milestone, Pickaxe, RadioTower, Rocket, Route, RouteOff, Satellite, Shield, ShieldPlus, Siren, Square, Star, Store, Swords, Target, Telescope, TriangleAlert, Truck, Undo2, Wrench, X, Zap, ZapOff } from 'lucide-react';
 import { AirbaseButtons, AirbaseInfo, CarrierButtons, DomeInfo, HoldToConfirm, SiloButtons, SiloInfo, SubMissileButtons, airTargetText } from './AirPanels.tsx';
 import { useNationalStore } from '../../state/useNationalStore.ts';
@@ -66,6 +68,9 @@ import { POWER_GEN, POWER_USE, powerUse } from '../../../shared/sim/power.ts';
 import { MARKET, MARKET_RESOURCES, marketPrice, marketQuote, marketBuyPrice, marketBuyQuote } from '../../../shared/sim/market.ts';
 
 const EMPTY_TECHS: readonly string[] = [];
+
+/** Ícones maciços das categorias na interface de época (Grande Guerra). */
+const EPOCH_TAB: Record<string, EpochIconName> = { production: 'factory', energy: 'power', civic: 'nation', military: 'helmet', projects: 'era' };
 
 /**
  * Menu de construção em abas, como no *Rise of Nations*: produção (coleta, armazéns e cadeias
@@ -358,7 +363,9 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
                 title={`Construções ${t.label.toLowerCase()}`}
                 data-tour={`tab:${t.id}`}
               >
-                <t.icon size={13} aria-hidden />
+                <EpochOr name={EPOCH_TAB[t.id] ?? 'era'} size={16}>
+                  <t.icon size={13} aria-hidden />
+                </EpochOr>
                 <span className="hidden min-[1100px]:inline">{t.label}</span>
               </button>
             ))}
@@ -1080,7 +1087,7 @@ function ModeHint({ title, text, bad }: { title: string; text: string; bad?: boo
 
 function HpLine({ hp, max }: { hp: number; max: number }) {
   const f = Math.max(0, Math.min(1, hp / max));
-  const color = f > 0.6 ? '#5cc47a' : f > 0.3 ? '#e0b44c' : '#e05a4c';
+  const color = f > 0.6 ? 'var(--color-signal-green)' : f > 0.3 ? '#e0b44c' : '#e05a4c';
   // vida em 10 segmentos (Sala de Situação): lê de longe quanto falta
   return (
     <div className="mt-1.5 flex items-center gap-2 text-xs">
@@ -1311,7 +1318,7 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
                 className="h-1 rounded"
                 style={{
                   width: `${f * 100}%`,
-                  background: f > 0.6 ? '#5cc47a' : f > 0.3 ? '#e0b44c' : '#e05a4c',
+                  background: f > 0.6 ? 'var(--color-signal-green)' : f > 0.3 ? '#e0b44c' : '#e05a4c',
                 }}
               />
             </div>

@@ -17,6 +17,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '@fontsource/jetbrains-mono/latin-700.css';
 import './index.css';
+import { initEpoch } from './ui/epoch/epoch.ts';
 import { initI18n } from './i18n/index.ts';
 
 // painel de números (06/11): só por link direto (/painel#token); não conecta ao jogo nem faz login
@@ -29,6 +30,7 @@ if (!statsPage) {
   wireGameClient();
   initAuth();
   installClientDiag();
+  initEpoch();
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode>{statsPage ? <StatsPage /> : <ErrorBoundary><App /></ErrorBoundary>}</StrictMode>);

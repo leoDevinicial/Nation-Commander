@@ -358,6 +358,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Turcomenistão, Kuwait, Iêmen, Síria e Iraque. País novo precisa de `countries`, `geography`, `cities`, `sectors`, `leaders`,
   `COUNTRY_BONUS`, `COUNTRY_REGION`, importação do Banco Mundial e do FMI (`--only=`), tradução e polígono no globo (país pequeno
   fora do 110 m vai em `SMALL_COUNTRIES`, `worldGeo.ts`). Nos países divididos, só o governo reconhecido pela ONU.
+- Grande Guerra (1914–1945, `docs/GRANDE_GUERRA_INTERFACE.md`, 22/12): modo em construção; por ora só a interface de época, aberta por `?epoca=1|2`
+  (`src/ui/epoch/`, pele em `epoch.css` sob `[data-epoch]`, mapa-múndi de 1914/1939, 22 países em `shared/data/greatWar.ts`). Nunca símbolo em tropa,
+  veículo ou prédio; bandeira só na ficha do país. Ícone novo na HUD: passar por `EpochOr`. Não muda o jogo normal.
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886
   e SeaMan (nicks exatos); cívicas, uma de cada por nação; atraem casas/comércio e, na área (`Simulation.honorCovers`),
   quartel/fábrica/porto produzem 20% mais rápido, 30% mais barato e com +10% de vida (`ProduceContext.honor`).

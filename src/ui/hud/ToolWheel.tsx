@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { FlaskConical, Globe, Hammer, Handshake, Landmark, LayoutGrid, type LucideIcon, Ship, X, Zap } from 'lucide-react';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
+import { useEpoch } from '../epoch/epoch.ts';
+import { EpochIcon, type EpochIconName } from '../epoch/EpochIcon.tsx';
 import { useNationalStore } from '../../state/useNationalStore.ts';
 
 /**
@@ -31,6 +33,9 @@ const TOOLS: Tool[] = [
   { id: 'globe', label: 'Globo', icon: Globe, key: 'Tab', run: () => useNationalStore.getState().openGlobe() },
 ];
 
+/** Ferramenta → ícone maciço da interface de época (Grande Guerra). */
+const EPOCH_TOOL: Record<string, EpochIconName> = { build: 'build', power: 'power', research: 'research', nation: 'nation', diplomacy: 'treaty', trade: 'trade', globe: 'globe' };
+
 /** Posição de cada botão no arco de 90° (da esquerda para cima), a partir do centro do botão principal. */
 function arc(k: number, n: number, r: number): { dx: number; dy: number } {
   const a = Math.PI + (k / (n - 1)) * (Math.PI / 2);
@@ -40,6 +45,7 @@ function arc(k: number, n: number, r: number): { dx: number; dy: number } {
 export function ToolWheel({ runtime }: { runtime: GameRuntime }) {
   const [open, setOpen] = useState(false);
   const touch = useHudStore((s) => s.touchUi);
+  const epoch = useEpoch();
   const busy = useHudStore((s) => s.selectedUnits.length > 0 || s.selectedBuilding !== null || s.inspected !== null || s.selectedCitizens !== null || s.mode.kind !== 'normal');
   // seleção nova recolhe a roda (o cartão aparece embaixo); ajuste durante a renderização, sem efeito
   const [wasBusy, setWasBusy] = useState(busy);
@@ -80,10 +86,10 @@ export function ToolWheel({ runtime }: { runtime: GameRuntime }) {
             // o rótulo fica fora do botão: o recorte octogonal cortaria o texto
             <div key={t.id} className="tool-wheel-slot" style={{ width: btn, height: btn, left: core / 2 - btn / 2 + dx, top: core / 2 - btn / 2 + dy }}>
               <button className="tool-wheel-item" onClick={() => run(t)} aria-label={t.label} title={t.key ? `${t.label} (${t.key})` : t.label} data-tour={t.tour}>
-                <t.icon size={touch ? 20 : 22} aria-hidden />
+                {epoch ? <EpochIcon name={EPOCH_TOOL[t.id]!} size={touch ? 22 : 26} /> : <t.icon size={touch ? 20 : 22} aria-hidden />}
               </button>
               <span className={`tool-wheel-label ${up ? 'is-up' : ''}`} aria-hidden>
-                {t.label}
+                {epoch && t.id === 'globe' ? 'Mapa' : t.label}
                 {t.key && !touch && <kbd>{t.key}</kbd>}
               </span>
             </div>
@@ -97,7 +103,7 @@ export function ToolWheel({ runtime }: { runtime: GameRuntime }) {
         title={open ? 'Fechar' : 'Ferramentas'}
         data-tour={open ? undefined : 'build-button'}
       >
-        {open ? <X size={touch ? 22 : 26} aria-hidden /> : <LayoutGrid size={touch ? 24 : 28} strokeWidth={2.2} aria-hidden />}
+        {open ? <X size={touch ? 22 : 26} aria-hidden /> : epoch ? <EpochIcon name="tools" size={touch ? 28 : 34} /> : <LayoutGrid size={touch ? 24 : 28} strokeWidth={2.2} aria-hidden />}
       </button>
     </div>
   );

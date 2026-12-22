@@ -1,5 +1,6 @@
 import { BUILDINGS } from '../../../shared/sim/config.ts';
 import { formatUsd } from '../../../shared/sim/upgrades.ts';
+import { EpochOr } from '../epoch/EpochHud.tsx';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
 import { useNationalStore } from '../../state/useNationalStore.ts';
@@ -33,7 +34,7 @@ export function MoneyChip({ open, onToggle }: { open: boolean; onToggle: () => v
       aria-label={`Caixa do país: ${formatUsd(works.fundUsd)}, ${net >= 0 ? 'ganhando' : 'perdendo'} US$ ${perDay(net)} por dia`}
       title="Caixa do país — toque para ver de onde vem e para onde vai o dinheiro"
     >
-      <Landmark size={15} className="text-brass-400" aria-hidden />
+      <EpochOr name="money"><Landmark size={15} className="text-brass-400" aria-hidden /></EpochOr>
       <span className="flex flex-col items-start justify-center">
         <span className="nc-kicker mb-0.5 hidden text-[8.5px] min-[1800px]:block">Caixa</span>
         <span className="nc-num flex items-baseline gap-1.5 text-[13px] leading-none font-bold sm:text-sm">
@@ -146,7 +147,7 @@ export function ProductionChip({ open, onToggle }: { open: boolean; onToggle: ()
       aria-label={`Produção: ${total} na fila`}
       title="Fila de produção de todos os edifícios — toque para ver"
     >
-      <Factory size={15} className={total === 0 ? 'text-ink-400' : 'text-ink-200'} aria-hidden />
+      <EpochOr name="factory"><Factory size={15} className={total === 0 ? 'text-ink-400' : 'text-ink-200'} aria-hidden /></EpochOr>
       <span className="flex flex-col items-start justify-center">
         <span className="nc-kicker mb-0.5 hidden text-[8.5px] min-[1800px]:block">Produção</span>
         <span className="nc-num flex items-baseline gap-1.5 text-[13px] leading-none font-bold sm:text-sm">

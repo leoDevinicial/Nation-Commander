@@ -1,5 +1,5 @@
 import { Gamepad2, MessageSquare } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { GameRuntime } from '../../game/GameRuntime.ts';
 import { gameClient, snapshotBuffer } from '../../net/client.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
@@ -19,6 +19,7 @@ import { RouteInspector } from '../hud/RouteInspector.tsx';
 import { UpgradePanel } from '../hud/UpgradePanel.tsx';
 import { TutorialOverlay } from '../hud/TutorialOverlay.tsx';
 import { GlobePanel } from '../geo/GlobePanel.tsx';
+import { useEpoch } from '../epoch/epoch.ts';
 import { GiftDialog } from '../geo/GiftDialog.tsx';
 import { WarDialog } from '../geo/WarDialog.tsx';
 import { ChatBox } from '../components/ChatBox.tsx';
@@ -41,6 +42,9 @@ import { SuspendVote } from '../hud/SuspendVote.tsx';
 import { reportDiag, setInMatch, useGfxHealth } from '../../lib/clientDiag.ts';
 import { BattleBar, BattleLoading, BattlePrompt, OperationChip, OutcomeDialog } from '../hud/BattleHud.tsx';
 
+/** Mapa-múndi da Grande Guerra (só baixado por quem usa a interface de época). */
+const EpochMap = lazy(() => import('../epoch/EpochMap.tsx'));
+
 export function GameScreen() {
   const match = useAppStore((s) => s.match);
   const matchEnd = useAppStore((s) => s.matchEnd);
@@ -55,6 +59,7 @@ export function GameScreen() {
   const nationalTab = useNationalStore((s) => s.panelTab);
   const touchUi = useHudStore((s) => s.touchUi);
   const globeOpen = useNationalStore((s) => s.globeOpen);
+  const epoch = useEpoch();
   const warTarget = useNationalStore((s) => s.warTarget);
   const giftTarget = useNationalStore((s) => s.giftTarget);
   // partida encerrada no meio da pilotagem do drone: volta para a câmera do mapa (e solta o cursor)
@@ -340,7 +345,15 @@ export function GameScreen() {
           {battleActive && !globeOpen ? <BattleBar runtime={active} /> : <TopBar runtime={runtime} onMenu={() => setMenuOpen(true)} canControlSpeed={match.canControlSpeed} />}
           {!battleActive && !globeOpen && !nationalOpen && <OperationChip />}
           {!battleActive && !opMap && <BattlePrompt />}
-          {globeMounted && <GlobePanel visible={globeOpen} onClose={() => useNationalStore.getState().closeGlobe()} />}
+          {epoch ? (
+            globeOpen && (
+              <Suspense fallback={null}>
+                <EpochMap epoch={epoch} onClose={() => useNationalStore.getState().closeGlobe()} />
+              </Suspense>
+            )
+          ) : (
+            globeMounted && <GlobePanel visible={globeOpen} onClose={() => useNationalStore.getState().closeGlobe()} />
+          )}
           <EventLog />
           <WorldAlerts />
           <SuspendVote />

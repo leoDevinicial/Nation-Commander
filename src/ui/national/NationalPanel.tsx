@@ -1,6 +1,9 @@
 import { nationBadgeStyle } from '../components/NationBadge.tsx';
 import { useEffect, useState } from 'react';
 import { ChartColumn, FlaskConical, Handshake, LayoutDashboard, Scale, Ship, Stethoscope, Wallet, X } from 'lucide-react';
+import { useEpoch } from '../epoch/epoch.ts';
+import { EpochOr } from '../epoch/EpochHud.tsx';
+import type { EpochIconName } from '../epoch/EpochIcon.tsx';
 import { Frame } from '../components/Frame.tsx';
 import { ScrollStrip } from '../components/ScrollStrip.tsx';
 import { countryName } from '../../../shared/data/countries.ts';
@@ -37,7 +40,11 @@ const TABS = [
 
 type Tab = (typeof TABS)[number]['id'];
 
+/** Ícones maciços das abas na interface de época (Grande Guerra). */
+const TAB_ICON: Record<Tab, EpochIconName> = { overview: 'nation', budget: 'budget', research: 'research', policy: 'scale', diplomacy: 'treaty', trade: 'trade', diagnosis: 'shield', data: 'knowledge' };
+
 export function NationalPanel({ onClose }: { onClose: () => void }) {
+  const epoch = useEpoch();
   const requested = useNationalStore((s) => s.panelTab);
   const [tab, setTab] = useState<Tab>(() => TABS.find((t) => t.id === requested)?.id ?? 'overview');
   useEffect(() => {
@@ -61,7 +68,7 @@ export function NationalPanel({ onClose }: { onClose: () => void }) {
     // Sala de Situação (05/11): moldura de comando, insígnia do país na cor da nação e abas com ícone e sublinhado de latão
     <Frame
       className="pointer-events-auto absolute top-16 right-3 bottom-[246px] z-30 w-[520px] max-w-[calc(100vw-24px)] max-sm:inset-x-2 max-sm:top-15 max-sm:bottom-2 max-sm:w-auto max-sm:max-w-none [@media(max-height:520px)]:top-14 [@media(max-height:520px)]:bottom-2"
-      innerClassName="flex flex-col ![background:linear-gradient(180deg,rgb(16_22_31/0.97),rgb(10_14_20/0.96))]"
+      innerClassName={`flex flex-col ${epoch ? '' : '![background:linear-gradient(180deg,rgb(16_22_31/0.97),rgb(10_14_20/0.96))]'}`}
       onPointerDown={(e) => e.stopPropagation()}
     >
      <div className="flex min-h-0 flex-1 flex-col" onWheel={(e) => e.stopPropagation()} role="dialog" aria-label="Painel nacional">
@@ -90,7 +97,9 @@ export function NationalPanel({ onClose }: { onClose: () => void }) {
       <ScrollStrip innerClassName="flex px-2 pt-1" role="tablist" ariaLabel="Abas do painel nacional">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className="nc-tab !flex-none px-2.5" onClick={() => setTab(t.id)} title={t.label} data-tour={`nation-tab:${t.id}`}>
-            <t.icon size={13} aria-hidden />
+            <EpochOr name={TAB_ICON[t.id]} size={16}>
+              <t.icon size={13} aria-hidden />
+            </EpochOr>
             <span>{t.label}</span>
           </button>
         ))}
