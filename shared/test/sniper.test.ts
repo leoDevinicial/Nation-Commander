@@ -57,8 +57,7 @@ describe('sniper', () => {
     sim.setWar(0, 1, true);
     // a 5 células: no alcance do fuzil e na visão da infantaria, longe do fuzil dela
     const foe = sim.addUnit('infantry', 1, { x: 25 * cs, y: 30 * cs });
-    sim.step();
-    sim.step();
+    run(sim, 0.5); // o tiro sai e chega (22/12: o dano entra no impacto)
     expect(foe.hp).toBeLessThan(UNITS.infantry.maxHp);
     expect(foe.hp).toBeGreaterThan(0);
     expect(sim.camouflaged(sniper)).toBe(false);
@@ -93,13 +92,12 @@ describe('sniper', () => {
     sim.setWar(0, 1, true);
     const apc = sim.addUnit('apc', 1, { x: 26 * cs, y: 30 * cs });
     apc.order = { kind: 'move', target: { ...apc.pos } } as typeof apc.order;
-    sim.step();
-    sim.step();
+    run(sim, 0.5);
     const era3 = UNITS.apc.maxHp - apc.hp;
     expect(era3).toBeCloseTo(UNITS.sniper.weapon.damage * (UNITS.sniper.weapon.vsVehicle ?? 1), 0);
     apc.hp = UNITS.apc.maxHp;
     sniper.era = 4;
-    run(sim, UNITS.sniper.weapon.cooldown + 0.2);
+    run(sim, UNITS.sniper.weapon.cooldown + 0.4);
     expect(UNITS.apc.maxHp - apc.hp).toBeCloseTo(UNITS.sniper.weapon.damage * SNIPER.antiMaterialVsVehicle, 0);
   });
 

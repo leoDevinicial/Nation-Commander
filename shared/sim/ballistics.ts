@@ -1,0 +1,72 @@
+import { TICK_RATE } from './config.ts';
+import type { UnitType } from './config.ts';
+
+/**
+ * Tempo de voo dos tiros (22/12): o dano só entra quando o projétil chega. As velocidades são as mesmas que o cliente
+ * desenha (`render/Projectiles.ts`, `Effects.bullet`, `Effects.rocketShot`), para a vida cair junto com o impacto na
+ * tela. O lança-foguetes tem a própria regra de salva (`salvoFlightTicks`).
+ */
+export const SHOT_SPEED = {
+  /** Fuzil e metralhadora. */
+  rifle: 55,
+  sniper: 140,
+  /** Foguete da infantaria antitanque. */
+  rocket: 26,
+  /** Flecha do canhão de tanque. */
+  apfsds: 75,
+  flak: 55,
+  twin: 65,
+  autocannon: 60,
+  /** Torre, QG e quem atira da névoa. */
+  tower: 70,
+} as const;
+
+/** Granada em arco (artilharia, obuseiro, fragata): saída mais o tempo de cruzar a distância. */
+export const HOWITZER_FLIGHT = { base: 0.45, speed: 20 } as const;
+export const howitzerFlight = (distance: number): number => HOWITZER_FLIGHT.base + distance / HOWITZER_FLIGHT.speed;
+
+/** O torpedo leva sempre 1 s (o tempo da gravação). */
+export const TORPEDO_SECONDS = 1;
+
+/** Blindado: três rajadas por tiro, com este intervalo em segundos; cada uma leva um terço do dano. */
+export const APC_BURST = { count: 3, gap: 0.3 } as const;
+
+/** Do disparo ao coice do soldado do meio da esquadra (`soldier(..., delay)`), em segundos. */
+const SQUAD_DELAY = 0.1;
+
+function flightSeconds(type: UnitType | null, distance: number): number {
+  switch (type) {
+    case 'artillery':
+    case 'towed_artillery':
+    case 'frigate':
+      return howitzerFlight(distance);
+    case 'submarine':
+    case 'missile_submarine':
+      return TORPEDO_SECONDS;
+    case 'tank':
+    case 'mbt':
+      return distance / SHOT_SPEED.apfsds;
+    case 'apc':
+      return distance / SHOT_SPEED.autocannon;
+    case 'mobile_aa':
+      return distance / SHOT_SPEED.flak;
+    case 'at_infantry':
+      return SQUAD_DELAY + distance / SHOT_SPEED.rocket;
+    case 'sniper':
+      return SQUAD_DELAY + distance / SHOT_SPEED.sniper;
+    case null:
+      return distance / SHOT_SPEED.tower;
+    default:
+      return SQUAD_DELAY + distance / SHOT_SPEED.rifle;
+  }
+}
+
+/**
+ * Ticks até cada impacto de um disparo (`null` = construção). Arredonda para cima e soma um tick: o aviso do tiro pode
+ * esperar o próximo snapshot, e a vida nunca pode cair antes de o projétil chegar.
+ */
+export function shotImpacts(type: UnitType | null, distance: number): number[] {
+  const first = flightSeconds(type, distance);
+  const n = type === 'apc' ? APC_BURST.count : 1;
+  return Array.from({ length: n }, (_, i) => Math.ceil((first + i * APC_BURST.gap) * TICK_RATE - 1e-6) + 1);
+}

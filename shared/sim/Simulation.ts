@@ -96,6 +96,7 @@ import { geoOf } from '../data/geography.ts';
 import { Grid } from './pathfinding/Grid.ts';
 import { checkProduce } from './production.ts';
 import { TradeSystem, type TradeLink, type TradeSave } from './trade.ts';
+import { shotImpacts } from './ballistics.ts';
 import { AIRLIFT, AirSystem, type AirSave } from './air.ts';
 import { TECHNOLOGIES, isTechId } from '../strategic/technologies.ts';
 import { MOD_CANCEL_REFUND, MODS, checkModernize, combineMods, pickRefitFacility, type FacilityPick, type ModId, type ModernizeContext } from './modernization.ts';
@@ -251,6 +252,8 @@ export interface SimulationSave {
   detached?: number[];
   /** Salvas de foguetes ainda em voo. */
   salvos?: SalvoInFlight[];
+  /** Tiros comuns ainda em voo (22/12). */
+  shots?: ShotInFlight[];
   countries?: string[];
   battle?: boolean;
   sandbox?: SandboxState;
@@ -308,6 +311,18 @@ export interface SalvoInFlight {
   /** Tick do disparo e foguetes que ainda voam (a antiaérea do Futuro Próximo derruba parte deles). */
   launchTick?: number;
   rockets?: number;
+}
+
+/** Tiro comum no ar (22/12, `ballistics.ts`): o dano entra no alvo (ou na célula de estrada `cell`) no tick do impacto. */
+export interface ShotInFlight {
+  owner: Slot;
+  attackerId: EntityId;
+  targetId: EntityId;
+  cell?: number;
+  impactTick: number;
+  damage: number;
+  /** Posição de quem atirou, no disparo (contra-bateria). */
+  from: Vec2;
 }
 
 /**
@@ -427,6 +442,7 @@ export class Simulation {
   private lastAlertTick: number[];
   /** Salvas de foguetes em voo (o dano chega no impacto). */
   private salvos: SalvoInFlight[] = [];
+  private shots: ShotInFlight[] = [];
   winner: Slot | null = null;
   ended = false;
   /** Pares em guerra formal ("a:b", a < b). Sem guerra não há disparo nem ordem de ataque. */
@@ -736,6 +752,7 @@ export class Simulation {
       ...(this.zones.zones.size || this.zones.lots.size || this.zones.tax.length || this.zones.heat.some((h) => h > 0) ? { zoning: this.zones.toSave() } : {}),
       ...(this.caravans.caravans.length ? { caravans: this.caravans.toSave() } : {}),
       detached: [...this.detached],
+      ...(this.shots.length ? { shots: this.shots.map((v) => ({ ...v, from: { ...v.from } })) } : {}),
       ...(this.salvos.length ? { salvos: this.salvos.map((v) => ({ ...v, at: { ...v.at } })) } : {}),
       ...(this.battle ? { battle: true } : {}),
       ...(this.countries.length ? { countries: [...this.countries] } : {}),
@@ -845,6 +862,7 @@ export class Simulation {
     sim.zones.load(data.zoning);
     sim.caravans.load(data.caravans);
     sim.detached = [...(data.detached ?? [])];
+    sim.shots = (data.shots ?? []).map((v) => ({ ...v, from: { ...v.from } }));
     sim.salvos = (data.salvos ?? []).map((v) => ({ ...v, at: { ...v.at } }));
     sim.battle = !!data.battle;
     sim.power = !!data.power;
@@ -2906,6 +2924,7 @@ export class Simulation {
     this.applyBoarding();
     this.updateInterceptions();
     this.updateSalvos();
+    this.updateShots();
     this.updateAttrition();
     if (this.tick % TICK_RATE === 0) this.evacuateForeignTerritory();
     this.rebuildSpatial();
@@ -4626,7 +4645,7 @@ export class Simulation {
         const dmg = weapon.damage * fx.damageMul * rankDamageMul(u.rank ?? 0) * (weapon.vsBuilding ?? 1);
         u.cooldown = Math.round(weapon.cooldown * fx.cooldownMul * (towed ? towedCrew(u.era, u.hp / u.maxHp).mul : 1) * TICK_RATE);
         this.emit({ type: 'shot', tick: this.tick, attackerId: u.id, targetId: 0, from: { ...u.pos }, to: { ...c }, damage: Math.round(dmg) });
-        this.damageRoad(cell, dmg, u.owner);
+        this.launchShot(u, 0, dist(u.pos, c), dmg, cell);
       }
       return;
     }
@@ -4778,6 +4797,43 @@ export class Simulation {
     }
   }
 
+  /** Põe o tiro no ar: o dano chega com o projétil (o blindado divide o dano pelas três rajadas). */
+  private launchShot(attacker: Unit | Building, targetId: EntityId, distance: number, damage: number, cell?: number): void {
+    const hits = shotImpacts(attacker.kind === 'unit' ? attacker.type : null, distance);
+    for (const t of hits)
+      this.shots.push({ owner: attacker.owner, attackerId: attacker.id, targetId, ...(cell !== undefined ? { cell } : {}), impactTick: this.tick + t, damage: damage / hits.length, from: { ...attacker.pos } });
+  }
+
+  /**
+   * Tiros que chegaram neste tick. Quem já caiu, saiu do mapa ou fez a paz durante o voo não leva o dano; o tiro vale
+   * mesmo que quem atirou tenha morrido.
+   */
+  private updateShots(): void {
+    if (!this.shots.length) return;
+    const due = this.shots.filter((v) => v.impactTick <= this.tick);
+    if (!due.length) return;
+    this.shots = this.shots.filter((v) => v.impactTick > this.tick);
+    for (const v of due) {
+      if (v.cell !== undefined) {
+        this.damageRoad(v.cell, v.damage, v.owner);
+        continue;
+      }
+      const target = this.entities.get(v.targetId);
+      if (!target || target.hp <= 0 || !this.hostile(v.owner, target.owner)) continue;
+      this.noteUnseenFire(target, v.owner, v.from);
+      this.players[v.owner]!.stats.damageDealt += Math.min(v.damage, target.hp);
+      target.hp -= v.damage;
+      if (this.tick - (this.lastAlertTick[target.owner] ?? -Infinity) >= UNDER_ATTACK_ALERT_TICKS) {
+        this.lastAlertTick[target.owner] = this.tick;
+        this.emit({ type: 'under_attack', tick: this.tick, id: target.id, owner: target.owner, pos: { ...target.pos } });
+      }
+      if (target.hp <= 0) {
+        this.markDestroyed(target, v.owner);
+        this.creditKill(this.entities.get(v.attackerId));
+      }
+    }
+  }
+
   private fire(attacker: Unit | Building, target: Entity, damage: number, cooldownSeconds: number, splash?: { radius: number; weapon: WeaponDef; base: number }): void {
     if (target.hp <= 0) return;
     // sniper (17/12): o tiro o revela por alguns segundos
@@ -4817,10 +4873,7 @@ export class Simulation {
     }
     const baseTicks = Math.round(cooldownSeconds * TICK_RATE);
     attacker.cooldown = baseTicks + fireJitter(attacker.id, this.tick, baseTicks);
-    this.noteUnseenFire(target, attacker.owner, attacker.pos);
-    const dealt = Math.min(damage, target.hp);
-    target.hp -= damage;
-    this.players[attacker.owner]!.stats.damageDealt += dealt;
+    this.launchShot(attacker, target.id, dist(attacker.pos, target.pos), damage);
     this.emit({
       type: 'shot',
       tick: this.tick,
@@ -4828,16 +4881,8 @@ export class Simulation {
       targetId: target.id,
       from: { ...attacker.pos },
       to: { ...target.pos },
-      damage: dealt,
+      damage: Math.min(damage, target.hp),
     });
-    if (this.tick - (this.lastAlertTick[target.owner] ?? -Infinity) >= UNDER_ATTACK_ALERT_TICKS) {
-      this.lastAlertTick[target.owner] = this.tick;
-      this.emit({ type: 'under_attack', tick: this.tick, id: target.id, owner: target.owner, pos: { ...target.pos } });
-    }
-    if (target.hp <= 0) {
-      this.markDestroyed(target, attacker.owner);
-      this.creditKill(attacker);
-    }
   }
 
   /** Abate creditado a uma unidade: conta para a patente (veterania), com mais dano e vida. */

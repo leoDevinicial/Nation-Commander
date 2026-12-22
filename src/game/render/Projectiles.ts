@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HOWITZER_FLIGHT, SHOT_SPEED, howitzerFlight } from '../../../shared/sim/ballistics.ts';
 import type { Effects } from './Effects.ts';
 import { glowTexture, volumetricSmokeTexture } from './textures.ts';
 
@@ -39,22 +40,23 @@ const tmpDir = new THREE.Vector3();
 
 const STYLE: Record<ShotKind, { color: string; core: number; streak: number; width: number; speed: number }> = {
   // projétil flecha do canhão de tanque: muito rápido, rastro branco-amarelado do traçante
-  apfsds: { color: '#fff1c4', core: 0.38, streak: 2.6, width: 0.025, speed: 75 },
+  apfsds: { color: '#fff1c4', core: 0.38, streak: 2.6, width: 0.025, speed: SHOT_SPEED.apfsds },
   // granada do obus: visível (escura) em arco, traçante fraco e fumaça fina
-  howitzer: { color: '#ffb066', core: 0.22, streak: 0.5, width: 0.02, speed: 0 },
+  howitzer: { color: '#ffb066', core: 0.22, streak: 0.5, width: 0.02, speed: HOWITZER_FLIGHT.speed },
   // antiaérea: traçantes laranja em rajada
-  flak: { color: '#ffb24a', core: 0.26, streak: 1.4, width: 0.016, speed: 55 },
+  flak: { color: '#ffb24a', core: 0.26, streak: 1.4, width: 0.016, speed: SHOT_SPEED.flak },
   // canhões gêmeos de 30 mm da antiaérea do Futuro Próximo: dois traçantes grossos, um de cada cano
-  twin: { color: '#ffbf5a', core: 0.34, streak: 1.8, width: 0.022, speed: 65 },
+  twin: { color: '#ffbf5a', core: 0.34, streak: 1.8, width: 0.022, speed: SHOT_SPEED.twin },
   // canhão automático do blindado: traçantes curtos amarelos
-  autocannon: { color: '#ffd76a', core: 0.2, streak: 1, width: 0.014, speed: 60 },
+  autocannon: { color: '#ffd76a', core: 0.2, streak: 1, width: 0.014, speed: SHOT_SPEED.autocannon },
 };
 
 /**
  * Disparos visíveis dos veículos: o projétil sai da boca do cano (clarão, onda de pressão e
  * fumaça na boca) e voa até o alvo. Tanque: flecha muito rápida com traçante. Artilharia: granada
  * em arco que sobe e mergulha, com fumaça fina, e explode ao cair. Antiaérea e blindado: rajadas
- * de traçantes, alternando os canos. O dano é da simulação; aqui é só o que se vê.
+ * de traçantes, alternando os canos. O dano é da simulação e entra na chegada
+ * (`shared/sim/ballistics.ts`, mesmas velocidades); aqui é só o que se vê.
  */
 export class Projectiles {
   readonly group = new THREE.Group();
@@ -133,7 +135,7 @@ export class Projectiles {
     r.from.copy(tmpA);
     const dist = r.from.distanceTo(r.to);
     if (r.kind === 'howitzer') {
-      r.dur = 0.45 + dist / 20;
+      r.dur = howitzerFlight(dist);
       r.apex = Math.max(1.5, dist * 0.32);
     } else r.dur = Math.max(0.06, dist / STYLE[r.kind].speed);
     r.fired = true;

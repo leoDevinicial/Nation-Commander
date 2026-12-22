@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.6.2',
+    date: '22/12/2026',
+    items: [
+      'O dano agora entra quando o tiro chega: a vida da tropa ou do prédio só cai no impacto da bala, granada, foguete ou torpedo, e não mais no instante do disparo.',
+    ],
+  },
+  {
     version: '2.6.1',
     date: '22/12/2026',
     items: [

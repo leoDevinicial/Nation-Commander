@@ -1,3 +1,4 @@
+import { SHOT_SPEED } from '../../../shared/sim/ballistics.ts';
 import * as THREE from 'three';
 import { climateUniforms } from './materials.ts';
 import type { FireLayer } from './FireLayer.ts';
@@ -146,6 +147,9 @@ export class Effects {
     slot.light.intensity = peak;
   }
 
+  /** Velocidade da partida (1×, 2×...): os tiros aceleram junto, porque o dano chega no relógio da simulação. */
+  shotRate = 1;
+
   tracer(from: THREE.Vector3, to: THREE.Vector3, heavy: boolean): void {
     if (this.items.length >= this.cap) return;
     const geo = new THREE.BufferGeometry().setFromPoints([from, to]);
@@ -170,9 +174,9 @@ export class Effects {
   bullet(from: THREE.Vector3, to: THREE.Vector3, o: { heavy?: boolean; delay?: number; speed?: number; suppressed?: boolean; dir?: THREE.Vector3 } = {}): void {
     if (this.items.length >= this.cap) return;
     const heavy = !!o.heavy;
-    const delay = o.delay ?? 0;
+    const delay = (o.delay ?? 0) / this.shotRate;
     const dist = from.distanceTo(to);
-    const flight = Math.max(0.05, dist / (o.speed ?? (heavy ? 70 : 55)));
+    const flight = Math.max(0.05, dist / this.shotRate / (o.speed ?? (heavy ? SHOT_SPEED.tower : SHOT_SPEED.rifle)));
     const life = delay + flight;
     const len = Math.min(dist, heavy ? 1.8 : 1.1);
     const dir = new THREE.Vector3().subVectors(to, from).normalize();
@@ -367,7 +371,8 @@ export class Effects {
     const dir = new THREE.Vector3().subVectors(to, from);
     const dist = dir.length();
     dir.normalize();
-    const flight = Math.max(0.12, dist / 26);
+    const flight = Math.max(0.12, dist / SHOT_SPEED.rocket / this.shotRate);
+    delay /= this.shotRate;
     const m = new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffd08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
     const head = new THREE.Sprite(m);
     head.scale.setScalar(0.32);

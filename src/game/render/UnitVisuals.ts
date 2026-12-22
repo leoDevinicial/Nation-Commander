@@ -1150,9 +1150,11 @@ export class UnitVisual {
    * Disparo da esquadra: igual a `onFire` (cada soldado dá o coice no seu tempo), e `cb` recebe a boca e a direção da
    * arma de cada soldado armado no quadro em que ele atira. Devolve falso quando a unidade não é uma esquadra.
    */
-  fireSquad(cb: SquadShot): boolean {
+  fireSquad(cb: SquadShot, rate = 1): boolean {
     if (!this.squad) return false;
     this.onFire();
+    // partida acelerada: os coices também se apertam (o dano chega no relógio da simulação)
+    if (rate !== 1) for (const man of this.squad.men) man.shot /= rate;
     // um tiro ainda pendente sai agora, do jeito que der (nova rajada antes da anterior terminar)
     this.flushVolley();
     let any = false;

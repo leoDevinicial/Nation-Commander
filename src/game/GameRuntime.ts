@@ -1,3 +1,4 @@
+import { APC_BURST, SHOT_SPEED, TORPEDO_SECONDS } from '../../shared/sim/ballistics.ts';
 import { lotStrideOf } from './render/ZoneLayers.ts';
 import * as THREE from 'three';
 import type { GameSpeed, MatchStartInfo, ServerMessage } from '../../shared/protocol.ts';
@@ -1025,6 +1026,7 @@ export class GameRuntime {
     this.paused = msg.paused;
     this.pausedBy = msg.pausedBy;
     this.speed = msg.speed;
+    this.effects.shotRate = msg.speed;
     this.clock.arrive(this.snapshotAt, this.snapshotInterval, this.speed);
 
     const seen = new Set<number>();
@@ -1775,13 +1777,13 @@ export class GameRuntime {
       this.projectiles.fire(kind, { x: tp.x, y: ty, z: tp.y }, (pos, dir) => attacker.visual.fireGun(pos, dir));
       // blindado: rajada de três tiros do canhão de 30 mm (o som tem os mesmos três), um a cada 0,3 s
       if (attacker.visual.type === 'apc')
-        for (const delay of [300, 600])
+        for (const delay of [1000 * APC_BURST.gap, 2000 * APC_BURST.gap])
           setTimeout(() => {
             if (this.disposed || !this.units.has(e.attackerId)) return;
             const jitter = () => (Math.random() - 0.5) * 0.5;
             attacker.visual.onFire();
             this.projectiles.fire(kind, { x: tp.x + jitter(), y: ty, z: tp.y + jitter() }, (pos, dir) => attacker.visual.fireGun(pos, dir));
-          }, delay);
+          }, delay / this.speed);
     } else if (e.type === 'shot' && this.units.get(e.attackerId) && UNITS[this.units.get(e.attackerId)!.visual.type].naval) {
       // marinha (14/12): o submarino lança torpedo (rastro de bolhas correndo até o alvo e explosão submersa, ~1 s,
       // no tempo do som); a fragata atira granada em arco, que levanta a coluna d'água junto do navio alvo
@@ -1793,7 +1795,7 @@ export class GameRuntime {
         const from = attacker.visual.renderPos;
         const fc = Math.cos(attacker.visual.drawnFacing);
         const fs = Math.sin(attacker.visual.drawnFacing);
-        if (this.waterFx) this.waterFx.torpedo(from.x + fc * 1.2, from.y + fs * 1.2, tp.x, tp.y, 1, null);
+        if (this.waterFx) this.waterFx.torpedo(from.x + fc * 1.2, from.y + fs * 1.2, tp.x, tp.y, TORPEDO_SECONDS / this.speed, null);
       } else {
         const jitter = () => (Math.random() - 0.5) * 1.2;
         this.projectiles.fire('howitzer', { x: tp.x + jitter(), y: 0.5, z: tp.y + jitter() }, (pos, dir) => attacker.visual.fireGun(pos, dir));
@@ -1812,21 +1814,21 @@ export class GameRuntime {
         if (type === 'at_infantry') {
           // um foguete por tiro, de um dos dois atiradores (alternado ao acaso); o municiador não atira
           if (w === WEAPON_PROFILES.at && i === atPick) this.effects.rocketShot(from, to, 0);
-        } else if (w === WEAPON_PROFILES.marksman) this.effects.bullet(from, to, { speed: 140, suppressed: true, dir });
+        } else if (w === WEAPON_PROFILES.marksman) this.effects.bullet(from, to, { speed: SHOT_SPEED.sniper, suppressed: true, dir });
         else if (type !== 'sniper') {
           // fuzil: um ou dois tiros; metralhadora: rajada curta de três
           const n = w === WEAPON_PROFILES.mg ? 3 : Math.random() < 0.4 ? 2 : 1;
           for (let k = 0; k < n; k++) this.effects.bullet(from, aim(), { delay: k * (w === WEAPON_PROFILES.mg ? 0.07 : 0.1 + Math.random() * 0.04), dir });
         }
-      });
+      }, this.speed);
       if (!squad) {
         attacker?.visual.onFire();
         const from = attacker ? attacker.visual.muzzleWorld() : new THREE.Vector3(e.from.x, 2, e.from.y);
         // antitanque: foguete da bazuca com sopro traseiro e o impacto compacto próprio
         if (attacker?.visual.type === 'at_infantry') this.effects.rocketShot(from, to, Math.random() * 0.15);
         // sniper (17/12): um tiro só, rápido, com o clarão pequeno do supressor
-        else if (attacker?.visual.type === 'sniper') this.effects.bullet(from, to, { speed: 140, suppressed: true });
-        else if (heavy) this.effects.tracer(from, to, true);
+        else if (attacker?.visual.type === 'sniper') this.effects.bullet(from, to, { speed: SHOT_SPEED.sniper, suppressed: true });
+        else if (heavy) this.effects.bullet(from, to, { heavy: true });
         else {
           // rajada curta de 2 a 3 tiros, com atraso inicial próprio e um pouco de dispersão no alvo
           const n = 2 + (Math.random() < 0.4 ? 1 : 0);
