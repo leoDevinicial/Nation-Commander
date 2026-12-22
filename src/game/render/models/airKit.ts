@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { capRing, orient, type FacePaint, type V3, type WingSt } from './aeroKit.ts';
+import { capRing, orient, secAt, secPoint, type FacePaint, type Sec, type V3, type WingSt } from './aeroKit.ts';
 import { layers, PartBuilder, type ModelLayers } from './kit.ts';
 import { finishSoldierPart, paint } from './soldierPrims.ts';
 import { ALONG_X, ALONG_Z, box, cyl, lathe } from './vehicleKit.ts';
@@ -36,6 +36,8 @@ const STRUT = paint('#8d9296', 'metal');
 const OLEO = paint('#c3c7ca', 'metal');
 const TIRE = paint('#1d1e1f', 'rubber');
 export const DARK = '#131416';
+const DUCT = paint('#24282b', 'rigid');
+const BLADE = paint('#858b8f', 'metal');
 
 // ------------------------------------------------------------------ superfícies
 
@@ -179,7 +181,10 @@ export class AirBuilder {
       if (flaps.some((f) => m > f.a0 && m < f.a1)) continue;
       slab(inBand(m) ? this.l.accent : this.l.body, st, u, 1, p, q, inBand(m) ? '#ffffff' : o.color, o);
     }
-    const gap = (a1 - a0) * 0.0025;
+    const gap = 0.0008;
+    // a superfície móvel se distingue pelo tom, não por um vão escuro (que de longe virava uma linha tracejada)
+    const base = o.color;
+    const flapColor = typeof base === 'string' ? tone(base) : (c: THREE.Vector3, n: THREE.Vector3) => tone(base(c, n));
     for (const f of flaps) {
       const at = (a: number) => {
         const s = stationAt(st, a);
@@ -191,8 +196,11 @@ export class AirBuilder {
       // cauda em V: na metade esquerda, "bordo de fuga para baixo" é o giro contrário
       if (o.kind === 'v' && f.role === 'stabL') axis.negate();
       this.part(f.role, [p.x, p.y, p.z], [axis.x, axis.y, axis.z], f.travel, (l) => {
-        const b = inBand((f.a0 + f.a1) / 2) ? l.accent : l.body;
-        slab(b, st, u + 0.004, 1, f.a0 + gap, f.a1 - gap, b === l.accent ? '#ffffff' : o.color, o);
+        const c = [f.a0 + gap, ...edges.filter((e) => e > f.a0 + gap && e < f.a1 - gap), f.a1 - gap].sort((p, q) => p - q);
+        for (let i = 1; i < c.length; i++) {
+          const band = inBand((c[i - 1]! + c[i]!) / 2);
+          slab(band ? l.accent : l.body, st, u + 0.002, 1, c[i - 1]!, c[i]!, band ? '#ffffff' : flapColor, o);
+        }
       });
     }
   }
@@ -294,14 +302,72 @@ export function nozzle(b: PartBuilder, x: number, y: number, z: number, r: numbe
   );
 }
 
-/** Boca de entrada de ar em caixa: moldura de lábio fino, duto escuro e a placa separadora do lado do corpo. */
-export function intake(b: PartBuilder, x: number, y: number, z: number, w: number, h: number, lip: string, rake = 0.04): void {
-  const t = Math.min(w, h) * 0.07;
-  box(b, 0.006, h * 0.98, w * 0.98, DARK, [x - 0.018, y, z]);
-  for (const s of [1, -1]) {
-    // lábio inclinado: a borda de cima avança
-    box(b, 0.05 + (s > 0 ? rake : 0), t, w, lip, [x - 0.015 + (s > 0 ? rake / 2 : 0), y + s * (h / 2), z]);
-    bar(b, [x + 0.008, y - h / 2, z + s * (w / 2)], [x + 0.008 + rake, y + h / 2, z + s * (w / 2)], t * 0.6, lip, 4);
+/** Malha de quadros entre fileiras de pontos, com a frente de cada quadro para `out` (ponto médio → direção). */
+function loft(b: PartBuilder, rows: V3[][], out: (c: THREE.Vector3) => THREE.Vector3, color: string, closed = true): void {
+  const pos: number[] = [];
+  const [A, B, C] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let r = 0; r + 1 < rows.length; r++) {
+    const p = rows[r]!;
+    const q = rows[r + 1]!;
+    for (let k = 0; k < (closed ? p.length : p.length - 1); k++) {
+      const n = (k + 1) % p.length;
+      for (const t of [
+        [p[k]!, p[n]!, q[k]!],
+        [p[n]!, q[n]!, q[k]!],
+      ] as const) {
+        A.set(...t[0]);
+        B.set(...t[1]);
+        C.set(...t[2]);
+        const face = B.clone().sub(A).cross(C.clone().sub(A));
+        const mid = A.clone().add(B).add(C).multiplyScalar(1 / 3);
+        const o = face.dot(out(mid)) >= 0 ? t : [t[0], t[2], t[1]];
+        for (const v of o) pos.push(...v);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  b.add(g, color);
+}
+
+/**
+ * Boca de entrada de ar (22/12, refeita): anel contínuo de cantos arredondados, com o lábio de cima avançado (`rake`), a
+ * parede de dentro que afina e o fundo escuro. `plate` = lado do corpo (±1) onde fica a placa separadora.
+ */
+export function intake(b: PartBuilder, x: number, y: number, z: number, w: number, h: number, lip: string, rake = 0.04, side: 0 | 1 | -1 = 0): void {
+  const ring = (s: number, x0: number, lean: number): V3[] =>
+    Array.from({ length: 16 }, (_, k) => {
+      const [dz, dy] = secPoint({ x: 0, w: (w / 2) * s, top: (h / 2) * s, bot: (h / 2) * s, sq: 4.5 }, (k / 16) * Math.PI * 2 + Math.PI / 16);
+      return [x0 + lean * (dy / h + 0.5), y + dy, z + dz];
+    });
+  const axis = (c: THREE.Vector3) => new THREE.Vector3(0, c.y - y, c.z - z);
+  const front = ring(0.95, x + 0.006, rake);
+  const inner = ring(0.87, x + 0.001, rake);
+  const deep = ring(0.74, x - 0.075, 0);
+  loft(b, [ring(1, x - 0.035, 0), ring(1, x, rake), front], axis, lip);
+  loft(b, [front, inner], () => new THREE.Vector3(1, 0, 0), lip);
+  loft(b, [inner, deep], (c) => axis(c).negate(), DUCT);
+  capRing(b, deep.map((p) => new THREE.Vector3(...p)), new THREE.Vector3(1, 0, 0), DARK);
+  if (side)
+    slab(b, [{ le: x + 0.05, at: y - h * 0.46, chord: 0.11, t: 0.05 }, { le: x + 0.05 + rake, at: y + h * 0.46, chord: 0.11 + rake, t: 0.05 }], 0, 1, y - h * 0.46, y + h * 0.46, lip, { kind: 'v', z: z - side * (w * 0.5 + 0.003) });
+}
+
+/** Chapa assentada na fuselagem (janela, porta, grelha, receptáculo): segue as seções entre `x0` e `x1`, dos dois lados. */
+export function patch(b: PartBuilder, secs: Sec[], x0: number, x1: number, a0: number, a1: number, color: string, o: { both?: boolean; n?: number; lift?: number } = {}): void {
+  const xs = [x0, ...secs.map((s) => s.x).filter((x) => x > x0 + 1e-3 && x < x1 - 1e-3), x1];
+  const n = o.n ?? 3;
+  for (const m of o.both === false ? [1] : [1, -1]) {
+    const rows = xs.map((x) => {
+      const s = secAt(secs, x);
+      return Array.from({ length: n + 1 }, (_, k): V3 => {
+        const [z, y] = secPoint(s, a0 + ((a1 - a0) * k) / n);
+        const cy = s.y ?? 0;
+        const f = 1 + (o.lift ?? 0.0022) / Math.hypot(z, y - cy);
+        return [x, cy + (y - cy) * f, m * z * f];
+      });
+    });
+    loft(b, rows, (c) => new THREE.Vector3(0, c.y - (secAt(secs, c.x).y ?? 0), c.z), color, false);
   }
 }
 
@@ -374,7 +440,7 @@ export function turbofan(k: AirBuilder, x: number, y: number, z: number, r: numb
     const n = 14;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      box(l.body, 0.006, r * 0.6, r * 0.2, i % 7 ? STRUT : OLEO, [f - r * 0.55, y + Math.cos(a) * r * 0.5, z + Math.sin(a) * r * 0.5], [a, 0, 0.5]);
+      box(l.body, 0.006, r * 0.6, r * 0.25, BLADE, [f - r * 0.55, y + Math.cos(a) * r * 0.5, z + Math.sin(a) * r * 0.5], [a, 0, 0.5]);
     }
     cyl(l.body, 0.001, r * 0.24, r * 0.4, STRUT, [f - r * 0.38, y, z], [0, 0, -Math.PI / 2], 8);
   });
@@ -414,14 +480,29 @@ export function store(b: PartBuilder, x: number, y: number, z: number, len: numb
   if (o.top !== undefined) box(b, len * 0.42, o.top - y - r * 0.6, Math.max(0.01, r * 0.55), o.pylon ?? body, [x, (o.top + y + r * 0.6) / 2, z]);
 }
 
-/** Piloto sem rosto (decisão de arte dos soldados): assento, ombros, capacete e a viseira, na altura do dorso. */
+/**
+ * Piloto sem rosto (decisão de arte dos soldados): assento ejetável com encosto de cabeça, tronco e ombros em macacão,
+ * braços no manche, capacete com a viseira na própria curva e a máscara; à frente, o painel com o visor.
+ */
 export function pilot(b: PartBuilder, x: number, y: number, s = 1): void {
-  box(b, 0.035 * s, 0.075 * s, 0.05 * s, DARK, [x - 0.04 * s, y + 0.026 * s, 0], [0, 0, 0.18]);
-  box(b, 0.034 * s, 0.03 * s, 0.064 * s, paint('#4d5434', 'fabric'), [x - 0.012 * s, y + 0.006 * s, 0]);
-  b.add(new THREE.SphereGeometry(0.022 * s, 8, 6), paint('#b9bbb4', 'rigid'), { pos: [x - 0.008 * s, y + 0.042 * s, 0] });
-  box(b, 0.014 * s, 0.016 * s, 0.032 * s, paint('#22262a', 'lens'), [x + 0.009 * s, y + 0.044 * s, 0]);
-  // painel com o visor à frente
-  box(b, 0.03 * s, 0.03 * s, 0.07 * s, DARK, [x + 0.065 * s, y + 0.006 * s, 0], [0, 0, -0.5]);
+  const suit = paint('#4d5434', 'fabric');
+  const vest = paint('#3a3f2c', 'fabric');
+  const seat = paint('#2a2d2f', 'rigid');
+  const hx = x - 0.004 * s;
+  const hy = y + 0.043 * s;
+  box(b, 0.014 * s, 0.075 * s, 0.044 * s, seat, [x - 0.036 * s, y + 0.016 * s, 0], [0, 0, 0.16]);
+  box(b, 0.018 * s, 0.022 * s, 0.03 * s, seat, [x - 0.04 * s, y + 0.05 * s, 0], [0, 0, 0.16]);
+  b.add(new THREE.CylinderGeometry(0.02 * s, 0.017 * s, 0.036 * s, 7), vest, { pos: [x - 0.016 * s, y + 0.004 * s, 0], scale: [0.75, 1, 1.25] });
+  for (const m of [1, -1]) {
+    b.add(new THREE.SphereGeometry(0.0105 * s, 6, 4), suit, { pos: [x - 0.015 * s, y + 0.017 * s, m * 0.026 * s] });
+    bar(b, [x - 0.014 * s, y + 0.015 * s, m * 0.028 * s], [x + 0.022 * s, y - 0.006 * s, m * 0.018 * s], 0.0068 * s, suit);
+  }
+  b.add(new THREE.SphereGeometry(0.0185 * s, 9, 7), paint('#a9aca6', 'rigid'), { pos: [hx, hy, 0], scale: [1.12, 1.04, 0.94] });
+  b.add(new THREE.SphereGeometry(0.0195 * s, 7, 3, Math.PI - 1.15, 2.3, 1.02, 0.78), paint('#1b2024', 'lens'), { pos: [hx + 0.0006 * s, hy, 0], scale: [1.12, 1.04, 0.96] });
+  b.add(new THREE.CylinderGeometry(0.0058 * s, 0.0078 * s, 0.014 * s, 6), DARK, { pos: [hx + 0.0165 * s, hy - 0.012 * s, 0], rot: [0, 0, -1.1] });
+  // painel sob a capota e o visor
+  box(b, 0.05 * s, 0.016 * s, 0.062 * s, seat, [x + 0.075 * s, y + 0.004 * s, 0], [0, 0, -0.18]);
+  box(b, 0.003 * s, 0.018 * s, 0.022 * s, paint('#31424a', 'lens'), [x + 0.066 * s, y + 0.021 * s, 0], [0, 0, 0.5]);
 }
 
 /** Hélice (eixo x) como peça que gira: pás torcidas e afiladas, pontas claras e o cone. */
@@ -451,6 +532,18 @@ export function plate<T extends string>(hex: T): T {
   return paint(hex, 'airframe');
 }
 
+const toned = new Map<string, string>();
+/** Tom um pouco mais escuro da mesma chapa (superfícies móveis, portas): separa a peça sem desenhar linha. */
+export function tone(hex: string, k = 0.86): string {
+  const key = hex + k;
+  let t = toned.get(key);
+  if (!t) {
+    t = plate('#' + tint.set(hex).multiplyScalar(k).getHexString());
+    toned.set(key, t);
+  }
+  return t;
+}
+
 /**
  * Acabamento da camada do corpo: normal por face, superfície por cor, camuflagem nas cores de `camo` e `aPanel` (1 /
  * lado do painel, 0 = sem linhas) nas chapas. `panel` = lado do painel em unidades do desenho.
@@ -471,7 +564,7 @@ export function finishAir(m: ModelLayers, panel: number, camo?: { colors: Set<st
     }
     out[i] = v;
   }
-  finishSoldierPart(g, { facet: true, camo: camo?.colors ?? new Set(), camoScale: camo?.scale ?? 1 });
+  finishSoldierPart(g, { facet: true, camo: new Set([...(camo?.colors ?? [])].flatMap((c) => [c, tone(c)])), camoScale: camo?.scale ?? 1 });
   g.setAttribute('aPanel', new THREE.BufferAttribute(out, 1));
   calmSkin(g, out);
   return m;

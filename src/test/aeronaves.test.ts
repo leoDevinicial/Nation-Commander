@@ -63,6 +63,16 @@ describe('Força aérea redesenhada (13/12)', () => {
     }
   });
 
+  it('o vidro da cabine dos caças fica sobre a banheira, sem passar da carenagem (2.7.1)', () => {
+    for (const k of ['fighter', 'gripen'] as const) {
+      const af = airframe(k);
+      const glass = box(af.layers.glass);
+      const body = box(af.layers.body);
+      expect(glass.max.y, k).toBeLessThan(body.max.y);
+      expect(glass.max.x - glass.min.x, k).toBeLessThan((body.max.x - body.min.x) * 0.3);
+    }
+  });
+
   it('silhuetas distintas: nenhuma aeronave é cópia escalada de outra', () => {
     const shape = KINDS.map((k) => {
       const b = box(airframe(k).layers.body);

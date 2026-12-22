@@ -52,7 +52,7 @@ export interface Sec {
 }
 
 /** Ponto da seção no ângulo t (0 = lado +z, π/2 = dorso, π = lado −z, 3π/2 = barriga). */
-function secPoint(s: Sec, t: number): [number, number] {
+export function secPoint(s: Sec, t: number): [number, number] {
   const c = Math.cos(t);
   const sn = Math.sin(t);
   const e = 2 / (s.sq ?? 2);
@@ -152,8 +152,9 @@ export function capRing(b: PartBuilder, ring: THREE.Vector3[], dir: THREE.Vector
 export type FacePaint = (c: THREE.Vector3, n: THREE.Vector3) => string;
 
 const tmpCol = new THREE.Color();
+const tmpN = new THREE.Vector3();
 /** Adiciona a geometria pintada face a face (quinas de cor seguem as facetas: leitura low poly). */
-function addPainted(b: PartBuilder, g: THREE.BufferGeometry, fn: FacePaint): void {
+function addPainted(b: PartBuilder, g: THREE.BufferGeometry, fn: FacePaint, cols = 0): void {
   const ng = g.index ? g.toNonIndexed() : g;
   const p = ng.getAttribute('position');
   const nr = ng.getAttribute('normal');
@@ -168,8 +169,12 @@ function addPainted(b: PartBuilder, g: THREE.BufferGeometry, fn: FacePaint): voi
     for (let u = 0; u < 3; u++) for (let v = 3; v < 6; v++) if (same(i + u, i + v)) shared++;
     return shared === 2;
   };
+  // fuselagem (`cols` faixas ao redor): a normal que decide o tom é a média da faixa inteira, do nariz à cauda, senão a
+  // divisa dorso/flanco/barriga sobe e desce em degraus
+  const strip = Array.from({ length: cols }, () => new THREE.Vector3());
+  if (cols) for (let i = 0; i < p.count; i++) strip[Math.floor(i / 6) % cols]!.add(tmpN.fromBufferAttribute(nr, i));
   for (let i = 0; i < p.count; ) {
-    const m = quadAt(i) ? 6 : 3;
+    const m = cols || quadAt(i) ? 6 : 3;
     c.set(0, 0, 0);
     n.set(0, 0, 0);
     for (let k = 0; k < m; k++) {
@@ -180,6 +185,7 @@ function addPainted(b: PartBuilder, g: THREE.BufferGeometry, fn: FacePaint): voi
       n.y += nr.getY(i + k);
       n.z += nr.getZ(i + k);
     }
+    if (cols) n.copy(strip[(i / 6) % cols]!);
     tmpCol.set(fn(c, n.normalize()));
     for (let k = 0; k < m; k++) col.set([tmpCol.r, tmpCol.g, tmpCol.b], (i + k) * 3);
     i += m;
@@ -246,7 +252,7 @@ export function fuselage(b: PartBuilder, secs: Sec[], color: string, o: Fuselage
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
-    if (o.paint) addPainted(b, g, o.paint);
+    if (o.paint) addPainted(b, g, o.paint, arc ? n : ring);
     else b.add(g, color);
   }
   // tampas planas nas pontas abertas (boca do bocal, porta de carga)

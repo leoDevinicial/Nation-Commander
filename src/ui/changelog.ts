@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.7.1',
+    date: '22/12/2026',
+    items: [
+      "Aeronaves refinadas de perto: piloto com assento ejetável, macacão, capacete e viseira, vidro da cabine limpo, entradas de ar com profundidade, antenas finas e janelas e portas assentadas na fuselagem.",
+      "O C-5 ganhou o nariz arredondado e um para-brisa de verdade, o bombardeiro ficou mais legível no escuro, e as faixas da nação atravessam a asa inteira. As divisas da pintura e as superfícies que se mexem ficaram limpas, sem linhas.",
+    ],
+  },
+  {
     version: '2.7.0',
     date: '22/12/2026',
     items: [

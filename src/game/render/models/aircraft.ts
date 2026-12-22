@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { layers, type ModelLayers, type PartBuilder } from './kit.ts';
 import { VOID, botAt, canopy, composite, fuselage, hot, metal, nacelle, rod, secAt, topAt, wheel, wing, type Sec, type V3, type WingSt } from './aeroKit.ts';
-import { AirBuilder, DARK, bar, finishAir, intake, nozzle, pilot, plate, propeller, slab, store, turbofan, type AirPart } from './airKit.ts';
+import { AirBuilder, DARK, bar, finishAir, intake, nozzle, patch, pilot, plate, propeller, slab, store, tone, turbofan, type AirPart } from './airKit.ts';
 import { paint } from './soldierPrims.ts';
 import { box, lathe } from './vehicleKit.ts';
 
@@ -48,7 +48,8 @@ function done(k: AirBuilder, panel: number, anchors: AirAnchors, camo?: { colors
 const STEEL = metal('#767c80');
 const DKMET = metal('#2b2e31');
 const FRAME = paint('#34383a', 'rigid');
-const BURNT = paint('#6a645c', 'exhaust');
+const BURNT = paint('#55514c', 'exhaust');
+const ANT = paint('#4a4f52', 'rigid');
 /** Mísseis e bombas: cores de serviço, sem a cor da nação. */
 const MSL = paint('#93989a', 'composite');
 const MSL_NOSE = paint('#4b5052', 'composite');
@@ -61,33 +62,41 @@ const shade = (top: string, side: string, belly: string, aft?: { x: number; colo
 
 /**
  * Cabine de caça: banheira escura, piloto(s), capota de vidro que nasce na fuselagem e os arcos da moldura.
- * `xs`/`rise` = perfil da bolha da frente para trás; `arcs` = x das molduras; `w` = largura em relação ao corpo.
+ * `xs`/`rise` = perfil da bolha da frente para trás; `arcs` = x das molduras; `w` = largura em relação ao corpo. O último
+ * trecho é carenagem pintada (`color`), e tudo o que está sob o vidro é a banheira: o vidro nunca cobre a pintura.
  */
-function cabin(k: AirBuilder, body: Sec[], xs: number[], rise: number[], w: number, arcs: number[], crew: number[], ps = 1): void {
+function cabin(k: AirBuilder, body: Sec[], color: string, xs: number[], rise: number[], w: number, arcs: number[], crew: number[], ps = 1): void {
   const cs = xs
     .map((x, i): Sec => {
       const s = secAt(body, x);
       return { x, w: s.w * w, top: s.top * 0.28 + rise[i]!, bot: 0.01, y: (s.y ?? 0) + s.top * 0.73 };
     })
     .reverse();
-  canopy(k.l.glass, cs, { seg: 10 });
+  canopy(k.l.glass, cs.slice(1), { seg: 10 });
   const b = k.l.body;
-  fuselage(b, [xs[xs.length - 2]!, xs[Math.floor(xs.length / 2)]!, xs[1]!].map((x) => secAt(body, x)), DARK, { arc: [Math.PI / 2 - 0.62, Math.PI / 2 + 0.62], inflate: 0.002, seg: 6 });
-  for (const x of arcs) {
+  fuselage(b, cs.slice(0, 2), color, { arc: [0.02, Math.PI - 0.02], seg: 10 });
+  const half = Math.PI / 2 - Math.acos(w) + 0.035;
+  fuselage(b, cs.slice(1).map((c) => secAt(body, c.x)), DARK, { arc: [Math.PI / 2 - half, Math.PI / 2 + half], inflate: 0.002, seg: 6 });
+  for (const x of [...arcs, xs[xs.length - 2]!]) {
     const s = secAt(cs, x);
-    for (const d of [0.003]) fuselage(b, [x - 0.007, x + 0.007].map((q) => ({ ...s, x: q })), FRAME, { arc: [0.02, Math.PI - 0.02], inflate: d, seg: 10 });
+    fuselage(b, [x - 0.006, x + 0.006].map((q) => ({ ...secAt(cs, q), y: s.y, x: q })), FRAME, { arc: [0.02, Math.PI - 0.02], inflate: 0.003, seg: 10 });
   }
-  // soleira da capota
-  for (const sz of [1, -1]) {
-    const p = cs[1]!;
-    const q = cs[cs.length - 2]!;
-    bar(b, [p.x, (p.y ?? 0) + 0.004, sz * p.w], [q.x, (q.y ?? 0) + 0.004, sz * q.w], 0.005, FRAME, 4);
-  }
+  // soleira contínua da capota
+  for (const sz of [1, -1])
+    for (let i = 1; i + 2 < cs.length; i++) {
+      const p = cs[i]!;
+      const q = cs[i + 1]!;
+      bar(b, [p.x, (p.y ?? 0) + 0.003, sz * p.w], [q.x, (q.y ?? 0) + 0.003, sz * q.w], 0.005, FRAME, 4);
+    }
   for (const x of crew) pilot(b, x, topAt(body, x) - 0.004, ps);
 }
 
-/** Antena em lâmina no dorso ou na barriga. */
-const blade = (b: PartBuilder, x: number, y: number, h: number, up = true) => box(b, h * 1.3, h, 0.005, DKMET, [x, y + (up ? h : -h) * 0.4, 0], [0, 0, up ? -0.45 : 0.45]);
+/** Antena em lâmina: aleta fina e enflechada, com a base dentro da fuselagem. */
+const blade = (b: PartBuilder, x: number, y: number, h: number, up = true) =>
+  slab(b, [{ le: x + h * 0.6, at: 0, chord: h * 1.15, t: 0.13 }, { le: x + h * 0.02, at: h * 0.9, chord: h * 0.5, t: 0.13 }], 0, 1, 0, h * 0.9, ANT, { kind: 'v', cant: up ? 0 : Math.PI, y: y + (up ? -0.006 : 0.006) });
+
+/** Deriva com a ponta de compósito (antenas) acima da faixa da nação. */
+const finTip = (color: string, tip: string, y: number) => (c: THREE.Vector3) => (c.y > y ? tip : color);
 
 // ------------------------------------------------------------------ caça leve (geração 1)
 
@@ -124,39 +133,39 @@ export function buildLightFighter(): AircraftBuild {
   fuselage(b, body.slice(0, 8), LF.top, { seg: 14, paint: p, capAft: DARK });
   fuselage(b, body.slice(7), LF.radome, { seg: 14 });
   bar(b, [1.16, -0.022, 0], [1.31, -0.022, 0], 0.004, STEEL, 4);
-  cabin(k, body, [0.75, 0.68, 0.58, 0.48, 0.38, 0.27, 0.16], [0, 0.03, 0.05, 0.056, 0.05, 0.03, 0], 0.66, [0.63, 0.42], [0.52]);
+  cabin(k, body, LF.top, [0.75, 0.68, 0.58, 0.48, 0.38, 0.27, 0.16], [0, 0.03, 0.05, 0.056, 0.05, 0.03, 0], 0.66, [0.63, 0.42], [0.52]);
   // painel antirreflexo à frente do para-brisa
   fuselage(b, [0.74, 0.86].map((x) => secAt(body, x)), LF.radome, { arc: [Math.PI / 2 - 0.6, Math.PI / 2 + 0.6], inflate: 0.0015, seg: 4 });
   // lombada até a deriva
   fuselage(
     b,
-    [-0.52, -0.25, 0.02, 0.2].map((x, i): Sec => {
+    [-0.6, -0.25, 0.02, 0.25].map((x, i): Sec => {
       const s = secAt(body, x);
-      return { x, w: s.w * [0.2, 0.28, 0.34, 0.34][i]!, top: s.top * 0.2 + [0.012, 0.02, 0.024, 0.02][i]!, bot: 0.01, y: (s.y ?? 0) + s.top * 0.86 };
+      return { x, w: s.w * [0.2, 0.28, 0.34, 0.34][i]!, top: s.top * 0.2 + [-0.008, 0.018, 0.024, 0.02][i]!, bot: 0.01, y: (s.y ?? 0) + s.top * 0.86 };
     }),
     LF.top,
     { arc: [0, Math.PI], seg: 6 },
   );
   // dutos laterais com a boca funda, o lábio e a placa separadora
   for (const sz of [1, -1]) {
-    const z = sz * 0.108;
+    const z = sz * 0.12;
     fuselage(
       b,
       [
         { x: -0.42, w: 0.02, top: 0.05, bot: 0.056, sq: 3 },
-        { x: -0.05, w: 0.036, top: 0.058, bot: 0.062, sq: 3.4 },
-        { x: 0.21, w: 0.036, top: 0.056, bot: 0.056, sq: 4 },
+        { x: -0.05, w: 0.034, top: 0.057, bot: 0.06, sq: 3.6 },
+        { x: 0.2, w: 0.034, top: 0.056, bot: 0.056, sq: 4.5 },
       ],
       LF.side,
       { at: [0, -0.014, z], seg: 10, paint: p },
     );
-    intake(b, 0.218, -0.014, z, 0.07, 0.108, LF.side);
-    box(b, 0.08, 0.11, 0.004, LF.side, [0.23, -0.014, sz * 0.072]);
-    // boca do canhão no nariz e a chapa queimada em volta
-    box(b, 0.09, 0.012, 0.004, DARK, [0.8, 0.012, sz * 0.05], [0, sz * 0.12, 0]);
-    // sangrias e grelhas do motor no dorso
-    for (const x of [-0.52, -0.6]) box(b, 0.05, 0.004, 0.03, DKMET, [x, topAt(body, x) + 0.0005, sz * 0.055]);
+    intake(b, 0.222, -0.014, z, 0.069, 0.1125, LF.side, 0.045, sz as 1 | -1);
+    // canhão do nariz: carenagem baixa na própria chapa, com a boca escura na ponta
+    lathe(b, [[0.68, 0.002], [0.73, 0.013], [0.84, 0.012]], LF.side, [0, 0.014, sz * 0.05], 7);
+    bar(b, [0.83, 0.014, sz * 0.05], [0.852, 0.014, sz * 0.05], 0.006, DARK, 7);
   }
+  // sangrias do motor no dorso
+  for (const x of [-0.57, -0.65]) patch(b, body, x, x + 0.045, 0.95, 1.2, DKMET, { n: 1 });
   // asa: extensão da raiz fixa, flap e aileron recortados
   const W: WingSt[] = [
     { le: 0.24, at: 0.07, chord: 0.62, t: 0.052, off: -0.042 },
@@ -187,7 +196,7 @@ export function buildLightFighter(): AircraftBuild {
       { le: -0.57, at: 0.2, chord: 0.35, t: 0.046 },
       { le: -0.82, at: 0.5, chord: 0.165, t: 0.042 },
     ],
-    color: LF.top,
+    color: finTip(LF.top, LF.radome, 0.44),
     hinge: 0.76,
     bands: [[0.36, 0.44]],
     flaps: [{ a0: 0.13, a1: 0.35, role: 'rudder', travel: 0.4 }],
@@ -258,36 +267,34 @@ export function buildDeltaFighter(): AircraftBuild {
   fuselage(b, body.slice(0, 8), DC.top, { seg: 14, paint: p, capAft: DARK });
   fuselage(b, body.slice(7), DC.radome, { seg: 14 });
   bar(b, [1.23, -0.022, 0], [1.38, -0.022, 0], 0.0045, STEEL, 4);
-  cabin(k, body, [0.88, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3], [0, 0.036, 0.062, 0.068, 0.058, 0.032, 0], 0.68, [0.74, 0.47], [0.62], 1.12);
+  cabin(k, body, DC.top, [0.88, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3], [0, 0.036, 0.062, 0.068, 0.058, 0.032, 0], 0.68, [0.74, 0.47], [0.62], 1.12);
   // sensor infravermelho à frente do para-brisa
-  b.add(new THREE.SphereGeometry(0.016, 7, 5), paint('#22282c', 'lens'), { pos: [0.92, topAt(body, 0.92) + 0.006, 0.018] });
+  b.add(new THREE.SphereGeometry(0.0135, 8, 6), paint('#2c353a', 'lens'), { pos: [0.915, topAt(body, 0.915) + 0.001, 0.014] });
   fuselage(
     b,
-    [-0.74, -0.35, 0.05, 0.34].map((x, i): Sec => {
+    [-0.72, -0.35, 0.05, 0.38].map((x, i): Sec => {
       const s = secAt(body, x);
-      return { x, w: s.w * [0.26, 0.38, 0.42, 0.36][i]!, top: s.top * 0.2 + [0.014, 0.026, 0.028, 0.02][i]!, bot: 0.01, y: (s.y ?? 0) + s.top * 0.84 };
+      return { x, w: s.w * [0.26, 0.38, 0.42, 0.36][i]!, top: s.top * 0.2 + [-0.012, 0.022, 0.028, 0.022][i]!, bot: 0.01, y: (s.y ?? 0) + s.top * 0.84 };
     }),
     DC.top,
     { arc: [0, Math.PI], seg: 6 },
   );
   for (const sz of [1, -1]) {
-    const z = sz * 0.142;
+    const z = sz * 0.157;
     fuselage(
       b,
       [
         { x: -0.4, w: 0.02, top: 0.06, bot: 0.07, sq: 3 },
         { x: 0.05, w: 0.044, top: 0.076, bot: 0.076, sq: 3.4 },
-        { x: 0.38, w: 0.044, top: 0.07, bot: 0.07, sq: 4.2 },
+        { x: 0.37, w: 0.043, top: 0.07, bot: 0.07, sq: 4.5 },
       ],
       DC.side,
       { at: [0, -0.02, z], seg: 10, paint: p },
     );
-    intake(b, 0.392, -0.02, z, 0.086, 0.136, DC.side, 0.05);
-    box(b, 0.09, 0.13, 0.004, DC.side, [0.41, -0.02, sz * 0.096]);
-    // freio aerodinâmico e grelhas
-    box(b, 0.17, 0.07, 0.004, DC.lip, [-0.78, 0.035, sz * 0.137], [0, sz * 0.05, 0]);
-    box(b, 0.06, 0.004, 0.04, DKMET, [-0.42, topAt(body, -0.42) + 0.001, sz * 0.09]);
+    intake(b, 0.395, -0.02, z, 0.0865, 0.1405, DC.side, 0.055, sz as 1 | -1);
   }
+  // sangrias do motor no dorso
+  patch(b, body, -0.47, -0.39, 0.85, 1.05, DKMET, { n: 1 });
   k.pair({
     st: [
       { le: 0.16, at: 0.12, chord: 1.02, t: 0.042, off: -0.05 },
@@ -304,8 +311,8 @@ export function buildDeltaFighter(): AircraftBuild {
     travel: 0.4,
     u: 0.5,
     st: [
-      { le: 0.5, at: 0.17, chord: 0.24, t: 0.038, off: 0.045 },
-      { le: 0.36, at: 0.41, chord: 0.09, t: 0.034, off: 0.055 },
+      { le: 0.5, at: 0.17, chord: 0.24, t: 0.038, off: 0.064 },
+      { le: 0.36, at: 0.41, chord: 0.09, t: 0.034, off: 0.074 },
     ],
     color: w,
   });
@@ -316,7 +323,7 @@ export function buildDeltaFighter(): AircraftBuild {
       { le: -0.5, at: 0.22, chord: 0.45, t: 0.046 },
       { le: -0.84, at: 0.56, chord: 0.2, t: 0.042 },
     ],
-    color: DC.top,
+    color: finTip(DC.top, DC.radome, 0.49),
     hinge: 0.76,
     bands: [[0.4, 0.49]],
     flaps: [{ a0: 0.17, a1: 0.39, role: 'rudder', travel: 0.4 }],
@@ -343,7 +350,7 @@ export function buildDeltaFighter(): AircraftBuild {
 const RC = {
   top: plate('#7d8488'),
   belly: plate('#999fa3'),
-  dome: composite('#959b9e'),
+  dome: composite('#8a9195'),
   dark: plate('#646b70'),
 };
 const rcPaint = shade(RC.top, RC.top, RC.belly);
@@ -381,9 +388,10 @@ export function buildReconUav(): AircraftBuild {
     RC.top,
     { arc: [0, Math.PI], seg: 6 },
   );
-  box(b, 0.09, 0.03, 0.06, RC.dark, [-0.34, 0.088, 0], [0, 0, 0.14]);
-  box(b, 0.01, 0.022, 0.05, DARK, [-0.293, 0.094, 0]);
-  for (const sz of [1, -1]) for (const x of [-0.36, -0.42]) box(b, 0.04, 0.03, 0.005, DKMET, [x, 0.01, sz * 0.066], [0, sz * 0.18, 0]);
+  fuselage(b, [{ x: -0.46, w: 0.018, top: 0.004, bot: 0.012, y: 0.062 }, { x: -0.34, w: 0.03, top: 0.028, bot: 0.012, y: 0.078, sq: 3 }, { x: -0.285, w: 0.03, top: 0.03, bot: 0.012, y: 0.084, sq: 3.4 }], RC.top, { arc: [0, Math.PI], seg: 6 });
+  intake(b, -0.28, 0.095, 0, 0.056, 0.04, RC.top, 0.012);
+  // saídas de ar do motor na própria chapa
+  for (const x of [-0.45, -0.39]) patch(b, pod, x, x + 0.035, -0.1, 0.35, DKMET, { n: 1 });
   k.pair({
     st: [
       { le: 0.2, at: 0.05, chord: 0.3, t: 0.13, off: 0.1 },
@@ -566,9 +574,9 @@ export function buildAttackDrone(): AircraftBuild {
 // ------------------------------------------------------------------ bombardeiro estratégico
 
 const BM = {
-  top: plate('#363c40'),
-  side: plate('#3f464a'),
-  belly: plate('#535a5e'),
+  top: plate('#3b4246'),
+  side: plate('#4a5257'),
+  belly: plate('#5c6469'),
   lip: plate('#4a5155'),
   radome: composite('#292d30'),
 };
@@ -598,22 +606,23 @@ export function buildBomber(): AircraftBuild {
   ];
   fuselage(b, body.slice(0, 8), BM.top, { seg: 16, paint: bmPaint, capAft: DKMET });
   fuselage(b, body.slice(7), BM.radome, { seg: 16 });
-  bar(b, [1.51, -0.032, 0], [1.64, -0.032, 0], 0.0045, STEEL, 4);
+  bar(b, [1.51, -0.032, 0], [1.59, -0.032, 0], 0.0035, STEEL, 4);
   // cabine: para-brisa facetado com montantes, janelas laterais e dois pilotos atrás do vidro
   const ws: Sec[] = [1.22, 1.14, 1.05, 0.95].map((x, i) => {
     const s = secAt(body, x);
     return { x, w: s.w * [0.5, 0.62, 0.64, 0.56][i]!, top: s.top * 0.25 + [0, 0.024, 0.03, 0.006][i]!, bot: 0.005, y: (s.y ?? 0) + s.top * 0.75 };
   });
   const wsr = [...ws].reverse();
-  canopy(g, wsr.slice(1), { seg: 6 });
-  fuselage(b, [{ ...wsr[0]! }, { ...wsr[1]! }], BM.top, { arc: [0.02, Math.PI - 0.02], seg: 6, inflate: 0.001 });
-  for (const x of [1.055, 1.14]) fuselage(b, [x - 0.006, x + 0.006].map((q) => ({ ...secAt(wsr, x), x: q })), FRAME, { arc: [0.03, Math.PI - 0.03], inflate: 0.003, seg: 6 });
-  bar(b, [1.05, topOf(wsr, 1.05), 0], [1.22, topOf(wsr, 1.22), 0], 0.005, FRAME, 4);
-  for (const sz of [1, -1]) box(b, 0.05, 0.026, 0.004, paint('#1d2428', 'lens'), [0.9, 0.05, sz * 0.128], [sz * 0.5, 0, 0]);
+  canopy(g, wsr.slice(1), { seg: 8 });
+  fuselage(b, wsr.slice(1), DARK, { arc: [0.03, Math.PI - 0.03], seg: 8, inflate: -0.002 });
+  fuselage(b, [{ ...wsr[0]! }, { ...wsr[1]! }], BM.top, { arc: [0.02, Math.PI - 0.02], seg: 8, inflate: 0.001 });
+  for (const x of [1.055, 1.14]) fuselage(b, [x - 0.006, x + 0.006].map((q) => ({ ...secAt(wsr, x), x: q })), FRAME, { arc: [0.03, Math.PI - 0.03], inflate: 0.003, seg: 8 });
+  for (const [p, q] of [[1.05, 1.14], [1.14, 1.22]] as const) bar(b, [p, topOf(wsr, p), 0], [q, topOf(wsr, q), 0], 0.005, FRAME, 4);
+  patch(b, body, 0.875, 0.925, 0.42, 0.66, paint('#1d2428', 'lens'), { n: 1 });
   // faixa curta da nação no dorso, atrás da cabine
   fuselage(a, [0.42, 0.56].map((x) => secAt(body, x)), '#ffffff', { arc: [Math.PI / 2 - 0.75, Math.PI / 2 + 0.75], inflate: 0.002, seg: 8 });
   // receptáculo de reabastecimento e as lombadas de antenas
-  box(b, 0.12, 0.004, 0.05, BM.belly, [0.78, topAt(body, 0.78) + 0.0005, 0]);
+  patch(b, body, 0.72, 0.83, Math.PI / 2 - 0.2, Math.PI / 2 + 0.2, tone(BM.belly), { both: false, n: 2 });
   fuselage(b, [{ x: -0.2, w: 0.02, top: 0.006, bot: 0.01, y: 0.12 }, { x: 0, w: 0.045, top: 0.026, bot: 0.01, y: 0.122 }, { x: 0.22, w: 0.02, top: 0.006, bot: 0.01, y: 0.124 }], BM.radome, { arc: [0, Math.PI], seg: 6 });
   // luvas: a fuselagem se abre em asa
   k.pair({
@@ -650,7 +659,7 @@ export function buildBomber(): AircraftBuild {
       { at: [0, -0.1, sz * 0.31], seg: 16, paint: pn, capAft: DARK },
     );
     for (const e of [0.247, 0.373]) {
-      intake(b, -0.25, -0.105, sz * e, 0.112, 0.092, BM.lip, 0.05);
+      intake(b, -0.255, -0.105, sz * e, 0.127, 0.11, BM.lip, 0.05);
       nozzle(b, -1.09, -0.102, sz * e, 0.052, 0.14, 12);
     }
   }
@@ -670,7 +679,7 @@ export function buildBomber(): AircraftBuild {
       { le: -0.86, at: 0.26, chord: 0.41, t: 0.048 },
       { le: -1.07, at: 0.6, chord: 0.21, t: 0.045 },
     ],
-    color: BM.top,
+    color: finTip(BM.top, BM.radome, 0.53),
     hinge: 0.74,
     bands: [[0.44, 0.53]],
     flaps: [{ a0: 0.12, a1: 0.43, role: 'rudder', travel: 0.35 }],
@@ -1054,32 +1063,35 @@ export function buildStrategicAirlifter(): AircraftBuild {
     { x: -0.2, w: 0.23, top: 0.222, bot: 0.21, sq: 3.1 },
     { x: 0.85, w: 0.23, top: 0.222, bot: 0.21, sq: 3 },
     { x: 1.12, w: 0.216, top: 0.21, bot: 0.196, y: -0.008, sq: 2.6 },
-    { x: 1.32, w: 0.18, top: 0.168, bot: 0.166, y: -0.022, sq: 2.3 },
-    { x: 1.47, w: 0.115, top: 0.108, bot: 0.112, y: -0.036 },
-    { x: 1.56, w: 0.05, top: 0.048, bot: 0.05, y: -0.044 },
-    { x: 1.59, w: 0, top: 0, bot: 0, y: -0.046 },
+    { x: 1.3, w: 0.19, top: 0.178, bot: 0.178, y: -0.02, sq: 2.35 },
+    { x: 1.45, w: 0.145, top: 0.128, bot: 0.14, y: -0.038, sq: 2.15 },
+    { x: 1.54, w: 0.094, top: 0.078, bot: 0.092, y: -0.054 },
+    { x: 1.59, w: 0.045, top: 0.036, bot: 0.045, y: -0.063 },
+    { x: 1.605, w: 0, top: 0, bot: 0, y: -0.066 },
   ];
   fuselage(b, body, AL.top, { seg: 18, paint: alPaint });
   // convés superior: da cabine até a raiz da asa, com o para-brisa em faixa e montantes
-  const hump: Sec[] = [0.42, 0.7, 1.0, 1.2, 1.33].map((x, i) => {
+  const hump: Sec[] = [0.42, 0.7, 1.0, 1.21, 1.34].map((x, i) => {
     const s = secAt(body, x);
-    return { x, w: s.w * [0.42, 0.62, 0.64, 0.56, 0.4][i]!, top: [0.035, 0.07, 0.078, 0.07, 0.035][i]!, bot: 0.02, y: (s.y ?? 0) + s.top * 0.88 };
+    return { x, w: s.w * [0.42, 0.62, 0.66, 0.64, 0.56][i]!, top: [0.035, 0.07, 0.082, 0.08, 0.026][i]! + s.top * 0.2, bot: 0.02, y: (s.y ?? 0) + s.top * 0.68 };
   });
   fuselage(b, hump, AL.top, { seg: 10, arc: [0, Math.PI], paint: alPaint, capFwd: AL.top });
-  const win = [1.175, 1.25, 1.315].map((x) => secAt(hump, x));
-  fuselage(g, win, '#ffffff', { arc: [0.35, Math.PI - 0.35], inflate: 0.0025, seg: 8 });
-  for (let i = 0; i <= 6; i++) {
-    const t = 0.35 + ((Math.PI - 0.7) * i) / 6;
-    const q = (s: Sec): V3 => [s.x, (s.y ?? 0) + (s.top + 0.004) * Math.sin(t), (s.w + 0.004) * Math.cos(t)];
-    bar(b, q(win[0]!), q(win[2]!), 0.0045, FRAME, 4);
+  const win = [1.215, 1.275, 1.328].map((x) => secAt(hump, x));
+  const wa = 0.62;
+  fuselage(b, win, DARK, { arc: [wa, Math.PI - wa], inflate: 0.005, seg: 8 });
+  fuselage(g, win, '#ffffff', { arc: [wa, Math.PI - wa], inflate: 0.007, seg: 8 });
+  // moldura e quatro montantes, assentados na curva do vidro
+  for (const [x, d] of [[1.212, 0.006], [1.331, 0.006]] as const) fuselage(b, [x - d, x + d].map((q) => secAt(hump, q)), FRAME, { arc: [wa - 0.03, Math.PI - wa + 0.03], inflate: 0.008, seg: 8 });
+  for (let i = 0; i <= 4; i++) {
+    const t = wa + ((Math.PI - 2 * wa) * i) / 4;
+    const q = (s: Sec): V3 => [s.x, (s.y ?? 0) + (s.top + 0.008) * Math.sin(t), (s.w + 0.008) * Math.cos(t)];
+    bar(b, q(win[0]!), q(win[2]!), 0.004, FRAME, 4);
   }
   // junta do nariz basculante, portas laterais e janelinhas do convés
-  fuselage(b, [1.095, 1.107].map((x) => secAt(body, x)), AL.dark, { inflate: 0.0025, seg: 18 });
+  fuselage(b, [1.097, 1.105].map((x) => secAt(body, x)), tone(AL.side, 0.6), { inflate: 0.002, seg: 18 });
+  patch(b, body, -0.66, -0.575, -0.32, 0.16, tone(AL.side));
+  patch(b, body, 0.91, 0.97, -0.24, 0.16, tone(AL.side));
   for (const sz of [1, -1]) {
-    box(b, 0.085, 0.15, 0.004, AL.dark, [-0.62, -0.02, sz * 0.2275]);
-    box(b, 0.075, 0.14, 0.005, AL.side, [-0.62, -0.02, sz * 0.2285]);
-    box(b, 0.06, 0.12, 0.004, AL.dark, [0.94, -0.01, sz * 0.2285]);
-    box(b, 0.05, 0.11, 0.005, AL.side, [0.94, -0.01, sz * 0.2295]);
     // carenagens das rodas: caixa longa de cantos chanfrados
     fuselage(
       b,
@@ -1092,7 +1104,6 @@ export function buildStrategicAirlifter(): AircraftBuild {
       AL.side,
       { at: [0, -0.155, sz * 0.205], seg: 10, paint: alPaint },
     );
-    box(b, 0.05, 0.03, 0.004, DARK, [0.4, -0.12, sz * 0.274]);
   }
   // faixa da nação no flanco, atrás da asa
   for (const c of [0, Math.PI]) fuselage(a, [-0.98, -0.84].map((x) => secAt(body, x)), '#ffffff', { arc: [c - 0.75, c + 0.75], inflate: 0.0025, seg: 6 });

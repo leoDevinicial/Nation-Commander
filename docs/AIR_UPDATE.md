@@ -11,6 +11,11 @@ e foscas, linhas de painel no shader (`withPanels`, atributo `aPanel`, somem com
 curso) e pernas do trem. `Airframe.layers` = tudo fundido (longe, pátio, miniaturas); `fixed` + `parts` + `legs` = voo.
 Convenção: ângulo positivo = bordo de fuga para baixo (leme: para a direita).
 
+**Refino de perto (2.7.1):** `intake` é um anel contínuo com lábio e fundo; `patch` assenta janela, porta e grelha na própria
+fuselagem (nunca caixa solta); `cabin` põe banheira escura sob todo o vidro e carenagem pintada atrás; `pilot` refeito (sem
+rosto); superfície móvel se distingue pelo tom (`tone`), não por vão; a faixa da nação corta também o flap; o tom da
+fuselagem é decidido por faixa inteira (`addPainted` com `cols`), sem degraus.
+
 ## 2. Voo (`render/airRig.ts`, `AirLayer.frameSquadron`), só visual
 - `steer`: a curva pedida passa pela mola da rolagem e só depois muda o rumo; `bankFor` dá a inclinação da curva coordenada.
 - O líder tira motor quando o ponto ficou para trás (senão orbitava em volta dele): uma meia-volta só.
