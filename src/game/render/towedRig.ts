@@ -5,7 +5,7 @@ import { layers, type ModelLayers } from './models/kit.ts';
 import { beginSoldiers, disposeSoldierMotion, endSoldiers, soldier, type Kit, type SoldierMotion } from './models/soldiers.ts';
 import type { TowedGun } from './models/towedGuns.ts';
 import type { V3 } from './models/soldierPrims.ts';
-import { smoothstep } from './squadGait.ts';
+import { smoothstep, spring } from './squadGait.ts';
 import type { VehicleGround } from './vehicleMotion.ts';
 import { newWalkerState, WalkerBatch, type WalkerState } from './walkers.ts';
 
@@ -109,6 +109,9 @@ interface CrewMember {
 
 // ------------------------------------------------------------------ a peça
 
+/** Impulso do tiro na carreta (unidades/s para trás): o 155 mm leve pula mais que o 122 mm. */
+const JOLT = { classic: 2.2, modern: 3 } as const;
+
 /** Contexto de um quadro: o caminhão (matriz de mundo do casco), o chão, e a matriz do grupo da tropa. */
 export interface TowedFrame {
   truck: THREE.Matrix4;
@@ -158,6 +161,8 @@ export class TowedRig {
   /** Giro do cano em volta da carreta montada (rad, convenção da simulação) e o recuo. */
   private rel = 0;
   private shot = 10;
+  private struck = false;
+  private readonly jolt = { x: 0, v: 0 };
   private wheelTurn = 0;
   private started = false;
   /** Deslocamento pedido ao caminhão (plano x, y da simulação): sai da frente da peça ao montar. */
@@ -243,6 +248,8 @@ export class TowedRig {
 
   /** Disparo: o cano corre para trás e volta (o clarão sai de `muzzleWorld`). */
   fire(): void {
+    // o mesmo tiro chega por `onFire` e por `fireGun`: um coice só
+    if (this.shot > 0.2) this.struck = true;
     this.shot = 0;
   }
 
@@ -349,12 +356,22 @@ export class TowedRig {
     this.shot += dt;
     this.pose(d);
 
+    // coice (22/12): a carreta inteira pula para trás contra as sapatas, as rodas saem do chão, e ela assenta de volta
+    if (this.struck) {
+      this.struck = false;
+      this.jolt.v += JOLT[this.variant];
+    }
+    spring(this.jolt, 0, 10, 0.5, dt);
+    const push = this.jolt.x * d;
+    cx -= Math.cos(this.phi + this.rel) * push;
+    cz -= Math.sin(this.phi + this.rel) * push;
+    const hop = Math.max(0, push) * 0.45;
     // matriz da carreta no mundo: centro no chão, rumo, arfagem em volta do eixo das rodas
     const ax = g.wheels.axle;
-    tmpM.makeTranslation(cx, gy, cz);
+    tmpM.makeTranslation(cx, gy + hop, cz);
     tmpM.multiply(tmpM2.makeRotationY(-this.phi));
     tmpM.multiply(tmpM2.makeTranslation(ax[0], ax[1], 0));
-    tmpM.multiply(tmpM2.makeRotationZ(pitch));
+    tmpM.multiply(tmpM2.makeRotationZ(pitch + push * 0.4 * Math.cos(this.rel)));
     tmpM.multiply(tmpM2.makeTranslation(-ax[0], -ax[1], 0));
     this.root.matrix.copy(tmpM2.copy(f.parent).invert()).multiply(tmpM);
     this.root.matrixWorldNeedsUpdate = true;
@@ -388,7 +405,7 @@ export class TowedRig {
     const back = t < 0.05 ? t / 0.05 : t < 0.12 ? 1 : Math.max(0, 1 - (t - 0.12) / 0.75);
     const kick = t < 0.6 ? Math.sin((t / 0.6) * Math.PI) * (1 - t / 0.6) : 0;
     this.barrel.position.x = -g.barrel.recoil * back * back * (3 - 2 * back);
-    this.cradle.rotation.z = g.cradle.travel + (g.cradle.fired - g.cradle.travel) * s3 + kick * 0.03;
+    this.cradle.rotation.z = g.cradle.travel + (g.cradle.fired - g.cradle.travel) * s3 + kick * 0.06;
     this.ammo.visible = d > 0.85;
   }
 

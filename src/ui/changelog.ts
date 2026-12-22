@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.6.3',
+    date: '22/12/2026',
+    items: [
+      'Coice mais forte e realista nas tropas terrestres, a pedido do responsável pelo projeto: o cano sobe mais, a arma recua no ombro e o corpo vai para trás, com o Franco Atirador na frente. Nas rajadas, cada tiro dá o seu coice. Tanques e artilharia balançam e escorregam para trás, e o Obuseiro Rebocado pula inteiro a cada disparo.',
+    ],
+  },
+  {
     version: '2.6.2',
     date: '22/12/2026',
     items: [

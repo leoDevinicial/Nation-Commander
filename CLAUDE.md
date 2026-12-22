@@ -232,6 +232,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `SoldierPose.muzzle`; sem pose por 0,6 s, sai pela boca da esquadra); clarão em pétalas cruzadas no eixo do cano + estrela
   (`Effects.muzzleFlash`, `brake`/`smoke`); coice do veículo em molas pelo rumo do cano (`shotKick`, `hullPitch/hullRoll`,
   `turretRock`) e cano que corre para trás em ~45 ms. Teste em `src/test/disparo.test.ts`. Só visual.
+  22/12 (2.6.3): coice mais forte (`WEAPON_PROFILES`, rajada por tiro `BURST_KICK`, `hullSlide`, `JOLT` do obuseiro).
 - Voo dos tiros (`shared/sim/ballistics.ts`, `docs/VOO_DOS_TIROS.md`, 2.6.2): o dano entra na chegada do projétil (`launchShot`/`updateShots`),
   com as mesmas velocidades que o cliente desenha; mudar a velocidade só ali.
 - Som e fogo (`docs/SOM_FLARE_E_INCENDIO.md`, 08/12, 1.8.8): tiros e explosões tratados pela distância (`combatPost`:

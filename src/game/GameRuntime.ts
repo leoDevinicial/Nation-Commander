@@ -208,7 +208,7 @@ const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
   fishing_boat: 'naval',
 };
 const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'towed_artillery', 'rocket_artillery', 'mobile_aa']);
-const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.22, mbt: 0.26, artillery: 0.32, rocket_artillery: 0.07 };
+const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.3, mbt: 0.36, artillery: 0.46, towed_artillery: 0.42, rocket_artillery: 0.07 };
 
 export class GameRuntime {
   readonly map: MapData;
@@ -1818,7 +1818,9 @@ export class GameRuntime {
         else if (type !== 'sniper') {
           // fuzil: um ou dois tiros; metralhadora: rajada curta de três
           const n = w === WEAPON_PROFILES.mg ? 3 : Math.random() < 0.4 ? 2 : 1;
-          for (let k = 0; k < n; k++) this.effects.bullet(from, aim(), { delay: k * (w === WEAPON_PROFILES.mg ? 0.07 : 0.1 + Math.random() * 0.04), dir });
+          const gap = w === WEAPON_PROFILES.mg ? 0.07 : 0.1 + Math.random() * 0.04;
+          for (let k = 0; k < n; k++) this.effects.bullet(from, aim(), { delay: k * gap, dir });
+          return { rounds: n, gap: gap / this.speed };
         }
       }, this.speed);
       if (!squad) {

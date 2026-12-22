@@ -23,8 +23,16 @@ import { TowedRig, type TowedFrame } from './towedRig.ts';
  */
 export const SWAY = { yaw: 0.18, cant: 0.12, slide: 0.016, runCut: 0.4, aiming: 0.3, freq: 1.3, hanging: 0.45 };
 
-/** Tiro de um soldado: boca e direção da arma no mundo, a arma (perfil) e a posição dele na esquadra. */
-export type SquadShot = (pos: THREE.Vector3, dir: THREE.Vector3, weapon: WeaponProfile, index: number) => void;
+/**
+ * Tiro de um soldado: boca e direção da arma no mundo, a arma (perfil) e a posição dele na esquadra. Quem desenha uma
+ * rajada devolve quantos tiros e o intervalo (s): cada um dá o seu coice.
+ */
+export type SquadShot = (pos: THREE.Vector3, dir: THREE.Vector3, weapon: WeaponProfile, index: number) => { rounds: number; gap: number } | void;
+
+/** Força do coice de cada tiro da rajada depois do primeiro (o corpo já está empurrado). */
+const BURST_KICK = 0.6;
+/** Quanto a arma recua no ombro, no máximo (rajadas somam). */
+const MAX_BACK = 0.055;
 
 const tmpM = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion();
@@ -445,6 +453,10 @@ export class UnitVisual {
       hy: number;
       hyVel: number;
       shot: number;
+      /** Tiros da rajada que ainda faltam sair e o tempo até o próximo coice. */
+      burst: number;
+      burstIn: number;
+      burstGap: number;
       /** Tiro esperando o instante do disparo deste soldado (sai da boca da arma dele, `releaseShot`). */
       fire: boolean;
       seed: number;
@@ -499,6 +511,9 @@ export class UnitVisual {
   private readonly hullRoll = { x: 0, v: 0 };
   private readonly turretRock = { x: 0, v: 0 };
   private kickAmp = 0;
+  /** Escorregão do chassi no tiro, no eixo do cano (`slideAngle`, no referencial do casco). */
+  private readonly hullSlide = { x: 0, v: 0 };
+  private slideAngle = 0;
   /** Canos: o recuo de cada um (1 no disparo, volta a 0) e o próximo a atirar (antiaérea alterna). */
   private readonly guns: { barrel: THREE.Group; recoil: number; age: number; def: NonNullable<ReturnType<typeof unitModel>['guns']>[number] }[] = [];
   private nextGun = 0;
@@ -886,6 +901,9 @@ export class UnitVisual {
         hy: def.hip[1],
         hyVel: 0,
         shot: 1,
+        burst: 0,
+        burstIn: 0,
+        burstGap: 0,
         fire: false,
         // cada soldado tem o seu ritmo de respiração e de troca de apoio (não se mexem todos juntos)
         seed: i * 2.39 + (this.id % 7) * 0.61,
@@ -1051,11 +1069,17 @@ export class UnitVisual {
       // devagar com o peso da arma (`arm`), a arma recua no ombro (`back`) e o coice chega ao corpo (`recoil`)
       const before = man.shot;
       man.shot += dt;
-      if (before < 0 && man.shot >= 0) {
-        man.flip.v += w.kick * 0.9;
-        man.arm.v += w.kick * 0.55;
-        man.back.v -= w.back * 28;
-        man.recoil.v += w.shove * 26;
+      let kick = before < 0 && man.shot >= 0 ? 1 : 0;
+      if (man.burst > 0 && (man.burstIn -= dt) <= 0) {
+        man.burst--;
+        man.burstIn += man.burstGap;
+        kick += BURST_KICK;
+      }
+      if (kick) {
+        man.flip.v += w.kick * 0.9 * kick;
+        man.arm.v += w.kick * 0.55 * kick;
+        man.back.v -= w.back * 28 * kick;
+        man.recoil.v += w.shove * 26 * kick;
       }
       const releasing = man.fire && man.shot >= 0;
       spring(man.flip, 0, 30, 0.5, dt);
@@ -1064,7 +1088,8 @@ export class UnitVisual {
       const rock = man.recoil.x * 0.025 * (1 - 0.4 * kn);
       tmpE.set(roll + shift * 1.5 + pr.tilt * 0.15 * (1 - gw), man.pelvis.x + torsoRel - man.twist.x * 0.6, -man.lean.x + breath + rock, 'YZX');
       tmpQ.setFromEuler(tmpE);
-      torsoM.compose(tmpV.set(hx, hy, hz), tmpQ, ONE);
+      // e o peso vai para trás com ele (os pés seguem plantados)
+      torsoM.compose(tmpV.set(hx - man.recoil.x * 0.008 * Math.cos(man.pelvis.x + torsoRel), hy, hz + man.recoil.x * 0.008 * Math.sin(man.pelvis.x + torsoRel)), tmpQ, ONE);
       for (const mesh of sq.parts[d.torso]!) mesh.setMatrixAt(man.torsoSlot, torsoM);
       // cabeça (pescoço): olha em volta, fica firme contra o giro dos ombros no passo, segue a mira e desce o queixo
       // até a arma no ombro; compensa parte da inclinação do tronco (o olhar fica no horizonte)
@@ -1082,6 +1107,7 @@ export class UnitVisual {
       const wantArm = aimRel !== null ? 0 : d.carry * (moving || gw > 0.3 ? 1 : w.rest) + pr.carry * Math.sign(d.carry);
       spring(man.arm, wantArm + Math.sin(sq.clock * 0.7 * pr.tempo + man.seed) * 0.012 * (1 - gw), w.freq, w.damp, dt, -hyAcc * w.heave * 0.9);
       spring(man.back, 0, 26, 0.55, dt);
+      man.back.x = Math.max(-MAX_BACK, man.back.x);
       shoulderM.makeTranslation(d.shoulder[0], d.shoulder[1], d.shoulder[2]).premultiply(torsoM);
       // arma baixa (13/12): além de girar, a arma desce e vem um pouco à frente (a coronha sai do ombro), e os
       // cotovelos dobram para acompanhar (IK); com o tubo no ombro (carga positiva) ela só gira
@@ -1175,7 +1201,11 @@ export class UnitVisual {
       pos.applyMatrix4(mesh.matrixWorld);
       dir.transformDirection(mesh.matrixWorld);
     }
-    v.cb(pos, dir, man.def.weapon, i);
+    const burst = v.cb(pos, dir, man.def.weapon, i);
+    if (burst && burst.rounds > 1) {
+      man.burst = burst.rounds - 1;
+      man.burstIn = man.burstGap = burst.gap;
+    }
     if (!this.squad!.men.some((m) => m.fire)) this.volley = null;
   }
 
@@ -1206,14 +1236,18 @@ export class UnitVisual {
   /** Impulso do tiro no chassi e na torre (veículos), na direção do cano; `recoil` é o recuo do cano do modelo. */
   private shotKick(recoil: number): void {
     if (UNITS[this.type].armor !== 'vehicle' || UNITS[this.type].naval || this.squad) return;
-    const amp = THREE.MathUtils.clamp(recoil / 0.32, 0.25, 1.3);
+    // (22/12) cresce mais que o curso do cano: o canhão automático só treme, o obus sacode o veículo inteiro
+    const amp = THREE.MathUtils.clamp(Math.pow(recoil / 0.4, 1.3), 0.3, 1.7);
     this.kickAmp = amp;
     // mais massa nas lagartas: o tanque balança menos que o blindado de rodas com o mesmo tiro
     const mass = this.model.motion.treads ? 0.75 : 1;
     const a = this.turret ? this.turretAngle : 0;
-    this.hullPitch.v += amp * 0.34 * mass * Math.cos(a);
-    this.hullRoll.v += amp * 0.34 * mass * Math.sin(a);
-    this.turretRock.v += amp * 0.55;
+    this.hullPitch.v += amp * 0.76 * mass * Math.cos(a);
+    this.hullRoll.v += amp * 0.76 * mass * Math.sin(a);
+    this.turretRock.v += amp * 0.8;
+    // o veículo inteiro escorrega um pouco para trás nas lagartas ou nos pneus e volta
+    this.hullSlide.v -= amp * 1.5 * mass;
+    this.slideAngle = a;
   }
 
   /** Cada foguete que sai sacode o casulo um pouco (sem mexer no chassi). */
@@ -1441,7 +1475,7 @@ export class UnitVisual {
       this.turretAngle += diff * Math.min(1, dt * (this.model.turretSlew ?? 5));
       this.turret.rotation.y = this.turretAngle;
       // a torre escorrega um pouco para trás no anel, no eixo do cano (não no do chassi), e o cano sobe no coice
-      const slide = this.recoil * this.recoil * (this.guns.length ? 0.025 : 0.06) * Math.max(0.4, this.kickAmp);
+      const slide = this.recoil * this.recoil * (this.guns.length ? 0.045 : 0.06) * Math.max(0.4, this.kickAmp);
       this.turret.position.x = this.model.turretPivot[0] - Math.cos(this.turretAngle) * slide;
       this.turret.position.z = this.model.turretPivot[2] + Math.sin(this.turretAngle) * slide;
       spring(this.turretRock, 0, 15, 0.42, dt);
@@ -1449,6 +1483,13 @@ export class UnitVisual {
     }
     spring(this.hullPitch, 0, this.model.motion.treads ? 11 : 9, this.model.motion.treads ? 0.32 : 0.26, dt);
     spring(this.hullRoll, 0, this.model.motion.treads ? 12 : 10, 0.3, dt);
+    if (!this.squad && !naval) {
+      spring(this.hullSlide, 0, 9, 0.7, dt);
+      // `turretAngle` gira em Y como o casco (−rumo)
+      const yaw = this.body.rotation.y + this.slideAngle;
+      this.body.position.x = this.hullSlide.x * Math.cos(yaw);
+      this.body.position.z = -this.hullSlide.x * Math.sin(yaw);
+    }
     this.recoil = Math.max(0, this.recoil - dt * 4);
     // recuo do cano: volta rápida no disparo e retorno amortecido (sistema hidráulico)
     for (const g of this.guns) {

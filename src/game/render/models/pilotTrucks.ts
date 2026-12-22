@@ -385,7 +385,7 @@ export function pilotArtilleryFuture(): PilotVehicle {
     turret: finishLayers(turret.build()),
     turretPivot: [-0.55, 0.7, 0],
     muzzle: at(2.38),
-    guns: [{ layers: finishLayers(gun.build()), pivot: start, elev, muzzle: [2.38, 0, 0], recoil: 0.4 }],
+    guns: [{ layers: finishLayers(gun.build()), pivot: start, elev, muzzle: [2.38, 0, 0], recoil: 0.54 }],
     shot: 'howitzer',
     gear: { tires: wheelsAt([0.88, -0.48, -0.98], 0.3, 0.47, 0.3, 0.24) },
   };
@@ -501,7 +501,7 @@ export function pilotMobileAaFuture(): PilotVehicle {
       8,
     );
     bore(g, 1.25, 0.018, 0.06, 8);
-    guns.push({ layers: finishLayers(gl.build()), pivot: [0.25, 0.42, z], elev, muzzle: [1.25, 0, 0], recoil: 0.1 });
+    guns.push({ layers: finishLayers(gl.build()), pivot: [0.25, 0.42, z], elev, muzzle: [1.25, 0, 0], recoil: 0.14 });
   }
   return {
     hull: finishLayers(hull.build()),

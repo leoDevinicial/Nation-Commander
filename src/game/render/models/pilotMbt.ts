@@ -521,7 +521,7 @@ export function pilotMbt(future = false): PilotVehicle {
     turret: future ? buildFutureTurret() : buildTurret(),
     turretPivot: pivot,
     muzzle: [gp[0] + L + 0.02, gp[1], 0],
-    guns: [{ layers: buildGun(L, future ? 0.066 : 0.06, future ? 8 : 12), pivot: gp, elev: 0, muzzle: [L + 0.02, 0, 0], recoil: future ? 0.34 : 0.32 }],
+    guns: [{ layers: buildGun(L, future ? 0.066 : 0.06, future ? 8 : 12), pivot: gp, elev: 0, muzzle: [L + 0.02, 0, 0], recoil: future ? 0.44 : 0.42 }],
     shot: 'apfsds',
     gear: { track: d.track },
   };

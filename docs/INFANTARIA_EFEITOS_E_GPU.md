@@ -511,3 +511,14 @@ Todos os soldados militares e os recrutas seguem o padrão novo (facetado, propo
 com espessura e camuflagem por atributo `aCamo`): `render/models/pilotSoldier.ts`, chamado por `kitBase` em
 `soldiers.ts`. Começou com um piloto (o fuzileiro da ponta), aprovado e expandido no mesmo dia; espião e cidadãos só
 facetados. Padrão, orçamento e avaliação em [`SOLDADO_PILOTO.md`](SOLDADO_PILOTO.md).
+
+## 22/12 — Coice mais forte (2.6.3)
+Pedido do responsável: coice bem mais forte e realista nas tropas terrestres, com o Franco Atirador na frente. Só visual.
+- **Soldados:** valores novos em `WEAPON_PROFILES` (`kick`, `back`, `shove`); o tronco também vai para trás com os pés plantados.
+  Recuo no ombro limitado por `MAX_BACK`, para a coronha não atravessar o ombro.
+- **Rajadas:** `SquadShot` devolve `{ rounds, gap }` e cada tiro empurra de novo (`BURST_KICK`, 60% do primeiro).
+- **Veículos:** `shotKick` cresce mais que o curso do cano (potência 1,3): o canhão automático treme, o obus sacode tudo.
+  `hullSlide` escorrega o chassi para trás no eixo do cano. Curso dos canos maior (`recoil` dos modelos).
+- **Obuseiro Rebocado:** a carreta pula para trás contra as sapatas e assenta (`JOLT`, `towedRig.ts`).
+- **Câmera aproximada:** tremor maior e agora também no obuseiro (`HEAVY_FIRE_SHAKE`).
+- **Testes:** "força do coice" em `src/test/disparo.test.ts`.

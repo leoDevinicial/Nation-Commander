@@ -235,7 +235,7 @@ export function pilotApc(): PilotVehicle {
     turret: buildTurret(),
     turretPivot: [0.05, 1.06, 0],
     muzzle: [1.6, 0.19, 0],
-    guns: [{ layers: buildGun(), pivot: [0.6, 0.19, 0], elev: 0.04, muzzle: [1.0, 0, 0], recoil: 0.09 }],
+    guns: [{ layers: buildGun(), pivot: [0.6, 0.19, 0], elev: 0.04, muzzle: [1.0, 0, 0], recoil: 0.12 }],
     turretSlew: 3.2,
     shot: 'autocannon',
     gear: { tires: [{ at, r: WHEEL.r, w: WHEEL.w }] },

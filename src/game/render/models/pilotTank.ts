@@ -392,7 +392,7 @@ export function pilotTank(): PilotTank {
     turret: buildTurret(),
     turretPivot: [...TURRET_PIVOT],
     muzzle: [GUN_PIVOT[0] + GUN_LEN + 0.02, GUN_PIVOT[1], 0],
-    guns: [{ layers: buildGun(), pivot: [...GUN_PIVOT], elev: 0, muzzle: [GUN_LEN + 0.02, 0, 0], recoil: 0.32 }],
+    guns: [{ layers: buildGun(), pivot: [...GUN_PIVOT], elev: 0, muzzle: [GUN_LEN + 0.02, 0, 0], recoil: 0.4 }],
     shot: 'apfsds',
     gear: { track: TANK_TRACK },
   };

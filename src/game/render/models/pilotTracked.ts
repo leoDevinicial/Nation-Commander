@@ -264,7 +264,7 @@ export function pilotArtillery(): PilotVehicle {
     turret: artilleryTurret(pivot, elev),
     turretPivot: [-0.25, 0.68, 0],
     muzzle: [pivot[0] + Math.cos(elev) * len, pivot[1] + Math.sin(elev) * len, 0],
-    guns: [{ layers: howitzer(len, 0.08), pivot, elev, muzzle: [len, 0, 0], recoil: 0.45 }],
+    guns: [{ layers: howitzer(len, 0.08), pivot, elev, muzzle: [len, 0, 0], recoil: 0.58 }],
     shot: 'howitzer',
     gear: { track: ART_TRACK },
   };
@@ -379,7 +379,7 @@ function flakGun(): ModelLayers {
 export function pilotMobileAa(): PilotVehicle {
   const elev = 0.45;
   const guns: NonNullable<PilotVehicle['guns']> = [];
-  for (const s of [-1, 1]) guns.push({ layers: flakGun(), pivot: [0.44, 0.34, s * 0.55], elev, muzzle: [1.45, 0, 0], recoil: 0.12 });
+  for (const s of [-1, 1]) guns.push({ layers: flakGun(), pivot: [0.44, 0.34, s * 0.55], elev, muzzle: [1.45, 0, 0], recoil: 0.15 });
   // grade de saída do motor atrás, à vista entre o cesto e o radar, e a prancha de desatolar
   const hull = trackedHull(AA_TRACK, {
     rearDoor: false,

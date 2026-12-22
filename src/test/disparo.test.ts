@@ -78,7 +78,7 @@ describe('disparos', () => {
   it('esquadra que não anima (longe) ainda solta os tiros, pela boca da esquadra', () => {
     const v = new UnitVisual(5, 'infantry', 0, true);
     let n = 0;
-    v.fireSquad(() => n++);
+    v.fireSquad(() => void n++);
     for (let i = 0; i < 60; i++) v.update(1 / 60, false, 0, 1, false, cam, false, false);
     expect(n).toBe(3);
     v.dispose();
@@ -172,4 +172,91 @@ describe('boca do cano de todos os veículos', () => {
       });
     }
   }
+});
+
+/** Coice realista (22/12): cresce com o calibre, em graus e centímetros que se veem, e tudo volta ao lugar. */
+describe('força do coice', () => {
+  const settle = (v: UnitVisual, n = 240) => {
+    for (let i = 0; i < n; i++) v.update(1 / 60, false, 0, 1, false, cam);
+  };
+  const soldier = (type: UnitType, rounds = 1) => {
+    const v = new UnitVisual(7, type, 0, true);
+    settle(v);
+    type Man = { flip: { x: number }; back: { x: number }; recoil: { x: number }; def: SoldierPose };
+    const men = (v as unknown as { squad: { men: Man[] } }).squad.men;
+    const man = men.find((m) => m.def.weapon.kick > 0)!;
+    let up = 0;
+    let back = 0;
+    let body = 0;
+    v.fireSquad(() => ({ rounds, gap: 0.08 }));
+    for (let i = 0; i < 40; i++) {
+      v.update(1 / 60, false, 0, 1, false, cam);
+      up = Math.max(up, man.flip.x);
+      back = Math.max(back, -man.back.x);
+      body = Math.max(body, man.recoil.x);
+    }
+    settle(v);
+    expect(Math.abs(man.back.x) + Math.abs(man.flip.x) + Math.abs(man.recoil.x)).toBeLessThan(0.01);
+    v.dispose();
+    return { up, back, body };
+  };
+  const vehicle = (type: UnitType, era = 1) => {
+    const v = new UnitVisual(9, type, 0, true, era);
+    settle(v);
+    const base = { p: v.body.rotation.z, x: v.body.position.x };
+    let pitch = 0;
+    let slide = 0;
+    v.fireGun(new THREE.Vector3(), new THREE.Vector3());
+    for (let i = 0; i < 60; i++) {
+      v.update(1 / 60, false, 0, 1, false, cam);
+      pitch = Math.max(pitch, v.body.rotation.z - base.p);
+      slide = Math.max(slide, base.x - v.body.position.x);
+    }
+    settle(v);
+    expect(Math.abs(v.body.rotation.z - base.p)).toBeLessThan(0.004);
+    expect(Math.abs(v.body.position.x - base.x)).toBeLessThan(0.002);
+    v.dispose();
+    return { pitch, slide };
+  };
+
+  it('o franco atirador tem o maior coice da infantaria; a rajada soma', () => {
+    const rifle = soldier('infantry');
+    const sniper = soldier('sniper');
+    for (const type of ['special_forces', 'at_infantry', 'engineer'] as UnitType[]) expect(soldier(type).body, type).toBeGreaterThan(0.5);
+    expect(sniper.up).toBeGreaterThan(rifle.up * 1.8);
+    expect(sniper.back).toBeGreaterThan(rifle.back * 1.5);
+    expect(sniper.body).toBeGreaterThan(rifle.body * 1.8);
+    expect(sniper.back).toBeLessThanOrEqual(0.055);
+    expect(soldier('infantry', 3).body).toBeGreaterThan(rifle.body * 1.2);
+  });
+
+  it('veículos: o obus sacode mais que o tanque, e o canhão automático só treme', () => {
+    const [apc, tank, art] = [vehicle('apc'), vehicle('tank'), vehicle('artillery')];
+    expect(tank.pitch).toBeGreaterThan(apc.pitch * 1.5);
+    expect(art.pitch).toBeGreaterThan(tank.pitch * 1.2);
+    expect(art.slide).toBeGreaterThan(tank.slide);
+    expect(art.pitch).toBeLessThan(0.08);
+    expect(art.slide).toBeLessThan(0.2);
+  });
+
+  it.each([1, 3])('obuseiro rebocado (era %i): a carreta pula para trás e assenta', (era) => {
+    const v = new UnitVisual(9, 'towed_artillery', 0, true, era);
+    v.setLay(1, 0);
+    settle(v, 600);
+    const root = (v as unknown as { towed: { root: THREE.Object3D } }).towed.root;
+    const at = () => new THREE.Vector3().setFromMatrixPosition(root.matrix);
+    const base = at();
+    let moved = 0;
+    v.onFire();
+    v.fireGun(new THREE.Vector3(), new THREE.Vector3());
+    for (let i = 0; i < 60; i++) {
+      v.update(1 / 60, false, 0, 1, false, cam);
+      moved = Math.max(moved, base.x - at().x);
+    }
+    expect(moved).toBeGreaterThan(0.06);
+    expect(moved).toBeLessThan(0.3);
+    settle(v);
+    expect(at().distanceTo(base)).toBeLessThan(0.003);
+    v.dispose();
+  });
 });

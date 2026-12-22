@@ -213,6 +213,7 @@ export interface SoldierPose {
  * - `freq` (rad/s) e `damp` (fração do amortecimento crítico): arma pesada responde devagar e passa um pouco do ponto;
  * - `heave`: quanto o sobe-e-desce do quadril balança a arma (inércia da massa à frente do ombro);
  * - `kick` (rad/s de subida do cano) e `back` (recuo para trás) no tiro;
+ *   (22/12: coice mais forte e realista, a pedido do responsável; numa rajada cada tiro empurra de novo, `BURST_KICK`);
  * - `rest`: fração da pose de marcha usada parado sem alvo (pronto baixo); 0 = arma à frente;
  * - `shove` (19/12): quanto o coice chega ao corpo: o ombro da coronha cede para trás com a arma, o tronco balança um
  *   pouco para trás e volta (0 = nada; 1 = fuzil). O tubo sem recuo quase não empurra.
@@ -228,13 +229,13 @@ export interface WeaponProfile {
 }
 
 export const WEAPON_PROFILES = {
-  rifle: { freq: 13, damp: 0.72, heave: 0.9, kick: 2.2, back: 0.03, rest: 0.6, shove: 1 },
-  carbine: { freq: 15, damp: 0.78, heave: 0.75, kick: 1.7, back: 0.025, rest: 0.55, shove: 0.8 },
-  mg: { freq: 8.5, damp: 0.68, heave: 1.3, kick: 2.8, back: 0.04, rest: 0.75, shove: 1.25 },
-  at: { freq: 7.5, damp: 0.85, heave: 0.6, kick: 5.5, back: 0.06, rest: 0.85, shove: 0.45 },
+  rifle: { freq: 13, damp: 0.72, heave: 0.9, kick: 5.4, back: 0.06, rest: 0.6, shove: 2.4 },
+  carbine: { freq: 15, damp: 0.78, heave: 0.75, kick: 4.8, back: 0.055, rest: 0.55, shove: 2.1 },
+  mg: { freq: 8.5, damp: 0.68, heave: 1.3, kick: 4.6, back: 0.06, rest: 0.75, shove: 2 },
+  at: { freq: 7.5, damp: 0.85, heave: 0.6, kick: 8, back: 0.085, rest: 0.85, shove: 1.7 },
   binoculars: { freq: 11, damp: 0.9, heave: 0.5, kick: 0, back: 0, rest: 1, shove: 0 },
   // fuzil de precisão (sniper, 17/12): comprido e pesado na ponta (supressor), coice forte e lento
-  marksman: { freq: 9.5, damp: 0.8, heave: 1.05, kick: 3.4, back: 0.05, rest: 0.7, shove: 1.6 },
+  marksman: { freq: 9.5, damp: 0.8, heave: 1.05, kick: 10, back: 0.12, rest: 0.7, shove: 4.8 },
   detector: { freq: 9, damp: 0.8, heave: 0.8, kick: 0, back: 0, rest: 0, shove: 0 },
   // maleta (espião, 14/12): balanço macio e contido, sem chacoalhar (andar furtivo)
   briefcase: { freq: 5, damp: 0.62, heave: 1.1, kick: 0, back: 0, rest: 0, shove: 0 },
