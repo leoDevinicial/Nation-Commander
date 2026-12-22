@@ -1,3 +1,4 @@
+import labels from './mapLabels.json';
 import { GREAT_WAR_NATIONS } from '../../../shared/data/greatWar.ts';
 
 /**
@@ -121,23 +122,22 @@ const EPOCH_PAINT = {
   2: { sea: ['#2c3843', '#151b22'], ink: '#0b0c0e', label: '#efeadb', glow: 'rgb(196 214 230 / 0.6)', grain: 0.85, warm: 'rgb(90 104 122 / 0.08)' },
 } as const;
 
-/** Nome no mapa: onde, tamanho (px na visão inteira), inclinação e a partir de qual aproximação aparece. */
-type Label = [key: string, text: string, lon: number, lat: number, size: number, from?: number, turn?: number];
-const LABELS: Record<1 | 2, Label[]> = {
-  1: [
-    ['RUS', 'Império|Russo', 98, 61, 25], ['USA', 'Estados|Unidos', -99, 40, 17], ['CAN', 'Canadá', -107, 57, 18], ['BRA', 'Brasil', -52, -10, 20], ['CHN', 'China', 104, 34, 20], ['AUS', 'Austrália', 134, -25, 18],
-    ['OTT', 'Império|Otomano', 34.5, 38.9, 6.4, 1.5], ['DEU', 'Império|Alemão', 10.6, 51.3, 6.6, 1.5], ['AUH', 'Áustria-Hungria', 18.6, 47.4, 5.6, 1.5], ['FRA', 'França', 2.4, 46.8, 7.6, 1.5], ['GBR', 'Reino|Unido', -1.6, 53, 4.6, 1.7], ['ITA', 'Itália', 12.6, 42.7, 5, 1.7, 38],
-    ['JPN', 'Japão', 138.6, 36.6, 7, 1.5, -38], ['THA', 'Sião', 101.6, 15.4, 7.4, 1.3], ['FIN', 'Finlândia', 26.6, 63.6, 5.4, 1.7], ['POL', 'Polônia', 21.1, 52, 3.8, 2.2], ['PRT', 'Portugal', -8.1, 39.6, 3.1, 2.8, -84], ['GRC', 'Grécia', 22, 39.4, 3.4, 2.6],
-    ['BGR', 'Bulgária', 25.2, 42.6, 3.5, 2.6], ['ROU', 'Romênia', 25.8, 44.5, 3.4, 2.6], ['SRB', 'Sérvia', 21.2, 43.4, 3, 2.8], ['BEL', 'Bélgica', 4.6, 50.6, 2.3, 3.2],
-    ['', 'Espanha', -3.6, 40, 6, 1.9], ['', 'Argentina', -65.5, -35.5, 10.5, 1.0], ['', 'México', -103, 24.5, 9.5, 1.0, 28], ['', 'Pérsia', 54, 32.6, 8.5, 1.25], ['', 'Índia|Britânica', 78.6, 22.5, 10.5], ['', 'Suécia', 15.4, 62.2, 4.4, 2, -66], ['', 'Etiópia', 39.6, 8.4, 7, 1.4], ['', 'África Ocidental|Francesa', -2, 16.6, 8, 1.15], ['', 'Congo|Belga', 23.4, -2.8, 8.5, 1.05], ['', 'Índias Orientais Holandesas', 116, -1.2, 7, 1.4], ['', 'África do Sul', 23.6, -30.4, 6.6, 1.3],
-  ],
-  2: [
-    ['SUN', 'União|Soviética', 95, 61, 27], ['USA', 'Estados|Unidos', -99, 40, 19], ['CAN', 'Canadá', -107, 57, 20], ['BRA', 'Brasil', -52, -10, 23], ['CHN', 'China', 104, 34, 22], ['AUS', 'Austrália', 134, -25, 20],
-    ['DEU', 'Alemanha', 11, 51, 7, 1.5], ['FRA', 'França', 2.4, 46.8, 8.4, 1.5], ['GBR', 'Reino|Unido', -1.6, 53, 5.2, 1.7], ['ITA', 'Itália', 12.6, 42.7, 5.4, 1.7, 38], ['TUR', 'Turquia', 35, 39, 8.4, 1.5], ['JPN', 'Japão', 138.6, 36.6, 7.6, 1.5, -38], ['THA', 'Tailândia', 101.6, 15.6, 5.6, 1.5], ['FIN', 'Finlândia', 26.4, 63.6, 6, 1.7],
-    ['POL', 'Polônia', 21.8, 51.9, 5.8, 1.7], ['HUN', 'Hungria', 19.9, 47.3, 3.7, 2.4], ['ROU', 'Romênia', 25.6, 45.8, 5, 2], ['YUG', 'Iugoslávia', 18.9, 44.1, 4, 2.2], ['BGR', 'Bulgária', 25.2, 42.6, 3.8, 2.6], ['GRC', 'Grécia', 22, 39.4, 3.7, 2.6], ['BEL', 'Bélgica', 4.6, 50.6, 2.5, 3.2], ['PRT', 'Portugal', -8.1, 39.6, 3.4, 2.8, -84],
-    ['', 'Espanha', -3.6, 40, 6.6, 1.9], ['', 'Argentina', -65.5, -35.5, 12, 1.0], ['', 'México', -103, 24.5, 10.5, 1.0, 28], ['', 'Irã', 54, 32.6, 10, 1.25], ['', 'Índia|Britânica', 78.6, 22.5, 11.5], ['', 'Suécia', 15.4, 62.2, 5, 2, -66], ['', 'África Ocidental|Francesa', -2, 16.6, 9, 1.15], ['', 'Congo|Belga', 23.4, -2.8, 9.5, 1.05], ['', 'Índias Orientais Holandesas', 116, -1.2, 8, 1.4], ['JPN', 'Manchúria', 126, 46, 7, 1.5], ['', 'África do Sul', 23.6, -30.4, 7.4, 1.3], ['', 'Líbia', 17.6, 27, 9, 1.2],
-  ],
-};
+/**
+ * Nomes no mapa (`mapLabels.json`, gerado por `scripts/epoca-nomes.py`): cada um traz a maior caixa que cabe dentro do
+ * desenho do país, em uma e em duas linhas ([x, y, largura, altura, giro]). O corpo sai do que cabe, até o teto do degrau.
+ */
+interface MapLabel {
+  key: string;
+  text: string;
+  /** 0 = o maior país, 1 = grandes, 2 = os demais que jogam, 3 = fora do modo. */
+  rank: number;
+  boxes: number[][];
+}
+const LABELS: Record<1 | 2, MapLabel[]> = { 1: labels['1914'], 2: labels['1939'] };
+/** Teto do corpo por degrau, na visão inteira: poucos tamanhos, para o mapa ler como um conjunto. */
+const RANK_SIZE = [25, 19, 12.5, 10];
+/** Altura da maiúscula da Besley, em relação ao corpo. */
+const CAP_H = 0.7;
 
 export interface DrawOptions {
   width: number;
@@ -278,35 +278,69 @@ export function drawMap(ctx: CanvasRenderingContext2D, map: WorldMap, view: View
   ctx.lineWidth = (o.plain ? 0.6 : 1.4) * px;
   ctx.stroke(map.outline);
   base();
-  if (o.labels) drawLabels(ctx, map.epoch, at, o, P.label);
+  if (o.labels) drawLabels(ctx, map.epoch, at, k, o, P.label);
 }
 
-function drawLabels(ctx: CanvasRenderingContext2D, epoch: 1 | 2, at: (x: number, y: number) => [number, number], o: DrawOptions, color: string): void {
+/** Quebra em duas linhas no espaço que mais equilibra as duas. */
+function halves(text: string): string[] | null {
+  const w = text.split(' ');
+  if (w.length < 2) return null;
+  let best: string[] | null = null;
+  for (let i = 1; i < w.length; i++) {
+    const cut = [w.slice(0, i).join(' '), w.slice(i).join(' ')];
+    if (!best || Math.max(cut[0]!.length, cut[1]!.length) < Math.max(best[0]!.length, best[1]!.length)) best = cut;
+  }
+  return best;
+}
+
+function drawLabels(ctx: CanvasRenderingContext2D, epoch: 1 | 2, at: (x: number, y: number) => [number, number], k: number, o: DrawOptions, color: string): void {
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const fit = o.text ?? Math.max(0.62, Math.min(1.15, o.width / 1600));
-  for (const [key, text, lon, lat, size, from = 0, turn = 0] of LABELS[epoch]) {
-    if (o.zoom < from) continue;
-    const s = size * fit * (from ? Math.min(o.zoom, 6) : Math.min(o.zoom, 3) ** 0.75);
-    if (s < 7.5) continue;
-    const [x, y] = at(...project(lon, lat));
-    if (x < -80 || y < -40 || x > o.width + 80 || y > o.height + 40) continue;
+  ctx.textBaseline = 'alphabetic';
+  const spaced = 'letterSpacing' in ctx;
+  const fit = o.text ?? Math.max(0.7, Math.min(1.15, o.width / 1600));
+  for (const l of LABELS[epoch]) {
+    const caps = l.rank < 2;
+    const track = caps ? 0.13 : 0.04;
+    const lead = caps ? 1.12 : 1.06;
+    // Besley nas duas épocas: é a letra do mapa; a League Gothic só cuida dos painéis do aço
+    const font = (s: number) => `${l.rank < 3 ? 700 : 500} ${s}px Besley, Rockwell, Georgia, serif`;
+    const said = o.translate ? o.translate(l.text) : l.text;
+    const whole = caps ? said.toUpperCase() : said;
+    // nome muito inclinado chama mais o olho que os vizinhos: um degrau menor devolve o peso
+    const top = RANK_SIZE[l.rank]! * fit * Math.min(o.zoom, 4) ** 0.7 * (Math.abs(l.boxes[0]![4]!) > 30 ? 0.8 : 1);
+    ctx.font = font(100);
+    if (spaced) ctx.letterSpacing = '0px';
+    let pick: { size: number; lines: string[]; box: number[]; em: number } | null = null;
+    for (const lines of [halves(whole), [whole]]) {
+      if (!lines) continue;
+      // sem caixa própria para duas linhas (nome de uma palavra só em português), vale a de uma
+      const box = l.boxes[lines.length - 1] ?? l.boxes[0]!;
+      const em = Math.max(...lines.map((t) => ctx.measureText(t).width / 100 + track * (t.length - 1)));
+      const size = Math.min(top, (box[2]! * k * 0.88) / em, (box[3]! * k * 0.9) / (CAP_H + lead * (lines.length - 1)));
+      if (!pick || size > pick.size * 1.02) pick = { size, lines, box, em };
+    }
+    if (!pick || pick.size < (o.text ? 6.5 : 7.5)) continue;
+    const { size, lines, box } = pick;
+    const [cx, y] = at(box[0]!, box[1]!);
+    let x = cx;
+    if (o.text && !box[4]) {
+      // no quadro da Europa, país cortado pela moldura: o nome recua para dentro em vez de encostar nela
+      const half = (pick.em * size) / 2 + 9;
+      if (x < o.width && x > o.width - half) x = o.width - half;
+    }
+    if (x < -120 || y < -60 || x > o.width + 120 || y > o.height + 60) continue;
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(turn * RAD);
-    // Besley nas duas épocas: é a letra do mapa; a League Gothic só cuida dos painéis do aço
-    ctx.font = `${key ? 700 : 500} ${s}px Besley, Rockwell, Georgia, serif`;
-    if ('letterSpacing' in ctx) ctx.letterSpacing = `${(s * (size > 12 ? 0.16 : 0.07)).toFixed(1)}px`;
-    const lines = (o.translate ? o.translate(text.replace('|', ' ')) : text.replace('|', ' ')) === text.replace('|', ' ') ? text.split('|') : [o.translate!(text.replace('|', ' '))];
-    lines.forEach((l, i) => {
-      const t = size > 12 ? l.toUpperCase() : l;
-      const ly = (i - (lines.length - 1) / 2) * s * 1.18;
-      ctx.lineWidth = Math.max(2, s * 0.2);
-      ctx.strokeStyle = 'rgb(16 12 8 / 0.3)';
-      ctx.strokeText(t, 0, ly);
-      ctx.fillStyle = key ? color : 'rgb(226 216 194 / 0.72)';
-      ctx.fillText(t, 0, ly);
-    });
+    ctx.rotate(box[4]! * RAD);
+    ctx.font = font(size);
+    if (spaced) ctx.letterSpacing = `${(size * track).toFixed(2)}px`;
+    // o espaçamento sobra depois da última letra: meio passo para o lado devolve o centro
+    const dx = spaced ? (size * track) / 2 : 0;
+    const first = (CAP_H - lead * (lines.length - 1)) / 2;
+    ctx.lineWidth = Math.max(1.6, size * 0.13);
+    ctx.strokeStyle = 'rgb(16 12 8 / 0.32)';
+    ctx.fillStyle = l.rank < 3 ? color : 'rgb(226 216 194 / 0.72)';
+    for (const pass of ['strokeText', 'fillText'] as const) lines.forEach((t, i) => ctx[pass](t, dx, (first + lead * i) * size));
     ctx.restore();
   }
 }

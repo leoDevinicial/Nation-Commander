@@ -32,6 +32,12 @@ Celular: `grande_guerra/5_celular_hud.webp` e `6_celular_mapa.webp`.
   (`scripts/epoca-fronteiras.py PASTA_DOS_ZIPS SAÍDA 1|2`, com os zips `ne_50m_admin_0_countries` e
   `ne_10m_admin_1_states_provinces` do Natural Earth, domínio público). Teste: `src/test/epoca.test.ts`.
 
+## Nomes no mapa
+O lugar e o tamanho dos nomes são calculados, não postos à mão: `scripts/epoca-nomes.py public/epoca src/ui/epoch/mapLabels.json`
+acha, para cada país, a maior caixa que cabe dentro do desenho dele (uma ou duas linhas, girada só onde o país pede). O
+`drawLabels` escolhe a quebra, respeita um teto por degrau (4 tamanhos) e deixa folga até a borda; nome que não cabe legível só
+aparece ao aproximar. Mudou a fronteira, rode o script de novo.
+
 ## Limites conhecidos
 - As fronteiras são aproximadas: juntam países e províncias atuais, com alguns recortes à mão (Corredor Polonês, Carélia, Petsamo).
 - Só os países que existem no jogo de hoje têm diplomacia na ficha; os outros dizem "Fora desta partida".

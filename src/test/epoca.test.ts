@@ -3,6 +3,7 @@ import w1914 from '../../public/epoca/world-1914.json?raw';
 import w1939 from '../../public/epoca/world-1939.json?raw';
 import { GREAT_WAR_NATIONS } from '../../shared/data/greatWar.ts';
 import { formatDate, setScenarioStart } from '../lib/format.ts';
+import labels from '../ui/epoch/mapLabels.json';
 import { epochDate, localDate } from '../ui/epoch/epoch.ts';
 import { flagIds } from '../ui/epoch/EpochFlag.tsx';
 import { GLOBE, project } from '../ui/epoch/worldMap.ts';
@@ -22,6 +23,17 @@ describe('Grande Guerra: interface de época', () => {
     for (const [i, year] of [1914, 1939].entries()) {
       const keys = new Set(load(year).features.map((f) => f.k));
       for (const n of GREAT_WAR_NATIONS) expect(keys, `${n.stages[i]!.name} em ${year}`).toContain(n.stages[i]!.key);
+    }
+  });
+
+  it('todo país que joga tem lugar calculado para o nome nas duas épocas', () => {
+    for (const [i, year] of (['1914', '1939'] as const).entries()) {
+      const byKey = new Map(labels[year].map((l) => [l.key, l]));
+      for (const n of GREAT_WAR_NATIONS) {
+        const l = byKey.get(n.stages[i]!.key);
+        expect(l?.text, `${n.stages[i]!.name} em ${year}`).toBeTruthy();
+        for (const b of l!.boxes) expect(b[2]! > 0 && b[3]! > 0, l!.text).toBe(true);
+      }
     }
   });
 
