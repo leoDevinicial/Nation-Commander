@@ -24,7 +24,7 @@ Celular: `grande_guerra/5_celular_hud.webp` e `6_celular_mapa.webp`.
 ## Os países (lista do responsável, confirmada em 22/12)
 Império Alemão → Alemanha (Terceiro Reich); Áustria-Hungria → **Áustria ou Hungria, à escolha do jogador**; Império Otomano → Turquia; Bulgária; Reino Unido; França;
 Império Russo → União Soviética; Itália; Estados Unidos; Japão; Sérvia → Iugoslávia; Bélgica; Romênia; Grécia; Portugal; Brasil;
-Canadá; Austrália; China; Sião → Tailândia. Mais Polônia e Finlândia, pedidas depois: 22 ao todo.
+Canadá; Austrália; China; Sião → Tailândia. Mais Polônia e Finlândia, pedidas depois: 22 ao todo. A Albânia (não joga) tem nome nas duas épocas: independente em 1914, sob a Itália em 1939.
 
 A escolha da Áustria-Hungria (decisão do responsável, 22/12) já está nos dados (`choice`, `secondWarPaths`), na ficha e no mapa de 1939;
 a tela que pergunta ao jogador entra com o avanço de era do modo.

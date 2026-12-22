@@ -4212,6 +4212,7 @@ export const ES: Dict = {
   "Sob domínio alemão": "Bajo dominio alemán",
   "Anexada em {0}": "Anexionada el {0}",
   "Áustria ou Hungria, à sua escolha": "Austria o Hungría, a tu elección",
+  "Albânia": "Albania",
   "Áustria-Hungria": "Austria-Hungría",
   "Império Austro-Húngaro": "Imperio austrohúngaro",
   "Império Otomano": "Imperio otomano",

@@ -61,7 +61,7 @@ E2['POL']=U(polRU,polAT,cut('POL','Greater Poland','Kuyavian-Pomeranian'),C['POL
 E2['FIN']=U('FIN',karel,petsamo)
 E2['DEU']=U('DEU','CZE',polDE14,kalin,memel).difference(E2['POL'])
 E2['HUN']=U('HUN',ruthen); E2['YUG']=U('SRB','KOS','MKD','MNE','BIH','SVN',C['HRV'].difference(istria))
-E2['ROU']=U('ROU','MDA',bukN); E2['BGR']=C['BGR']; E2['GRC']=C['GRC'].difference(dodec); E2['ITA']=U('ITA',dodec,istria,'ALB')
+E2['ROU']=U('ROU','MDA',bukN); E2['BGR']=C['BGR']; E2['GRC']=C['GRC'].difference(dodec); E2['ITA']=U('ITA',dodec,istria)
 E2['TUR']=C['TUR']; E2['SUN']=U('RUS',C['UKR'],'BLR',ussrAsia).difference(U(sakS,kuril,tuva))
 E2['FRA']=C['FRA']; E2['BEL']=C['BEL']; E2['PRT']=C['PRT']; E2['GBR']=U('GBR',C['IRL'].intersection(box(-8.3,54.0,-5.3,55.4)).buffer(0)) if False else C['GBR']
 for k in ('USA','CAN','BRA','AUS','THA'): E2[k]=C[k]
@@ -78,7 +78,7 @@ def finish(E,era):
         col['DEU']=DE_COL
         col['GBR']+= []
     else:
-        col['GBR']+=['TZA','NAM','CMR' ][:2]+['PSX','ISR','JOR']; col['FRA']+=['CMR','TGO','SYR','LBN']; col['BEL']+=['RWA','BDI']; col['ITA']+=['ETH']; col['GBR'].remove('EGY')
+        col['GBR']+=['TZA','NAM','CMR' ][:2]+['PSX','ISR','JOR']; col['FRA']+=['CMR','TGO','SYR','LBN']; col['BEL']+=['RWA','BDI']; col['ITA']+=['ETH','ALB']; col['GBR'].remove('EGY')
         col['JPN']=[]; col['DEU']=['AUT']             # anexada, mas peça própria: quem jogou com a Áustria-Hungria pode escolhê-la
     used=unary_union(list(E.values())); ub=used.buffer(0.02,quad_segs=1)
     from shapely import prepare; prepare(ub)
