@@ -32,7 +32,7 @@ const n = (id: string, iso: string, a: Omit<GreatWarStage, 'key'> & { key?: stri
 const s = (name: string, official: string, capital: string, government: string, entry: string, key?: string) => ({ name, official, capital, government, entry, ...(key ? { key } : {}) });
 
 export const GREAT_WAR_NATIONS: readonly GreatWarNation[] = [
-  n('DEU', 'DEU', s('Império Alemão', 'Império Alemão', 'Berlim', 'Monarquia', '1 ago 1914'), s('Alemanha', 'Reich Alemão', 'Berlim', 'Ditadura nazista', '1 set 1939')),
+  n('DEU', 'DEU', s('Império Alemão', 'Império Alemão', 'Berlim', 'Monarquia', '1 ago 1914'), s('Alemanha', 'Reich Alemão (Terceiro Reich)', 'Berlim', 'Ditadura nazista', '1 set 1939')),
   n('AUH', 'AUT', s('Áustria-Hungria', 'Império Austro-Húngaro', 'Viena e Budapeste', 'Monarquia dual', '28 jul 1914'), s('Hungria', 'Reino da Hungria', 'Budapeste', 'Regência autoritária', '27 jun 1941', 'HUN')),
   n('OTT', 'TUR', s('Império Otomano', 'Império Otomano', 'Constantinopla', 'Monarquia', '29 out 1914'), s('Turquia', 'República da Turquia', 'Ancara', 'República de partido único', '23 fev 1945', 'TUR')),
   n('BGR', 'BGR', s('Bulgária', 'Reino da Bulgária', 'Sófia', 'Monarquia', '14 out 1915'), s('Bulgária', 'Reino da Bulgária', 'Sófia', 'Monarquia autoritária', '1 mar 1941')),

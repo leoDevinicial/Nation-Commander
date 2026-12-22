@@ -4490,7 +4490,7 @@ export const EN: Dict = {
   "África Ocidental Francesa": "French West Africa",
   "Congo Belga": "Belgian Congo",
   "Índias Orientais Holandesas": "Dutch East Indies",
-  "Reich Alemão": "German Reich",
+  "Reich Alemão (Terceiro Reich)": "German Reich (Third Reich)",
   "Reino da Hungria": "Kingdom of Hungary",
   "República da Turquia": "Republic of Turkey",
   "Reino da Bulgária": "Kingdom of Bulgaria",

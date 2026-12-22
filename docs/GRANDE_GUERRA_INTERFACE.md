@@ -21,6 +21,11 @@ Celular: `grande_guerra/5_celular_hud.webp` e `6_celular_mapa.webp`.
   duas eras.
 - 22 países coloridos e com nome; o resto do mundo em cinza. Só números verdadeiros: a ficha mostra capital, governo e entrada na guerra.
 
+## Os países (lista do responsável, confirmada em 22/12)
+Império Alemão → Alemanha (Terceiro Reich); Áustria-Hungria → Hungria; Império Otomano → Turquia; Bulgária; Reino Unido; França;
+Império Russo → União Soviética; Itália; Estados Unidos; Japão; Sérvia → Iugoslávia; Bélgica; Romênia; Grécia; Portugal; Brasil;
+Canadá; Austrália; China; Sião → Tailândia. Mais Polônia e Finlândia, pedidas depois: 22 ao todo.
+
 ## Onde está
 - `src/ui/epoch/epoch.ts`: época ligada, datas (28/07/1914 e 01/09/1939 + dia de jogo; `formatDate` acompanha por `setScenarioStart`).
 - `src/ui/epoch/epoch.css`: a pele, toda sob `:root[data-epoch]`. Carregada só quando usada, com as fontes (Besley na Primeira, League
