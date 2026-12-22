@@ -27,7 +27,7 @@ fuselagem é decidido por faixa inteira (`addPainted` com `cols`), sem degraus.
 - Abatido: espiral de nariz para baixo.
 
 ## 3. Velocidade (regra)
-Caça 8,34 · bombardeiro 5,9 · reconhecimento 8,63 · transporte 5,75 · C-5 6,33 · drone 3,45/6,2/13,2 (mergulho 10,35) ·
+Caça 8,34 · bombardeiro 7,38 (+25% na 2.7.1) · reconhecimento 8,63 · transporte 5,75 · C-5 6,33 · drone 3,45/6,2/13,2 (mergulho 10,35) ·
 avião de carga do comércio 13,8. Mísseis iguais.
 
 ## 4. Paraquedas (`render/parachute.ts`)

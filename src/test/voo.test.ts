@@ -152,8 +152,11 @@ describe('Air Update: voo (22/12)', () => {
   });
 
   it('+15% de velocidade em todas as aeronaves', () => {
-    const before = { fighter: 7.25, bomber: 5.13, recon: 7.5, transport: 5, airlifter: 5.5 } as const;
+    const before = { fighter: 7.25, recon: 7.5, transport: 5, airlifter: 5.5 } as const;
     for (const [k, v] of Object.entries(before)) expect(AIRCRAFT[k as keyof typeof before].speed / v, k).toBeCloseTo(1.15, 2);
+    // bombardeiro: mais 25% sobre a 2.7.0 (pedido do responsável, 2.7.1); segue atrás do caça
+    expect(AIRCRAFT.bomber.speed / 5.9).toBeCloseTo(1.25, 2);
+    expect(AIRCRAFT.bomber.speed).toBeLessThan(AIRCRAFT.fighter.speed);
     expect(DRONE.cruiseSpeed / 5.4).toBeCloseTo(1.15, 2);
   });
 });

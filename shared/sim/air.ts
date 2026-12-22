@@ -90,8 +90,8 @@ export const AIRCRAFT: Record<AircraftType, AircraftDef> = {
     usd: 6_000_000,
     buildSeconds: 45,
     range: 190,
-    // +11,5% na versão 1.2 (era 4,6)
-    speed: 5.9,
+    // 5,13 → 5,9 na 2.7.0 (+15%) → 7,38 na 2.7.1 (+25%)
+    speed: 7.38,
     fuelPerWorld: 0.2,
     upkeep: 0.07,
     maintenanceSeconds: 40,
