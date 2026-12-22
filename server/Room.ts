@@ -134,6 +134,11 @@ export interface RoomDeps {
    * (testes, partida sem armazenamento), "salvar e sair" é recusado.
    */
   onSuspend?: (room: Room) => Promise<boolean>;
+  /**
+   * Salva sozinha a partida contra a IA de quem caiu e não voltou (22/12): `saved`; `back`, o jogador voltou durante a
+   * gravação e a partida continua; `full`, sem vaga nas partidas salvas. Erro de gravação: exceção (tenta de novo).
+   */
+  onAutoSuspend?: (room: Room) => Promise<'saved' | 'back' | 'full'>;
   /** Torneio diário (07/12): fim de uma partida do torneio, com os nomes dos vencedores ("IA" para bot). */
   onTournamentEnd?: (day: string, winners: string[]) => void;
 }
@@ -1724,11 +1729,41 @@ export class Room {
     const grace = this.competitive ? (this.deps.reconnectGracePvpMs ?? this.deps.reconnectGraceMs) : this.deps.reconnectGraceMs;
     for (const p of this.players) {
       if (!p.isAI && !p.connected && p.disconnectedAt !== null && now - p.disconnectedAt > grace) {
+        if (this.autoSave(p, now, p.disconnectedAt + grace)) return;
         p.disconnectedAt = null;
         this.forfeit(p.slot, 'disconnect');
         return;
       }
     }
+  }
+
+  private autoSaveRetryAt = 0;
+
+  /**
+   * Um jogador só contra a IA caiu e o prazo venceu (22/12): a partida vai para "Partidas salvas" em vez de virar
+   * derrota. Entre humanos continua o abandono (os outros não podem ficar presos), e o tutorial e o torneio não se
+   * salvam. Devolve se cuidou do caso; falso: vale a regra antiga.
+   */
+  private autoSave(p: RoomPlayer, now: number, dueAt: number): boolean {
+    const save = this.deps.onAutoSuspend;
+    if (!save || this.competitive || this.mode === 'tutorial' || this.tournament || this.sim?.players[p.slot]?.defeated) return false;
+    if (this.suspending || now < this.autoSaveRetryAt) return true;
+    if (now - dueAt > SAVED_MATCHES.autoGiveUpMs) return false;
+    this.suspending = true;
+    this.autoSaveRetryAt = now + SAVED_MATCHES.autoRetryMs;
+    save(this)
+      .catch((err: unknown) => {
+        log.error('Falha ao salvar a partida de quem caiu; nova tentativa em instantes', { room: this.code, err: String(err) });
+        return 'retry' as const;
+      })
+      .then((r) => {
+        this.suspending = false;
+        if (r !== 'full' || p.connected || this.status !== 'playing') return;
+        p.disconnectedAt = null;
+        this.forfeit(p.slot, 'disconnect');
+      })
+      .catch((err: unknown) => log.error('Falha ao encerrar a partida de quem caiu', { room: this.code, err: String(err) }));
+    return true;
   }
 
   /** Termina a pausa automática por queda (todos voltaram, o prazo dela venceu ou quem caiu abandonou). */

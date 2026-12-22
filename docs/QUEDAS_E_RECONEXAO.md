@@ -127,3 +127,32 @@ from client_diagnostics where kind = 'perf' order by created_at desc;
 
 Conclusão: hoje as quedas vêm de aparelho no limite (placa de vídeo), não da rede nem do servidor. O FPS por partida
 diz quais aparelhos e em que qualidade; as melhorias da Fase 3 (reenvio de ordens) cobrem as quedas curtas que sobram.
+
+## 22/12 — Quedas em computador lento, partida salva e tela que sumia (2.6.1)
+**O que os dados disseram (7 dias, 34 quedas).** 12 "cliente refez a conexão", 10 "ping sem resposta", 10 "cliente
+saiu" e 2 "conexão perdida"; 6 abandonos depois de 60 s fora de partidas entre humanos. O servidor estava folgado
+(no máximo 0,16 de 8 núcleos). A maior parte veio de computadores muito fracos, a 4–9 FPS já na qualidade Baixa.
+
+**Causas no jogo e correções**
+1. **Fila de snapshots.** Cada snapshot atrasado era aplicado inteiro; a 4 FPS a fila só crescia (ping de até 38 s) e o
+   sinal de vida só contava depois de ler a mensagem. Agora `GameClient` conta a vida na chegada (`onmessage`), entrega
+   no máximo um snapshot por quadro (`mergeSnapshots`: estado mais novo, eventos de todos) e dá uma volta de tolerância
+   quando a própria página travou (`STALL_MS`); a sonda espera 5 s. `DEAD_AFTER_PINGS*` não mudou: silêncio total é queda.
+2. **Servidor.** Só o pong contava. Agora qualquer mensagem conta (`RttTracker.heard`) e a conexão só é encerrada com 2
+   pongs perdidos **e** 20 s de silêncio (`DEAD_SILENCE_MS`).
+3. **Contra a IA, 60 s fora não é mais derrota.** `Room.autoSave` → `RoomManager.autoSuspend` põe a partida nas salvas
+   (`docs/PARTIDAS_SALVAS.md`). Entre humanos, tutorial e torneio, nada mudou.
+4. **Desempenho.** Níveis de colapso no KAICS (`collapseFloor`, só acima de 66 ms por quadro) e modo leve automático com
+   2 blocos seguidos abaixo de 12 FPS (`VerySlowWatch`; vale depois de recarregar).
+5. **Tela que sumia (erro de 20/12, `Uncaught ` vazio).** O ponto do erro era o `insertBefore` interno do React: algo de
+   fora tinha trocado os textos da página. Simulando o tradutor do navegador na 2.5.15, abrir e pausar uma pesquisa duas
+   vezes apaga a tela com a mesma mensagem. Agora `lib/domGuard.ts` tolera o nó trocado, a tela da partida tem
+   `notranslate` (nunca `translate="no"`, que desliga o i18n do jogo) e o `ErrorBoundary` remonta a interface. Que o
+   jogador usava o tradutor é muito provável, não confirmado: o `client_diag` agora manda nome, mensagem e pilha.
+
+O `perf` mandava a preferência de sombras do jogador; agora manda se elas estão mesmo ligadas (no Baixo já ficavam
+desligadas). Sem explicação ainda: o erro `promessa: Ma` de um iPhone.
+
+**Verificação.** Testes: `gameClient.test.ts`, `knps.test.ts`, `savedMatches.test.ts`, `paginaLenta.test.ts`. No navegador,
+o tradutor simulado foi reproduzido e corrigido. Com a CPU freada (2 FPS por 45 s) nem a versão antiga caiu: a queda por
+fila foi coberta só pelos testes, e o efeito real se confere nos dados depois de publicar.

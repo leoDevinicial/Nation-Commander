@@ -48,7 +48,12 @@ export function wireGameClient(): void {
         break;
       case 'suspended':
         useSavedStore.getState().set({ vote: null });
-        app.pushToast('info', 'Partida salva. Para continuar, abra "Partidas salvas" no menu.');
+        app.pushToast(
+          'info',
+          msg.auto
+            ? 'Sua conexão caiu e a partida contra a IA foi salva. Para continuar, abra "Partidas salvas" no menu.'
+            : 'Partida salva. Para continuar, abra "Partidas salvas" no menu.',
+        );
         void refreshLocalSaved();
         break;
       case 'saved_invite':

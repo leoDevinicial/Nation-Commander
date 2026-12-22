@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.6.1',
+    date: '22/12/2026',
+    items: [
+      'Menos quedas em computadores lentos: quando o jogo fica a poucos quadros por segundo, ele não acumula mais atualizações atrasadas nem se dá por desconectado, e o servidor espera mais antes de encerrar a conexão.',
+      'O jogo fica mais leve sozinho quando está muito lento, também no computador, e passa para o modo leve se continuar assim. Dá para voltar nas Configurações.',
+      'Partida contra a IA não vira mais derrota quando a sua conexão cai e você não volta em um minuto: ela vai para as Partidas salvas e continua de onde parou.',
+      'A tela não some mais quando o tradutor do navegador mexe na página durante o jogo.',
+    ],
+  },
+  {
     version: '2.6.0',
     date: '20/12/2026',
     items: [

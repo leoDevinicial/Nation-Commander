@@ -328,6 +328,11 @@ export const SAVED_MATCHES = {
   voteMs: 30_000,
   /** Reaberta: prazo para todos os comandantes voltarem antes de ela ser salva de novo. */
   waitMs: 10 * 60_000,
+  /** Salvamento automático por queda (22/12): vagas além do limite, para não perder a partida por falta de espaço. */
+  autoExtra: 3,
+  /** Banco fora do ar na hora de salvar sozinha: nova tentativa a cada tanto, até desistir. */
+  autoRetryMs: 30_000,
+  autoGiveUpMs: 10 * 60_000,
 } as const;
 
 export type ServerMessage =
@@ -347,7 +352,8 @@ export type ServerMessage =
   /** Votação encerrada sem salvar (recusa ou prazo). */
   | { t: 'suspend_vote_end'; reason: string }
   /** A partida foi salva e a sala fechada: volta ao menu. */
-  | { t: 'suspended'; code: string }
+  /** `auto`: a partida contra a IA foi salva sozinha porque o jogador caiu e não voltou no prazo (22/12). */
+  | { t: 'suspended'; code: string; auto?: true }
   /** Outro comandante reabriu uma partida salva de que você participa. */
   | { t: 'saved_invite'; code: string; by: string }
   /** Torneio diário (07/12): o estado para este jogador (pedido, mudança na lista ou abertura da sala). */

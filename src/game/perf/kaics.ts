@@ -38,6 +38,11 @@ export interface KnobSpec {
    * está muito abaixo da meta. Ausente = sem níveis de emergência.
    */
   emergencyFloor?: number;
+  /**
+   * Piso do colapso (≤ piso de emergência): só na descida rápida que começa abaixo de ~15 quadros por segundo
+   * (`KGPS_CONFIG.collapseMs`), em qualquer aparelho. Ausente = o piso de emergência.
+   */
+  collapseFloor?: number;
   /** Gargalos que reduzir este botão alivia. */
   helps: readonly Exclude<Bottleneck, 'unknown'>[];
   /** Custo visual (1 = imperceptível … 5 = muito visível) de descer do nível `from` para `from - 1`. */
@@ -49,6 +54,9 @@ export interface KnobSpec {
   attach?: () => void;
   detach?: () => void;
 }
+
+/** Nível mais baixo que o botão pode ter em qualquer situação. */
+export const lowestLevel = (s: Pick<KnobSpec, 'floor' | 'emergencyFloor' | 'collapseFloor'>): number => s.collapseFloor ?? s.emergencyFloor ?? s.floor;
 
 /** `blocked`: fixado por evidência de incompatibilidade com a GPU (ver `INCOMPATIBILITIES`). */
 export type KnobStatus = 'ok' | 'quarantined' | 'faulted' | 'blocked';
@@ -139,11 +147,11 @@ export class Kaics {
   /** Aceita um botão só se a declaração for coerente e o estado lido bater com o nível base. */
   register(spec: KnobSpec): boolean {
     // nada a adaptar (ex.: sombra já no tamanho mínimo): fica de fora, sem ser incidente
-    const lowest = spec.emergencyFloor ?? spec.floor;
+    const lowest = lowestLevel(spec);
     if (spec.levels.length < 2 || lowest === spec.baseline) return false;
     let problem: string | null = null;
     if (!(spec.floor >= 0 && spec.floor <= spec.baseline && spec.baseline < spec.levels.length)) problem = 'piso/nível base fora dos limites';
-    else if (!(lowest >= 0 && lowest <= spec.floor)) problem = 'piso de emergência acima do piso normal';
+    else if (!(lowest >= 0 && lowest <= (spec.emergencyFloor ?? spec.floor) && (spec.emergencyFloor ?? spec.floor) <= spec.floor)) problem = 'piso de emergência acima do piso normal';
     else {
       let current: number;
       try {
@@ -190,9 +198,10 @@ export class Kaics {
   }
 
   /** Nível mais baixo permitido agora para o botão (o de emergência só na descida rápida). */
-  minLevel(id: string, emergency = false): number {
+  minLevel(id: string, emergency = false, collapse = false): number {
     const k = this.knobs.get(id);
     if (!k) return 0;
+    if (emergency && collapse) return lowestLevel(k.spec);
     return emergency ? (k.spec.emergencyFloor ?? k.spec.floor) : k.spec.floor;
   }
 
@@ -273,7 +282,7 @@ export class Kaics {
       if (blocked) return { ok: false, reason: blocked };
       if (!this.userEnabled) return { ok: false, reason: 'qualidade adaptativa desligada' };
     }
-    const min = opts.force ? (k.spec.emergencyFloor ?? k.spec.floor) : this.minLevel(id, opts.emergency);
+    const min = opts.force || opts.emergency ? lowestLevel(k.spec) : k.spec.floor;
     if (!Number.isInteger(level) || level < min || level > k.spec.baseline) return { ok: false, reason: 'nível fora dos limites permitidos' };
     const before = this.level(id);
     if (before === level) {

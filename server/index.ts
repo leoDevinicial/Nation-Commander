@@ -230,13 +230,13 @@ wss.on('connection', (ws, req) => {
     return;
   }
   // KNPS: ping de protocolo a cada 5 s. O navegador responde sozinho (sem passar pela página): é o ping de rede real.
-  // Três sem resposta (~15 s, como antes) derrubam o socket morto.
+  // Sem resposta e sem nenhuma mensagem por 20 s (`DEAD_SILENCE_MS`), o socket está morto.
   ws.on('pong', () => {
     const rtt = conn.rtt.pong(Date.now());
     if (rtt !== null && conn.user) conn.send({ t: 'net', rtt: Math.round(rtt), region: region.label });
   });
   const heartbeat = setInterval(() => {
-    if (conn.rtt.missed >= 2) {
+    if (conn.rtt.dead(Date.now())) {
       conn.closeCause = 'ping sem resposta';
       return ws.terminate();
     }
@@ -250,6 +250,7 @@ wss.on('connection', (ws, req) => {
   }, 10_000);
 
   ws.on('message', (data, isBinary) => {
+    conn.rtt.heard(Date.now());
     if (isBinary) return;
     if (!conn.allowMessage()) {
       const v = ++conn.violations;

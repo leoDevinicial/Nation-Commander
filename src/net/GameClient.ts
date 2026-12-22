@@ -41,6 +41,17 @@ const DEAD_AFTER_PINGS = 3;
  * tempo passavam do prazo de reenvio.
  */
 const DEAD_AFTER_PINGS_IN_MATCH = 2;
+/** Ao voltar para a aba (ou a rede voltar): silêncio total por este tempo (ms) depois do ping é conexão morta. */
+const PROBE_MS = 5000;
+/**
+ * Intervalo do ping atrasado mais que isto (ms): quem parou foi a página (computador fraco, aba suspensa), não a rede. O
+ * que chegou nesse meio-tempo ainda está na fila do navegador: dá mais uma volta antes de concluir que caiu (22/12).
+ */
+const STALL_MS = 1500;
+/** Snapshot guardado para o próximo quadro sai no máximo depois disso (ms), mesmo sem quadro. */
+const HELD_MAX_MS = 1000;
+/** Eventos somados num snapshot guardado (como o teto do servidor em `carryEvents`). */
+const HELD_EVENTS_MAX = 4000;
 /** Mensagens que só o servidor remoto atende (o servidor local da partida contra a IA não tem rede nem banco). */
 const REMOTE_ONLY = new Set<ClientMessage['t']>(['feedback', 'client_diag', 'community_join', 'community_leave', 'community_say', 'community_report', 'community_mod', 'list_rooms', 'join_room', 'local_match']);
 /** Abrir a conexão e receber o `welcome` não pode passar disso (ms). */
@@ -65,6 +76,26 @@ interface PendingOrder {
   at: number;
   /** Já entregue a um socket aberto (pode ter se perdido se ele estava morto). */
   sent: boolean;
+}
+
+type SnapshotMsg = Extract<ServerMessage, { t: 'snapshot' }>;
+
+/**
+ * Junta dois snapshots inteiros seguidos num só (22/12): vale o estado do mais novo, com os eventos dos dois. Território e
+ * estradas só vêm quando mudam: os do primeiro continuam valendo se o segundo não trouxe outros.
+ */
+export function mergeSnapshots(a: SnapshotMsg, b: SnapshotMsg): SnapshotMsg {
+  const s: Snapshot = { ...b.s };
+  const events = a.s.events.length ? a.s.events.concat(b.s.events) : b.s.events;
+  s.events = events.length > HELD_EVENTS_MAX ? events.slice(-HELD_EVENTS_MAX) : events;
+  if (!s.territory) {
+    if (a.s.territory) s.territory = a.s.territory;
+    if (!s.roads && a.s.roads) {
+      s.roads = a.s.roads;
+      if (a.s.highways) s.highways = a.s.highways;
+    }
+  }
+  return { ...b, s };
 }
 
 /** Ordem que entra na numeração: tudo do jogador, menos a pilotagem do drone (10/s) e a batalha local das operações. */
@@ -99,8 +130,16 @@ export class GameClient {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private manualClose = false;
-  /** Pings enviados desde a última mensagem recebida. */
+  /** Pings enviados desde a última mensagem que chegou (na chegada, não depois de lida e aplicada). */
   private unanswered = 0;
+  /** Quando chegou a última mensagem desta conexão. */
+  private heardAt = 0;
+  private pingTickAt = 0;
+  private stallGrace = false;
+  /** Um snapshot já foi entregue e a página ainda não desenhou o quadro seguinte. */
+  private framePending = false;
+  private held: SnapshotMsg | null = null;
+  private heldTimer: ReturnType<typeof setTimeout> | null = null;
   private probeTimer: ReturnType<typeof setTimeout> | null = null;
   private openTimer: ReturnType<typeof setTimeout> | null = null;
   private wakeHooked = false;
@@ -198,16 +237,25 @@ export class GameClient {
     this.scheduleReconnect('Conexão instável: reconectando');
   }
 
-  /** Pergunta ao servidor se a conexão vive: sem resposta em 3 s, refaz. */
+  /**
+   * Pergunta ao servidor se a conexão vive: se nada chegar em `PROBE_MS`, refaz. Qualquer mensagem vale como resposta. Se a
+   * própria página travou nesse tempo (remontando a cena ao voltar para a aba), espera mais uma vez antes de decidir.
+   */
   private probe(): void {
     if (this.probeTimer) return;
     const ws = this.ws;
-    const before = this.unanswered;
+    const asked = this.now();
     this.sendPing();
-    this.probeTimer = setTimeout(() => {
-      this.probeTimer = null;
-      if (this.ws === ws && this.status === 'connected' && this.unanswered > before) this.dropDead();
-    }, 3000);
+    const wait = (from: number, last: boolean) => {
+      this.probeTimer = setTimeout(() => {
+        this.probeTimer = null;
+        if (this.ws !== ws || this.status !== 'connected' || this.heardAt > asked) return;
+        const now = this.now();
+        if (!last && now - from > PROBE_MS + STALL_MS) wait(now, true);
+        else this.dropDead();
+      }, PROBE_MS);
+    };
+    wait(asked, false);
   }
 
   private sendPing(): void {
@@ -234,6 +282,7 @@ export class GameClient {
     this.holdOrders = false;
     if (this.holdTimer) clearTimeout(this.holdTimer);
     this.holdTimer = null;
+    this.takeHeld();
     this.clearOpenTimer();
     this.stopPing();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
@@ -350,7 +399,6 @@ export class GameClient {
   /** Uma mensagem do servidor, já lida (`bytes`: tamanho que chegou pela rede, para o painel de conexão). */
   private receive(ws: WebSocket, msg: ServerMessage, bytes: number): void {
     if (this.ws !== ws) return;
-    this.unanswered = 0;
     this.stats.message(bytes, msg.t === 'snapshot');
     if (msg.t === 'snapshot') this.snapshotsFlowing = true;
     if (msg.t === 'welcome') {
@@ -387,13 +435,63 @@ export class GameClient {
       // diferença sobre o snapshot anterior: o resto do jogo sempre recebe o snapshot inteiro
       const full = this.delta.apply(msg.s as Snapshot | SnapshotDelta);
       if (!full) return;
-      msg = { ...msg, s: full };
+      return this.deliverSnapshot({ ...msg, s: full });
     }
+    // a ordem de chegada continua valendo: o snapshot guardado sai antes de qualquer outra mensagem
+    if (msg.t !== 'snapshot') this.flushHeld();
+    this.emit(msg);
+  }
+
+  private emit(msg: ServerMessage): void {
     for (const l of this.listeners) l(msg);
+  }
+
+  /**
+   * No máximo um snapshot aplicado por quadro (22/12). Com a página a 4 FPS chegavam 2 a 3 por quadro e cada um refazia
+   * tropas, prédios, névoa e painéis: a fila só crescia, o ping medido passava de 30 s e o navegador parava de ler a
+   * conexão, que o servidor dava como morta. Agora os que chegam antes do próximo quadro viram um só. Com o jogo fluido
+   * (10 por segundo contra 30 ou mais quadros) nada muda: cada um sai na hora.
+   */
+  private deliverSnapshot(msg: SnapshotMsg): void {
+    if (typeof requestAnimationFrame !== 'function' || (typeof document !== 'undefined' && document.hidden)) {
+      this.flushHeld();
+      this.emit(msg);
+      return;
+    }
+    if (this.framePending) {
+      this.held = this.held ? mergeSnapshots(this.held, msg) : msg;
+      this.heldTimer ??= setTimeout(() => this.flushHeld(), HELD_MAX_MS);
+      return;
+    }
+    this.emitInFrame(msg);
+  }
+
+  private emitInFrame(msg: SnapshotMsg): void {
+    this.framePending = true;
+    requestAnimationFrame(() => {
+      this.framePending = false;
+      const held = this.takeHeld();
+      if (held) this.emitInFrame(held);
+    });
+    this.emit(msg);
+  }
+
+  private takeHeld(): SnapshotMsg | null {
+    const held = this.held;
+    this.held = null;
+    if (this.heldTimer) clearTimeout(this.heldTimer);
+    this.heldTimer = null;
+    return held;
+  }
+
+  private flushHeld(): void {
+    const held = this.takeHeld();
+    if (held) this.emit(held);
   }
 
   private open(): void {
     if (!this.creds) return;
+    this.flushHeld();
     this.setStatus(this.attempts === 0 ? 'connecting' : 'reconnecting', this.lastDetail);
     let ws: WebSocket;
     try {
@@ -450,6 +548,12 @@ export class GameClient {
     };
 
     ws.onmessage = (ev) => {
+      // sinal de vida na chegada (22/12): antes só valia depois de descomprimida e aplicada, e um computador lento
+      // derrubava a própria conexão com mensagens esperando na fila
+      if (this.ws === ws) {
+        this.unanswered = 0;
+        this.heardAt = this.now();
+      }
       const data = ev.data as string | ArrayBuffer;
       // texto sem binário na frente: na hora; binário (ou texto atrás de um binário): em fila, na ordem de chegada
       if (typeof data === 'string' && this.pendingBinary === 0) {
@@ -522,7 +626,19 @@ export class GameClient {
 
   private startPing(): void {
     this.stopPing();
+    this.pingTickAt = this.now();
+    this.stallGrace = false;
     this.pingTimer = setInterval(() => {
+      const now = this.now();
+      const stalled = now - this.pingTickAt > PING_MS + STALL_MS;
+      this.pingTickAt = now;
+      // a página ficou parada: uma volta de tolerância para ler o que está na fila (só uma: conexão morta não se esconde)
+      if (stalled && !this.stallGrace) {
+        this.stallGrace = true;
+        this.sendPing();
+        return;
+      }
+      this.stallGrace = false;
       if (this.unanswered >= (this.snapshotsFlowing ? DEAD_AFTER_PINGS_IN_MATCH : DEAD_AFTER_PINGS)) {
         this.dropDead();
         return;

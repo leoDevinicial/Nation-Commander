@@ -120,7 +120,12 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
     conn.resume = msg.resume ?? null;
     const room = await deps.rooms.findOrRestore(conn.user.id);
     if (room && conn.user && deps.sessions.get(conn.user.id) === conn) room.reattach(conn);
-    else conn.send({ t: 'room', room: null });
+    else {
+      // a partida contra a IA dele foi salva sozinha enquanto estava fora (22/12): avisa onde ela está
+      const saved = deps.rooms.takeAutoSaved(conn.user.id);
+      if (saved) conn.send({ t: 'suspended', code: saved, auto: true });
+      conn.send({ t: 'room', room: null });
+    }
     // o ponto de retomada vale só para esta volta (depois o navegador já montou outros snapshots)
     conn.resume = null;
     return;

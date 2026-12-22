@@ -211,6 +211,121 @@ describe('partidas salvas pelo jogador (salvar e sair)', () => {
     expect(c.last('saved_list')!.items).toHaveLength(0);
   });
 
+  describe('contra a IA, quem cai e não volta no prazo não perde: a partida é salva (22/12)', () => {
+    async function dropped(store: MemoryMatchStore | null, now: { t: number }) {
+      const s = server(store, now);
+      const a = fakeConn();
+      await s.send(a.conn, { t: 'hello', protocol: PROTOCOL_VERSION, token: 'ok-ana' });
+      await s.send(a.conn, { t: 'create_room', mode: 'vs_ai', countryId: 'BRA' });
+      await s.send(a.conn, { t: 'start' });
+      const code = a.last('room')!.room!.code;
+      const room = s.rooms.get(code)!;
+      for (let i = 0; i < 60; i++) room.advance();
+      handleClose(a.conn, s.deps);
+      return { s, code, room, tick: room.tick };
+    }
+    const back = async (s: ReturnType<typeof server>) => {
+      const c = fakeConn();
+      await s.send(c.conn, { t: 'hello', protocol: PROTOCOL_VERSION, token: 'ok-ana' });
+      return c;
+    };
+
+    it('vai para as partidas salvas, avisa uma vez na volta e reabre do mesmo ponto', async () => {
+      const now = { t: 0 };
+      const store = new MemoryMatchStore(() => now.t);
+      const { s, code, room, tick } = await dropped(store, now);
+      now.t += 900;
+      loop(room);
+      await flush();
+      expect(s.rooms.get(code)).toBe(room); // ainda no prazo
+      now.t += 200;
+      loop(room);
+      await flush();
+      expect(s.rooms.get(code)).toBeUndefined();
+      expect([...store.rows.keys()]).toEqual([`~${code}`]);
+
+      const c = await back(s);
+      expect(c.last('suspended')).toMatchObject({ code, auto: true });
+      expect(c.last('room')?.room).toBeNull();
+      expect((await back(s)).last('suspended')).toBeUndefined();
+      const d = await back(s);
+      await s.send(d.conn, { t: 'saved_resume', code });
+      expect(s.rooms.get(code)!.tick).toBe(tick);
+      expect(s.rooms.get(code)!.sim!.players[0]!.defeated).toBe(false);
+      expect(s.rooms.get(code)!.paused).toBe(false);
+    });
+
+    it('voltou durante a gravação: a partida continua e não sobra cópia salva', async () => {
+      const now = { t: 0 };
+      const store = new MemoryMatchStore(() => now.t);
+      const { s, code, room } = await dropped(store, now);
+      const save = store.save.bind(store);
+      let release = () => {};
+      store.save = async (...args) => {
+        await new Promise<void>((r) => (release = r));
+        await save(...args);
+      };
+      now.t += 1100;
+      loop(room);
+      await flush();
+      const c = await back(s);
+      expect(c.last('match_start')).toBeDefined();
+      release();
+      await flush();
+      expect(s.rooms.get(code)).toBe(room);
+      expect(room.status).toBe('playing');
+      expect(store.rows.has(`~${code}`)).toBe(false);
+      expect(c.last('suspended')).toBeUndefined();
+    });
+
+    it('banco fora do ar: tenta de novo em vez de dar derrota; sem loja ou sem vaga, vale a regra antiga', async () => {
+      const now = { t: 0 };
+      const store = new MemoryMatchStore(() => now.t);
+      const { s, code, room } = await dropped(store, now);
+      const save = store.save.bind(store);
+      store.save = async () => {
+        throw new Error('fora do ar');
+      };
+      now.t += 1100;
+      loop(room);
+      await flush();
+      expect(room.status).toBe('playing');
+      store.save = save;
+      now.t += SAVED_MATCHES.autoRetryMs + 1;
+      loop(room);
+      await flush();
+      expect(s.rooms.get(code)).toBeUndefined();
+      expect(store.rows.has(`~${code}`)).toBe(true);
+
+      const t2 = { t: 0 };
+      const none = await dropped(null, t2);
+      t2.t += 1100;
+      loop(none.room);
+      await flush();
+      expect(none.room.status).toBe('ended');
+
+      const t3 = { t: 0 };
+      const full = new MemoryMatchStore(() => t3.t);
+      for (let i = 0; i < SAVED_MATCHES.maxPerUser + SAVED_MATCHES.autoExtra; i++) await full.save(`~F${i}AAA`, ['ana'], 'x');
+      const f = await dropped(full, t3);
+      t3.t += 1100;
+      loop(f.room);
+      await flush();
+      expect(f.room.status).toBe('ended');
+    });
+
+    it('entre humanos nada muda: quem não volta abandona', async () => {
+      const now = { t: 0 };
+      const s = server(new MemoryMatchStore(() => now.t), now);
+      const { b, room } = await pvp(s);
+      handleClose(b.conn, s.deps);
+      now.t += 1100;
+      loop(room);
+      await flush();
+      expect(room.status).toBe('ended');
+    });
+  });
+
   it('a retomada automática (reinício do servidor) nunca pega uma partida salva pelo jogador', async () => {
     const store = new MemoryMatchStore(() => 0);
     await store.save('~ABCDE', ['ana'], 'x');

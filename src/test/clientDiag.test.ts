@@ -83,4 +83,20 @@ describe('diagnóstico do navegador e modo leve (21/11)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('jogo muito lento: o modo leve guarda o motivo, para o texto certo nas Configurações (22/12)', () => {
+    useSettingsStore.getState().update({ quality: 'high' });
+    expect(diag.enterSafeMode('poucos FPS', true)).toBe(true);
+    expect(diag.safeModeInfo()).toMatchObject({ from: 'high', slow: true });
+    expect(useSettingsStore.getState().quality).toBe('low');
+  });
+
+  it('erro com mensagem vazia ainda diz o nome e onde foi (22/12)', () => {
+    const e = new Error('');
+    e.name = 'NotFoundError';
+    expect(diag.errorText(e)).toContain('NotFoundError');
+    expect(diag.errorText(e)).toContain('clientDiag.test');
+    expect(diag.errorText('texto')).toContain('texto');
+    expect(() => diag.errorText(undefined)).not.toThrow();
+  });
 });

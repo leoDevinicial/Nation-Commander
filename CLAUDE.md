@@ -9,8 +9,9 @@ Supabase para contas e histórico). O jogo é todo em português.
 >
 > **Branch de trabalho atual: `claude/brave-albattani-1o66ak`** (13/12, a partir de `8702170`, igual à
 > `claude/friendly-maxwell-ssxv7n`; ver seção 0.1 do handoff). Commits e push só nela, sem merge nem PR sem pedido do usuário.
+> **22/12:** a mais nova é a `claude/laughing-cray-h43f8q` (parte de `e57fcb6`, a 2.6.0 publicada; traz a 2.6.1, ainda não publicada).
 > **Outra conta assumindo?** Siga a seção "00. Checklist de chegada" do handoff: a branch nova parte da
-> `claude/brave-albattani-1o66ak` (a mais nova), nunca de uma branch antiga.
+> `claude/laughing-cray-h43f8q` (a mais nova), nunca de uma branch antiga.
 > **Publicar** (só quando o usuário disser "publica"): fast-forward da `claude/serene-bell-7cjnhp` até a branch de
 > trabalho, seção 0.0 do handoff. **O Railway atualiza sozinho** com o push na `claude/serene-bell-7cjnhp` (19/12, confirmado
 > pelo usuário): publicar reinicia o servidor, então só publicar quando o usuário pedir.
@@ -169,6 +170,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `client_diag` (gráficos perdidos, página que morreu na partida, erros; tabela `client_diagnostics`) e liga o modo leve sozinho.
   16/12 (1.8.36): FPS por partida no `client_diag` tipo `perf` (`lib/frameMeter.ts`; ao sair e a cada 10 min, com ping)
   e análise das quedas na seção de 16/12 do doc.
+  22/12 (2.6.1, seção do fim do doc): sinal de vida na chegada da mensagem, um snapshot por quadro (`mergeSnapshots`), 20 s de
+  silêncio no servidor (`DEAD_SILENCE_MS`), partida contra a IA salva em vez de derrota (`Room.autoSave`), níveis de colapso
+  (`collapseFloor`), `lib/domGuard.ts` + `ErrorBoundary` contra o tradutor do navegador (partida com `notranslate`).
 - Lote de 23/11 (`docs/LOTE_23_11_ESPIAO_EVENTOS_RANKING.md`): espião (`UNITS.spy`, furtivo em `canSee`, sabotagem
   `spy_sabotage`, fila do inimigo por `spyIntel`), visão da rede elétrica (`PowerGridLayer`, `PlayerPower.nets`) e
   alerta de apagão (`PowerAlert`), eventos globais (`shared/strategic/globalEvents.ts`, opção da sala `globalEvents`),

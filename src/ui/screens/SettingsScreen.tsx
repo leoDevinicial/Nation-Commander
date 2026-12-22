@@ -70,7 +70,9 @@ export function SettingsForm({ inGame = false }: { inGame?: boolean }) {
           {safe && (
             <div className="mt-2 flex flex-wrap items-center gap-2 rounded-[3px] border border-brass-400/50 bg-brass-400/10 px-2.5 py-2 text-xs text-ink-200">
               <TriangleAlert size={14} className="shrink-0 text-brass-400" aria-hidden />
-              <span className="min-w-0 flex-1">Modo leve ligado automaticamente porque os gráficos falharam neste aparelho.</span>
+              <span className="min-w-0 flex-1">
+                {safe.slow ? 'Modo leve ligado automaticamente porque o jogo estava muito lento neste aparelho.' : 'Modo leve ligado automaticamente porque os gráficos falharam neste aparelho.'}
+              </span>
               <button
                 className="btn min-h-8 px-2 py-1 text-xs"
                 onClick={() => {

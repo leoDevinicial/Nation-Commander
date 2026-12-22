@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GameClient } from '../net/GameClient.ts';
+import { GameClient, mergeSnapshots } from '../net/GameClient.ts';
 
 /** WebSocket de mentira: registra as instâncias e o que foi enviado; o teste decide quando abre e o que chega. */
 class FakeWs {
@@ -427,5 +427,92 @@ describe('GameClient: espera antes de reconectar (KNPS Fase 5)', () => {
       expect(FakeWs.all.length > 1).toBe(opened);
       c.disconnect();
     }
+  });
+});
+
+describe('GameClient: computador lento não derruba a própria conexão (22/12)', () => {
+  let frames: (() => void)[] = [];
+  beforeEach(() => {
+    FakeWs.all = [];
+    frames = [];
+    vi.stubGlobal('WebSocket', FakeWs);
+    vi.stubGlobal('requestAnimationFrame', (fn: () => void) => frames.push(fn));
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const frame = () => frames.splice(0).forEach((f) => f());
+  type Snap = { t: string; s: { tick: number; events: number[]; territory?: string; roads?: number[] } };
+  const connect = async () => {
+    const c = new GameClient('ws://x');
+    const got: Snap[] = [];
+    c.on((m) => got.push(m as never));
+    c.connect({ getToken: async () => null, guestId: 'g' });
+    await FakeWs.all[0]!.accept();
+    got.length = 0;
+    return { c, got, ws: FakeWs.all[0]! };
+  };
+  const snap = (tick: number, extra: object = {}) => ({ t: 'snapshot', paused: false, speed: 1, pausedBy: null, s: { tick, units: [], buildings: [], players: [], events: [tick], territoryVersion: 1, ...extra } });
+
+  it('vários snapshots no mesmo quadro viram um, sem perder eventos nem território; fluido, cada um sai na hora', async () => {
+    const { got, ws } = await connect();
+    for (const t of [2, 4, 6]) {
+      ws.recv(snap(t));
+      expect(got.at(-1)!.s.tick).toBe(t);
+      frame();
+    }
+    got.length = 0;
+    ws.recv(snap(8));
+    ws.recv(snap(10, { territory: 'T', roads: [1] }));
+    ws.recv(snap(12));
+    ws.recv(snap(14));
+    expect(got.map((m) => m.s.tick)).toEqual([8]);
+    frame();
+    expect(got.map((m) => m.s.tick)).toEqual([8, 14]);
+    expect(got[1]!.s).toMatchObject({ events: [10, 12, 14], territory: 'T', roads: [1] });
+    // outra mensagem não passa na frente do snapshot guardado
+    ws.recv(snap(16));
+    ws.recv({ t: 'chat', from: 'a', text: 'oi' });
+    expect(got.slice(2).map((m) => m.t)).toEqual(['snapshot', 'chat']);
+    // sem quadro (página travada), sai pelo tempo
+    ws.recv(snap(18));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(got.at(-1)!.s.tick).toBe(18);
+  });
+
+  it('estradas mais novas valem; território do primeiro continua', () => {
+    const m = mergeSnapshots(snap(1, { territory: 'A', roads: [1], highways: [9] }) as never, snap(2, { roads: [1, 2] }) as never) as unknown as Snap;
+    expect(m.s).toMatchObject({ tick: 2, territory: 'A', roads: [1, 2], events: [1, 2] });
+    expect(m.s).not.toHaveProperty('highways');
+  });
+
+  it('mensagem que chegou mas ainda não foi lida já conta como sinal de vida', async () => {
+    const { c, ws } = await connect();
+    // binário que nunca termina de ser lido
+    (c as unknown as { wire: { decode: () => Promise<never> } }).wire.decode = () => new Promise<never>(() => {});
+    for (let i = 0; i < 8; i++) {
+      (ws.onmessage as unknown as (ev: { data: ArrayBuffer }) => void)({ data: new ArrayBuffer(8) });
+      await vi.advanceTimersByTimeAsync(2500);
+    }
+    expect(c.status).toBe('connected');
+  });
+
+  it('página travada ganha uma volta de tolerância, mas conexão morta continua sendo percebida', async () => {
+    const { c } = await connect();
+    let now = 0;
+    c.now = () => now;
+    const tick = async (ms: number) => {
+      now += ms;
+      await vi.advanceTimersByTimeAsync(2500);
+    };
+    await tick(0);
+    await tick(2500);
+    await tick(2500);
+    await tick(9000); // travou 9 s: não conclui nada ainda
+    expect(c.status).toBe('connected');
+    await tick(9000); // de novo travada e nada chegou: aí é queda
+    expect(c.status).toBe('reconnecting');
   });
 });

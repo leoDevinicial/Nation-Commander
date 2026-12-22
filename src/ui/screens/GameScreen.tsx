@@ -290,7 +290,9 @@ export function GameScreen() {
   if (!match) return null;
 
   return (
-    <div className={`relative h-full w-full overflow-hidden ${reducedMotion ? 'reduce-motion' : ''}`}>
+    // `notranslate`: o tradutor do navegador congelava os números do painel e quebrava a tela (22/12); o jogo tem os
+    // próprios idiomas. Não usar `translate="no"` aqui: desligaria a tradução do próprio jogo (`i18n/dom.ts`)
+    <div className={`notranslate relative h-full w-full overflow-hidden ${reducedMotion ? 'reduce-motion' : ''}`}>
       <div ref={containerRef} className="absolute inset-0" />
       <div ref={battleRef} className={`absolute inset-0 ${battleActive ? '' : 'pointer-events-none invisible'}`} aria-hidden={!battleActive} />
       {/* troca de cena (teatro ↔ batalha): esmaecimento curto, sem salto brusco */}

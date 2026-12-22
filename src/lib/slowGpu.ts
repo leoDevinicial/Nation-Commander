@@ -50,6 +50,33 @@ export class SlowGpuWatch {
   }
 }
 
+/** Abaixo disso a partida não é só lenta: a página não dá conta do que recebe (22/12). */
+export const VERY_SLOW_FPS = 12;
+/** Blocos seguidos nesse estado para agir (~40 s): um combate pesado isolado não troca a qualidade de ninguém. */
+export const VERY_SLOW_BLOCKS = 2;
+
+/** Diz, uma vez, que a partida roda a pouquíssimos quadros por segundo de forma sustentada. */
+export class VerySlowWatch {
+  private elapsed = 0;
+  private sum = 0;
+  private frames = 0;
+  private bad = 0;
+  private fired = false;
+
+  add(ms: number): boolean {
+    if (this.fired || !(ms > 0) || ms > 1000) return false;
+    this.elapsed += ms;
+    if (this.elapsed < WARMUP_MS) return false;
+    this.sum += ms;
+    this.frames++;
+    if (this.sum < WINDOW_MS) return false;
+    this.bad = (this.frames * 1000) / this.sum < VERY_SLOW_FPS ? this.bad + 1 : 0;
+    this.sum = 0;
+    this.frames = 0;
+    return (this.fired = this.bad >= VERY_SLOW_BLOCKS);
+  }
+}
+
 export function slowGpuMuted(): boolean {
   try {
     return localStorage.getItem(KEY) === '1';

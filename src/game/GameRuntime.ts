@@ -162,6 +162,11 @@ const CARAVAN_ID_BASE = 1_000_000;
 const PERF_HUD_INTERVAL_MS = 500;
 /** Piso da resolução interna (pixels de desenho por pixel de tela). */
 const MIN_PIXEL_RATIO = 0.7;
+/** Piso da densidade no colapso (menos de 15 quadros por segundo): imagem borrada, mas o jogo responde. */
+const COLLAPSE_PIXEL_RATIO = 0.45;
+/** Níveis dos botões do KAICS (o primeiro só no colapso): sombras e animação das tropas distantes. */
+const SHADOW_EVERY = [8, 2, 1];
+const FAR_ANIM_EVERY = [4, 2, 1];
 /** Ultra+: quanto as sombras de nuvens escurecem a luz direta do sol (0–1). */
 const CLOUD_SHADOW_STRENGTH = 0.42;
 /** Peça que tapa o flare: malha opaca e visível (nem sprite, nem vidro, nem brilho). */
@@ -2277,7 +2282,7 @@ export class GameRuntime {
 
     const alpha = this.clock.alpha(now, this.paused, this.speed);
     // K-08: com o quadro pesado, tropas longe da câmera animam a cada 2 quadros (metade por vez)
-    const farR = this.farAnimEvery > 1 ? Math.max(30, this.cameraCtl.distance * 0.8) : Infinity;
+    const farR = this.farAnimEvery > 1 ? Math.max(30, this.cameraCtl.distance * 0.8) * (this.farAnimEvery > 2 ? 0.5 : 1) : Infinity;
     const camT = this.cameraCtl.target;
     // guarnição dos obuseiros: as peças desenham no lote desta cena durante o laço das tropas
     setTowedCrewLayer(this.towedCrew);
@@ -2295,7 +2300,7 @@ export class GameRuntime {
       v.setSelected(selected);
       // na visão aproximada a barra de vida (em escala do mundo) cobriria a tela: fica só no painel
       const far = farR !== Infinity && (v.renderPos.x - camT.x) ** 2 + (v.renderPos.y - camT.z) ** 2 > farR * farR;
-      const animate = !far || ((this.frameNo + t.snap.id) & 1) === 0;
+      const animate = !far || (this.frameNo + (t.snap.id >>> 0)) % this.farAnimEvery === 0;
       v.setLay(t.snap.lay, t.snap.aim);
       v.update(dt, t.snap.activity === 'moving' || t.snap.activity === 'chasing', aim, frac, (selected || frac < 0.999) && !this.cameraCtl.closeUp, this.camera, t.snap.activity === 'attacking', animate);
       v.setReload(t.snap.reload !== undefined && !this.cameraCtl.closeUp ? t.snap.reload : null, this.camera);
@@ -2557,13 +2562,15 @@ export class GameRuntime {
       kaics.register({
         id: 'shadowRate',
         label: 'Atualização das sombras',
-        levels: ['a cada 2 quadros', 'todo quadro'],
-        baseline: 1,
-        floor: 0,
+        levels: SHADOW_EVERY.map((n) => (n === 1 ? 'todo quadro' : `a cada ${n} quadros`)),
+        baseline: 2,
+        floor: 1,
+        // a pouquíssimos quadros por segundo a sombra fica quase parada: é uma passada inteira da cena a menos
+        collapseFloor: 0,
         helps: ['gpu', 'cpu'],
         stepCost: () => 2,
-        apply: (l) => (this.shadowInterval = l === 1 ? 1 : 2),
-        read: () => (this.shadowInterval === 1 ? 1 : this.shadowInterval === 2 ? 0 : -1),
+        apply: (l) => (this.shadowInterval = SHADOW_EVERY[l]!),
+        read: () => SHADOW_EVERY.indexOf(this.shadowInterval),
       });
     const fx = this.postFx;
     if (fx)
@@ -2653,7 +2660,7 @@ export class GameRuntime {
       baseline: 2,
       floor: 1,
       // no PC a vegetação para em 75% (o resto é com o consultor da próxima partida)
-      ...(deep ? { emergencyFloor: 0 } : {}),
+      ...(deep ? { emergencyFloor: 0 } : { collapseFloor: 0 }),
       helps: ['gpu', 'cpu'],
       stepCost: (from) => (from === 2 ? 3 : 4),
       apply: (l) => {
@@ -2701,13 +2708,14 @@ export class GameRuntime {
     kaics.register({
       id: 'farAnim',
       label: 'Animação das tropas distantes',
-      levels: ['a cada 2 quadros', 'todo quadro'],
-      baseline: 1,
-      floor: 0,
+      levels: FAR_ANIM_EVERY.map((n) => (n === 1 ? 'todo quadro' : `a cada ${n} quadros`)),
+      baseline: 2,
+      floor: 1,
+      collapseFloor: 0,
       helps: ['cpu'],
       stepCost: () => 1,
-      apply: (l) => (this.farAnimEvery = l === 1 ? 1 : 2),
-      read: () => (this.farAnimEvery === 1 ? 1 : this.farAnimEvery === 2 ? 0 : -1),
+      apply: (l) => (this.farAnimEvery = FAR_ANIM_EVERY[l]!),
+      read: () => FAR_ANIM_EVERY.indexOf(this.farAnimEvery),
     });
     const waves = this.terrain.waves;
     if (waves)
@@ -2776,17 +2784,20 @@ export class GameRuntime {
     const deep = this.kaics.device.value !== 'pc';
     this.resolutionBase = base;
     const extra = deep ? [0.3, 0.4, 0.5].filter((f) => base * f >= MIN_PIXEL_RATIO - 1e-6) : [];
-    const factors = [...extra, ...[0.6, 0.7, 0.8, 0.9, 1].filter((f) => base * f >= Math.min(base, MIN_PIXEL_RATIO) - 1e-6)];
+    const normal = [...extra, ...[0.6, 0.7, 0.8, 0.9, 1].filter((f) => base * f >= Math.min(base, MIN_PIXEL_RATIO) - 1e-6)];
+    const collapse = [0.3, 0.4, 0.5, 0.6].filter((f) => base * f >= COLLAPSE_PIXEL_RATIO - 1e-6 && f < normal[0]! - 1e-6);
+    const factors = [...collapse, ...normal];
     const ratios = factors.map((f) => (f === 1 ? base : base * f));
     const top = ratios.length - 1;
-    const resFloor = extra.length;
+    const resFloor = collapse.length + extra.length;
     this.kaics.register({
       id: 'resolution',
       label: 'Resolução interna',
       levels: factors.map((f) => `${Math.round(f * 100)}%`),
       baseline: top,
       floor: resFloor,
-      ...(extra.length ? { emergencyFloor: 0 } : {}),
+      ...(extra.length ? { emergencyFloor: collapse.length } : {}),
+      ...(collapse.length ? { collapseFloor: 0 } : {}),
       helps: ['gpu'],
       stepCost: (from) => (from <= resFloor ? 5 : from === top ? 2 : from === top - 1 ? 3 : 4),
       apply: (l) => {

@@ -4,7 +4,8 @@ import { gameClient } from '../net/client.ts';
 import { useAppStore } from '../state/useAppStore.ts';
 import { useSettingsStore } from '../state/useSettingsStore.ts';
 import { FrameMeter } from './frameMeter.ts';
-import type { GraphicsPreset } from './graphics.ts';
+import { PROFILES, type GraphicsPreset } from './graphics.ts';
+import { VerySlowWatch } from './slowGpu.ts';
 
 /**
  * Diagnóstico do navegador e modo leve automático (21/11).
@@ -39,6 +40,8 @@ interface SafeMode {
   shadows: boolean;
   reason: string;
   at: number;
+  /** Ligado porque a partida rodava a poucos quadros por segundo (22/12), não por falha dos gráficos. */
+  slow?: boolean;
 }
 
 /** Estado dos gráficos da partida, para a tela de jogo mostrar o aviso de recarregar. */
@@ -127,13 +130,20 @@ function flush(): void {
  * Passa para a qualidade mínima, guardando a anterior para o jogador voltar nas Configurações. Vale a partir da
  * próxima cena (a de agora já está montada). Não faz nada se a qualidade já é a mínima.
  */
-export function enterSafeMode(reason: string): boolean {
+export function enterSafeMode(reason: string, slow = false): boolean {
   const s = useSettingsStore.getState();
   if (s.quality === 'low' && !s.shadows) return false;
-  if (!read<SafeMode>(SAFE_KEY)) write(SAFE_KEY, { from: s.quality, shadows: s.shadows, reason, at: Date.now() } satisfies SafeMode);
+  if (!read<SafeMode>(SAFE_KEY)) write(SAFE_KEY, { from: s.quality, shadows: s.shadows, reason, at: Date.now(), ...(slow ? { slow: true } : {}) } satisfies SafeMode);
   s.update({ quality: 'low', shadows: false });
   reportDiag('safe_mode', `${reason} (antes: ${s.quality}${s.shadows ? ', sombras' : ''})`);
-  useAppStore.getState().pushToast('info', 'Os gráficos falharam neste aparelho: o jogo passou para o modo leve. Dá para voltar nas Configurações.');
+  useAppStore
+    .getState()
+    .pushToast(
+      'info',
+      slow
+        ? 'O jogo está muito lento neste aparelho e passou para o modo leve. Recarregue a página para aplicar agora (a partida continua). Dá para voltar nas Configurações.'
+        : 'Os gráficos falharam neste aparelho: o jogo passou para o modo leve. Dá para voltar nas Configurações.',
+    );
   return true;
 }
 
@@ -171,12 +181,18 @@ export function wasAbruptEnd(m: SessionMark | null, now: number): boolean {
 /** Quadros da partida (16/12): FPS medido no aparelho, mandado ao fim e a cada `PERF_EVERY_MS` (`perf`). */
 const PERF_EVERY_MS = 10 * 60_000;
 const meter = new FrameMeter();
+let verySlow = new VerySlowWatch();
 let perfRaf = 0;
 let perfLast = 0;
 let perfSent = 0;
 
 function perfFrame(t: number): void {
-  if (perfLast) meter.add(t - perfLast);
+  if (perfLast) {
+    meter.add(t - perfLast);
+    // a poucos quadros por segundo a página não dá conta nem da rede (22/12): modo leve a partir da próxima cena. No
+    // preset mínimo não há para onde ir: aí quem alivia é o ajuste durante a partida (KGPS)
+    if (verySlow.add(t - perfLast) && useSettingsStore.getState().quality !== 'low') enterSafeMode('poucos quadros por segundo na partida', true);
+  }
   perfLast = t;
   perfRaf = requestAnimationFrame(perfFrame);
   if (Date.now() - perfSent > PERF_EVERY_MS) sendPerf(false);
@@ -190,7 +206,7 @@ function sendPerf(final: boolean): void {
   if (!rep) return;
   const net = gameClient.stats.summary();
   const s = useSettingsStore.getState();
-  reportDiag('perf', JSON.stringify({ ...rep, final, quality: s.quality, shadows: s.shadows, pingP50: net.rttP50, pingP95: net.rttP95, unsent: net.unsentOrders }));
+  reportDiag('perf', JSON.stringify({ ...rep, final, quality: s.quality, shadows: s.shadows && PROFILES[s.quality].shadows, pingP50: net.rttP50, pingP95: net.rttP95, unsent: net.unsentOrders }));
 }
 
 /** A partida começou ou terminou nesta página (a tela de jogo avisa). */
@@ -205,6 +221,7 @@ export function setInMatch(v: boolean): void {
   if (!v) useGfxHealth.setState({ failed: false });
   if (v && !was && typeof requestAnimationFrame === 'function') {
     meter.reset();
+    verySlow = new VerySlowWatch();
     perfLast = 0;
     perfSent = Date.now();
     perfRaf = requestAnimationFrame(perfFrame);
@@ -243,6 +260,32 @@ export const gfxEvents = {
   },
 };
 
+/**
+ * Texto de um erro para o diagnóstico, com nome e o começo da pilha. O Chrome entrega vazia a mensagem do evento quando o
+ * erro é um `DOMException` relançado pelo React: o relatório de 20/12 dizia só "Uncaught" (22/12).
+ */
+export function errorText(err: unknown): string {
+  if (!(err instanceof Error) && !(typeof DOMException !== 'undefined' && err instanceof DOMException)) return String(err);
+  const head = `${err.name}: ${err.message}`;
+  const at = (err.stack ?? '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith('at ') || l.includes('@'))
+    .slice(0, 5)
+    .map((l) => l.replace(/https?:\/\/[^/]+\/(assets\/)?/g, ''))
+    .join(' | ');
+  return at ? `${head} | ${at}` : head;
+}
+
+let domRepaired = false;
+/** A proteção do DOM evitou um erro (uma vez por página basta para saber que o tradutor ou uma extensão está ativo). */
+export function noteDomRepair(what: string): void {
+  if (domRepaired) return;
+  domRepaired = true;
+  // fora da operação do React que está no meio
+  setTimeout(() => reportDiag('error', `página alterada por fora (tradutor ou extensão): ${what} reparado`), 0);
+}
+
 /** Liga o diagnóstico (uma vez, na abertura da página). */
 export function installClientDiag(): void {
   if (installed || typeof window === 'undefined') return;
@@ -265,6 +308,6 @@ export function installClientDiag(): void {
     reportDiag('error', text);
   };
   // só erros de script (falha ao carregar imagem ou som também dispara 'error', sem mensagem)
-  window.addEventListener('error', (e) => e.message && onError(`${e.message} @ ${String(e.filename).split('/').pop()}:${e.lineno}:${e.colno}`));
-  window.addEventListener('unhandledrejection', (e) => onError(`promessa: ${String((e.reason as Error)?.message ?? e.reason).slice(0, 300)}`));
+  window.addEventListener('error', (e) => e.message && onError(`${e.error ? errorText(e.error) : e.message} @ ${String(e.filename).split('/').pop()}:${e.lineno}:${e.colno}`));
+  window.addEventListener('unhandledrejection', (e) => onError(`promessa: ${errorText(e.reason)}`));
 }

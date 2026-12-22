@@ -38,7 +38,7 @@ export class RoomManager {
       ...deps,
       onEmpty: (r) => this.rooms.delete(r.code),
       onEnded: (r) => this.forget(r.code),
-      ...(store ? { onSuspend: (r: Room) => this.suspend(r) } : {}),
+      ...(store ? { onSuspend: (r: Room) => this.suspend(r), onAutoSuspend: (r: Room) => this.autoSuspend(r) } : {}),
     };
   }
 
@@ -145,6 +145,43 @@ export class RoomManager {
     this.savedTick.delete(room.code);
     this.remove(room);
     return true;
+  }
+
+  /** Quem teve a partida salva sozinha e ainda não voltou para saber (22/12): usuário → código. */
+  private readonly autoSaved = new Map<string, string>();
+
+  /** Código da partida salva por queda, uma vez só (para o aviso na volta do jogador). */
+  takeAutoSaved(userId: string): string | null {
+    const code = this.autoSaved.get(userId) ?? null;
+    this.autoSaved.delete(userId);
+    return code;
+  }
+
+  /**
+   * Salva sozinha a partida contra a IA de quem caiu e não voltou no prazo (22/12). Na mesma loja e com as mesmas regras de
+   * "Salvar e sair". Se o jogador voltar durante a gravação, ela é desfeita e a partida continua.
+   */
+  private async autoSuspend(room: Room): Promise<'saved' | 'back' | 'full'> {
+    if (!this.store) return 'full';
+    const users = room.userIds();
+    for (const u of users) if ((await this.savedCount(u)) >= SAVED_MATCHES.maxPerUser + SAVED_MATCHES.autoExtra) return 'full';
+    const save = room.toSave();
+    if (!save) return 'full';
+    delete save.suspendWait;
+    const key = suspendedKey(room.code);
+    await this.store.save(key, users, await this.codec.encode(save));
+    // apagada antes de a sala sair da memória: senão a volta do jogador reabriria a cópia em andamento
+    await this.store.remove(room.code).catch(() => undefined);
+    this.savedTick.delete(room.code);
+    if (room.players.some((p) => !p.isAI && p.connected)) {
+      await this.store.remove(key).catch(() => undefined);
+      return 'back';
+    }
+    log.info('Partida salva por queda', { room: room.code, tick: room.tick });
+    if (this.autoSaved.size > 2000) this.autoSaved.clear();
+    for (const u of users) this.autoSaved.set(u, room.code);
+    this.remove(room);
+    return 'saved';
   }
 
   /** Partidas salvas do usuário (as vencidas são apagadas aqui) e as reabertas esperando por ele. */

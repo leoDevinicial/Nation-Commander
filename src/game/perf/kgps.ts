@@ -41,7 +41,7 @@
  * Nunca mexe em regras, simulação, névoa de guerra, fronteiras, seleção ou interface.
  */
 import { FrameWindow, STALL_MS, classifyBottleneck, estimateRefreshHz, percentile, type Bottleneck, type BottleneckSource, type WindowStats } from './stats.ts';
-import type { Kaics, KnobEntry } from './kaics.ts';
+import { lowestLevel, type Kaics, type KnobEntry } from './kaics.ts';
 import type { DeviceClass, Observed, TargetPolicy } from './device.ts';
 
 export const KGPS_CONFIG = {
@@ -93,6 +93,8 @@ export const KGPS_CONFIG = {
   /** Mini-janela entre os passos da descida (depois do assentamento). */
   emergencyProbeMs: 500,
   emergencyMaxStepsPerRound: 3,
+  /** Colapso (22/12): descida que começa acima disso (ms por quadro, < 15 qps) usa também os níveis de colapso. */
+  collapseMs: 66,
   /** Depois de uma descida com ganho, nenhuma subida por 10 s. */
   stabilizeMs: 10_000,
   // ---- v2: limite externo (R-TGT-04)
@@ -590,7 +592,7 @@ export class Kgps {
     let applied = 0;
     for (const [id, k] of this.kaics.knobs) {
       if (k.status !== 'ok') continue;
-      const lowest = k.spec.emergencyFloor ?? k.spec.floor;
+      const lowest = lowestLevel(k.spec);
       const level = this.kaics.level(id);
       for (let f = lowest + 1; f <= k.spec.baseline; f++) {
         const c = k.spec.stepCost(f);
@@ -756,7 +758,7 @@ export class Kgps {
     return s.p50 > this.budget * this.cfg.emergencyP50 && !this.looksLocked30(s);
   }
 
-  private candidate(now: number, emergency = false, bottleneck?: Bottleneck): { id: string; from: number; to: number } | null {
+  private candidate(now: number, emergency = false, bottleneck?: Bottleneck, collapse = false): { id: string; from: number; to: number } | null {
     // dentro de uma cadeia, vale o diagnóstico do começo (a tela arredonda as medidas do meio)
     const b = bottleneck ?? (this.chain.length ? this.chainBottleneck : this.lastBottleneck);
     // descida rápida: menor custo visual por ganho esperado (o ganho aprendido neste aparelho, ou um
@@ -767,7 +769,7 @@ export class Kgps {
       if ((this.degradeBan.get(id) ?? 0) > now) continue;
       if (b !== 'unknown' && !k.spec.helps.includes(b)) continue;
       const level = this.kaics.level(id);
-      if (level < 0 || level <= this.kaics.minLevel(id, emergency)) continue;
+      if (level < 0 || level <= this.kaics.minLevel(id, emergency, collapse)) continue;
       const cost = k.spec.stepCost(level);
       const gain = Math.min(0.6, Math.max(0.01, this.expectedGain(id) ?? this.cfg.defaultGain));
       const better = !best || (emergency ? cost / gain < best.cost / best.gain - 1e-9 : cost < best.cost || (cost === best.cost && gain > best.gain + 1e-9));
@@ -941,7 +943,7 @@ export class Kgps {
       }
       return false;
     }
-    if (!this.candidate(now, true, this.lastBottleneck)) return false;
+    if (!this.candidate(now, true, this.lastBottleneck, s.p50 > this.cfg.collapseMs)) return false;
     this.emergency = { start: s, bottleneck: this.lastBottleneck, applied: [], phase: 'stepping' };
     this.push(now, 'emergency', `Descida rápida: ${why}`);
     // a descida inteira conta como uma mudança no vigia de oscilação
@@ -958,7 +960,7 @@ export class Kgps {
     let done = 0;
     let tries = 0;
     while (done < n && tries++ < 12) {
-      const c = this.candidate(now, true, e.bottleneck);
+      const c = this.candidate(now, true, e.bottleneck, e.start.p50 > this.cfg.collapseMs);
       if (!c) break;
       const r = this.kaics.set(c.id, c.to, { emergency: true });
       if (!r.ok) {

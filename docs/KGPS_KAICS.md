@@ -576,3 +576,9 @@ isso recompila shaders e trava o jogo). Ficam com o consultor da próxima partid
 | Aprende com a partida (Onda 2) | consultor e aviso por aparelho testados; nunca troca o preset sozinho |
 | Sabe quando o aparelho esquenta (Onda 2) | T-16: indício marcado como hipótese, só segura subidas |
 | Mede quando dá (Onda 2) | tempo de GPU com filtro de leituras impossíveis; evidência medida × estimada |
+
+## Níveis de colapso (22/12, 2.6.1)
+Abaixo dos pisos normais e de emergência, um botão pode declarar `collapseFloor`. Esses níveis só entram quando a descida
+rápida começa acima de 66 ms por quadro (`KGPS_CONFIG.collapseMs`, ~15 FPS), em qualquer aparelho, também no PC:
+resolução até 0,45, vegetação mínima, sombras a cada 8 quadros e animação ao longe a cada 4. Os índices dos níveis
+mudaram: `GRAPHICS_REVISION = 3` descarta os perfis aprendidos.

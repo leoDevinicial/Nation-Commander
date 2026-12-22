@@ -27,12 +27,34 @@ export function regionFromEnv(env: Record<string, string | undefined>): RegionIn
   };
 }
 
+/** Conexão sem dar nenhum sinal (nem pong, nem mensagem) por este tempo é dada como morta. */
+export const DEAD_SILENCE_MS = 20_000;
+
 /** Pings de rede de uma conexão (janela das últimas 12 medições, ~1 min). */
 export class RttTracker {
   private samples: number[] = [];
   private sentAt: number | null = null;
   /** Pings seguidos sem resposta. */
   missed = 0;
+  private heardAt: number;
+
+  constructor(now: number = Date.now()) {
+    this.heardAt = now;
+  }
+
+  /** Chegou qualquer mensagem do navegador: ele está vivo, mesmo com o pong atrasado. */
+  heard(now: number): void {
+    this.heardAt = now;
+  }
+
+  /**
+   * Conexão morta: pings seguidos sem resposta **e** silêncio total. Só o pong não basta (22/12): num computador lento, a
+   * página não dá conta de ler o que chega, o navegador para de ler o socket e o pong fica preso atrás dos dados, mas as
+   * mensagens do jogador continuam chegando.
+   */
+  dead(now: number): boolean {
+    return this.missed >= 2 && now - this.heardAt >= DEAD_SILENCE_MS;
+  }
 
   sent(now: number): void {
     if (this.sentAt !== null) this.missed++;
@@ -41,6 +63,7 @@ export class RttTracker {
 
   /** Resposta do navegador; devolve o RTT medido (ms) ou null se não havia ping pendente. */
   pong(now: number): number | null {
+    this.heardAt = now;
     if (this.sentAt === null) return null;
     const rtt = Math.max(0, now - this.sentAt);
     this.sentAt = null;

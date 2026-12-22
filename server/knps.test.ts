@@ -440,6 +440,23 @@ describe('KNPS-08: região do servidor', () => {
     expect(agg.summary()).toEqual({ '<50ms': 1, '<100ms': 0, '<150ms': 2, '<200ms': 0, '<300ms': 1, '>=300ms': 1 });
   });
 
+  it('pong atrasado não derruba quem continua mandando mensagens; silêncio total, sim (22/12)', async () => {
+    const { RttTracker, DEAD_SILENCE_MS } = await import('./knps/region.ts');
+    const t = new RttTracker(0);
+    // computador lento: nenhum pong por 1 min, mas a página manda o ping dela a cada 2,5 s
+    for (let now = 0; now <= 60_000; now += 2500) {
+      if (now % 5000 === 0) {
+        expect(t.dead(now)).toBe(false);
+        t.sent(now);
+      }
+      t.heard(now);
+    }
+    expect(t.missed).toBeGreaterThan(2);
+    // sumiu de vez
+    expect(t.dead(60_000 + DEAD_SILENCE_MS - 1)).toBe(false);
+    expect(t.dead(60_000 + DEAD_SILENCE_MS)).toBe(true);
+  });
+
   it('o lobby mostra o ping de rede de cada humano (arredondado), nunca de bot', async () => {
     const r = room();
     await r.send({ t: 'hello', protocol: PROTOCOL_VERSION, token: 'ana' });
