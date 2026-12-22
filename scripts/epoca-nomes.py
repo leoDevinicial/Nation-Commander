@@ -46,10 +46,12 @@ def load(year):
 
 
 # maior corpo de cada degrau na visão inteira (px em ~290 px por unidade): caixa maior que isso não ajuda, melhor centrar
-CAP = [25, 19, 12.5, 10]
+CAP = [23, 19, 12.5, 10]
+
+TILT = -8
 
 
-def best(poly, aspect, turn, limit):
+def best(poly, aspect, turn, limit, tilt=0):
     """Maior caixa de proporção `aspect` dentro do polígono; prefere o texto na horizontal e perto do meio do país."""
     x0, y0, x1, y1 = poly.bounds; ok = prep(poly); c = poly.centroid; diag = math.hypot(x1 - x0, y1 - y0)
     def size(x, y, a, lo=0.0, floor=0.0):
@@ -71,7 +73,7 @@ def best(poly, aspect, turn, limit):
                 for a in angs:
                     k = weight(x, y, a); w = size(x, y, a, floor=top[0] / k)
                     if w * k > top[0]: top = (w * k, (x, y, w, w / aspect, a))
-    scan(np.linspace(x0, x1, 23)[1:-1], np.linspace(y0, y1, 23)[1:-1], sorted(range(-turn, turn + 1, 10), key=abs) if turn else [0])
+    scan(np.linspace(x0, x1, 23)[1:-1], np.linspace(y0, y1, 23)[1:-1], sorted(range(-turn, turn + 1, 10), key=abs) if turn else [tilt])
     if not top[1]: return None
     for step in (1 / 40, 1 / 110):
         x, y, _, _, a = top[1]; dx, dy = (x1 - x0) * step, (y1 - y0) * step
@@ -88,7 +90,11 @@ def one(job):
     em = .92 if rank < 2 else .66
     lim = lambda n: n * em * CAP[rank] / 290 / .86
     words = text.split(' '); boxes = [best(poly, len(text) * em / .95, turn, lim(len(text)))]
-    if len(words) > 1:
+    if rank == 0:
+        # Rússia e URSS: uma linha só, deitada no eixo do território (sobe para o leste)
+        # largura fixa (texto no teto + folga nas pontas): sobra para a busca escolher o lugar mais central
+        boxes = [best(poly, len(text) * em / .95, 0, .0755 * len(text), TILT)]
+    elif len(words) > 1:
         cut = min(range(1, len(words)), key=lambda i: max(len(' '.join(words[:i])), len(' '.join(words[i:]))))
         n = max(len(' '.join(words[:cut])), len(' '.join(words[cut:])))
         boxes.append(best(poly, n * em / 2.1, turn, lim(n)))

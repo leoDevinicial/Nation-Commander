@@ -135,7 +135,7 @@ interface MapLabel {
 }
 const LABELS: Record<1 | 2, MapLabel[]> = { 1: labels['1914'], 2: labels['1939'] };
 /** Teto do corpo por degrau, na visão inteira: poucos tamanhos, para o mapa ler como um conjunto. */
-const RANK_SIZE = [25, 19, 12.5, 10];
+const RANK_SIZE = [23, 19, 12.5, 10];
 /** Altura da maiúscula da Besley, em relação ao corpo. */
 const CAP_H = 0.7;
 
