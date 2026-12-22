@@ -14,6 +14,7 @@ import type { SandField } from './sandField.ts';
 import { SHIP_PROFILES, ShipFloat, type ShipClass } from './water/ShipFloat.ts';
 import { waterField } from './water/WaterField.ts';
 import { contactsFor, FLAT_GROUND, VEHICLE_PROFILES, VehicleMotion, vehicleClass, type VehicleGround } from './vehicleMotion.ts';
+import { CargoChutes, SquadChutes } from './parachute.ts';
 import { TowedRig, type TowedFrame } from './towedRig.ts';
 
 /**
@@ -363,11 +364,14 @@ export class UnitVisual {
   private tube: THREE.Group | null = null;
   private tubeOpen = 0;
   private tubeWant = false;
-  /** Paraquedas (C-5): fração da descida que falta (1 → 0), segundos totais e o tempo do murchar no pouso. */
-  private chute: THREE.Group | null = null;
+  /** Paraquedas (C-5): fração da descida que falta (1 → 0), segundos totais e se já pousou (`parachute.ts`). */
+  private chute: SquadChutes | CargoChutes | null = null;
   private fall = 0;
   private fallSecs = 3;
-  private collapse = -1;
+  private landed = false;
+  /** Pouso da tropa a pé: 1 no toque, some em meio segundo (os joelhos dobram e absorvem a queda). */
+  private touch = 0;
+  private readonly hangSway = { x: 0, z: 0 };
   private readonly muzzleLocal: THREE.Vector3;
   /** Posição renderizada (interpolada) no plano. */
   readonly renderPos = new THREE.Vector2();
@@ -581,46 +585,60 @@ export class UnitVisual {
 
   setDescent(frac: number | undefined, secs: number | undefined, dt: number): void {
     if (frac !== undefined) {
-      if (!this.chute) {
-        this.chute = parachute(UNITS[this.type].armor === 'vehicle', this.owner);
-        this.group.add(this.chute);
+      if (!this.chute || this.landed) {
+        this.chute?.dispose();
+        const since = (1 - frac) * (secs ?? this.fallSecs);
+        if (this.squad) {
+          // uma cúpula por soldado, presa nos ombros dele (referencial do corpo)
+          this.chute = new SquadChutes(
+            this.owner,
+            this.squad.men.map((m) => ({ x: m.def.hip[0], y: m.def.hip[1] + m.def.shoulder[1], z: m.def.hip[2], seed: m.seed })),
+            since,
+          );
+          this.body.add(this.chute.group);
+        } else {
+          this.chute = new CargoChutes(this.owner, since);
+          this.group.add(this.chute.group);
+        }
         this.fall = frac;
-        this.collapse = -1;
+        this.landed = false;
       }
       this.fallSecs = secs ?? this.fallSecs;
       this.fall = Math.max(0, this.fall - dt / Math.max(0.5, this.fallSecs));
-      // o snapshot manda a fração certa: se o relógio local se afastou, aproxima
-      if (Math.abs(this.fall - frac) > 0.12) this.fall += (frac - this.fall) * 0.5;
-    } else if (this.chute) {
-      this.fall = 0;
-      if (this.collapse < 0) this.collapse = 0;
-    }
-    if (!this.chute) return;
-    const t = performance.now() / 1000 + this.id;
-    if (this.collapse >= 0) {
-      // pousou: a cúpula desce e murcha em meio segundo
-      this.collapse += dt;
-      const k = Math.min(1, this.collapse / 0.6);
-      this.chute.scale.set(1 + k * 0.4, Math.max(0.02, 1 - k), 1 + k * 0.4);
-      this.chute.position.y = -k * 0.8;
-      if (k >= 1) {
-        this.chute.removeFromParent();
-        this.chute = null;
-        this.collapse = -1;
-      }
+      // o snapshot manda a fração certa: o relógio local se aproxima dela sem salto
+      this.fall += (frac - this.fall) * (1 - Math.exp(-dt * (Math.abs(this.fall - frac) > 0.12 ? 8 : 1)));
+      if (this.chute instanceof CargoChutes) {
+        // a carga balança como um pêndulo preso no anel dos tirantes
+        const s = this.chute.fall(this.fall, dt, this.id, this.hangSway);
+        this.chute.group.rotation.y = -this.facing;
+        this.group.rotation.set(s.x, 0, s.z);
+      } else this.chute.fall(this.fall, dt);
       return;
     }
-    this.chute.rotation.z = Math.sin(t * 1.7) * 0.07;
-    this.chute.rotation.x = Math.sin(t * 1.3 + 1) * 0.05;
-    this.body.rotation.x = Math.sin(t * 1.7 + 0.4) * 0.06;
+    if (!this.chute) return;
+    if (!this.landed) {
+      this.landed = true;
+      this.fall = 0;
+      this.touch = 1;
+      this.group.rotation.set(0, 0, 0);
+      this.group.position.y -= this.dropY;
+      this.group.updateMatrixWorld(true);
+      // a lona fica onde caiu: sai da tropa, que já pode andar
+      this.group.parent?.attach(this.chute.group);
+    }
+    if (!this.chute.ground(dt)) {
+      this.chute.dispose();
+      this.chute = null;
+    }
   }
 
+  private dropY = 0;
   /** Altura de queda que o paraquedas soma à posição (0 no chão). */
   private get airborne(): number {
-    if (!this.chute || this.collapse >= 0) return 0;
-    // desacelera perto do chão (o paraquedas freia)
+    if (!this.chute || this.landed) return (this.dropY = 0);
+    // cai depressa até a cúpula encher; daí em diante desce firme até o chão
     const f = this.fall;
-    return DROP_HEIGHT * (f * (0.35 + 0.65 * f));
+    return (this.dropY = DROP_HEIGHT * (f * (0.35 + 0.65 * f)));
   }
 
   /** Submarino Lançador (03/11): abre a tampa do tubo da frente na preparação e fecha depois da saída do míssil. */
@@ -926,6 +944,11 @@ export class UnitVisual {
   private poseSquad(dt: number, step: number, aimRel: number | null, moving: boolean): void {
     const sq = this.squad;
     if (!sq) return;
+    // pendurado no paraquedas (22/12): pernas juntas e soltas; no toque, os joelhos dobram
+    const jump = this.chute instanceof SquadChutes && !this.landed ? this.chute : null;
+    this.touch = Math.max(0, this.touch - dt * 1.8);
+    const soak = Math.sin(Math.min(1, this.touch) * Math.PI * 0.5) * this.touch;
+    if (jump) aimRel = null;
     sq.clock += dt;
     // rumo do corpo: segue o da tropa com atraso (a simulação vira de uma vez); a velocidade de giro inclina na curva
     // furtivo (espião, 14/12): tudo mais macio (vira em arco, arranca e para sem tranco)
@@ -967,7 +990,7 @@ export class UnitVisual {
     if (vGait > v) g.contact *= v / vGait;
     sq.phase = (sq.phase + g.cadence * dt) % 1;
     // peso da marcha: 0 parado, 1 andando (os pés vão da base parada para o ciclo)
-    const gwSquad = Math.max(smoothstep(0.04, 0.5, v), turning);
+    const gwSquad = jump ? 0 : Math.max(smoothstep(0.04, 0.5, v), turning);
     const roll = THREE.MathUtils.clamp(-sq.turn * v * 0.035, -0.14, 0.14);
     const L1 = LEG.thigh;
     for (let i = 0; i < sq.men.length; i++) {
@@ -1005,6 +1028,13 @@ export class UnitVisual {
           f.y += ((j === 0 ? LEG.sole : KNEEL.toeY) - f.y) * kn;
           f.pitch += ((j === 0 ? 0 : KNEEL.toePitch) - f.pitch) * kn;
         }
+        if (jump) {
+          // perto do chão as pernas se juntam à frente, prontas para o toque
+          const ready = 1 - smoothstep(0.05, 0.3, this.fall);
+          f.x = 0.02 + 0.05 * ready + 0.025 * Math.sin(sq.clock * 2.1 + man.seed + j * 0.7) * (1 - ready);
+          f.y = LEG.sole + 0.012 + 0.03 * ready;
+          f.pitch = -0.45 * (1 - ready);
+        }
       }
       // quadril: desce com a velocidade (joelhos dobrados) e na base de tiro; sobe e desce pouco no ciclo; nunca
       // acima do que os pés de apoio alcançam
@@ -1012,6 +1042,7 @@ export class UnitVisual {
       // furtivo parado: joelhos um pouco dobrados, pronto para sair
       let hy = d.hip[1] - g.crouch * gw - (0.004 + 0.018 * sneak) * (1 - gw) - 0.022 * st + Math.cos(mid) * g.bob * gw;
       hy += (KNEEL.hip - hy) * kn;
+      hy -= 0.13 * soak;
       hy += Math.sin(sq.clock * 1.6 * pr.tempo + man.seed) * 0.0025 * (1 - gw);
       for (const f of feet) if (f.planted || gw < 1) hy = Math.min(hy, hipReach(f.x, f.y));
       // aceleração vertical do quadril (empurra a arma: a massa à frente do ombro balança com o corpo)
@@ -1030,7 +1061,7 @@ export class UnitVisual {
       for (let j = 0; j < 2; j++) {
         const f = feet[j]!;
         solveLeg(hy, f.x, f.y, leg);
-        const z = hz + LEG_SIDE[j]! * (1 + pr.width * 4 * (1 - gw));
+        const z = hz + LEG_SIDE[j]! * (jump ? 0.8 : 1 + pr.width * 4 * (1 - gw));
         tmpQ.setFromAxisAngle(Z_AXIS, leg.thigh);
         thighs.setMatrixAt(man.legSlot + j, legM.compose(tmpV.set(hx, hy, z), tmpQ, ONE).premultiply(pelvisM));
         const kx = hx + Math.sin(leg.thigh) * L1;
@@ -1049,7 +1080,7 @@ export class UnitVisual {
       }
       // tronco: inclina com a velocidade e a base de tiro, mais ao arrancar e para trás ao frear (mola que assenta);
       // gira para o alvo (o que o quadril não girou); ombros contra o passo
-      const leanWant = g.lean * gw + 0.13 * st + 0.09 * kn + 0.06 * sneak * (1 - gw) + pr.slump * (1 - st) + THREE.MathUtils.clamp(sq.accel * 0.03 * dir, -0.12, 0.16) * (1 - 0.5 * sneak);
+      const leanWant = 0.45 * soak + g.lean * gw + 0.13 * st + 0.09 * kn + 0.06 * sneak * (1 - gw) + pr.slump * (1 - st) + THREE.MathUtils.clamp(sq.accel * 0.03 * dir, -0.12, 0.16) * (1 - 0.5 * sneak);
       spring(man.lean, leanWant, 7 - 2.5 * sneak, 0.65 + 0.2 * sneak, dt);
       // olhar em volta (parado sem alvo; o furtivo mais e mais vezes, e andando dá uma olhada para trás de vez em
       // quando): agora é a cabeça que olha, e o tronco só acompanha um pouco
@@ -1141,6 +1172,24 @@ export class UnitVisual {
         poseArm(d.bones[j]!, shoulderM, armsM, clav, upperM, foreM, undefined, Math.min(1, low));
         for (const mesh of sq.parts[d.upper[j]!]!) mesh.setMatrixAt(man.upperSlot[j]!, upperM);
         for (const mesh of sq.parts[d.fore[j]!]!) mesh.setMatrixAt(man.foreSlot[j]!, foreM);
+      }
+      const air = jump?.matrixOf(i);
+      if (air) {
+        // tudo que é deste soldado vai junto para o ar, preso à cúpula dele
+        const lift = (list: THREE.InstancedMesh[], slot: number) => {
+          for (const mesh of list) {
+            mesh.getMatrixAt(slot, legM);
+            mesh.setMatrixAt(slot, legM.premultiply(air));
+          }
+        };
+        for (let j = 0; j < 2; j++) {
+          lift([thighs, shins, footMesh], man.legSlot + j);
+          lift(sq.parts[d.upper[j]!]!, man.upperSlot[j]!);
+          lift(sq.parts[d.fore[j]!]!, man.foreSlot[j]!);
+        }
+        lift(sq.parts[d.torso]!, man.torsoSlot);
+        lift(sq.parts[d.head]!, man.headSlot);
+        lift(sq.parts[d.arms]!, man.armsSlot);
       }
     }
     for (const list of sq.parts) for (const mesh of list) mesh.instanceMatrix.needsUpdate = true;
@@ -1785,6 +1834,7 @@ export class UnitVisual {
   }
 
   dispose(): void {
+    this.chute?.dispose();
     this.towed?.dispose();
     for (const w of this.wheelSets) w.mesh.dispose();
     this.dust = null;
@@ -1831,55 +1881,3 @@ function navHaloMaterial(color: string): THREE.SpriteMaterial {
 
 /** Altura (mundo) de onde as tropas saem do C-5. */
 const DROP_HEIGHT = 12;
-
-/**
- * Paraquedas low poly: cúpula facetada em gomos (cor da nação alternada com branco), cordas até a tropa e, no veículo,
- * três cúpulas maiores sobre um palete. Geometrias compartilhadas; a cor vem do material da nação.
- */
-function parachute(vehicle: boolean, owner: number): THREE.Group {
-  const g = new THREE.Group();
-  const accent = accentMaterial(owner);
-  const white = sharedMaterial('chute-white', () => new THREE.MeshStandardMaterial({ color: '#eceae2', roughness: 0.85, side: THREE.DoubleSide, flatShading: true }));
-  const cord = sharedMaterial('chute-cord', () => new THREE.MeshBasicMaterial({ color: '#2a2b2c' }));
-  const r = vehicle ? 1.15 : 0.6;
-  // cúpula: meia esfera achatada em 8 gomos; os gomos ímpares em branco
-  const gore = (i: number) =>
-    sharedGeometry(`chute-gore-${r}-${i}`, () => new THREE.SphereGeometry(r, 1, 3, (i / 8) * Math.PI * 2, Math.PI / 4, 0, Math.PI / 2.4).scale(1, 0.55, 1));
-  const canopy = (x: number, z: number, y: number) => {
-    const c = new THREE.Group();
-    for (let i = 0; i < 8; i++) c.add(new THREE.Mesh(gore(i), i % 2 ? white : accent));
-    c.position.set(x, y, z);
-    g.add(c);
-    // cordas da borda da cúpula até o engate
-    const lineGeo = sharedGeometry('chute-line', () => new THREE.CylinderGeometry(0.008, 0.008, 1, 3));
-    const anchor = vehicle ? new THREE.Vector3(x * 0.25, 0.9, z * 0.25) : new THREE.Vector3(x, 1.05, z);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const rim = new THREE.Vector3(x + Math.cos(a) * r * 0.82, y + 0.05, z + Math.sin(a) * r * 0.82);
-      const len = rim.distanceTo(anchor);
-      const m = new THREE.Mesh(lineGeo, cord);
-      m.scale.y = len;
-      m.position.copy(rim).add(anchor).multiplyScalar(0.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), rim.clone().sub(anchor).normalize());
-      g.add(m);
-    }
-  };
-  if (vehicle) {
-    canopy(-0.9, 0, 3.6);
-    canopy(0.6, 0.75, 3.8);
-    canopy(0.6, -0.75, 3.7);
-    // palete de lançamento sob o veículo
-    const pallet = new THREE.Mesh(
-      sharedGeometry('chute-pallet', () => new THREE.BoxGeometry(2.3, 0.12, 1.25)),
-      sharedMaterial('chute-pallet', () => new THREE.MeshStandardMaterial({ color: '#6b5a3e', roughness: 0.9, flatShading: true })),
-    );
-    pallet.position.y = -0.04;
-    g.add(pallet);
-  } else {
-    // um paraquedas por soldado do grupo (as posições do modelo da infantaria)
-    canopy(0.26, 0, 2.5);
-    canopy(-0.24, 0.42, 2.35);
-    canopy(-0.24, -0.42, 2.45);
-  }
-  return g;
-}

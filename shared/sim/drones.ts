@@ -17,10 +17,10 @@ import { BUILDING_SOLID_HEIGHT } from './buildingHeights.ts';
  * dono; se bater em algo amigo ou no chão, explode sem efeito.
  */
 export const DRONE = {
-  /** Velocidades (unidades de mundo por segundo): lenta, de cruzeiro e com o acelerador no máximo (Shift, o turbo; W dá 40%). */
-  slowSpeed: 3.0,
-  cruiseSpeed: 5.4,
-  boostSpeed: 11.5,
+  /** Velocidades (unidades de mundo por segundo): lenta, de cruzeiro e com o acelerador no máximo (Shift, o turbo; W dá 40%). 22/12: +15%, como as aeronaves. */
+  slowSpeed: 3.45,
+  cruiseSpeed: 6.2,
+  boostSpeed: 13.2,
   /** Velocidade de curva (rad/s) e de subida/descida (unidades/s); o mergulho é mais rápido que a subida. */
   turnRate: 1.25,
   climbRate: 1.9,
@@ -59,7 +59,7 @@ export const DRONE = {
    */
   terminalPerAlt: 2.2,
   terminalBase: 2,
-  terminalDive: 9,
+  terminalDive: 10.35,
   /** Tropa inimiga a até esta distância do ponto escolhido: o drone trava nela e a segue no mergulho. */
   lockRadius: 4,
   /** Espoleta de proximidade: passa a esta folga de uma tropa inimiga, abaixo de `fuseAlt`, e explode. */

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { setModelDetail } from '../game/render/models/kit.ts';
-import { airframe, droneModel, type AirKind } from '../game/render/models/military.ts';
+import { airframe, type AirKind } from '../game/render/models/military.ts';
 
 const KINDS: AirKind[] = ['fighter', 'gripen', 'recon', 'bomber', 'transport', 'transport2', 'airlifter'];
 const tris = (g: THREE.BufferGeometry | undefined) => {
@@ -28,8 +28,8 @@ describe('Força aérea redesenhada (13/12)', () => {
       // a cor da nação aparece em toda aeronave
       expect(tris(af.layers.accent), k).toBeGreaterThan(0);
     }
-    const drone = droneModel(1);
-    expect(tris(drone.body) + tris(drone.accent) + tris(drone.glass)).toBeLessThan(6500);
+    const drone = airframe('drone');
+    expect(tris(drone.layers.body) + tris(drone.layers.accent) + tris(drone.gear.body)).toBeLessThan(6500);
   });
 
   it('âncoras coerentes com o modelo: bocais atrás, ponta da asa e luz da deriva dentro do contorno', () => {

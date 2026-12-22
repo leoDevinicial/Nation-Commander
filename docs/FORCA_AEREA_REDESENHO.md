@@ -1,5 +1,7 @@
 # Força aérea redesenhada (13/12)
 
+> 22/12: modelos, voo e paraquedas refeitos no Air Update; o que vale hoje está em `AIR_UPDATE.md`.
+
 Toda a frota aérea (caças, bombardeiro, drones, avião de reconhecimento, cargueiros e o C-5) foi redesenhada. A
 diretriz low poly continua valendo: formas facetadas, cores chapadas por camada e silhueta forte. O que mudou foi a
 qualidade da construção e a leitura de cada classe na câmera do RTS. Só visual: nenhuma regra, custo ou velocidade mudou.

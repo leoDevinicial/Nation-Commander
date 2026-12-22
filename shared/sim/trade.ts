@@ -95,7 +95,7 @@ export const TRANSPORT: Record<TransportMode, TransportDef> = {
   air: {
     label: 'Avião cargueiro',
     capacity: 50,
-    speed: 12,
+    speed: 13.8,
     offmapSeconds: 8,
     needs: 'Base Aérea ou Centro de Comando nível 4 (heliponto) dos dois lados',
     risk: 'Rápido e pequeno; antiaérea e caças inimigos derrubam o avião.',

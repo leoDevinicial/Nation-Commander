@@ -6,13 +6,15 @@ import type { Effects } from './Effects.ts';
 import { factionColor } from './palette.ts';
 import { factionColorId } from '../factions.ts';
 import type { ModelLayers } from './models/kit.ts';
-import { AIRBASE_RUNWAY, AIRBASE_SLOTS, DRONE_PROP_X, FIGHTER_SCALE, airframe, bomberStoresModel, type AirKind, cruiseMissileModel, droneModel, droneProp, missileModel } from './models/military.ts';
-import { aircraftBodyMaterial } from './materials.ts';
+import { AIRBASE_RUNWAY, AIRBASE_SLOTS, FIGHTER_SCALE, airframe, bomberStoresModel, type AirKind, cruiseMissileModel, missileModel } from './models/military.ts';
+import { aircraftBodyMaterial, aircraftGlassMaterial } from './materials.ts';
+import { AirRig, Attitude, FLIGHT_PROFILE, bankFor, steer, type AirClass, type Controls, type Steering } from './airRig.ts';
+import { spring } from './squadGait.ts';
 import { glowTexture, softShadowTexture, volumetricSmokeTexture } from './textures.ts';
 
 type Flight = AirView['flights'][number];
 type Launch = AirView['launches'][number];
-type Kind = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'missile' | 'missile2' | 'stores' | 'drone' | 'droneProp' | 'cruise' | 'cruiseBooster';
+type Kind = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'missile' | 'missile2' | 'stores' | 'drone' | 'cruise' | 'cruiseBooster';
 type DroneView = AirView['drones'][number];
 
 /** Altitude de cruzeiro (03/11: subiu de 7 para 10; o C-5 voa ainda mais alto, ver `TRANSPORT_EXTRA`). */
@@ -28,8 +30,8 @@ const AIRFIELD_RADIUS = 10;
 /** Raio das curvas da esquadrilha (a volta no alvo vira uma curva em U, não uma inversão seca). */
 const TURN_RADIUS = 6.5;
 /** Combate aéreo: raio e velocidade angular da órbita das esquadrilhas engajadas. */
-const DOGFIGHT_ORBIT = 4.5;
-const DOGFIGHT_SPIN = 1.3;
+const DOGFIGHT_ORBIT = 7;
+const DOGFIGHT_SPIN = 1.05;
 /** Bombardeio em tapete: bombas por bombardeiro, altura de soltura e tempo de queda (s). */
 const BOMBS_PER_BOMBER = 6;
 const BOMB_DROP_ALT = 10.5;
@@ -45,11 +47,22 @@ const FORMATION: [number, number][] = [
 interface Plane {
   group: THREE.Group;
   glow: THREE.Sprite;
-  prevLat: number;
-  prevAlt: number;
+  /** Peças móveis (superfícies de comando, trem, portas, hélices) e a atitude em molas (22/12). */
+  rig: AirRig;
+  att: Attitude;
+  ctl: Controls;
+  /** Posição e velocidade próprias: cada ala voa atrás do seu lugar na formação em vez de girar presa ao líder. */
+  at: THREE.Vector3;
+  vel: THREE.Vector3;
+  /** Lugar na formação no quadro anterior (para a velocidade dele); nulo = nasce no lugar. */
+  slot: THREE.Vector3 | null;
+  yaw: number;
+  /** Rodas no chão no quadro anterior (fumaça do toque). */
+  wheels: boolean;
+  thr: number;
   trailAcc: number;
   /** Chama do pós-combustor (só caças; o bombardeiro a jato não tem). */
-  flame: THREE.Group | null;
+  flame: THREE.Group[];
   /** Luzes de navegação: vermelha na asa esquerda, verde na direita e o estroboscópio branco na deriva. */
   strobe: THREE.Sprite;
   /** Rastros em fita: vapor nas pontas das asas (caça, nas curvas fechadas) ou condensação dos motores (bombardeiro). */
@@ -67,10 +80,6 @@ interface Plane {
   nozzles: THREE.Sprite[];
   /** Balanço próprio do avião pesado (turbulência lenta). */
   sway: number;
-  /** Rolagem própria: os alas seguem a do líder com um pequeno atraso (a esquadrilha rola em cascata). */
-  roll: number;
-  /** Trem de pouso (14/12): aparece perto do chão (corrida, pouso) e recolhe no ar. */
-  gear: THREE.Group | null;
 }
 
 /** Fitas de rastro: um ponto novo a cada RIB_STEP segundos. */
@@ -233,46 +242,93 @@ interface GunBurst {
   ground?: { start: THREE.Vector3; dir: THREE.Vector3; len: number; dust: (p: THREE.Vector3) => void };
 }
 
+/** Distância da base em que o líder deixa o cruzeiro e entra na curva da aproximação. */
+const LAND_RADIUS = 34;
+/** Intervalo entre um avião e o seguinte na aproximação (s) e o tempo máximo de um voo que só falta pousar. */
+const LAND_GAP = 0.9;
+const GHOST_MAX = 18;
 /** Corrida de decolagem na pista (s) e o intervalo entre os aviões da esquadrilha. */
-/** O bombardeiro pesado faz curvas bem mais abertas e inclina menos que o caça. */
-const BOMBER_TURN = 2.1;
-const BOMBER_MAX_BANK = 0.55;
-
-/**
- * Perfil de voo por classe (só visual): quanto a curva abre, quanto e com que pressa rola,
- * quanto o nariz acompanha a subida, o espaçamento da formação e a turbulência das alas.
- * Caça responde rápido e inclina muito; o delta é ainda mais vivo; o avião de reconhecimento
- * voa estável e manso; bombardeiro e C-5 têm inércia (o C-5 mais ainda, de asa longa e carregada).
- */
-interface FlightProfile {
-  /** raio de curva em múltiplos de `TURN_RADIUS` e taxa mínima de curva (rad/s) */
-  turnK: number;
-  turnMin: number;
-  maxBank: number;
-  /** velocidade com que a rolagem alcança a inclinação pedida (1/s) */
-  bankRate: number;
-  /** quanto o nariz segue o ângulo de subida */
-  pitchGain: number;
-  /** turbulência das alas em voo de cruzeiro (1 = a do caça) */
-  sway: number;
-}
-const FLIGHT_PROFILE: Record<'fighter' | 'gripen' | 'bomber' | 'recon' | 'airlifter', FlightProfile> = {
-  fighter: { turnK: 1, turnMin: 1.2, maxBank: 1.25, bankRate: 3, pitchGain: 1.3, sway: 1 },
-  gripen: { turnK: 0.9, turnMin: 1.35, maxBank: 1.35, bankRate: 3.6, pitchGain: 1.35, sway: 1 },
-  recon: { turnK: 1.5, turnMin: 0.8, maxBank: 0.6, bankRate: 1.5, pitchGain: 0.9, sway: 0.5 },
-  bomber: { turnK: BOMBER_TURN, turnMin: 0.5, maxBank: BOMBER_MAX_BANK, bankRate: 1.1, pitchGain: 0.8, sway: 0.4 },
-  airlifter: { turnK: 2.5, turnMin: 0.42, maxBank: 0.42, bankRate: 0.85, pitchGain: 0.65, sway: 0.35 },
-};
-/** Raio (do centro da esquadrilha até a base) em que começa a aproximação final para o pouso. */
-const LAND_RADIUS = 18;
-/** Ponto da aproximação: a final começa a 15 da cabeceira; o toque é em `RUNWAY_X0` (k = 0,64). */
-const LAND_FROM = -15;
 const TAKEOFF_ROLL = 2.2;
 const TAKEOFF_GAP = 0.6;
 /** Pista da Base Aérea no referencial da base (ao longo de +x, do lado +z): início e fim da corrida. */
 const RUNWAY_Z = AIRBASE_RUNWAY.z;
 const RUNWAY_X0 = AIRBASE_RUNWAY.x0;
 const RUNWAY_X1 = AIRBASE_RUNWAY.x1;
+
+/** Aproximação e pouso: curva suave do ponto em que o líder estava até a cabeceira, já no eixo da pista. */
+interface Landing {
+  /** sentido da pista (+1 para +x, −1 para −x) */
+  dir: number;
+  time: number;
+  /** velocidade na entrada e na aproximação */
+  v0: number;
+  va: number;
+  alt0: number;
+  heading0: number;
+  /** pontos da curva com a distância percorrida até cada um */
+  path: { x: number; y: number; d: number }[];
+  touchAt: number;
+}
+const LAND_EASE = 0.8;
+
+function planLanding(x: number, y: number, heading: number, v0: number, va: number, alt0: number, bx: number, by: number): Landing {
+  const cos = Math.cos(heading);
+  const dir = Math.abs(cos) > 0.3 ? Math.sign(cos) : x < bx ? 1 : -1;
+  // toca logo depois da cabeceira do lado de onde vem
+  const ex = dir > 0 ? bx + RUNWAY_X0 : bx + RUNWAY_X1;
+  const ey = by + RUNWAY_Z;
+  const m = Math.hypot(ex - x, ey - y) * 1.05;
+  const path: Landing['path'] = [];
+  for (let i = 0; i <= 40; i++) {
+    const u = i / 40;
+    const h1 = u * u * (3 - 2 * u);
+    const h2 = u * (1 - u) * (1 - u);
+    const h3 = u * u * (u - 1);
+    const px = x + (ex - x) * h1 + h2 * m * cos + h3 * m * dir;
+    const py = y + (ey - y) * h1 + h2 * m * Math.sin(heading);
+    const q = path[i - 1];
+    path.push({ x: px, y: py, d: q ? q.d + Math.hypot(px - q.x, py - q.y) : 0 });
+  }
+  const len = path[40]!.d;
+  return { dir, time: 0, v0, va, alt0, heading0: heading, path, touchAt: Math.max(0.5, (len - (v0 - va) * LAND_EASE) / va) };
+}
+
+/** Onde está na aproximação `time` s depois de entrar nela (negativo: ainda vindo reto), parando `short` antes do fim da pista. */
+function landingAt(l: Landing, time: number, short: number, out: { x: number; y: number; heading: number; down: number; rolled: number }): typeof out {
+  const p0 = l.path[0]!;
+  if (time <= 0) {
+    out.x = p0.x + Math.cos(l.heading0) * l.v0 * time;
+    out.y = p0.y + Math.sin(l.heading0) * l.v0 * time;
+    out.heading = l.heading0;
+    out.down = out.rolled = 0;
+    return out;
+  }
+  const end = l.path[l.path.length - 1]!;
+  if (time >= l.touchAt) {
+    const run = Math.max(2.5, RUNWAY_X1 - RUNWAY_X0 - 0.4 - short);
+    const k = Math.min(1, ((time - l.touchAt) * l.va) / (2 * run));
+    out.x = end.x + l.dir * run * (1 - (1 - k) * (1 - k));
+    out.y = end.y;
+    out.heading = l.dir > 0 ? 0 : Math.PI;
+    out.down = 1;
+    out.rolled = k;
+    return out;
+  }
+  const d = l.va * time + (l.v0 - l.va) * LAND_EASE * (1 - Math.exp(-time / LAND_EASE));
+  let i = 1;
+  while (i < l.path.length - 1 && l.path[i]!.d < d) i++;
+  const a = l.path[i - 1]!;
+  const b = l.path[i]!;
+  const u = Math.min(1, (d - a.d) / Math.max(1e-4, b.d - a.d));
+  out.x = a.x + (b.x - a.x) * u;
+  out.y = a.y + (b.y - a.y) * u;
+  out.heading = Math.atan2(b.y - a.y, b.x - a.x);
+  out.down = time / l.touchAt;
+  out.rolled = 0;
+  return out;
+}
+const landPt2 = { x: 0, y: 0, heading: 0, down: 0, rolled: 0 };
+const landPt = { x: 0, y: 0, heading: 0, down: 0, rolled: 0 };
 
 /**
  * Esquadrilha em voo. O servidor dá só o centro da missão (ida em linha reta e volta); aqui a
@@ -294,22 +350,27 @@ interface TrackedFlight {
   lastC: THREE.Vector2 | null;
   pos: THREE.Vector2;
   heading: number;
-  turn: number;
+  /** Curva do líder: primeiro a inclinação, depois o rumo (`steer`). */
+  st: Steering;
   speed: number;
+  /** Velocidade própria do líder (muda com inércia). */
+  v: number;
   alt: number;
+  /** Velocidade vertical (mola da altitude). */
+  climb: number;
   /** Tempo próprio (manobras defasadas entre esquadrilhas). */
   t: number;
   phase: number;
-  /** Inclinação lateral suavizada (curva coordenada). */
-  bank: number;
   /** Decolagem pela pista: segundos desde o início da corrida (−1 = já no ar ou nasceu longe da base). */
   takeoff: number;
   /** Mergulho já passou do fundo: na recuperação os caças soltam flares. */
   flareArmed: boolean;
   /** Próximo flare no combate aéreo (tempo próprio). */
   nextFlare: number;
-  /** Pouso: sentido da pista escolhido na aproximação (+1 para +x, −1 para −x; 0 = ainda não). */
-  landDir: number;
+  /** Pouso em andamento: a curva até a cabeceira e o tempo nela. */
+  land: Landing | null;
+  /** O servidor já encerrou o voo (chegou à base) e só falta terminar o pouso: segundos desde então; −1 = voo vivo. */
+  ghost: number;
   /** Hora do servidor (s) do último snapshot deste voo: a previsão parte de `curr` nesse instante (22/11). */
   snapT: number;
 }
@@ -365,7 +426,11 @@ interface TrackedDrone {
   prevHeading: number;
   currHeading: number;
   group: THREE.Group;
-  prop: THREE.Group;
+  rig: AirRig;
+  att: Attitude;
+  /** Taxa de curva filtrada (a do snapshot chega em degraus). */
+  rate: number;
+  ctl: Controls;
   shadow: THREE.Mesh;
   /** Anel pulsando no chão enquanto dá para assumir o controle. */
   hint: THREE.Mesh;
@@ -397,7 +462,13 @@ interface Wreck {
   plane: Plane | null;
   group: THREE.Group;
   vel: THREE.Vector3;
-  spin: THREE.Vector3;
+  /** Lado da asa ferida (para onde a espiral fecha) e se é avião pesado (tudo mais devagar). */
+  side: number;
+  heavy: boolean;
+  yaw: number;
+  roll: number;
+  pitch: number;
+  age: number;
   smokeAcc: number;
 }
 
@@ -464,7 +535,7 @@ const models = new Map<Kind, ModelLayers>();
 function model(kind: Kind): ModelLayers {
   let m = models.get(kind);
   if (!m) {
-    m = kind === 'cruise' ? cruiseMissileModel(false) : kind === 'cruiseBooster' ? cruiseMissileModel(true) : kind === 'missile' ? missileModel(1) : kind === 'missile2' ? missileModel(2) : kind === 'stores' ? bomberStoresModel() : kind === 'drone' ? droneModel(1) : kind === 'droneProp' ? droneProp(1) : airframe(kind as AirKind).layers;
+    m = kind === 'cruise' ? cruiseMissileModel(false) : kind === 'cruiseBooster' ? cruiseMissileModel(true) : kind === 'missile' ? missileModel(1) : kind === 'missile2' ? missileModel(2) : kind === 'stores' ? bomberStoresModel() : airframe(kind as AirKind).layers;
     models.set(kind, m);
   }
   return m;
@@ -488,8 +559,8 @@ function meshes(l: ModelLayers, owner: number, shadow: boolean): THREE.Group {
   const g = new THREE.Group();
   for (const [geo, m] of [
     [l.body, aircraftBodyMaterial()],
-    [l.accent, mat(`accent-${factionColorId(owner)}`, () => new THREE.MeshStandardMaterial({ color: factionColor(owner), roughness: 0.5, metalness: 0.2 }))],
-    [l.glass, mat('glass', () => new THREE.MeshStandardMaterial({ color: '#3d4f5c', emissive: '#0b141a', roughness: 0.1, metalness: 0.7 }))],
+    [l.accent, mat(`accent-${factionColorId(owner)}`, () => new THREE.MeshStandardMaterial({ color: factionColor(owner), roughness: 0.72, metalness: 0.08, envMapIntensity: 0.6 }))],
+    [l.glass, aircraftGlassMaterial()],
   ] as const) {
     if (!geo.getAttribute('position')) continue;
     const mesh = new THREE.Mesh(geo, m);
@@ -682,7 +753,7 @@ export class AirLayer {
       let t = this.flights.get(f.id);
       const p = new THREE.Vector2(f.x, f.y);
       if (!t) {
-        t = { snap: f, planes: [], prev: p.clone(), curr: p.clone(), lastC: null, ride: 0.24, pos: p.clone(), heading: f.heading, turn: 0, speed: 0, alt: 0, t: 0, phase: (f.id * 2.399) % 6.283, bank: 0, takeoff: -1, flareArmed: false, nextFlare: 3, landDir: 0, snapT: this.droneClock.server };
+        t = { snap: f, planes: [], prev: p.clone(), curr: p.clone(), lastC: null, ride: 0.24, pos: p.clone(), heading: f.heading, st: { load: { x: 0, v: 0 }, turn: 0 }, speed: 0, v: 0, alt: 0, climb: 0, t: 0, phase: (f.id * 2.399) % 6.283, takeoff: -1, flareArmed: false, nextFlare: 3, land: null, ghost: -1, snapT: this.droneClock.server };
         // decolando: a esquadrilha começa na cabeceira da pista e corre um avião de cada vez, se ainda estiver perto da
         // base na saída
         // (a base de um voo inimigo só vem quando o jogador a enxerga: sem ela, o voo já aparece no ar)
@@ -707,6 +778,15 @@ export class AirLayer {
     }
     for (const [id, t] of this.flights)
       if (!seen.has(id)) {
+        // chegou à base: o servidor encerra o voo no instante da chegada; aqui os aviões terminam o pouso
+        const s = t.snap;
+        const home = s.state === 'returning' && s.bx !== undefined && s.by !== undefined;
+        if (t.ghost < 0 && home && Math.hypot(t.curr.x - s.bx!, t.curr.y - s.by!) < Math.max(3, Math.hypot(s.vx ?? 0, s.vy ?? 0) * 0.5)) {
+          t.ghost = 0;
+          t.curr.set(s.bx!, s.by!);
+          t.prev.copy(t.curr);
+        }
+        if (t.ghost >= 0 && t.ghost < GHOST_MAX && !this.landedAll(t)) continue;
         for (const pl of t.planes) this.orphan(pl, t.snap.owner);
         this.flights.delete(id);
       }
@@ -795,6 +875,9 @@ export class AirLayer {
   private updateParked(list: AirView['aircraft']): void {
     const perBase = new Map<number, number>();
     const keep = new Set<number>();
+    // quem ainda está pousando não aparece no pátio ao mesmo tempo
+    const landing: { x: number; y: number; plane: string; left: number }[] = [];
+    for (const t of this.flights.values()) if (t.ghost >= 0 && t.snap.owner === this.mySlot) landing.push({ x: t.snap.bx!, y: t.snap.by!, plane: t.snap.plane, left: t.planes.length });
     for (const a of list) {
       // os caças do porta-aviões já aparecem no convés do modelo do navio
       if (a.state === 'building' || a.state === 'mission' || a.carrier) continue;
@@ -802,6 +885,11 @@ export class AirLayer {
       const slot = AIRBASE_SLOTS[n];
       const at = this.posOf(a.baseId);
       if (!slot || !at) continue;
+      const due = a.state === 'maintenance' ? landing.find((g) => g.left > 0 && g.plane === a.type && Math.hypot(g.x - at.x, g.y - at.y) < 1) : undefined;
+      if (due) {
+        due.left--;
+        continue;
+      }
       perBase.set(a.baseId, n + 1);
       keep.add(a.id);
       // cargueiro: turboélice nas eras 1 e 2, o pesado de quatro motores a partir da Era Digital
@@ -814,8 +902,8 @@ export class AirLayer {
       if (!p) {
         p = { group: meshes(model(kind), this.mySlot, true), kind };
         // trem de pouso: o avião parado assenta nas rodas
-        const af = kind === 'drone' ? null : airframe(kind);
-        if (af?.gear.body.getAttribute('position')) p.group.add(meshes(af.gear, this.mySlot, true));
+        const af = airframe(kind as AirKind);
+        if (af.gear.body.getAttribute('position')) p.group.add(meshes(af.gear, this.mySlot, true));
         // bombardeiro no pátio já armado, com as bombas sob as asas
         if (kind === 'bomber') p.group.add(meshes(model('stores'), this.mySlot, true));
         // o bombardeiro e o cargueiro são maiores que a vaga de caça
@@ -831,8 +919,8 @@ export class AirLayer {
         this.parked.set(a.id, p);
       }
       // com trem de pouso, a altura sai das rodas (pátio a 0,075); os modelos antigos seguem na altura de antes
-      const af = p.kind === 'drone' ? null : airframe(p.kind as AirKind);
-      p.group.position.set(at.x + slot.x, af?.gear.body.getAttribute('position') ? APRON_Y + af.anchors.gearDrop * p.group.scale.y : 0.24, at.y + slot.z);
+      const af = airframe(p.kind as AirKind);
+      p.group.position.set(at.x + slot.x, APRON_Y + af.anchors.gearDrop * p.group.scale.y, at.y + slot.z);
     }
     for (const [id, p] of this.parked)
       if (!keep.has(id)) {
@@ -852,47 +940,44 @@ export class AirLayer {
     const bb = m.body.boundingBox!;
     const af = airframe(kind as AirKind);
     const tipZ = af.anchors.tipZ;
-    const tail = af.anchors.nozzles.reduce((x, n) => Math.min(x, n[0]), 0);
     // bocais (o bombardeiro tem quatro: um brilho e uma trilha de condensação por motor)
     const NOZ = af.anchors.nozzles.map((n) => new THREE.Vector3(...n));
-    t.ride = af.gear.body.getAttribute('position') ? RUNWAY_Y + af.anchors.gearDrop : 0.24;
+    t.ride = RUNWAY_Y + af.anchors.gearDrop;
     for (let i = 0; i < Math.min(4, f.count); i++) {
       const group = new THREE.Group();
-      group.add(meshes(m, f.owner, false));
-      let gear: THREE.Group | null = null;
-      if (af.gear.body.getAttribute('position')) {
-        gear = meshes(af.gear, f.owner, false);
-        group.add(gear);
-      }
+      const rig = new AirRig(af, (l) => meshes(l, f.owner, false));
+      group.add(rig.group);
       // brilho do motor atrás de cada avião
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffb46a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-      glow.position.set(big ? NOZ[0]!.x : tail, big ? NOZ[0]!.y : 0, big ? NOZ[0]!.z : 0);
-      glow.scale.setScalar(big ? 0.3 : 0.45);
+      glow.position.copy(NOZ[0]!);
+      glow.scale.setScalar(0.3);
       group.add(glow);
-      // bombardeiro: um brilho por bocal (quatro motores) e a carga de bombas sob as asas
+      // um brilho por bocal e, no bombardeiro, a carga de bombas sob as asas
       const nozzles: THREE.Sprite[] = [];
       let stores: THREE.Group | null = null;
-      if (big) {
-        for (const at of NOZ.slice(1)) {
-          const sp = new THREE.Sprite(glow.material);
-          sp.position.copy(at);
-          sp.scale.setScalar(0.3);
-          group.add(sp);
-          nozzles.push(sp);
-        }
-        if (kind === 'bomber') {
-          stores = meshes(model('stores'), f.owner, false);
-          group.add(stores);
-        }
+      for (const at of NOZ.slice(1)) {
+        const sp = new THREE.Sprite(glow.material);
+        sp.position.copy(at);
+        sp.scale.setScalar(0.3);
+        group.add(sp);
+        nozzles.push(sp);
       }
-      // pós-combustor: o cone de chama dos caças (aceso na decolagem, no mergulho e no combate)
-      let flame: THREE.Group | null = null;
-      if (kind === 'fighter' || kind === 'gripen') {
-        flame = flameMesh();
-        flame.position.set(tail + 0.12, 0, 0);
-        flame.visible = false;
-        group.add(flame);
+      if (kind === 'bomber') {
+        stores = meshes(model('stores'), f.owner, false);
+        group.add(stores);
       }
+      // hélice não tem brilho de jato
+      if (kind === 'recon') glow.visible = false;
+      // pós-combustor: um cone de chama por bocal dos caças (aceso na decolagem, no mergulho e no combate)
+      const flame: THREE.Group[] = [];
+      if (kind === 'fighter' || kind === 'gripen')
+        for (const at of NOZ) {
+          const fl = flameMesh();
+          fl.position.copy(at).setX(at.x + 0.12);
+          fl.visible = false;
+          group.add(fl);
+          flame.push(fl);
+        }
       // luzes de navegação
       for (const [z, k] of [
         [-tipZ, 0],
@@ -916,8 +1001,12 @@ export class AirLayer {
       const shadow = new THREE.Mesh(shadowGeometry(), shadowMaterial());
       shadow.renderOrder = 1;
       this.group.add(shadow);
-      t.planes.push({ group, glow, prevLat: 0, prevAlt: 0, trailAcc: Math.random() * 0.1, flame, strobe, ribbons, ribbonAt, shadow, shadowSize: [(bb.max.x - bb.min.x) * 0.85, tipZ * 1.25], big, blink: Math.random() * 1.3, stores, nozzles, sway: Math.random() * 10, roll: 0, gear });
+      t.planes.push({ group, glow, rig, att: new Attitude(), ctl: { roll: 0, pitch: 0, yaw: 0, flap: 0, gear: t.takeoff >= 0 ? 1 : 0, bay: 0, ramp: 0, spin: 0 }, at: new THREE.Vector3(), vel: new THREE.Vector3(), slot: null, yaw: t.heading, wheels: false, thr: 0, trailAcc: Math.random() * 0.1, flame, strobe, ribbons, ribbonAt, shadow, shadowSize: [(bb.max.x - bb.min.x) * 0.85, tipZ * 1.25], big, blink: Math.random() * 1.3, stores, nozzles, sway: Math.random() * 10 });
     }
+  }
+
+  private landedAll(t: TrackedFlight): boolean {
+    return t.land !== null && t.land.time > t.land.touchAt + (t.planes.length - 1) * LAND_GAP + (2 * (RUNWAY_X1 - RUNWAY_X0)) / t.land.va + 0.3;
   }
 
   private orphan(pl: Plane, owner: number): void {
@@ -947,7 +1036,11 @@ export class AirLayer {
     t.t += dt;
     let cx: number;
     let cy: number;
-    if (f.vx !== undefined && f.vy !== undefined) {
+    if (t.ghost >= 0) {
+      t.ghost += dt;
+      cx = f.bx!;
+      cy = f.by!;
+    } else if (f.vx !== undefined && f.vy !== undefined) {
       // 22/11: o voo é uma reta conhecida; o centro segue a velocidade a partir do último snapshot, no relógio do
       // servidor (até 1,5 s sem notícia). O snapshot seguinte corrige, e a perseguição dos aviões suaviza a correção.
       const h = Math.max(0, Math.min(1.5, T - t.snapT));
@@ -958,10 +1051,11 @@ export class AirLayer {
       cy = t.prev.y + (t.curr.y - t.prev.y) * alpha;
     }
     // velocidade do servidor, suavizada (some quando o jogo está pausado)
-    if (t.lastC && dt > 0) t.speed += (Math.hypot(cx - t.lastC.x, cy - t.lastC.y) / dt - t.speed) * Math.min(1, dt * 3);
+    if (t.lastC && dt > 0 && t.ghost < 0) t.speed += (Math.hypot(cx - t.lastC.x, cy - t.lastC.y) / dt - t.speed) * Math.min(1, dt * 3);
     t.lastC = (t.lastC ?? new THREE.Vector2()).set(cx, cy);
     const bomber = f.plane === 'bomber';
-    const prof = FLIGHT_PROFILE[f.kind === 'recon' ? 'recon' : f.plane === 'airlifter' ? 'airlifter' : bomber ? 'bomber' : f.gen >= 2 ? 'gripen' : 'fighter'];
+    const cls: AirClass = f.kind === 'recon' ? 'recon' : f.plane === 'airlifter' ? 'airlifter' : bomber ? 'bomber' : f.gen >= 2 ? 'gripen' : 'fighter';
+    const prof = FLIGHT_PROFILE[cls];
     // base do voo: a de um voo inimigo só vem quando está à vista do jogador (névoa no servidor)
     const hasBase = f.bx !== undefined && f.by !== undefined;
     const bx = f.bx ?? 0;
@@ -986,32 +1080,58 @@ export class AirLayer {
     const dx = cx - t.pos.x;
     const dy = cy - t.pos.y;
     const dist = Math.hypot(dx, dy);
-    let v = 0;
-    if (rolling) {
+    let v = t.v;
+    // chegada: perto da base e de frente para ela, entra na curva da aproximação (uma vez só)
+    if (f.state !== 'returning' || f.engaged) t.land = null;
+    else if (!t.land && hasBase && t.takeoff < 0 && dt > 0 && t.speed > 0.5) {
+      const hx = bx - t.pos.x;
+      const hy = by - t.pos.y;
+      const hd = Math.hypot(hx, hy);
+      if (hd < LAND_RADIUS && (hd < 6 || Math.abs(angDiff(Math.atan2(hy, hx), t.heading)) < 0.8)) t.land = planLanding(t.pos.x, t.pos.y, t.heading, Math.max(3, t.v), Math.max(4.5, t.speed * 0.95), t.alt, bx, by);
+    }
+    if (t.land) {
+      t.land.time += dt;
+      const at = landingAt(t.land, t.land.time, 0, landPt);
+      const step = angDiff(at.heading, t.heading);
+      if (dt > 0) {
+        v = Math.hypot(at.x - t.pos.x, at.y - t.pos.y) / dt;
+        t.st.load.x += (step / dt - t.st.load.x) * (1 - Math.exp(-dt * prof.rollF));
+        t.st.load.v = 0;
+        t.st.turn = t.st.load.x;
+      }
+      t.heading += step;
+      t.pos.set(at.x, at.y);
+    } else if (rolling) {
       t.pos.set(bx + RUNWAY_X1, by + RUNWAY_Z);
       t.heading = 0;
-      t.turn = 0;
+      t.st.turn = t.st.load.x = t.st.load.v = 0;
       v = 5.9;
     } else if (dist > 40 && t.takeoff < 0) {
       // salto grande (entrou na tela, reconexão): reposiciona sem voar o caminho
       t.pos.set(cx, cy);
       t.heading = f.heading;
+      t.st.turn = t.st.load.x = t.st.load.v = 0;
+      for (const pl of t.planes) pl.slot = null;
     } else if (t.speed > 0.05 || dist > 0.2) {
       // persegue um ponto um pouco à frente do centro, com raio de curva limitado
       const lead = 0.5;
       const ax = cx + Math.cos(f.heading) * t.speed * lead - t.pos.x;
       const ay = cy + Math.sin(f.heading) * t.speed * lead - t.pos.y;
       const want = Math.hypot(ax, ay) > 0.3 ? Math.atan2(ay, ax) : f.heading;
-      v = Math.min(t.speed * 2.4 + 3, t.speed + dist * 1.3);
+      const d = angDiff(want, t.heading);
+      // só acelera para alcançar o ponto quando ele está à frente; na meia-volta, tira motor e fecha a curva (correr
+      // atrás de um ponto que ficou para trás faria o avião girar em volta dele). O motor responde com inércia
+      const ahead = Math.max(0, Math.cos(d));
+      const chase = t.speed * (0.8 + 0.2 * ahead) + Math.min(t.speed * 1.1 + 1, dist * 0.9) * ahead * ahead;
+      v += (chase - v) * (1 - Math.exp(-dt * 3));
       // logo depois de sair do chão a curva é aberta (o avião ainda ganha velocidade)
       const maxTurn = Math.max(prof.turnMin, v / (TURN_RADIUS * prof.turnK)) * (t.takeoff >= 0 ? 0.45 : 1);
-      const d = angDiff(want, t.heading);
-      const step = Math.max(-maxTurn * dt, Math.min(maxTurn * dt, d));
-      t.heading += step;
-      t.turn += ((dt > 0 ? step / dt : 0) - t.turn) * Math.min(1, dt * 4);
+      // primeiro rola, depois vira (`steer`)
+      t.heading += steer(t.st, d, maxTurn, prof, dt);
       t.pos.x += Math.cos(t.heading) * v * dt;
       t.pos.y += Math.sin(t.heading) * v * dt;
     }
+    t.v = v;
     // altitude: decolagem/pouso perto da base e mergulho perto do alvo
     const nearBase = hasBase ? smooth(1.5, AIRFIELD_RADIUS, Math.hypot(t.pos.x - bx, t.pos.y - by)) : 1;
     let dive = 0;
@@ -1021,20 +1141,25 @@ export class AirLayer {
     }
     const wantAlt = 0.35 + (ALTITUDE + (f.kind === 'recon' ? 1.5 : bomber ? 0.8 : f.plane === 'airlifter' || f.plane === 'transport' ? TRANSPORT_EXTRA : 0) - 0.35) * nearBase;
     const targetAlt = wantAlt + (DIVE_ALTITUDE - wantAlt) * dive * nearBase;
-    const prevAlt = t.alt;
-    if (rolling) t.alt = 0.3;
-    else t.alt += (Math.max(targetAlt, t.takeoff >= 0 ? 0.3 + (t.takeoff - TAKEOFF_ROLL) * 1.6 : 0) - t.alt) * Math.min(1, dt * 1.6);
-    const climb = dt > 0 ? (t.alt - prevAlt) / dt : 0;
+    if (rolling) {
+      t.alt = 0.3;
+      t.climb = 0;
+    } else {
+      // mola sem ricochete: entra na subida e sai dela em curva, com a pressa da classe
+      const k = { x: t.alt, v: t.climb };
+      spring(k, Math.max(targetAlt, t.takeoff >= 0 ? 0.3 + (t.takeoff - TAKEOFF_ROLL) * 1.6 : 0), 0.9 + prof.pitchF * 0.22 + dive * 0.8, 1, dt);
+      t.alt = k.x;
+      t.climb = k.v;
+    }
+    const climb = t.climb;
     const groundSpeed = Math.max(4, t.speed, v);
-    const pitch = Math.atan2(climb, groundSpeed) * prof.pitchGain;
-    // curva coordenada: a inclinação vem da velocidade e da taxa de curva (tan φ = v·ω/g), com a rolagem limitada
-    const maxBank = prof.maxBank;
-    let bankWant = Math.max(-maxBank, Math.min(maxBank, Math.atan((t.turn * groundSpeed) / 5)));
     // corrida de bombardeio: asas niveladas e rumo firme sobre o alvo
-    const run = bomber && f.kind === 'strike' && f.state === 'outbound' && f.tx !== undefined && f.ty !== undefined ? smooth(ATTACK_RADIUS * 1.2, ATTACK_RADIUS * 0.5, Math.hypot(t.pos.x - f.tx, t.pos.y - f.ty)) : 0;
-    bankWant *= 1 - run * 0.85;
-    // o pesado rola devagar (inércia); o caça responde rápido
-    t.bank += (bankWant - t.bank) * Math.min(1, dt * prof.bankRate);
+    const toTarget = f.tx !== undefined && f.ty !== undefined ? Math.hypot(t.pos.x - f.tx, t.pos.y - f.ty) : Infinity;
+    const run = bomber && f.kind === 'strike' && f.state === 'outbound' ? smooth(ATTACK_RADIUS * 1.2, ATTACK_RADIUS * 0.5, toTarget) : 0;
+    // curva coordenada: a inclinação vem da taxa de curva pedida e da velocidade (tan φ = v·ω/g)
+    const bank = bankFor(t.st.load.x, groundSpeed, prof) * (1 - run * 0.6);
+    // portas do compartimento e rampa: abrem na chegada ao alvo e fecham na saída
+    const open = f.state === 'outbound' ? smooth(15, 9, toTarget) : smooth(9, 3, toTarget);
     // flares: na recuperação do mergulho de ataque e de vez em quando no combate aéreo
     if (f.plane === 'fighter') {
       if (dive > 0.85) t.flareArmed = true;
@@ -1052,15 +1177,13 @@ export class AirLayer {
     // lado direito no plano do mapa (+z do modelo)
     const rgtX = -fwdY;
     const rgtY = fwdX;
-    // chegada: a esquadrilha alinha com a pista (no sentido de onde vem), desce em fila e pousa um atrás do outro
-    const toBase = Math.hypot(cx - bx, cy - by);
-    const landK = hasBase && f.state === 'returning' && t.takeoff < 0 && !f.engaged ? smooth(LAND_RADIUS, 0, toBase) : 0;
-    if (landK <= 0) t.landDir = 0;
-    else if (t.landDir === 0) t.landDir = t.pos.x - bx < 0 ? 1 : -1;
+    const landK = t.land ? 1 : 0;
     const cruise = prof.sway * nearBase * (1 - dive);
     const spread = bomber ? 2.5 : f.plane === 'airlifter' ? 3.4 : f.kind === 'recon' ? 1 : FIGHTER_SCALE;
     // potência do motor (pós-combustor dos caças): decolagem, subida, mergulho e combate
-    const thrBase = Math.max(t.takeoff >= 0 ? 1 : 0, dive * 0.9, f.engaged ? 0.85 : 0, Math.min(1, Math.max(0, climb) * 0.5));
+    const thrBase = Math.max(t.takeoff >= 0 ? 1 : 0, dive * 0.9, f.engaged ? 0.85 : 0, Math.min(1, Math.max(0, climb) * 0.4));
+    const cosB = Math.cos(bank);
+    const sinB = Math.sin(bank);
     for (let i = 0; i < n; i++) {
       const pl = t.planes[i]!;
       const [back, side] = FORMATION[i]!;
@@ -1068,11 +1191,16 @@ export class AirLayer {
       let lat = side * spread;
       let along = back * spread;
       let up = i * 0.12;
-      // turbulência leve: cada ala oscila pouco e devagar em volta do seu lugar (formação firme, sem acrobacias)
+      // ar mexido: o ala corrige pouco e devagar em volta do seu lugar
       if (i > 0) {
-        lat += 0.12 * Math.sin(tt * 0.8 + i * 1.7) * cruise;
-        up += 0.08 * Math.sin(tt * 1.1 + i * 2.3) * cruise;
-        along += 0.1 * Math.sin(tt * 0.6 + i * 0.9) * cruise;
+        lat += 0.07 * Math.sin(tt * 0.7 + i * 1.7) * cruise;
+        up += 0.05 * Math.sin(tt * 0.9 + i * 2.3) * cruise;
+        along += 0.08 * Math.sin(tt * 0.5 + i * 0.9) * cruise;
+      }
+      // combate: a formação abre e os aviões sobem e descem ao cruzar
+      if (f.engaged) {
+        along -= i * 1.4;
+        up += 1.3 * Math.sin(t.t * DOGFIGHT_SPIN * 0.5 + t.phase + i * 0.8);
       }
       // ataque: a formação vira fila e os aviões mergulham um atrás do outro
       lat *= 1 - dive;
@@ -1081,13 +1209,17 @@ export class AirLayer {
       // decolagem/pouso: fila indiana sobre a pista
       lat *= nearBase;
       along = along * nearBase - i * 1.6 * spread * (1 - nearBase);
-      let x = t.pos.x + fwdX * along + rgtX * lat;
-      let y = t.pos.y + fwdY * along + rgtY * lat;
-      let alt = t.alt + up * nearBase;
-      let yaw = t.heading;
-      let pitchI = pitch;
-      let rollI = t.bank;
+      // os alas ficam no plano das asas do líder: na curva, o de dentro desce e o de fora sobe
+      let x = t.pos.x + fwdX * along + rgtX * lat * cosB;
+      let y = t.pos.y + fwdY * along + rgtY * lat * cosB;
+      let alt = t.alt + up * nearBase - lat * sinB * 0.8;
       let thr = thrBase;
+      /** na pista (corrida e rolagem do pouso): posição e rumo mandados, sem a folga da formação */
+      let onRails = 0;
+      let railYaw = 0;
+      let railPitch = 0;
+      let flapWant = f.engaged ? 0.15 : 0;
+      let gearWant = 0;
       if (t.takeoff >= 0) {
         // corrida na pista, um avião de cada vez: acelera, levanta o nariz e sai do chão; depois se junta à formação
         const tr = t.takeoff - i * TAKEOFF_GAP;
@@ -1096,6 +1228,10 @@ export class AirLayer {
         let rx: number;
         let ralt: number;
         let rp = 0;
+        // a roda do nariz sai do chão antes, as principais um pouco depois; a subida começa em curva
+        const off = TAKEOFF_ROLL * 0.86;
+        const hop = Math.max(0, tr - off);
+        const climbOut = hop < 1 ? 0.85 * hop * hop : 0.85 + 1.7 * (hop - 1);
         if (tr < 0) {
           // na fila da cabeceira, motor acelerando
           rx = RUNWAY_X0 - (i >= 2 ? 0.5 : 0);
@@ -1103,15 +1239,14 @@ export class AirLayer {
           thr = 0.3;
         } else if (tr < TAKEOFF_ROLL) {
           rx = RUNWAY_X0 + 0.5 * acc * tr * tr;
-          const lift = smooth(TAKEOFF_ROLL * 0.7, TAKEOFF_ROLL, tr);
-          ralt = t.ride + g + lift * 0.35;
-          rp = 0.22 * lift;
+          ralt = t.ride + g + climbOut;
+          rp = 0.19 * smooth(TAKEOFF_ROLL * 0.62, TAKEOFF_ROLL * 0.95, tr);
           thr = 1;
         } else {
           const e = tr - TAKEOFF_ROLL;
           rx = RUNWAY_X1 + acc * TAKEOFF_ROLL * e;
-          ralt = t.ride + 0.35 + g + 1.5 * e;
-          rp = 0.28;
+          ralt = t.ride + g + climbOut;
+          rp = 0.19 + 0.06 * smooth(0, 0.8, e);
           thr = 1;
         }
         const rz = RUNWAY_Z + (i % 2 ? 0.35 : -0.35) * (tr < TAKEOFF_ROLL ? 1 : 0);
@@ -1119,70 +1254,128 @@ export class AirLayer {
         x = bx + rx + (x - (bx + rx)) * w;
         y = by + rz + (y - (by + rz)) * w;
         alt = ralt + (alt - ralt) * w;
-        yaw = angDiff(t.heading, 0) * w;
-        pitchI = rp + (pitch - rp) * w;
-        rollI *= w;
+        onRails = 1 - smooth(TAKEOFF_ROLL, TAKEOFF_ROLL + 0.8, tr);
+        railPitch = rp;
+        gearWant = tr < TAKEOFF_ROLL + 0.5 ? 1 : 0;
+        flapWant = 0.55 * (1 - smooth(TAKEOFF_ROLL + 0.8, TAKEOFF_ROLL + 2.2, tr));
       }
-      if (landK > 0) {
-        // aproximação final e pouso: cada avião um pouco atrás do anterior na mesma rampa
-        const k = Math.max(0, landK - i * 0.1);
-        const dir = t.landDir;
-        const xr = LAND_FROM + (RUNWAY_X1 - 0.4 - LAND_FROM) * k;
-        const touch = (RUNWAY_X0 - LAND_FROM) / (RUNWAY_X1 - 0.4 - LAND_FROM);
+      if (t.land) {
+        // aproximação e pouso: todos na mesma curva, um atrás do outro; cada um sai do seu lugar na formação aos poucos
+        const l = t.land;
+        const at = landingAt(l, l.time - i * LAND_GAP, i * 1.5 * spread, landPt);
+        const w = i === 0 ? 1 : smooth(0, 2.6, l.time);
         const g = this.ground(bx, by);
-        const glide = Math.min(1, k / touch);
-        // rampa de descida com arredondamento no fim (flare)
-        const ralt = k < touch ? t.ride + g + (ALTITUDE * 0.55 - t.ride) * (1 - glide) ** 1.6 : t.ride + g;
-        const rx = bx + dir * xr;
-        const ry = by + RUNWAY_Z + (i % 2 ? 0.35 : -0.35) * smooth(touch, 1, k);
-        const w = smooth(0, 0.45, k);
-        x += (rx - x) * w;
-        y += (ry - y) * w;
-        alt += (ralt - alt) * w;
-        const runwayYaw = dir > 0 ? 0 : Math.PI;
-        yaw += angDiff(runwayYaw, yaw) * w;
-        // nariz um pouco para cima na final, mais no arredondamento; na pista, quase nivelado
-        const flare = k < touch ? 0.05 + 0.1 * smooth(touch * 0.75, touch, k) : 0.04;
-        pitchI += (flare - pitchI) * w;
-        rollI *= 1 - w;
-        thr = Math.min(thr, 0.15);
+        // desce sem degraus e chega ao chão já quase nivelado (arredondamento)
+        const drop = smooth(0, 1, at.down);
+        const ralt = t.ride + g + Math.max(0, l.alt0 - t.ride - g) * (1 - drop);
+        const back0 = back * spread;
+        const lat0 = side * spread;
+        x = at.x;
+        y = at.y;
+        alt = ralt;
+        if (w < 1) {
+          const lead = landingAt(l, l.time, 0, landPt2);
+          const c = Math.cos(lead.heading);
+          const n = Math.sin(lead.heading);
+          const lralt = t.ride + g + Math.max(0, l.alt0 - t.ride - g) * (1 - smooth(0, 1, lead.down)) + i * 0.12;
+          x = lead.x + c * back0 - n * lat0 + (x - (lead.x + c * back0 - n * lat0)) * w;
+          y = lead.y + n * back0 + c * lat0 + (y - (lead.y + n * back0 + c * lat0)) * w;
+          alt = lralt + (alt - lralt) * w;
+        }
+        railYaw = l.dir > 0 ? 0 : Math.PI;
+        onRails = smooth(0.82, 1, at.down);
+        // nariz para cima no arredondamento; as rodas principais tocam primeiro e o nariz desce depois, na corrida
+        railPitch = 0.03 + 0.12 * smooth(0.8, 1, at.down) * (1 - smooth(0.05, 0.4, at.rolled)) - 0.03 * smooth(0, 0.4, at.rolled);
+        thr = Math.min(thr, 0.12);
+        gearWant = at.down > 0.3 ? 1 : 0;
+        flapWant = smooth(0.1, 0.6, at.down);
       }
-      if (pl.big && t.takeoff < 0) {
-        // avião pesado no ar: sobe e desce devagar na turbulência, balança pouco nas asas e o nariz atrasa na curva
-        const sw = this.time * 0.55 + pl.sway;
-        alt += 0.1 * Math.sin(sw) * nearBase + 0.04 * Math.sin(sw * 2.3 + 1.1) * nearBase;
-        rollI += 0.035 * Math.sin(sw * 0.8 + 2) * nearBase;
-        pitchI += 0.015 * Math.cos(sw) * nearBase;
-        yaw -= t.turn * 0.06;
+      // ar por baixo das asas grandes: sobe e desce devagar, sem balançar o avião
+      if (pl.big && t.takeoff < 0) alt += (0.06 * Math.sin(this.time * 0.5 + pl.sway) + 0.025 * Math.sin(this.time * 1.2 + pl.sway * 2)) * nearBase * (1 - landK);
+
+      // cada avião voa até o seu lugar (mola com a velocidade do lugar somada: sem atraso fixo e sem tranco)
+      const want = tmpA.set(x, alt, y);
+      if (!pl.slot || pl.at.distanceToSquared(want) > 400) {
+        pl.at.copy(want);
+        pl.vel.set(fwdX * groundSpeed, 0, fwdY * groundSpeed);
+        pl.yaw = onRails > 0.5 ? railYaw : t.heading;
+        pl.slot = want.clone();
+      } else if (dt > 0) {
+        const sv = tmpB.copy(want).sub(pl.slot).divideScalar(dt);
+        pl.slot.copy(want);
+        const w = (i === 0 ? 9 : prof.station) * (1 - onRails) + 14 * onRails;
+        for (let left = dt; left > 1e-6; ) {
+          const h = Math.min(left, 1 / 60);
+          tmpC.copy(want).sub(pl.at).multiplyScalar(w * w).addScaledVector(sv, 2 * w).addScaledVector(pl.vel, -2 * w);
+          pl.vel.addScaledVector(tmpC, h);
+          pl.at.addScaledVector(pl.vel, h);
+          left -= h;
+        }
       }
-      const latVel = dt > 0 ? (lat - pl.prevLat) / dt : 0;
-      pl.prevLat = lat;
-      pl.prevAlt = alt;
-      pl.group.position.set(x, alt, y);
-      // guinada, depois arfagem, depois rolagem (inclina para dentro das curvas e das trocas de posição)
-      // rolagem em cascata: o líder rola primeiro e cada ala acompanha um instante depois
-      pl.roll += (rollI - pl.roll) * Math.min(1, dt * (i === 0 ? 6 : 6 / (1 + i * 0.6)));
-      pl.group.rotation.set(pl.roll + Math.max(-0.35, Math.min(0.35, latVel * (pl.big ? 0.12 : 0.25))), -yaw, pitchI, 'YZX');
+      const gy = this.ground(pl.at.x, pl.at.z);
+      if (onRails > 0) pl.at.y = Math.max(pl.at.y, gy + t.ride);
+
+      // rumo e arfagem pela trajetória de verdade; na pista, pelo eixo dela
+      const hv = Math.hypot(pl.vel.x, pl.vel.z);
+      const course = hv > 1.2 ? Math.atan2(pl.vel.z, pl.vel.x) : pl.yaw;
+      const wantYaw = course + angDiff(railYaw, course) * onRails;
+      const yawBefore = pl.yaw;
+      pl.yaw += angDiff(wantYaw, pl.yaw) * (1 - Math.exp(-dt * 9));
+      const yawRate = dt > 0 ? angDiff(pl.yaw, yawBefore) / dt : 0;
+      const g = Math.min(1, Math.abs(Math.tan(bank)) * 0.55);
+      let pitchWant = Math.atan2(pl.vel.y, Math.max(4, hv)) * prof.pitchGain + prof.aoa * (1 + 2.2 * g);
+      pitchWant += (railPitch - pitchWant) * onRails;
+      // o ala inclina junto com o líder (um instante depois) e um pouco para o lado do lugar que está buscando
+      const err = i > 0 ? (want.x - pl.at.x) * rgtX + (want.z - pl.at.z) * rgtY : 0;
+      const rollWant = (bank + Math.max(-0.3, Math.min(0.3, err * 0.35))) * (1 - onRails);
+      pl.att.step(rollWant, pitchWant, prof, dt, i === 0 ? 1.3 : 1.1 - i * 0.08);
+      const c = pl.ctl;
+      const ck = 1 - Math.exp(-dt * 10);
+      c.roll += (pl.att.roll.v * 0.55 - c.roll) * ck;
+      c.pitch += (pl.att.pitch.v * 0.9 + g * 0.35 + (onRails ? railPitch * 2 : 0) - c.pitch) * ck;
+      c.yaw += (yawRate * 0.25 - c.yaw) * ck;
+      c.flap += Math.max(-dt * 0.7, Math.min(dt * 0.7, flapWant - c.flap));
+      // o trem leva ~1,2 s para recolher ou baixar
+      c.gear += Math.max(-dt * 0.85, Math.min(dt * 0.85, gearWant - c.gear));
+      c.bay = bomber && f.kind === 'strike' ? open : 0;
+      c.ramp = f.kind === 'paradrop' ? open : 0;
+      pl.thr += (thr - pl.thr) * (1 - Math.exp(-dt * 3));
+      thr = pl.thr;
+      c.spin = 26 + thr * 14;
+      pl.rig.pose(c, dt);
+      alt = pl.at.y;
+      x = pl.at.x;
+      y = pl.at.z;
+      const yaw = pl.yaw;
+      pl.group.position.copy(pl.at);
+      // guinada, depois arfagem, depois rolagem (inclina para dentro das curvas)
+      pl.group.rotation.set(pl.att.roll.x, -yaw, pl.att.pitch.x, 'YZX');
+      // toque na pista: um sopro de borracha em cada perna
+      const wheels = alt < gy + t.ride + 0.03;
+      if (wheels && !pl.wheels && landK > 0)
+        for (const sz of [-1, 1])
+          for (let q = 0; q < 2; q++)
+            this.emit(tmpC.set(x - Math.sin(yaw) * sz * 0.3, gy + 0.12, y + Math.cos(yaw) * sz * 0.3), { life: 0.9 + q * 0.3, size0: 0.15, size1: pl.big ? 1.3 : 0.8, peak: 0.5, tone: 0.95, vx: Math.cos(yaw) * (1.2 - q), vy: 0.25, vz: Math.sin(yaw) * (1.2 - q) });
+      pl.wheels = wheels;
       // bombas sob as asas só na ida; na volta a esquadrilha já despejou a carga
       if (pl.stores) pl.stores.visible = f.state === 'outbound';
-      // motor: brilho e chama do pós-combustor crescem com a potência, com tremulação
+      // motor: em cruzeiro só um calor discreto no bocal; o pós-combustor acende firme, com um tremor fino
+      const beat = 1 + 0.05 * Math.sin(this.time * 61 + pl.sway) + 0.03 * Math.sin(this.time * 97 + pl.sway * 3);
       const glowMat = pl.glow.material as THREE.SpriteMaterial;
-      glowMat.opacity = (pl.big ? 0.32 + thr * 0.3 : 0.45 + thr * 0.4) + Math.random() * 0.2;
+      glowMat.opacity = (pl.big ? 0.1 + thr * 0.3 : 0.12 + thr * 0.45) * beat;
       glowMat.color.set(thr > 0.6 && !pl.big ? '#ffd2a0' : '#ffb46a');
-      pl.glow.scale.setScalar((pl.big ? 0.26 + thr * 0.12 : 0.38 + thr * 0.35) + Math.random() * 0.06);
-      for (const nz of pl.nozzles) nz.scale.setScalar(pl.glow.scale.x * (0.92 + Math.random() * 0.16));
-      if (pl.flame) {
-        pl.flame.visible = thr > 0.2;
-        if (pl.flame.visible) pl.flame.scale.set((0.1 + thr * 0.26) * (0.85 + Math.random() * 0.3), 0.36, 0.36);
+      pl.glow.scale.setScalar((pl.big ? 0.24 + thr * 0.12 : (0.24 + thr * 0.2) / Math.sqrt(pl.nozzles.length + 1)) * beat);
+      for (const nz of pl.nozzles) nz.scale.copy(pl.glow.scale);
+      for (const fl of pl.flame) {
+        fl.visible = thr > 0.35;
+        const r = pl.flame.length > 1 ? 0.24 : 0.4;
+        if (fl.visible) fl.scale.set((0.12 + (thr - 0.35) * 0.8) * beat, r, r);
       }
       // estroboscópio: dois piscos rápidos a cada 1,3 s
       const ph = (this.time + pl.blink) % 1.3;
       pl.strobe.visible = ph < 0.05 || (ph > 0.14 && ph < 0.19);
       // sombra no chão, mais larga e mais fraca com a altura
-      const gy = this.ground(x, y);
       const h = Math.max(0, alt - gy);
-      // trem de pouso: baixado perto do chão (corrida e pouso), recolhido no ar
-      if (pl.gear) pl.gear.visible = h < t.ride + 0.45;
       pl.shadow.position.set(x, gy + 0.06, y);
       pl.shadow.rotation.y = -yaw;
       // o sol está longe: a sombra não cresce com a altura, só fica um pouco mais difusa (um pouco maior)
@@ -1192,8 +1385,8 @@ export class AirLayer {
       // fitas: condensação contínua dos bombardeiros acima de 5 de altitude; vapor nas pontas das asas dos caças só sob
       // carga (curva fechada, recuperação do mergulho, combate)
       const pull = dive > 0.3 && climb > 0.6 ? 0.6 : 0;
-      const g = Math.min(1, Math.abs(t.bank) * 0.9 + pull + (f.engaged ? 0.35 : 0));
-      const strength = (pl.big ? smooth(4.5, 6.5, alt) : smooth(0.45, 0.85, g)) * (1 - landK);
+      const vapor = Math.min(1, Math.abs(pl.att.roll.x) * 0.8 + pull + (f.engaged ? 0.2 : 0));
+      const strength = (pl.big ? smooth(4.5, 6.5, alt) : smooth(0.5, 0.95, vapor)) * (1 - landK);
       pl.group.updateMatrixWorld();
       for (let k = 0; k < pl.ribbons.length; k++) {
         tmpRib.copy(pl.ribbonAt[k]!).applyMatrix4(pl.group.matrixWorld);
@@ -1634,10 +1827,9 @@ export class AirLayer {
       const p = new THREE.Vector3(d.x, d.alt, d.y);
       let t = this.drones.get(d.id);
       if (!t) {
-        const group = meshes(model('drone'), d.owner, false);
-        const prop = meshes(model('droneProp'), d.owner, false);
-        prop.position.set(DRONE_PROP_X - 0.04, 0, 0);
-        group.add(prop);
+        const rig = new AirRig(airframe('drone'), (l) => meshes(l, d.owner, false));
+        const group = new THREE.Group();
+        group.add(rig.group);
         this.group.add(group);
         const shadow = new THREE.Mesh(shadowGeometry(), shadowMaterial());
         shadow.renderOrder = 1;
@@ -1651,7 +1843,10 @@ export class AirLayer {
           prevHeading: d.heading,
           currHeading: d.heading,
           group,
-          prop,
+          rig,
+          att: new Attitude(),
+          rate: 0,
+          ctl: { roll: 0, pitch: 0, yaw: 0, flap: 0, gear: 1, bay: 0, ramp: 0, spin: 0 },
           shadow,
           hint,
           bank: 0,
@@ -1779,14 +1974,23 @@ export class AirLayer {
       }
       // curva: inclina para dentro (taxa de curva); subida e mergulho levantam ou baixam o nariz
       const rate = dt > 0 ? Math.atan2(Math.sin(t.heading - prevHeading), Math.cos(t.heading - prevHeading)) / dt : 0;
-      t.bank += (Math.max(-0.75, Math.min(0.75, rate * 0.55)) - t.bank) * Math.min(1, dt * 4);
-      t.pitch += (Math.atan2(d.climb, Math.max(1, d.speed)) - t.pitch) * Math.min(1, dt * 4);
+      t.rate += (rate - t.rate) * (1 - Math.exp(-dt * 8));
+      t.att.step(bankFor(t.rate, Math.max(4, d.speed), FLIGHT_PROFILE.drone), Math.atan2(d.climb, Math.max(1, d.speed)), FLIGHT_PROFILE.drone, dt);
+      t.bank = t.att.roll.x;
+      t.pitch = t.att.pitch.x;
       const g = t.group;
       g.visible = this.hiddenDrone !== id;
       g.position.copy(t.pos);
       g.rotation.set(t.bank, -t.heading, t.pitch, 'YZX');
-      t.prop.rotation.x += dt * (40 + d.speed * 6);
       const gy = this.ground(t.pos.x, t.pos.z);
+      const c = t.ctl;
+      c.roll = t.att.roll.v * 0.6;
+      c.pitch = t.att.pitch.v * 0.9 + Math.abs(t.bank) * 0.25;
+      c.yaw = t.rate * 0.2;
+      // decola com o trem baixado e o recolhe na subida
+      c.gear += Math.max(-dt * 0.7, Math.min(dt * 0.7, (t.pos.y - gy < 2 && d.climb > -0.5 ? 1 : 0) - c.gear));
+      c.spin = 34 + d.speed;
+      t.rig.pose(c, dt);
       t.shadow.visible = g.visible;
       t.shadow.position.set(t.pos.x, gy + 0.06, t.pos.z);
       t.shadow.rotation.y = -t.heading;
@@ -1972,7 +2176,7 @@ export class AirLayer {
     pl.group.visible = true;
     // o motor vira fogo: o brilho fica, laranja-avermelhado e tremulando; as luzes e a chama apagam
     (pl.glow.material as THREE.SpriteMaterial).color.set('#ff5a14');
-    if (pl.flame) pl.flame.visible = false;
+    for (const fl of pl.flame) fl.visible = false;
     pl.strobe.visible = false;
     pl.shadow.visible = false;
     for (const r of pl.ribbons) this.fading.push(r);
@@ -1981,20 +2185,30 @@ export class AirLayer {
     pl.ribbonAt = [new THREE.Vector3(-0.4, 0, 0)];
     this.group.add(pl.ribbons[0]!.mesh);
     const fwd = new THREE.Vector3(1, 0, 0).applyEuler(pl.group.rotation);
-    this.wrecks.push({ plane: pl, group: pl.group, vel: fwd.multiplyScalar(4).setY(-0.5), spin: new THREE.Vector3(3 + Math.random() * 3, 0.6, 1.2), smokeAcc: 0 });
+    // atingido, ele ainda voa: perde a sustentação de uma asa, o nariz cai e a espiral aperta até o chão
+    const side = pl.att.roll.x !== 0 ? Math.sign(pl.att.roll.x) : Math.random() < 0.5 ? -1 : 1;
+    const speed = Math.max(4.5, pl.vel.length() * 0.9);
+    this.wrecks.push({ plane: pl, group: pl.group, vel: fwd.multiplyScalar(speed), side, heavy: pl.big, yaw: pl.yaw, roll: pl.att.roll.x, pitch: pl.att.pitch.x, age: 0, smokeAcc: 0 });
     return pl.group.position.clone();
   }
 
   private frameWrecks(dt: number): void {
     for (let i = this.wrecks.length - 1; i >= 0; i--) {
       const w = this.wrecks[i]!;
-      w.vel.y -= 6 * dt;
-      w.vel.x *= 1 - dt * 0.3;
-      w.vel.z *= 1 - dt * 0.3;
+      w.age += dt;
+      const ramp = smooth(0.15, 1.8, w.age);
+      w.vel.y -= (1.2 + 4.2 * ramp) * dt;
+      // a trajetória curva para o lado da asa ferida
+      const bend = w.side * (w.heavy ? 0.35 : 0.75) * ramp * dt;
+      const vx = w.vel.x;
+      w.vel.x = (vx * Math.cos(bend) - w.vel.z * Math.sin(bend)) * (1 - dt * 0.12);
+      w.vel.z = (vx * Math.sin(bend) + w.vel.z * Math.cos(bend)) * (1 - dt * 0.12);
       w.group.position.addScaledVector(w.vel, dt);
-      w.group.rotation.x += w.spin.x * dt;
-      w.group.rotation.y += w.spin.y * dt;
-      w.group.rotation.z += w.spin.z * dt;
+      // o nariz segue a queda; a rolagem começa devagar e acelera
+      w.yaw += angDiff(Math.atan2(w.vel.z, w.vel.x), w.yaw) * (1 - Math.exp(-dt * 2.5));
+      w.pitch += (Math.atan2(w.vel.y, Math.hypot(w.vel.x, w.vel.z)) - w.pitch) * (1 - Math.exp(-dt * (w.heavy ? 1.2 : 2)));
+      w.roll += w.side * (w.heavy ? 0.55 : 2.4) * ramp * dt;
+      w.group.rotation.set(w.roll, -w.yaw, w.pitch, 'YZX');
       w.smokeAcc += dt;
       if (w.smokeAcc > 0.07) {
         w.smokeAcc = 0;
@@ -2004,7 +2218,8 @@ export class AirLayer {
         this.effects.fire.emit({ x: p.x, y: p.y, z: p.z, vx: -w.vel.x * 0.15, vy: 0.4, vz: -w.vel.z * 0.15, life: 0.35 + Math.random() * 0.2, s0: 0.35, s1: 0.7, grow: 0.5, drag: 2, windK: 0.3, r: 1, g: 1, b: 1, alpha: 0.85, fadeIn: 0.05, h0: 0.95, h1: 0.25, ext: 1.2 });
       }
       if (w.plane) {
-        w.plane.glow.scale.setScalar(0.9 + Math.random() * 0.5);
+        w.plane.glow.visible = true;
+        w.plane.glow.scale.setScalar(0.9 + Math.random() * 0.25);
         (w.plane.glow.material as THREE.SpriteMaterial).opacity = 0.8 + Math.random() * 0.2;
         w.group.updateMatrixWorld();
         for (let k = 0; k < w.plane.ribbons.length; k++) w.plane.ribbons[k]!.step(dt, tmpRib.copy(w.plane.ribbonAt[k]!).applyMatrix4(w.group.matrixWorld), 1);

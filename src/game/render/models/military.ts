@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { C, layers, type ModelLayers, type PartBuilder } from './kit.ts';
 import { railing, strut } from './rigging.ts';
-import { ATTACK_DRONE_PROP_X, BOMBER_WING, buildAttackDrone, buildBomber, buildDeltaFighter, buildHeavyCargo, buildLightFighter, buildReconUav, buildStrategicAirlifter, buildTurbopropCargo, scaled, type AircraftBuild } from './aircraft.ts';
+import { ATTACK_DRONE_PROP_X, buildAttackDrone, buildBomber, buildBomberStores, buildDeltaFighter, buildHeavyCargo, buildLightFighter, buildReconUav, buildStrategicAirlifter, buildTurbopropCargo, scaled, type AircraftBuild } from './aircraft.ts';
+import { fuse, type AirPart } from './airKit.ts';
 import type { BuildingModel, ModelAnim } from './buildingModels.ts';
 
 /**
@@ -16,34 +17,8 @@ type Built = Omit<BuildingModel, 'detail'>;
 type V3 = [number, number, number];
 
 
-/**
- * Fuselagem torneada ao longo de x: `prof` dá o raio em cada estação (x, r), da cauda ao nariz.
- * `phi` recorta um setor (manchas de camuflagem sobre a fuselagem); `squash` achata em y e z.
- */
-function lathe(b: PartBuilder, prof: [number, number][], color: string, at: V3, s: number, squash: [number, number] = [1, 1], phi?: [number, number], seg = 16): void {
-  const pts = prof.map(([x, r]) => new THREE.Vector2(r * s, x * s));
-  const g = phi ? new THREE.LatheGeometry(pts, Math.max(4, Math.round((seg * phi[1]) / (Math.PI * 2))), phi[0], phi[1]) : new THREE.LatheGeometry(pts, seg);
-  g.rotateZ(-Math.PI / 2);
-  b.add(g, color, { pos: at, scale: [1, squash[0], squash[1]] });
-}
-
-
-/** Drone de ataque: o modelo novo está em `aircraft.ts` (`buildAttackDrone`); a hélice gira à parte (`droneProp`). */
+/** Cubo da hélice do drone de ataque (as pás são uma peça móvel de `buildAttackDrone`). */
 export const DRONE_PROP_X = ATTACK_DRONE_PROP_X;
-export function droneModel(s = 1): ModelLayers {
-  return s === 1 ? buildAttackDrone() : scaled(buildAttackDrone(), s);
-}
-
-/** Hélice propulsora do drone: quatro pás largas e torcidas em volta do eixo x (girar o grupo em x). */
-export function droneProp(s = 1): ModelLayers {
-  const l = layers();
-  for (let k = 0; k < 4; k++) {
-    const ang = (k / 4) * Math.PI * 2 + Math.PI / 4;
-    l.body.box(0.012 * s, 0.25 * s, 0.05 * s, '#2a2d30', [0, Math.cos(ang) * 0.13 * s, Math.sin(ang) * 0.13 * s], [ang, 0, 0.22]);
-    l.accent.box(0.013 * s, 0.022 * s, 0.051 * s, '#ffffff', [0, Math.cos(ang) * 0.245 * s, Math.sin(ang) * 0.245 * s], [ang, 0, 0.22]);
-  }
-  return l.build();
-}
 
 /**
  * Vagas de estacionamento das aeronaves no pátio da Base Aérea (referencial do modelo = mundo, centrado no edifício):
@@ -55,43 +30,8 @@ export const AIRBASE_RUNWAY = { z: 3.45, x0: -4.1, x1: 4.0 };
 
 export const AIRBASE_SLOTS: { x: number; z: number; heading: number }[] = [-3.3, -1.1, 1.1, 3.3].map((x) => ({ x, z: 0.85, heading: -Math.PI / 2 }));
 
-/** Bordo de ataque da asa do bombardeiro em z (as bombas ficam sob ela). */
-const wingLeadX = (z: number) => BOMBER_WING.rootX + ((BOMBER_WING.tipX - BOMBER_WING.rootX) * (z - BOMBER_WING.rootZ)) / (BOMBER_WING.tipZ - BOMBER_WING.rootZ);
-
-/**
- * Bombas guiadas sob as asas e sob as luvas do bombardeiro (nariz para +x, mesmo referencial e escala de
- * `aircraftModel('bomber')`): corpo escuro, anel na cor da nação perto da ogiva, aletas e cabide. Modelo separado:
- * some na volta, depois que a esquadrilha despejou a carga.
- */
-export function bomberStoresModel(s = 1.3): ModelLayers {
-  const l = layers();
-  const { body: b, accent: a } = l;
-  const X: V3 = [0, 0, Math.PI / 2];
-  const prof: [number, number][] = [
-    [-0.2, 0.012],
-    [-0.17, 0.034],
-    [-0.08, 0.044],
-    [0.11, 0.044],
-    [0.19, 0.03],
-    [0.24, 0.004],
-  ];
-  const stations: [number, number][] = [
-    [wingLeadX(0.62) - 0.13, 0.62],
-    [wingLeadX(0.86) - 0.1, 0.86],
-    [wingLeadX(1.08) - 0.07, 1.08],
-    [0.2, 0.5],
-  ];
-  for (const sz of [1, -1])
-    for (const [bx, bz] of stations) {
-      const at: V3 = [bx * s, -0.085 * s, sz * bz * s];
-      lathe(b, prof, '#2a2f34', at, s, [1, 1], undefined, 10);
-      a.cyl(0.046 * s, 0.046 * s, 0.03 * s, '#ffffff', [at[0] + 0.14 * s, at[1], at[2]], X, 10);
-      a.cyl(0.046 * s, 0.046 * s, 0.015 * s, '#ffffff', [at[0] - 0.12 * s, at[1], at[2]], X, 10);
-      for (const r of [0, Math.PI / 2]) b.box(0.06 * s, 0.004 * s, 0.1 * s, '#3b424a', [at[0] - 0.17 * s, at[1], at[2]], [r, 0, 0]);
-      b.box(0.14 * s, 0.04 * s, 0.012 * s, '#1d2125', [at[0], at[1] + 0.055 * s, at[2]]);
-    }
-  return l.build();
-}
+/** Bombas sob as asas do bombardeiro na escala de `airframe('bomber')`. */
+export const bomberStoresModel = (): ModelLayers => scaled(buildBomberStores(), AIRFRAMES.bomber.scale);
 
 // ------------------------------------------------------------------ base aérea
 
@@ -397,10 +337,16 @@ export function buildMissileSiloModel(): Built {
 /** Aumento dos caças em voo em relação ao tamanho original (no pátio, a camada aérea desfaz para caber na vaga). */
 export const FIGHTER_SCALE = 1.45;
 
-export type AirKind = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'transport' | 'transport2' | 'airlifter';
+export type AirKind = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'drone';
 
 /** Modelo completo de uma aeronave: camadas, trem de pouso, âncoras e a escala de voo. */
-export interface Airframe extends AircraftBuild {
+export interface Airframe extends Omit<AircraftBuild, 'layers'> {
+  /** avião inteiro com as peças móveis na posição neutra (pátio, longe da câmera, comércio); sem o trem */
+  layers: ModelLayers;
+  /** só o corpo fixo (perto da câmera, com `parts` desenhadas à parte) */
+  fixed: ModelLayers;
+  /** trem baixado, numa peça só */
+  gear: ModelLayers;
   /** escala aplicada ao modelo desenhado (as âncoras já vêm nela) */
   scale: number;
   /** ponta da asa (x, y), do vértice mais afastado do eixo: luzes de navegação */
@@ -418,6 +364,7 @@ const AIRFRAMES: Record<AirKind, { build: () => AircraftBuild; scale: number }> 
   transport: { build: buildTurbopropCargo, scale: 1.7 },
   transport2: { build: buildHeavyCargo, scale: 2.0 },
   airlifter: { build: buildStrategicAirlifter, scale: 2.0 },
+  drone: { build: buildAttackDrone, scale: 1 },
 };
 
 /** Aeronave completa, em cache (a mesma geometria para todas as instâncias). */
@@ -428,9 +375,16 @@ export function airframe(kind: AirKind): Airframe {
     const m = n.build();
     const k = n.scale;
     const sc = (v: [number, number, number]): [number, number, number] => [v[0] * k, v[1] * k, v[2] * k];
+    const part = (p: AirPart): AirPart => ({ ...p, layers: scaled(p.layers, k), pivot: sc(p.pivot) });
+    const fixed = scaled(m.layers, k);
+    const parts = m.parts.map(part);
+    const legs = m.legs.map(part);
     f = {
-      layers: scaled(m.layers, k),
-      gear: scaled(m.gear, k),
+      layers: fuse(fixed, parts),
+      fixed,
+      parts,
+      legs,
+      gear: fuse(null, legs),
       anchors: { nozzles: m.anchors.nozzles.map(sc), tipZ: m.anchors.tipZ * k, fin: sc(m.anchors.fin), gearDrop: m.anchors.gearDrop * k },
       scale: k,
       tipX: 0,

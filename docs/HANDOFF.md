@@ -12,6 +12,8 @@ no topo da seção 0.4; o que dá para fazer em seguida está na seção 0.45.
 **22/12:** publicada até a 2.6.3 (`5de55b5`). Branch mais nova `claude/laughing-cray-h43f8q`, a partir de `e57fcb6` (2.6.0, publicada). Traz a 2.6.1, correções de
 quedas, **publicada em 22/12** (`9dcbe74`): `docs/QUEDAS_E_RECONEXAO.md`, seção de 22/12.
 
+**22/12 (2.7.0, Air Update):** pronta na branch de trabalho, **ainda não publicada**: `docs/AIR_UPDATE.md`.
+
 ## 00. Checklist de chegada (faça nesta ordem, antes de qualquer pedido)
 
 1. **Branch.** Descubra qual branch o ambiente mandou usar (o prompt do sistema diz "Develop on branch …").

@@ -106,7 +106,7 @@ export const halfWidthAt = (secs: Sec[], x: number) => secAt(secs, x).w;
  * Garante as faces viradas para fora: compara a normal de cada triângulo com a direção do centro do anel (seção) ao
  * triângulo e, se a maioria aponta para dentro, inverte a ordem de todos. `ringOf(i)` diz o anel do vértice i.
  */
-function orient(pos: number[], idx: number[], ringSize: number): void {
+export function orient(pos: number[], idx: number[], ringSize: number): void {
   const centers: THREE.Vector3[] = [];
   for (let r = 0; r * ringSize * 3 < pos.length; r++) {
     const c = new THREE.Vector3();
@@ -130,7 +130,7 @@ function orient(pos: number[], idx: number[], ringSize: number): void {
 }
 
 /** Tampa em leque de um anel de pontos, com a normal para `dir`. */
-function capRing(b: PartBuilder, ring: THREE.Vector3[], dir: THREE.Vector3, color: string): void {
+export function capRing(b: PartBuilder, ring: THREE.Vector3[], dir: THREE.Vector3, color: string): void {
   const c = new THREE.Vector3();
   for (const p of ring) c.add(p);
   c.multiplyScalar(1 / ring.length);

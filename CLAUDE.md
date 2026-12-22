@@ -269,6 +269,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `render/models/aeroKit.ts` (fuselagem por seções, asa com perfil, pintura por face); `airframe(kind)` dá camadas, trem
   e âncoras (bocais, ponta da asa, deriva, `gearDrop`), e a `AirLayer` usa só as âncoras. Voo por classe em
   `FLIGHT_PROFILE`; o C-5 (`airlifter`) tem modelo próprio. Teste em `src/test/aeronaves.test.ts`.
+  **Air Update (22/12, 2.7.0, `docs/AIR_UPDATE.md`):** modelos com peças móveis (`models/airKit.ts`, `AirPart`), voo em
+  `render/airRig.ts` (`steer`: rola antes de virar; `AirRig`: superfícies, trem, portas), pouso em curva que o cliente termina
+  depois do servidor (`ghost`), +15% de velocidade e paraquedas em `render/parachute.ts`. Teste em `src/test/voo.test.ts`.
 - Centro de Comando (`docs/CENTRO_DE_COMANDO.md`, 14/12): 1850 de vida; modelo próprio em `render/models/hq.ts`
   (pódio, alas, bloco central, torre de comando, mastro); peças de era e módulos de melhoria usam `HQ_ANCHORS` e
   `onPodium`, nunca a amostragem do telhado. Teste em `src/test/hq.test.ts`.

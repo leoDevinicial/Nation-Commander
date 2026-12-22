@@ -630,4 +630,64 @@ export function disposeMaterials(): void {
  */
 let airBody: THREE.Material | null = null;
 export const aircraftBodyMaterial = (): THREE.Material =>
-  (airBody ??= withSurf(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0.28, envMapIntensity: 0.9 })));
+  (airBody ??= withPanels(withCamo(withSurf(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.2, envMapIntensity: 0.55 })))));
+
+/** Vidro das cabines (22/12): fumê e transparente, para o piloto e o painel aparecerem de perto. */
+let airGlass: THREE.Material | null = null;
+export const aircraftGlassMaterial = (): THREE.Material =>
+  (airGlass ??= new THREE.MeshStandardMaterial({ color: '#2b3a42', emissive: '#070c10', roughness: 0.12, metalness: 0.55, transparent: true, opacity: 0.62, envMapIntensity: 1.2, flatShading: true }));
+
+/**
+ * Pele das aeronaves (22/12, Air Update): linhas de painel, tom levemente próprio por chapa e escorrido fino para trás,
+ * no espaço da peça (sem textura). `aPanel` = 1 / lado do painel (0 = peça sem chapa: metal, pneu, míssil). As linhas
+ * somem com a distância pela derivada: de longe o avião volta a ser cor chapada, sem serrilhado.
+ */
+function withPanels<T extends THREE.Material>(m: T): T {
+  const prev = m.onBeforeCompile.bind(m);
+  const prevKey = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (shader, renderer) => {
+    prev(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aPanel;\nvarying float vPanel;\nvarying vec3 vPanP;\nvarying vec3 vPanN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPanel = aPanel;\nvPanP = position;\nvPanN = normal;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying float vPanel;
+        varying vec3 vPanP;
+        varying vec3 vPanN;
+        float panTone = 0.0;
+        float panLine(float v, float w) {
+          float fw = fwidth(v) + 1e-5;
+          float d = 0.5 - abs(fract(v) - 0.5);
+          return (1.0 - smoothstep(w, w + fw * 1.2, d)) * (1.0 - smoothstep(0.12, 0.4, fw));
+        }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        if (vPanel > 0.001) {
+          vec3 an = abs(vPanN);
+          // plano da chapa: por cima e por baixo, x e z; nas laterais, x e y (junta mais estreita, corpo mais fino)
+          vec2 pq = an.y > 0.55 ? vPanP.xz : vec2(vPanP.x, vPanP.y * 1.6);
+          pq *= vPanel;
+          // juntas em posições irregulares (retas, mas sem passo fixo) e só parte dos trechos aparece: chapa, não tijolo
+          pq = vec2(pq.x * 0.8, pq.y * 0.9);
+          pq += vec2(0.3 * sin(pq.x * 2.3 + 0.7), 0.24 * sin(pq.y * 2.9 + 1.9));
+          vec2 cell = floor(pq);
+          float ph = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+          float hx = fract(sin(dot(vec2(floor(pq.x + 0.5), cell.y), vec2(39.346, 11.135))) * 24634.6345);
+          float hy = fract(sin(dot(vec2(cell.x, floor(pq.y + 0.5)), vec2(73.156, 52.235))) * 31643.1873);
+          float line = max(panLine(pq.x, 0.006) * step(0.3, hx), panLine(pq.y, 0.006) * step(0.45, hy));
+          // escorrido: ruído esticado no sentido do voo
+          float st = camoN(vec3(vPanP.x * 2.2, vPanP.y * 16.0, vPanP.z * 16.0));
+          panTone = ph - 0.5;
+          diffuseColor.rgb *= (1.0 + panTone * 0.07) * (0.93 + 0.12 * st) * (1.0 - 0.3 * line);
+        }`,
+      )
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + panTone * 0.16, 0.08, 1.0);');
+  };
+  m.customProgramCacheKey = () => prevKey() + '-air1';
+  return m;
+}

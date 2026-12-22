@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ShipmentView } from '../../../shared/sim/snapshot.ts';
-import { accentMaterial, aircraftBodyMaterial, bodyMaterial, unitGlassMaterial } from './materials.ts';
+import { accentMaterial, aircraftBodyMaterial, aircraftGlassMaterial, bodyMaterial, unitGlassMaterial } from './materials.ts';
 import { lerpAngle } from '../net/interp.ts';
 import type { ModelLayers } from './models/kit.ts';
 import { cargoVehicle, loadingBay } from './models/logistics.ts';
@@ -78,7 +78,7 @@ export class CargoLayer {
         for (const [geo, mat] of [
           [l.body, s.mode === 'air' ? aircraftBodyMaterial() : bodyMaterial()],
           [l.accent, accentMaterial(s.seller < 100 ? s.seller : s.buyer)],
-          [l.glass, unitGlassMaterial()],
+          [l.glass, s.mode === 'air' ? aircraftGlassMaterial() : unitGlassMaterial()],
         ] as const) {
           if (!geo.getAttribute('position')) continue;
           const mesh = new THREE.Mesh(geo, mat);
@@ -157,7 +157,7 @@ export class CargoLayer {
       let dh = t.currHeading - t.prevHeading;
       dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       t.bob += dt;
-      const lift = t.mode === 'sea' ? Math.sin(t.bob * 1.4) * 0.04 : t.mode === 'air' ? Math.sin(t.bob * 2) * 0.08 : 0;
+      const lift = t.mode === 'sea' ? Math.sin(t.bob * 1.4) * 0.04 : t.mode === 'air' ? Math.sin(t.bob * 0.6) * 0.06 : 0;
       let px = x;
       let py = y;
       let heading = t.prevHeading + dh * alpha;

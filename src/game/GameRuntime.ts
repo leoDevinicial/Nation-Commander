@@ -2305,12 +2305,12 @@ export class GameRuntime {
       // na visão aproximada a barra de vida (em escala do mundo) cobriria a tela: fica só no painel
       const far = farR !== Infinity && (v.renderPos.x - camT.x) ** 2 + (v.renderPos.y - camT.z) ** 2 > farR * farR;
       const animate = !far || (this.frameNo + (t.snap.id >>> 0)) % this.farAnimEvery === 0;
+      v.setDescent(t.snap.descent, t.snap.descentSecs, dt);
       v.setLay(t.snap.lay, t.snap.aim);
       v.update(dt, t.snap.activity === 'moving' || t.snap.activity === 'chasing', aim, frac, (selected || frac < 0.999) && !this.cameraCtl.closeUp, this.camera, t.snap.activity === 'attacking', animate);
       v.setReload(t.snap.reload !== undefined && !this.cameraCtl.closeUp ? t.snap.reload : null, this.camera);
       v.setRank(t.snap.rank ?? 0, !this.cameraCtl.closeUp, this.camera);
       v.setEra(t.snap.era ?? 1);
-      v.setDescent(t.snap.descent, t.snap.descentSecs, dt);
       v.setCamo(t.snap.camo === true);
     }
     this.towedCrew.end();
