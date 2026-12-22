@@ -10,7 +10,7 @@ frente, na branch de trabalho `claude/friendly-maxwell-ssxv7n` (seção 0.1). N�
 no topo da seção 0.4; o que dá para fazer em seguida está na seção 0.45.
 
 **22/12:** branch mais nova `claude/laughing-cray-h43f8q`, a partir de `e57fcb6` (2.6.0, publicada). Traz a 2.6.1, correções de
-quedas, **ainda não publicada**: `docs/QUEDAS_E_RECONEXAO.md`, seção de 22/12.
+quedas, **publicada em 22/12** (`9dcbe74`): `docs/QUEDAS_E_RECONEXAO.md`, seção de 22/12.
 
 ## 00. Checklist de chegada (faça nesta ordem, antes de qualquer pedido)
 

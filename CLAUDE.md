@@ -9,7 +9,7 @@ Supabase para contas e histórico). O jogo é todo em português.
 >
 > **Branch de trabalho atual: `claude/brave-albattani-1o66ak`** (13/12, a partir de `8702170`, igual à
 > `claude/friendly-maxwell-ssxv7n`; ver seção 0.1 do handoff). Commits e push só nela, sem merge nem PR sem pedido do usuário.
-> **22/12:** a mais nova é a `claude/laughing-cray-h43f8q` (parte de `e57fcb6`, a 2.6.0 publicada; traz a 2.6.1, ainda não publicada).
+> **22/12:** a mais nova é a `claude/laughing-cray-h43f8q` (parte de `e57fcb6`, a 2.6.0 publicada; traz a 2.6.1, publicada em 22/12).
 > **Outra conta assumindo?** Siga a seção "00. Checklist de chegada" do handoff: a branch nova parte da
 > `claude/laughing-cray-h43f8q` (a mais nova), nunca de uma branch antiga.
 > **Publicar** (só quando o usuário disser "publica"): fast-forward da `claude/serene-bell-7cjnhp` até a branch de
