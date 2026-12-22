@@ -12,7 +12,7 @@ no topo da seção 0.4; o que dá para fazer em seguida está na seção 0.45.
 **22/12:** publicada até a 2.6.3 (`5de55b5`). Branch mais nova `claude/laughing-cray-h43f8q`, a partir de `e57fcb6` (2.6.0, publicada). Traz a 2.6.1, correções de
 quedas, **publicada em 22/12** (`9dcbe74`): `docs/QUEDAS_E_RECONEXAO.md`, seção de 22/12.
 
-**22/12 (2.7.1, refino dos aviões):** na branch de trabalho, **ainda não publicada**; `docs/AIR_UPDATE.md`, "Refino de perto".
+**22/12 (2.7.1, refino dos aviões):** **publicada em 22/12** (`7b80f90`), com o bombardeiro 25% mais rápido; `docs/AIR_UPDATE.md`, "Refino de perto".
 
 **22/12 (2.7.0, Air Update):** **publicada em 22/12** (`8e12c9b`): `docs/AIR_UPDATE.md`.
 
