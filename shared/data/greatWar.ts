@@ -19,21 +19,24 @@ export interface GreatWarNation {
   id: string;
   iso: string;
   stages: [GreatWarStage, GreatWarStage];
+  /** Outro caminho na Segunda: na virada de era o jogador escolhe entre `stages[1]` e este (Áustria-Hungria: Hungria ou Áustria). */
+  choice?: GreatWarStage;
 }
 
-const n = (id: string, iso: string, a: Omit<GreatWarStage, 'key'> & { key?: string }, b: Omit<GreatWarStage, 'key'> & { key?: string }): GreatWarNation => ({
+const n = (id: string, iso: string, a: Omit<GreatWarStage, 'key'> & { key?: string }, b: Omit<GreatWarStage, 'key'> & { key?: string }, choice?: Omit<GreatWarStage, 'key'> & { key?: string }): GreatWarNation => ({
   id,
   iso,
   stages: [
     { key: id, ...a },
     { key: id, ...b },
   ],
+  ...(choice ? { choice: { key: id, ...choice } } : {}),
 });
 const s = (name: string, official: string, capital: string, government: string, entry: string, key?: string) => ({ name, official, capital, government, entry, ...(key ? { key } : {}) });
 
 export const GREAT_WAR_NATIONS: readonly GreatWarNation[] = [
   n('DEU', 'DEU', s('Império Alemão', 'Império Alemão', 'Berlim', 'Monarquia', '1 ago 1914'), s('Alemanha', 'Reich Alemão (Terceiro Reich)', 'Berlim', 'Ditadura nazista', '1 set 1939')),
-  n('AUH', 'AUT', s('Áustria-Hungria', 'Império Austro-Húngaro', 'Viena e Budapeste', 'Monarquia dual', '28 jul 1914'), s('Hungria', 'Reino da Hungria', 'Budapeste', 'Regência autoritária', '27 jun 1941', 'HUN')),
+  n('AUH', 'AUT', s('Áustria-Hungria', 'Império Austro-Húngaro', 'Viena e Budapeste', 'Monarquia dual', '28 jul 1914'), s('Hungria', 'Reino da Hungria', 'Budapeste', 'Regência autoritária', '27 jun 1941', 'HUN'), s('Áustria', 'Parte da Alemanha desde 1938', 'Viena', 'Sob domínio alemão', 'Anexada em 12 mar 1938', 'AUT')),
   n('OTT', 'TUR', s('Império Otomano', 'Império Otomano', 'Constantinopla', 'Monarquia', '29 out 1914'), s('Turquia', 'República da Turquia', 'Ancara', 'República de partido único', '23 fev 1945', 'TUR')),
   n('BGR', 'BGR', s('Bulgária', 'Reino da Bulgária', 'Sófia', 'Monarquia', '14 out 1915'), s('Bulgária', 'Reino da Bulgária', 'Sófia', 'Monarquia autoritária', '1 mar 1941')),
   n('GBR', 'GBR', s('Reino Unido', 'Reino Unido da Grã-Bretanha e Irlanda', 'Londres', 'Monarquia parlamentar', '4 ago 1914'), s('Reino Unido', 'Reino Unido da Grã-Bretanha e Irlanda do Norte', 'Londres', 'Monarquia parlamentar', '3 set 1939')),
@@ -56,5 +59,8 @@ export const GREAT_WAR_NATIONS: readonly GreatWarNation[] = [
   n('FIN', 'FIN', s('Finlândia', 'Grão-Ducado da Finlândia', 'Helsinque', 'Sob o Império Russo', 'Independente em 6 dez 1917'), s('Finlândia', 'República da Finlândia', 'Helsinque', 'República', '30 nov 1939')),
 ];
 
+/** Caminhos da nação na Segunda Guerra: um só, ou os dois entre os quais o jogador escolhe na virada de era. */
+export const secondWarPaths = (x: GreatWarNation): GreatWarStage[] => (x.choice ? [x.choice, x.stages[1]] : [x.stages[1]]);
+
 export const greatWarByIso = (iso: string): GreatWarNation | undefined => GREAT_WAR_NATIONS.find((x) => x.iso === iso);
-export const greatWarByKey = (epoch: 1 | 2, key: string): GreatWarNation | undefined => GREAT_WAR_NATIONS.find((x) => x.stages[epoch - 1]!.key === key);
+export const greatWarByKey = (epoch: 1 | 2, key: string): GreatWarNation | undefined => GREAT_WAR_NATIONS.find((x) => x.stages[epoch - 1]!.key === key || (epoch === 2 && x.choice?.key === key));

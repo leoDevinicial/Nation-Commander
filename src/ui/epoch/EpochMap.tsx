@@ -204,12 +204,14 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
   const choose = (canvas: HTMLCanvasElement, x: number, y: number) => {
     if (!map) return;
     const f = pick(canvas.getContext('2d')!, map, x, y);
-    const k = f && (f.owner ?? f.key);
+    // peça com ficha própria (a Áustria anexada) vale por ela; colônia abre a do dono
+    const k = f && (greatWarByKey(epoch, f.key) ? f.key : (f.owner ?? f.key));
     setSelected(k && greatWarByKey(epoch, k) ? k : null);
   };
 
   const nation = selected ? greatWarByKey(epoch, selected) : undefined;
-  const stage = nation?.stages[epoch - 1];
+  const alt = epoch === 2 && nation?.choice?.key === selected ? nation?.choice : undefined;
+  const stage = alt ?? nation?.stages[epoch - 1];
   const other = nation?.stages[epoch === 1 ? 1 : 0];
   const foreign = nation && diplomacy?.nations.find((n) => n.countryId === nation.iso);
   const state = selected ? states[selected] : undefined;
@@ -339,14 +341,14 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
               </button>
             </div>
             <div className="ep-rule mt-2.5 mb-4" />
-            <EpochFlag id={nation.id} epoch={epoch} width={138} />
+            <EpochFlag id={alt?.key ?? nation.id} epoch={epoch} width={138} />
             <p className="my-3.5 text-[15px] leading-snug text-ink-200 empty:hidden">{stage.official !== stage.name && stage.official}</p>
             <div className="ep-rule my-3.5" />
             <dl className="space-y-3">
               <Fact icon="flag" label="Capital" value={stage.capital} />
               <Fact icon="nation" label="Governo" value={stage.government} />
               <Fact icon="helmet" label="Entrada na guerra" value={localDate(stage.entry, lang)} />
-              {other.name !== stage.name && <Fact icon="era" label={epoch === 1 ? 'Na Segunda Guerra' : 'Na Primeira Guerra'} value={other.name} />}
+              {other.name !== stage.name && <Fact icon="era" label={epoch === 1 ? 'Na Segunda Guerra' : 'Na Primeira Guerra'} value={epoch === 1 && nation.choice ? 'Áustria ou Hungria, à sua escolha' : other.name} />}
             </dl>
             <div className="ep-rule my-3.5" />
             {state === 'self' ? (

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import w1914 from '../../public/epoca/world-1914.json?raw';
 import w1939 from '../../public/epoca/world-1939.json?raw';
-import { GREAT_WAR_NATIONS } from '../../shared/data/greatWar.ts';
+import { GREAT_WAR_NATIONS, greatWarByKey, secondWarPaths } from '../../shared/data/greatWar.ts';
 import { formatDate, setScenarioStart } from '../lib/format.ts';
 import labels from '../ui/epoch/mapLabels.json';
 import { epochDate, localDate } from '../ui/epoch/epoch.ts';
@@ -19,11 +19,22 @@ describe('Grande Guerra: interface de época', () => {
 
   it('tem 22 países, cada um com bandeira e peça no mapa das duas épocas', () => {
     expect(GREAT_WAR_NATIONS).toHaveLength(22);
-    expect([...flagIds].sort()).toEqual(GREAT_WAR_NATIONS.map((n) => n.id).sort());
+    expect([...flagIds].sort()).toEqual(GREAT_WAR_NATIONS.flatMap((n) => (n.choice ? [n.id, n.choice.key] : [n.id])).sort());
     for (const [i, year] of [1914, 1939].entries()) {
       const keys = new Set(load(year).features.map((f) => f.k));
       for (const n of GREAT_WAR_NATIONS) expect(keys, `${n.stages[i]!.name} em ${year}`).toContain(n.stages[i]!.key);
     }
+  });
+
+  it('a Áustria-Hungria escolhe entre Áustria e Hungria na Segunda', () => {
+    const auh = GREAT_WAR_NATIONS.find((n) => n.id === 'AUH')!;
+    expect(secondWarPaths(auh).map((x) => x.name)).toEqual(['Áustria', 'Hungria']);
+    for (const p of secondWarPaths(auh)) {
+      expect(greatWarByKey(2, p.key)).toBe(auh);
+      expect(load(1939).features.some((f) => f.k === p.key)).toBe(true);
+    }
+    expect(greatWarByKey(1, 'AUT')).toBeUndefined();
+    expect(GREAT_WAR_NATIONS.filter((n) => secondWarPaths(n).length > 1)).toEqual([auh]);
   });
 
   it('todo país que joga tem lugar calculado para o nome nas duas épocas', () => {

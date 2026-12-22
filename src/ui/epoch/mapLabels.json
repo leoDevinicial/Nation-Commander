@@ -37,8 +37,9 @@
   "1939": [
     {"key": "SUN", "text": "União Soviética", "rank": 0, "boxes": [[0.7969, -1.0577, 1.1325, 0.078, -8]]},
     {"key": "TUR", "text": "Turquia", "rank": 2, "boxes": [[0.3285, -0.7406, 0.2197, 0.0452, 0]]},
-    {"key": "DEU", "text": "Alemanha", "rank": 2, "boxes": [[0.018, -0.9327, 0.1445, 0.026, 0]]},
+    {"key": "DEU", "text": "Alemanha", "rank": 2, "boxes": [[0.018, -0.9323, 0.145, 0.0261, 0]]},
     {"key": "HUN", "text": "Hungria", "rank": 2, "boxes": [[0.1025, -0.8866, 0.0684, 0.0141, -15]]},
+    {"key": "AUT", "text": "Áustria", "rank": 3, "boxes": [[0.0414, -0.8838, 0.0508, 0.0105, -5]]},
     {"key": "YUG", "text": "Iugoslávia", "rank": 2, "boxes": [[0.0944, -0.8363, 0.1193, 0.0172, 26]]},
     {"key": "THA", "text": "Tailândia", "rank": 2, "boxes": [[1.3542, -0.3337, 0.1298, 0.0208, 30]]},
     {"key": "IRN", "text": "Irã", "rank": 3, "boxes": [[0.605, -0.6271, 0.0794, 0.0381, 0]]},

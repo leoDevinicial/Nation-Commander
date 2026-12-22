@@ -59,7 +59,7 @@ E1['CHN']=C['CHN']; E1['THA']=C['THA']
 E2=collections.OrderedDict()                          # 1º de setembro de 1939
 E2['POL']=U(polRU,polAT,cut('POL','Greater Poland','Kuyavian-Pomeranian'),C['POL'].intersection(Polygon([(17.0,53.2),(17.5,53.75),(17.75,54.2),(18.0,54.45),(18.1,55),(18.6,55),(18.62,54.35),(18.85,53.95),(19.2,53.6),(19.6,53.2)])),C['POL'].intersection(Polygon([(18.45,49.3),(18.6,49.95),(18.75,50.3),(18.95,50.55),(18.7,50.9),(18.3,51.3),(20.2,51.4),(20.2,49)])),galicia,volyn,westBel,vilnius)
 E2['FIN']=U('FIN',karel,petsamo)
-E2['DEU']=U('DEU','AUT','CZE',polDE14,kalin,memel).difference(E2['POL'])
+E2['DEU']=U('DEU','CZE',polDE14,kalin,memel).difference(E2['POL'])
 E2['HUN']=U('HUN',ruthen); E2['YUG']=U('SRB','KOS','MKD','MNE','BIH','SVN',C['HRV'].difference(istria))
 E2['ROU']=U('ROU','MDA',bukN); E2['BGR']=C['BGR']; E2['GRC']=C['GRC'].difference(dodec); E2['ITA']=U('ITA',dodec,istria,'ALB')
 E2['TUR']=C['TUR']; E2['SUN']=U('RUS',C['UKR'],'BLR',ussrAsia).difference(U(sakS,kuril,tuva))
@@ -79,7 +79,7 @@ def finish(E,era):
         col['GBR']+= []
     else:
         col['GBR']+=['TZA','NAM','CMR' ][:2]+['PSX','ISR','JOR']; col['FRA']+=['CMR','TGO','SYR','LBN']; col['BEL']+=['RWA','BDI']; col['ITA']+=['ETH']; col['GBR'].remove('EGY')
-        col['JPN']=[]
+        col['JPN']=[]; col['DEU']=['AUT']             # anexada, mas peça própria: quem jogou com a Áustria-Hungria pode escolhê-la
     used=unary_union(list(E.values())); ub=used.buffer(0.02,quad_segs=1)
     from shapely import prepare; prepare(ub)
     out=[]

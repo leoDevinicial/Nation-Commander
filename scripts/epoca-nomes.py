@@ -28,7 +28,7 @@ BOTH = [('USA', 'Estados Unidos', 1, 0, 0), ('CAN', 'Canadá', 1, 0, 0), ('BRA',
         ('ESP', 'Espanha', 3, 0, 0), ('ARG', 'Argentina', 3, 90, 0), ('MEX', 'México', 3, 40, 0), (IND, 'Índia Britânica', 3, 0, 0), ('SWE', 'Suécia', 3, 80, 0), (WAF, 'África Ocidental Francesa', 3, 0, 0),
         ('COD', 'Congo Belga', 3, 0, 0), ('ZAF', 'África do Sul', 3, 0, 0), ('ETH', 'Etiópia', 3, 0, 0), ('LBY', 'Líbia', 3, 0, 0)]
 SPEC = {1914: [('RUS', 'Império Russo', 0, 0, 0), ('OTT', 'Império Otomano', 2, 0, 0), ('DEU', 'Império Alemão', 2, 0, 0), ('AUH', 'Áustria-Hungria', 2, 0, 0), ('SRB', 'Sérvia', 2, 80, 0), ('THA', 'Sião', 2, 0, 0), ('IRN', 'Pérsia', 3, 0, 0)] + BOTH,
-        1939: [('SUN', 'União Soviética', 0, 0, 0), ('TUR', 'Turquia', 2, 0, 0), ('DEU', 'Alemanha', 2, 0, 0), ('HUN', 'Hungria', 2, 25, 0), ('YUG', 'Iugoslávia', 2, 50, 0), ('THA', 'Tailândia', 2, 30, 0), ('IRN', 'Irã', 3, 0, 0), ('_MCK', 'Manchúria', 3, 0, 0)] + BOTH}
+        1939: [('SUN', 'União Soviética', 0, 0, 0), ('TUR', 'Turquia', 2, 0, 0), ('DEU', 'Alemanha', 2, 0, 0), ('HUN', 'Hungria', 2, 25, 0), ('AUT', 'Áustria', 3, 25, 0), ('YUG', 'Iugoslávia', 2, 50, 0), ('THA', 'Tailândia', 2, 30, 0), ('IRN', 'Irã', 3, 0, 0), ('_MCK', 'Manchúria', 3, 0, 0)] + BOTH}
 
 
 def load(year):

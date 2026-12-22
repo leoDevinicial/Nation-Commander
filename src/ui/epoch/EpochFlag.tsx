@@ -92,6 +92,8 @@ const shieldAt = (x: number, y: number, k: number, fill: string, inner: ReactNod
 
 const FLAGS: Record<string, [ReactNode, ReactNode]> = {
   DEU: [germany, germany],
+  // só na Segunda, para quem escolher a Áustria na virada de era
+  AUT: [h3(RED, WHITE, RED), h3(RED, WHITE, RED)],
   AUH: [
     // bandeira civil comum (1869–1918): Áustria e Hungria lado a lado, cada uma com o seu escudo
     <>
