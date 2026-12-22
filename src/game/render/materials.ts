@@ -673,21 +673,22 @@ function withPanels<T extends THREE.Material>(m: T): T {
           vec2 pq = an.y > 0.55 ? vPanP.xz : vec2(vPanP.x, vPanP.y * 1.6);
           pq *= vPanel;
           // juntas em posições irregulares (retas, mas sem passo fixo) e só parte dos trechos aparece: chapa, não tijolo
-          pq = vec2(pq.x * 0.8, pq.y * 0.9);
+          pq = vec2(pq.x * 0.42, pq.y * 0.5);
           pq += vec2(0.3 * sin(pq.x * 2.3 + 0.7), 0.24 * sin(pq.y * 2.9 + 1.9));
           vec2 cell = floor(pq);
           float ph = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
           float hx = fract(sin(dot(vec2(floor(pq.x + 0.5), cell.y), vec2(39.346, 11.135))) * 24634.6345);
           float hy = fract(sin(dot(vec2(cell.x, floor(pq.y + 0.5)), vec2(73.156, 52.235))) * 31643.1873);
-          float line = max(panLine(pq.x, 0.006) * step(0.3, hx), panLine(pq.y, 0.006) * step(0.45, hy));
+          float line = max(panLine(pq.x, 0.003) * step(0.45, hx), panLine(pq.y, 0.003) * step(0.8, hy));
+          // poucas e suaves (pedido do responsável, 22/12): a forma do avião vem antes das juntas
           // escorrido: ruído esticado no sentido do voo
           float st = camoN(vec3(vPanP.x * 2.2, vPanP.y * 16.0, vPanP.z * 16.0));
           panTone = ph - 0.5;
-          diffuseColor.rgb *= (1.0 + panTone * 0.07) * (0.93 + 0.12 * st) * (1.0 - 0.3 * line);
+          diffuseColor.rgb *= (1.0 + panTone * 0.015) * (0.95 + 0.09 * st) * (1.0 - 0.17 * line);
         }`,
       )
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + panTone * 0.16, 0.08, 1.0);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + panTone * 0.03, 0.08, 1.0);');
   };
-  m.customProgramCacheKey = () => prevKey() + '-air1';
+  m.customProgramCacheKey = () => prevKey() + '-air2';
   return m;
 }

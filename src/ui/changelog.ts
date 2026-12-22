@@ -4,7 +4,7 @@ export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
     version: '2.7.0',
     date: '22/12/2026',
     items: [
-      "Air Update: as aeronaves foram redesenhadas, a pedido do responsável pelo projeto. Caça, Gripen, bombardeiro, reconhecimento, drone de ataque e C-5 Galaxy têm chapas facetadas, pintura fosca, linhas de painel, tomadas de ar, bocais, armamento e trem de pouso próprios, com a cor da nação só em faixas.",
+      "Air Update: as aeronaves foram redesenhadas, a pedido do responsável pelo projeto. Caça, Gripen, bombardeiro, reconhecimento, drone de ataque e C-5 Galaxy têm chapas facetadas, pintura fosca, tomadas de ar, bocais, armamento e trem de pouso próprios, com a cor da nação só em faixas.",
       "Voo mais realista: o avião inclina antes de virar, ailerons, leme e profundor se mexem, o trem recolhe e baixa, o bombardeiro abre o compartimento de bombas e o C-5 abre a rampa. A decolagem, a aproximação e o pouso ficaram contínuos, e o avião abatido cai em espiral com o nariz para baixo.",
       "Aeronaves e drones voam 15% mais rápido.",
       "Paraquedas novos: cúpula militar de lona verde que abre, infla e balança, uma para cada soldado, que desce pendurado e dobra os joelhos ao tocar o chão. Os veículos descem numa plataforma com três cúpulas, e a lona murcha no chão depois do pouso.",

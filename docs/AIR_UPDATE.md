@@ -5,7 +5,8 @@ Pedido do responsável: aeronaves e paraquedas no padrão (ou acima) dos veícul
 
 ## 1. Modelos (`render/models/airKit.ts`, `aircraft.ts`)
 Caça, Gripen, bombardeiro, reconhecimento, drone de ataque e C-5 (os cargueiros só ganharam o acabamento). Chapas facetadas
-e foscas, linhas de painel no shader (`withPanels`, atributo `aPanel`, somem com a distância), vidro fumê
+e foscas, linhas de painel no shader (`withPanels`, atributo `aPanel`, somem com a distância; poucas e suaves por pedido do responsável: não aumentar), cor e luz por quadro da malha
+(`addPainted`, `calmSkin`), sem zigue-zague de triângulos, vidro fumê
 (`aircraftGlassMaterial`), cor da nação só em faixas. Cada avião devolve corpo fixo, peças móveis (`AirPart`: pivô, eixo,
 curso) e pernas do trem. `Airframe.layers` = tudo fundido (longe, pátio, miniaturas); `fixed` + `parts` + `legs` = voo.
 Convenção: ângulo positivo = bordo de fuga para baixo (leme: para a direita).

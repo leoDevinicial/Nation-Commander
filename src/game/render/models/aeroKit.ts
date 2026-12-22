@@ -160,11 +160,29 @@ function addPainted(b: PartBuilder, g: THREE.BufferGeometry, fn: FacePaint): voi
   const col = new Float32Array(p.count * 3);
   const c = new THREE.Vector3();
   const n = new THREE.Vector3();
-  for (let i = 0; i < p.count; i += 3) {
-    c.set((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3);
-    n.set(nr.getX(i) + nr.getX(i + 1) + nr.getX(i + 2), nr.getY(i) + nr.getY(i + 1) + nr.getY(i + 2), nr.getZ(i) + nr.getZ(i + 1) + nr.getZ(i + 2)).normalize();
-    tmpCol.set(fn(c, n));
-    for (let k = 0; k < 3; k++) col.set([tmpCol.r, tmpCol.g, tmpCol.b], (i + k) * 3);
+  // os dois triângulos de um quadro da malha recebem a mesma cor (22/12): a divisa segue os quadros, não a diagonal
+  const same = (i: number, j: number) => Math.abs(p.getX(i) - p.getX(j)) + Math.abs(p.getY(i) - p.getY(j)) + Math.abs(p.getZ(i) - p.getZ(j)) < 1e-5;
+  const quadAt = (i: number) => {
+    if (i + 6 > p.count) return false;
+    let shared = 0;
+    for (let u = 0; u < 3; u++) for (let v = 3; v < 6; v++) if (same(i + u, i + v)) shared++;
+    return shared === 2;
+  };
+  for (let i = 0; i < p.count; ) {
+    const m = quadAt(i) ? 6 : 3;
+    c.set(0, 0, 0);
+    n.set(0, 0, 0);
+    for (let k = 0; k < m; k++) {
+      c.x += p.getX(i + k) / m;
+      c.y += p.getY(i + k) / m;
+      c.z += p.getZ(i + k) / m;
+      n.x += nr.getX(i + k);
+      n.y += nr.getY(i + k);
+      n.z += nr.getZ(i + k);
+    }
+    tmpCol.set(fn(c, n.normalize()));
+    for (let k = 0; k < m; k++) col.set([tmpCol.r, tmpCol.g, tmpCol.b], (i + k) * 3);
+    i += m;
   }
   ng.setAttribute('color', new THREE.BufferAttribute(col, 3));
   b.merge(ng, new THREE.Matrix4());

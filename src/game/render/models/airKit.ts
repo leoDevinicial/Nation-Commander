@@ -179,7 +179,7 @@ export class AirBuilder {
       if (flaps.some((f) => m > f.a0 && m < f.a1)) continue;
       slab(inBand(m) ? this.l.accent : this.l.body, st, u, 1, p, q, inBand(m) ? '#ffffff' : o.color, o);
     }
-    const gap = (a1 - a0) * 0.008;
+    const gap = (a1 - a0) * 0.0025;
     for (const f of flaps) {
       const at = (a: number) => {
         const s = stationAt(st, a);
@@ -192,7 +192,7 @@ export class AirBuilder {
       if (o.kind === 'v' && f.role === 'stabL') axis.negate();
       this.part(f.role, [p.x, p.y, p.z], [axis.x, axis.y, axis.z], f.travel, (l) => {
         const b = inBand((f.a0 + f.a1) / 2) ? l.accent : l.body;
-        slab(b, st, u + 0.012, 1, f.a0 + gap, f.a1 - gap, b === l.accent ? '#ffffff' : o.color, o);
+        slab(b, st, u + 0.004, 1, f.a0 + gap, f.a1 - gap, b === l.accent ? '#ffffff' : o.color, o);
       });
     }
   }
@@ -473,7 +473,42 @@ export function finishAir(m: ModelLayers, panel: number, camo?: { colors: Set<st
   }
   finishSoldierPart(g, { facet: true, camo: camo?.colors ?? new Set(), camoScale: camo?.scale ?? 1 });
   g.setAttribute('aPanel', new THREE.BufferAttribute(out, 1));
+  calmSkin(g, out);
   return m;
+}
+
+/**
+ * Chapa em quadrilátero pega a luz inteira: os dois triângulos de cada quadro torcido da fuselagem dividem a diagonal (o
+ * lado mais comprido dos dois) e ficam com a mesma normal, sem o zigue-zague claro e escuro. As quinas de verdade ficam.
+ */
+function calmSkin(g: THREE.BufferGeometry, skin: Float32Array): void {
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  if (g.index || !nor) return;
+  const P = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
+  const key = (v: THREE.Vector3) => `${Math.round(v.x * 2000)},${Math.round(v.y * 2000)},${Math.round(v.z * 2000)}`;
+  const open = new Map<string, { i: number; n: THREE.Vector3 }>();
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    if (!skin[i]) continue;
+    P.forEach((v, k) => v.fromBufferAttribute(pos, i + k));
+    let far = 0;
+    for (let k = 1; k < 3; k++) if (P[k]!.distanceToSquared(P[(k + 1) % 3]!) > P[far]!.distanceToSquared(P[(far + 1) % 3]!)) far = k;
+    const edge = [key(P[far]!), key(P[(far + 1) % 3]!)].sort().join('|');
+    // normal com o peso da área
+    const n = new THREE.Vector3().crossVectors(P[1].clone().sub(P[0]), P[2].clone().sub(P[0]));
+    const mate = open.get(edge);
+    if (!mate) {
+      open.set(edge, { i, n });
+      continue;
+    }
+    if (mate.n.dot(n) < 0.8 * mate.n.length() * n.length()) continue;
+    open.delete(edge);
+    n.add(mate.n).normalize();
+    for (let k = 0; k < 3; k++) {
+      nor.setXYZ(i + k, n.x, n.y, n.z);
+      nor.setXYZ(mate.i + k, n.x, n.y, n.z);
+    }
+  }
 }
 
 /** Funde peças (na posição neutra) às camadas: o avião parado, a miniatura e o cargueiro do comércio. */
