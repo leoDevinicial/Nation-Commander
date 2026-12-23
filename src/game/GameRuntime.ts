@@ -87,7 +87,7 @@ import { CLIMATE_LABELS, dayLight, matchClimate } from '../../shared/sim/climate
 import { AirLayer, disposeAirModels, missilePoint } from './render/AirLayer.ts';
 import { SnapshotClock, lerpAngle } from './net/interp.ts';
 import { DomeLayer } from './render/DomeLayer.ts';
-import { AIRCRAFT, AIRLIFT, CRUISE, FLIGHT_SIGHT, NUCLEAR, launcherRange, missileSpec } from '../../shared/sim/air.ts';
+import { AIR, AIRCRAFT, AIRLIFT, CRUISE, FLIGHT_SIGHT, NUCLEAR, launcherRange, missileSpec } from '../../shared/sim/air.ts';
 import { ERAS, buildingEra, type Era } from '../../shared/sim/eras.ts';
 import { SPACE_PAD } from './render/models/projects.ts';
 import { PRODUCTION_SOUND, audio, spatialMix, type EngineClass } from './audio/AudioService.ts';
@@ -1011,12 +1011,12 @@ export class GameRuntime {
       for (const f of s.air.flights) {
         const last = this.heardFlights.get(f.id);
         const near = Math.hypot(f.x - cam.x, f.y - cam.z) < 16;
-        if (last === undefined || (near && now - last > (f.plane === 'bomber' ? 9 : 6))) {
+        if (last === undefined || (near && now - last > (f.plane === 'bomber' || f.plane === 'zeppelin' ? 9 : 6))) {
           this.heardFlights.set(f.id, now);
           const old = this.airLayer.vintage(f.owner);
           // aviões de 1914 têm um som para a saída da pista e outro para o sobrevoo
           const off = last === undefined && this.airLayer.takingOff(f.id);
-          const sound = !old ? (f.plane === 'bomber' ? 'bomber' : 'jet') : f.plane === 'bomber' ? (off ? 'epoch_bomber_takeoff' : 'epoch_bomber') : f.plane !== 'fighter' ? 'jet' : off ? 'biplane_takeoff' : 'biplane';
+          const sound = !old ? (f.plane === 'bomber' ? 'bomber' : 'jet') : f.plane === 'bomber' ? (off ? 'epoch_bomber_takeoff' : 'epoch_bomber') : f.plane === 'zeppelin' ? 'epoch_bomber' : f.plane !== 'fighter' ? 'jet' : off ? 'biplane_takeoff' : 'biplane';
           audio.playAt(sound, f.x, f.y);
         }
       }
@@ -1919,7 +1919,16 @@ export class GameRuntime {
         else this.effects.explosion(at, heavy);
       }
     } else if (e.type === 'air_strike') {
-      if (e.bombers) {
+      if (e.airship !== undefined) {
+        // passagem do zepelim: as bombas caem uma a uma, de muito alto
+        audio.playAt('bomb_whistle', e.pos.x, e.pos.y);
+        this.airLayer.dropFromAirship(e.airship, e.pos, (at, i) => {
+          this.effects.explosion(at, i % 3 === 0);
+          if (i % 4 === 0) this.effects.plume(at.clone().setY(0.3), { count: 3, size: 1.1, rise: 3.5, life: 4, spread: 0.5, tone: 0.3 });
+          audio.playAt('bomb', at.x, at.z);
+          if (i % 4 === 0) this.shakeNear({ x: at.x, y: at.z }, 0.3);
+        });
+      } else if (e.bombers) {
         // bombardeio em tapete: as fileiras de bombas caem e explodem em sequência pelo rumo da passagem
         audio.playAt('bomb_whistle', e.pos.x, e.pos.y);
         this.airLayer.dropBombs(e.pos, e.dir ?? 0, e.bombers, e.owner, (at, i) => {
@@ -1950,6 +1959,14 @@ export class GameRuntime {
           dust: (at) => this.effects.plume(at, { count: 1, size: 0.35, rise: 0.8, life: 0.9, spread: 0.15, tone: 0.75 }),
         });
       }
+    } else if (e.type === 'flak') {
+      // antiaérea contra o zepelim: clarão na peça e, um instante depois, a granada estoura junto ao casco
+      const burst = this.airLayer.airships.flak(e.missionId, e.to, e.hit);
+      const from = new THREE.Vector3(e.from.x, 1.1 + this.surfaceHeight(e.from.x, e.from.y), e.from.y);
+      const up = burst.clone().sub(from).normalize();
+      this.effects.muzzleFlash(from.addScaledVector(up, 0.7), up, 0.3);
+      this.effects.flakBurst(burst, 0.45);
+      if (e.hit) this.airLayer.airships.hit(e.missionId);
     } else if (e.type === 'dogfight') {
       this.airLayer.dogfightShot(e);
       // de vez em quando, além do canhão, um míssil ar-ar (o alvo solta flares; o abate vem do evento próprio)
@@ -1982,7 +1999,8 @@ export class GameRuntime {
       this.airLayer.shockwave(e.pos, CITY.radiusCells * this.map.cellSize);
     } else if (e.type === 'aircraft_lost') {
       // abatida em voo: explosão no ar (no combate aéreo, onde estava o avião; o destroço cai)
-      const at = e.air ? this.airLayer.planeDown(e.pos, e.owner) : new THREE.Vector3(e.pos.x, 6.5, e.pos.y);
+      const ship = e.aircraftType === 'zeppelin' ? this.airLayer.airships.shotDown(e.pos, e.owner) : null;
+      const at = ship ?? (e.air ? this.airLayer.planeDown(e.pos, e.owner) : new THREE.Vector3(e.pos.x, 6.5, e.pos.y));
       this.effects.burst(at, airExplosion(e.aircraftType));
     } else if (e.type === 'mine' && e.state === 'blast') {
       // mina antitanque: explosão no chão, cratera e coluna de terra
@@ -2356,7 +2374,7 @@ export class GameRuntime {
       df = Math.atan2(Math.sin(df), Math.cos(df));
       v.facing = t.prevFacing + df * alpha;
       const target = t.snap.targetId !== null ? this.positionOf(t.snap.targetId) : null;
-      const aim = target ? Math.atan2(target.y - v.renderPos.y, target.x - v.renderPos.x) : null;
+      const aim = target ? Math.atan2(target.y - v.renderPos.y, target.x - v.renderPos.x) : t.snap.type === 'mobile_aa' ? this.airshipBearing(t.snap.owner, v.renderPos) : null;
       const frac = t.snap.hp / t.snap.maxHp;
       const selected = this.selection.has(t.snap.id);
       v.setSelected(selected);
@@ -2414,6 +2432,7 @@ export class GameRuntime {
     }
     this.fires.update(dt, sites, this.camera, climateUniforms.uNight.value, this.paused);
     this.cargo.frame(alpha, dt);
+    this.airLayer.airships.setFocus(this.camera.position, this.airshipFocus());
     this.airLayer.frame(alpha, dt, this.paused);
     this.frameFpv(dt);
     this.ambient.update(this.paused ? 0 : dt);
@@ -4138,6 +4157,34 @@ export class GameRuntime {
     this.airLayer.setTargeting(src && range ? { x: src.x, y: src.y, r: range } : null, m.target ? { x: m.target.x, y: m.target.y, r: blast } : null);
   }
 
+  /** Rumo do zepelim que esta antiaérea está alvejando (nulo = nenhum ao alcance): a peça se vira para ele. */
+  private airshipBearing(owner: number, at: { x: number; y: number }): number | null {
+    for (const f of this.snapshot?.air?.flights ?? []) {
+      if (f.plane !== 'zeppelin' || f.owner === owner) continue;
+      const p = this.airLayer.flightPosition(f.id) ?? f;
+      if (Math.hypot(p.x - at.x, p.y - at.y) <= AIR.aaRange) return Math.atan2(p.y - at.y, p.x - at.x);
+    }
+    return null;
+  }
+
+  private readonly focusPts: { x: number; z: number }[] = [];
+  /** O que o jogador comanda agora (até 12 da seleção e o cursor no mapa): o zepelim que tapar isso fica translúcido. */
+  private airshipFocus(): { x: number; z: number }[] {
+    const pts = this.focusPts;
+    pts.length = 0;
+    if (!this.airLayer.airships.count) return pts;
+    for (const id of this.selection) {
+      const p = this.positionOf(id);
+      if (p) pts.push({ x: p.x, z: p.y });
+      if (pts.length >= 12) break;
+    }
+    if (this.pointer.inside) {
+      const p = this.groundAt(this.pointer.x, this.pointer.y);
+      if (p) pts.push({ x: p.x, z: p.y });
+    }
+    return pts;
+  }
+
   startAttackMove(): void {
     if (this.myUnitIds().length > 0) this.setMode({ kind: 'attack_move' });
   }
@@ -4708,6 +4755,9 @@ export class GameRuntime {
       }
       case 'air_strike':
         // bombardeio e ataque dos caças: o som sai com cada bomba, tiro e míssil (na camada aérea)
+        break;
+      case 'flak':
+        audio.playAt('krupp_m1914', e.from.x, e.from.y);
         break;
       case 'dogfight':
         if (this.airLayer.vintageFlight(e.missionId)) {

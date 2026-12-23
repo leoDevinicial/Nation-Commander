@@ -224,7 +224,7 @@ export interface AirView {
    * só se estiver à vista); `tx/ty`: alvo (só nos voos próprios ou que atacam este jogador); `vx/vy` (22/11): velocidade
    * do centro em unidades por segundo de jogo (0 no combate aéreo), para o navegador prever o voo entre os snapshots.
    */
-  flights: { id: number; owner: Slot; kind: MissionKind; state: MissionState; x: number; y: number; heading: number; count: number; gen: number; plane: AircraftType; engaged?: boolean; bx?: number; by?: number; tx?: number; ty?: number; vx?: number; vy?: number }[];
+  flights: { id: number; owner: Slot; kind: MissionKind; state: MissionState; x: number; y: number; heading: number; count: number; gen: number; plane: AircraftType; engaged?: boolean; hull?: number; bx?: number; by?: number; tx?: number; ty?: number; vx?: number; vy?: number }[];
   /**
    * Drones de ataque em voo: os próprios sempre, os inimigos só quando à vista. `alt`: altura; `climb`: subida (u/s);
    * `takeover`: segundos que restam para assumir o controle; `battery`: 0..1; `tx/ty`: o ponto escolhido (só os próprios).
@@ -665,7 +665,8 @@ export function airView(sim: Simulation, slot: Slot): AirView {
     if (m.state === 'done' || !m.aircraft.length) continue;
     const p = air.missionPos(m);
     if (m.owner !== slot && !sim.isVisibleTo(slot, p)) continue;
-    const dir = m.state === 'outbound' ? 1 : -1;
+    const dir = m.state === 'returning' ? -1 : 1;
+    const hull = air.hullOf(m);
     // velocidade do centro (missionPos anda em linha reta de from a target em legTicks, e volta no mesmo tempo)
     const moving = !air.engaged(m.id) && (m.state === 'outbound' || m.state === 'returning');
     const perSec = moving ? (TICK_RATE * dir) / Math.max(1, m.legTicks) : 0;
@@ -681,6 +682,7 @@ export function airView(sim: Simulation, slot: Slot): AirView {
       gen: m.gen ?? 1,
       plane: air.aircraft.find((a) => a.id === m.aircraft[0])?.type ?? (m.kind === 'recon' ? 'recon' : 'fighter'),
       ...(air.engaged(m.id) ? { engaged: true } : {}),
+      ...(hull !== undefined ? { hull: r2(hull) } : {}),
       // KAC-12: a base de um voo alheio só vai se o jogador a enxerga (senão o voo revelaria a base aérea na névoa)
       ...(m.owner === slot || sim.isVisibleTo(slot, m.from) ? { bx: r2(m.from.x), by: r2(m.from.y) } : {}),
       ...(m.owner === slot || (m.targetId !== null && sim.entities.get(m.targetId)?.owner === slot) ? { tx: r2(m.target.x), ty: r2(m.target.y) } : {}),
@@ -878,6 +880,7 @@ function eventVisible(sim: Simulation, e: SimEvent, slot: Slot): boolean {
       return e.owner === slot || sim.isVisibleTo(slot, e.pos);
     case 'road_destroyed':
       return e.owner === slot || e.by === slot || sim.isVisibleTo(slot, e.pos);
+    case 'flak':
     case 'dogfight':
       return e.owner === slot || e.victim === slot || sim.isVisibleTo(slot, e.from) || sim.isVisibleTo(slot, e.to);
     case 'repaired':

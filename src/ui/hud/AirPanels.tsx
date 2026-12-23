@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bomb, Crosshair, Fuel, type LucideIcon, OctagonX, Package, PersonStanding, Plane, Radiation, Rocket, Send, Target, Telescope } from 'lucide-react';
+import { Bomb, Cloudy, Crosshair, Fuel, type LucideIcon, OctagonX, Package, PersonStanding, Plane, Radiation, Rocket, Send, Target, Telescope } from 'lucide-react';
 import { UNITS, canAfford, emptyStockpile } from '../../../shared/sim/config.ts';
 import { useMyBonus } from '../../state/myCountry.ts';
 import { DRONE } from '../../../shared/sim/drones.ts';
-import { AIR, AIRCRAFT_TYPES, AIRLIFT, aircraftFor, CRUISE, IRON_DOME, MISSILE, NUCLEAR, launcherRange, nuclearUpfront, missileSpec, type AircraftState, type AircraftType, type LaunchState } from '../../../shared/sim/air.ts';
+import { AIR, AIRCRAFT_TYPES, AIRLIFT, aircraftFor, CRUISE, IRON_DOME, MISSILE, NUCLEAR, launcherRange, nuclearUpfront, missileSpec, type AircraftState, type AircraftType, type LaunchState, ZEPPELIN } from '../../../shared/sim/air.ts';
 import { TECHNOLOGIES } from '../../../shared/strategic/technologies.ts';
 import { buildingEffects, formatUsd } from '../../../shared/sim/upgrades.ts';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
@@ -16,13 +16,13 @@ import { effectiveEra, effectiveFund, effectiveTechs, timeText } from '../../sta
 import { NEVER, aircraftEra } from '../../../shared/sim/eras.ts';
 import { aircraftLabel, isGreatWarMatch, useGreatWarMatch } from '../epoch/arsenal.ts';
 
-const ICON: Record<AircraftType, LucideIcon> = { fighter: Plane, bomber: Bomb, recon: Telescope, transport: Package, drone: Send, airlifter: PersonStanding };
+const ICON: Record<AircraftType, LucideIcon> = { fighter: Plane, bomber: Bomb, recon: Telescope, transport: Package, drone: Send, airlifter: PersonStanding, zeppelin: Cloudy };
 
 function CraftIcon({ type, size }: { type: AircraftType; size: number }) {
   const Icon = ICON[type];
   return <Icon size={size} className="inline-block align-[-2px]" aria-hidden />;
 }
-const SHORT: Record<AircraftType, string> = { fighter: 'Caça', bomber: 'Bombardeiro', recon: 'Reconhecimento', transport: 'Cargueiro', drone: 'Drone', airlifter: 'C-5 Galaxy' };
+const SHORT: Record<AircraftType, string> = { fighter: 'Caça', bomber: 'Bombardeiro', recon: 'Reconhecimento', transport: 'Cargueiro', drone: 'Drone', airlifter: 'C-5 Galaxy', zeppelin: 'Zepelim' };
 const STATE: Record<AircraftState, string> = {
   building: 'em produção',
   ready: 'pronta',
@@ -96,7 +96,7 @@ export function AirbaseInfo({ b }: { b: SelectedBuildingInfo }) {
       )}
       {missions.map((m) => (
         <div key={m.id} className="mt-1 text-[11px] text-ink-300">
-          {m.kind === 'strike' ? '🎯 Ataque' : '🔭 Reconhecimento'}: {m.result!.text}
+          {m.kind === 'strike' ? '🎯 Ataque' : m.kind === 'intercept' ? '🛡️ Interceptação' : '🔭 Reconhecimento'}: {m.result!.text}
           {m.state !== 'done' && <span className="text-ink-400"> (retornando)</span>}
           <span className="text-ink-400"> · {m.fuel} de petróleo</span>
         </div>
@@ -105,11 +105,12 @@ export function AirbaseInfo({ b }: { b: SelectedBuildingInfo }) {
   );
 }
 
-function aircraftBlocker(type: AircraftType, ctx: ReturnType<typeof useMe>, inHangar: number, baseLevel: number): string | null {
+function aircraftBlocker(type: AircraftType, ctx: ReturnType<typeof useMe>, inHangar: number, baseLevel: number, owned: number): string | null {
   const def = aircraftFor(type, ctx.bonus, ctx.goods);
   const need = aircraftEra(type, isGreatWarMatch());
   if (need > ctx.era) return `era ${need}`;
   if (def.minBaseLevel && baseLevel < def.minBaseLevel) return `exige base nível ${def.minBaseLevel}`;
+  if (type === 'zeppelin' && owned >= ZEPPELIN.maxPerNation) return `até ${ZEPPELIN.maxPerNation} por nação`;
   if (inHangar >= AIR.hangarPerBase) return 'hangar cheio';
   if (ctx.recruits < 1) return 'sem piloto (recruta)';
   if (!canAfford(ctx.resources, def.cost)) return 'recursos insuficientes';
@@ -133,13 +134,15 @@ export function AirbaseButtons({ b, runtime }: { b: SelectedBuildingInfo; runtim
   const reconExists = aircraftEra('recon', greatWar) < NEVER;
   const bombBlock = noTech ?? (bombers.length === 0 ? 'nenhum bombardeiro pronto' : null);
   const hasBombers = planes.some((a) => a.type === 'bomber');
+  const airships = ready('zeppelin');
+  const airshipBlock = airships.length === 0 ? 'nenhum zepelim pronto' : null;
   const drones = ready('drone');
   const hasDrones = planes.some((a) => a.type === 'drone');
   return (
     <>
       {AIRCRAFT_TYPES.filter((t) => aircraftEra(t, greatWar) < NEVER).map((t) => {
         const def = aircraftFor(t, ctx.bonus, ctx.goods);
-        const blocker = aircraftBlocker(t, ctx, planes.length, b.level);
+        const blocker = aircraftBlocker(t, ctx, planes.length, b.level, air?.aircraft.filter((a) => a.type === t).length ?? 0);
         return (
           <CardButton
             key={t}
@@ -199,6 +202,26 @@ export function AirbaseButtons({ b, runtime }: { b: SelectedBuildingInfo; runtim
           onClick={() => (bombBlock ? warn(`Bombardeio: ${bombBlock}`) : runtime.startAirTarget('strike', b.id, bombers.slice(0, 4)))}
           title={`Bombardeio em tapete com os bombardeiros prontos (até 4): muito dano ao edifício-alvo e ${Math.round(AIR.carpetSplash * 100)}% aos edifícios inimigos num raio de ${AIR.carpetRadius}. Lentos e sem escolta: caças inimigos os derrubam com facilidade.`}
         />
+      )}
+      {planes.some((a) => a.type === 'zeppelin') && (
+        <>
+          <CardButton
+            icon={<Bomb size={20} />}
+            label="Bombardeio de zepelim"
+            blocked={airshipBlock !== null}
+            short={airshipBlock}
+            onClick={() => (airshipBlock ? warn(`Zepelim: ${airshipBlock}`) : runtime.startAirTarget('strike', b.id, airships.slice(0, 1)))}
+            title={`Zepelim: escolha um edifício inimigo já descoberto. Ele vai devagar, fica sobre o alvo e solta bombas em ${ZEPPELIN.passes} passagens; se o alvo cair, passa ao edifício inimigo mais perto. Aguenta ${ZEPPELIN.hull} acertos: os caças do inimigo decolam contra ele e a antiaérea atira o tempo todo.`}
+          />
+          <CardButton
+            icon={<Telescope size={20} />}
+            label="Patrulha de zepelim"
+            blocked={airshipBlock !== null}
+            short={airshipBlock}
+            onClick={() => (airshipBlock ? warn(`Zepelim: ${airshipBlock}`) : runtime.startAirTarget('recon', b.id, airships.slice(0, 1)))}
+            title={`Patrulha: o zepelim vai até o ponto escolhido, fica ${ZEPPELIN.patrolSeconds}s sobre ele e volta, revelando o mapa embaixo dele por todo o caminho.`}
+          />
+        </>
       )}
       {planes.some((a) => a.type === 'airlifter') && (
         <CardButton

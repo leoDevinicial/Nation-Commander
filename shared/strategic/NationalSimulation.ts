@@ -875,6 +875,8 @@ export class NationalSimulation {
         continue;
       }
       if (e.type === 'air_strike') {
+        // demais passagens do mesmo zepelim: o ataque já foi contado
+        if (e.repeat) continue;
         this.diplomacy.recordAttack(e.owner, e.victim, 'air');
         this.events.push({
           type: 'military_strike',

@@ -10,6 +10,7 @@ import { AIRBASE_RUNWAY, AIRBASE_SLOTS, FIGHTER_SCALE, airframe, bomberStoresMod
 import { aircraftBodyMaterial, aircraftGlassMaterial } from './materials.ts';
 import { epochArmyOf } from './models/epochSoldier.ts';
 import { AirRig, Attitude, FLIGHT_PROFILE, bankFor, nearOnly, steer, type AirClass, type Controls, type Steering } from './airRig.ts';
+import { Airships } from './Airships.ts';
 import { spring } from './squadGait.ts';
 import { glowTexture, softShadowTexture, volumetricSmokeTexture } from './textures.ts';
 
@@ -672,8 +673,10 @@ export class AirLayer {
   /** Posição desenhada (interpolada) de uma formação, para a névoa acompanhar o avião na tela. */
   flightPosition(id: number): { x: number; y: number } | null {
     const f = this.flights.get(id);
-    return f ? { x: f.pos.x, y: f.pos.y } : null;
+    return f ? { x: f.pos.x, y: f.pos.y } : this.airships.position(id);
   }
+  /** Zepelins (Grande Guerra): voo, amarração e queda próprios. */
+  readonly airships: Airships;
   private readonly missiles = new Map<number, TrackedMissile>();
   /** Aeronaves próprias paradas no pátio da base (prontas, em manutenção ou sem piloto), nas vagas do modelo. */
   private readonly parked = new Map<number, { group: THREE.Group; kind: Kind }>();
@@ -713,7 +716,7 @@ export class AirLayer {
   }
   /** A esquadrilha da missão é de biplanos (falso se ela não está à vista). */
   vintageFlight(missionId: number): boolean {
-    return this.flights.get(missionId)?.planes.some((p) => p.vintage) ?? false;
+    return this.flights.get(missionId)?.planes.some((p) => p.vintage) ?? !!this.airships.of(missionId);
   }
   private fighterKind(owner: number, gen: number): 'fighter' | 'gripen' | 'snipe' {
     return this.vintage(owner) ? 'snipe' : gen >= 2 ? 'gripen' : 'fighter';
@@ -730,7 +733,8 @@ export class AirLayer {
     /** Partículas de rastro disponíveis (conjunto fixo; menos nos presets leves). */
     trailBudget = 140,
   ) {
-    this.group.add(this.rangeRing, this.aimRing);
+    this.airships = new Airships(effects, mySlot, posOf, (x, z) => this.ground(x, z));
+    this.group.add(this.rangeRing, this.aimRing, this.airships.group);
     const map = volumetricSmokeTexture();
     for (let i = 0; i < trailBudget; i++) {
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: '#d9d6cf', transparent: true, depthWrite: false, opacity: 0 }));
@@ -801,7 +805,13 @@ export class AirLayer {
     if (tick !== undefined) this.noteServerTick(tick);
     this.updateDrones(air.drones ?? []);
     const seen = new Set<number>();
+    this.airships.update(
+      air.flights.filter((f) => f.plane === 'zeppelin'),
+      air.aircraft,
+      this.droneClock.server,
+    );
     for (const f of air.flights) {
+      if (f.plane === 'zeppelin') continue;
       seen.add(f.id);
       let t = this.flights.get(f.id);
       const p = new THREE.Vector2(f.x, f.y);
@@ -933,7 +943,7 @@ export class AirLayer {
     for (const t of this.flights.values()) if (t.ghost >= 0 && t.snap.owner === this.mySlot) landing.push({ x: t.snap.bx!, y: t.snap.by!, plane: t.snap.plane, left: t.planes.length });
     for (const a of list) {
       // os caças do porta-aviões já aparecem no convés do modelo do navio
-      if (a.state === 'building' || a.state === 'mission' || a.carrier) continue;
+      if (a.state === 'building' || a.state === 'mission' || a.carrier || a.type === 'zeppelin') continue;
       const n = perBase.get(a.baseId) ?? 0;
       const slot = AIRBASE_SLOTS[n];
       const at = this.posOf(a.baseId);
@@ -1560,6 +1570,7 @@ export class AirLayer {
     this.frameDrones(dt);
     const T = this.advancePredictClock(paused);
     for (const t of this.flights.values()) this.frameSquadron(t, alpha, dt, T);
+    this.airships.frame(dt, T);
     for (const m of this.missiles.values()) {
       const l = m.snap;
       // 22/11: com o início e a duração da fase, o progresso sai do relógio estimado do servidor (contínuo); sem eles
@@ -1858,7 +1869,8 @@ export class AirLayer {
 
   /** Aviões em voo (posição no mundo) de uma missão; vazio se ela não está à vista. */
   private planesOf(missionId: number): THREE.Group[] {
-    return this.flights.get(missionId)?.planes.map((p) => p.group) ?? [];
+    const ship = this.airships.of(missionId);
+    return ship ? [ship] : (this.flights.get(missionId)?.planes.map((p) => p.group) ?? []);
   }
 
   /**
@@ -2372,6 +2384,23 @@ export class AirLayer {
     }
   }
 
+  /** Passagem do zepelim: as bombas saem uma a uma de baixo do casco e caem espalhadas em volta do alvo. */
+  dropFromAirship(missionId: number, at: { x: number; y: number }, onImpact: (at: THREE.Vector3, index: number) => void): void {
+    const bay = this.airships.bombBay(missionId);
+    const dir = bay?.dir ?? 0;
+    for (let i = 0; i < 8; i++) {
+      const along = -2.6 + i * 0.75 + (Math.random() - 0.5) * 0.5;
+      const lat = (Math.random() - 0.5) * 2.2;
+      const to = new THREE.Vector3(at.x + Math.cos(dir) * along - Math.sin(dir) * lat, 0, at.y + Math.sin(dir) * along + Math.cos(dir) * lat);
+      const from = bay ? bay.at.clone().add(new THREE.Vector3(Math.cos(dir) * (i * 0.2 - 0.7), 0, Math.sin(dir) * (i * 0.2 - 0.7))) : to.clone().setY(BOMB_DROP_ALT + 3);
+      const mesh = bombletMesh();
+      mesh.scale.setScalar(2);
+      mesh.visible = false;
+      this.group.add(mesh);
+      this.bombs.push({ mesh, from, to, age: 0, delay: i * 0.24, onImpact, index: i });
+    }
+  }
+
   private frameBombs(dt: number): void {
     for (let i = this.bombs.length - 1; i >= 0; i--) {
       const b = this.bombs[i]!;
@@ -2405,6 +2434,7 @@ export class AirLayer {
   }
 
   dispose(): void {
+    this.airships.dispose();
     for (const r of this.fading) r.dispose();
     this.fading.length = 0;
     for (const fl of this.flares) {

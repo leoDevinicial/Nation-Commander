@@ -387,11 +387,13 @@ export type SimEvent =
   | { type: 'contract_update'; tick: number; contractId: number; seller: number; buyer: number; status: string; text: string }
   | { type: 'shipment_delivered'; tick: number; shipmentId: number; contractId: number; seller: number; buyer: number; resource: string; quantity: number; usd: number }
   | { type: 'shipment_lost'; tick: number; shipmentId: number; contractId: number; seller: number; buyer: number; resource: string; quantity: number; reason: string; pos: Vec2; mode: 'road' | 'sea' | 'air' }
-  | { type: 'air_mission'; tick: number; owner: Slot; missionId: number; kind: 'strike' | 'recon' | 'paradrop'; phase: 'launched' | 'result'; text: string; pos: Vec2 }
+  | { type: 'air_mission'; tick: number; owner: Slot; missionId: number; kind: 'strike' | 'recon' | 'paradrop' | 'intercept'; phase: 'launched' | 'result'; text: string; pos: Vec2 }
   /** `air`: abatida em combate aéreo (a explosão é no ar, longe do alvo). */
   | { type: 'aircraft_lost'; tick: number; owner: Slot; aircraftType: string; pos: Vec2; air?: boolean }
-  /** `bombers`/`dir`: bombardeio em tapete (quantos bombardeiros e o rumo da passagem, em radianos). */
-  | { type: 'air_strike'; tick: number; owner: Slot; victim: Slot; buildingType: BuildingType; damage: number; oilLost: number; destroyed: boolean; pos: Vec2; bombers?: number; dir?: number }
+  /** Tiro da antiaérea num zepelim em voo (`hit`: abriu o casco). */
+  | { type: 'flak'; tick: number; owner: Slot; victim: Slot; missionId: number; from: Vec2; to: Vec2; hit: boolean }
+  /** `bombers`/`dir`: bombardeio em tapete (quantos bombardeiros e o rumo da passagem, em radianos); `airship`: a missão do zepelim que soltou. */
+  | { type: 'air_strike'; tick: number; owner: Slot; victim: Slot; buildingType: BuildingType; damage: number; oilLost: number; destroyed: boolean; pos: Vec2; bombers?: number; dir?: number; airship?: number; repeat?: boolean }
   /**
    * Drone de ataque: lançado, ou o fim do voo (impacto no alvo ou no chão, derrubado pela antiaérea, bateria acabou,
    * detonado pelo piloto). `damage`/`kills`: o efeito da ogiva; `controlled`: estava sob controle do jogador.

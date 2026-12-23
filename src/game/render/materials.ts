@@ -731,3 +731,37 @@ function withPanels<T extends THREE.Material>(m: T): T {
   m.customProgramCacheKey = () => prevKey() + '-air2';
   return m;
 }
+
+/**
+ * Tecido do zepelim (23/12, Grande Guerra): material próprio de cada dirigível, porque ele fica translúcido quando tapa
+ * o que o jogador comanda e porque queima. `burn.x` é o x do casco onde o fogo começou e `burn.y`, o quanto ele já
+ * correu para cada lado (menor que 0 = inteiro): o tecido escurece na frente do fogo, brilha na borda e some atrás dela.
+ */
+export function airshipMaterial(o: { color?: THREE.ColorRepresentation; burn: { value: THREE.Vector2 } }): THREE.MeshStandardMaterial {
+  const painted = o.color === undefined;
+  const base = new THREE.MeshStandardMaterial({ vertexColors: painted, color: o.color ?? '#ffffff', roughness: 0.78, metalness: painted ? 0.14 : 0.06, envMapIntensity: 0.5, side: THREE.DoubleSide, transparent: true });
+  const m = painted ? withPanels(withCamo(withSurf(base))) : base;
+  const prev = m.onBeforeCompile.bind(m);
+  const prevKey = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (shader, renderer) => {
+    prev(shader, renderer);
+    shader.uniforms.uBurn = o.burn;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aBurnX;\nvarying vec3 vBurnP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBurnP = position + vec3(aBurnX, 0.0, 0.0);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBurnP;\nuniform vec2 uBurn;\nfloat burnEdge = 9.0;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        if (uBurn.y >= 0.0) {
+          vec3 q = vBurnP;
+          float n = sin(q.x * 5.1 + q.y * 7.3) * 0.22 + sin(q.z * 9.7 - q.x * 3.9 + q.y * 4.1) * 0.16 + sin(q.x * 17.0 + q.z * 21.0) * 0.06;
+          burnEdge = abs(q.x - uBurn.x) + n - q.y * 0.35 - uBurn.y;
+          if (burnEdge < 0.0) discard;
+          diffuseColor.rgb *= mix(0.12, 1.0, smoothstep(0.05, 0.9, burnEdge));
+        }`,
+      )
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (uBurn.y >= 0.0) totalEmissiveRadiance += mix(vec3(3.4, 0.75, 0.08), vec3(0.0), smoothstep(0.0, 0.3, burnEdge));');
+  };
+  m.customProgramCacheKey = () => prevKey() + '-airship1';
+  return m;
+}

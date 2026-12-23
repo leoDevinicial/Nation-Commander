@@ -49,7 +49,7 @@ describe('arsenal da Primeira Grande Guerra', () => {
     const sim = match(true);
     for (const b of ['missile_silo', 'nuclear_plant', 'space_center', 'solar_farm', 'iron_dome'] as BuildingType[]) expect(sim.placementError(0, b, { cx: 10, cy: 10 }), b).toBe(NOT_1914);
     for (const b of ['airbase', 'research_center', 'residential'] as BuildingType[]) expect(sim.placementError(0, b, { cx: 10, cy: 10 }) ?? '', b).not.toMatch(/era|1914/i);
-    expect((['fighter', 'bomber', 'drone', 'airlifter', 'recon'] as AircraftType[]).map((a) => aircraftEra(a, true) < NEVER)).toEqual([true, true, false, false, false]);
+    expect((['fighter', 'bomber', 'zeppelin', 'drone', 'airlifter', 'recon'] as AircraftType[]).map((a) => aircraftEra(a, true) < NEVER)).toEqual([true, true, true, false, false, false]);
   });
 
   it('cada pesquisa militar oferecida libera uma tropa da época; as outras não existem', () => {

@@ -661,7 +661,7 @@ describe('Fase 7 — persistência, comandos e comércio aéreo', () => {
   it('parseCommand valida a forma dos comandos aéreos', () => {
     expect(parseCommand({ type: 'build_aircraft', buildingId: 3, aircraftType: 'fighter' })).toEqual({ type: 'build_aircraft', buildingId: 3, aircraftType: 'fighter' });
     expect(parseCommand({ type: 'build_aircraft', buildingId: 3, aircraftType: 'bomber' })).toEqual({ type: 'build_aircraft', buildingId: 3, aircraftType: 'bomber' });
-    expect(parseCommand({ type: 'build_aircraft', buildingId: 3, aircraftType: 'zeppelin' })).toBeNull();
+    expect(parseCommand({ type: 'build_aircraft', buildingId: 3, aircraftType: 'balloon' })).toBeNull();
     expect(parseCommand({ type: 'air_mission', buildingId: 3, aircraftIds: [1, 1, 2], mission: 'strike', targetId: 9 })).toEqual({ type: 'air_mission', buildingId: 3, aircraftIds: [1, 2], mission: 'strike', targetId: 9 });
     expect(parseCommand({ type: 'air_mission', buildingId: 3, aircraftIds: [1], mission: 'nuke' })).toBeNull();
     expect(parseCommand({ type: 'air_mission', buildingId: 3, aircraftIds: [1], mission: 'recon', x: 1 })).toBeNull();

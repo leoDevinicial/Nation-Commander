@@ -390,7 +390,7 @@ export function vehicleExplosion(type: string): ExplosionName {
 export function airExplosion(type: string): ExplosionName {
   if (type === 'drone') return 'air_drone';
   if (type === 'recon') return 'air_uav';
-  if (type === 'bomber' || type === 'airlifter' || type === 'transport') return 'air_bomber';
+  if (type === 'bomber' || type === 'airlifter' || type === 'transport' || type === 'zeppelin') return 'air_bomber';
   return 'air_plane';
 }
 

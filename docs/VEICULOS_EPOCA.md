@@ -183,6 +183,25 @@ triângulos. Na tela o nome é **Contratorpedeiro** (`unitName` em `src/ui/epoch
 - **Só visual:** os tubos de torpedo. Som: canhão naval e explosão submersa que o jogo já tinha.
 - Testes: `shared/test/destroyerEpoch.test.ts` e `src/test/wickesEpoca.test.ts`.
 
-## 11. Falta
+## 11. Zepelim (23/12)
+Referência: só a pintura mandada pelo responsável (dirigível cinza-arroxeado sobre Londres em 1915). Modelo em
+`render/models/epochAirship.ts`, voo e queda em `render/Airships.ts`, regras em `shared/sim/air.ts` (`ZEPPELIN`).
+- **Da pintura:** casco em gomos, capacete de metal no nariz, cauda escura em cruz, gôndola de comando pendurada na frente
+  com o motor atrás dela, gôndola de motor na popa, hélices grandes e cabos. **Inventado:** a faixa e os lemes na cor da
+  nação, a plataforma de metralhadora no dorso, os porta-bombas e o passadiço de corda. Sem símbolo nem letra.
+- **Tamanho:** 9,2 de comprimento (Minas Geraes 7,2; V/1500 3,0; Snipe 1,6), cerca de 3,6 mil triângulos.
+- **Regras:** Base Aérea nível 2, até 2 por nação, sempre sozinho. Bombardeio: 4 passagens de 6 s sobre o alvo; se o prédio
+  cai, passa ao inimigo mais perto em 9 unidades. Patrulha: 45 s sobre o ponto, revelando o mapa em todo o caminho (visão 16).
+  Casco de 5 acertos: a antiaérea atira a cada 2 s (evento `flak`) e os caças prontos do inimigo em guerra decolam sozinhos
+  (`scramble`, missão `intercept`, que o cliente nunca pode pedir). O casco volta inteiro na manutenção. No jogo normal não existe.
+- **Diplomacia:** o bombardeio inteiro conta como um ataque só (`air_strike.repeat` nas demais passagens).
+- **No mapa:** espera amarrado sobre a base, sobe e voa a 14,5 (aviões a 10), vira devagar, não usa a pista. Fica
+  translúcido quando tapa a seleção ou o cursor (`Airships.setFocus`); nunca recebe clique, então o clique vai no que está
+  embaixo. Sombra macia comprida no chão. Cada acerto deixa um rombo com fumaça.
+- **Queda:** o fogo corre pelo tecido (`airshipMaterial`, `uBurn`), sobra o esqueleto, que bate no chão e fica fumegando.
+- **Som:** ainda não tem gravação própria; usa a do Handley Page. O tiro contra ele é o do Krupp-Daimler.
+- IA: faz um depois do bombardeiro. Testes: `shared/test/zeppelin.test.ts` e `src/test/zepelimEpoca.test.ts`.
+
+## 12. Falta
 Os outros navios de 1914 (cargueiro a vapor, pesqueiro e barco
-de desembarque), o avião de reconhecimento, o zepelim e a equipe da Vickers. As versões de 1939.
+de desembarque), o avião de reconhecimento e a equipe da Vickers. As versões de 1939.

@@ -28,8 +28,8 @@ import { DRONE, DroneSystem, type Drone } from './drones.ts';
  * Toda aleatoriedade usa um gerador determinístico guardado no estado (salvar/carregar idêntico).
  */
 
-export type AircraftType = 'fighter' | 'bomber' | 'recon' | 'transport' | 'drone' | 'airlifter';
-export const AIRCRAFT_TYPES: AircraftType[] = ['fighter', 'bomber', 'recon', 'transport', 'drone', 'airlifter'];
+export type AircraftType = 'fighter' | 'bomber' | 'recon' | 'transport' | 'drone' | 'airlifter' | 'zeppelin';
+export const AIRCRAFT_TYPES: AircraftType[] = ['fighter', 'bomber', 'recon', 'transport', 'drone', 'airlifter', 'zeppelin'];
 
 /** Pesquisa nacional exigida por aeronave (03/11; só vale com a camada nacional). */
 export const AIRCRAFT_TECH: Partial<Record<AircraftType, string>> = { airlifter: 'airborne_operations' };
@@ -152,10 +152,25 @@ export const AIRCRAFT: Record<AircraftType, AircraftDef> = {
     maintenanceSeconds: 0,
     strikeDamage: 0,
   },
+  zeppelin: {
+    label: 'Zepelim',
+    role: 'Dirigível de bombardeio: lento, alto e resistente. Fica sobre o alvo soltando bombas em várias passagens, ou em patrulha, e revela o mapa embaixo dele. Precisa de vários acertos para cair, mas é presa dos caças e da antiaérea. Até 2 por nação.',
+    cost: { iron: 120, oil: 90, supplies: 150 },
+    usd: 9_000_000,
+    buildSeconds: 60,
+    range: 230,
+    speed: 3.3,
+    fuelPerWorld: 0.25,
+    upkeep: 0.1,
+    maintenanceSeconds: 60,
+    // por passagem (`ZEPPELIN.passes`)
+    strikeDamage: 260,
+    minBaseLevel: 2,
+  },
 };
 
 /** Visão das aeronaves em voo (área revelada embaixo delas, como a das tropas). */
-export const FLIGHT_SIGHT: Record<AircraftType, number> = { fighter: 9, bomber: 8, recon: 14, transport: 7, drone: DRONE.sight, airlifter: 8 };
+export const FLIGHT_SIGHT: Record<AircraftType, number> = { fighter: 9, bomber: 8, recon: 14, transport: 7, drone: DRONE.sight, airlifter: 8, zeppelin: 16 };
 
 export const AIR = {
   hangarPerBase: 4,
@@ -183,6 +198,31 @@ export const AIR = {
   dogfightKill: 0.22,
   /** Metralhadoras defensivas do bombardeiro: chance pequena de derrubar um caça por rodada. */
   bomberGunKill: 0.05,
+};
+
+/**
+ * Zepelim (23/12, só na Grande Guerra; `docs/VEICULOS_EPOCA.md`, seção 11): lento, alto e resistente. Vai sozinho, fica
+ * sobre o alvo soltando bombas em passagens e revela o mapa embaixo dele. Não cai de uma vez como os aviões: tem
+ * `hull` pontos de casco, e cada acerto da antiaérea e dos caças tira um.
+ */
+export const ZEPPELIN = {
+  maxPerNation: 2,
+  hull: 5,
+  /** Bombardeio: passagens, intervalo entre elas (s) e raio em que procura outro prédio quando o alvo já caiu. */
+  passes: 4,
+  passSeconds: 6,
+  raidRadius: 9,
+  /** Patrulha: tempo parado sobre o ponto escolhido (s). */
+  patrolSeconds: 45,
+  /** Antiaérea: um tiro de cada peça ao alcance a cada `flakSeconds`, com a chance de acertar o casco. */
+  flakSeconds: 2,
+  flakHit: 0.13,
+  towerHit: 0.05,
+  /** Caças: chance de acerto por disparo no combate aéreo, e a das metralhadoras das gôndolas contra eles. */
+  fighterHit: 0.42,
+  gunKill: 0.08,
+  /** Caças prontos decolam sozinhos contra um zepelim à vista a até esta distância da base. */
+  scrambleRadius: 42,
 };
 
 /** Eficácia da antiaérea móvel em relação a uma bateria fixa. */
@@ -313,10 +353,14 @@ export interface Aircraft {
   /** Ticks restantes de produção ou manutenção. */
   timer: number;
   missionId: number | null;
+  /** Zepelim avariado: pontos de casco que restam (ausente = inteiro; a manutenção conserta). */
+  hull?: number;
 }
 
-export type MissionKind = 'strike' | 'recon' | 'paradrop';
-export type MissionState = 'outbound' | 'returning' | 'done';
+/** `intercept`: caças que decolaram sozinhos contra um zepelim (nunca vem de um comando). */
+export type MissionKind = 'strike' | 'recon' | 'paradrop' | 'intercept';
+/** `over`: zepelim sobre o alvo ou sobre o ponto da patrulha. */
+export type MissionState = 'outbound' | 'over' | 'returning' | 'done';
 
 export interface MissionResult {
   shotDown: number;
@@ -349,6 +393,12 @@ export interface AirMission {
   fought?: number[];
   /** Paraquedistas a bordo do C-5 (saem do mapa no embarque e voltam no salto). */
   cargo?: Unit[];
+  /** Zepelim: ticks já passados sobre o alvo. */
+  overTicks?: number;
+  /** Zepelim: prédios inimigos já conhecidos na partida (o resultado da patrulha conta os novos). */
+  known0?: number;
+  /** Interceptação: a missão do zepelim perseguido. */
+  chase?: number;
 }
 
 /** Combate aéreo em andamento entre duas esquadrilhas: as duas ficam presas no lugar até acabar. */
@@ -559,7 +609,7 @@ export class AirSystem {
     if (!base) return 'Base aérea inválida ou inoperante';
     const def = this.aircraftCost(slot, type);
     const need = aircraftEra(type, this.sim.greatWar);
-    if (need >= NEVER) return NOT_1914;
+    if (need >= NEVER) return this.sim.greatWar ? NOT_1914 : `${def.label} só existe na Grande Guerra`;
     if (need > this.sim.eraOf(slot)) return `${def.label} exige ${eraPhrase(need)}`;
     const reqTech = AIRCRAFT_TECH[type];
     if (reqTech && this.sim.national && !this.techs(slot).includes(reqTech)) return `${def.label} exige a pesquisa ${TECHNOLOGIES[reqTech as TechId]?.label ?? reqTech}`;
@@ -571,6 +621,7 @@ export class AirSystem {
       if (def.minBaseLevel && base.level < def.minBaseLevel) return `${def.label} exige Base Aérea nível ${def.minBaseLevel}`;
       if (this.aircraftAt(baseId).length >= AIR.hangarPerBase) return `Hangar cheio: ${AIR.hangarPerBase} aeronaves por base`;
     }
+    if (type === 'zeppelin' && this.aircraft.filter((a) => a.owner === slot && a.type === type).length >= ZEPPELIN.maxPerNation) return `Limite de ${ZEPPELIN.maxPerNation} zepelins por nação`;
     const p = this.sim.players[slot]!;
     if (p.recruits < 1) return 'Nenhum recruta para piloto: aliste recrutas na base militar';
     if (!canAfford(p.resources, def.cost)) return `Recursos insuficientes: faltam ${missingText(p.resources, def.cost)}`;
@@ -645,9 +696,10 @@ export class AirSystem {
     const planes = ids.map((id) => this.aircraft.find((a) => a.id === id));
     if (!planes.length || planes.some((a) => !a || a.owner !== slot || a.baseId !== baseId)) return 'Aeronaves inválidas';
     if (planes.some((a) => a!.state !== 'ready')) return 'Há aeronaves indisponíveis (em produção, em missão, em manutenção ou sem manutenção paga)';
-    const allowed: AircraftType[] = kind === 'strike' ? ['fighter', 'bomber'] : kind === 'paradrop' ? ['airlifter'] : ['recon'];
+    const allowed: AircraftType[] = kind === 'strike' ? ['fighter', 'bomber', 'zeppelin'] : kind === 'paradrop' ? ['airlifter'] : ['recon', 'zeppelin'];
     if (planes.some((a) => !allowed.includes(a!.type)))
       return kind === 'strike' ? 'Ataque: só caças e bombardeiros' : kind === 'paradrop' ? 'Paraquedistas: só o C-5 Galaxy' : 'Reconhecimento: só aeronaves de reconhecimento';
+    if (planes.length > 1 && planes.some((a) => a!.type === 'zeppelin')) return 'O zepelim voa sozinho';
     let pos: Vec2;
     if (kind === 'paradrop') {
       if (planes.length !== 1) return 'Um C-5 por salto';
@@ -711,6 +763,7 @@ export class AirSystem {
       result: null,
       gen: base.carrier ? 2 : buildingEffects('airbase', base.level).fighterGen,
     };
+    if (planes[0]!.type === 'zeppelin') m.known0 = this.known[slot]?.size ?? 0;
     for (const a of planes) {
       a.state = 'mission';
       a.missionId = m.id;
@@ -733,14 +786,189 @@ export class AirSystem {
       missionId: m.id,
       kind,
       phase: 'launched',
-      text: kind === 'paradrop' ? `C-5 decolou com ${m.cargo?.length ?? 0} paraquedista(s)` : `${kind === 'strike' ? 'Ataque aéreo' : 'Reconhecimento'} decolou com ${ids.length} aeronave(s)`,
+      text: planes[0]!.type === 'zeppelin' ? (kind === 'strike' ? 'Zepelim partiu para o bombardeio' : 'Zepelim partiu em patrulha') : kind === 'paradrop' ? `C-5 decolou com ${m.cargo?.length ?? 0} paraquedista(s)` : `${kind === 'strike' ? 'Ataque aéreo' : 'Reconhecimento'} decolou com ${ids.length} aeronave(s)`,
       pos: { ...m.from },
     });
     return null;
   }
 
+  // -------------------------------------------------------------- zepelim (Grande Guerra)
+
+  /** Zepelim da missão (nulo se ela é de aviões). */
+  private airshipOf(m: AirMission): Aircraft | null {
+    const a = m.aircraft.length === 1 ? this.aircraft.find((x) => x.id === m.aircraft[0]) : undefined;
+    return a?.type === 'zeppelin' ? a : null;
+  }
+
+  /** Casco do zepelim da missão, de 0 a 1 (indefinido nos aviões). */
+  hullOf(m: AirMission): number | undefined {
+    const a = this.airshipOf(m);
+    return a ? (a.hull ?? ZEPPELIN.hull) / ZEPPELIN.hull : undefined;
+  }
+
+  /** Um acerto no casco. Verdadeiro se o zepelim caiu. */
+  private holeAirship(m: AirMission, a: Aircraft): boolean {
+    a.hull = (a.hull ?? ZEPPELIN.hull) - 1;
+    if (a.hull > 0) return false;
+    const pos = this.missionPos(m);
+    this.aircraft = this.aircraft.filter((x) => x.id !== a.id);
+    m.aircraft = [];
+    m.state = 'done';
+    this.sim.emitTrade({ type: 'aircraft_lost', tick: this.sim.tick, owner: a.owner, aircraftType: a.type, pos, air: true });
+    m.result = { shotDown: 1, damage: m.result?.damage ?? 0, oilLost: m.result?.oilLost ?? 0, destroyed: false, revealed: 0, text: 'Zepelim abatido' };
+    return true;
+  }
+
+  /** Zepelins no ar: antiaérea contínua, decolagem dos caças do inimigo e as passagens sobre o alvo. */
+  private stepAirships(tick: number): void {
+    for (const m of this.missions) {
+      if (!this.inFlight(m)) continue;
+      const a = this.airshipOf(m);
+      if (!a) continue;
+      if (this.flakAt(m, a, tick)) continue;
+      if (tick % TICK_RATE === 0) this.scramble(m);
+      if (m.state !== 'over') continue;
+      m.overTicks = (m.overTicks ?? 0) + 1;
+      const bombing = m.kind === 'strike';
+      const every = ZEPPELIN.passSeconds * TICK_RATE;
+      let leave = m.overTicks >= (bombing ? ZEPPELIN.passes * ZEPPELIN.passSeconds : ZEPPELIN.patrolSeconds) * TICK_RATE;
+      // a primeira passagem sai meio intervalo depois da chegada
+      if (bombing && m.overTicks % every === every / 2 && !this.bombRun(m)) leave = true;
+      if (!leave) continue;
+      m.state = 'returning';
+      m.launchTick = tick - m.legTicks;
+      const r = m.result!;
+      r.revealed = Math.max(0, (this.known[m.owner]?.size ?? 0) - (m.known0 ?? 0));
+      r.text = bombing ? (r.damage ? `Bombardeio do zepelim: ${r.damage} de dano${r.destroyed ? ', com prédio destruído' : ''}` : 'Zepelim: nenhum alvo sob a rota') : `Patrulha concluída: ${r.revealed} edifício(s) novo(s) descoberto(s)`;
+      this.sim.emitTrade({ type: 'air_mission', tick, owner: m.owner, missionId: m.id, kind: m.kind, phase: 'result', text: r.text, pos: { ...m.target } });
+    }
+  }
+
+  /** Tiro das antiaéreas e torres inimigas ao alcance, uma peça de cada vez. Verdadeiro se o zepelim caiu. */
+  private flakAt(m: AirMission, a: Aircraft, tick: number): boolean {
+    const every = ZEPPELIN.flakSeconds * TICK_RATE;
+    const pos = this.missionPos(m);
+    const guns: { owner: Slot; pos: Vec2; hit: number }[] = [];
+    for (const u of this.sim.units) if (UNITS[u.type].airDefense && u.hp > 0 && this.sim.hostile(m.owner, u.owner) && dist(u.pos, pos) <= AIR.aaRange) guns.push({ owner: u.owner, pos: u.pos, hit: ZEPPELIN.flakHit });
+    for (const b of this.sim.buildings) if (b.type === 'tower' && b.hp > 0 && b.progress >= 1 && this.sim.hostile(m.owner, b.owner) && dist(b.pos, pos) <= AIR.aaRange * 0.7) guns.push({ owner: b.owner, pos: b.pos, hit: ZEPPELIN.towerHit });
+    for (let i = 0; i < guns.length; i++) {
+      if ((tick + i * 7) % every) continue;
+      const g = guns[i]!;
+      const hit = this.rand() < g.hit * (this.sim.bonusOf(g.owner).aaMul ?? 1);
+      this.sim.emitTrade({ type: 'flak', tick, owner: g.owner, victim: m.owner, missionId: m.id, from: { ...g.pos }, to: { ...pos }, hit });
+      if (hit && this.holeAirship(m, a)) return true;
+    }
+    return false;
+  }
+
+  /** Uma passagem: bombas no alvo da missão ou, se ele já caiu, no prédio inimigo mais perto. Falso = não há mais alvo. */
+  private bombRun(m: AirMission): boolean {
+    let t = m.targetId !== null ? this.building(m.targetId) : null;
+    if (t && (t.hp <= 0 || !this.sim.hostile(m.owner, t.owner))) t = null;
+    if (!t) {
+      let best = ZEPPELIN.raidRadius;
+      for (const b of this.sim.buildings) {
+        if (b.hp <= 0 || b.owner === m.owner || !this.sim.hostile(m.owner, b.owner)) continue;
+        const d = dist(b.pos, m.target);
+        if (d < best) {
+          best = d;
+          t = b;
+        }
+      }
+    }
+    if (!t) return false;
+    const r = m.result!;
+    const dmg = Math.round(AIRCRAFT.zeppelin.strikeDamage * (AIR.bomberPrecisionMin + (1 - AIR.bomberPrecisionMin) * this.rand()));
+    for (const o of [...this.sim.buildings]) {
+      if (o.id === t.id || o.hp <= 0 || o.owner === m.owner || !this.sim.hostile(m.owner, o.owner)) continue;
+      const d = dist(o.pos, t.pos);
+      if (d > AIR.carpetRadius + this.sim.entityRadius(o)) continue;
+      const part = Math.round(dmg * AIR.carpetSplash * Math.max(0.35, 1 - d / (AIR.carpetRadius + 1)));
+      if (o.type === 'oil_tank' && o.stored > 0) this.sim.loseTankOil(o, o.stored * Math.min(1, part / Math.max(1, o.hp)));
+      if (this.sim.damageBuilding(o, part, m.owner)) r.destroyed = true;
+    }
+    let oil = 0;
+    if (t.type === 'oil_tank' && t.stored > 0) oil = Math.round(this.sim.loseTankOil(t, t.stored * Math.min(1, dmg / Math.max(1, t.hp))) * 10) / 10;
+    const [victim, buildingType, at] = [t.owner, t.type, { ...t.pos }];
+    const destroyed = this.sim.damageBuilding(t, dmg, m.owner);
+    // o bombardeio inteiro conta como um ataque só na diplomacia
+    const repeat = r.damage > 0;
+    r.damage += dmg;
+    r.oilLost += oil;
+    if (destroyed) r.destroyed = true;
+    this.sim.emitTrade({ type: 'air_strike', tick: this.sim.tick, owner: m.owner, victim, buildingType, damage: dmg, oilLost: oil, destroyed, pos: at, bombers: 1, dir: Math.round(Math.atan2(m.target.y - m.from.y, m.target.x - m.from.x) * 100) / 100, airship: m.id, ...(repeat ? { repeat } : {}) });
+    return true;
+  }
+
+  /**
+   * Alarme: os caças prontos de uma base inimiga do zepelim decolam sozinhos quando ele está à vista e por perto. Voam ao
+   * ponto do encontro (a rota dele é conhecida), lutam pela regra do combate aéreo e voltam. Uma onda por nação de cada vez.
+   */
+  private scramble(z: AirMission): void {
+    const at = this.missionPos(z);
+    const done = new Set<Slot>();
+    for (const m of this.missions) if (m.chase === z.id && m.state === 'outbound') done.add(m.owner);
+    for (const b of this.sim.buildings) {
+      if (b.type !== 'airbase' || b.owner === z.owner || done.has(b.owner) || dist(b.pos, at) > ZEPPELIN.scrambleRadius) continue;
+      if (!this.sim.formalWar(b.owner, z.owner) || !this.operationalBase(b.id, b.owner) || !this.sim.isVisibleTo(b.owner, at)) continue;
+      const planes = this.aircraftAt(b.id)
+        .filter((a) => a.type === 'fighter' && a.state === 'ready')
+        .slice(0, 4);
+      if (!planes.length) continue;
+      const speed = AIRCRAFT.fighter.speed;
+      let s = 0;
+      let meet: Vec2;
+      do {
+        s += TICK_RATE / 2;
+        meet = this.missionPos(z, s);
+      } while (dist(b.pos, meet) > (speed * s) / TICK_RATE && s < TICK_RATE * 30);
+      const d = dist(b.pos, meet);
+      const p = this.sim.players[b.owner]!;
+      const fuel = AIRCRAFT.fighter.fuelPerWorld * d * 2 * planes.length;
+      if (p.resources.oil < fuel) continue;
+      this.sim.spendResources(b.owner, { oil: fuel });
+      const m: AirMission = {
+        id: this.sim.opaqueId('air', this.nextId++),
+        owner: b.owner,
+        kind: 'intercept',
+        aircraft: planes.map((a) => a.id),
+        baseId: b.id,
+        from: { ...b.pos },
+        target: { ...meet },
+        targetId: null,
+        targetType: null,
+        state: 'outbound',
+        launchTick: this.sim.tick,
+        legTicks: Math.max(1, Math.round((d / speed) * TICK_RATE)),
+        fuel: Math.round(fuel * 10) / 10,
+        result: null,
+        gen: 1,
+        chase: z.id,
+      };
+      for (const a of planes) {
+        a.state = 'mission';
+        a.missionId = m.id;
+      }
+      this.missions.push(m);
+      done.add(b.owner);
+      this.sim.emitTrade({ type: 'air_mission', tick: this.sim.tick, owner: b.owner, missionId: m.id, kind: m.kind, phase: 'launched', text: `Zepelim inimigo à vista: ${planes.length} caça(s) decolaram`, pos: { ...m.from } });
+    }
+  }
+
   /** Chegada ao alvo: defesa antiaérea, interceptação e efeito. */
   private resolve(m: AirMission): void {
+    if (this.airshipOf(m)) {
+      // o zepelim não passa: fica sobre o alvo (`stepAirships`)
+      m.state = 'over';
+      m.overTicks = 0;
+      m.result = { shotDown: 0, damage: 0, oilLost: 0, destroyed: false, revealed: 0, text: m.kind === 'strike' ? 'Zepelim sobre o alvo' : 'Zepelim em patrulha' };
+      return;
+    }
+    if (m.kind === 'intercept') {
+      m.state = 'returning';
+      m.result = { shotDown: 0, damage: 0, oilLost: 0, destroyed: false, revealed: 0, text: 'Interceptação concluída' };
+      return;
+    }
     const planes = m.aircraft.map((id) => this.aircraft.find((a) => a.id === id)).filter((a): a is Aircraft => !!a);
     const enemy = (o: Slot) => o !== m.owner && this.sim.hostile(m.owner, o);
     // chance de derrubar cada aeronave: baterias e torres ao alcance + caças prontos de bases próximas
@@ -1170,7 +1398,10 @@ export class AirSystem {
       if (a.state === 'building' || a.state === 'maintenance') {
         // base sem energia: a linha de montagem e a manutenção param
         if (!base || !base.powered) continue;
-        if (--a.timer <= 0) a.state = 'ready';
+        if (--a.timer <= 0) {
+          a.state = 'ready';
+          delete a.hull;
+        }
       }
     }
     // aeronaves de uma base destruída: as que estavam no hangar se perdem
@@ -1180,6 +1411,7 @@ export class AirSystem {
         this.sim.emitTrade({ type: 'aircraft_lost', tick, owner: a.owner, aircraftType: a.type, pos: { ...a.home } });
       }
     this.stepDogfights(tick);
+    this.stepAirships(tick);
     for (const m of this.missions) {
       if (m.state === 'done') continue;
       const t = tick - m.launchTick;
@@ -1326,7 +1558,7 @@ export class AirSystem {
   }
 
   private inFlight(m: AirMission | undefined): m is AirMission {
-    return !!m && (m.state === 'outbound' || m.state === 'returning') && m.aircraft.length > 0;
+    return !!m && m.state !== 'done' && m.aircraft.length > 0;
   }
 
   private planesOf(m: AirMission): Aircraft[] {
@@ -1386,16 +1618,23 @@ export class AirSystem {
       [b, a],
     ] as const)
       for (const p of this.planesOf(from)) {
-        const chance = p.type === 'fighter' ? AIR.dogfightKill : p.type === 'bomber' ? AIR.bomberGunKill : 0;
+        const chance = p.type === 'fighter' ? (this.airshipOf(to) ? ZEPPELIN.fighterHit : AIR.dogfightKill) : p.type === 'bomber' ? AIR.bomberGunKill : p.type === 'zeppelin' ? ZEPPELIN.gunKill : 0;
         if (chance > 0) shots.push({ from, to, chance });
       }
     for (const s of shots) {
       const victims = this.planesOf(s.to);
       if (!victims.length) continue;
-      const kill = this.rand() < s.chance;
+      const hit = this.rand() < s.chance;
+      const ship = this.airshipOf(s.to);
+      // no zepelim, cada acerto abre o casco; ele só cai no último
+      const kill = hit && (!ship || (ship.hull ?? ZEPPELIN.hull) <= 1);
       const at = s.from === a ? pa : pb;
       const to = s.from === a ? pb : pa;
       this.sim.emitTrade({ type: 'dogfight', tick: this.sim.tick, owner: s.from.owner, victim: s.to.owner, missionId: s.from.id, targetMissionId: s.to.id, from: { ...at }, to: { ...to }, kill });
+      if (ship) {
+        if (hit) this.holeAirship(s.to, ship);
+        continue;
+      }
       if (!kill) continue;
       // caças inimigos são o alvo preferido; sem eles, qualquer aeronave da esquadrilha
       const fighters = victims.filter((v) => v.type === 'fighter');
@@ -1406,7 +1645,7 @@ export class AirSystem {
       this.sim.emitTrade({ type: 'aircraft_lost', tick: this.sim.tick, owner: v.owner, aircraftType: v.type, pos: { ...to }, air: true });
     }
     for (const m of [a, b]) {
-      if (m.aircraft.length) continue;
+      if (m.aircraft.length || m.state === 'done') continue;
       // esquadrilha inteira abatida no combate
       const pos = this.missionPos(m);
       m.state = 'done';
@@ -1441,9 +1680,9 @@ export class AirSystem {
   }
 
   /** Posição de uma missão em voo (para desenhar e para a visão). */
-  missionPos(m: AirMission): Vec2 {
-    const t = this.sim.tick - m.launchTick;
-    const k = m.state === 'outbound' ? Math.min(1, t / m.legTicks) : m.state === 'returning' ? Math.max(0, 2 - t / m.legTicks) : 0;
+  missionPos(m: AirMission, ahead = 0): Vec2 {
+    const t = this.sim.tick - m.launchTick + ahead;
+    const k = m.state === 'over' ? 1 : m.state === 'outbound' ? Math.min(1, t / m.legTicks) : m.state === 'returning' ? Math.max(0, 2 - t / m.legTicks) : 0;
     return { x: m.from.x + (m.target.x - m.from.x) * k, y: m.from.y + (m.target.y - m.from.y) * k };
   }
 
@@ -1455,7 +1694,7 @@ export class AirSystem {
 }
 
 /** Combustível (cadeia produtiva) usado na montagem de cada aeronave, no lugar de parte do petróleo. */
-export const AIRCRAFT_FUEL: Record<AircraftType, number> = { fighter: 10, recon: 6, transport: 8, bomber: 20, drone: 3, airlifter: 22 };
+export const AIRCRAFT_FUEL: Record<AircraftType, number> = { fighter: 10, recon: 6, transport: 8, bomber: 20, drone: 3, airlifter: 22, zeppelin: 24 };
 
 /**
  * Ficha da aeronave com o bônus do país aplicado ao custo e, com combustível em estoque, a troca de

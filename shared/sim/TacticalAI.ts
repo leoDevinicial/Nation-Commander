@@ -933,6 +933,8 @@ export class TacticalAI {
             ? 'fighter'
             : base.level >= 2 && has('bomber') < 1
               ? 'bomber'
+              : sim.greatWar && has('zeppelin') < 1 && air.buildBlocker(this.slot, base.id, 'zeppelin') === null
+                ? 'zeppelin'
               : has('drone') < 2 && air.buildBlocker(this.slot, base.id, 'drone') === null
                 ? 'drone'
                 : null;
@@ -968,6 +970,12 @@ export class TacticalAI {
           cmds.push({ type: 'air_mission', buildingId: base.id, aircraftIds: strikers, mission: 'strike', targetId: target.id });
           this.lastStrikeTick = sim.tick;
         }
+      }
+      // zepelim (Grande Guerra): sai sozinho assim que está pronto
+      const ship = ready(['zeppelin'])[0];
+      if (ship !== undefined) {
+        const target = this.airTarget(known);
+        if (target && air.missionBlocker(this.slot, base.id, [ship], 'strike', { buildingId: target.id }) === null) cmds.push({ type: 'air_mission', buildingId: base.id, aircraftIds: [ship], mission: 'strike', targetId: target.id });
       }
     }
     if (!missiles || !natTechs.includes(MISSILE.tech)) return;

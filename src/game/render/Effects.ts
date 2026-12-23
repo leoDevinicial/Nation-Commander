@@ -752,6 +752,16 @@ export class Effects {
     }
   }
 
+  /** Granada antiaérea de 1914 estourando no céu: estalo curto e uma nuvem preta que fica e se desfaz. */
+  flakBurst(at: THREE.Vector3, size: number): void {
+    this.flash(at, size * 0.8, '#ffd08a', 0.09);
+    for (let i = 0, n = Math.max(3, Math.round(6 * this.density)); i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random();
+      const v = 0.5 + Math.random() * 0.7;
+      this.smokeField.emit({ x: at.x, y: at.y, z: at.z, vx: Math.cos(a) * v, vy: (Math.random() - 0.4) * v, vz: Math.sin(a) * v, life: 1.8 + Math.random() * 1.2, s0: size * 0.5, s1: size * 2, grow: 0.35, drag: 2.6, windK: 0.7, r: 0.09, g: 0.085, b: 0.08, r1: 0.3, g1: 0.29, b1: 0.28, alpha: 0.8 });
+    }
+  }
+
   /**
    * Clarão de boca de cano (19/12, refeito): a chama vista de lado é um par de quads cruzados no eixo do cano (pétala
    * que abre e afina para a frente, com uma língua menor girada), a vista de frente é a estrela de pontas desiguais, e

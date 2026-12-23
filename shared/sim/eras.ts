@@ -117,8 +117,8 @@ export const BUILDING_ERA: Partial<Record<BuildingType, Era>> = {
   underground_mine: 3,
 };
 
-/** Aeronaves: caças, reconhecimento e cargueiros na Era Digital; bombardeiros no Futuro Próximo. */
-export const AIRCRAFT_ERA: Record<AircraftType, Era> = { fighter: 3, recon: 3, transport: 3, bomber: 4, drone: 3, airlifter: 3 };
+/** Aeronaves: caças, reconhecimento e cargueiros na Era Digital; bombardeiros no Futuro Próximo. O zepelim só existe na Grande Guerra (9 = `NEVER`). */
+export const AIRCRAFT_ERA: Record<AircraftType, number> = { fighter: 3, recon: 3, transport: 3, bomber: 4, drone: 3, airlifter: 3, zeppelin: 9 };
 
 /** Era exigida do que não existe na partida (Grande Guerra): nenhuma nação chega nela. */
 export const NEVER = 9;
