@@ -22,12 +22,13 @@ const germany = h3(BLACK, WHITE, RED);
 const FLAGS: Record<string, [ReactNode, ReactNode]> = {
   DEU: [germany, germany],
   JPN: [<><path fill={WHITE} d="M0 0h60v40H0z" /><circle cx="30" cy="20" r="11.6" fill={RED} /></>, <><path fill={WHITE} d="M0 0h60v40H0z" /><circle cx="30" cy="20" r="11.6" fill={RED} /></>],
-  POL: [<><path fill={WHITE} d="M0 0h60v20H0z" /><path fill={RED} d="M0 20h60v20H0z" /></>, <><path fill={WHITE} d="M0 0h60v20H0z" /><path fill={RED} d="M0 20h60v20H0z" /></>],
+  // só a da Primeira (branca e vermelha, no tom da outra); a da Segunda, com a águia, é imagem
+  POL: [<><path fill={WHITE} d="M0 0h60v20H0z" /><path fill="#e44335" d="M0 20h60v20H0z" /></>, null],
   FIN: [<><path fill={WHITE} d="M0 0h60v40H0z" /><path stroke="#0f3c86" strokeWidth="9.6" d="M21.6 0v40M0 20h60" /></>, <><path fill={WHITE} d="M0 0h60v40H0z" /><path stroke="#0f3c86" strokeWidth="9.6" d="M21.6 0v40M0 20h60" /></>],
 };
 
 /** Bandeiras enviadas pelo responsável: [arquivo da Primeira, da Segunda] e a proporção de cada uma. */
-const PHOTO: Record<string, readonly [readonly [string, number], readonly [string, number]]> = {
+const PHOTO: Record<string, readonly [readonly [string, number] | null, readonly [string, number]]> = {
   ALB: [['ALB-1', 1.401], ['ALB-2', 1.51]],
   AUH: [['AUH-1', 1.644], ['AUH-2', 1.499]],
   AUS: same('AUS', 1.531),
@@ -44,6 +45,7 @@ const PHOTO: Record<string, readonly [readonly [string, number], readonly [strin
   GRC: same('GRC', 1.503),
   ITA: same('ITA', 1.5),
   OTT: same('OTT', 1.5),
+  POL: [null, ['POL-2', 1.6]],
   PRT: same('PRT', 1.5),
   ROU: same('ROU', 1.502),
   RUS: [['RUS-1', 1.5], ['RUS-2', 1.5]],
@@ -72,5 +74,5 @@ export function EpochFlag({ id, epoch, width = 96, className = '' }: { id: strin
   );
 }
 
-export const flagIds = [...Object.keys(FLAGS), ...Object.keys(PHOTO)];
-export const flagFiles = Object.values(PHOTO).flatMap((p) => p.map((x) => x[0]));
+export const flagIds = [...new Set([...Object.keys(FLAGS), ...Object.keys(PHOTO)])];
+export const flagFiles = Object.values(PHOTO).flatMap((p) => p.flatMap((x) => (x ? [x[0]] : [])));
