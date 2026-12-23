@@ -11,7 +11,7 @@ Feito pela imagem do responsável pelo projeto.
 - Silhueta: tensora enorme na frente, motriz pequena atrás, casco estreito, torre cônica com moldura quadrada, canhão curto com o
   cilindro do recuo e cúpula em cogumelo.
 - Portas do motorista e da torre abertas, como na imagem. Viga lateral rebitada, trilho de cima com mola, nove rodinhas por lado.
-- Cauda de trincheira: não aparece na imagem de referência; entrou por ser do carro real.
+- Sem a cauda de trincheira do carro real: não está na imagem de referência e saiu por decisão do responsável.
 - Escala dos soldados (1 m ≈ 0,61, reduzida em 8%): cerca de 2 de comprimento e 1,3 de altura.
 - Cor da nação: anel no teto da torre, faixa no capô e um painel na viga de cada lado.
 - Pintura: areia com ondas verde-acinzentadas e um pouco de marrom. É um segundo desenho dentro de `withCamo`, ligado por

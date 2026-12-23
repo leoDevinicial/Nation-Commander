@@ -13,7 +13,7 @@ import { ALONG_X, ALONG_Z, bore, box, convex, crate, cyl, fine, finishGear, lath
  * - a tensora enorme na frente, mais alta que o nariz do casco, e a motriz pequena atrás: a esteira é a silhueta;
  * - o casco estreito entre as esteiras, com a caixa do motorista aberta (as duas portas para os lados);
  * - a torre cônica com o canhão curto numa moldura quadrada e a cúpula em cogumelo;
- * - de lado, a viga comprida sobre as rodinhas, o trilho de cima com a mola e a traseira em rampa com a cauda.
+ * - de lado, a viga comprida sobre as rodinhas, o trilho de cima com a mola e a traseira em rampa (sem a cauda de trincheira, por decisão do responsável).
  *
  * Referencial: frente = +x, cima = +y, direita = +z. Escala dos soldados (1 m ≈ 0,61): ~2,2 de comprimento, 1,25 de
  * largura e 1,4 de altura, pouco mais alto que um homem, como o de verdade.
@@ -371,35 +371,6 @@ function buildHull(): ModelLayers {
   // caixas de ferramenta do lado esquerdo, como na referência
   crate(b, 0.17, 0.12, 0.12, 0.01, BARE, [-0.82, 0.8, -0.3]);
   crate(b, 0.13, 0.15, 0.12, 0.01, BARE, [-0.64, 0.86, -0.31]);
-  // cauda: a armação que impede o carro de tombar ao cruzar a trincheira
-  for (const s of [-1, 1]) {
-    prism(
-      b,
-      [
-        [-0.94, 0.6],
-        [-0.94, 0.545],
-        [-1.27, 0.33],
-        [-1.33, 0.36],
-        [-1.3, 0.4],
-      ],
-      s * 0.17,
-      s * 0.195,
-      HARD,
-    );
-    box(b, 0.3, 0.026, 0.02, HARD, [-1.07, 0.41, s * 0.18], [0, 0, -0.1]);
-  }
-  convex(
-    b,
-    [-1, 1].flatMap((s): V3[] => [
-      [-1.18, 0.425, s * 0.24],
-      [-1.18, 0.405, s * 0.24],
-      [-1.345, 0.34, s * 0.24],
-      [-1.355, 0.365, s * 0.24],
-      [-1.42, 0.47, s * 0.24],
-      [-1.405, 0.475, s * 0.24],
-    ]),
-    PLATE,
-  );
   // cor da nação: faixa lisa na viga de cada lado e outra atravessada no capô (lê de cima)
   for (const s of [-1, 1]) hull.accent.box(0.2, 0.125, 0.008, '#ffffff', [-0.3, 0.222, s * (TZ + 0.0965)]);
   hull.accent.box(0.1, 0.008, 0.502, '#ffffff', [-0.44, 0.9495, 0], [0, 0, 0.068]);
