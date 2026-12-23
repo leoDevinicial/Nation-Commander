@@ -18,7 +18,7 @@ const LINKS = 11;
 const PIVOT = new THREE.Vector3(0.2, PIVOT_Y, 0);
 /** Quadril do atirador sentado e do municiador ajoelhado (x, z), com o giro de cada um. */
 const GUNNER = { x: -0.325, z: 0 };
-const LOADER = { x: 0.09, z: 0.45, yaw: 1.33 };
+const LOADER = { x: 0.05, z: 0.46, yaw: 1.2 };
 const AMMO = new THREE.Vector3(0.2, 0, 0.165);
 /** Ângulos da carga no ombro: a arma vira para trás por cima do ombro direito; o tripé vai de pernas para a frente. */
 const GUN_CARRY = 2.72;
@@ -146,12 +146,13 @@ export class MgRig {
     q1.setFromRotationMatrix(arms);
     v1.copy(hands).applyMatrix4(arms);
     if (i === 0) {
-      const t = smoothstep(0.5, 0.88, this.d);
+      // começa ainda descendo e assenta devagar: a arma pesa
+      const t = smoothstep(0.38, 0.93, this.d);
       m1.multiplyMatrices(m2, this.dep);
       q2.setFromRotationMatrix(m1);
       v2.copy(this.grips).applyMatrix4(m1);
       const h = v1.lerp(v2, t);
-      h.y += Math.sin(Math.PI * t) * 0.1;
+      h.y += Math.sin(Math.PI * t) * 0.07;
       const q = q1.slerp(q2, t);
       arms.compose(v3.copy(hands).applyQuaternion(q).negate().add(h), q, ONE);
       q3.copy(q)
@@ -183,15 +184,20 @@ export class MgRig {
       for (const m of this.legs) m.setMatrixAt(k, m1);
     }
     // caixa: das costas ao lado direito da arma
-    const c = smoothstep(0.38, 0.66, this.d);
+    const c = smoothstep(0.36, 0.72, this.d);
     m1.multiplyMatrices(torso, m1.makeRotationFromQuaternion(q3.setFromAxisAngle(Y, Math.PI / 2)).setPosition(-0.15, 0.1, 0)).premultiply(man);
     m1.decompose(v2, q3, s1);
     v2.lerp(AMMO, c);
+    // dá a volta pelo lado do soldado, sem atravessar o corpo dele
+    v2.x += Math.sin(Math.PI * c) * 0.24;
     v2.y += Math.sin(Math.PI * c) * 0.06;
     this.boxM.compose(v2, q3.slerp(q2.identity(), c), ONE);
     // mãos: largam o tripé e vão guiar a fita, tremendo com ela
-    const w = smoothstep(0.42, 0.8, this.d);
-    v2.set(AMMO.x, 0.255 + 0.006 * Math.sin(this.belt * Math.PI * 2), AMMO.z - 0.03).applyMatrix4(m2);
+    const w = smoothstep(0.38, 0.52, this.d);
+    // no caminho, acompanham a caixa até o chão
+    v2.set(AMMO.x, 0.255 + 0.006 * Math.sin(this.belt * Math.PI * 2), AMMO.z - 0.03);
+    s1.setFromMatrixPosition(this.boxM).setY(s1.y + 0.12);
+    v2.lerp(s1, (1 - smoothstep(0.7, 0.86, this.d))).applyMatrix4(m2);
     v1.lerp(v2, w);
     q1.slerp(q2.setFromAxisAngle(Z, -0.55), w);
     arms.compose(v3.copy(hands).applyQuaternion(q1).negate().add(v1), q1, ONE);

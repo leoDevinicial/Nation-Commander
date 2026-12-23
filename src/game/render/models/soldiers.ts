@@ -242,7 +242,7 @@ export const WEAPON_PROFILES = {
   // maleta (espião, 14/12): balanço macio e contido, sem chacoalhar (andar furtivo)
   briefcase: { freq: 5, damp: 0.62, heave: 1.1, kick: 0, back: 0, rest: 0, shove: 0 },
   // Equipe de Metralhadora (23/12): a arma apoiada no tripé quase não mexe o atirador; o municiador só guia a fita
-  vickers: { freq: 8, damp: 0.8, heave: 0.8, kick: 0.4, back: 0, rest: 1, shove: 0.5 },
+  vickers: { freq: 8, damp: 0.8, heave: 0.8, kick: 0.4, back: 0, rest: 1, shove: 1 },
   belt: { freq: 8, damp: 0.85, heave: 0.7, kick: 0, back: 0, rest: 1, shove: 0 },
   // granada nas mãos (municiador do obuseiro, 19/12): pesada, firme junto ao peito
   shell: { freq: 7, damp: 0.85, heave: 0.7, kick: 0, back: 0, rest: 0, shove: 0 },

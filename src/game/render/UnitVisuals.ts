@@ -61,6 +61,8 @@ const KNEEL = { front: 0.2, back: -0.27, toeY: 0.088, toePitch: -1.05, hip: 0.33
 const SIT = { hip: 0.105, foot: 0.4, splay: 0.36, lean: 0.12 };
 const splayM = new THREE.Matrix4();
 const placeM = new THREE.Matrix4();
+/** Municiador da metralhadora: joelho no chão e sentado no calcanhar, mais baixo que o `KNEEL` (a arma aparece por cima dele). */
+const HEEL: typeof KNEEL = { front: 0.19, back: -0.12, toeY: 0.072, toePitch: -1.2, hip: 0.27 };
 const feet: [FootPose, FootPose] = [{ x: 0, y: 0, pitch: 0, planted: true }, { x: 0, y: 0, pitch: 0, planted: true }];
 const leg: LegAngles = { thigh: 0, shin: 0 };
 const tmpE = new THREE.Euler();
@@ -1083,6 +1085,7 @@ export class UnitVisual {
       man.kneel += (wantKneel - man.kneel) * (1 - Math.exp(-dt * (wantKneel ? 4 : 6)));
       if (mg && i === 1) man.kneel = mg.low(1);
       const kn = smoothstep(0, 1, man.kneel);
+      const knee = mg ? HEEL : KNEEL;
       // quadril e pernas (13/12): parado com alvo, a base vira para ele (o tronco só completa); andando, as pernas
       // seguem o rumo. Ao girar a base, os pés dão passos (não escorregam no chão)
       const pelvisWant = aimRel !== null ? THREE.MathUtils.clamp(aimRel, -0.9, 0.9) * 0.6 * (1 - smoothstep(0.04, 0.5, v)) : 0;
@@ -1103,9 +1106,9 @@ export class UnitVisual {
         f.pitch *= gw;
         // ajoelhado: pé esquerdo plantado à frente, joelho direito no chão com o pé atrás apoiado na ponta
         if (kn > 0) {
-          f.x += ((j === 0 ? KNEEL.front : KNEEL.back) - f.x) * kn;
-          f.y += ((j === 0 ? LEG.sole : KNEEL.toeY) - f.y) * kn;
-          f.pitch += ((j === 0 ? 0 : KNEEL.toePitch) - f.pitch) * kn;
+          f.x += ((j === 0 ? knee.front : knee.back) - f.x) * kn;
+          f.y += ((j === 0 ? LEG.sole : knee.toeY) - f.y) * kn;
+          f.pitch += ((j === 0 ? 0 : knee.toePitch) - f.pitch) * kn;
         }
         if (sit > 0) {
           f.x += (SIT.foot - (j === 0 ? 0 : 0.03) - f.x) * sit;
@@ -1125,7 +1128,7 @@ export class UnitVisual {
       const mid = (phase - g.duty / 2) * Math.PI * 4;
       // furtivo parado: joelhos um pouco dobrados, pronto para sair
       let hy = d.hip[1] - g.crouch * gw - (0.004 + 0.018 * sneak) * (1 - gw) - 0.022 * st + Math.cos(mid) * g.bob * gw;
-      hy += (KNEEL.hip - hy) * kn;
+      hy += (knee.hip - hy) * kn;
       hy += (SIT.hip - hy) * sit;
       hy -= 0.13 * soak;
       hy += Math.sin(sq.clock * 1.6 * pr.tempo + man.seed) * 0.0025 * (1 - gw);
@@ -1168,7 +1171,7 @@ export class UnitVisual {
       }
       // tronco: inclina com a velocidade e a base de tiro, mais ao arrancar e para trás ao frear (mola que assenta);
       // gira para o alvo (o que o quadril não girou); ombros contra o passo
-      const leanWant = 0.45 * soak + g.lean * gw + 0.13 * st + 0.09 * kn + SIT.lean * sit + (mg && i === 1 ? 0.3 * kn : 0) + 0.06 * sneak * (1 - gw) + pr.slump * (1 - st) + THREE.MathUtils.clamp(sq.accel * 0.03 * dir, -0.12, 0.16) * (1 - 0.5 * sneak);
+      const leanWant = 0.45 * soak + g.lean * gw + 0.13 * st + 0.09 * kn + SIT.lean * sit + (mg && i === 1 ? 0.4 * kn : 0) + 0.06 * sneak * (1 - gw) + pr.slump * (1 - st) + THREE.MathUtils.clamp(sq.accel * 0.03 * dir, -0.12, 0.16) * (1 - 0.5 * sneak);
       spring(man.lean, leanWant, 7 - 2.5 * sneak, 0.65 + 0.2 * sneak, dt);
       // olhar em volta (parado sem alvo; o furtivo mais e mais vezes, e andando dá uma olhada para trás de vez em
       // quando): agora é a cabeça que olha, e o tronco só acompanha um pouco
@@ -1217,7 +1220,7 @@ export class UnitVisual {
       const headWant = THREE.MathUtils.clamp((aimRel === null ? look * 0.7 : man.aim.x - man.pelvis.x - torsoRel) + man.twist.x * 0.5, -0.95, 0.95);
       spring(man.headYaw, headWant, 7, 0.85, dt);
       // no coice a cabeça desfaz metade do balanço do tronco (o rosto fica na coronha, o olhar no alvo)
-      const nodWant = man.lean.x * 0.6 - 0.07 * aiming * (1 - gw * 0.5) + Math.cos(mid) * 0.02 * gw * g.run - pr.slump * 0.5 - rock * 0.5;
+      const nodWant = man.lean.x * 0.6 - 0.07 * aiming * (1 - gw * 0.5) + Math.cos(mid) * 0.02 * gw * g.run - pr.slump * 0.5 - rock * 0.5 - 0.07 * sit;
       spring(man.nod, nodWant, 9, 0.8, dt, -hyAcc * 0.04);
       tmpE.set(pr.tilt * (1 - aiming), man.headYaw.x, man.nod.x + breath * 0.5, 'YZX');
       headM.makeTranslation(NECK[0], NECK[1], NECK[2]).multiply(tmpM.makeRotationFromEuler(tmpE)).premultiply(torsoM);

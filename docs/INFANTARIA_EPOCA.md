@@ -55,7 +55,8 @@ Orçamento: até 6.300 triângulos por esquadra. Teste em `src/test/soldadosEpoc
 - **Modelo** (`render/models/epochMachineGun.ts`): camisa canelada, tampa e bocal, alimentação e volante de latão, punhos de
   madeira, manivela à direita, três pernas tubulares, fita de lona que sobe da caixa de madeira. Sem inscrição nem emblema.
 - **Pose** (`render/mgRig.ts`, chamada pela `UnitVisual.poseSquad`): em marcha, o atirador leva a arma no ombro e o municiador
-  leva o tripé e a caixa; montada, o atirador senta atrás, com as pernas em volta do tripé, e o municiador ajoelha à direita.
+  leva o tripé e a caixa; montada, o atirador senta atrás, com as pernas em volta do tripé, e o municiador ajoelha à direita, sentado no
+  calcanhar (`HEEL`), para a arma aparecer. A caixa sai das costas pelo lado do corpo, nas mãos dele.
   A fita anda um cartucho por tiro. Uma equipe tem ~4,9 mil triângulos.
 - **IA:** até quatro por nação, cerca de uma a cada quatro tropas a pé; nunca nos grupos de assédio.
 - **Inventado** (as fotos não mostram): o municiador e sua pose, o jeito de carregar, a faixa da nação na caixa. Todos os países
