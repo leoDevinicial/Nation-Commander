@@ -707,6 +707,14 @@ describe('salas públicas', () => {
     expect(info.players[0]!.countryId).toBe('RUS');
     expect(info.players.every((p) => COUNTRIES.some((c) => c.id === p.countryId))).toBe(true);
     expect(info.victoryMode).toBe('territory');
+    // o mapa Europa vem com a época, sai com ela e não é aceito no jogo de hoje
+    expect(info.mapType).toBe('continental');
+    await send(host.conn, { t: 'set_room', mapType: 'europe' });
+    expect(host.last('room')!.room!.mapType).toBe('continental');
+    await send(host.conn, { t: 'set_room', epoch: 1 });
+    expect(host.last('room')!.room!.mapType).toBe('europe');
+    await send(host.conn, { t: 'set_room', mapType: 'islands' });
+    expect(host.last('room')!.room!.mapType).toBe('islands');
   });
 
   it('só salas multijogador podem ser públicas', async () => {

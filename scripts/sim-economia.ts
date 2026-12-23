@@ -10,6 +10,7 @@
  *   npx tsx scripts/sim-economia.ts 1,2,3 25 easy,hard,brutal # outras dificuldades (só os critérios de ritmo)
  */
 import { Simulation } from '../shared/sim/Simulation.ts';
+import { navalStart } from '../shared/sim/europeMap.ts';
 import { generateMatchMap, isMapType } from '../shared/sim/matchMap.ts';
 import { AI_HARASS_SECONDS, TacticalAI } from '../shared/sim/TacticalAI.ts';
 import { BUILDINGS, RESOURCE_TYPES, TICK_RATE, isGem, type ResourceType } from '../shared/sim/config.ts';
@@ -20,6 +21,9 @@ import { policyEffects } from '../shared/strategic/policies.ts';
 import { TICKS_PER_DAY, militaryResearchSpeed } from '../shared/strategic/params.ts';
 import { authoritarianOf, theaterStats } from '../server/Room.ts';
 
+/** EPOCH=1: Grande Guerra; os dois países podem ser trocados (WAR=GBR,DEU). */
+const [warA = 'DEU', warB = 'FRA'] = (process.env.WAR ?? 'DEU,FRA').split(',');
+const W1: [string, string] = [`W1-${warA}`, `W1-${warB}`];
 const seeds = (process.argv[2] ?? '7').split(',').map(Number);
 const minutes = Number(process.argv[3] ?? 25);
 const difficulties = (process.argv[4] ?? 'normal').split(',').filter(isDifficulty);
@@ -66,17 +70,17 @@ interface Result {
 function run(seed: number, difficulty: Difficulty): Result {
   // MAP_TYPE=islands (ou outro tipo): roda no mapa pedido; NAVAL_LOG=1 mostra portos, navios e desembarques
   const mapType = isMapType(process.env.MAP_TYPE) ? process.env.MAP_TYPE : undefined;
-  const sim = new Simulation({ map: generateMatchMap(seed, { nations: 2, ...(mapType ? { type: mapType } : {}) }), playerCount: 2 });
+  const sim = new Simulation({ map: generateMatchMap(seed, { nations: 2, ...(mapType ? { type: mapType } : {}), ...(process.env.EPOCH === '1' ? { countries: [W1[0], W1[1]] } : {}) }), playerCount: 2 });
   sim.difficulty = difficulty;
   sim.eras = true;
   // EPOCH=1: Grande Guerra (1914), com a era travada
   const war1914 = process.env.EPOCH === '1';
-  if (war1914) sim.countries = ['W1-DEU', 'W1-FRA'];
+  if (war1914) sim.countries = [...W1];
   // camada nacional ligada como em server/Room.ts (wire, advanceNational e applyNationalModifiers)
   const national = new NationalSimulation(
     [
-      { slot: 0, countryId: war1914 ? 'W1-DEU' : 'BRA' },
-      { slot: 1, countryId: war1914 ? 'W1-FRA' : 'ARG' },
+      { slot: 0, countryId: war1914 ? W1[0] : 'BRA' },
+      { slot: 1, countryId: war1914 ? W1[1] : 'ARG' },
     ],
     seed,
     'parity',
@@ -134,7 +138,7 @@ function run(seed: number, difficulty: Difficulty): Result {
   };
   applyModifiers();
   const ais = [new TacticalAI(0), new TacticalAI(1)];
-  const naval = sim.map.kind === 'islands';
+  const naval = navalStart(sim.map, 0);
   const nais = [new NationalAI(0, DIFFICULTY[difficulty].missiles, DIFFICULTY[difficulty].defenseBudgetMul, naval), new NationalAI(1, DIFFICULTY[difficulty].missiles, DIFFICULTY[difficulty].defenseBudgetMul, naval)];
   const zero = () => Object.fromEntries(RESOURCE_TYPES.map((r) => [r, 0])) as Record<ResourceType, number>;
   const low = [zero(), zero()];

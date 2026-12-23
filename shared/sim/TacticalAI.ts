@@ -453,7 +453,10 @@ export class TacticalAI {
       const tech = BUILDINGS[type].requiresTech;
       if (tech && sim.national && !sim.national.techs(this.slot).includes(tech as never)) return false;
       const cost = costOf(type);
-      if (!canAfford(budget, cost)) {
+      // coleta: só conta o que ela custa. Uma casa esperando pedra deixava a reserva de pedra negativa, e a IA sem pedra
+      // nunca erguia a pedreira, que só custa madeira (23/12)
+      const payable = BUILDINGS[type].gather ? RESOURCE_TYPES.every((r) => !cost[r] || budget[r] >= cost[r]) : canAfford(budget, cost);
+      if (!payable) {
         if (waitingFor === null && spotFor(type)) {
           waitingFor = type;
           waitCost = cost;
@@ -462,7 +465,8 @@ export class TacticalAI {
         return false;
       }
       const cell = spotFor(type);
-      if (!cell || sim.placementError(this.slot, type, cell) !== null || !take(cost)) return false;
+      if (!cell || sim.placementError(this.slot, type, cell) !== null) return false;
+      for (const r of RESOURCE_TYPES) budget[r] -= cost[r] ?? 0;
       cmds.push({ type: 'build', buildingType: type, cx: cell.cx, cy: cell.cy });
       return true;
     };

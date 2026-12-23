@@ -21,7 +21,8 @@ import { SAVED_MATCHES, type ChatChannel, type VoiceMember, type VoiceSignal } f
 import { GAME_VERSION } from '../shared/version.ts';
 import type { Command } from '../shared/sim/commands.ts';
 import { BUILDINGS, TICK_RATE, Terrain, UNITS, isTunnel, type BuildingType } from '../shared/sim/config.ts';
-import { MAP_TYPE_INFO, MAP_TYPES, MAX_NATIONS_FREE, MAX_NATIONS_SUBSCRIBER, generateMatchMap, type MapType } from '../shared/sim/matchMap.ts';
+import { MAP_TYPE_INFO, MAX_NATIONS_FREE, MAX_NATIONS_SUBSCRIBER, generateMatchMap, mapTypesOf, type MapType } from '../shared/sim/matchMap.ts';
+import { navalStart } from '../shared/sim/europeMap.ts';
 import { Simulation } from '../shared/sim/Simulation.ts';
 import { FogMemory, makeSnapshot, type Snapshot } from '../shared/sim/snapshot.ts';
 import { SnapshotDeltaEncoder, type DeferFn } from '../shared/net/delta.ts';
@@ -463,7 +464,8 @@ export class Room {
       this.globalEvents = opts.globalEvents;
       this.system(opts.globalEvents ? 'Eventos globais ligados: crises e mudanças no mundo durante a partida.' : 'Eventos globais desligados.');
     }
-    if (opts.mapType !== undefined) {
+    // o mapa Europa só existe na Grande Guerra
+    if (opts.mapType !== undefined && (opts.mapType === 'random' || mapTypesOf(this.epoch).includes(opts.mapType))) {
       this.mapType = opts.mapType;
       this.system(`Mapa: ${opts.mapType === 'random' ? 'sorteado no início' : MAP_TYPE_INFO[opts.mapType].label}.`);
     }
@@ -474,6 +476,8 @@ export class Room {
   private setEpoch(epoch: RoomEpoch): void {
     this.epoch = epoch;
     this.victoryMode = epoch ? 'elimination' : 'territory';
+    if (epoch) this.mapType = 'europe';
+    else if (this.mapType === 'europe') this.mapType = 'continental';
     const taken: string[] = [];
     for (const p of [...this.players].sort((a, b) => Number(a.isAI) - Number(b.isAI))) {
       const same = countryInEpoch(p.countryId, epoch);
@@ -684,7 +688,8 @@ export class Room {
     // a cor fica fixa na partida (quem sair depois não muda a cor de ninguém)
     const colors = this.colors();
     for (const p of this.players) p.pickedColor = colors.get(p.slot);
-    const type = this.mapType === 'random' ? MAP_TYPES[this.seed % MAP_TYPES.length]! : this.mapType;
+    const types = mapTypesOf(this.epoch);
+    const type = this.mapType === 'random' ? types[this.seed % types.length]! : this.mapType;
     const map = generateMatchMap(this.seed, { nations: this.players.length, type, countries: this.players.map((p) => p.countryId) });
     this.idKey = newIdKey();
     this.sim = new Simulation({ map, playerCount: this.players.length, idCipher: idCipher(this.idKey) });
@@ -699,7 +704,7 @@ export class Room {
       this.seed,
       this.balanceMode,
     );
-    this.nationalAIs = this.players.filter((p) => p.isAI).map((p) => new NationalAI(p.slot, DIFFICULTY[this.difficulty].missiles, DIFFICULTY[this.difficulty].defenseBudgetMul, map.kind === 'islands'));
+    this.nationalAIs = this.players.filter((p) => p.isAI).map((p) => new NationalAI(p.slot, DIFFICULTY[this.difficulty].missiles, DIFFICULTY[this.difficulty].defenseBudgetMul, navalStart(map, p.slot)));
     if (this.mode === 'sandbox') this.national.policiesActive = false;
     if (this.mode === 'sandbox') this.sim.sandbox = { slots: this.players.filter((p) => !p.isAI).map((p) => p.slot), instant: true, aiActive: false, reveal: false };
     this.wire();
@@ -916,7 +921,7 @@ export class Room {
       const st = save.ais.find((x) => x.slot === a.slot);
       if (st) a.load(st.state);
     }
-    room.nationalAIs = room.players.filter((p) => p.isAI).map((p) => new NationalAI(p.slot, DIFFICULTY[room.difficulty].missiles, DIFFICULTY[room.difficulty].defenseBudgetMul, room.sim?.map.kind === 'islands'));
+    room.nationalAIs = room.players.filter((p) => p.isAI).map((p) => new NationalAI(p.slot, DIFFICULTY[room.difficulty].missiles, DIFFICULTY[room.difficulty].defenseBudgetMul, !!room.sim && navalStart(room.sim.map, p.slot)));
     for (const [slot, usd] of save.gdpStart) room.gdpStart.set(slot, usd);
     room.reportSamples = save.report?.samples ?? [];
     for (const [slot, r] of save.report?.bestRank ?? []) room.bestRank.set(slot, r);

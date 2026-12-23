@@ -1,6 +1,7 @@
 import { inviteUrl } from '../../lib/invite.ts';
 import {
   Anchor,
+  Ship,
   Bot,
   Check,
   ChevronDown,
@@ -51,7 +52,9 @@ import { factionColor } from '../../game/factions.ts';
 import { nationColor } from '../../../shared/colors.ts';
 import { ColorPicker, Swatch } from '../components/ColorPicker.tsx';
 import { formatPct, formatUsd } from '../../lib/format.ts';
-import { MAP_TYPE_INFO, MAP_TYPES, type MapType, MAX_NATIONS_FREE, MAX_NATIONS_SUBSCRIBER, REGION_INFO, mapSizeFor, regionOf } from '../../../shared/sim/matchMap.ts';
+import { EUROPE_SITE_NAME, europeStarts } from '../../../shared/sim/europeMap.ts';
+import { EuropePreview } from '../components/EuropePreview.tsx';
+import { MAP_TYPE_INFO, mapTypesOf, type MapType, MAX_NATIONS_FREE, MAX_NATIONS_SUBSCRIBER, REGION_INFO, mapSizeFor, regionOf } from '../../../shared/sim/matchMap.ts';
 import { ChatBox } from '../components/ChatBox.tsx';
 import { CountrySelect } from '../components/CountrySelect.tsx';
 import { CountryCard } from '../components/CountryCard.tsx';
@@ -70,8 +73,8 @@ type Player = RoomInfo['players'][number];
 /** Tipo usado para o tamanho do mapa (o sorteado mostra o do continente). */
 const sizeType = (t: MapType | 'random' | undefined): MapType => (t === undefined || t === 'random' ? 'continental' : t);
 
-const MAP_ICON: Record<MapType | 'random', LucideIcon> = { continental: Trees, rivers: Waves, mountains: Mountain, desert: Sun, ocean: Anchor, islands: TreePalm, random: Dices };
-const MAP_SHORT: Record<MapType | 'random', string> = { continental: 'Continental', rivers: 'Rios', mountains: 'Montanhoso', desert: 'Deserto', ocean: 'Oceano', islands: 'Arquipélago', random: 'Sorteado' };
+const MAP_ICON: Record<MapType | 'random', LucideIcon> = { continental: Trees, rivers: Waves, mountains: Mountain, desert: Sun, ocean: Anchor, islands: TreePalm, europe: Ship, random: Dices };
+const MAP_SHORT: Record<MapType | 'random', string> = { continental: 'Continental', rivers: 'Rios', mountains: 'Montanhoso', desert: 'Deserto', ocean: 'Oceano', islands: 'Arquipélago', europe: 'Europa', random: 'Sorteado' };
 const DIFF_ICON: Record<string, LucideIcon> = { easy: Feather, normal: Shield, hard: Swords, brutal: Skull };
 const TEAM_LABEL = ['Sem time', 'Time A', 'Time B', 'Time C'];
 /** Como se vence (16/11): o anfitrião escolhe se o domínio territorial também encerra a partida. */
@@ -335,7 +338,7 @@ export function LobbyScreen() {
             )}
             <div className="flex flex-col gap-1.5">
               <div className="grid grid-cols-4 gap-1.5">
-                {([...MAP_TYPES, 'random'] as const).map((t) => (
+                {([...mapTypesOf(epoch), 'random'] as const).map((t) => (
                   <Pick
                     key={t}
                     tile
@@ -354,6 +357,7 @@ export function LobbyScreen() {
                 {mapType === 'random' ? 'um dos tipos acima, sorteado no início da partida.' : MAP_TYPE_INFO[mapType].description}
                 {(mapType === 'islands' || mapType === 'random') && ' No Arquipélago, o contato entre as ilhas é por navio de transporte (Porto) e por avião.'}
               </p>
+              {mapType === 'europe' && <EuropePreview players={[...room.players].sort((a, b) => a.slot - b.slot).map((p) => ({ countryId: p.countryId, name: p.name, color: seatColor(p) }))} />}
             </div>
             {!sandbox && (
               <div className="flex flex-col gap-1.5 border-t border-ink-700 pt-3">
@@ -532,6 +536,9 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
   const ref = countryReference(p.countryId);
   const old = greatWarOf(p.countryId)?.stage;
   const region = REGION_INFO[regionOf(p.countryId)];
+  // mapa Europa: a região de partida depende de todos os países da sala
+  const seats = [...room.players].sort((a, b) => a.slot - b.slot);
+  const start = room.mapType === 'europe' ? europeStarts(seats.map((x) => x.countryId))[seats.indexOf(p)] : undefined;
   // no torneio não há anfitrião: o servidor decide a operação
   const host = p.userId === room.hostUserId && !room.tournament;
   return (
@@ -615,9 +622,16 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
                 </span>
               </>
             )}
-            <span title={region.text}>
-              Região <span className="text-ink-200">{region.label}</span>
-            </span>
+            {/* no mapa Europa o que muda é o lugar; os recursos do começo são os mesmos para todos */}
+            {start ? (
+              <span>
+                Começa em <span className="text-ink-200">{EUROPE_SITE_NAME[start]}</span>
+              </span>
+            ) : (
+              <span title={region.text}>
+                Região <span className="text-ink-200">{region.label}</span>
+              </span>
+            )}
             {open ? <ChevronUp size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
           </button>
         </div>

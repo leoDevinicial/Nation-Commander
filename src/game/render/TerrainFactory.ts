@@ -18,6 +18,7 @@ import { mergeOilPools, oilPoolGeometry, oilPoolMaterial } from './oilPool.ts';
 import { DESERT_GROUND_GLSL, DESERT_NOISE_GLSL, DESERT_SEA, desertDecor, desertNoiseTexture, oasisWeights, oilClearance } from './desertScape.ts';
 import { SAND_COLOR_GLSL, SAND_COMMON_GLSL, SAND_NORMAL_GLSL, SandField } from './sandField.ts';
 import { bedTargets, surfaceAt, type GroundGrid } from './roadBed.ts';
+import { climateSplat, edgeSea, groundClimate, outerSea, type GroundClimate } from './europeGround.ts';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
 
 /** Tom aplicado sobre a textura de cada terreno (1 = textura pura). */
@@ -59,12 +60,15 @@ function groundMaterial(
   disposables: { dispose: () => void }[],
   tint: [number, number, number] = [1, 1, 1],
   desert = false,
+  climate: GroundClimate | null = null,
 ): { mat: THREE.MeshStandardMaterial; repaint: (cells: readonly number[], look?: (i: number) => Terrain | undefined) => void; sand: SandField | null } {
   const data = new Uint8Array(map.width * map.height * 4);
   // biomas secos trocam parte da grama por solo exposto (o tom vem de `tint`)
   const dry = Math.max(0, Math.min(0.8, (tint[0] - tint[2]) * 0.9));
   const paint = (i: number, t?: Terrain) => {
-    const w = SPLAT[t ?? map.terrain[i] ?? Terrain.Plains];
+    const kind = t ?? map.terrain[i] ?? Terrain.Plains;
+    let w = SPLAT[kind];
+    if (climate) w = climateSplat(w, kind, climate.at(((i % map.width) + 0.5) * map.cellSize, (Math.floor(i / map.width) + 0.5) * map.cellSize));
     const moved = Math.round(w[0] * dry);
     data.set([w[0] - moved, Math.min(255, w[1] + moved), w[2], w[3]], i * 4);
   };
@@ -98,6 +102,8 @@ function groundMaterial(
     shader.uniforms.uSplat = { value: splat };
     shader.uniforms.uTint = { value: new THREE.Vector3(...tint) };
     shader.uniforms.uMapSize = { value: new THREE.Vector2(map.width * map.cellSize, map.height * map.cellSize) };
+    // mapa Europa: praia de seixo, menos branca, com a beira de dentro irregular (w); nos outros, a de sempre
+    shader.uniforms.uShore = { value: climate ? new THREE.Vector4(0.66, 0.58, 0.43, 1) : new THREE.Vector4(0.93, 0.84, 0.63, 0) };
     if (oasis) shader.uniforms.uOasis = { value: oasis };
     if (noise) shader.uniforms.uDNoise = { value: noise };
     if (sand) {
@@ -110,7 +116,7 @@ function groundMaterial(
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform vec3 uTint; uniform sampler2D uSplat; uniform vec2 uMapSize; uniform sampler2D uGrass; uniform sampler2D uDirt; uniform sampler2D uAsphalt; uniform sampler2D uRock;' + (oasis ? '\nuniform sampler2D uOasis;' + DESERT_NOISE_GLSL : '') + (sand ? SAND_COMMON_GLSL : ''),
+        '#include <common>\nuniform vec3 uTint; uniform vec4 uShore; uniform sampler2D uSplat; uniform vec2 uMapSize; uniform sampler2D uGrass; uniform sampler2D uDirt; uniform sampler2D uAsphalt; uniform sampler2D uRock;' + (oasis ? '\nuniform sampler2D uOasis;' + DESERT_NOISE_GLSL : '') + (sand ? SAND_COMMON_GLSL : ''),
       )
       .replace(
         '#include <color_fragment>',
@@ -130,7 +136,9 @@ function groundMaterial(
         ${sand ? SAND_COLOR_GLSL : ''}
         // areia da praia (03/11): tom claro e chapado com o grão da textura de terra; não cobre estrada nem ponte
         float sandK = vSand * (1.0 - sw.b / sum);
-        vec3 sandCol = vec3(0.93, 0.84, 0.63) * (0.86 + 0.2 * texture2D(uDirt, tuv * 1.9).r) * (0.94 + 0.12 * macro);
+        float ragged = texture2D(uGrass, vFogXZ * 0.031).g + texture2D(uDirt, vFogXZ * 0.07).r - macro - 0.35;
+        sandK = mix(sandK, smoothstep(0.3, 0.8, sandK + clamp(ragged, -0.5, 0.5) * 2.0 * sandK * (1.0 - sandK)), uShore.w);
+        vec3 sandCol = uShore.rgb * (0.86 + 0.2 * texture2D(uDirt, tuv * 1.9).r) * (0.94 + 0.12 * macro);
         diffuseColor.rgb = mix(diffuseColor.rgb, sandCol * uTint, sandK);`,
       );
     // 20/12: grama não espelha o sol; o brilho (direto e do ambiente) cai 35% onde o chão é grama
@@ -157,7 +165,7 @@ function groundMaterial(
  * Relevo além dos limites do mapa: planície que sobe em morros e montanhas, desaparecendo na
  * neblina do horizonte. Só cenário — fora da área jogável.
  */
-function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispose: () => void }[], desert = false): THREE.Mesh {
+function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispose: () => void }[], desert = false, climate: GroundClimate | null = null): THREE.Mesh {
   const W = map.width * map.cellSize;
   const H = map.height * map.cellSize;
   const ext = 260;
@@ -188,7 +196,11 @@ function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispos
     const dz = Math.max(0, -z, z - H);
     const d = Math.hypot(dx, dz);
     const rise = THREE.MathUtils.smoothstep(d, 6, 120);
-    const h = d <= 0.01 ? -1.2 : rise * (8 + 60 * n(x, z) * n(x * 1.7, z * 1.7)) + (n(x * 4, z * 4) - 0.5) * 1.5 * rise - 0.3;
+    let h = d <= 0.01 ? -1.2 : rise * (8 + 60 * n(x, z) * n(x * 1.7, z * 1.7)) + (n(x * 4, z * 4) - 0.5) * 1.5 * rise - 0.3;
+    // mapa Europa: onde a borda é mar, o cenário continua o fundo d'água; onde é terra, morros baixos
+    // (a primeira fileira de dentro já sobe à altura da borda: senão a água de fora aparecia entre o mapa e a terra)
+    const inner = Math.max(-x, x - W, -z, z - H);
+    if (climate && inner > -(W + ext * 2) / seg - 1) h = THREE.MathUtils.lerp(d > 0.01 ? (h + 0.3) * 0.3 - 0.1 : -0.12, -3, THREE.MathUtils.smoothstep(edgeSea(map, x, z), 0.1, 0.6));
     pos.setY(i, h);
     const rocky = THREE.MathUtils.smoothstep(h, 14, 32);
     if (desert) {
@@ -200,6 +212,14 @@ function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispos
       colors[i * 3] = 0.56 + rocky * 0.4;
       colors[i * 3 + 1] = 0.6 + rocky * 0.3;
       colors[i * 3 + 2] = 0.48 + rocky * 0.44;
+    }
+    if (climate) {
+      const c = new THREE.Color(colors[i * 3]!, colors[i * 3 + 1]!, colors[i * 3 + 2]!);
+      climate.tint(c, x, z, true);
+      // a textura daqui é só de grama: no sul, o tom puxa mais para a terra
+      const { dry } = climate.at(THREE.MathUtils.clamp(x, 0, W), THREE.MathUtils.clamp(z, 0, H));
+      c.lerp(new THREE.Color(1.78, 0.79, 0.82), dry * 0.9);
+      c.toArray(colors, i * 3);
     }
     uv.setXY(i, x * 0.05, z * 0.05);
   }
@@ -339,7 +359,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   const H = map.height * map.cellSize;
   const rng = new Random(map.seed ^ 0x9e3779b9);
   // Ultra+: malha do chão 4× mais fina (relevo e margens mais suaves)
-  const sub = cinematic ? 4 : quality === 'high' ? 2 : 1;
+  const sub = cinematic ? (map.width > 216 ? 3 : 4) : quality === 'high' ? 2 : 1;
   const disposables: { dispose: () => void }[] = [];
 
   const geo = new THREE.PlaneGeometry(W, H, map.width * sub, map.height * sub);
@@ -359,6 +379,8 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   // costa orgânica e areia (03/11): a margem segue uma distância com sinal suavizada, não as bordas das células
   const coast = coastField(map);
   const sand = new Float32Array(pos.count);
+  // mapa Europa: neve no norte e terra seca no sul (`europeGround.ts`)
+  const climate = map.kind === 'europe' ? groundClimate(map) : null;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
@@ -384,6 +406,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
       height = coastHeight(sd, landN ? Math.max(0, landH / landN) : 0);
       sand[i] = sandWeight(sd, coast.sandReach);
     }
+    if (climate && height > -0.3) climate.tint(tmp, x, z, map.terrain[cellIndex(x, z)] !== Terrain.Road);
     // picos nevados: a cor clareia acima de ~8 de altura
     const snow = snowAt(height);
     if (snow > 0) tmp.lerp(SNOW_TINT, snow * 0.85);
@@ -398,13 +421,13 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('aSand', new THREE.BufferAttribute(sand, 1));
   geo.computeVertexNormals();
-  const { mat: groundMat, repaint, sand: sandField } = groundMaterial(map, quality, disposables, tint, desert);
+  const { mat: groundMat, repaint, sand: sandField } = groundMaterial(map, quality, disposables, tint, desert, climate);
   const ground = new THREE.Mesh(geo, groundMat);
   ground.receiveShadow = true;
   ground.name = 'ground';
   group.add(ground);
   disposables.push(geo, groundMat);
-  group.add(buildSkirt(map, quality, disposables, desert));
+  group.add(buildSkirt(map, quality, disposables, desert, climate));
 
   // alturas do chão para a água: profundidade real, ondas calmas no raso e margem sem corte
   const heights = new Float32Array(pos.count);
@@ -415,6 +438,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   disposables.push(shore);
   const water = createWater(W, H, reflection, { waves, ground: groundHeights, shore, reflectionSize: cinematic ? 1024 : ultra ? 768 : 512, palette: desert ? DESERT_SEA : undefined });
   group.add(water.mesh);
+  if (climate) group.add(outerSea(W, H, water.mesh.position.y, disposables));
   disposables.push(water);
 
   // leito das estradas (16/12, 1.8.38): a malha guarda a altura original (`heights`) e a de agora (`live`); a estrada,

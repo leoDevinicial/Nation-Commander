@@ -558,7 +558,7 @@ export interface WaterOptions {
 }
 
 export function createWater(W: number, H: number, mode: WaterReflection, opts: WaterOptions = {}): WaterHandle {
-  const seg = opts.waves ? Math.round(Math.max(W, H) * 2) : 1;
+  const seg = opts.waves ? Math.min(864, Math.round(Math.max(W, H) * 2)) : 1;
   const geo = new THREE.PlaneGeometry(W, H, seg, seg);
   // com ondas, um plano simples fica pronto para o KGPS trocar quando o quadro pesa
   const flat = opts.waves ? new THREE.PlaneGeometry(W, H, 1, 1) : null;

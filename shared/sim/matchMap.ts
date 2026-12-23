@@ -1,5 +1,6 @@
 import { greatWarProfile } from '../data/greatWarPlay.ts';
 import { CELL_SIZE, TERRAIN, Terrain, type GemType } from './config.ts';
+import { europeSize, generateEuropeMap } from './europeMap.ts';
 import { Random } from './Random.ts';
 import { SPRING, springSite, type SpringSite } from './spring.ts';
 import type { Cell, GemNode, MapData } from './types.ts';
@@ -16,9 +17,12 @@ import type { Cell, GemNode, MapData } from './types.ts';
  *   compensação declarada em outro recurso.
  * Mesmo seed, mesmas nações e mesmo tipo → mesmo mapa.
  */
-export type MapType = 'continental' | 'rivers' | 'mountains' | 'desert' | 'ocean' | 'islands';
+export type MapType = 'continental' | 'rivers' | 'mountains' | 'desert' | 'ocean' | 'islands' | 'europe';
 export const MAP_TYPES: readonly MapType[] = ['continental', 'rivers', 'mountains', 'desert', 'ocean', 'islands'];
-export const isMapType = (v: unknown): v is MapType => typeof v === 'string' && (MAP_TYPES as readonly string[]).includes(v);
+/** Europa (Grande Guerra) fica fora de `MAP_TYPES`: só existe na época dela e não entra no sorteio do jogo de hoje. */
+export const EPOCH_MAP_TYPES: readonly MapType[] = ['europe', ...MAP_TYPES];
+export const mapTypesOf = (epoch: number | undefined): readonly MapType[] => (epoch ? EPOCH_MAP_TYPES : MAP_TYPES);
+export const isMapType = (v: unknown): v is MapType => typeof v === 'string' && (EPOCH_MAP_TYPES as readonly string[]).includes(v);
 
 export const MAP_TYPE_INFO: Record<MapType, { label: string; description: string }> = {
   continental: { label: 'Continental', description: 'Terra contínua com florestas, serras e planícies. O padrão.' },
@@ -27,6 +31,7 @@ export const MAP_TYPE_INFO: Record<MapType, { label: string; description: string
   desert: { label: 'Deserto', description: 'Pouca comida e madeira, muito petróleo: economia de comércio e veículos. No centro, a Fonte Central dá comida a quem a controla.' },
   ocean: { label: 'Oceano Central', description: 'Um mar no centro e as nações na faixa de terra em volta: portos e navios de carga valem mais.' },
   islands: { label: 'Arquipélago', description: 'Cada nação na sua ilha, com o oceano entre elas e uma ilha central disputada: o contato é por navio de transporte e por avião.' },
+  europe: { label: 'Europa', description: 'O maior mapa do jogo: a Europa de verdade, meio continente e meio arquipélago. Cada país começa na sua região, sempre perto do mar.' },
 };
 
 /** Nações por partida: até 4 na versão grátis e até 6 para assinantes. */
@@ -38,6 +43,7 @@ export const MAX_NATIONS_SUBSCRIBER = 6;
  * parte). O de 2 nações continua 96 no continente (o ritmo medido pelo `sim-economia` é esse).
  */
 export function mapSizeFor(nations: number, type: MapType = 'continental'): number {
+  if (type === 'europe') return europeSize(nations);
   const base = nations <= 2 ? 96 : nations <= 4 ? 144 : 192;
   return type === 'ocean' || type === 'islands' ? base + 24 : base;
 }
@@ -118,6 +124,7 @@ export function generateMatchMap(seed: number, opts: MatchMapOptions): MapData {
   const type = opts.type ?? 'continental';
   const size = mapSizeFor(n, type);
   const rng = new Random(seed ^ (n * 0x9e37) ^ (MAP_TYPES.indexOf(type) * 0x51ed));
+  if (type === 'europe') return generateEuropeMap(seed, n, opts.countries, { rng, noise: noiseField, region: regionOf });
   const elevation = noiseField(rng, size, 11);
   const moisture = noiseField(rng, size, 7);
   const detail = noiseField(rng, size, 3.5);
@@ -138,7 +145,7 @@ export function generateMatchMap(seed: number, opts: MatchMapOptions): MapData {
     // oceânicos (03/11): poucos lagos em terra; o mar vem da forma do mapa (abaixo)
     ocean: { water: 0.12, mud: 0.17, rock: 0.79, forest: 0.64, fertileLo: 0.3 },
     islands: { water: 0.1, mud: 0.15, rock: 0.8, forest: 0.62, fertileLo: 0.32 },
-  }[type];
+  }[type as Exclude<MapType, 'europe'>];
   // ponto de partida da nação 0 (as demais giram junto); usado também pela forma das ilhas
   const spawnR = n === 2 ? R * 0.92 : n === 4 ? R * 0.86 : R * 0.72;
   const s0 = { cx: Math.round(c + spawnR * Math.cos(base)), cy: Math.round(c + spawnR * Math.sin(base)) };

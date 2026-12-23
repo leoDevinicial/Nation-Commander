@@ -97,6 +97,9 @@ acha, para cada país, a maior caixa que cabe dentro do desenho dele (uma ou dua
 `drawLabels` escolhe a quebra, respeita um teto por degrau (4 tamanhos) e deixa folga até a borda; nome que não cabe legível só
 aparece ao aproximar. Rússia e URSS vão em uma linha só, inclinadas 8° no eixo do território (pedido do responsável). Mudou a fronteira, rode o script de novo.
 
+## Mapa da partida
+Mapa Europa, só desta época: `docs/MAPA_EUROPA.md`.
+
 ## Limites conhecidos
 - As fronteiras são aproximadas: juntam países e províncias atuais, com alguns recortes à mão (Corredor Polonês, Carélia, Petsamo).
 - Só os países que existem no jogo de hoje têm diplomacia na ficha; os outros dizem "Fora desta partida".

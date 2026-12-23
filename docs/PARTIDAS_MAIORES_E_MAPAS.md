@@ -40,6 +40,8 @@ O gerador é `generateMatchMap` (`shared/sim/matchMap.ts`). O tamanho cresce com
 | 3–4 | 144 células | 168 células |
 | 5–6 | 192 células | 216 células |
 
+O mapa Europa (só na Grande Guerra) vai de 240 a 288 células: `docs/MAPA_EUROPA.md`.
+
 Os mapas cresceram em 03/11 (antes: 96, 128 e 160), a pedido do usuário, para 6 nações não ficarem apertadas; nos
 oceânicos o mar ocupa boa parte, por isso +24 (`mapSizeFor`).
 
