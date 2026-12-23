@@ -4,7 +4,7 @@ import type { Effects } from './Effects.ts';
 import { glowTexture, volumetricSmokeTexture } from './textures.ts';
 
 /** Tipo de disparo visível (ver `UnitModel.shot`). */
-export type ShotKind = 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon';
+export type ShotKind = 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun';
 
 interface Round {
   kind: ShotKind;
@@ -41,6 +41,8 @@ const tmpDir = new THREE.Vector3();
 const STYLE: Record<ShotKind, { color: string; core: number; streak: number; width: number; speed: number }> = {
   // projétil flecha do canhão de tanque: muito rápido, rastro branco-amarelado do traçante
   apfsds: { color: '#fff1c4', core: 0.38, streak: 2.6, width: 0.025, speed: SHOT_SPEED.apfsds },
+  // canhão curto de 37 mm (Renault FT-17): granada pequena, mesma chegada do canhão de tanque, rastro fraco
+  light_gun: { color: '#ffd9a0', core: 0.24, streak: 0.9, width: 0.018, speed: SHOT_SPEED.apfsds },
   // granada do obus: visível (escura) em arco, traçante fraco e fumaça fina
   howitzer: { color: '#ffb066', core: 0.22, streak: 0.5, width: 0.02, speed: HOWITZER_FLIGHT.speed },
   // antiaérea: traçantes laranja em rajada
@@ -142,7 +144,8 @@ export class Projectiles {
     const heavy = r.kind === 'apfsds' || r.kind === 'howitzer' || r.kind === 'twin';
     // clarão na boca (estrela de fogo) e luz no entorno
     // canhão e obus com freio de boca (jatos para os lados); rajadas deixam um fio de fumaça a cada tiro
-    this.effects.muzzleFlash(tmpA, tmpDir, heavy ? 0.75 : 0.28, { brake: r.kind === 'apfsds' || r.kind === 'howitzer', smoke: heavy ? 3 : 1 });
+    this.effects.muzzleFlash(tmpA, tmpDir, heavy ? 0.75 : r.kind === 'light_gun' ? 0.42 : 0.28, { brake: r.kind === 'apfsds' || r.kind === 'howitzer', smoke: heavy ? 3 : r.kind === 'light_gun' ? 2 : 1 });
+    if (r.kind === 'light_gun') this.effects.light(tmpA, '#ffcf8a', 22, 7, 0.12);
     if (heavy) {
       this.effects.light(tmpA, '#ffcf8a', r.kind === 'howitzer' ? 70 : r.kind === 'twin' ? 35 : 45, 10, 0.14);
       // fumaça da boca: anel que se abre para a frente e para os lados, e poeira levantada no chão
@@ -175,7 +178,7 @@ export class Projectiles {
       // impacto da flecha: clarão curto e faíscas no alvo
       this.effects.muzzleFlash(r.to, tmpDir.subVectors(r.from, r.to).normalize(), 0.6);
       this.effects.light(r.to, '#ffb36b', 30, 7, 0.12);
-    } else this.effects.muzzleFlash(r.to, tmpDir.subVectors(r.from, r.to).normalize(), 0.22);
+    } else this.effects.muzzleFlash(r.to, tmpDir.subVectors(r.from, r.to).normalize(), r.kind === 'light_gun' ? 0.4 : 0.22);
   }
 
   private point(r: Round, k: number, out: THREE.Vector3): THREE.Vector3 {

@@ -52,7 +52,7 @@ describe('infantaria da Grande Guerra', () => {
     expect(unitModelKey('infantry', 1, 1)).not.toBe(unitModelKey('infantry', 1, 2));
     expect(unitModelKey('infantry', 1, 1)).not.toBe(unitModelKey('infantry', 2, 1));
     expect(unitModelKey('spy', 1, 1)).toBe(unitModelKey('spy', 1));
-    expect(unitModelKey('tank', 1, 1)).toBe(unitModelKey('tank', 1));
+    expect(unitModelKey('apc', 1, 1)).toBe(unitModelKey('apc', 1));
     expect(recruitModel(1)).not.toBe(recruitModel(2));
     expect(recruitMotion().soldiers.length).toBeGreaterThan(0);
   });

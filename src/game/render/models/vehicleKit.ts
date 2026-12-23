@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
+import type { UnitMotion } from './unitModels.ts';
 import { finishSoldierPart, paint, SURFACE, type V3 } from './soldierPrims.ts';
 
 /**
@@ -167,6 +168,13 @@ export function shoe(b: PartBuilder, x: number, y: number, z: number, phi: numbe
 
 // ------------------------------------------------------------------ acabamento
 
+/** Estampa do veículo: as cores que a levam e a escala (`aCamo`); de 2 em diante é a pintura à mão de 1917 (`withCamo`). */
+export interface VehicleCamo {
+  camo: Set<string>;
+  scale: number;
+}
+const MODERN: VehicleCamo = { camo: CAMO, scale: CAMO_SCALE };
+
 const ARMOR_SURF = SURFACE.armor;
 const tone = new THREE.Vector3();
 
@@ -175,8 +183,8 @@ const tone = new THREE.Vector3();
  * plano (normal e distância) tem a sua leve variação (±3%) e as faces de cima ficam um pouco mais claras (tinta
  * queimada de sol). O tom é o mesmo em todos os triângulos de um plano, então a chapa não ganha emenda na diagonal.
  */
-export function finishArmor(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  finishSoldierPart(g, { facet: true, camo: CAMO, camoScale: CAMO_SCALE });
+export function finishArmor(g: THREE.BufferGeometry, paintwork: VehicleCamo = MODERN): THREE.BufferGeometry {
+  finishSoldierPart(g, { facet: true, camo: paintwork.camo, camoScale: paintwork.scale });
   const pos = g.getAttribute('position');
   const nor = g.getAttribute('normal');
   const col = g.getAttribute('color');
@@ -207,8 +215,8 @@ export function finishGear(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return finishSoldierPart(g, { facet: true, camo: NO_CAMO });
 }
 
-export function finishLayers(l: ModelLayers): ModelLayers {
-  finishArmor(l.body);
+export function finishLayers(l: ModelLayers, paintwork?: VehicleCamo): ModelLayers {
+  finishArmor(l.body, paintwork);
   return l;
 }
 
@@ -463,6 +471,8 @@ export function headlight(b: PartBuilder, glass: PartBuilder, x: number, y: numb
 /** Rodagem de um veículo no padrão novo: a esteira (com as rodas dela) ou os pneus. */
 export interface PilotGear {
   track?: TrackSpec;
+  /** Rodagem com peças próprias (FT-17: a esteira que circula inteira e as rodas de tamanhos diferentes). */
+  motion?: Pick<UnitMotion, 'treads' | 'wheels'>;
   tires?: { at: V3[]; r: number; w: number }[];
 }
 
@@ -475,7 +485,7 @@ export interface PilotVehicle {
   guns?: { layers: ModelLayers; pivot: V3; elev: number; muzzle: V3; recoil: number }[];
   pod?: { layers: ModelLayers; hinge: V3; tubes: V3[]; stowed: number; raised: number };
   turretSlew?: number;
-  shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon';
+  shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun';
   glow?: { at: V3; normal: V3; r: number; color: string }[];
   launchers?: V3[];
   gear: PilotGear;

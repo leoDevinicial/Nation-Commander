@@ -5,12 +5,14 @@ import { animRestPivot, buildingModel } from './models/buildingModels.ts';
 import { stillSoldiers } from './models/soldiers.ts';
 import { citizenModel, recruitModel, unitModel, unitModelKey } from './models/unitModels.ts';
 import type { ModelLayers } from './models/kit.ts';
+import { platePose } from './models/trackLoop.ts';
 import { factionColor } from './palette.ts';
 
 /** Chave de miniatura: tipo de edifício, de unidade, ou 'citizen' / 'recruit'. */
 export type ThumbKey = BuildingType | UnitType | 'citizen' | 'recruit';
 
 const SIZE = 160;
+const plateAt = { x: 0, y: 0, angle: 0 };
 
 type AddLayers = (group: THREE.Group, l: ModelLayers, at?: [number, number, number]) => void;
 
@@ -90,6 +92,16 @@ function unitPieces(g: THREE.Group, type: UnitType, add: AddLayers, body: THREE.
     still(l.top);
     still(l.bottom);
   }
+  const loop = m.motion.treads?.loop;
+  if (loop)
+    for (const s of [-1, 1])
+      for (let i = 0; i < loop.path.count; i++) {
+        platePose(loop.path, i, 0, plateAt);
+        const p = new THREE.Mesh(loop.plate, body);
+        p.position.set(plateAt.x, plateAt.y, s * loop.z);
+        p.rotation.z = plateAt.angle;
+        g.add(p);
+      }
   for (const w of m.motion.wheels) for (const at of w.at) still(w.geo, at);
   // soldados parados, com a arma à frente
   for (const p of stillSoldiers(solo && m.motion.soldiers ? { ...m.motion.soldiers, soldiers: m.motion.soldiers.soldiers.slice(0, 1) } : m.motion.soldiers)) {

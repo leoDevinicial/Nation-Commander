@@ -9,6 +9,8 @@ import { pilotApc } from './pilotApc.ts';
 import { pilotArtillery, pilotMobileAa } from './pilotTracked.ts';
 import { pilotArtilleryFuture, pilotMobileAaFuture, pilotRocket, pilotRocketFuture } from './pilotTrucks.ts';
 import { PILOT_PITCH, tire, trackGear, trackIdler, trackLinks, trackRoadWheel, trackSprocket, type PilotGear, type TrackSpec } from './vehicleKit.ts';
+import { renaultFt17 } from './epochTank.ts';
+import type { TrackLoop } from './trackLoop.ts';
 import { towedClassic, towedModern, towTruckClassic, towTruckModern, disposeTowedGun, type TowedGun } from './towedGuns.ts';
 import { buildCarrier, buildCargoShip, buildFishingBoat, buildFrigateEra1, buildFrigateEra2, buildFrigateEra4, buildL402, buildMissileSubmarine, buildSubmarine } from './naval.ts';
 
@@ -40,7 +42,7 @@ export interface UnitModel {
   /** Velocidade com que a torre gira para o alvo (padrão 5). */
   turretSlew?: number;
   /** Tipo de disparo visível (projétil que sai da boca do cano). */
-  shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon';
+  shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun';
   /**
    * Lentes e luzes acesas na torre (referencial da torre): disco brilhante com halo, voltado para `normal`.
    * `color: 'faction'` usa a cor da facção do dono.
@@ -67,7 +69,15 @@ type V3 = [number, number, number];
  */
 export interface UnitMotion {
   /** Elos da esteira, por lado (`z` do centro da esteira): ramo superior (corre para a frente) e inferior (para trás). */
-  treads: { links: { z: number; top: THREE.BufferGeometry; bottom: THREE.BufferGeometry }[]; pitch: number; gauge: number; width: number; length: number } | null;
+  treads: {
+    links: { z: number; top: THREE.BufferGeometry; bottom: THREE.BufferGeometry }[];
+    /** Esteira que circula inteira, placa por placa, no lugar dos ramos (Grande Guerra, `trackLoop.ts`); um lado em `z`, o outro em −`z`. */
+    loop?: { path: TrackLoop; plate: THREE.BufferGeometry; z: number };
+    pitch: number;
+    gauge: number;
+    width: number;
+    length: number;
+  } | null;
   /**
    * Rodas que giram, com o pivô no eixo. `kind`: `road` = roda de apoio da esteira (gira e sobe na suspensão),
    * `drive` = motriz e tensora (giram presas ao casco), `tire` = roda de veículo sobre rodas (gira, sobe e esterça).
@@ -85,7 +95,7 @@ interface Rig {
    * Rodagem no padrão novo (19/12, tanque-piloto, depois todos os veículos): rodas, motriz, tensora e elos do kit
    * (`vehicleKit.ts`) nas medidas da esteira, ou os pneus com garras; um jogo por lado (o detalhe fica do lado de fora).
    */
-  pilot?: { track?: TrackSpec };
+  pilot?: { track?: TrackSpec; motion?: PilotGear['motion'] };
 }
 let rig: Rig | null = null;
 
@@ -94,6 +104,7 @@ let rig: Rig | null = null;
  * (`vehicleKit.ts`). O detalhe das rodas fica só no lado de fora, então cada lado tem o seu jogo (espelhado).
  */
 function finishRig(r: Rig): UnitMotion {
+  if (r.pilot?.motion) return { ...r.pilot.motion, soldiers: null };
   const t = r.pilot?.track;
   let treads: UnitMotion['treads'] = null;
   const wheels: UnitMotion['wheels'] = [];
@@ -123,7 +134,7 @@ function finishRig(r: Rig): UnitMotion {
 function pilotUnit<T extends { gear: PilotGear }>(v: T): Omit<T, 'gear'> {
   const { gear, ...unit } = v;
   if (rig) {
-    rig.pilot = { track: gear.track };
+    rig.pilot = { track: gear.track, motion: gear.motion };
     for (const t of gear.tires ?? []) for (const a of t.at) rollingWheel(a, t.r, t.w);
   }
   return unit;
@@ -155,11 +166,23 @@ function eraVariant(type: UnitType, era: number): { from: number; build: () => B
   return (ERA_BUILDERS[type] ?? []).filter((v) => era >= v.from).at(-1);
 }
 
-/** Chave do modelo da unidade na era dada (muda quando a era troca o veículo). */
 /** Farda da Grande Guerra do dono (só tropa a pé; o espião segue de sobretudo). */
 const armyFor = (type: UnitType, era: number, owner?: number): EpochArmy | null => (UNITS[type].armor === 'infantry' && type !== 'spy' ? epochArmyOf(owner, era) : null);
 
+/** Veículos próprios da Grande Guerra, por guerra (1 = 1914, 2 = 1939): os mesmos para todos os países. */
+const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => BuiltUnit>>>> = {
+  tank: { 1: () => pilotUnit(renaultFt17()) },
+};
+const epochVehicle = (type: UnitType, era: number, owner?: number): { war: 1 | 2; build: () => BuiltUnit } | null => {
+  const war = epochArmyOf(owner, era)?.war;
+  const build = war && EPOCH_VEHICLES[type]?.[war];
+  return build ? { war, build } : null;
+};
+
+/** Chave do modelo da unidade na era dada (muda quando a era troca o veículo, e com o país na Grande Guerra). */
 export function unitModelKey(type: UnitType, era = 1, owner?: number): string {
+  const ev = epochVehicle(type, era, owner);
+  if (ev) return `${type}~w${ev.war}`;
   const v = eraVariant(type, era);
   const key = v ? `${type}@${v.from}` : type;
   const army = armyFor(type, era, owner);
@@ -174,7 +197,7 @@ export function unitModel(type: UnitType, era = 1, owner?: number): UnitModel {
   if (!m) {
     rig = { rolling: new Map() };
     beginSoldiers();
-    const v = eraVariant(type, era);
+    const v = epochVehicle(type, era, owner) ?? eraVariant(type, era);
     let built: BuiltUnit;
     try {
       built = withArmy(armyFor(type, era, owner), () => (key !== type && v ? v.build() : BUILDERS[type]()));
@@ -196,6 +219,7 @@ export function disposeUnitModels(): void {
       l.top.dispose();
       l.bottom.dispose();
     }
+    m.motion.treads?.loop?.plate.dispose();
     for (const w of m.motion.wheels) w.geo.dispose();
     disposeSoldierMotion(m.motion.soldiers);
     if (m.towed) disposeTowedGun(m.towed.gun);

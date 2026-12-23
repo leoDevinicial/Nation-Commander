@@ -400,6 +400,8 @@ export function withSurf<T extends THREE.Material>(m: T): T {
  * instância), então acompanha o braço e a perna na animação sem escorregar. Bordas suavizadas pela derivada (sem serrilhado).
  * Veículos (19/12, tanque-piloto): o valor de `aCamo` é a escala da estampa (1 na farda, ~0,1 no tanque) e o tom claro
  * pesa `vehicleLight` nas manchas grandes.
+ * Grande Guerra (23/12, FT-17): `aCamo` ≥ 1,5 troca a estampa pela pintura à mão de 1917: ondas largas em pé, areia e
+ * verde-acinzentado, com um pouco de marrom, de borda seca.
  */
 const CAMO = { scale: 30, brown: [0.66, 0.58, 0.47] as const, deep: 0.46, light: [1.24, 1.2, 1.06] as const, vehicleLight: 0.5 };
 function withCamo<T extends THREE.Material>(m: T): T {
@@ -429,7 +431,16 @@ function withCamo<T extends THREE.Material>(m: T): T {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        if (vCamo > 0.001) {
+        if (vCamo > 1.5) {
+          vec3 hp = vCamoP * vec3(4.3, 1.7, 4.3);
+          hp += (vec3(camoN(vCamoP * 5.0 + 7.0), 0.5, camoN(vCamoP * 5.0 + 41.0)) - 0.5) * 1.1;
+          float ha = camoN(hp + 2.0);
+          float hb = camoN(hp * 1.15 + 23.0);
+          float hw = 0.7 * (fwidth(ha) + fwidth(hb)) + 0.002;
+          float hg = smoothstep(0.47 - hw, 0.47 + hw, ha);
+          float hm = smoothstep(0.7 - hw, 0.7 + hw, hb) * (1.0 - hg);
+          diffuseColor.rgb *= mix(mix(vec3(1.0), vec3(0.52, 0.44, 0.44), hm), vec3(0.29, 0.47, 0.76), hg);
+        } else if (vCamo > 0.001) {
           // domínio torcido: manchas de contorno orgânico (não bolhas redondas), um pouco esticadas na vertical; o valor
           // de aCamo é a escala (1 na farda; menor no veículo, manchas maiores)
           vec3 cq = vCamoP * vec3(${CAMO.scale.toFixed(1)}, ${(CAMO.scale * 0.72).toFixed(1)}, ${CAMO.scale.toFixed(1)}) * vCamo;
@@ -450,7 +461,7 @@ function withCamo<T extends THREE.Material>(m: T): T {
         }`,
       );
   };
-  m.customProgramCacheKey = () => prevKey() + '-camo2';
+  m.customProgramCacheKey = () => prevKey() + '-camo3';
   return m;
 }
 

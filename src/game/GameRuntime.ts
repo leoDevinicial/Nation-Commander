@@ -41,7 +41,7 @@ import type { VehicleGround } from './render/vehicleMotion.ts';
 import type { Dock } from './render/caravanDock.ts';
 import { climateUniforms, cloudUniforms, disposeMaterials, epochUniforms, fogUniforms, setCloudShadows, weatherUniforms, windUniforms } from './render/materials.ts';
 import { disposeBuildingModels, type LocalStyle } from './render/models/buildingModels.ts';
-import { disposeCitizenModel, disposeUnitModels, unitModel, unitModelKey } from './render/models/unitModels.ts';
+import { disposeCitizenModel, disposeUnitModels, unitModelKey } from './render/models/unitModels.ts';
 import { setEpochArmies } from './render/models/epochSoldier.ts';
 import { setSoldierTheater, WEAPON_PROFILES } from './render/models/soldiers.ts';
 import { NuclearBlast } from './render/NuclearBlast.ts';
@@ -1786,10 +1786,10 @@ export class GameRuntime {
         }
       this.effects.scorch(e.pos, e.radius * 0.8, 25);
       this.shakeNear(e.pos, 0.18);
-    } else if (e.type === 'shot' && this.units.get(e.attackerId) && unitModel(this.units.get(e.attackerId)!.visual.type).shot) {
+    } else if (e.type === 'shot' && this.units.get(e.attackerId) && this.units.get(e.attackerId)!.visual.model.shot) {
       // veículos com canhão: o projétil sai da boca do cano (o cano recua) e voa até o alvo
       const attacker = this.units.get(e.attackerId)!;
-      const kind = unitModel(attacker.visual.type).shot!;
+      const kind = attacker.visual.model.shot!;
       const target = this.units.get(e.targetId);
       const tp = target ? target.visual.drawnXY.clone() : new THREE.Vector2(e.to.x, e.to.y);
       const ty = target ? (UNITS[target.visual.type].armor === 'vehicle' ? 0.6 : 0.7) : 1.2;
@@ -4610,7 +4610,9 @@ export class GameRuntime {
                 : attacker.visual.type === 'mbt'
                   ? 'mbt_gun'
                   : attacker.visual.type === 'tank'
-                    ? 'tank_gun'
+                    ? attacker.visual.model.shot === 'light_gun'
+                      ? 'light_gun'
+                      : 'tank_gun'
                     : attacker.visual.type === 'rocket_artillery'
                       ? 'cannon'
                       : attacker.visual.type === 'apc'
@@ -4690,7 +4692,7 @@ export class GameRuntime {
           audio.ui('attack');
           // tanque atacado: às vezes (bem raro) a própria tripulação avisa pelo rádio no lugar do assessor
           const hit = this.units.get(e.id)?.snap.type;
-          if (!((hit === 'tank' || hit === 'mbt') && audio.tankCrew())) audio.announce('attack');
+          if (!(!this.isEpoch && (hit === 'tank' || hit === 'mbt') && audio.tankCrew())) audio.announce('attack');
           this.attackPings.push({ x: e.pos.x, y: e.pos.y, at: performance.now() });
           if (this.attackPings.length > 6) this.attackPings.shift();
         }

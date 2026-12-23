@@ -14,7 +14,7 @@ import type { UnitType } from '../../../shared/sim/config.ts';
  * Sem three.js aqui: a classe só faz contas (testável em `src/test/veiculos.test.ts`); `UnitVisual` aplica a pose.
  */
 
-export type VehicleClass = 'mbt' | 'tank' | 'spg' | 'spg_wheeled' | 'mlrs' | 'mlrs_heavy' | 'apc' | 'aa_tracked' | 'aa_wheeled';
+export type VehicleClass = 'mbt' | 'tank' | 'light_tank' | 'spg' | 'spg_wheeled' | 'mlrs' | 'mlrs_heavy' | 'apc' | 'aa_tracked' | 'aa_wheeled';
 
 /** Mola de segunda ordem: frequência natural (rad/s) e amortecimento (1 = crítico, sem passar do ponto). */
 interface Spring {
@@ -62,6 +62,8 @@ export const VEHICLE_PROFILES: Record<VehicleClass, VehicleProfile> = {
   // Carro de combate principal: o mais pesado; esteira longa, barras de torção duras, quase nada de rolagem
   mbt: { drive: 'tracks', yawRate: 1.1, yaw: S(5, 1), pitch: S(7, 0.62), roll: S(8, 0.7), heave: S(9, 0.7), accelPitch: 0.0045, brakePitch: 0.0065, turnRoll: 0.0035, maxPitch: 0.045, maxRoll: 0.03, travel: 0.018, wheelRate: 16, bumpGain: 0.55, idle: { amp: 0.0011, hz: 9 }, run: 0.0024, steer: 0, steerAxles: 0, dust: 1.1 },
   // Tanque de geração anterior: pesado, um pouco mais vivo que o MBT
+  // Renault FT-17 (Grande Guerra): curto, alto e quase sem suspensão — gira no lugar com facilidade, cabeceia muito e treme com o motor
+  light_tank: { drive: 'tracks', yawRate: 1.5, yaw: S(6, 1), pitch: S(8, 0.45), roll: S(9, 0.5), heave: S(12, 0.6), accelPitch: 0.008, brakePitch: 0.0105, turnRoll: 0.004, maxPitch: 0.07, maxRoll: 0.035, travel: 0.012, wheelRate: 20, bumpGain: 0.9, idle: { amp: 0.0022, hz: 7 }, run: 0.004, steer: 0, steerAxles: 0, dust: 0.7 },
   tank: { drive: 'tracks', yawRate: 1.3, yaw: S(5.5, 1), pitch: S(7.5, 0.55), roll: S(8.5, 0.62), heave: S(10, 0.65), accelPitch: 0.0055, brakePitch: 0.0075, turnRoll: 0.0045, maxPitch: 0.05, maxRoll: 0.035, travel: 0.02, wheelRate: 17, bumpGain: 0.6, idle: { amp: 0.0014, hz: 10 }, run: 0.0028, steer: 0, steerAxles: 0, dust: 1 },
   // Obuseiro autopropulsado de lagartas: torre alta e pesada atrás — rolagem que demora e assenta devagar
   spg: { drive: 'tracks', yawRate: 0.9, yaw: S(4.2, 1), pitch: S(6, 0.6), roll: S(5.5, 0.55), heave: S(8, 0.7), accelPitch: 0.0065, brakePitch: 0.008, turnRoll: 0.005, maxPitch: 0.05, maxRoll: 0.045, travel: 0.02, wheelRate: 14, bumpGain: 0.65, idle: { amp: 0.0012, hz: 8.5 }, run: 0.0026, steer: 0, steerAxles: 0, dust: 1 },
@@ -80,7 +82,9 @@ export const VEHICLE_PROFILES: Record<VehicleClass, VehicleProfile> = {
 };
 
 /** Classe de movimento do veículo na era dada (a era 4 troca alguns de lagartas por rodas); null se não é veículo. */
-export function vehicleClass(type: UnitType, era = 1): VehicleClass | null {
+export function vehicleClass(type: UnitType, era = 1, modelKey?: string): VehicleClass | null {
+  // veículos da Grande Guerra: modelo próprio, movimento próprio
+  if (modelKey === 'tank~w1') return 'light_tank';
   switch (type) {
     case 'mbt':
       return 'mbt';

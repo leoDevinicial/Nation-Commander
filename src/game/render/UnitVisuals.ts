@@ -3,6 +3,7 @@ import { UNITS, type UnitType } from '../../../shared/sim/config.ts';
 import { HealthBar, selectionRing } from './HealthBar.ts';
 import { accentMaterial, bodyMaterial, climateUniforms, eraUnitBodyMaterial, eraUnitCamoMaterial, unitGlassMaterial, unitPartMaterial } from './materials.ts';
 import { layers, type ModelLayers } from './models/kit.ts';
+import { platePose, type TrackLoop } from './models/trackLoop.ts';
 import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts';
 import { LEG, LEG_SIDE, NECK, WEAPON_PROFILES, type SoldierMotion, type SoldierPose, type WeaponProfile } from './models/soldiers.ts';
 import { poseArm } from './armRig.ts';
@@ -42,6 +43,7 @@ const footW = new THREE.Vector3();
 const ONE = new THREE.Vector3(1, 1, 1);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const plateAt = { x: 0, y: 0, angle: 0 };
 const steerQ = new THREE.Quaternion();
 /** Comprimento de um ciclo de passada dos soldados (unidades do mundo). */
 const STRIDE = 1.1;
@@ -407,6 +409,8 @@ export class UnitVisual {
   private refitPulse = 0;
   /** Esteiras, rodas e pernas (giram/balançam com a distância percorrida). */
   private readonly treadSets: { top: THREE.Mesh; bottom: THREE.Mesh; positive: boolean }[] = [];
+  /** Esteiras que circulam inteiras (Grande Guerra): uma malha instanciada por lado. */
+  private readonly loopSets: { mesh: THREE.InstancedMesh; path: TrackLoop; z: number }[] = [];
   private readonly wheelSets: { mesh: THREE.InstancedMesh; at: [number, number, number][]; r: number; kind: 'road' | 'drive' | 'tire' }[] = [];
   /**
    * Soldados articulados (06/12, `models/soldiers.ts`): uma malha em lote por peça (tronco, braços com a arma, coxa,
@@ -569,7 +573,7 @@ export class UnitVisual {
   /** Era da pintura (a do dono quando a unidade saiu da fábrica ou foi modernizada). */
   private era = 1;
   /** Modelo (a era pode trocar o veículo inteiro, ver `unitModelKey`). */
-  private readonly model: UnitModel;
+  readonly model: UnitModel;
   readonly modelKey: string;
 
   /** Troca a pintura do corpo para a era dada (modernização numa era nova). */
@@ -691,7 +695,8 @@ export class UnitVisual {
     this.model = model;
     this.modelKey = unitModelKey(type, era, owner);
     this.group.add(this.body);
-    for (const m of layerMeshes(model.hull, owner, era, !!UNITS[type].naval)) this.body.add(m);
+    // FT-17: pintura à mão que se lê até a viga de baixo (sem a lama que cobre o casco dos outros)
+    for (const m of layerMeshes(model.hull, owner, era, !!UNITS[type].naval, this.modelKey === 'tank~w1')) this.body.add(m);
     if (model.turret) {
       this.turret = new THREE.Group();
       this.turret.position.set(...model.turretPivot);
@@ -801,18 +806,31 @@ export class UnitVisual {
       }
       this.treadSets.push({ top, bottom, positive: l.z > 0 });
     }
+    const loop = motion.treads?.loop;
+    if (loop)
+      for (const z of [loop.z, -loop.z]) {
+        const mesh = new THREE.InstancedMesh(loop.plate, eraUnitCamoMaterial(this.era, true), loop.path.count);
+        // placas e rodas sem a lama por igual da rodagem: ela apagava os furos das garras e clareava os raios
+        mesh.userData.unitBody = mesh.userData.raised = true;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        this.body.add(mesh);
+        this.loopSets.push({ mesh, path: loop.path, z });
+      }
     const contacts: { x: number; z: number }[] = [];
     for (const w of motion.wheels) {
-      const mesh = new THREE.InstancedMesh(w.geo, mat(w.geo), w.at.length);
+      const mesh = new THREE.InstancedMesh(w.geo, loop ? eraUnitCamoMaterial(this.era, true) : mat(w.geo), w.at.length);
       mesh.castShadow = true;
-      gear(mesh);
+      if (loop) mesh.userData.unitBody = mesh.userData.raised = true;
+      else gear(mesh);
       mesh.frustumCulled = false;
       this.body.add(mesh);
       this.wheelSets.push({ mesh, at: w.at, r: w.r, kind: w.kind });
       this.contactBase.push(contacts.length);
       if (w.kind !== 'drive') for (const a of w.at) contacts.push({ x: a[0], z: a[2] });
     }
-    const cls = vehicleClass(this.type, this.era);
+    const cls = vehicleClass(this.type, this.era, this.modelKey);
     if (cls && contacts.length) {
       const prof = VEHICLE_PROFILES[cls];
       this.vm = new VehicleMotion(prof, contactsFor(contacts, prof.steerAxles), motion.treads?.gauge ?? 0);
@@ -835,6 +853,14 @@ export class UnitVisual {
       const shift = ((d % pitch) + pitch) % pitch;
       t.top.position.x = shift;
       t.bottom.position.x = -shift;
+    }
+    for (const l of this.loopSets) {
+      const d = vp ? (l.z > 0 ? vp.travelPos : vp.travelNeg) : this.travel;
+      for (let i = 0; i < l.path.count; i++) {
+        platePose(l.path, i, d, plateAt);
+        l.mesh.setMatrixAt(i, tmpM.compose(tmpV.set(plateAt.x, plateAt.y, l.z), tmpQ.setFromAxisAngle(Z_AXIS, plateAt.angle), ONE));
+      }
+      l.mesh.instanceMatrix.needsUpdate = true;
     }
     const contacts = this.vm ? this.vm.contactList : null;
     for (let k = 0; k < this.wheelSets.length; k++) {
@@ -1215,6 +1241,8 @@ export class UnitVisual {
     // medir esse casco quebrava a cena inteira: a partida travava e, ao voltar, a tela de "WebGL" só deixava
     // abandonar (relato de 09/12). Os pacotes da infantaria continuam valendo; só não têm peça no modelo.
     if (!mods.length || UNITS[this.type].armor !== 'vehicle') return;
+    // veículo da Grande Guerra: rádio digital, mira térmica e placas de hoje não têm lugar num carro de 1917
+    if (this.modelKey.includes('~w')) return;
     for (const part of equipmentParts(this.type, mods, equipmentFit(this.type, this.era), this.era)) (part.userData.onTurret && this.turret ? this.turretEquipment : this.equipment).add(part);
   }
 
@@ -1837,6 +1865,7 @@ export class UnitVisual {
     this.chute?.dispose();
     this.towed?.dispose();
     for (const w of this.wheelSets) w.mesh.dispose();
+    for (const l of this.loopSets) l.mesh.dispose();
     this.dust = null;
     this.sand = null;
     this.kick = null;
