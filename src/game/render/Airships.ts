@@ -70,6 +70,8 @@ interface Ship {
   moor: { craft: number; base: number; slot: number } | null;
   /** dentro do corredor do hangar (saindo ou entrando de ré): a amarração em coordenadas do mapa; nulo = céu livre */
   lane: { x: number; z: number } | null;
+  /** 1 = seguro pela guarnição no corredor do hangar: quase não balança nem empina, para não raspar no teto; 0 = livre */
+  held: number;
   /** altura da amarração de onde saiu */
   low: number;
   /** segundos sem voo nem amarração (saiu da vista ou acabou de chegar) */
@@ -197,6 +199,7 @@ export class Airships {
     s.pos.set(x + m.x, m.alt, y + m.z);
     s.low = m.alt;
     s.lane = slot === 0 ? { x: s.pos.x, z: s.pos.z } : null;
+    s.held = s.lane ? 1 : 0;
   }
 
   private build(owner: number): Ship {
@@ -248,7 +251,7 @@ export class Airships {
     ropeMat ??= new THREE.MeshStandardMaterial({ color: '#4c4335', roughness: 0.95 });
     const ropes = [0, 1, 2].map(() => new THREE.Mesh(ropeGeo!, ropeMat!));
     this.group.add(group, shadow, ...ropes);
-    const s: Ship = { owner, group, skin, frame, mats: [body, accent], glass, burn, props, rudder, elevator, shadow, ropes, pos: new THREE.Vector3(), heading: 0, turn: 0, v: 0, climb: 0, pitch: { x: 0, v: 0 }, opacity: 1, seed: Math.random() * 10, t: 0, snap: null, at: { x: 0, y: 0, t: 0 }, orbit: 0, moor: null, lane: null, low: AIRSHIP_ALT, loose: 0, hull: 1, smoke: 0, throttle: 0, fall: -1, vy: 0, grounded: 0 };
+    const s: Ship = { owner, group, skin, frame, mats: [body, accent], glass, burn, props, rudder, elevator, shadow, ropes, pos: new THREE.Vector3(), heading: 0, turn: 0, v: 0, climb: 0, pitch: { x: 0, v: 0 }, opacity: 1, seed: Math.random() * 10, t: 0, snap: null, at: { x: 0, y: 0, t: 0 }, orbit: 0, moor: null, lane: null, held: 0, low: AIRSHIP_ALT, loose: 0, hull: 1, smoke: 0, throttle: 0, fall: -1, vy: 0, grounded: 0 };
     this.ships.push(s);
     return s;
   }
@@ -342,7 +345,7 @@ export class Airships {
       const m = HANGAR_MOORS[s.moor.slot]!;
       const [mx, mz] = [moor.x + m.x, moor.y + m.z];
       const shed = s.moor.slot === 0;
-      if (shed && !s.lane && Math.hypot(mx - s.pos.x, mz + OUT - s.pos.z) < 0.35 && Math.abs(angDiff(MOOR_HEADING, s.heading)) < 0.06 && s.pos.y < laneAlt(OUT) + 0.5) s.lane = { x: mx, z: mz };
+      if (shed && !s.lane && Math.hypot(mx - s.pos.x, mz + OUT - s.pos.z) < 0.35 && Math.abs(angDiff(MOOR_HEADING, s.heading)) < 0.06 && s.pos.y < laneAlt(OUT) + 0.1) s.lane = { x: mx, z: mz };
       const inside = shed && !!s.lane;
       const gate = shed && !inside;
       const [dx, dz] = [mx - s.pos.x, mz + (gate ? OUT : 0) - s.pos.z];
@@ -413,9 +416,11 @@ export class Airships {
     s.pos.y = k.x;
     s.climb = k.v;
     // arfagem pela subida, com o balanço lento de quem é mais leve que o ar
-    spring(s.pitch, Math.max(-0.2, Math.min(0.24, s.climb * 0.16)) + 0.018 * Math.sin(s.t * 0.42 + s.seed) * (1 - tied * 0.6), 1.1, 1, dt);
+    s.held += ((s.lane ? 1 : 0) - s.held) * (1 - Math.exp(-dt * 1.5));
+    const free = 1 - 0.8 * s.held;
+    spring(s.pitch, (Math.max(-0.2, Math.min(0.24, s.climb * 0.16)) + 0.018 * Math.sin(s.t * 0.42 + s.seed) * (1 - tied * 0.6)) * free, 1.1, 1, dt);
     const gy = this.ground(s.pos.x, s.pos.z);
-    s.group.position.set(s.pos.x, s.pos.y + Math.max(0, gy) + 0.1 * Math.sin(s.t * 0.5 + s.seed * 2), s.pos.z);
+    s.group.position.set(s.pos.x, s.pos.y + Math.max(0, gy) + 0.1 * free * Math.sin(s.t * 0.5 + s.seed * 2), s.pos.z);
     s.group.rotation.set(0.02 * Math.sin(s.t * 0.33 + s.seed) - s.turn * 0.18, -s.heading, s.pitch.x, 'YZX');
     // leme e profundor trabalham a curva e a subida; as hélices param na amarração
     s.rudder.rotation.y = -Math.max(-0.5, Math.min(0.5, s.turn * 1.5));

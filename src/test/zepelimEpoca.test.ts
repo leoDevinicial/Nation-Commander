@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AirView } from '../../shared/sim/snapshot.ts';
 import { AIRSHIP_ALT, Airships } from '../game/render/Airships.ts';
 import type { Effects } from '../game/render/Effects.ts';
@@ -43,6 +43,8 @@ function layer() {
 }
 
 describe('zepelim no mapa', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('é a maior coisa que se move: maior que o Minas Geraes, várias vezes o Snipe, dentro do orçamento', () => {
     const m = airshipModel();
     const L = len(m.hull.body);
@@ -55,7 +57,8 @@ describe('zepelim no mapa', () => {
     expect(m.props).toHaveLength(4);
   });
 
-  it('espera dentro do hangar, sai pela boca, voa acima dos aviões, volta e o mesmo dirigível entra de ré, sem atravessar parede', () => {
+  it.each([0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 0.999])('balanço %f: espera dentro do hangar, sai pela boca, voa acima dos aviões, volta e o mesmo dirigível entra de ré, sem atravessar parede', (luck) => {
+    vi.spyOn(Math, 'random').mockReturnValue(luck);
     const { a, run } = layer();
     run(1, () => [], craft('ready'));
     expect(a.count).toBe(1);
