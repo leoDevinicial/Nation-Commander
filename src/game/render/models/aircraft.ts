@@ -26,6 +26,8 @@ export interface AirAnchors {
   fin: V3;
   /** altura das rodas abaixo da origem (para assentar no chão) */
   gearDrop: number;
+  /** avião de patim na cauda: arfagem parado no chão e o eixo das rodas (x, y) com o raio, em volta de que ele gira */
+  tail?: { pitch: number; axle: [number, number]; r: number };
 }
 
 export interface AircraftBuild {
@@ -40,7 +42,7 @@ export interface AircraftBuild {
 const wholeGear = (m: ModelLayers, drop: number): AirPart => ({ role: 'gear', layers: finishAir(m.body.translate(0, drop * 0.4, 0) && m, 1), pivot: [0, -drop * 0.4, 0], axis: [0, 0, 1], travel: 0 });
 
 /** Fecha a montagem: acabamento do corpo e de cada peça móvel com o mesmo painel e a mesma camuflagem. */
-function done(k: AirBuilder, panel: number, anchors: AirAnchors, camo?: { colors: Set<string>; scale: number }): AircraftBuild {
+export function finishAircraft(k: AirBuilder, panel: number, anchors: AirAnchors, camo?: { colors: Set<string>; scale: number }): AircraftBuild {
   for (const p of [...k.parts, ...k.legs]) finishAir(p.layers, panel, camo);
   return { layers: finishAir(k.l.build(), panel, camo), parts: k.parts, legs: k.legs, anchors };
 }
@@ -216,7 +218,7 @@ export function buildLightFighter(): AircraftBuild {
   k.leg([0.66, -0.05, 0], [0.69, -drop + 0.026, 0], { r: 0.026, w: 0.02, t: 0.009, axis: [0, 0, 1], stow: 1.5, wheels: [[0, 0]], door: { size: [0.13, 0.05, 0.004], at: [0.63, -0.075, 0.03], color: LF.belly } });
   for (const sz of [1, -1])
     k.leg([-0.13, -0.05, sz * 0.16], [-0.15, -drop + 0.034, sz * 0.2], { r: 0.034, w: 0.024, t: 0.012, axis: X, stow: sz * 1.5, wheels: [[0, sz * 0.02]], door: { size: [0.12, 0.09, 0.004], at: [-0.13, -0.1, sz * 0.212], color: LF.belly } });
-  return done(
+  return finishAircraft(
     k,
     0.15,
     {
@@ -342,7 +344,7 @@ export function buildDeltaFighter(): AircraftBuild {
   k.leg([0.6, -0.07, 0], [0.63, -drop + 0.028, 0], { r: 0.028, w: 0.018, t: 0.011, axis: [0, 0, 1], stow: -1.5, wheels: [[0, 0.016], [0, -0.016]], door: { size: [0.15, 0.06, 0.004], at: [0.56, -0.105, 0.035], color: DC.belly } });
   for (const sz of [1, -1])
     k.leg([-0.3, -0.06, sz * 0.2], [-0.32, -drop + 0.038, sz * 0.24], { r: 0.038, w: 0.026, t: 0.014, axis: [1, 0, 0], stow: sz * 1.5, wheels: [[0, sz * 0.022]], door: { size: [0.14, 0.1, 0.004], at: [-0.3, -0.115, sz * 0.256], color: DC.belly } });
-  return done(k, 0.17, { nozzles: [[-1.2, 0, 0]], tipZ: 0.8, fin: [-0.98, 0.57, 0], gearDrop: drop });
+  return finishAircraft(k, 0.17, { nozzles: [[-1.2, 0, 0]], tipZ: 0.8, fin: [-0.98, 0.57, 0], gearDrop: drop });
 }
 
 // ------------------------------------------------------------------ drone de reconhecimento (vigas duplas)
@@ -457,7 +459,7 @@ export function buildReconUav(): AircraftBuild {
   const drop = 0.19;
   k.leg([0.4, -0.06, 0], [0.42, -drop + 0.023, 0], { r: 0.023, w: 0.016, t: 0.008, axis: [0, 0, 1], stow: 0, wheels: [[0, 0]] });
   for (const sz of [1, -1]) k.leg([0.0, 0.07, sz * 0.3], [-0.02, -drop + 0.03, sz * 0.3], { r: 0.03, w: 0.02, t: 0.009, axis: [0, 0, 1], stow: 0, wheels: [[0, 0]] });
-  return done(k, 0.13, { nozzles: [[-0.57, 0, 0]], tipZ: 1.12, fin: [-0.93, 0.36, 0], gearDrop: drop });
+  return finishAircraft(k, 0.13, { nozzles: [[-0.57, 0, 0]], tipZ: 1.12, fin: [-0.93, 0.36, 0], gearDrop: drop });
 }
 
 /** Torreta giroestabilizada: colar, garfo, bola e as duas janelas (térmica e luz do dia). */
@@ -568,7 +570,7 @@ export function buildAttackDrone(): AircraftBuild {
   const drop = 0.3;
   k.leg([0.8, -0.05, 0], [0.78, -drop + 0.03, 0], { r: 0.03, w: 0.022, t: 0.01, axis: [0, 0, 1], stow: -1.5, wheels: [[0, 0]] });
   for (const sz of [1, -1]) k.leg([0.0, -0.05, sz * 0.06], [-0.06, -drop + 0.04, sz * 0.27], { r: 0.04, w: 0.026, t: 0.012, axis: [0, 0, 1], stow: -1.5, wheels: [[0, sz * 0.018]] });
-  return done(k, 0.15, { nozzles: [[-1.08, 0, 0]], tipZ: 1.7, fin: [-0.96, 0.32, 0], gearDrop: drop });
+  return finishAircraft(k, 0.15, { nozzles: [[-1.08, 0, 0]], tipZ: 1.7, fin: [-0.96, 0.32, 0], gearDrop: drop });
 }
 
 // ------------------------------------------------------------------ bombardeiro estratégico
@@ -707,7 +709,7 @@ export function buildBomber(): AircraftBuild {
       wheels: [[0.05, 0.03], [0.05, -0.03], [-0.05, 0.03], [-0.05, -0.03]],
       door: { size: [0.22, 0.09, 0.005], at: [-0.1, -0.13, sz * 0.245], color: BM.belly },
     });
-  return done(k, 0.2, {
+  return finishAircraft(k, 0.2, {
     nozzles: [
       [-1.09, -0.102, 0.247],
       [-1.09, -0.102, -0.247],
@@ -1182,7 +1184,7 @@ export function buildStrategicAirlifter(): AircraftBuild {
   for (const sz of [1, -1])
     for (const x of [-0.18, 0.22])
       k.leg([x, -0.2, sz * 0.205], [x, -drop + 0.038, sz * 0.205], { r: 0.038, w: 0.028, t: 0.022, axis: [1, 0, 0], stow: sz * 1.5, wheels: [[0.055, 0.036], [0.055, -0.036], [-0.055, 0.036], [-0.055, -0.036]] });
-  return done(k, 0.21, { nozzles, tipZ: 1.7, fin: [-1.5, 1.06, 0], gearDrop: drop });
+  return finishAircraft(k, 0.21, { nozzles, tipZ: 1.7, fin: [-1.5, 1.06, 0], gearDrop: drop });
 }
 
 /** Escala as três camadas; os padrões no espaço da peça (painéis e camuflagem) acompanham o tamanho. */

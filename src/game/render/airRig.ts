@@ -34,7 +34,7 @@ export interface FlightProfile {
   sway: number;
 }
 
-export type AirClass = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'airlifter' | 'drone';
+export type AirClass = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'airlifter' | 'drone' | 'biplane';
 
 export const FLIGHT_PROFILE: Record<AirClass, FlightProfile> = {
   fighter: { turnK: 0.75, turnMin: 1.4, maxBank: 1.22, rollF: 5.2, pitchF: 5, pitchGain: 1, aoa: 0.03, station: 3.2, sway: 0.7 },
@@ -42,6 +42,8 @@ export const FLIGHT_PROFILE: Record<AirClass, FlightProfile> = {
   recon: { turnK: 0.95, turnMin: 1.1, maxBank: 0.6, rollF: 3.4, pitchF: 3, pitchGain: 0.9, aoa: 0.02, station: 2, sway: 1 },
   bomber: { turnK: 1.1, turnMin: 0.85, maxBank: 0.6, rollF: 2.6, pitchF: 2.4, pitchGain: 0.9, aoa: 0.035, station: 1.8, sway: 0.5 },
   airlifter: { turnK: 1.15, turnMin: 0.8, maxBank: 0.45, rollF: 2.1, pitchF: 1.9, pitchGain: 0.85, aoa: 0.045, station: 1.5, sway: 0.5 },
+  // biplano de 1918: vira no lugar, rola mais devagar que o jato e sente mais o ar
+  biplane: { turnK: 0.62, turnMin: 1.7, maxBank: 1.2, rollF: 4.2, pitchF: 4, pitchGain: 1, aoa: 0.035, station: 2.4, sway: 1.5 },
   drone: { turnK: 1.5, turnMin: 0.8, maxBank: 0.7, rollF: 4, pitchF: 4, pitchGain: 1, aoa: 0.02, station: 2, sway: 0.6 },
 };
 
@@ -150,6 +152,14 @@ const ax = new THREE.Vector3();
 
 /** Distância da câmera a partir da qual as peças móveis viram uma malha só. */
 const LOD_FAR = 62;
+/** Distância em que a estaiaria de arame some (mais longe ela vira uma linha tremida). */
+const WIRE_FAR = 11;
+export function nearOnly(o: THREE.Object3D): THREE.LOD {
+  const lod = new THREE.LOD();
+  lod.addLevel(o, 0);
+  lod.addLevel(new THREE.Group(), WIRE_FAR);
+  return lod;
+}
 
 export class AirRig {
   readonly group = new THREE.Group();
@@ -172,7 +182,7 @@ export class AirRig {
   private mount(part: AirPart, build: (l: ModelLayers) => THREE.Group, to: THREE.Group): THREE.Group {
     const node = build(part.layers);
     node.position.set(...part.pivot);
-    to.add(node);
+    to.add(part.role === 'wire' ? nearOnly(node) : node);
     return node;
   }
 

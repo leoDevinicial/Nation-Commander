@@ -6,15 +6,16 @@ import type { Effects } from './Effects.ts';
 import { factionColor } from './palette.ts';
 import { factionColorId } from '../factions.ts';
 import type { ModelLayers } from './models/kit.ts';
-import { AIRBASE_RUNWAY, AIRBASE_SLOTS, FIGHTER_SCALE, airframe, bomberStoresModel, type AirKind, cruiseMissileModel, missileModel } from './models/military.ts';
+import { AIRBASE_RUNWAY, AIRBASE_SLOTS, FIGHTER_SCALE, airframe, bomberStoresModel, type AirKind, type Airframe, cruiseMissileModel, missileModel } from './models/military.ts';
 import { aircraftBodyMaterial, aircraftGlassMaterial } from './materials.ts';
-import { AirRig, Attitude, FLIGHT_PROFILE, bankFor, steer, type AirClass, type Controls, type Steering } from './airRig.ts';
+import { epochArmyOf } from './models/epochSoldier.ts';
+import { AirRig, Attitude, FLIGHT_PROFILE, bankFor, nearOnly, steer, type AirClass, type Controls, type Steering } from './airRig.ts';
 import { spring } from './squadGait.ts';
 import { glowTexture, softShadowTexture, volumetricSmokeTexture } from './textures.ts';
 
 type Flight = AirView['flights'][number];
 type Launch = AirView['launches'][number];
-type Kind = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'missile' | 'missile2' | 'stores' | 'drone' | 'cruise' | 'cruiseBooster';
+type Kind = 'fighter' | 'gripen' | 'snipe' | 'bomber' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'missile' | 'missile2' | 'stores' | 'drone' | 'cruise' | 'cruiseBooster';
 type DroneView = AirView['drones'][number];
 
 /** Altitude de cruzeiro (03/11: subiu de 7 para 10; o C-5 voa ainda mais alto, ver `TRANSPORT_EXTRA`). */
@@ -60,6 +61,8 @@ interface Plane {
   /** Rodas no chão no quadro anterior (fumaça do toque). */
   wheels: boolean;
   thr: number;
+  /** avião a hélice da Primeira Guerra: sem brilho, chama, luzes nem vapor; disco da hélice e patim na cauda */
+  vintage: { disc: THREE.Mesh; tail: NonNullable<Airframe['anchors']['tail']> } | null;
   trailAcc: number;
   /** Chama do pós-combustor (só caças; o bombardeiro a jato não tem). */
   flame: THREE.Group[];
@@ -395,6 +398,8 @@ interface AirMissile {
   dur: number;
   /** Queda inicial ao soltar do trilho/cabide antes do motor acender. */
   drop: number;
+  /** Bomba leve: cai em parábola, sem motor nem rastro. */
+  bomb?: boolean;
   smoke: number;
   onEnd: (at: THREE.Vector3) => void;
   onLaunch?: () => void;
@@ -528,6 +533,32 @@ function flameMesh(): THREE.Group {
   inner.scale.set(0.55, 0.5, 0.5);
   inner.position.x = -0.22;
   g.add(outer, inner);
+  return g;
+}
+
+/** Altura da origem sobre o chão com a arfagem `p` (o avião de patim gira em volta do eixo das rodas). */
+const tailRide = (t: NonNullable<Airframe['anchors']['tail']>, p: number) => t.r - t.axle[0] * Math.sin(p) - t.axle[1] * Math.cos(p);
+
+/** Disco quase transparente da hélice girando. */
+let discGeo: THREE.CircleGeometry | null = null;
+let discMat: THREE.MeshBasicMaterial | null = null;
+function propDisc(): THREE.Mesh {
+  discGeo ??= new THREE.CircleGeometry(1, 28).rotateY(Math.PI / 2);
+  discMat ??= new THREE.MeshBasicMaterial({ color: '#c9b48c', transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide });
+  return new THREE.Mesh(discGeo, discMat);
+}
+
+/** Bomba leve do biplano (vai solta sob a fuselagem; só aparece caindo). */
+let lightBomb: THREE.BufferGeometry | null = null;
+function bombletMesh(): THREE.Group {
+  if (!lightBomb) {
+    lightBomb = new THREE.LatheGeometry([[0, -0.13], [0.03, -0.13], [0.012, -0.06], [0.036, 0], [0.034, 0.07], [0, 0.12]].map(([r, x]) => new THREE.Vector2(r, x)), 7);
+    lightBomb.rotateZ(-Math.PI / 2);
+  }
+  bombMat ??= new THREE.MeshStandardMaterial({ color: '#33372c', roughness: 0.7, metalness: 0.2 });
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(lightBomb, bombMat));
+  g.visible = false;
   return g;
 }
 
@@ -665,6 +696,19 @@ export class AirLayer {
   private readonly shots: AirMissile[] = [];
   /** Era do jogador (modelo do cargueiro no pátio). */
   era = 1;
+  /** Era de cada vaga (na Grande Guerra, decide se o caça é o biplano da Primeira). */
+  eras: number[] = [];
+  /** Aviação da Primeira Guerra: o dono está na Grande Guerra e ainda em 1914. */
+  vintage(owner: number): boolean {
+    return epochArmyOf(owner, this.eras[owner] ?? 1)?.war === 1;
+  }
+  /** A esquadrilha da missão é de biplanos (falso se ela não está à vista). */
+  vintageFlight(missionId: number): boolean {
+    return this.flights.get(missionId)?.planes.some((p) => p.vintage) ?? false;
+  }
+  private fighterKind(owner: number, gen: number): 'fighter' | 'gripen' | 'snipe' {
+    return this.vintage(owner) ? 'snipe' : gen >= 2 ? 'gripen' : 'fighter';
+  }
   private readonly drones = new Map<number, TrackedDrone>();
   /** Drone pilotado em primeira pessoa: não é desenhado (a câmera está dentro dele). */
   hiddenDrone: number | null = null;
@@ -893,7 +937,7 @@ export class AirLayer {
       perBase.set(a.baseId, n + 1);
       keep.add(a.id);
       // cargueiro: turboélice nas eras 1 e 2, o pesado de quatro motores a partir da Era Digital
-      const kind: Kind = a.type === 'fighter' ? (a.gen >= 2 ? 'gripen' : 'fighter') : a.type === 'airlifter' ? 'airlifter' : a.type === 'transport' && this.era >= 3 ? 'transport2' : a.type;
+      const kind: Kind = a.type === 'fighter' ? this.fighterKind(this.mySlot, a.gen) : a.type === 'airlifter' ? 'airlifter' : a.type === 'transport' && this.era >= 3 ? 'transport2' : a.type;
       let p = this.parked.get(a.id);
       if (p && p.kind !== kind) {
         p.group.removeFromParent();
@@ -913,14 +957,16 @@ export class AirLayer {
         else if (kind === 'transport2' || kind === 'airlifter') p.group.scale.setScalar(0.34);
         else if (kind === 'drone') p.group.scale.setScalar(0.6);
         // no voo os caças são maiores; no pátio voltam ao tamanho da vaga
-        else if (kind === 'fighter' || kind === 'gripen') p.group.scale.setScalar(1 / FIGHTER_SCALE);
-        p.group.rotation.y = slot.heading;
+        else if (kind === 'fighter' || kind === 'gripen' || kind === 'snipe') p.group.scale.setScalar(1 / FIGHTER_SCALE);
+        for (const w of af.parts) if (w.role === 'wire') p.group.add(nearOnly(meshes(w.layers, this.mySlot, false)));
+        // avião de patim descansa com o nariz para cima
+        p.group.rotation.set(0, slot.heading, af.anchors.tail?.pitch ?? 0, 'YZX');
         this.group.add(p.group);
         this.parked.set(a.id, p);
       }
       // com trem de pouso, a altura sai das rodas (pátio a 0,075); os modelos antigos seguem na altura de antes
       const af = airframe(p.kind as AirKind);
-      p.group.position.set(at.x + slot.x, APRON_Y + af.anchors.gearDrop * p.group.scale.y, at.y + slot.z);
+      p.group.position.set(at.x + slot.x, APRON_Y + (af.anchors.tail ? tailRide(af.anchors.tail, af.anchors.tail.pitch) : af.anchors.gearDrop) * p.group.scale.y, at.y + slot.z);
     }
     for (const [id, p] of this.parked)
       if (!keep.has(id)) {
@@ -932,7 +978,7 @@ export class AirLayer {
   private rebuildPlanes(t: TrackedFlight, f: Flight): void {
     for (const pl of t.planes) this.disposePlane(pl, true);
     t.planes = [];
-    const kind: Kind = f.kind === 'recon' ? 'recon' : f.plane === 'airlifter' ? 'airlifter' : f.plane === 'bomber' ? 'bomber' : f.gen >= 2 ? 'gripen' : 'fighter';
+    const kind: Kind = f.kind === 'recon' ? 'recon' : f.plane === 'airlifter' ? 'airlifter' : f.plane === 'bomber' ? 'bomber' : f.plane === 'fighter' ? this.fighterKind(f.owner, f.gen) : f.gen >= 2 ? 'gripen' : 'fighter';
     // pesados de quatro motores: um brilho e uma trilha por bocal, balanço lento no ar
     const big = kind === 'bomber' || kind === 'airlifter';
     const m = model(kind);
@@ -967,7 +1013,15 @@ export class AirLayer {
         group.add(stores);
       }
       // hélice não tem brilho de jato
-      if (kind === 'recon') glow.visible = false;
+      const vintage = kind === 'snipe' ? { disc: propDisc(), tail: af.anchors.tail! } : null;
+      if (kind === 'recon' || vintage) glow.visible = false;
+      if (vintage) {
+        const prop = af.parts.find((q) => q.role === 'prop')!;
+        vintage.disc.position.set(...prop.pivot);
+        vintage.disc.scale.setScalar(0.36 * af.scale);
+        vintage.disc.visible = false;
+        group.add(vintage.disc);
+      }
       // pós-combustor: um cone de chama por bocal dos caças (aceso na decolagem, no mergulho e no combate)
       const flame: THREE.Group[] = [];
       if (kind === 'fighter' || kind === 'gripen')
@@ -983,6 +1037,7 @@ export class AirLayer {
         [-tipZ, 0],
         [tipZ, 1],
       ] as const) {
+        if (vintage) break;
         const sp = new THREE.Sprite(navMaterial(k));
         sp.position.set(af.tipX, af.tipY + 0.02, z);
         sp.scale.setScalar(big ? 0.32 : 0.2);
@@ -991,17 +1046,17 @@ export class AirLayer {
       const strobe = new THREE.Sprite(navMaterial(2));
       strobe.position.set(...af.anchors.fin);
       strobe.scale.setScalar(big ? 0.55 : 0.38);
-      group.add(strobe);
+      if (!vintage) group.add(strobe);
       this.group.add(group);
       // fitas: condensação dos motores internos no bombardeiro; vapor das pontas das asas no caça
       // bombardeiro: uma trilha de condensação por motor (quatro), que se junta em duas faixas largas mais atrás
-      const ribbonAt = big ? NOZ.map((v) => v.clone().setX(v.x - 0.05)) : [new THREE.Vector3(bb.min.x * 0.2, 0, -tipZ), new THREE.Vector3(bb.min.x * 0.2, 0, tipZ)];
+      const ribbonAt = vintage ? [] : big ? NOZ.map((v) => v.clone().setX(v.x - 0.05)) : [new THREE.Vector3(bb.min.x * 0.2, 0, -tipZ), new THREE.Vector3(bb.min.x * 0.2, 0, tipZ)];
       const ribbons = ribbonAt.map(() => (big ? new Ribbon(6, 0.05, 0.75, [1, 1, 1], 0.42, 0.12) : new Ribbon(0.8, 0.035, 0.16, [1, 1, 1], 0.7)));
       for (const r of ribbons) this.group.add(r.mesh);
       const shadow = new THREE.Mesh(shadowGeometry(), shadowMaterial());
       shadow.renderOrder = 1;
       this.group.add(shadow);
-      t.planes.push({ group, glow, rig, att: new Attitude(), ctl: { roll: 0, pitch: 0, yaw: 0, flap: 0, gear: t.takeoff >= 0 ? 1 : 0, bay: 0, ramp: 0, spin: 0 }, at: new THREE.Vector3(), vel: new THREE.Vector3(), slot: null, yaw: t.heading, wheels: false, thr: 0, trailAcc: Math.random() * 0.1, flame, strobe, ribbons, ribbonAt, shadow, shadowSize: [(bb.max.x - bb.min.x) * 0.85, tipZ * 1.25], big, blink: Math.random() * 1.3, stores, nozzles, sway: Math.random() * 10 });
+      t.planes.push({ group, glow, rig, att: new Attitude(), ctl: { roll: 0, pitch: 0, yaw: 0, flap: 0, gear: t.takeoff >= 0 ? 1 : 0, bay: 0, ramp: 0, spin: 0 }, at: new THREE.Vector3(), vel: new THREE.Vector3(), slot: null, yaw: t.heading, wheels: false, thr: 0, vintage, trailAcc: Math.random() * 0.1, flame, strobe, ribbons, ribbonAt, shadow, shadowSize: [(bb.max.x - bb.min.x) * 0.85, tipZ * 1.25], big, blink: Math.random() * 1.3, stores, nozzles, sway: Math.random() * 10 });
     }
   }
 
@@ -1054,7 +1109,8 @@ export class AirLayer {
     if (t.lastC && dt > 0 && t.ghost < 0) t.speed += (Math.hypot(cx - t.lastC.x, cy - t.lastC.y) / dt - t.speed) * Math.min(1, dt * 3);
     t.lastC = (t.lastC ?? new THREE.Vector2()).set(cx, cy);
     const bomber = f.plane === 'bomber';
-    const cls: AirClass = f.kind === 'recon' ? 'recon' : f.plane === 'airlifter' ? 'airlifter' : bomber ? 'bomber' : f.gen >= 2 ? 'gripen' : 'fighter';
+    const old = t.planes.some((q) => q.vintage);
+    const cls: AirClass = f.kind === 'recon' ? 'recon' : f.plane === 'airlifter' ? 'airlifter' : bomber ? 'bomber' : old ? 'biplane' : f.gen >= 2 ? 'gripen' : 'fighter';
     const prof = FLIGHT_PROFILE[cls];
     // base do voo: a de um voo inimigo só vem quando está à vista do jogador (névoa no servidor)
     const hasBase = f.bx !== undefined && f.by !== undefined;
@@ -1161,7 +1217,7 @@ export class AirLayer {
     // portas do compartimento e rampa: abrem na chegada ao alvo e fecham na saída
     const open = f.state === 'outbound' ? smooth(15, 9, toTarget) : smooth(9, 3, toTarget);
     // flares: na recuperação do mergulho de ataque e de vez em quando no combate aéreo
-    if (f.plane === 'fighter') {
+    if (f.plane === 'fighter' && !old) {
       if (dive > 0.85) t.flareArmed = true;
       else if (t.flareArmed && dive < 0.55) {
         t.flareArmed = false;
@@ -1179,7 +1235,7 @@ export class AirLayer {
     const rgtY = fwdX;
     const landK = t.land ? 1 : 0;
     const cruise = prof.sway * nearBase * (1 - dive);
-    const spread = bomber ? 2.5 : f.plane === 'airlifter' ? 3.4 : f.kind === 'recon' ? 1 : FIGHTER_SCALE;
+    const spread = bomber ? 2.5 : f.plane === 'airlifter' ? 3.4 : f.kind === 'recon' ? 1 : old ? FIGHTER_SCALE * 1.3 : FIGHTER_SCALE;
     // potência do motor (pós-combustor dos caças): decolagem, subida, mergulho e combate
     const thrBase = Math.max(t.takeoff >= 0 ? 1 : 0, dive * 0.9, f.engaged ? 0.85 : 0, Math.min(1, Math.max(0, climb) * 0.4));
     const cosB = Math.cos(bank);
@@ -1187,6 +1243,7 @@ export class AirLayer {
     for (let i = 0; i < n; i++) {
       const pl = t.planes[i]!;
       const [back, side] = FORMATION[i]!;
+      const tail = pl.vintage?.tail.pitch ?? 0;
       const tt = t.t + t.phase;
       let lat = side * spread;
       let along = back * spread;
@@ -1227,7 +1284,7 @@ export class AirLayer {
         const acc = (2 * (RUNWAY_X1 - RUNWAY_X0)) / (TAKEOFF_ROLL * TAKEOFF_ROLL);
         let rx: number;
         let ralt: number;
-        let rp = 0;
+        let rp: number;
         // a roda do nariz sai do chão antes, as principais um pouco depois; a subida começa em curva
         const off = TAKEOFF_ROLL * 0.86;
         const hop = Math.max(0, tr - off);
@@ -1236,11 +1293,13 @@ export class AirLayer {
           // na fila da cabeceira, motor acelerando
           rx = RUNWAY_X0 - (i >= 2 ? 0.5 : 0);
           ralt = t.ride + g;
+          rp = tail;
           thr = 0.3;
         } else if (tr < TAKEOFF_ROLL) {
           rx = RUNWAY_X0 + 0.5 * acc * tr * tr;
           ralt = t.ride + g + climbOut;
-          rp = 0.19 * smooth(TAKEOFF_ROLL * 0.62, TAKEOFF_ROLL * 0.95, tr);
+          // com patim, a cauda sobe primeiro (corrida nivelada) e só depois o nariz levanta
+          rp = tail * (1 - smooth(TAKEOFF_ROLL * 0.15, TAKEOFF_ROLL * 0.5, tr)) + 0.19 * smooth(TAKEOFF_ROLL * 0.62, TAKEOFF_ROLL * 0.95, tr);
           thr = 1;
         } else {
           const e = tr - TAKEOFF_ROLL;
@@ -1249,7 +1308,9 @@ export class AirLayer {
           rp = 0.19 + 0.06 * smooth(0, 0.8, e);
           thr = 1;
         }
-        const rz = RUNWAY_Z + (i % 2 ? 0.35 : -0.35) * (tr < TAKEOFF_ROLL ? 1 : 0);
+        // o biplano é largo demais para esperar lado a lado: fila indiana, que se desfaz na corrida
+        if (pl.vintage) rx -= i * 1.25 * (1 - smooth(0, TAKEOFF_ROLL, tr));
+        const rz = RUNWAY_Z + (i % 2 ? 0.35 : -0.35) * (tr < TAKEOFF_ROLL ? 1 : 0) * (pl.vintage ? 0.3 : 1);
         const w = smooth(TAKEOFF_ROLL, TAKEOFF_ROLL + 2.4, tr);
         x = bx + rx + (x - (bx + rx)) * w;
         y = by + rz + (y - (by + rz)) * w;
@@ -1286,6 +1347,8 @@ export class AirLayer {
         onRails = smooth(0.82, 1, at.down);
         // nariz para cima no arredondamento; as rodas principais tocam primeiro e o nariz desce depois, na corrida
         railPitch = 0.03 + 0.12 * smooth(0.8, 1, at.down) * (1 - smooth(0.05, 0.4, at.rolled)) - 0.03 * smooth(0, 0.4, at.rolled);
+        // com patim: toca nas rodas e a cauda desce conforme perde velocidade
+        if (tail) railPitch = 0.03 + 0.07 * smooth(0.8, 1, at.down) + (tail - 0.1) * smooth(0.25, 0.75, at.rolled);
         thr = Math.min(thr, 0.12);
         gearWant = at.down > 0.3 ? 1 : 0;
         flapWant = smooth(0.1, 0.6, at.down);
@@ -1300,6 +1363,7 @@ export class AirLayer {
         pl.vel.set(fwdX * groundSpeed, 0, fwdY * groundSpeed);
         pl.yaw = onRails > 0.5 ? railYaw : t.heading;
         pl.slot = want.clone();
+        if (tail && onRails > 0.5) pl.att.set(0, railPitch);
       } else if (dt > 0) {
         const sv = tmpB.copy(want).sub(pl.slot).divideScalar(dt);
         pl.slot.copy(want);
@@ -1328,7 +1392,7 @@ export class AirLayer {
       // o ala inclina junto com o líder (um instante depois) e um pouco para o lado do lugar que está buscando
       const err = i > 0 ? (want.x - pl.at.x) * rgtX + (want.z - pl.at.z) * rgtY : 0;
       const rollWant = (bank + Math.max(-0.3, Math.min(0.3, err * 0.35))) * (1 - onRails);
-      pl.att.step(rollWant, pitchWant, prof, dt, i === 0 ? 1.3 : 1.1 - i * 0.08);
+      pl.att.step(rollWant, pitchWant, prof, dt, (i === 0 ? 1.3 : 1.1 - i * 0.08) + (pl.vintage ? onRails * 0.9 : 0));
       const c = pl.ctl;
       const ck = 1 - Math.exp(-dt * 10);
       c.roll += (pl.att.roll.v * 0.55 - c.roll) * ck;
@@ -1341,13 +1405,15 @@ export class AirLayer {
       c.ramp = f.kind === 'paradrop' ? open : 0;
       pl.thr += (thr - pl.thr) * (1 - Math.exp(-dt * 3));
       thr = pl.thr;
-      c.spin = 26 + thr * 14;
+      c.spin = pl.vintage ? 30 + thr * 16 : 26 + thr * 14;
+      if (pl.vintage) pl.vintage.disc.visible = dt > 0;
       pl.rig.pose(c, dt);
       alt = pl.at.y;
       x = pl.at.x;
       y = pl.at.z;
       const yaw = pl.yaw;
       pl.group.position.copy(pl.at);
+      if (pl.vintage && onRails > 0) pl.group.position.y += (tailRide(pl.vintage.tail, pl.att.pitch.x) - tailRide(pl.vintage.tail, 0)) * onRails;
       // guinada, depois arfagem, depois rolagem (inclina para dentro das curvas)
       pl.group.rotation.set(pl.att.roll.x, -yaw, pl.att.pitch.x, 'YZX');
       // toque na pista: um sopro de borracha em cada perna
@@ -1393,7 +1459,7 @@ export class AirLayer {
         pl.ribbons[k]!.step(dt, tmpRib, strength);
       }
       // fumaça leve dos motores só com o pós-combustor aceso (o rastro de cruzeiro fica com as fitas)
-      if (alt > 1 && thr > 0.5 && !pl.big) {
+      if (alt > 1 && thr > 0.5 && !pl.big && !pl.vintage) {
         pl.trailAcc += dt;
         if (pl.trailAcc > 0.09) {
           pl.trailAcc = 0;
@@ -2047,6 +2113,7 @@ export class AirLayer {
     fx: { gun: (x: number, z: number) => void; launch: (x: number, z: number) => void; impact: (p: THREE.Vector3, i: number) => void; dust: (p: THREE.Vector3) => void },
   ): void {
     const planes = this.strikersNear(at, owner).slice(0, 3);
+    const old = this.vintage(owner);
     const target = new THREE.Vector3(at.x, 0, at.y);
     const shooters = planes.length ? planes : [null];
     shooters.forEach((pl, k) => {
@@ -2067,8 +2134,8 @@ export class AirLayer {
         ground: { start: lineStart, dir: flat, len: 6, dust: fx.dust },
       });
       fx.gun(from.x, from.z);
-      // míssil ar-terra logo depois da rajada, saindo do cabide sob a asa
-      const m = shotMesh();
+      // míssil ar-terra logo depois da rajada, saindo do cabide sob a asa; o biplano solta uma bomba leve
+      const m = old ? bombletMesh() : shotMesh();
       this.group.add(m);
       const aim = target.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 0.2, (Math.random() - 0.5) * 1.2));
       this.shots.push({
@@ -2081,10 +2148,11 @@ export class AirLayer {
         miss: new THREE.Vector3(),
         age: 0,
         delay: 0.1 + k * 0.22,
+        bomb: old,
         dur: 0.9 + Math.min(0.8, from.distanceTo(aim) / 25),
         drop: 0.35,
         smoke: 0,
-        onLaunch: () => fx.launch(from.x, from.z),
+        onLaunch: old ? undefined : () => fx.launch(from.x, from.z),
         onEnd: (p) => fx.impact(p, k),
       });
     });
@@ -2138,7 +2206,7 @@ export class AirLayer {
       if (t >= 1) {
         s.onEnd(to.clone());
         s.mesh.removeFromParent();
-        (s.mesh.children[1] as THREE.Sprite).material.dispose();
+        (s.mesh.children[1] as THREE.Sprite | undefined)?.material.dispose();
         this.shots.splice(i, 1);
         continue;
       }
@@ -2146,11 +2214,12 @@ export class AirLayer {
       const k = t * t * (1.6 - 0.6 * t);
       const prev = s.mesh.position.clone();
       s.mesh.position.lerpVectors(s.from, to, k);
-      s.mesh.position.y -= s.drop * Math.sin(Math.min(1, t * 4) * Math.PI) * (1 - t);
+      if (s.bomb) s.mesh.position.set(s.from.x + (to.x - s.from.x) * t, s.from.y + (to.y - s.from.y) * t * t, s.from.z + (to.z - s.from.z) * t);
+      else s.mesh.position.y -= s.drop * Math.sin(Math.min(1, t * 4) * Math.PI) * (1 - t);
       const dir = tmpB.copy(s.mesh.position).sub(prev);
       if (dir.lengthSq() > 1e-8) s.mesh.quaternion.setFromUnitVectors(AXIS, dir.normalize());
       s.smoke += dt;
-      if (s.smoke > 0.025) {
+      if (!s.bomb && s.smoke > 0.025) {
         s.smoke = 0;
         this.emit(s.mesh.position.clone(), { life: 1.4, size0: 0.14, size1: 0.9, peak: 0.42, tone: 1 });
       }
@@ -2179,6 +2248,8 @@ export class AirLayer {
     for (const fl of pl.flame) fl.visible = false;
     pl.strobe.visible = false;
     pl.shadow.visible = false;
+    pl.glow.visible = true;
+    if (pl.vintage) pl.vintage.disc.visible = false;
     for (const r of pl.ribbons) this.fading.push(r);
     // o rastro de fumaça preta da queda
     pl.ribbons = [new Ribbon(3.2, 0.25, 1.5, [0.13, 0.12, 0.11], 0.8)];
@@ -2353,6 +2424,10 @@ export function disposeAirModels(): void {
   mats.clear();
   flameGeo?.dispose();
   flameGeo = null;
+  discGeo?.dispose();
+  discMat?.dispose();
+  lightBomb?.dispose();
+  discGeo = discMat = lightBomb = null;
   bombGeo?.dispose();
   bombGeo = null;
   ribbonMat?.dispose();

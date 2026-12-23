@@ -60,7 +60,7 @@ export type Volumes = Record<Channel | 'master', number>;
 export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.35, ui: 0.7, ambient: 0.5, combat: 0.8, production: 0.6 };
 
 export type UiSound = 'click' | 'confirm' | 'error' | 'alert' | 'success' | 'hold' | 'herald' | 'warning' | 'attack' | 'era';
-export type CombatSound = 'rifle' | 'bolt_rifle' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'belleville_mg' | 'krupp_m1914' | 'mannlicher' | 'naval_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
+export type CombatSound = 'rifle' | 'bolt_rifle' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'biplane' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'belleville_mg' | 'krupp_m1914' | 'mannlicher' | 'naval_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
 /**
  * Só os sons grandes abaixam a música, e pouco (fração do volume dela). Tiro de fuzil, metralhadora e canhão leve não
  * mexem nela. A música não passa por filtro nem compressor (2.0.2): o som dela é o da faixa, só o volume muda.
@@ -168,6 +168,7 @@ const PRIORITY: Record<CombatSound, number> = {
   rocket: 2,
   jet: 2,
   bomber: 3,
+  biplane: 2,
   jet_cannon: 3,
   aam_launch: 4,
   drone_pass: 2,
@@ -240,6 +241,8 @@ const SFX = {
   vehicle: ['veiculo-explosao-1', 'veiculo-explosao-2', 'veiculo-explosao-3', 'veiculo-explosao-4'],
   vehicleHeavy: ['veiculo-explosao-pesada-1', 'veiculo-explosao-pesada-2'],
   jet: ['jato-voando-2', 'jato-voando-3', 'jato-voando-4'],
+  // o ronco de motor a pistão do lote 13 (pulsar de ~14 Hz): serve ao biplano até haver gravação própria
+  biplane: ['bombardeiro-voando-3'],
   bomberPass: ['bombardeiro-passagem'],
   bomber: ['bombardeiro-voando-2', 'bombardeiro-voando-3', 'bombardeiro-voando-4'],
   domeHit: ['domo-interceptacao-1', 'domo-interceptacao-2'],
@@ -348,6 +351,7 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
     { files: SFX.bomberPass, gain: 1.75, weight: 1.5 },
     { files: SFX.bomber, gain: 3.4, rate: 0.9, pass: { peak: 3.2, dur: 7.5, drop: 0.1 }, weight: 1 },
   ],
+  biplane: { files: SFX.biplane, gain: 2.1, rate: 1.4, pass: { peak: 2.2, dur: 5, drop: 0.14 } },
   dome_intercept: { files: SFX.domeHit, gain: 8, layer: { files: SFX.domeEcho, gain: 0.35, delay: 0.05 } },
   intercept: { files: SFX.intercept, gain: 0.25 },
   dome_launch: { files: SFX.domeLaunch, gain: 0.93 },
@@ -513,7 +517,7 @@ export const EXTRA_SAMPLES = [
 ];
 
 /** Intervalo mínimo (s) entre dois sons iguais: vários fuzis no mesmo quadro viram um. */
-const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, towed_d30: 0.35, towed_m777: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, light_gun: 0.18, apc_gun: 0.25, belleville_mg: 0.25, krupp_m1914: 0.12, naval_gun: 0.15, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
+const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, towed_d30: 0.35, towed_m777: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, biplane: 0.6, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, light_gun: 0.18, apc_gun: 0.25, belleville_mg: 0.25, krupp_m1914: 0.12, naval_gun: 0.15, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
 
 /**
  * Pós-processamento do combate (08/12, 1.8.8): o que muda num tiro ou explosão conforme a distância de quem ouve.
@@ -575,6 +579,7 @@ const POST: Partial<Record<CombatSound, PostClass>> = {
   torpedo: { ...LAUNCH, sub: 0 },
   jet: PASS,
   bomber: PASS,
+  biplane: PASS,
   drone_pass: PASS,
   bomb_whistle: PASS,
 };
@@ -1794,6 +1799,7 @@ export class AudioService {
         break;
       }
       case 'jet':
+      case 'biplane':
       case 'bomber': {
         // passagem de avião, com a física de um sobrevoo de verdade:
         // - aproximação: o assobio agudo da turbina chega antes, mais alto em tom (Doppler);

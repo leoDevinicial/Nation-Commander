@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { C, layers, type ModelLayers, type PartBuilder } from './kit.ts';
 import { railing, strut } from './rigging.ts';
 import { ATTACK_DRONE_PROP_X, buildAttackDrone, buildBomber, buildBomberStores, buildDeltaFighter, buildHeavyCargo, buildLightFighter, buildReconUav, buildStrategicAirlifter, buildTurbopropCargo, scaled, type AircraftBuild } from './aircraft.ts';
+import { buildSnipe } from './epochAircraft.ts';
 import { fuse, type AirPart } from './airKit.ts';
 import type { BuildingModel, ModelAnim } from './buildingModels.ts';
 
@@ -337,7 +338,7 @@ export function buildMissileSiloModel(): Built {
 /** Aumento dos caças em voo em relação ao tamanho original (no pátio, a camada aérea desfaz para caber na vaga). */
 export const FIGHTER_SCALE = 1.45;
 
-export type AirKind = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'drone';
+export type AirKind = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'drone' | 'snipe';
 
 /** Modelo completo de uma aeronave: camadas, trem de pouso, âncoras e a escala de voo. */
 export interface Airframe extends Omit<AircraftBuild, 'layers'> {
@@ -365,6 +366,8 @@ const AIRFRAMES: Record<AirKind, { build: () => AircraftBuild; scale: number }> 
   transport2: { build: buildHeavyCargo, scale: 2.0 },
   airlifter: { build: buildStrategicAirlifter, scale: 2.0 },
   drone: { build: buildAttackDrone, scale: 1 },
+  // caça da Primeira Guerra (só na Grande Guerra)
+  snipe: { build: buildSnipe, scale: 0.66 * FIGHTER_SCALE },
 };
 
 /** Aeronave completa, em cache (a mesma geometria para todas as instâncias). */
@@ -379,13 +382,17 @@ export function airframe(kind: AirKind): Airframe {
     const fixed = scaled(m.layers, k);
     const parts = m.parts.map(part);
     const legs = m.legs.map(part);
+    const tail = m.anchors.tail;
     f = {
-      layers: fuse(fixed, parts),
+      layers: fuse(
+        fixed,
+        parts.filter((p) => p.role !== 'wire'),
+      ),
       fixed,
       parts,
       legs,
       gear: fuse(null, legs),
-      anchors: { nozzles: m.anchors.nozzles.map(sc), tipZ: m.anchors.tipZ * k, fin: sc(m.anchors.fin), gearDrop: m.anchors.gearDrop * k },
+      anchors: { nozzles: m.anchors.nozzles.map(sc), tipZ: m.anchors.tipZ * k, fin: sc(m.anchors.fin), gearDrop: m.anchors.gearDrop * k, ...(tail ? { tail: { pitch: tail.pitch, axle: [tail.axle[0] * k, tail.axle[1] * k], r: tail.r * k } } : {}) },
       scale: k,
       tipX: 0,
       tipY: 0,

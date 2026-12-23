@@ -70,10 +70,30 @@ Feito pela imagem do responsável pelo projeto. Entra no lugar do Obuseiro Reboc
 - Guarnição de três com a farda do país. Som ainda é o do obuseiro clássico de hoje (`towed_d30`); falta gravação da época.
 - Teste em `src/test/obuseiroEpoca.test.ts` (peça e caminhão, até 6 mil triângulos cada).
 
-## 5. Pendência de regra: o que se produz na partida
+## 5. Caça de 1914: Sopwith Snipe (`render/models/epochAircraft.ts`)
+Pela imagem de referência do responsável, **sem as escarapelas** (nem nas asas nem na fuselagem). Igual para todos os países.
+- **Da imagem:** biplano de tela cáqui com a ponta da asa cortada em ângulo, nervuras discretas, dois montantes de madeira por
+  lado e os do centro, estaiaria cruzada de arame, capô anelar de metal, motor à mostra, hélice de duas pás com a ponta clara,
+  duas metralhadoras sobre o nariz, para-brisa, aro de couro na cabine, fuselagem facetada verde-oliva, patim da cauda, trem em
+  "V" com eixo e rodas de disco fechado.
+- **Trocado pela cor da nação:** o leme (era azul, branco e vermelho) e a faixa branca da fuselagem.
+- **Acrescentado:** as pontas da asa de cima na cor da nação (na câmera do jogo só se vê o avião de cima) e o piloto, de
+  capacete de couro e sem rosto. Por cima a tela é mais fechada, por baixo mais clara.
+- **Peças que se mexem:** hélice com os cilindros (motor rotativo: gira junto) e um disco quase transparente, quatro ailerons,
+  profundor e leme. O trem é fixo. A estaiaria é a peça `wire`, desenhada só de perto (`nearOnly`).
+- **No chão** ele descansa no patim, de nariz para cima (`AirAnchors.tail`): na corrida a cauda sobe primeiro; no pouso toca nas
+  rodas e a cauda desce depois. Na cabeceira a esquadrilha espera em fila.
+- **No voo** (`AirLayer`, `Plane.vintage`; perfil `biplane` em `FLIGHT_PROFILE`): sem brilho de jato, chama, vapor, luzes nem
+  *flares*. Ataque com as metralhadoras e uma bomba leve por avião no lugar do míssil; no combate aéreo, só metralhadora.
+- **Som provisório:** passagem `biplane` (gravação de motor a pistão do lote 13, mais aguda) e a rajada do blindado de 1914.
+- **Regras iguais às do caça do jogo normal** (velocidade, alcance, dano). Só entra para dono na Primeira Guerra
+  (`AirLayer.vintage`). Teste em `src/test/aviaoEpoca.test.ts`.
+
+## 6. Pendência de regra: o que se produz na partida
 A Grande Guerra trava na era 1 (`Simulation.maxEra`) e o arsenal ainda segue `UNIT_ERA` do jogo normal. Tanque, antitanque e
 engenheiro (era 2) e antiaérea, sniper e espião (era 3) têm modelo, mas **ainda não podem ser produzidos numa partida do modo**; o
-Centro de Pesquisa também é da era 2. Falta uma tabela própria de liberação da Primeira Grande Guerra.
+Centro de Pesquisa também é da era 2. A Base Aérea é da era 3, então o caça também não sai numa partida do modo, e ela
+ainda tem a cara moderna. Falta uma tabela própria de liberação da Primeira Grande Guerra.
 
-## 6. Falta
+## 7. Falta
 As versões de 1939.

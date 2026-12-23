@@ -16,8 +16,11 @@ import { ALONG_X, ALONG_Z, box, cyl, lathe } from './vehicleKit.ts';
  * Nariz para +x, asa direita em +z.
  */
 
-/** Papel da peça móvel (quem mexe é `AirLayer`, pelos comandos do `Attitude`). `L`/`R` = esquerda (−z) e direita (+z). */
-export type AirRole = 'ailL' | 'ailR' | 'flap' | 'stabL' | 'stabR' | 'rudder' | 'canard' | 'prop' | 'fan' | 'bayL' | 'bayR' | 'ramp' | 'gear';
+/**
+ * Papel da peça móvel (quem mexe é `AirLayer`, pelos comandos do `Attitude`). `L`/`R` = esquerda (−z) e direita (+z).
+ * `wire` = estaiaria de arame dos biplanos: não se mexe e só é desenhada de perto (longe viraria uma linha tremida).
+ */
+export type AirRole = 'ailL' | 'ailR' | 'flap' | 'stabL' | 'stabR' | 'rudder' | 'canard' | 'prop' | 'fan' | 'bayL' | 'bayR' | 'ramp' | 'gear' | 'wire';
 
 export interface AirPart {
   role: AirRole;
@@ -203,6 +206,11 @@ export class AirBuilder {
         }
       });
     }
+  }
+
+  /** Superfície inteira, sem cortes, na camada dada (leme que é uma peça só). */
+  solid(b: PartBuilder, st: WingSt[], color: string, p: Place = {}): void {
+    slab(b, st, 0, 1, st[0]!.at, st[st.length - 1]!.at, color, p);
   }
 
   /** As duas metades de uma superfície espelhada (z > 0 e z < 0); os papéis `ailR`/`stabR` trocam de lado. */

@@ -997,6 +997,7 @@ export class GameRuntime {
     if (s.air) {
       if (this.hudActive) useHudStore.getState().set({ air: s.air });
       this.airLayer.era = s.players.find((p) => p.slot === this.mySlot)?.era ?? 1;
+      for (const p of s.players) this.airLayer.eras[p.slot] = p.era ?? 1;
       this.airLayer.update(s.air, s.tick, a0);
       this.syncDrones(s.air.drones ?? []);
       // sobrevoo: quando a formação entra no mapa (própria ou inimiga à vista) e de novo sempre que passa perto da
@@ -1008,7 +1009,7 @@ export class GameRuntime {
         const near = Math.hypot(f.x - cam.x, f.y - cam.z) < 16;
         if (last === undefined || (near && now - last > (f.plane === 'bomber' ? 9 : 6))) {
           this.heardFlights.set(f.id, now);
-          audio.playAt(f.plane === 'bomber' ? 'bomber' : 'jet', f.x, f.y);
+          audio.playAt(f.plane === 'bomber' ? 'bomber' : f.plane === 'fighter' && this.airLayer.vintage(f.owner) ? 'biplane' : 'jet', f.x, f.y);
         }
       }
       if (this.heardFlights.size > 64) for (const id of this.heardFlights.keys()) if (!s.air.flights.some((f) => f.id === id)) this.heardFlights.delete(id);
@@ -1906,6 +1907,7 @@ export class GameRuntime {
         const big = e.destroyed || e.oilLost > 0;
         this.airLayer.strikeRun(e.pos, e.owner, {
           gun: (x, z) => {
+            if (this.airLayer.vintage(e.owner)) return audio.playAt('belleville_mg', x, z);
             audio.playAt('jet_cannon', x, z);
             audio.playAt('air_mg', x, z);
           },
@@ -1923,7 +1925,7 @@ export class GameRuntime {
     } else if (e.type === 'dogfight') {
       this.airLayer.dogfightShot(e);
       // de vez em quando, além do canhão, um míssil ar-ar (o alvo solta flares; o abate vem do evento próprio)
-      if (!e.kill && Math.random() < 0.35)
+      if (!e.kill && !this.airLayer.vintageFlight(e.missionId) && Math.random() < 0.35)
         this.airLayer.airMissile(e, {
           launch: (x, z) => audio.playAt('aam_launch', x, z),
           burst: (at) => {
@@ -4665,6 +4667,10 @@ export class GameRuntime {
         // bombardeio e ataque dos caças: o som sai com cada bomba, tiro e míssil (na camada aérea)
         break;
       case 'dogfight':
+        if (this.airLayer.vintageFlight(e.missionId)) {
+          audio.playAt('belleville_mg', e.from.x, e.from.y);
+          break;
+        }
         audio.playAt('jet_cannon', e.from.x, e.from.y);
         if (Math.random() < 0.5) audio.playAt('air_mg', e.from.x, e.from.y);
         break;
