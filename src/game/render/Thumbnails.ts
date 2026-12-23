@@ -1,3 +1,4 @@
+import type { EpochStyle } from './models/europeHomes.ts';
 import * as THREE from 'three';
 import { BUILDINGS, UNITS, type BuildingType, type UnitType } from '../../../shared/sim/config.ts';
 import { animRestPivot, buildingModel } from './models/buildingModels.ts';
@@ -139,7 +140,7 @@ const blit = (canvas: HTMLCanvasElement, px: Uint8Array, size: number): void => 
  * 19/12: poucas por quadro e leitura dos pixels sem esperar a placa de vídeo (antes, as 69 de uma vez seguravam a
  * entrada na partida por centenas de milissegundos). As imagens são as mesmas.
  */
-export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: number, alive: () => boolean = () => true): Promise<Partial<Record<ThumbKey, string>>> {
+export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: number, alive: () => boolean = () => true, epoch: EpochStyle | null = null): Promise<Partial<Record<ThumbKey, string>>> {
   const out: Partial<Record<ThumbKey, string>> = {};
   const rt = new THREE.WebGLRenderTarget(SIZE, SIZE, { samples: 4 });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
@@ -174,7 +175,7 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
     shots.push([
       type,
       () => {
-        const m = buildingModel(type);
+        const m = buildingModel(type, 1, null, epoch, epoch ? { stage: 2, style: { f: 0, r: 0, p: 0 } } : null);
         const g = new THREE.Group();
         add(g, m.base);
         if (m.detail) add(g, m.detail);

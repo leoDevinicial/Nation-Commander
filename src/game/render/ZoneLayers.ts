@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { accentMaterial, buildingBodyMaterial, buildingGlassMaterial } from './materials.ts';
 import { lotModelStaged, type LotKind } from './models/zoneLots.ts';
-import { desertLotModel, type DesertTradition } from './models/desertStyle.ts';
+import { desertLotModel } from './models/desertStyle.ts';
+import { epochLotModel, isEpochStyle } from './models/europeHomes.ts';
+import type { LocalStyle } from './models/buildingModels.ts';
 
 /** Giro do lote (frente +z) para o lado da rua: sul, norte, leste, oeste. */
 const FACE_ROT = [0, Math.PI, Math.PI / 2, -Math.PI / 2];
@@ -91,8 +93,8 @@ export class LotLayer {
     private readonly width: number,
     _height: number,
     private readonly heightAt: (x: number, z: number) => number,
-    /** Mapa Deserto (16/12): casas térreas da tradição da nação dona (`models/desertStyle.ts`). */
-    private readonly tradition: (owner: number) => DesertTradition | null = () => null,
+    /** Casas no jeito da nação dona: tradição do mapa Deserto ou região da Grande Guerra (que vale também nos prédios). */
+    private readonly tradition: (owner: number) => LocalStyle | null = () => null,
   ) {
     void _height;
     this.group.name = 'zone-lots';
@@ -127,8 +129,11 @@ export class LotLayer {
     const pos = new THREE.Vector3();
     for (const e of groups.values()) {
       // no Deserto, a casa térrea vira casa de pátio da tradição (no lote fundo, a outra casa da mesma tradição atrás)
-      const style = e.kind === 'res' && e.level < 2 ? this.tradition(e.owner) : null;
-      const model = style
+      const local = e.kind === 'res' ? this.tradition(e.owner) : null;
+      const style = e.level < 2 && !isEpochStyle(local) ? local : null;
+      const model = isEpochStyle(local)
+        ? epochLotModel(local, e.variant, e.level, e.stage, e.back)
+        : style
         ? desertLotModel(style, e.variant + (e.back ? 1 : 0), e.back)
         : lotModelStaged(e.kind, e.variant, e.level, e.stage, e.back);
       const parts: [THREE.BufferGeometry, THREE.Material][] = [[model.body, buildingBodyMaterial()]];

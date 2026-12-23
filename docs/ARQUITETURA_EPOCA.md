@@ -1,0 +1,44 @@
+# Moradias da Grande Guerra, 1914–1945 (23/12)
+
+Pedido do responsável, com fotos de referência (Berlim, Bruxelas, Gante e uma casa de campo italiana): a Europa não pode
+virar uma cidade de prédios uniformes. Casa, residencial e lotes residenciais seguem a **região do país**, em qualquer
+mapa, só na Grande Guerra. O jogo normal e o mapa Deserto não mudam.
+
+Código: `src/game/render/models/europeHomes.ts`. Só aparência: nenhuma regra lê o estilo.
+
+## Regiões (`epochStyleOf`)
+
+| Região | Países | O que identifica de longe |
+|---|---|---|
+| `france` | França | pedra clara, mansarda de ardósia com lucarnas, varanda corrida de ferro |
+| `flanders` | Bélgica | tijolo com faixas claras, fachada estreita com empena em degraus, janela de sacada em madeira |
+| `central` | Alemanha, Áustria-Hungria (Áustria e Hungria) | bloco de aluguel alto, base rusticada, frontões, portal em arco, torreão de esquina; no campo, enxaimel |
+| `britain` | Reino Unido, Canadá, Austrália, Estados Unidos | fileira de tijolo, vergas brancas, janela saliente, chaminés com potes, jardinzinho |
+| `east` | Rússia, Polônia, Finlândia, Romênia, Bulgária, Sérvia, Japão, China | casa de troncos com janela entalhada; na cidade, reboco colorido e telhado de chapa |
+| `med` | Itália, Grécia, Portugal, Albânia, Otomano, Brasil, Sião | reboco claro, cantos de pedra, venezianas, telha cerâmica |
+
+**Provisório:** Japão, China, Sião, Império Otomano e Brasil usam a família da região em que começam no mapa Europa ou a
+mais próxima. Não é a arquitetura deles; se o responsável quiser, cada um ganha a sua.
+
+## Estágios
+
+O estágio é o da arquitetura evolutiva (`shared/sim/architecture.ts`):
+
+| Estágio | Casa | Residencial |
+|---|---|---|
+| 1 (1914) | casa do campo com horta, varal e cerca | quarteirão popular, sem enfeite, com pátio, galpão e varal |
+| 2 (1914) | casa da cidade ou par geminado | quarteirão ornamentado: 3 a 5 andares, loja, ala lateral, esquina, pátio |
+| 3 ou mais (1939) | casa de subúrbio dos anos 1930, com jardim | conjunto habitacional liso em volta do gramado |
+
+Na Primeira Guerra a era trava o estágio em 2. O estágio 3 está pronto e testado, mas só aparece quando existir a virada
+para a Segunda.
+
+Os lotes ocupam a frente toda da rua, então vizinhos formam fileira; um em cada quatro é uma casa solta. O cartão
+Arquitetura segue valendo: fachada = sacadas, telhado = duas ou quatro águas (mansarda na França), tons = paleta da região.
+
+## Regras de arte
+- Nenhum símbolo, letreiro ou bandeira; nada religioso. A cor da nação fica na porta, no toldo e na roupa do varal.
+- Sem carro, painel solar ou ar-condicionado.
+- Até 6,3 mil triângulos por quarteirão e 2,9 mil por lote com fundos. Relevos de parede não têm verso (`put`, `disc`).
+
+Teste: `src/test/arquiteturaEpoca.test.ts`.

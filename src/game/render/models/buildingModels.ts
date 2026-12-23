@@ -1,3 +1,4 @@
+import { epochHome, isEpochStyle, type EpochStyle } from './europeHomes.ts';
 import { BUILDINGS } from '../../../../shared/sim/config.ts';
 import { isArchType, type ArchStyle } from '../../../../shared/sim/architecture.ts';
 import { archModel, desertArchExtras, dusty } from './archBuildings.ts';
@@ -171,6 +172,9 @@ function mergeLayer(base: THREE.BufferGeometry, extra: THREE.BufferGeometry): TH
   return merged;
 }
 
+/** Jeito local de construir: a tradição do mapa Deserto ou a região da Grande Guerra. */
+export type LocalStyle = DesertTradition | EpochStyle;
+
 /**
  * Modelo do edifício no nível e especialização dados. Nível 1 (ou classe sem módulos) é o modelo
  * base; acima disso, os módulos de melhoria entram na mesma geometria, e as peças pequenas numa
@@ -180,10 +184,23 @@ export function buildingModel(
   type: BuildingType,
   level = 1,
   spec: SpecId | null = null,
-  tradition: DesertTradition | null = null,
+  tradition: LocalStyle | null = null,
   arch: { stage: number; style: ArchStyle } | null = null,
   era = 1,
 ): BuildingModel {
+  // Grande Guerra (23/12, `europeHomes.ts`): casa e residencial no jeito da região do país; o resto segue o de sempre
+  if (isEpochStyle(tradition)) {
+    if (type !== 'house' && type !== 'residential') return buildingModel(type, level, spec, null, arch, era);
+    const st = Math.max(1, Math.min(3, Math.round(arch?.stage ?? 1)));
+    const s = arch?.style ?? { f: 0, r: 0, p: 0 };
+    const key = `epoch|${type}|${tradition}|${st}|${s.f}|${s.r}|${s.p}`;
+    let m = variants.get(key);
+    if (!m) {
+      const built = epochHome(type, tradition, st, s);
+      variants.set(key, (m = { base: built.base, detail: null, moving: null, height: built.height }));
+    }
+    return m;
+  }
   // arquitetura evolutiva (18/12, `archBuildings.ts`): casa, residencial, fazenda e escola pelo estágio e pelo estilo; o
   // nível de melhoria não cola módulos nelas (ele entra na pontuação do estágio)
   if (arch && isArchType(type)) {

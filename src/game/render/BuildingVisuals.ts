@@ -8,11 +8,10 @@ import { HealthBar, selectionRing } from './HealthBar.ts';
 import { eraLayerMaterial, accentMaterial, buildingBodyMaterial, withFog, type BodyTone } from './materials.ts';
 import type { EraAnchors } from './models/hq.ts';
 import { cinematicSmokeTexture, smokeTexture, volumetricSmokeTexture } from './textures.ts';
-import { animRestPivot, buildingModel, type BuildingModel, type ModelAnim } from './models/buildingModels.ts';
+import { animRestPivot, buildingModel, type BuildingModel, type LocalStyle, type ModelAnim } from './models/buildingModels.ts';
 import { PUMP, pumpPose } from './models/pumpjack.ts';
 import { cropCell } from './models/crops.ts';
 import { buildEraProps, roofSampler, type EraProps } from './models/eraProps.ts';
-import type { DesertTradition } from './models/desertStyle.ts';
 import { SpaceLaunch } from './SpaceLaunch.ts';
 import type { SpecId } from '../../../shared/sim/upgrades.ts';
 import { C, PartBuilder, type ModelLayers } from './models/kit.ts';
@@ -87,8 +86,8 @@ export interface BuildingVisualOptions {
   lodDistance?: number;
   /** Giro do modelo em torno de y (ex.: porto com o cais virado para a água). */
   facing?: number;
-  /** Mapa Deserto (16/12): tradição arquitetônica da nação dona (`models/desertStyle.ts`); fora dele, nada. */
-  tradition?: DesertTradition | null;
+  /** Jeito local da nação dona: tradição do mapa Deserto (`models/desertStyle.ts`) ou região da Grande Guerra (`models/europeHomes.ts`). */
+  tradition?: LocalStyle | null;
   /** Arquitetura evolutiva (18/12): estágio e estilo iniciais (casa, residencial, fazenda e escola). */
   arch?: { stage: number; style: ArchStyle } | null;
 }
@@ -993,7 +992,7 @@ export class PlacementGhost {
   private readonly mats: THREE.MeshStandardMaterial[];
   private valid = true;
 
-  constructor(type: BuildingType, cellSize: number, owner: number, tradition: DesertTradition | null = null) {
+  constructor(type: BuildingType, cellSize: number, owner: number, tradition: LocalStyle | null = null) {
     const s = BUILDINGS[type].size * cellSize;
     this.base = new THREE.Mesh(new THREE.BoxGeometry(s, 0.08, s), mat.ghostOk());
     this.base.position.y = 0.05;

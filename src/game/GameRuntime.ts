@@ -40,7 +40,7 @@ import { BIOME_TINT, buildTerrain, type TerrainHandle } from './render/TerrainFa
 import type { VehicleGround } from './render/vehicleMotion.ts';
 import type { Dock } from './render/caravanDock.ts';
 import { climateUniforms, cloudUniforms, disposeMaterials, fogUniforms, setCloudShadows, weatherUniforms, windUniforms } from './render/materials.ts';
-import { disposeBuildingModels } from './render/models/buildingModels.ts';
+import { disposeBuildingModels, type LocalStyle } from './render/models/buildingModels.ts';
 import { disposeCitizenModel, disposeUnitModels, unitModel, unitModelKey } from './render/models/unitModels.ts';
 import { setSoldierTheater, WEAPON_PROFILES } from './render/models/soldiers.ts';
 import { NuclearBlast } from './render/NuclearBlast.ts';
@@ -58,6 +58,7 @@ import { MineLayer } from './render/MineLayer.ts';
 import { RoadPreview } from './render/RoadPreview.ts';
 import { PowerGridLayer } from './render/PowerGridLayer.ts';
 import { traditionFor, type DesertTradition } from './render/models/desertStyle.ts';
+import { disposeEpochLots, epochStyleOf, type EpochStyle } from './render/models/europeHomes.ts';
 import { RoadLayer } from './render/RoadLayer.ts';
 import { LotLayer, ZoneOverlay } from './render/ZoneLayers.ts';
 import { TowedCrewLayer, setTowedCrewLayer } from './render/towedRig.ts';
@@ -472,6 +473,7 @@ export class GameRuntime {
     // trilha própria do mapa Deserto (1.8.48): Mahtob, Ẓufār e Uzaq Yollar na construção, Zawal e Rihla no combate
     audio.setMusicTheater(this.map.kind === 'desert' ? 'desert' : 'default');
     this.mySlot = match.yourSlot;
+    for (const p of match.players) this.epochStyles[p.slot] = epochStyleOf(p.countryId);
     this.climate = matchClimate(
       match.players.map((p) => p.countryId),
       match.mapKind,
@@ -575,7 +577,7 @@ export class GameRuntime {
     this.scene.add(this.traffic.group);
     this.zoneOverlay = new ZoneOverlay(this.map.cellSize, this.map.width, (x, z) => this.groundHeight(x, z));
     this.scene.add(this.zoneOverlay.mesh);
-    this.lotLayer = new LotLayer(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.groundHeight(x, z) + 0.04, (owner) => this.desertTradition(owner));
+    this.lotLayer = new LotLayer(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.groundHeight(x, z) + 0.04, (owner) => this.localStyle(owner));
     this.scene.add(this.lotLayer.group);
     if (this.map.spring) {
       this.springLayer = new SpringLayer(this.map.spring, this.map.cellSize, (x, z) => this.groundHeight(x, z));
@@ -697,7 +699,7 @@ export class GameRuntime {
     window.setTimeout(() => {
       if (this.disposed || this.battleOp !== null) return;
       // poucas por quadro e sem esperar a placa de vídeo (19/12): a entrada na partida não trava
-      renderThumbnails(this.renderer, this.mySlot, () => !this.disposed)
+      renderThumbnails(this.renderer, this.mySlot, () => !this.disposed, this.epochStyles[this.mySlot] ?? null)
         .then((thumbs) => {
           if (this.disposed) return;
           useHudStore.getState().set({ thumbs });
@@ -817,6 +819,11 @@ export class GameRuntime {
     if (buildingIds.length) this.send({ type: 'set_style', buildingIds: buildingIds.slice(0, 60), style });
   }
 
+  /** Jeito local de construir do dono: a tradição do Deserto ou, na Grande Guerra, a região do país. */
+  private localStyle(owner: number): LocalStyle | null {
+    return this.epochStyles[owner] ?? this.desertTradition(owner);
+  }
+  private epochStyles: (EpochStyle | null)[] = [];
   private desertTradition(owner: number): DesertTradition | null {
     return this.map.kind === 'desert' && owner >= 0 ? traditionFor(owner) : null;
   }
@@ -1107,7 +1114,7 @@ export class GameRuntime {
           level: b.level,
           spec: b.spec,
           era: s.players.find((p) => p.slot === b.owner)?.era ?? 1,
-          tradition: this.desertTradition(b.owner),
+          tradition: this.localStyle(b.owner),
           arch: this.archOf(b),
           // celular: os detalhes pequenos das melhorias somem mais cedo ao afastar a câmera
           lodDistance: this.opts.profile.terrain === 'low' ? 50 : 80,
@@ -3775,7 +3782,7 @@ export class GameRuntime {
   startPlacement(type: BuildingType): void {
     this.setMode({ kind: 'place', buildingType: type, valid: false, reason: null, yield: null });
     this.ghost?.dispose();
-    this.ghost = new PlacementGhost(type, this.map.cellSize, this.mySlot, this.desertTradition(this.mySlot));
+    this.ghost = new PlacementGhost(type, this.map.cellSize, this.mySlot, this.localStyle(this.mySlot));
     this.scene.add(this.ghost.group);
     this.showPowerArea(type);
     if (useHudStore.getState().touchUi || (this.ghostAt.x === 0 && this.ghostAt.y === 0)) {
@@ -5901,6 +5908,7 @@ export class GameRuntime {
       for (const v of this.dying.splice(0)) v.dispose();
     disposeAirModels();
     disposeBuildingModels();
+    disposeEpochLots();
     disposeMaterials();
     disposeTextures();
     weatherUniforms.uGrime.value = null;

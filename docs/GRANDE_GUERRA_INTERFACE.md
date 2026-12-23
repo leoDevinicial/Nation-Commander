@@ -106,3 +106,5 @@ Mapa Europa, só desta época: `docs/MAPA_EUROPA.md`.
 - O nome da capital sobre o mapa 3D, os nomes das eras nos botões, os prédios e as tropas ainda são os do jogo normal.
 - O aviso de repúdio da primeira abertura ainda não foi feito.
 - A virada da Primeira para a Segunda ainda não existe na partida: `setEpoch(2, dia)` já troca tudo, falta quem o chame.
+
+Moradias por região (23/12): `docs/ARQUITETURA_EPOCA.md`.
