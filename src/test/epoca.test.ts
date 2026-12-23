@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import w1914 from '../../public/epoca/world-1914.json?raw';
 import w1939 from '../../public/epoca/world-1939.json?raw';
-import { GREAT_WAR_NATIONS, greatWarByKey, secondWarPaths } from '../../shared/data/greatWar.ts';
+import { CAPITALS, FREE_IN_GAME, GREAT_WAR_NATIONS, greatWarByKey, secondWarPaths } from '../../shared/data/greatWar.ts';
 import { formatDate, setScenarioStart } from '../lib/format.ts';
 import labels from '../ui/epoch/mapLabels.json';
 import { dayOf, epochDate, localDate } from '../ui/epoch/epoch.ts';
@@ -78,6 +78,42 @@ describe('Grande Guerra: interface de época', () => {
         expect(l?.text, `${n.stages[i]!.name} em ${year}`).toBeTruthy();
         for (const b of l!.boxes) expect(b[2]! > 0 && b[3]! > 0, l!.text).toBe(true);
       }
+    }
+  });
+
+  it('cada país tem a capital marcada dentro do próprio desenho, e a ficha diz o mesmo nome', () => {
+    for (const [i, year] of [1914, 1939].entries()) {
+      const e = (i + 1) as 1 | 2;
+      const { features, scale } = load(year);
+      const stages = GREAT_WAR_NATIONS.flatMap((n) => (e === 1 ? [n.stages[0]] : secondWarPaths(n)));
+      expect(new Set(CAPITALS[e].map((c) => c.key))).toEqual(new Set(stages.map((x) => x.key)));
+      for (const st of stages) expect(CAPITALS[e].filter((c) => c.key === st.key).map((c) => c.name).join(' e '), st.name).toBe(st.capital);
+      for (const c of CAPITALS[e]) {
+        // dentro do desenho, ou a menos de 0,35° dele (o contorno é simplificado e várias capitais ficam no litoral)
+        let inside = false;
+        let near = 9;
+        for (const ring of features.find((f) => f.k === c.key)!.p.flat()) {
+          const pts: [number, number][] = [];
+          let x = 0;
+          let y = 0;
+          for (let k = 0; k < ring.length; k += 2) pts.push([(x += ring[k]!) / scale, (y += ring[k + 1]!) / scale]);
+          pts.forEach(([ax, ay], k) => {
+            const [bx, by] = pts[(k + 1) % pts.length]!;
+            if (ay > c.lat !== by > c.lat && c.lon < ((bx - ax) * (c.lat - ay)) / (by - ay) + ax) inside = !inside;
+            const t = Math.max(0, Math.min(1, ((c.lon - ax) * (bx - ax) + (c.lat - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
+            near = Math.min(near, Math.hypot(ax + (bx - ax) * t - c.lon, ay + (by - ay) * t - c.lat));
+          });
+        }
+        expect(inside || near < 0.35, `${c.name} em ${year} (${near.toFixed(2)}°)`).toBe(true);
+      }
+    }
+  });
+
+  it('nenhum país do modo está anexado no mapa', () => {
+    for (const [i, year] of [1914, 1939].entries()) {
+      const e = (i + 1) as 1 | 2;
+      for (const f of load(year).features) if (greatWarByKey(e, f.k)) expect(f.o, `${f.k} em ${year}`).toBeUndefined();
+      for (const k of FREE_IN_GAME[e]) expect(greatWarByKey(e, k), k).toBeDefined();
     }
   });
 

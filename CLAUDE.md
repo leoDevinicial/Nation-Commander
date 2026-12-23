@@ -361,7 +361,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Versão de teste em .exe (23/12, `docs/VERSAO_EXE.md`): `bash scripts/desktop/montar.sh` empacota o jogo contra a IA para Windows; não publica nada.
 - Grande Guerra (1914–1945, `docs/GRANDE_GUERRA_INTERFACE.md`, 22/12): modo em construção; 23/12: opção **Época** na sala, com os 24 países
   de 1914 jogáveis (`Room.epoch`; código por etapa `W1-DEU`/`W2-SUN`, `greatWarId`; dados em `shared/data/greatWarPlay.ts`; sem avanço de era, `Simulation.maxEra`);
-  tropas e prédios ainda são os de hoje. Interface em (`src/ui/epoch/`, pele em `epoch.css` sob `[data-epoch]`, mapa-múndi de 1914/1939, 24 países em `shared/data/greatWar.ts`). Nunca símbolo em tropa,
+  tropas e prédios ainda são os de hoje. Interface em (`src/ui/epoch/`, pele em `epoch.css` sob `[data-epoch]`, mapa-múndi de 1914/1939, 24 países em `shared/data/greatWar.ts`, capitais em `CAPITALS`; ninguém começa anexado, `FREE_IN_GAME`). Nunca símbolo em tropa,
   veículo ou prédio; bandeira só na ficha do país. Ícone novo na HUD: passar por `EpochOr`.
   Dados por época, texto de estudo e jornal em `src/ui/epoch/historia.ts` (quatro línguas ali mesmo, com fonte): líder nunca em destaque, só fato neutro no texto. Não muda o jogo normal.
 - Moradias da Grande Guerra (`docs/ARQUITETURA_EPOCA.md`, 23/12): casa, residencial e lotes seguem a região do país (`epochStyleOf`, seis famílias em

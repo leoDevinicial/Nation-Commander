@@ -1,7 +1,7 @@
 """Lugar dos nomes no mapa da Grande Guerra: para cada país, a maior caixa de texto que cabe dentro do desenho dele.
 Uso: python3 scripts/epoca-nomes.py public/epoca src/ui/epoch/mapLabels.json   (shapely, numpy)
 Caixa = [x, y, largura, altura, giro em graus], em unidades do mapa (`project` de worldMap.ts)."""
-import json, math, sys
+import json, math, re, sys
 from multiprocessing import Pool
 import numpy as np
 from shapely import affinity
@@ -28,7 +28,7 @@ BOTH = [('ALB', 'Albânia', 2, 80, 0), ('USA', 'Estados Unidos', 1, 0, 0), ('CAN
         ('ESP', 'Espanha', 2, 0, 0), ('ARG', 'Argentina', 3, 90, 0), ('MEX', 'México', 3, 40, 0), (IND, 'Índia Britânica', 3, 0, 0), ('SWE', 'Suécia', 3, 80, 0), (WAF, 'África Ocidental Francesa', 3, 0, 0),
         ('COD', 'Congo Belga', 3, 0, 0), ('ZAF', 'África do Sul', 3, 0, 0), ('ETH', 'Etiópia', 3, 0, 0), ('LBY', 'Líbia', 3, 0, 0)]
 SPEC = {1914: [('RUS', 'Império Russo', 0, 0, 0), ('OTT', 'Império Otomano', 2, 0, 0), ('DEU', 'Império Alemão', 2, 0, 0), ('AUH', 'Áustria-Hungria', 2, 0, 0), ('SRB', 'Sérvia', 2, 80, 0), ('THA', 'Sião', 2, 0, 0), ('IRN', 'Pérsia', 3, 0, 0)] + BOTH,
-        1939: [('SUN', 'União Soviética', 0, 0, 0), ('TUR', 'Turquia', 2, 0, 0), ('DEU', 'Alemanha', 2, 0, 0), ('HUN', 'Hungria', 2, 25, 0), ('AUT', 'Áustria', 3, 25, 0), ('YUG', 'Iugoslávia', 2, 50, 0), ('THA', 'Tailândia', 2, 30, 0), ('IRN', 'Irã', 3, 0, 0), ('_MCK', 'Manchúria', 3, 0, 0)] + BOTH}
+        1939: [('SUN', 'União Soviética', 0, 0, 0), ('TUR', 'Turquia', 2, 0, 0), ('DEU', 'Alemanha', 2, 0, 0), ('HUN', 'Hungria', 2, 25, 0), ('AUT', 'Áustria', 2, 25, 0), ('YUG', 'Iugoslávia', 2, 50, 0), ('THA', 'Tailândia', 2, 30, 0), ('IRN', 'Irã', 3, 0, 0), ('_MCK', 'Manchúria', 3, 0, 0)] + BOTH}
 
 
 def load(year):
@@ -47,6 +47,8 @@ def load(year):
 
 # maior corpo de cada degrau na visão inteira (px em ~290 px por unidade): caixa maior que isso não ajuda, melhor centrar
 CAP = [23, 19, 12.5, 10]
+# folga em volta do ponto da capital: a menor só nos países em que a maior deixaria o nome ilegível (Bélgica, Albânia)
+DOTS, KEEP = (.0065, .004), .6
 
 TILT = -8
 
@@ -82,11 +84,24 @@ def best(poly, aspect, turn, limit, tilt=0):
 
 
 def one(job):
-    ps, key, text, rank, turn, loose = job
+    free = layout((*job[:6], ()))
+    if not job[6]: return free
+    for dot in DOTS:
+        clear = layout(job, dot)
+        ok = [c if c and c[2] > f[2] * KEEP else None for c, f in zip(clear['boxes'], free['boxes'])]
+        if ok[-1]: break
+    clear['boxes'] = [o or c or f for o, c, f in zip(ok, clear['boxes'], free['boxes'])]
+    return clear
+
+
+def layout(job, dot=0):
+    ps, key, text, rank, turn, loose, caps = job
     big = unary_union([p.buffer(.004, quad_segs=1) for p in ps]) if ' ' in key else max(ps, key=lambda p: p.area)
     if big.geom_type != 'Polygon': big = max(big.geoms, key=lambda p: p.area)
     # lagos e baías fechadas não contam como borda
     poly = Polygon(big.exterior).buffer(loose).simplify(.0015)
+    for c in caps: poly = poly.difference(Point(*c).buffer(dot, quad_segs=3))
+    if poly.geom_type != 'Polygon': poly = max(poly.geoms, key=lambda p: p.area)
     em = .92 if rank < 2 else .66
     lim = lambda n: n * em * CAP[rank] / 290 / .86
     words = text.split(' '); boxes = [best(poly, len(text) * em / .95, turn, lim(len(text)))]
@@ -102,11 +117,14 @@ def one(job):
 
 
 if __name__ == '__main__':
+    src = open('shared/data/greatWar.ts').read(); num = r'([A-Z]{3}), [^,;`\']+, (-?[\d.]+), (-?[\d.]+)'
+    lines = {k: re.findall(num, re.search(p, src).group(1)) for k, p in (('same', r"const SAME = '([^']+)'"), (1914, r'  1: at\(`([^`]+)`'), (1939, r'  2: at\(`([^`]+)`'))}
+    dots = lambda y, k: [project(float(a), float(b)) for c, a, b in lines['same'] + lines[y] if c == k]
     out = {}
     with Pool(4) as pool:
         for y in SPEC:
             F = load(y)
-            out[y] = pool.map(one, [(sum((F.get(k, []) for k in s[0].split()), []), *s) for s in SPEC[y] if any(k in F for k in s[0].split())], 1)
+            out[y] = pool.map(one, [(sum((F.get(k, []) for k in s[0].split()), []), *s, dots(y, s[0])) for s in SPEC[y] if any(k in F for k in s[0].split())], 1)
     open(sys.argv[2], 'w').write('{\n' + ',\n'.join(f'  "{y}": [\n' + ',\n'.join('    ' + json.dumps(l, ensure_ascii=False) for l in L) + '\n  ]' for y, L in out.items()) + '\n}\n')
     for y in out:
         for l in out[y]: print(y, l['text'], l['boxes'])

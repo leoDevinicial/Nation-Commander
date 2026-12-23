@@ -42,7 +42,11 @@ Celular: `grande_guerra/5_celular_hud.webp` e `6_celular_mapa.webp`.
 Império Alemão → Alemanha (Terceiro Reich); Áustria-Hungria → **Áustria ou Hungria, à escolha do jogador**; Império Otomano → Turquia; Bulgária; Reino Unido; França;
 Império Russo → União Soviética; Itália; Estados Unidos; Japão; Sérvia → Iugoslávia; Bélgica; Romênia; Grécia; Portugal; Brasil;
 Canadá; Austrália; China; Sião → Tailândia. Mais Polônia, Finlândia e
-Albânia, pedidas depois, e a Espanha (23/12): 24 ao todo. A Espanha não entrou em nenhuma das duas guerras; na partida joga como as outras. A Albânia é independente em 1914 e está sob ocupação italiana em 1939 (peça própria, cor da Itália).
+Albânia, pedidas depois, e a Espanha (23/12): 24 ao todo. A Espanha não entrou em nenhuma das duas guerras; na partida joga como as outras.
+
+**Ninguém começa anexado** (decisão do responsável, 23/12): Áustria e Albânia são países próprios no mapa de 1939, com cor própria, e Polônia e
+Finlândia são independentes no jogo já em 1914 (`FREE_IN_GAME`). O texto de estudo conta o que aconteceu de verdade e a ficha avisa
+que no jogo é diferente. A Sérvia continua como Iugoslávia na Segunda (bandeira escolhida pelo responsável), com a capital em Belgrado.
 
 A escolha da Áustria-Hungria (decisão do responsável, 22/12) já está nos dados (`choice`, `secondWarPaths`), na ficha e no mapa de 1939;
 a tela que pergunta ao jogador entra com o avanço de era do modo.
@@ -91,7 +95,14 @@ sem borda, na proporção de cada uma; tabela `PHOTO` em `EpochFlag.tsx`):
 - **Em desenho próprio:** Alemanha (tricolor), Japão e a Polônia da Primeira.
 - Conferir a licença das imagens antes de publicar o modo.
 
+## Capitais no mapa (23/12, lista do responsável)
+`CAPITALS` em `greatWar.ts`, desenho em `drawCapitals` (`worldMap.ts`): anel e ponto, como nos atlas; a do país escolhido em latão e
+sempre com nome, as outras com nome ao aproximar, onde houver espaço. Tocar no ponto abre a ficha (`pickCapital`). A Áustria-Hungria
+tem duas. Pela lista: Petrogrado (São Petersburgo até setembro de 1914) e Camberra (o Parlamento ainda ficava em Melbourne); a ficha
+explica as duas. Polônia (Varsóvia) e Finlândia (Helsinque) não estavam na lista e entraram pelo mesmo critério.
+
 ## Nomes no mapa
+Os nomes desviam do ponto da capital (`DOTS` no script).
 O lugar e o tamanho dos nomes são calculados, não postos à mão: `scripts/epoca-nomes.py public/epoca src/ui/epoch/mapLabels.json`
 acha, para cada país, a maior caixa que cabe dentro do desenho dele (uma ou duas linhas, girada só onde o país pede). O
 `drawLabels` escolhe a quebra, respeita um teto por degrau (4 tamanhos) e deixa folga até a borda; nome que não cabe legível só

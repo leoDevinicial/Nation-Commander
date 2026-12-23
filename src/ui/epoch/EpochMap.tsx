@@ -17,7 +17,7 @@ import { EpochFlag } from './EpochFlag.tsx';
 import { EpochIcon, type EpochIconName } from './EpochIcon.tsx';
 import { LABELS, say } from './historia.ts';
 import { usePaperStore } from './paperStore.ts';
-import { GLOBE, drawMap, loadWorldMap, pick, project, type View, type WorldMap } from './worldMap.ts';
+import { GLOBE, drawMap, loadWorldMap, pick, pickCapital, project, type View, type WorldMap } from './worldMap.ts';
 
 const MENU: { label: string; icon: EpochIconName; tab: string }[] = [
   { label: 'Nação', icon: 'nation', tab: 'overview' },
@@ -203,12 +203,14 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
   // arrastar move, dois dedos aproximam, toque curto escolhe
   const ptr = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(0);
-  const choose = (canvas: HTMLCanvasElement, x: number, y: number) => {
+  const choose = (canvas: HTMLCanvasElement, x: number, y: number, k: number) => {
     if (!map) return;
+    const capital = pickCapital(epoch, x, y, 5 / k);
+    if (capital) return setSelected(capital);
     const f = pick(canvas.getContext('2d')!, map, x, y);
-    // peça com ficha própria (a Áustria anexada) vale por ela; colônia abre a do dono
-    const k = f && (greatWarByKey(epoch, f.key) ? f.key : (f.owner ?? f.key));
-    setSelected(k && greatWarByKey(epoch, k) ? k : null);
+    // peça com ficha própria (a Áustria, na Segunda) vale por ela; colônia abre a do dono
+    const key = f && (greatWarByKey(epoch, f.key) ? f.key : (f.owner ?? f.key));
+    setSelected(key && greatWarByKey(epoch, key) ? key : null);
   };
 
   const nation = selected ? greatWarByKey(epoch, selected) : undefined;
@@ -254,7 +256,7 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
             ptr.current.delete(e.pointerId);
             if (moved.current < 6) {
               const p = toMap(e);
-              choose(e.currentTarget, p.x, p.y);
+              choose(e.currentTarget, p.x, p.y, view.current.k);
             }
           }}
           onPointerCancel={(e) => ptr.current.delete(e.pointerId)}
@@ -289,7 +291,7 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
             const r = e.currentTarget.getBoundingClientRect();
             const [x, y] = project(EUROPE.lon, EUROPE.lat);
             const k = r.width / EUROPE.span;
-            choose(e.currentTarget, x + (e.clientX - r.left - r.width / 2) / k, y + (e.clientY - r.top - r.height / 2) / k);
+            choose(e.currentTarget, x + (e.clientX - r.left - r.width / 2) / k, y + (e.clientY - r.top - r.height / 2) / k, k);
           }}
         />
       </Frame>

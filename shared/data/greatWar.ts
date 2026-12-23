@@ -37,12 +37,12 @@ const s = (name: string, official: string, capital: string, government: string, 
 
 export const GREAT_WAR_NATIONS: readonly GreatWarNation[] = [
   n('DEU', 'DEU', s('Império Alemão', 'Império Alemão', 'Berlim', 'Monarquia', '1 ago 1914'), s('Alemanha', 'Reich Alemão (Terceiro Reich)', 'Berlim', 'Ditadura nazista', '1 set 1939')),
-  n('AUH', 'AUT', s('Áustria-Hungria', 'Império Austro-Húngaro', 'Viena e Budapeste', 'Monarquia dual', '28 jul 1914'), s('Hungria', 'Reino da Hungria', 'Budapeste', 'Regência autoritária', '27 jun 1941', 'HUN'), s('Áustria', 'Parte da Alemanha desde 1938', 'Viena', 'Sob domínio alemão', 'Anexada em 12 mar 1938', 'AUT')),
+  n('AUH', 'AUT', s('Áustria-Hungria', 'Império Austro-Húngaro', 'Viena e Budapeste', 'Monarquia dual', '28 jul 1914'), s('Hungria', 'Reino da Hungria', 'Budapeste', 'Regência autoritária', '27 jun 1941', 'HUN'), s('Áustria', 'Estado Federal da Áustria', 'Viena', 'Governo autoritário', 'Não entrou como país próprio', 'AUT')),
   n('OTT', 'TUR', s('Império Otomano', 'Império Otomano', 'Constantinopla', 'Monarquia', '29 out 1914'), s('Turquia', 'República da Turquia', 'Ancara', 'República de partido único', '23 fev 1945', 'TUR')),
   n('BGR', 'BGR', s('Bulgária', 'Reino da Bulgária', 'Sófia', 'Monarquia', '14 out 1915'), s('Bulgária', 'Reino da Bulgária', 'Sófia', 'Monarquia autoritária', '1 mar 1941')),
   n('GBR', 'GBR', s('Reino Unido', 'Reino Unido da Grã-Bretanha e Irlanda', 'Londres', 'Monarquia parlamentar', '4 ago 1914'), s('Reino Unido', 'Reino Unido da Grã-Bretanha e Irlanda do Norte', 'Londres', 'Monarquia parlamentar', '3 set 1939')),
   n('FRA', 'FRA', s('França', 'República Francesa', 'Paris', 'República', '3 ago 1914'), s('França', 'República Francesa', 'Paris', 'República', '3 set 1939')),
-  n('RUS', 'RUS', s('Império Russo', 'Império Russo', 'São Petersburgo', 'Monarquia', '1 ago 1914'), s('União Soviética', 'União das Repúblicas Socialistas Soviéticas', 'Moscou', 'Ditadura de partido único', '17 set 1939', 'SUN')),
+  n('RUS', 'RUS', s('Império Russo', 'Império Russo', 'Petrogrado', 'Monarquia', '1 ago 1914'), s('União Soviética', 'União das Repúblicas Socialistas Soviéticas', 'Moscou', 'Ditadura de partido único', '17 set 1939', 'SUN')),
   n('ITA', 'ITA', s('Itália', 'Reino da Itália', 'Roma', 'Monarquia parlamentar', '23 mai 1915'), s('Itália', 'Reino da Itália', 'Roma', 'Ditadura fascista', '10 jun 1940')),
   n('USA', 'USA', s('Estados Unidos', 'Estados Unidos da América', 'Washington', 'República', '6 abr 1917'), s('Estados Unidos', 'Estados Unidos da América', 'Washington', 'República', '8 dez 1941')),
   n('JPN', 'JPN', s('Japão', 'Império do Japão', 'Tóquio', 'Monarquia', '23 ago 1914'), s('Japão', 'Império do Japão', 'Tóquio', 'Monarquia militarista', '7 jul 1937')),
@@ -54,13 +54,37 @@ export const GREAT_WAR_NATIONS: readonly GreatWarNation[] = [
   n('ESP', 'ESP', s('Espanha', 'Reino da Espanha', 'Madri', 'Monarquia parlamentar', 'Neutra até o fim'), s('Espanha', 'Estado Espanhol', 'Madri', 'Ditadura militar', 'Não declarou guerra')),
   n('BRA', 'BRA', s('Brasil', 'Estados Unidos do Brasil', 'Rio de Janeiro', 'República', '26 out 1917'), s('Brasil', 'Estados Unidos do Brasil', 'Rio de Janeiro', 'Ditadura (Estado Novo)', '22 ago 1942')),
   n('CAN', 'CAN', s('Canadá', 'Domínio do Canadá', 'Ottawa', 'Domínio britânico', '4 ago 1914'), s('Canadá', 'Domínio do Canadá', 'Ottawa', 'Domínio britânico', '10 set 1939')),
-  n('AUS', 'AUS', s('Austrália', 'Comunidade da Austrália', 'Melbourne', 'Domínio britânico', '4 ago 1914'), s('Austrália', 'Comunidade da Austrália', 'Camberra', 'Domínio britânico', '3 set 1939')),
+  n('AUS', 'AUS', s('Austrália', 'Comunidade da Austrália', 'Camberra', 'Domínio britânico', '4 ago 1914'), s('Austrália', 'Comunidade da Austrália', 'Camberra', 'Domínio britânico', '3 set 1939')),
   n('CHN', 'CHN', s('China', 'República da China', 'Pequim', 'República', '14 ago 1917'), s('China', 'República da China', 'Chongqing', 'República de partido único', '7 jul 1937')),
   n('THA', 'THA', s('Sião', 'Reino do Sião', 'Bangcoc', 'Monarquia', '22 jul 1917'), s('Tailândia', 'Reino da Tailândia', 'Bangcoc', 'Governo militar sob monarquia', '25 jan 1942')),
-  n('POL', 'POL', s('Polônia', 'Terras polonesas sob três impérios', 'Varsóvia', 'Sob domínio estrangeiro', 'Independente em 11 nov 1918'), s('Polônia', 'República da Polônia', 'Varsóvia', 'República autoritária', '1 set 1939')),
-  n('FIN', 'FIN', s('Finlândia', 'Grão-Ducado da Finlândia', 'Helsinque', 'Sob o Império Russo', 'Independente em 6 dez 1917'), s('Finlândia', 'República da Finlândia', 'Helsinque', 'República', '30 nov 1939')),
-  n('ALB', 'ALB', s('Albânia', 'Principado da Albânia', 'Durrës', 'Monarquia', 'Neutra, mas ocupada na guerra'), s('Albânia', 'Reino da Albânia', 'Tirana', 'Sob ocupação italiana', 'Invadida em 7 abr 1939')),
+  n('POL', 'POL', s('Polônia', 'Reino da Polônia', 'Varsóvia', 'Independente no jogo', 'Independente em 11 nov 1918'), s('Polônia', 'República da Polônia', 'Varsóvia', 'República autoritária', '1 set 1939')),
+  n('FIN', 'FIN', s('Finlândia', 'Grão-Ducado da Finlândia', 'Helsinque', 'Independente no jogo', 'Independente em 6 dez 1917'), s('Finlândia', 'República da Finlândia', 'Helsinque', 'República', '30 nov 1939')),
+  n('ALB', 'ALB', s('Albânia', 'Principado da Albânia', 'Durrës', 'Monarquia', 'Neutra, mas ocupada na guerra'), s('Albânia', 'Reino da Albânia', 'Tirana', 'Monarquia', 'Invadida em 7 abr 1939')),
 ];
+
+/**
+ * Países que na época estavam sob domínio de outro e que no jogo são independentes (decisão do responsável, 23/12:
+ * nenhum país começa anexado). A ficha conta o que aconteceu de verdade e avisa que aqui é diferente.
+ */
+export const FREE_IN_GAME: Record<1 | 2, readonly string[]> = { 1: ['POL', 'FIN'], 2: ['AUT', 'ALB'] };
+
+export interface GreatWarCapital {
+  key: string;
+  name: string;
+  lon: number;
+  lat: number;
+}
+const at = (list: string): GreatWarCapital[] =>
+  list.split('; ').map((x) => {
+    const [key, name, lon, lat] = x.split(', ');
+    return { key: key!, name: name!, lon: Number(lon), lat: Number(lat) };
+  });
+const SAME = 'GBR, Londres, -0.13, 51.51; FRA, Paris, 2.35, 48.86; DEU, Berlim, 13.4, 52.52; BGR, Sófia, 23.32, 42.7; ITA, Roma, 12.5, 41.9; USA, Washington, -77.04, 38.9; JPN, Tóquio, 139.69, 35.68; BEL, Bruxelas, 4.35, 50.85; ROU, Bucareste, 26.1, 44.43; GRC, Atenas, 23.73, 37.98; PRT, Lisboa, -9.14, 38.72; ESP, Madri, -3.7, 40.42; BRA, Rio de Janeiro, -43.17, -22.91; CAN, Ottawa, -75.7, 45.42; AUS, Camberra, 149.13, -35.28; THA, Bangcoc, 100.5, 13.75; POL, Varsóvia, 21.01, 52.23; FIN, Helsinque, 24.94, 60.17';
+/** Capitais marcadas no mapa-múndi, por peça (lista do responsável, 23/12). A Áustria-Hungria tem duas. */
+export const CAPITALS: Record<1 | 2, readonly GreatWarCapital[]> = {
+  1: at(`${SAME}; AUH, Viena, 16.37, 48.21; AUH, Budapeste, 19.04, 47.5; OTT, Constantinopla, 28.98, 41.01; RUS, Petrogrado, 30.31, 59.94; SRB, Belgrado, 20.45, 44.79; CHN, Pequim, 116.41, 39.9; ALB, Durrës, 19.45, 41.32`),
+  2: at(`${SAME}; AUT, Viena, 16.37, 48.21; HUN, Budapeste, 19.04, 47.5; TUR, Ancara, 32.86, 39.93; SUN, Moscou, 37.62, 55.75; YUG, Belgrado, 20.45, 44.79; CHN, Chongqing, 106.55, 29.56; ALB, Tirana, 19.82, 41.33`),
+};
 
 /** Caminhos da nação na Segunda Guerra: um só, ou os dois entre os quais o jogador escolhe na virada de era. */
 export const secondWarPaths = (x: GreatWarNation): GreatWarStage[] => (x.choice ? [x.choice, x.stages[1]] : [x.stages[1]]);

@@ -1,5 +1,5 @@
 import type { GreatWarNation, GreatWarStage } from '../../../shared/data/greatWar.ts';
-import { greatWarOf } from '../../../shared/data/greatWar.ts';
+import { FREE_IN_GAME, greatWarOf } from '../../../shared/data/greatWar.ts';
 import { countryBonus } from '../../../shared/sim/countryBonus.ts';
 import { useLangStore } from '../../i18n/index.ts';
 import { localDate } from './epoch.ts';
@@ -42,6 +42,7 @@ export function EpochStudy({ epoch, stage }: { epoch: 1 | 2; stage: GreatWarStag
     <div translate="no">
       <h3 className="mb-1.5 text-[15px] font-semibold text-brass-400">{say(LABELS.study, lang)}</h3>
       <p className="ep-study">{say(study, lang)}</p>
+      {FREE_IN_GAME[epoch].includes(stage.key) && <p className="mt-2 text-[13px] leading-snug text-brass-400">{say(LABELS.free, lang)}</p>}
     </div>
   ) : null;
 }

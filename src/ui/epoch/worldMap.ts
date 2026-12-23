@@ -1,5 +1,5 @@
 import labels from './mapLabels.json';
-import { GREAT_WAR_NATIONS } from '../../../shared/data/greatWar.ts';
+import { CAPITALS, GREAT_WAR_NATIONS } from '../../../shared/data/greatWar.ts';
 
 /**
  * Mapa-múndi da Grande Guerra em canvas 2D: fronteiras de julho de 1914 e de setembro de 1939 (aproximadas, montadas do
@@ -112,7 +112,7 @@ function build(epoch: 1 | 2, raw: Raw): WorldMap {
 
 /** Cores de atlas velho, escolhidas à mão para vizinhos não se confundirem; as colônias herdam a do dono, mais apagada. */
 const TINT: Record<string, string> = {
-  DEU: '#3f4043', AUH: '#a98a54', HUN: '#9b7a4a', OTT: '#5d7356', TUR: '#5d7356', BGR: '#7f6b86', GBR: '#a4605a', FRA: '#51698a', RUS: '#66794f', SUN: '#8a3f38',
+  DEU: '#3f4043', AUH: '#a98a54', HUN: '#9b7a4a', AUT: '#5f8580', OTT: '#5d7356', TUR: '#5d7356', BGR: '#7f6b86', GBR: '#a4605a', FRA: '#51698a', RUS: '#66794f', SUN: '#8a3f38',
   ITA: '#64804f', USA: '#46607c', JPN: '#b08478', SRB: '#8c4c46', YUG: '#8c4c46', BEL: '#b48a43', ROU: '#b69c5b', GRC: '#6b91a3', PRT: '#57724f', ESP: '#b0784a', BRA: '#586b38',
   CAN: '#8e4a45', AUS: '#a98d5e', CHN: '#b09a6c', THA: '#7d6a92', POL: '#a8707a', FIN: '#8399a4', ALB: '#93803f',
 };
@@ -278,7 +278,8 @@ export function drawMap(ctx: CanvasRenderingContext2D, map: WorldMap, view: View
   ctx.lineWidth = (o.plain ? 0.6 : 1.4) * px;
   ctx.stroke(map.outline);
   base();
-  if (o.labels) drawLabels(ctx, map.epoch, at, k, o, P.label);
+  const taken = o.labels ? drawLabels(ctx, map.epoch, at, k, o, P.label) : [];
+  if (!o.plain) drawCapitals(ctx, map.epoch, at, o, taken);
 }
 
 /** Quebra em duas linhas no espaço que mais equilibra as duas. */
@@ -293,7 +294,8 @@ function halves(text: string): string[] | null {
   return best;
 }
 
-function drawLabels(ctx: CanvasRenderingContext2D, epoch: 1 | 2, at: (x: number, y: number) => [number, number], k: number, o: DrawOptions, color: string): void {
+function drawLabels(ctx: CanvasRenderingContext2D, epoch: 1 | 2, at: (x: number, y: number) => [number, number], k: number, o: DrawOptions, color: string): Rect[] {
+  const taken: Rect[] = [];
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   const spaced = 'letterSpacing' in ctx;
@@ -342,7 +344,84 @@ function drawLabels(ctx: CanvasRenderingContext2D, epoch: 1 | 2, at: (x: number,
     ctx.fillStyle = l.rank < 3 ? color : 'rgb(226 216 194 / 0.72)';
     for (const pass of ['strokeText', 'fillText'] as const) lines.forEach((t, i) => ctx[pass](t, dx, (first + lead * i) * size));
     ctx.restore();
+    // área ocupada, em quadrados ao longo da linha (acompanha o giro), para os nomes das capitais desviarem
+    const h = size * (CAP_H + lead * (lines.length - 1)) + 4;
+    const w = pick.em * size;
+    const n = Math.max(1, Math.ceil(w / h));
+    for (let i = 0; i < n; i++) {
+      const d = ((i + 0.5) / n - 0.5) * w;
+      const [tx, ty] = [x + d * Math.cos(box[4]! * RAD), y + d * Math.sin(box[4]! * RAD)];
+      taken.push([tx - h / 2, ty - h / 2, tx + h / 2, ty + h / 2]);
+    }
   }
+  return taken;
+}
+
+type Rect = [x0: number, y0: number, x1: number, y1: number];
+/** Aproximação em que os nomes das capitais aparecem; antes dela, só o do país escolhido. */
+const CAPITAL_ZOOM = 2.4;
+
+/**
+ * Capitais: anel e ponto, a convenção dos atlas. A do país escolhido fica em latão, maior e sempre com nome; as outras
+ * ganham nome ao aproximar, quando há espaço livre em volta.
+ */
+function drawCapitals(ctx: CanvasRenderingContext2D, epoch: 1 | 2, at: (x: number, y: number) => [number, number], o: DrawOptions, taken: Rect[]): void {
+  const list = CAPITALS[epoch]
+    .map((c) => ({ ...c, on: c.key === o.selected, p: at(...project(c.lon, c.lat)) }))
+    .filter(({ p: [x, y] }) => x > -20 && y > -20 && x < o.width + 20 && y < o.height + 20)
+    .sort((a, b) => Number(b.on) - Number(a.on));
+  const r = Math.min(3.6, 1.9 + 0.35 * o.zoom);
+  for (const { p, on } of list) {
+    const [x, y] = p;
+    const q = on ? r + 1.1 : r;
+    taken.push([x - q - 1, y - q - 1, x + q + 1, y + q + 1]);
+    const disc = (radius: number, color: string) => {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    };
+    disc(q + 1, 'rgb(14 11 8 / 0.85)');
+    disc(q, on ? '#f0c878' : '#efe2c6');
+    disc(q * 0.62, '#1a1510');
+    disc(q * 0.34, on ? '#f0c878' : '#efe2c6');
+  }
+  if (!o.labels) return;
+  const size = Math.min(13, 9 + 0.7 * o.zoom) * (o.text ? 0.9 : 1);
+  ctx.textAlign = 'left';
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  for (const { p, on, name } of list) {
+    if (!on && (o.text || o.zoom < CAPITAL_ZOOM)) continue;
+    const said = o.translate ? o.translate(name) : name;
+    ctx.font = `${on ? 700 : 500} ${size}px Besley, Rockwell, Georgia, serif`;
+    const w = ctx.measureText(said).width;
+    const h = size * CAP_H;
+    const g = r + 4;
+    const [x, y] = p;
+    const spots = [[x + g, y - h / 2], [x - g - w, y - h / 2], [x - w / 2, y - g - h], [x - w / 2, y + g], [x + g * 0.7, y - g - h * 0.6], [x + g * 0.7, y + g * 0.6], [x - g * 0.7 - w, y - g - h * 0.6], [x - g * 0.7 - w, y + g * 0.6]] as const;
+    const over = ([a, b]: readonly [number, number]) =>
+      taken.reduce((n, t) => n + Math.max(0, Math.min(a + w + 2, t[2]) - Math.max(a - 2, t[0])) * Math.max(0, Math.min(b + h + 2, t[3]) - Math.max(b - 2, t[1])), 0) + (a < 4 || b < 4 || a + w > o.width - 4 || b + h > o.height - 4 ? 1e4 : 0);
+    const best = spots.map((s) => ({ s, n: over(s) })).sort((a, b) => a.n - b.n)[0]!;
+    if (best.n > 0 && !on) continue;
+    const [a, b] = best.s;
+    taken.push([a, b, a + w, b + h]);
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = 'rgb(14 11 8 / 0.8)';
+    ctx.strokeText(said, a, b + h);
+    ctx.fillStyle = on ? '#f0c878' : 'rgb(239 226 198 / 0.92)';
+    ctx.fillText(said, a, b + h);
+  }
+}
+
+/** Capital tocada: o país dela, quando o toque cai em cima do ponto (os pequenos são difíceis de acertar). */
+export function pickCapital(epoch: 1 | 2, x: number, y: number, reach: number): string | null {
+  let best: string | null = null;
+  for (const c of CAPITALS[epoch]) {
+    const [cx, cy] = project(c.lon, c.lat);
+    const d = Math.hypot(cx - x, cy - y);
+    if (d < reach) [best, reach] = [c.key, d];
+  }
+  return best;
 }
 
 /** País sob o ponto (coordenadas do mapa): a peça e o dono dela. */
