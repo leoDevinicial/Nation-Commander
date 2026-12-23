@@ -64,6 +64,7 @@ import { useAppStore } from '../../state/useAppStore.ts';
 import { buildingEffects, formatUsd as usdShort, maxLevelOf, specDef, upgradeTrack } from '../../../shared/sim/upgrades.ts';
 import { effectiveEra, effectiveMilitaryResearch, effectivePopCap, effectiveTechs, isSandboxMatch, timeText } from '../../state/sandbox.ts';
 import { buildingText, isGreatWarMatch, militaryResearchText, unitText, unlockedBy, useGreatWarMatch, unitName } from '../epoch/arsenal.ts';
+import { isAirfield } from '../../../shared/sim/air.ts';
 import { BUILDING_ERA, ERAS, NEVER, UNIT_ERA, buildingEra, unitEra, eraPhrase, eraTitle, type Era } from '../../../shared/sim/eras.ts';
 import { POWER_GEN, POWER_USE, powerUse } from '../../../shared/sim/power.ts';
 import { MARKET, MARKET_RESOURCES, marketPrice, marketQuote, marketBuyPrice, marketBuyQuote } from '../../../shared/sim/market.ts';
@@ -86,7 +87,7 @@ const BUILD_TABS: { id: BuildTab; label: string; icon: LucideIcon; types: Buildi
   { id: 'civic', label: 'Cívicas', icon: Landmark, types: ['house', 'residential', 'city_hall', 'school', 'university', 'hospital', 'police_station', 'market', 'port', 'honor_commander', 'honor_knight', 'honor_seaman'] },
   { id: 'military', label: 'Militares', icon: Swords, types: ['barracks', 'factory', 'research_center', 'tower', 'tank_trap', 'aa_battery', 'airbase', 'missile_silo', 'iron_dome'] },
   // Grandes Projetos Nacionais (Futuro Próximo)
-  { id: 'projects', label: 'Projetos', icon: Star, types: ['nuclear_plant', 'network_5g', 'hydro_dam', 'financial_center', 'space_center'] },
+  { id: 'projects', label: 'Projetos', icon: Star, types: ['nuclear_plant', 'network_5g', 'hydro_dam', 'financial_center', 'space_center', 'airship_hangar'] },
 ];
 const EMPTY: Stockpile = emptyStockpile();
 
@@ -486,7 +487,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
         {building && building.progress >= 1 && mode.kind === 'normal' && runtime.battleOp === null && upgradeTrack(building.type) && <UpgradeButton runtime={runtime} b={building} />}
         {building && building.progress >= 1 && (building.type === 'barracks' || building.type === 'factory' || building.type === 'port') && <ProduceButtons runtime={runtime} b={building} />}
         {building && building.progress >= 1 && mode.kind === 'normal' && building.type === 'research_center' && runtime.battleOp === null && <ResearchButtons runtime={runtime} b={building} />}
-        {building && building.progress >= 1 && mode.kind === 'normal' && building.type === 'airbase' && <AirbaseButtons runtime={runtime} b={building} />}
+        {building && building.progress >= 1 && mode.kind === 'normal' && isAirfield(building.type) && <AirbaseButtons runtime={runtime} b={building} />}
         {building && building.progress >= 1 && mode.kind === 'normal' && building.type === 'missile_silo' && <SiloButtons runtime={runtime} b={building} />}
         {building && building.progress >= 1 && mode.kind === 'normal' && building.type === 'space_center' && <SpaceButtons runtime={runtime} b={building} />}
       </div>
@@ -1784,7 +1785,7 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
             .join(' · ')}
         </div>
       )}
-      {done && b.type === 'airbase' && <AirbaseInfo b={b} />}
+      {done && isAirfield(b.type) && <AirbaseInfo b={b} />}
       {done && b.type === 'missile_silo' && <SiloInfo b={b} />}
       {done && b.type === 'iron_dome' && b.owner === useHudStore.getState().mySlot && <DomeInfo b={b} />}
       {done && b.type === 'city_hall' && b.owner === useHudStore.getState().mySlot && <CaravanInfo cityId={b.id} />}

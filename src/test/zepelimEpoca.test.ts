@@ -4,6 +4,9 @@ import type { AirView } from '../../shared/sim/snapshot.ts';
 import { AIRSHIP_ALT, Airships } from '../game/render/Airships.ts';
 import type { Effects } from '../game/render/Effects.ts';
 import { AIRSHIP, airshipModel } from '../game/render/models/epochAirship.ts';
+import { HANGAR_MOORS, SHED } from '../game/render/models/epochAirshipHangar.ts';
+import { buildingModel } from '../game/render/models/buildingModels.ts';
+import { EPOCH_STYLES } from '../game/render/models/europeHomes.ts';
 import { airframe } from '../game/render/models/military.ts';
 import { minasGeraes } from '../game/render/models/epochBattleship.ts';
 
@@ -52,11 +55,11 @@ describe('zepelim no mapa', () => {
     expect(m.props).toHaveLength(4);
   });
 
-  it('espera amarrado sobre a base, sobe, voa acima dos aviões, volta e o mesmo dirigível amarra de novo', () => {
+  it('espera dentro do hangar, sai pela boca, voa acima dos aviões, volta e o mesmo dirigível entra de ré, sem atravessar parede', () => {
     const { a, run } = layer();
     run(1, () => [], craft('ready'));
     expect(a.count).toBe(1);
-    expect(a.group.children[0]!.position.y).toBeLessThan(7);
+    expect(a.group.children[0]!.position.y).toBeLessThan(2.2);
     // amarrado, de motores parados: nenhum som
     expect(a.engines()).toHaveLength(0);
     let x = 0;
@@ -66,19 +69,63 @@ describe('zepelim no mapa', () => {
     const watch = () => {
       jumps.push(last.distanceTo(ship.position));
       last.copy(ship.position);
+      // proa, meio e cauda: dentro do volume do galpão, só no corredor do meio e abaixo do teto
+      ship.updateMatrixWorld();
+      for (const k of [-4.6, -2.3, 0, 2.3, 4.6]) {
+        const p = ship.localToWorld(new THREE.Vector3(k, 0, 0));
+        if (Math.abs(p.x - SHED.x) > SHED.half + 0.3 || p.z < SHED.back - 0.3 || p.z > SHED.mouth || p.y > SHED.top + 0.8) continue;
+        expect(Math.abs(p.x - SHED.x), `x em ${p.z.toFixed(1)}`).toBeLessThan(0.7);
+        expect(p.y, `altura em ${p.z.toFixed(1)}`).toBeLessThan(3.6);
+        expect(p.z).toBeGreaterThan(SHED.back + 0.2);
+      }
     };
     run(14, () => [flight({ x: (x += 0.33) })], craft('mission'), watch);
     expect(a.of(7)).toBe(ship);
     expect(ship.position.y).toBeGreaterThan(AIRSHIP_ALT - 1.5);
     expect(a.engines()[0]!.power).toBe(1);
     run(16, () => [flight({ state: 'returning', x: Math.max(0, (x -= 0.33)), vx: -3.3, heading: Math.PI })], craft('mission'), watch);
-    run(30, () => [], craft('maintenance'), watch);
+    run(45, () => [], craft('maintenance'), watch);
     expect(a.count).toBe(1);
     expect(a.group.children[0]).toBe(ship);
-    expect(ship.position.y).toBeLessThan(7);
-    expect(Math.hypot(ship.position.x, ship.position.z)).toBeLessThan(5);
+    const m = HANGAR_MOORS[0]!;
+    expect(ship.position.y).toBeLessThan(m.alt + 0.4);
+    expect(Math.hypot(ship.position.x - m.x, ship.position.z - m.z)).toBeLessThan(0.3);
+    // de proa para a boca
+    expect(ship.localToWorld(new THREE.Vector3(4, 0, 0)).z).toBeGreaterThan(m.z + 3.8);
     // nunca salta nem corre
     expect(Math.max(...jumps)).toBeLessThan(0.45);
+  });
+
+  it('o segundo mora no mastro e não vai para o galpão quando o primeiro sai', () => {
+    const { a, run } = layer();
+    const two = (first: 'ready' | 'mission'): AirView['aircraft'] => [...craft(first), { id: 4, type: 'zeppelin', baseId: 50, state: 'ready', progress: 1, gen: 1 }];
+    run(2, () => [], two('ready'));
+    expect(a.count).toBe(2);
+    const second = a.group.children.filter((c) => c instanceof THREE.Group)[1]!;
+    const home = second.position.clone();
+    expect(home.x).toBeCloseTo(HANGAR_MOORS[1]!.x, 0);
+    let x = 0;
+    run(12, () => [flight({ x: (x += 0.33) })], two('mission'));
+    expect(second.position.distanceTo(home)).toBeLessThan(0.4);
+  });
+
+  it('hangar: cabe no terreno de 6×6, no orçamento, e o mesmo para todos os países', () => {
+    const m = buildingModel('airship_hangar', 1, null, 'france', null, 1);
+    for (const st of EPOCH_STYLES) expect(buildingModel('airship_hangar', 1, null, st, null, 1)).toBe(m);
+    let n = 0;
+    for (const l of [m.base, m.detail!, m.ground!])
+      for (const g of [l.body, l.accent, l.glass]) {
+        const p = g.getAttribute('position');
+        if (!p) continue;
+        n += tris(g);
+        g.computeBoundingBox();
+        const b = g.boundingBox!;
+        expect(Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z)).toBeLessThan(6.1);
+        expect(b.max.y).toBeLessThan(5.4);
+        // o vão da boca fica livre para o dirigível passar
+        for (let i = 0; i < p.count; i++) if (Math.abs(p.getZ(i) - SHED.mouth) < 1.2 && Math.abs(p.getX(i) - SHED.x) < 1.4) expect(p.getY(i) < 0.3 || p.getY(i) > 3.4).toBe(true);
+      }
+    expect(n).toBeLessThan(8300);
   });
 
   it('fica translúcido só quando tapa o que o jogador comanda', () => {

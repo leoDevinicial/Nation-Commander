@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { AIR, FLIGHT_SIGHT, ZEPPELIN } from '../sim/air.ts';
 import { parseCommand } from '../sim/commands.ts';
-import { TICK_RATE } from '../sim/config.ts';
+import { BUILDINGS, TICK_RATE } from '../sim/config.ts';
 import { NOT_1914 } from '../sim/epochArsenal.ts';
 import { Simulation } from '../sim/Simulation.ts';
 import { airView } from '../sim/snapshot.ts';
 import type { SimEvent } from '../sim/types.ts';
 import { flatMap } from './helpers.ts';
 
-/** Duas nações de 1914 em guerra, com base aérea pronta e um prédio inimigo conhecido a `gap` células. */
+/** Duas nações de 1914 em guerra, com o hangar de zepelins pronto e um prédio inimigo conhecido a `gap` células. */
 function match(o: { epoch?: boolean; gap?: number; enemyBase?: boolean } = {}) {
   const sim = new Simulation({ map: flatMap(96), playerCount: 2, startingUnits: [] });
   sim.eras = true;
@@ -19,8 +19,7 @@ function match(o: { epoch?: boolean; gap?: number; enemyBase?: boolean } = {}) {
     p.recruits = 50;
     for (const k of Object.keys(p.resources) as (keyof typeof p.resources)[]) p.resources[k] = 100_000;
   }
-  const base = sim.addBuilding('airbase', 0, { cx: 20, cy: 60 }, 1);
-  base.level = 2;
+  const base = sim.addBuilding(o.epoch === false ? 'airbase' : 'airship_hangar', 0, { cx: 20, cy: 60 }, 1);
   const gap = o.gap ?? 25;
   const target = sim.addBuilding('warehouse', 1, { cx: 20 + gap, cy: 60 }, 1);
   const foe = o.enemyBase ? sim.addBuilding('airbase', 1, { cx: 20 + gap + 6, cy: 66 }, 1) : null;
@@ -45,18 +44,38 @@ function match(o: { epoch?: boolean; gap?: number; enemyBase?: boolean } = {}) {
 }
 
 describe('zepelim', () => {
-  it('só existe na Grande Guerra, exige base no nível 2 e vai até dois por nação', () => {
+  it('só existe na Grande Guerra, sai do Hangar de Zepelins e vai até dois por nação', () => {
     const today = match({ epoch: false });
     expect(today.sim.air.buildBlocker(0, today.base.id, 'zeppelin')).toMatch(/Grande Guerra/);
+    expect(today.sim.placementError(0, 'airship_hangar', { cx: 40, cy: 40 })).toMatch(/Grande Guerra/);
     const { sim, base, ship } = match();
     expect(sim.air.buildBlocker(0, base.id, 'drone')).toBe(NOT_1914);
-    base.level = 1;
-    expect(sim.air.buildBlocker(0, base.id, 'zeppelin')).toMatch(/nível 2/);
-    base.level = 2;
+    // cada prédio com o seu: a base aérea não faz zepelim e o hangar não faz avião
+    const field = sim.addBuilding('airbase', 0, { cx: 8, cy: 60 }, 1);
+    field.level = 5;
+    expect(sim.air.buildBlocker(0, field.id, 'zeppelin')).toMatch(/Hangar de Zepelins/);
+    expect(sim.air.buildBlocker(0, field.id, 'fighter')).toBeNull();
+    expect(sim.air.buildBlocker(0, base.id, 'fighter')).toMatch(/só constrói zepelins/);
+    // projeto: um por nação
+    expect(sim.placementError(0, 'airship_hangar', { cx: 40, cy: 40 })).toMatch(/só um por nação/);
+    expect(BUILDINGS.airship_hangar.project).toBeDefined();
     ship();
     ship();
     expect(sim.air.buildBlocker(0, base.id, 'zeppelin')).toMatch(/Limite de 2/);
     expect(sim.air.missionBlocker(0, base.id, sim.air.aircraft.map((a) => a.id), 'recon', { x: 40, y: 40 })).toMatch(/sozinho/);
+  });
+
+  it('hangar destruído: o que está guardado se perde, o que está voando volta e não tem onde pousar', () => {
+    const { sim, base, events, run, ship } = match();
+    ship();
+    const away = ship();
+    expect(sim.air.launchMission(0, base.id, [away.id], 'recon', { x: base.pos.x + 30, y: base.pos.y })).toBeNull();
+    run(3);
+    base.hp = 0;
+    run(1);
+    expect(sim.air.aircraft.map((a) => a.id)).toEqual([away.id]);
+    run(120, () => !sim.air.aircraft.length);
+    expect(events.filter((e) => e.type === 'aircraft_lost')).toHaveLength(2);
   });
 
   it('fica sobre o alvo, solta as bombas em passagens e volta para a base', () => {

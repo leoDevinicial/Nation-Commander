@@ -136,8 +136,20 @@ Sem asfalto, torre envidraçada, luz de pista, concreto ou radar.
 - **Som:** oficina no lugar do jato parado do jogo normal (`GameRuntime.updateProductionSound`).
 - **Inventado** (não estava nas fotos): a faixa da nação na lona, a disposição exata das construções e a casa de fazenda,
   que segue a recomendação do texto. A biruta e o telégrafo são da época, mas não vieram das fotos.
-- De 7,7 a 8,2 mil triângulos, acima dos ~6 mil de costume, por ser o maior terreno do jogo; ~1,2 mil somem de longe.
+- De 7,7 a 8,2 mil triângulos, acima dos ~6 mil de costume, pelo terreno grande; ~1,2 mil somem de longe.
 - A base de 1939 continua a do jogo normal até o responsável escolher os modelos da Segunda Guerra.
+
+## Hangar de Zepelins (23/12, duas fotos do responsável)
+`render/models/epochAirshipHangar.ts`, prédio `airship_hangar`: o primeiro Grande Projeto de 1914, 6×6 células, um por nação, o
+mesmo para todos os países. Não existe no jogo normal. Regras do zepelim em `VEICULOS_EPOCA.md`, seção 11.
+
+- **Das fotos:** galpão de seção poligonal, treliça de aço por dentro, faixas de janela no chanfro do teto, piso de tábuas, porta
+  pequena clara no fundo, as duas folhas gigantes de topo inclinado abertas para os lados (uma coluna de janelas em cada)
+  e o mastro de amarração em tripé sobre rodas. A inscrição da foto ficou de fora.
+- **Inventado:** a faixa da nação no teto e nas folhas, a flâmula lisa, o reservatório de hidrogênio, os cilindros, as duas
+  casas, o caminhão, os sacos de lastro e a cerca.
+- Cerca de 7,1 mil triângulos, acima dos ~6 mil de costume, por ser o maior terreno do jogo.
+- O vão da boca e o corredor do dirigível ficam livres (há teste): nada pode ser posto neles.
 
 ## Regras de arte
 - Nenhum símbolo, letreiro ou bandeira; nada religioso. A cor da nação fica na porta, na barra do toldo e na roupa do varal.

@@ -41,7 +41,7 @@ const BUILDING_TEXT: Partial<Record<BuildingType, Partial<Text>>> = {
     description:
       'Oficinas e campo de provas: pesquisa o que libera tropas novas (tanque, antitanque, engenheiro, antiaérea, franco atirador e espião). A pesquisa anda com os 3 pesquisadores e acelera com o orçamento nacional de P&D.',
   },
-  airbase: { description: 'Campo de grama e hangares de lona para 4 aeronaves. Produz caças, aviões de reconhecimento, bombardeiros e zepelins (até 2 por nação); com um zepelim inimigo à vista, os caças prontos decolam sozinhos. Cada aeronave exige um piloto (recruta) e consome petróleo por missão e manutenção.' },
+  airbase: { description: 'Campo de grama e hangares de lona para 4 aeronaves. Produz caças, aviões de reconhecimento e bombardeiros; com um zepelim inimigo à vista, os caças prontos decolam sozinhos. Cada aeronave exige um piloto (recruta) e consome petróleo por missão e manutenção.' },
 };
 
 const RESEARCH_TEXT: Partial<Record<MilitaryResearchId, Partial<Text>>> = {
@@ -51,7 +51,7 @@ const RESEARCH_TEXT: Partial<Record<MilitaryResearchId, Partial<Text>>> = {
 };
 
 const TECH_TEXT: Partial<Record<TechId, Partial<TechDef>>> = {
-  military_aviation: { description: 'Biplanos de combate, pilotos e campos de pouso.', unlocks: ['Base Aérea: caças, bombardeiros e zepelins'] },
+  military_aviation: { description: 'Biplanos de combate, pilotos e campos de pouso.', unlocks: ['Base Aérea: caças, reconhecimento e bombardeiros', 'Hangar de Zepelins (Grande Projeto)'] },
   submarine_warfare: { description: 'Casco duplo, tanques de lastro, periscópio e torpedos.' },
   naval_warfare: { unlocks: ['Contratorpedeiro: combate navios e submarinos, bombardeia a costa, tem antiaérea e leva 15 soldados', 'Encouraçado: o navio mais forte contra a costa e contra outros navios'] },
 };

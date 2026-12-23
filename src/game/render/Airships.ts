@@ -4,14 +4,17 @@ import { factionColor } from './palette.ts';
 import type { Effects } from './Effects.ts';
 import { aircraftBodyMaterial, aircraftGlassMaterial, airshipMaterial } from './materials.ts';
 import { AIRSHIP, airshipModel, airshipRadius } from './models/epochAirship.ts';
+import { HANGAR_MOORS, SHED } from './models/epochAirshipHangar.ts';
 import type { ModelLayers } from './models/kit.ts';
 import { spring } from './squadGait.ts';
 import { softShadowTexture } from './textures.ts';
 
 /**
- * Zepelins no mapa (23/12, `docs/VEICULOS_EPOCA.md`, seção 11). Não voam como avião: sobem do ponto de amarração sobre a
- * base, viram devagar com o leme, dão voltas largas sobre o alvo, descem para a amarração e nunca usam a pista. O mesmo
- * desenho serve o voo e a espera na base (`moor`), sem troca de modelo. Só visual: a posição vem do servidor.
+ * Zepelins no mapa (23/12, `docs/VEICULOS_EPOCA.md`, seção 11). Não voam como avião: saem do Hangar de Zepelins
+ * (projeto, `models/epochAirshipHangar.ts`), viram devagar com o leme e dão voltas largas sobre o alvo. O primeiro mora
+ * dentro do galpão: sai pela boca antes de subir e, na volta, desce na frente dela e entra de ré, puxado pela guarnição de
+ * terra. O segundo fica no mastro ao lado. O mesmo desenho serve o voo e a espera (`moor`). Só visual: a posição vem do
+ * servidor.
  *
  * - **Tamanho:** grandão, mas fica acima dos aviões e translúcido quando tapa o que o jogador comanda (`setFocus`).
  * - **Sombra:** mancha comprida no chão, que avisa que ele está chegando.
@@ -21,14 +24,14 @@ import { softShadowTexture } from './textures.ts';
 type Flight = AirView['flights'][number];
 type Craft = AirView['aircraft'][number];
 
-/** Altura do voo (os aviões cruzam a 10) e da amarração sobre a base. */
+/** Altura do voo (os aviões cruzam a 10). */
 export const AIRSHIP_ALT = 14.5;
-const MOOR_ALT = 6;
-/** Amarração no referencial da base: atrás, sobre os hangares. */
-const MOORS: { x: number; z: number }[] = [
-  { x: 0, z: -3.9 },
-  { x: 0, z: -1.6 },
-];
+/** Rumo na amarração: proa para a boca do hangar (+z). */
+const MOOR_HEADING = Math.PI / 2;
+/** Quanto o centro do dirigível anda da amarração de dentro até a cauda passar da boca. */
+const OUT = SHED.mouth - HANGAR_MOORS[0]!.z + AIRSHIP.length / 2 + 0.6;
+/** Altura no corredor do hangar, pela distância já percorrida: sobe só o que o teto deixa. */
+const laneAlt = (s: number): number => HANGAR_MOORS[0]!.alt + 1.25 * smooth(0.8, 5.5, s);
 /** Curva máxima (rad/s): meia-volta em uns 8 s. */
 const TURN = 0.4;
 /** Volta sobre o alvo: raio e velocidade. */
@@ -65,6 +68,10 @@ interface Ship {
   at: { x: number; y: number; t: number };
   orbit: number;
   moor: { craft: number; base: number; slot: number } | null;
+  /** dentro do corredor do hangar (saindo ou entrando de ré): a amarração em coordenadas do mapa; nulo = céu livre */
+  lane: { x: number; z: number } | null;
+  /** altura da amarração de onde saiu */
+  low: number;
   /** segundos sem voo nem amarração (saiu da vista ou acabou de chegar) */
   loose: number;
   hull: number;
@@ -137,8 +144,8 @@ export class Airships {
         s ??= this.ships.find((q) => !q.snap && !q.moor && q.fall < 0 && q.owner === f.owner && Math.hypot(q.pos.x - f.x, q.pos.z - f.y) < 8);
         if (!s) {
           s = this.build(f.owner);
-          s.heading = near ? 0 : f.heading;
-          if (near) s.pos.set(f.bx! + MOORS[0]!.x, MOOR_ALT, f.by! + MOORS[0]!.z);
+          s.heading = near ? MOOR_HEADING : f.heading;
+          if (near) this.berth(s, f.bx!, f.by!, 0);
           else s.pos.set(f.x, AIRSHIP_ALT, f.y);
           s.v = near ? 0 : Math.hypot(f.vx ?? 0, f.vy ?? 0);
         }
@@ -155,24 +162,24 @@ export class Airships {
 
     // amarrados: os próprios, prontos ou em manutenção (como os aviões do pátio)
     const kept = new Set<number>();
-    const used = new Map<number, number>();
     for (const a of list) {
       if (a.type !== 'zeppelin' || a.state === 'building' || a.state === 'mission') continue;
       const at = this.posOf(a.baseId);
       if (!at) continue;
-      const slot = used.get(a.baseId) ?? 0;
-      used.set(a.baseId, slot + 1);
       kept.add(a.id);
       let s = this.ships.find((q) => q.moor?.craft === a.id);
+      // a vaga é de cada dirigível: quando o do galpão sai, o do mastro não atravessa a parede para o lugar dele
+      const slot = s?.moor?.slot ?? (this.ships.some((q) => q.moor?.base === a.baseId && q.moor.slot === 0 && list.some((c) => c.id === q.moor!.craft && c.state !== 'building' && c.state !== 'mission')) ? 1 : 0);
       if (!s) {
         // o que acabou de voltar assume a amarração, mesmo que o desenho ainda esteja a caminho; sem ele, já nasce amarrado
         s = this.ships.find((q) => !q.snap && !q.moor && q.fall < 0 && q.owner === this.mySlot && Math.hypot(q.pos.x - at.x, q.pos.z - at.y) < 60);
         if (!s) {
           s = this.build(this.mySlot);
-          s.pos.set(at.x + MOORS[slot % 2]!.x, MOOR_ALT, at.y + MOORS[slot % 2]!.z);
+          s.heading = MOOR_HEADING;
+          this.berth(s, at.x, at.y, slot);
         }
       }
-      s.moor = { craft: a.id, base: a.baseId, slot: slot % 2 };
+      s.moor = { craft: a.id, base: a.baseId, slot };
       s.loose = 0;
       if (a.state === 'ready') s.hull = 1;
     }
@@ -182,6 +189,14 @@ export class Airships {
   private close(id: number, x: number, y: number): boolean {
     const p = this.posOf(id);
     return !!p && Math.hypot(p.x - x, p.y - y) < 1.5;
+  }
+
+  /** Põe o dirigível na amarração `slot` do hangar em (x, y). */
+  private berth(s: Ship, x: number, y: number, slot: number): void {
+    const m = HANGAR_MOORS[slot]!;
+    s.pos.set(x + m.x, m.alt, y + m.z);
+    s.low = m.alt;
+    s.lane = slot === 0 ? { x: s.pos.x, z: s.pos.z } : null;
   }
 
   private build(owner: number): Ship {
@@ -233,7 +248,7 @@ export class Airships {
     ropeMat ??= new THREE.MeshStandardMaterial({ color: '#4c4335', roughness: 0.95 });
     const ropes = [0, 1, 2].map(() => new THREE.Mesh(ropeGeo!, ropeMat!));
     this.group.add(group, shadow, ...ropes);
-    const s: Ship = { owner, group, skin, frame, mats: [body, accent], glass, burn, props, rudder, elevator, shadow, ropes, pos: new THREE.Vector3(), heading: 0, turn: 0, v: 0, climb: 0, pitch: { x: 0, v: 0 }, opacity: 1, seed: Math.random() * 10, t: 0, snap: null, at: { x: 0, y: 0, t: 0 }, orbit: 0, moor: null, loose: 0, hull: 1, smoke: 0, throttle: 0, fall: -1, vy: 0, grounded: 0 };
+    const s: Ship = { owner, group, skin, frame, mats: [body, accent], glass, burn, props, rudder, elevator, shadow, ropes, pos: new THREE.Vector3(), heading: 0, turn: 0, v: 0, climb: 0, pitch: { x: 0, v: 0 }, opacity: 1, seed: Math.random() * 10, t: 0, snap: null, at: { x: 0, y: 0, t: 0 }, orbit: 0, moor: null, lane: null, low: AIRSHIP_ALT, loose: 0, hull: 1, smoke: 0, throttle: 0, fall: -1, vy: 0, grounded: 0 };
     this.ships.push(s);
     return s;
   }
@@ -247,14 +262,18 @@ export class Airships {
   shotDown(at: { x: number; y: number }, owner: number): THREE.Vector3 | null {
     let best: Ship | null = null;
     let bestD = 16;
-    for (const s of this.ships) {
-      if (s.owner !== owner || s.fall >= 0 || s.moor) continue;
-      const d = Math.hypot(s.pos.x - at.x, s.pos.z - at.y) - (s.snap ? 0 : 4);
-      if (d < bestD) [best, bestD] = [s, d];
-    }
+    // primeiro os que voam; os amarrados só quando o hangar deles cai
+    for (const tied of [false, true])
+      for (const s of this.ships) {
+        if (best && tied) break;
+        if (s.owner !== owner || s.fall >= 0 || !!s.moor !== tied) continue;
+        const d = Math.hypot(s.pos.x - at.x, s.pos.z - at.y) - (s.snap ? 0 : 4);
+        if (d < bestD) [best, bestD] = [s, d];
+      }
     if (!best) return null;
-    const s = best;
+    const s: Ship = best;
     s.snap = null;
+    s.moor = null;
     s.fall = 0;
     s.vy = 0;
     s.burn.value.set(-1.4 + (s.seed % 1) * 1.6, 0);
@@ -319,21 +338,28 @@ export class Airships {
     let throttle = 1;
     let tied = 0;
     if (moor && s.moor) {
-      // chega devagar à amarração, já virado para o eixo da pista, e desce
-      const m = MOORS[s.moor.slot]!;
-      const [dx, dz] = [moor.x + m.x - s.pos.x, moor.y + m.z - s.pos.z];
+      // chega devagar, já de proa para +z, e desce: no mastro, direto; no galpão, na frente da boca, e só então entra de ré
+      const m = HANGAR_MOORS[s.moor.slot]!;
+      const [mx, mz] = [moor.x + m.x, moor.y + m.z];
+      const shed = s.moor.slot === 0;
+      if (shed && !s.lane && Math.hypot(mx - s.pos.x, mz + OUT - s.pos.z) < 0.35 && Math.abs(angDiff(MOOR_HEADING, s.heading)) < 0.06 && s.pos.y < laneAlt(OUT) + 0.5) s.lane = { x: mx, z: mz };
+      const inside = shed && !!s.lane;
+      const gate = shed && !inside;
+      const [dx, dz] = [mx - s.pos.x, mz + (gate ? OUT : 0) - s.pos.z];
       const d = Math.hypot(dx, dz);
-      const home = smooth(6, 0.6, d);
-      const want = d > 0.05 ? Math.min(2.6, d * 0.55) : 0;
+      const home = inside ? 1 : smooth(9, 2.5, d);
+      const want = d > 0.05 ? Math.min(inside ? 1.5 : 2.6, d * 0.55) : 0;
       const k = 1 - Math.exp(-dt * 1.2);
       s.v += (want - s.v) * k;
       if (d > 1e-3) {
         s.pos.x += (dx / d) * Math.min(d, s.v * dt);
         s.pos.z += (dz / d) * Math.min(d, s.v * dt);
       }
-      this.steer(s, home > 0.5 ? 0 : Math.atan2(dz, dx), dt);
-      alt = MOOR_ALT + (AIRSHIP_ALT - MOOR_ALT) * smooth(1.5, 14, d);
-      tied = smooth(0.7, 0.25, d) * smooth(MOOR_ALT + 1, MOOR_ALT + 0.4, s.pos.y);
+      this.steer(s, home > 0.5 ? MOOR_HEADING : Math.atan2(dz, dx), dt);
+      const low = shed ? laneAlt(gate ? OUT : s.pos.z - mz) : m.alt;
+      alt = inside ? low : low + (AIRSHIP_ALT - low) * smooth(0.6, 7, d);
+      tied = gate ? 0 : smooth(0.7, 0.25, d) * smooth(m.alt + 1, m.alt + 0.4, s.pos.y);
+      s.low = m.alt;
       throttle = 1 - tied;
     } else if (f) {
       const h = Math.max(0, Math.min(1.5, T - s.at.t));
@@ -347,13 +373,26 @@ export class Airships {
         cy += Math.sin(s.orbit) * ORBIT_R;
         speed = ORBIT_V;
       } else if (f.engaged) speed = 0.6;
+      // ainda no galpão: anda reto até a cauda passar da boca, e só depois sobe e vira
+      if (s.lane && s.pos.z - s.lane.z >= OUT) {
+        s.low = laneAlt(OUT) - 1.6;
+        s.lane = null;
+      }
+      const lane = s.lane;
+      if (lane) alt = laneAlt(s.pos.z - lane.z);
       // logo que sai da amarração sobe antes de ganhar velocidade
-      const up = smooth(MOOR_ALT, MOOR_ALT + 3.5, s.pos.y);
+      const up = smooth(s.low, s.low + 3.5, s.pos.y);
       const [dx, dz] = [cx - s.pos.x, cy - s.pos.z];
       const d = Math.hypot(dx, dz);
       if (d > 40) {
         s.pos.set(cx, AIRSHIP_ALT, cy);
         s.heading = f.heading;
+        s.lane = null;
+      } else if (lane) {
+        this.steer(s, MOOR_HEADING, dt);
+        s.v += (2.4 - s.v) * (1 - Math.exp(-dt * 0.8));
+        s.pos.z += s.v * dt;
+        s.pos.x += (lane.x - s.pos.x) * (1 - Math.exp(-dt * 2));
       } else if (dt > 0) {
         const want = d > 0.6 ? Math.atan2(dz, dx) : f.heading;
         const off = angDiff(want, s.heading);
@@ -442,17 +481,20 @@ export class Airships {
   /** Cabos da amarração: do nariz e das gôndolas até o chão da base. */
   private tie(s: Ship, on: number, base: { x: number; y: number } | null): void {
     const m = airshipModel();
+    // no mastro, o nariz já está preso na cabeça dele: só os cabos das gôndolas
+    const mast = s.moor?.slot === 1;
+    const [c, n] = [Math.cos(s.heading), Math.sin(s.heading)];
     const from: [number, number, number][] = [
       [3.95, -0.45, 0],
       [m.guns[0]![0], -1.15, 0],
       [m.guns[1]![0], -1.05, 0],
     ];
     s.ropes.forEach((r, i) => {
-      r.visible = on > 0.6 && !!base;
+      r.visible = on > 0.6 && !!base && !(mast && i === 0);
       if (!r.visible) return;
       s.group.updateMatrixWorld();
       const a = s.group.localToWorld(new THREE.Vector3(...from[i]!));
-      const b = new THREE.Vector3(a.x + (i === 0 ? 0.6 : 0), 0, a.z + (i === 0 ? 0 : i === 1 ? 0.7 : -0.7));
+      const b = new THREE.Vector3(a.x + (i === 0 ? c * 0.6 : -n * (i === 1 ? 0.7 : -0.7)), 0, a.z + (i === 0 ? n * 0.6 : c * (i === 1 ? 0.7 : -0.7)));
       b.y = this.ground(b.x, b.z);
       r.position.copy(a).add(b).multiplyScalar(0.5);
       r.scale.y = a.distanceTo(b);

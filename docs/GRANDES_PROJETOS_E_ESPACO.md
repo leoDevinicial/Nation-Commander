@@ -16,6 +16,8 @@ estiverem de pé.
 | Centro Financeiro | 2×2 | 30% | teto da verba de obras 50% maior, +3 suprimentos/s, +0,6 p.p. |
 | Programa Espacial | 4×4 | 90% | satélite (abaixo), +0,5 p.p. |
 
+No modo Grande Guerra o único projeto é o **Hangar de Zepelins** (6×6, 25% da verba; `docs/ARQUITETURA_EPOCA.md`).
+
 O crescimento entra no painel nacional como o fator "Grandes Projetos Nacionais". A IA ergue a Usina Nuclear e o
 Centro Financeiro quando chega à última era com folga de material. Os valores estão em `BUILDINGS` e `PROJECT_FX`
 (`shared/sim/config.ts`).

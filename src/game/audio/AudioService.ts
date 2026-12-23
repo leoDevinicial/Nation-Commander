@@ -118,6 +118,7 @@ export const PRODUCTION_SOUND: Record<string, ProductionSound> = {
   oil_well: 'pump',
   farm: 'farm',
   airbase: 'jet_idle',
+  airship_hangar: 'factory',
   port: 'port',
   market: 'office',
   rail_station: 'port',

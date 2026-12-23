@@ -65,6 +65,7 @@ export const POWER_USE: Partial<Record<BuildingType, { use: number; stops: boole
   factory: { use: 6, stops: true },
   research_center: { use: 5, stops: true },
   airbase: { use: 8, stops: true },
+  airship_hangar: { use: 8, stops: true },
   missile_silo: { use: 5, stops: true },
   iron_dome: { use: 6, stops: true },
   aa_battery: { use: 2, stops: true },

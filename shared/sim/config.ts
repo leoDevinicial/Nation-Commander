@@ -286,6 +286,8 @@ export type BuildingType =
   | 'hydro_dam'
   | 'financial_center'
   | 'space_center'
+  // Grande Projeto da Grande Guerra (23/12): só existe em 1914
+  | 'airship_hangar'
   // engenharia de combate
   | 'tank_trap'
   // cadeias produtivas e serviços com cobertura (lote 1, §4)
@@ -1850,6 +1852,24 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     buildable: true,
     project: { usdShare: 0.3, effect: 'Receita do país 31% maior (produção e impostos) e +3 suprimentos/s', growth: 0.6 },
     description: 'Grande Projeto Nacional: arranha-céu da bolsa e dos bancos. Receita do país 31% maior (produção e impostos) e +3 suprimentos/s. Um por nação.',
+  },
+  airship_hangar: {
+    ...NONE,
+    label: 'Hangar de Zepelins',
+    requiresTech: 'military_aviation',
+    cost: { wood: 350, stone: 250, iron: 400, supplies: 350 },
+    buildSeconds: 120,
+    maxHp: 1800,
+    size: 6,
+    income: {},
+    sight: 10,
+    workers: 4,
+    upkeep: { supplies: 0.1, oil: 0.03 },
+    territoryRadius: 4,
+    buildable: true,
+    project: { usdShare: 0.25, effect: 'Constrói e guarda até 2 zepelins', growth: 0 },
+    description:
+      'Grande Projeto Nacional: o galpão gigante dos dirigíveis. Constrói e guarda até 2 zepelins, que bombardeiam em várias passagens ou patrulham revelando o mapa. Se o hangar cair, os zepelins que estiverem nele se perdem. Um por nação.',
   },
   space_center: {
     ...NONE,

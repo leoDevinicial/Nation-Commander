@@ -165,7 +165,6 @@ export const AIRCRAFT: Record<AircraftType, AircraftDef> = {
     maintenanceSeconds: 60,
     // por passagem (`ZEPPELIN.passes`)
     strikeDamage: 260,
-    minBaseLevel: 2,
   },
 };
 
@@ -224,6 +223,9 @@ export const ZEPPELIN = {
   /** Caças prontos decolam sozinhos contra um zepelim à vista a até esta distância da base. */
   scrambleRadius: 42,
 };
+
+/** Prédios que guardam aeronaves: a Base Aérea e, na Grande Guerra, o Hangar de Zepelins (projeto; só zepelins). */
+export const isAirfield = (t: string): boolean => t === 'airbase' || t === 'airship_hangar';
 
 /** Eficácia da antiaérea móvel em relação a uma bateria fixa. */
 export const MOBILE_AA_FACTOR = 0.8;
@@ -568,14 +570,14 @@ export class AirSystem {
     const e = this.sim.entities.get(id);
     if (!e || e.hp <= 0) return null;
     if (e.kind === 'unit') return e.type === 'aircraft_carrier' ? { pos: e.pos, owner: e.owner, level: 2, carrier: true, powered: true, building: null } : null;
-    return e.type === 'airbase' ? { pos: e.pos, owner: e.owner, level: e.level, carrier: false, powered: this.sim.isPowered(e), building: e } : null;
+    return isAirfield(e.type) ? { pos: e.pos, owner: e.owner, level: e.level, carrier: false, powered: this.sim.isPowered(e), building: e } : null;
   }
 
   /** Base do jogador em condição de operar (a Base Aérea pronta e paga; o porta-aviões, vivo). */
   private operationalBase(id: EntityId, slot: Slot): ReturnType<AirSystem['airBase']> {
     const b = this.airBase(id);
     if (!b || b.owner !== slot) return null;
-    if (b.building && !this.operational(b.building, 'airbase', slot)) return null;
+    if (b.building && !this.operational(b.building, b.building.type, slot)) return null;
     return b;
   }
 
@@ -617,7 +619,10 @@ export class AirSystem {
       if (type !== 'fighter') return 'O porta-aviões só opera caças';
       const max = UNITS.aircraft_carrier.carrierFighters ?? 4;
       if (this.aircraftAt(baseId).length >= max) return `Convés cheio: ${max} caças por porta-aviões`;
+    } else if (base.building?.type === 'airship_hangar') {
+      if (type !== 'zeppelin') return 'O Hangar de Zepelins só constrói zepelins';
     } else {
+      if (type === 'zeppelin') return 'O zepelim sai do Hangar de Zepelins (aba Projetos)';
       if (def.minBaseLevel && base.level < def.minBaseLevel) return `${def.label} exige Base Aérea nível ${def.minBaseLevel}`;
       if (this.aircraftAt(baseId).length >= AIR.hangarPerBase) return `Hangar cheio: ${AIR.hangarPerBase} aeronaves por base`;
     }
@@ -1524,7 +1529,7 @@ export class AirSystem {
    * que estão em voo não têm onde pousar) e o lançamento em preparação no silo é abortado.
    */
   onCaptured(b: Building, prevOwner: Slot): void {
-    if (b.type === 'airbase')
+    if (isAirfield(b.type))
       for (const a of [...this.aircraft])
         if (a.baseId === b.id && a.owner === prevOwner && a.state !== 'mission') {
           this.aircraft = this.aircraft.filter((x) => x.id !== a.id);

@@ -4482,7 +4482,7 @@ export class GameRuntime {
       const risk =
         b.snap.type === 'city_hall'
           ? 'a cidade deixa de existir e os prédios dela passam à cidade mais próxima'
-          : b.snap.type === 'airbase'
+          : b.snap.type === 'airbase' || b.snap.type === 'airship_hangar'
           ? 'as aeronaves no hangar serão perdidas'
           : b.snap.type === 'missile_silo'
             ? 'os mísseis no silo serão perdidos'

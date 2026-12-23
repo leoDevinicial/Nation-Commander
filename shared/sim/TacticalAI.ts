@@ -11,7 +11,7 @@ import { isGemTrade, REF_PRICE, TRADE, TRADE_RESOURCES, TRANSPORT_MODES, type Tr
 import { DIPLO } from '../strategic/Diplomacy.ts';
 import { DIFFICULTY, firstAttackTicks } from './difficulty.ts';
 import { ERAS, NEVER, buildingEra, unitEra, type Era } from './eras.ts';
-import { AIRCRAFT, MISSILE, type AircraftType } from './air.ts';
+import { AIRCRAFT, MISSILE, isAirfield, type AircraftType } from './air.ts';
 import { roadLink } from './caravans.ts';
 import { MARKET, MARKET_RESOURCES, marketPrice, type MarketResource } from './market.ts';
 import { POWER, POWER_GEN, POWER_USE, powerUse } from './power.ts';
@@ -128,7 +128,7 @@ export const AI_RECON_EVERY_TICKS = TICK_RATE * 60;
 export const AI_STRIKE_EVERY_TICKS = TICK_RATE * 45;
 /** Alvos preferidos dos ataques aéreos e mísseis (os primeiros da lista primeiro). */
 // usinas logo depois da força aérea: sem energia, quartéis, fábricas e pesquisa do inimigo param
-const AIR_TARGETS: BuildingType[] = ['airbase', 'missile_silo', 'coal_plant', 'nuclear_plant', 'hydro_dam', 'refinery', 'steel_mill', 'factory', 'research_center', 'barracks', 'oil_well', 'oil_tank', 'mine', 'hq'];
+const AIR_TARGETS: BuildingType[] = ['airship_hangar', 'airbase', 'missile_silo', 'coal_plant', 'nuclear_plant', 'hydro_dam', 'refinery', 'steel_mill', 'factory', 'research_center', 'barracks', 'oil_well', 'oil_tank', 'mine', 'hq'];
 
 /** Força defensiva enviada contra a força inimiga vista perto da base. */
 export const AI_DEFENSE_RATIO = 1.5;
@@ -491,7 +491,7 @@ export class TacticalAI {
       (w) => w.type === 'oil_well' && !mine.some((t) => t.type === 'oil_tank' && dist(t.pos, w.pos) / sim.map.cellSize <= OIL_TANK_RANGE),
     );
     // ameaça aérea (Fase 7): base aérea ou silo inimigo conhecido pede defesa antiaérea perto do QG
-    const airThreat = sim.buildings.some((b) => b.owner !== this.slot && (b.type === 'airbase' || b.type === 'missile_silo') && sim.hostile(this.slot, b.owner) && sim.air.isKnown(this.slot, b.id));
+    const airThreat = sim.buildings.some((b) => b.owner !== this.slot && (b.type === 'airbase' || b.type === 'airship_hangar' || b.type === 'missile_silo') && sim.hostile(this.slot, b.owner) && sim.air.isKnown(this.slot, b.id));
     // cidades: duas prefeituras na fronteira depois da economia básica (economiza pedra para elas)
     // era 2 (destrava o Centro de Pesquisa): com a base militar pronta, o QG sobe antes de qualquer outra
     // melhoria e antes da fábrica (a pesquisa vem antes dos blindados)
@@ -638,6 +638,8 @@ export class TacticalAI {
       // força aérea (Normal ou mais): base aérea depois da economia militar; silo quando houver a pesquisa
       ['airbase', level.airPower && count('airbase') === 0 && done('factory') && done('research_center') && sim.tick >= AI_AIR_TICK],
       ['missile_silo', level.missiles && count('missile_silo') === 0 && done('airbase') && natTechs.includes(MISSILE.tech)],
+      // Grande Projeto de 1914: o hangar dos zepelins, com folga de material
+      ['airship_hangar', sim.greatWar && level.airPower && done('airbase') && count('airship_hangar') === 0 && !saving && budget.iron > 600 && budget.supplies > 550 && budget.wood > 500],
       // Grandes Projetos na última era, com folga de material
       ['nuclear_plant', sim.eraOf(this.slot) >= 4 && count('nuclear_plant') === 0 && budget.supplies > 900 && budget.iron > 700],
       ['financial_center', sim.eraOf(this.slot) >= 4 && done('nuclear_plant') && count('financial_center') === 0 && budget.supplies > 1000],
@@ -921,19 +923,21 @@ export class TacticalAI {
     const enemy = this.enemyObjective(sim);
     const atWar = enemy !== null && sim.formalWar(this.slot, enemy.slot);
     for (const base of mine) {
-      if (base.type !== 'airbase' || base.progress < 1 || base.hp <= 0) continue;
+      if (!isAirfield(base.type) || base.progress < 1 || base.hp <= 0) continue;
       const planes = air.aircraftAt(base.id);
       const has = (t: AircraftType) => planes.filter((a) => a.type === t).length;
       // drone de ataque (23/11): da Era Digital em diante, até 2 na base (o servidor diz se pode)
       const want: AircraftType | null =
-        has('recon') === 0
+        base.type === 'airship_hangar'
+          ? has('zeppelin') < 1
+            ? 'zeppelin'
+            : null
+          : has('recon') === 0
           ? 'recon'
           : has('fighter') < 2
             ? 'fighter'
             : base.level >= 2 && has('bomber') < 1
               ? 'bomber'
-              : sim.greatWar && has('zeppelin') < 1 && air.buildBlocker(this.slot, base.id, 'zeppelin') === null
-                ? 'zeppelin'
               : has('drone') < 2 && air.buildBlocker(this.slot, base.id, 'drone') === null
                 ? 'drone'
                 : null;

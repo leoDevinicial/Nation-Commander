@@ -2850,7 +2850,7 @@ export class Simulation {
     const player = this.players[slot];
     if (!player) return 'Jogador inválido';
     const era = buildingEra(type, this.greatWar);
-    if (era >= NEVER) return NOT_1914;
+    if (era >= NEVER) return this.greatWar ? NOT_1914 : `${BUILDINGS[type].label}: só existe na Grande Guerra`;
     const tech = BUILDINGS[type].requiresTech;
     // sem a camada nacional (testes de regra), não há pesquisa a exigir
     if (tech && this.national && !this.isSandbox(slot) && !this.national.techs(slot).includes(tech as never)) return `Exige a pesquisa ${techLabel(tech)}`;
@@ -3230,6 +3230,7 @@ export class Simulation {
     if (b.type === 'hq') return 'O Centro de Comando não pode ser demolido';
     // aeronaves e mísseis não têm para onde ir: sem esta trava, sumiriam como se a base tivesse sido destruída
     if (b.type === 'airbase' && this.air.aircraftAt(b.id).length) return 'Base aérea com aeronaves: use-as ou espere voltarem antes de demolir';
+    if (b.type === 'airship_hangar' && this.air.aircraftAt(b.id).length) return 'Hangar com zepelins: não dá para demolir enquanto eles existirem';
     if (b.type === 'missile_silo') {
       const silo = this.air.silos[b.id];
       const busy = this.air.launches.some((l) => l.siloId === b.id && (l.state === 'preparing' || l.state === 'armed' || l.state === 'launching'));

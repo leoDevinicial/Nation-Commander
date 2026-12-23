@@ -37,7 +37,7 @@ const rnd = (x: number, z: number) => {
   return s - Math.floor(s);
 };
 
-const mesh = (pos: number[]): THREE.BufferGeometry => {
+export const mesh = (pos: number[]): THREE.BufferGeometry => {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.computeVertexNormals();
@@ -45,14 +45,14 @@ const mesh = (pos: number[]): THREE.BufferGeometry => {
 };
 
 /** Mancha rasa no chão, de contorno livre. */
-function patch(b: PartBuilder, pts: P2[], y: number, color: string): void {
+export function patch(b: PartBuilder, pts: P2[], y: number, color: string): void {
   const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))));
   g.rotateX(-Math.PI / 2);
   b.add(g, color, { pos: [0, y, 0] });
 }
 
 /** Caminho de terra entre pontos, com a largura variando um pouco e o sulco das rodas. */
-function track(b: PartBuilder, pts: P2[], w: number): void {
+export function track(b: PartBuilder, pts: P2[], w: number): void {
   const left: P2[] = [];
   const right: P2[] = [];
   pts.forEach(([x, z], i) => {
@@ -68,8 +68,17 @@ function track(b: PartBuilder, pts: P2[], w: number): void {
 
 /** Campo de grama: malha facetada, gasta onde os aviões passam, com a borda irregular que morre no terreno. */
 function field(b: PartBuilder): void {
-  const N = 16;
-  const H = 4.95;
+  grass(b, 4.95, 16, (_cx, cz, n) => {
+    // grama pisada nas vagas, rastro das rodas no meio da faixa de pouso e a faixa roçada, mais clara
+    if (Math.abs(cz - 0.7) < 0.9 && n > 0.66) return '#5f6a38';
+    if (Math.abs(cz - 3.45) < 0.3 && n > 0.4) return '#6c7040';
+    if (Math.abs(cz - 3.45) < 1.0) return n < 0.5 ? '#5c6d37' : '#61713b';
+    return null;
+  });
+}
+
+/** Gramado quadrado de meio-lado `H` com a borda irregular; `paint` muda a cor de uma face (nulo = grama). */
+export function grass(b: PartBuilder, H: number, N: number, paint: (cx: number, cz: number, n: number) => string | null): void {
   const at = (i: number, j: number): V3 => {
     const edge = i === 0 || j === 0 || i === N || j === N;
     const [u, v] = [(i / N) * 2 - 1, (j / N) * 2 - 1];
@@ -86,12 +95,7 @@ function field(b: PartBuilder): void {
     const cx = (p[0] + q[0] + r[0]) / 3;
     const cz = (p[2] + q[2] + r[2]) / 3;
     const n = rnd(Math.round(cx * 3), Math.round(cz * 3));
-    let c = n < 0.4 ? '#47602a' : n < 0.8 ? '#4c652d' : '#526a32';
-    // faixa de pouso roçada, mais clara, com o rastro das rodas no meio
-    if (Math.abs(cz - 3.45) < 1.0) c = n < 0.5 ? '#5c6d37' : '#61713b';
-    if (Math.abs(cz - 3.45) < 0.3 && n > 0.4) c = '#6c7040';
-    // grama pisada nas vagas
-    if (Math.abs(cz - 0.7) < 0.9 && n > 0.66) c = '#5f6a38';
+    const c = paint(cx, cz, n) ?? (n < 0.4 ? '#47602a' : n < 0.8 ? '#4c652d' : '#526a32');
     (tone[c] ??= []).push(...p, ...q, ...r);
   };
   for (let i = 0; i < N; i++)
@@ -304,7 +308,7 @@ function farmhouse(b: PartBuilder, g: PartBuilder, a: PartBuilder, x: number, z:
 }
 
 /** Tambor de metal; `lie` = deitado, com a boca para o lado. */
-function drum(b: PartBuilder, x: number, z: number, y = 0, lie = false, color = '#5d6156'): void {
+export function drum(b: PartBuilder, x: number, z: number, y = 0, lie = false, color = '#5d6156'): void {
   const p: V3 = lie ? [x, Y + y + 0.07, z] : [x, Y + y + 0.1, z];
   const rot: V3 | undefined = lie ? [Math.PI / 2, 0, 0] : undefined;
   b.cyl(0.07, 0.07, 0.2, color, p, rot, 7);

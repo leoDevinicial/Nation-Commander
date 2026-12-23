@@ -79,7 +79,7 @@ export function AirbaseInfo({ b }: { b: SelectedBuildingInfo }) {
   return (
     <div className="mt-1.5 text-xs">
       <div className="text-ink-400">
-        Hangar: <span className="font-mono text-ink-100">{planes.length}</span>/{AIR.hangarPerBase}
+        Hangar: <span className="font-mono text-ink-100">{planes.length}</span>/{b.type === 'airship_hangar' ? ZEPPELIN.maxPerNation : AIR.hangarPerBase}
         {air && air.transports > 0 && <span> · {air.transports} cargueiro(s) no comércio aéreo</span>}
       </div>
       {planes.length > 0 && (
@@ -111,7 +111,7 @@ function aircraftBlocker(type: AircraftType, ctx: ReturnType<typeof useMe>, inHa
   if (need > ctx.era) return `era ${need}`;
   if (def.minBaseLevel && baseLevel < def.minBaseLevel) return `exige base nível ${def.minBaseLevel}`;
   if (type === 'zeppelin' && owned >= ZEPPELIN.maxPerNation) return `até ${ZEPPELIN.maxPerNation} por nação`;
-  if (inHangar >= AIR.hangarPerBase) return 'hangar cheio';
+  if (type !== 'zeppelin' && inHangar >= AIR.hangarPerBase) return 'hangar cheio';
   if (ctx.recruits < 1) return 'sem piloto (recruta)';
   if (!canAfford(ctx.resources, def.cost)) return 'recursos insuficientes';
   if (ctx.fund !== null && ctx.fund < def.usd) return 'caixa do país sem saldo';
@@ -134,13 +134,15 @@ export function AirbaseButtons({ b, runtime }: { b: SelectedBuildingInfo; runtim
   const reconExists = aircraftEra('recon', greatWar) < NEVER;
   const bombBlock = noTech ?? (bombers.length === 0 ? 'nenhum bombardeiro pronto' : null);
   const hasBombers = planes.some((a) => a.type === 'bomber');
+  // o Hangar de Zepelins (projeto de 1914) só tem zepelins; a Base Aérea, tudo menos eles
+  const shed = b.type === 'airship_hangar';
   const airships = ready('zeppelin');
   const airshipBlock = airships.length === 0 ? 'nenhum zepelim pronto' : null;
   const drones = ready('drone');
   const hasDrones = planes.some((a) => a.type === 'drone');
   return (
     <>
-      {AIRCRAFT_TYPES.filter((t) => aircraftEra(t, greatWar) < NEVER).map((t) => {
+      {AIRCRAFT_TYPES.filter((t) => aircraftEra(t, greatWar) < NEVER && (t === 'zeppelin') === shed).map((t) => {
         const def = aircraftFor(t, ctx.bonus, ctx.goods);
         const blocker = aircraftBlocker(t, ctx, planes.length, b.level, air?.aircraft.filter((a) => a.type === t).length ?? 0);
         return (
@@ -165,7 +167,7 @@ export function AirbaseButtons({ b, runtime }: { b: SelectedBuildingInfo; runtim
           </CardButton>
         );
       })}
-      {reconExists && (
+      {reconExists && !shed && (
       <CardButton
         icon={<Telescope size={20} />}
         label="Reconhecer área"
@@ -175,6 +177,7 @@ export function AirbaseButtons({ b, runtime }: { b: SelectedBuildingInfo; runtim
         title={`Reconhecimento: escolha um ponto no alcance. Revela a área por ${AIR.reconSeconds}s e registra os edifícios inimigos vistos (alvos de ataque).`}
       />
       )}
+      {!shed && (
       <CardButton
         icon={<Target size={20} />}
         label="Ataque aéreo"
@@ -183,6 +186,7 @@ export function AirbaseButtons({ b, runtime }: { b: SelectedBuildingInfo; runtim
         onClick={() => (strikeBlock ? warn(`Ataque aéreo: ${strikeBlock}`) : runtime.startAirTarget('strike', b.id, fighters.slice(0, 4)))}
         title={`Ataque com os caças prontos (até 4) contra um edifício inimigo já descoberto, em guerra e no alcance. Antiaérea e caças inimigos podem derrubar aeronaves; o dano costuma ser parcial. Caças que cruzam com uma esquadrilha inimiga entram em combate aéreo.`}
       />
+      )}
       {hasDrones && (
         <CardButton
           icon={<Send size={20} />}

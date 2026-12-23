@@ -190,18 +190,20 @@ Referência: só a pintura mandada pelo responsável (dirigível cinza-arroxeado
   com o motor atrás dela, gôndola de motor na popa, hélices grandes e cabos. **Inventado:** a faixa e os lemes na cor da
   nação, a plataforma de metralhadora no dorso, os porta-bombas e o passadiço de corda. Sem símbolo nem letra.
 - **Tamanho:** 9,2 de comprimento (Minas Geraes 7,2; V/1500 3,0; Snipe 1,6), cerca de 3,6 mil triângulos.
-- **Regras:** Base Aérea nível 2, até 2 por nação, sempre sozinho. Bombardeio: 4 passagens de 6 s sobre o alvo; se o prédio
+- **Regras:** sai do **Hangar de Zepelins** (Grande Projeto, um por nação; a Base Aérea não o constrói mais), até 2 por nação,
+  sempre sozinho. Hangar destruído: os guardados se perdem; o que voa volta e, sem onde pousar, também. Com zepelins, o hangar não pode ser demolido. Bombardeio: 4 passagens de 6 s sobre o alvo; se o prédio
   cai, passa ao inimigo mais perto em 9 unidades. Patrulha: 45 s sobre o ponto, revelando o mapa em todo o caminho (visão 16).
   Casco de 5 acertos: a antiaérea atira a cada 2 s (evento `flak`) e os caças prontos do inimigo em guerra decolam sozinhos
   (`scramble`, missão `intercept`, que o cliente nunca pode pedir). O casco volta inteiro na manutenção. No jogo normal não existe.
 - **Diplomacia:** o bombardeio inteiro conta como um ataque só (`air_strike.repeat` nas demais passagens).
-- **No mapa:** espera amarrado sobre a base, sobe e voa a 14,5 (aviões a 10), vira devagar, não usa a pista. Fica
+- **No mapa:** um espera dentro do galpão, outro no mastro (`HANGAR_MOORS`, vaga fixa de cada um). O do galpão sai reto pela boca e só
+  sobe depois de a cauda passar (`Ship.lane`); na volta desce na frente e entra de ré. Voa a 14,5 (aviões a 10) e vira devagar. Fica
   translúcido quando tapa a seleção ou o cursor (`Airships.setFocus`); nunca recebe clique, então o clique vai no que está
   embaixo. Sombra macia comprida no chão. Cada acerto deixa um rombo com fumaça.
 - **Queda:** o fogo corre pelo tecido (`airshipMaterial`, `uBurn`), sobra o esqueleto, que bate no chão e fica fumegando.
 - **Som** (gravações do responsável): motores em voo em laço, casa de máquinas quando a câmera chega perto e uma passagem que
   anuncia o inimigo ao ser avistado. Amarrado ou caindo, os motores calam. O tiro contra ele é o do Krupp-Daimler.
-- IA: faz um depois do bombardeiro. Testes: `shared/test/zeppelin.test.ts` e `src/test/zepelimEpoca.test.ts`.
+- IA: ergue o hangar depois da base aérea, com folga de material, e mantém um zepelim. Testes: `shared/test/zeppelin.test.ts` e `src/test/zepelimEpoca.test.ts`.
 
 ## 12. Reconhecimento R.E.8 (23/12)
 `buildRe8` em `epochAircraft.ts` (`airframe('re8')`), pelas imagens do responsável, sem escarapelas nem números: asa de cima

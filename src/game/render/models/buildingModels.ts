@@ -1,4 +1,5 @@
 import { epochAirfield } from './epochAirfield.ts';
+import { epochAirshipHangar } from './epochAirshipHangar.ts';
 import { epochBarracks } from './epochBarracks.ts';
 import { epochHq } from './epochHq.ts';
 import { epochPort } from './epochPort.ts';
@@ -208,6 +209,12 @@ export function buildingModel(
       if (!m) variants.set(key, (m = type === 'factory' ? epochFactory(war, tier, FACTORY_BAY) : type === 'port' ? epochPort(war, tier) : type === 'hq' ? epochHq(war, tier) : epochBarracks(war, tier)));
       return m;
     }
+    // Hangar de Zepelins (projeto de 1914): um modelo só, sem níveis
+    if (type === 'airship_hangar') {
+      let m = variants.get('epoch|airship_hangar');
+      if (!m) variants.set('epoch|airship_hangar', (m = epochAirshipHangar()));
+      return m;
+    }
     // campo de aviação: só o de 1914 por enquanto (o de 1939 segue o de sempre)
     if (type === 'airbase' && era < 2) {
       const tier = level >= 5 ? 5 : level >= 3 ? 3 : 1;
@@ -396,6 +403,7 @@ const BUILDERS: Record<BuildingType, () => Omit<BuildingModel, 'detail'>> = {
   hydro_dam: buildHydroDam,
   financial_center: buildFinancialCenter,
   space_center: buildSpaceCenter,
+  airship_hangar: epochAirshipHangar,
   tank_trap: buildTankTrap,
   refinery: buildRefinery,
   steel_mill: buildSteelMill,
