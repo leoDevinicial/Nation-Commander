@@ -702,6 +702,10 @@ export class AirLayer {
   vintage(owner: number): boolean {
     return epochArmyOf(owner, this.eras[owner] ?? 1)?.war === 1;
   }
+  /** A formação está saindo da pista agora (o som de decolagem sai em vez do sobrevoo). */
+  takingOff(missionId: number): boolean {
+    return (this.flights.get(missionId)?.takeoff ?? -1) >= 0;
+  }
   /** A esquadrilha da missão é de biplanos (falso se ela não está à vista). */
   vintageFlight(missionId: number): boolean {
     return this.flights.get(missionId)?.planes.some((p) => p.vintage) ?? false;

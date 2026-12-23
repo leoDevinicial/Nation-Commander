@@ -85,7 +85,8 @@ Pela imagem de referência do responsável, **sem as escarapelas** (nem nas asas
   rodas e a cauda desce depois. Na cabeceira a esquadrilha espera em fila.
 - **No voo** (`AirLayer`, `Plane.vintage`; perfil `biplane` em `FLIGHT_PROFILE`): sem brilho de jato, chama, vapor, luzes nem
   *flares*. Ataque com as metralhadoras e uma bomba leve por avião no lugar do míssil; no combate aéreo, só metralhadora.
-- **Som provisório:** passagem `biplane` (gravação de motor a pistão do lote 13, mais aguda) e a rajada do blindado de 1914.
+- **Som:** duas gravações enviadas pelo responsável, a decolagem (`biplane_takeoff`, ao sair da pista) e o motor em cruzeiro
+  (`biplane`, ao passar perto da câmera). A metralhadora ainda é a rajada do blindado de 1914.
 - **Regras iguais às do caça do jogo normal** (velocidade, alcance, dano). Só entra para dono na Primeira Guerra
   (`AirLayer.vintage`). Teste em `src/test/aviaoEpoca.test.ts`.
 

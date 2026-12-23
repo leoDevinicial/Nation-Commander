@@ -1009,7 +1009,8 @@ export class GameRuntime {
         const near = Math.hypot(f.x - cam.x, f.y - cam.z) < 16;
         if (last === undefined || (near && now - last > (f.plane === 'bomber' ? 9 : 6))) {
           this.heardFlights.set(f.id, now);
-          audio.playAt(f.plane === 'bomber' ? 'bomber' : f.plane === 'fighter' && this.airLayer.vintage(f.owner) ? 'biplane' : 'jet', f.x, f.y);
+          const biplane = f.plane === 'fighter' && this.airLayer.vintage(f.owner);
+          audio.playAt(f.plane === 'bomber' ? 'bomber' : !biplane ? 'jet' : last === undefined && this.airLayer.takingOff(f.id) ? 'biplane_takeoff' : 'biplane', f.x, f.y);
         }
       }
       if (this.heardFlights.size > 64) for (const id of this.heardFlights.keys()) if (!s.air.flights.some((f) => f.id === id)) this.heardFlights.delete(id);
