@@ -24,7 +24,8 @@ import {
 import { buildingEffects, missingText, scaledCost, type SpecId } from './upgrades.ts';
 import { addCost, productionStandard, type ModId } from './modernization.ts';
 import type { CountryBonus } from './countryBonus.ts';
-import { UNIT_ERA, eraPhrase } from './eras.ts';
+import { NOT_1914 } from './epochArsenal.ts';
+import { NEVER, eraPhrase, unitEra } from './eras.ts';
 import { TECHNOLOGIES, type TechId } from '../strategic/technologies.ts';
 
 /**
@@ -149,7 +150,9 @@ export function checkProduce(unit: ProducibleType, c: ProduceContext): ProduceCh
     const def = UNITS[unit];
     if (def.producedBy !== c.buildingType) return no(`${BUILDINGS[c.buildingType].label} não produz ${def.label}`, 'outro edifício');
     if (def.epochOnly && !c.epoch) return no(`${def.label} só existe na Grande Guerra`, 'só na Grande Guerra');
-    if (c.era !== undefined && UNIT_ERA[unit] > c.era) return no(`Requer ${eraPhrase(UNIT_ERA[unit])} (avance de era no Centro de Comando)`, `era ${UNIT_ERA[unit]}`);
+    const need = unitEra(unit, c.epoch);
+    if (need >= NEVER) return no(NOT_1914, 'não existe em 1914');
+    if (c.era !== undefined && need > c.era) return no(`Requer ${eraPhrase(need)} (avance de era no Centro de Comando)`, `era ${need}`);
     if (def.requires && !c.militaryResearch.includes(def.requires))
       return no(`Requer a pesquisa "${MILITARY_RESEARCH[def.requires].label}" no Centro de Pesquisa Militar`, 'pesquisar');
     // pesquisa nacional (03/11: navios); sem a camada nacional, não há o que exigir

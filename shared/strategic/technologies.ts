@@ -1,3 +1,5 @@
+import { NOT_1914, inTechs1914 } from '../sim/epochArsenal.ts';
+
 /**
  * Pesquisas nacionais (Fase 5). Cada tecnologia tem pré-requisitos, categoria de investimento,
  * custo, duração mínima e o que ela libera. O custo está em "% do PIB × ano": investir esse
@@ -567,8 +569,8 @@ export const TECHNOLOGIES: Record<TechId, TechDef> = {
  * Pontos de conhecimento para começar a pesquisa (02/11): 15 mais 15 por nível na árvore (o maior caminho de
  * pré-requisitos), mais 20 nas pesquisas de era mínima. Pagos uma vez, ao começar.
  */
-export function techKnowledge(id: TechId): number {
-  const depth = (t: TechId): number => Math.max(0, ...TECHNOLOGIES[t].prereqs.map((p) => depth(p) + 1));
+export function techKnowledge(id: TechId, epoch = false): number {
+  const depth = (t: TechId): number => Math.max(0, ...techPrereqs(t, epoch).map((p) => depth(p) + 1));
   return 15 + 15 * depth(id) + (TECHNOLOGIES[id].minEra ? 20 : 0);
 }
 
@@ -589,20 +591,24 @@ export function combineEffects(done: readonly TechId[]): TechEffects {
   return e;
 }
 
+/** Pré-requisitos; na Grande Guerra, só os que existem em 1914 (a aviação não espera o rádio digital). */
+export const techPrereqs = (id: TechId, epoch = false): TechId[] => (epoch ? TECHNOLOGIES[id].prereqs.filter(inTechs1914) : TECHNOLOGIES[id].prereqs);
+
 /** Pré-requisitos ainda não concluídos. */
-export function missingPrereqs(id: TechId, done: readonly TechId[]): TechId[] {
-  return TECHNOLOGIES[id].prereqs.filter((p) => !done.includes(p));
+export function missingPrereqs(id: TechId, done: readonly TechId[], epoch = false): TechId[] {
+  return techPrereqs(id, epoch).filter((p) => !done.includes(p));
 }
 
 /** Motivo para não poder iniciar a pesquisa, ou null. Mesma regra no servidor e no painel. */
-export function researchBlocker(id: TechId, done: readonly TechId[], ctx: { era?: number; knowledge?: number; kpPaid?: boolean } = {}): string | null {
+export function researchBlocker(id: TechId, done: readonly TechId[], ctx: { era?: number; knowledge?: number; kpPaid?: boolean; epoch?: boolean } = {}): string | null {
   if (done.includes(id)) return 'Pesquisa já concluída';
-  const missing = missingPrereqs(id, done);
+  if (ctx.epoch && !inTechs1914(id)) return NOT_1914;
+  const missing = missingPrereqs(id, done, ctx.epoch);
   if (missing.length) return `Requer: ${missing.map((m) => TECHNOLOGIES[m].label).join(', ')}`;
   const minEra = TECHNOLOGIES[id].minEra;
-  if (minEra && ctx.era !== undefined && ctx.era < minEra) return `Requer a era ${minEra} (avance de era no Centro de Comando)`;
-  if (!ctx.kpPaid && ctx.knowledge !== undefined && ctx.knowledge + 1e-9 < techKnowledge(id))
-    return `Conhecimento insuficiente: ${Math.floor(ctx.knowledge)} de ${techKnowledge(id)} (forme mais em escolas e universidades)`;
+  if (minEra && !ctx.epoch && ctx.era !== undefined && ctx.era < minEra) return `Requer a era ${minEra} (avance de era no Centro de Comando)`;
+  if (!ctx.kpPaid && ctx.knowledge !== undefined && ctx.knowledge + 1e-9 < techKnowledge(id, ctx.epoch))
+    return `Conhecimento insuficiente: ${Math.floor(ctx.knowledge)} de ${techKnowledge(id, ctx.epoch)} (forme mais em escolas e universidades)`;
   return null;
 }
 

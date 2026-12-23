@@ -1,3 +1,4 @@
+import { inTechs1914 } from './epochArsenal.ts';
 import { TECHNOLOGIES, type TechId } from '../strategic/technologies.ts';
 import { BUILDINGS, RESOURCE_TYPES, canAfford, type BuildingType, type Cost, type ResourceType, type Stockpile } from './config.ts';
 
@@ -809,6 +810,8 @@ export interface UpgradeWorld {
   constructionTimeMul: number;
   /** Nível máximo das melhorias na era atual (ausente = sem limite de era). */
   maxLevelByEra?: number;
+  /** Grande Guerra: melhorias não cobram pesquisas que não existem em 1914. */
+  epoch?: boolean;
   /** Modo Sandbox: requisitos liberados; `instant` = obra concluída no tick seguinte. */
   sandbox?: { instant: boolean };
 }
@@ -914,7 +917,7 @@ export function planUpgrade(b: UpgradeSubject, world: UpgradeWorld, chosenSpec: 
   else {
     if (b.type !== 'hq') req.push({ key: 'hq', label: `Centro de Comando no nível ${to - HQ_LEVEL_LEAD} ou mais`, met: world.hqLevel >= to - HQ_LEVEL_LEAD });
     for (const g of t.techAt ?? []) {
-      if (to < g.level) continue;
+      if (to < g.level || (world.epoch && !inTechs1914(g.tech))) continue;
       req.push({ key: `tech:${g.tech}`, label: `Pesquisa: ${TECHNOLOGIES[g.tech].label}`, met: world.techs === null ? false : world.techs.includes(g.tech) });
     }
     if (t.storageAt && to >= t.storageAt.from) {

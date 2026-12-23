@@ -141,6 +141,9 @@ function run(seed: number, difficulty: Difficulty): Result {
   const naval = navalStart(sim.map, 0);
   const nais = [new NationalAI(0, DIFFICULTY[difficulty].missiles, DIFFICULTY[difficulty].defenseBudgetMul, naval), new NationalAI(1, DIFFICULTY[difficulty].missiles, DIFFICULTY[difficulty].defenseBudgetMul, naval)];
   const zero = () => Object.fromEntries(RESOURCE_TYPES.map((r) => [r, 0])) as Record<ResourceType, number>;
+  const made: Record<string, number>[] = [{}, {}];
+  const planesSeen = new Set<unknown>();
+  const tally = (s: number, k: string) => (made[s]![k] = (made[s]![k] ?? 0) + 1);
   const low = [zero(), zero()];
   const full = [zero(), zero()];
   const lowEarly = [false, false];
@@ -240,6 +243,24 @@ function run(seed: number, difficulty: Difficulty): Result {
             `  ${fmt(t)} IA ${p.slot}: portos ${sim.buildings.filter((b) => b.owner === p.slot && b.type === 'port').length}, navios ${sim.units.filter((u) => u.owner === p.slot && u.type === 'transport_ship').length}, exército ${sim.units.filter((u) => u.owner === p.slot).length}, era ${p.era ?? 1}`,
           );
     }
+    // ARSENAL_LOG=1: tropas formadas por tipo, pesquisas, aviões e ataques aéreos de cada IA (no fim)
+    if (process.env.ARSENAL_LOG) {
+      for (const e of events) {
+        if (e.type === 'unit_produced') tally(e.owner, e.unitType);
+        else if (e.type === 'military_research_completed') tally(e.owner, `pesquisa:${e.researchId}@${fmt(t)}`);
+        else if (e.type === 'construction_completed') tally(e.owner, `obra:${e.buildingType}@${fmt(t)}`);
+      }
+      for (const a of sim.air.aircraft) {
+        if (planesSeen.has(a.id)) continue;
+        planesSeen.add(a.id);
+        tally(a.owner, `avião:${a.type}@${fmt(t)}`);
+      }
+      for (const m of sim.air.missions) {
+        if (planesSeen.has(m.id)) continue;
+        planesSeen.add(m.id);
+        tally(m.owner, `missão:${m.kind}`);
+      }
+    }
     if (t < 15 * MIN) for (const e of events) if (e.type === 'unit_produced') trained[e.owner]!++;
     if (t < 15 * MIN) for (const e of events) if (e.type === 'destroyed' && e.entity === 'unit') lost[e.owner]!++;
     national.registerTacticalEvents(events);
@@ -294,6 +315,7 @@ function run(seed: number, difficulty: Difficulty): Result {
       );
     }
   }
+  if (process.env.ARSENAL_LOG) made.forEach((m, s) => console.log(`P${s} ${Object.entries(m).map(([k, n]) => `${k} ${n}`).join(' · ')} | nacionais: ${(national.nation(s)?.research.done ?? []).join(', ')}`));
   const pct = (o: Record<ResourceType, number>) => Object.fromEntries(RESOURCE_TYPES.map((r) => [r, Math.round((100 * o[r]) / samples)])) as Record<ResourceType, number>;
   return {
     seed,

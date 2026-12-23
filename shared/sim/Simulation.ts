@@ -8,7 +8,8 @@ import { prepTicks, type Difficulty } from './difficulty.ts';
 import type { IdCipher, IdSpace } from './ids.ts';
 import { RANKS, rankDamageMul, rankFor, rankHpMul } from './veterancy.ts';
 import { countryBonus, type CountryBonus } from './countryBonus.ts';
-import { ERA_CANCEL_REFUND, ERAS, buildingEra, eraPhrase, type Era } from './eras.ts';
+import { NOT_1914 } from './epochArsenal.ts';
+import { ERA_CANCEL_REFUND, ERAS, NEVER, buildingEra, eraPhrase, type Era } from './eras.ts';
 import { ZONING, ZoneSystem, type ZoneSave, type ZoningHost } from './zoning.ts';
 import { MineSystem, type MineSave } from './mines.ts';
 import { POWER, POWER_DARK_RATE, POWER_GEN, POWER_USE, powerUse, solvePower, windFactor, type PowerNet, type PowerNode } from './power.ts';
@@ -1358,6 +1359,7 @@ export class Simulation {
       fundsUsd: link ? link.worksFundUsd(slot) : null,
       constructionTimeMul: p.modifiers.constructionTimeMul,
       maxLevelByEra: ERAS[this.eraOf(slot)].maxUpgradeLevel,
+      ...(this.greatWar ? { epoch: true } : {}),
       ...(this.isSandbox(slot) ? { sandbox: { instant: !!this.sandbox?.instant } } : {}),
     };
   }
@@ -1824,7 +1826,7 @@ export class Simulation {
         const done = player.militaryResearch ?? [];
         // a mesma pesquisa não corre em dois centros ao mesmo tempo
         if (this.buildings.some((x) => x.owner === slot && x.research?.id === cmd.researchId)) return 'Pesquisa já em andamento em outro centro';
-        const blocker = militaryResearchBlocker(cmd.researchId, done, b.level, this.eraOf(slot));
+        const blocker = militaryResearchBlocker(cmd.researchId, done, b.level, this.eraOf(slot), this.greatWar);
         if (blocker) return blocker;
         if (!canAfford(player.resources, def.cost)) return `Recursos insuficientes: faltam ${missingText(player.resources, def.cost)}`;
         // 02/11: a pesquisa também custa conhecimento (escolas e universidades) e US$ do caixa do país
@@ -2847,10 +2849,11 @@ export class Simulation {
   placementError(slot: Slot, type: BuildingType, cell: Cell): string | null {
     const player = this.players[slot];
     if (!player) return 'Jogador inválido';
+    const era = buildingEra(type, this.greatWar);
+    if (era >= NEVER) return NOT_1914;
     const tech = BUILDINGS[type].requiresTech;
     // sem a camada nacional (testes de regra), não há pesquisa a exigir
     if (tech && this.national && !this.isSandbox(slot) && !this.national.techs(slot).includes(tech as never)) return `Exige a pesquisa ${techLabel(tech)}`;
-    const era = buildingEra(type);
     if (era > this.eraOf(slot)) return `Requer ${eraPhrase(era)} (avance de era no Centro de Comando)`;
     const bdef = BUILDINGS[type];
     if (bdef.project && this.buildings.some((b) => b.owner === slot && b.type === type)) return `${bdef.label}: só um por nação`;

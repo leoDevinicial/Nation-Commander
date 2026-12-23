@@ -1,3 +1,5 @@
+import { inTechs1914 } from '../../../shared/sim/epochArsenal.ts';
+import { useGreatWarMatch } from '../epoch/arsenal.ts';
 import { ArrowBigUp, Check, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BUILDINGS, RESOURCE_LABELS, RESOURCE_TYPES, emptyStockpile, type Cost } from '../../../shared/sim/config.ts';
@@ -272,12 +274,13 @@ function LevelPips({ level, max, target, specLevel }: { level: number; max: numb
 /** Tabela de todos os níveis da classe: custo, verba, tempo e o que cada um exige. */
 function Roadmap({ type, level }: { type: Parameters<typeof upgradeTrack>[0]; level: number }) {
   const t = upgradeTrack(type)!;
+  const epoch = useGreatWarMatch();
   const rows = [];
   for (let l = 2; l <= t.maxLevel; l++) {
     const c = upgradeCost(type, l);
     const tags: string[] = [];
     if (type !== 'hq') tags.push(`QG ${l - HQ_LEVEL_LEAD}`);
-    for (const g of t.techAt ?? []) if (g.level === l) tags.push(TECHNOLOGIES[g.tech].label);
+    for (const g of t.techAt ?? []) if (g.level === l && (!epoch || inTechs1914(g.tech))) tags.push(TECHNOLOGIES[g.tech].label);
     if (t.storageAt && l >= t.storageAt.from) tags.push(`${BUILDINGS[t.storageAt.building].label} ${Math.floor(l / 2)}`);
     if (l === INFRA_GATE_LEVEL) tags.push('infraestrutura nacional');
     if (t.stabilityAt?.level === l) tags.push(`estabilidade ${t.stabilityAt.min}`);

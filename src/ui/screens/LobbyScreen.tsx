@@ -331,7 +331,7 @@ export function LobbyScreen() {
                 </div>
                 <p className="text-xs text-ink-400">
                   {epoch
-                    ? 'Os 23 países de 1914, com o mapa, o calendário e o jornal da época. Em construção: as tropas e os prédios ainda são os do jogo atual, sem avanço de era.'
+                    ? 'Os 23 países de 1914, com o mapa, o calendário e o jornal da época. As tropas, os veículos e os aviões são os de 1914. Em construção: parte dos navios e dos prédios ainda é a do jogo atual.'
                     : 'O mundo atual, da Guerra Fria ao futuro próximo.'}
                 </p>
               </div>

@@ -133,11 +133,27 @@ Pelas três imagens de referência do responsável, **sem a bandeira hasteada** 
   triângulo aberto sob o convés (`shipHull`).
 - Testes em `src/test/encouracadoEpoca.test.ts` e `shared/test/battleship.test.ts`.
 
-## 8. Pendência de regra: o que se produz na partida
-A Grande Guerra trava na era 1 (`Simulation.maxEra`) e o arsenal ainda segue `UNIT_ERA` do jogo normal. Tanque, antitanque e
-engenheiro (era 2) e antiaérea, sniper e espião (era 3) têm modelo, mas **ainda não podem ser produzidos numa partida do modo**; o
-Centro de Pesquisa também é da era 2. A Base Aérea é da era 3, então o caça e o bombardeiro também não saem numa partida do modo, e ela
-ainda tem a cara moderna. Falta uma tabela própria de liberação da Primeira Grande Guerra.
+## 8. Arsenal de 1914 na partida (23/12)
+A Grande Guerra continua travada na era 1 (`Simulation.maxEra`), mas o que existe em 1914 não depende mais das eras do jogo
+normal: a tabela única é `shared/sim/epochArsenal.ts`, lida pelos auxiliares de `eras.ts` com `epoch` (`unitEra`, `buildingEra`,
+`aircraftEra`, `researchEra`; `NEVER` = não existe na partida). Servidor, IA e painéis usam a mesma tabela.
+
+- **Tropas:** infantaria, franco atirador, antitanque, engenheiro, espião, explorador, FT-17, blindado, antiaérea, obuseiro e
+  encouraçado, mais fragata, desembarque, cargueiro e pesqueiro (ainda com a cara de hoje). O que tinha pesquisa militar continua
+  pedindo a pesquisa.
+- **Aviões:** caça e bombardeiro (base no nível 2). A Aviação militar não espera a comunicação digital e já basta para atacar.
+- **Prédios abertos desde o começo:** Centro de Pesquisa, Base Aérea, residencial, mercado, refinaria, siderúrgica, hospital e
+  universidade, entre os outros que esperavam a era.
+- **Não existe no modo (servidor recusa, painel esconde):** Tanque Moderno, artilharia autopropulsada, lança-foguetes, forças
+  especiais, submarinos (até o U-35), porta-aviões, reconhecimento, cargueiro aéreo, C-5, drone, mísseis, nuclear, 5G, espaço,
+  energia solar, eólica e hidrelétrica, bateria antiaérea fixa e obstáculo antitanque. As pesquisas dessas coisas também somem, e
+  uma melhoria nunca cobra uma pesquisa que não existe (`UpgradeWorld.epoch`).
+- **Textos de 1914:** `src/ui/epoch/arsenal.ts`.
+- **IA:** usa tanque, antitanque, engenheiro, blindado e obuseiro; guarda conhecimento para a aviação depois de quatro pesquisas
+  de base (`AI_1914_BASE_TECHS`) e não espera o avião de reconhecimento. Medição: `EPOCH=1 ARSENAL_LOG=1 npx tsx
+  scripts/sim-economia.ts 1 25 hard`. Nas partidas 1×1 medidas (17 a 25 min) ela pesquisou a aviação, mas a partida acabou antes do
+  primeiro avião; o uso dos aviões está provado só em teste (`shared/test/epochArsenal.test.ts`).
+- **Provisório:** custos e ritmo ainda são os do jogo normal. Base Aérea e Centro de Pesquisa ainda têm a cara moderna.
 
 ## 9. Falta
 Os outros navios de 1914 (contratorpedeiro Wickes, que ocupa a vaga da fragata, submarino U-35, cargueiro a vapor, pesqueiro e barco

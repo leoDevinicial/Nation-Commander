@@ -1,7 +1,8 @@
 import { BUILDINGS, ECONOMY, GOODS, TICK_RATE, UNITS, canAfford, scaleCostBy, type Cost, type Goods } from './config.ts';
 import { substituteGoods } from './production.ts';
 import type { CountryBonus } from './countryBonus.ts';
-import { AIRCRAFT_ERA, eraPhrase } from './eras.ts';
+import { NOT_1914 } from './epochArsenal.ts';
+import { NEVER, aircraftEra, eraPhrase } from './eras.ts';
 import { buildingEffects, missingText } from './upgrades.ts';
 import type { Simulation } from './Simulation.ts';
 import { canHit } from './targeting.ts';
@@ -557,7 +558,9 @@ export class AirSystem {
     const base = this.operationalBase(baseId, slot);
     if (!base) return 'Base aérea inválida ou inoperante';
     const def = this.aircraftCost(slot, type);
-    if (AIRCRAFT_ERA[type] > this.sim.eraOf(slot)) return `${def.label} exige ${eraPhrase(AIRCRAFT_ERA[type])}`;
+    const need = aircraftEra(type, this.sim.greatWar);
+    if (need >= NEVER) return NOT_1914;
+    if (need > this.sim.eraOf(slot)) return `${def.label} exige ${eraPhrase(need)}`;
     const reqTech = AIRCRAFT_TECH[type];
     if (reqTech && this.sim.national && !this.techs(slot).includes(reqTech)) return `${def.label} exige a pesquisa ${TECHNOLOGIES[reqTech as TechId]?.label ?? reqTech}`;
     if (base.carrier) {
@@ -655,7 +658,8 @@ export class AirSystem {
       if (owner >= 0 && owner !== slot && !this.sim.formalWar(slot, owner)) return 'Saltar no território de outra nação só em guerra com ela';
       if (!this.paradropTroops(slot, baseId, target.unitIds ?? []).length) return `Nenhuma tropa a bordo: selecione soldados ou veículos a até ${AIRLIFT.pickupRadius} da base`;
     } else if (kind === 'strike') {
-      if (!this.techs(slot).includes(AIR.strikeTech)) return 'Ataque aéreo a infraestrutura exige a pesquisa Munição guiada';
+      // em 1914 basta a Aviação militar, que já abriu a Base Aérea
+      if (!this.sim.greatWar && !this.techs(slot).includes(AIR.strikeTech)) return 'Ataque aéreo a infraestrutura exige a pesquisa Munição guiada';
       const t = target.buildingId !== undefined ? this.sim.entities.get(target.buildingId) : undefined;
       // só alvos já descobertos: o ataque não ignora a névoa de guerra
       if (!t || t.kind !== 'building' || !this.isKnown(slot, t.id)) return 'Alvo não descoberto: faça reconhecimento ou aviste o edifício antes';

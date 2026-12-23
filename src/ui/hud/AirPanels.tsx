@@ -13,7 +13,8 @@ import { CostLabel } from '../components/Resources.tsx';
 import { CardButton } from './CardButton.tsx';
 import { audio } from '../../game/audio/AudioService.ts';
 import { effectiveEra, effectiveFund, effectiveTechs, timeText } from '../../state/sandbox.ts';
-import { AIRCRAFT_ERA } from '../../../shared/sim/eras.ts';
+import { NEVER, aircraftEra } from '../../../shared/sim/eras.ts';
+import { aircraftLabel, isGreatWarMatch, useGreatWarMatch } from '../epoch/arsenal.ts';
 
 const ICON: Record<AircraftType, LucideIcon> = { fighter: Plane, bomber: Bomb, recon: Telescope, transport: Package, drone: Send, airlifter: PersonStanding };
 
@@ -106,7 +107,8 @@ export function AirbaseInfo({ b }: { b: SelectedBuildingInfo }) {
 
 function aircraftBlocker(type: AircraftType, ctx: ReturnType<typeof useMe>, inHangar: number, baseLevel: number): string | null {
   const def = aircraftFor(type, ctx.bonus, ctx.goods);
-  if (AIRCRAFT_ERA[type] > ctx.era) return `era ${AIRCRAFT_ERA[type]}`;
+  const need = aircraftEra(type, isGreatWarMatch());
+  if (need > ctx.era) return `era ${need}`;
   if (def.minBaseLevel && baseLevel < def.minBaseLevel) return `exige base nível ${def.minBaseLevel}`;
   if (inHangar >= AIR.hangarPerBase) return 'hangar cheio';
   if (ctx.recruits < 1) return 'sem piloto (recruta)';
@@ -124,15 +126,18 @@ export function AirbaseButtons({ b, runtime }: { b: SelectedBuildingInfo; runtim
   const fighters = ready('fighter');
   const recon = ready('recon');
   const bombers = ready('bomber');
-  const noTech = !ctx.techs.includes('guided_munitions') ? `exige ${TECHNOLOGIES.guided_munitions.label}` : null;
+  const greatWar = useGreatWarMatch();
+  // em 1914 a Aviação militar já basta para atacar
+  const noTech = !greatWar && !ctx.techs.includes('guided_munitions') ? `exige ${TECHNOLOGIES.guided_munitions.label}` : null;
   const strikeBlock = noTech ?? (fighters.length === 0 ? 'nenhum caça pronto' : null);
+  const reconExists = aircraftEra('recon', greatWar) < NEVER;
   const bombBlock = noTech ?? (bombers.length === 0 ? 'nenhum bombardeiro pronto' : null);
   const hasBombers = planes.some((a) => a.type === 'bomber');
   const drones = ready('drone');
   const hasDrones = planes.some((a) => a.type === 'drone');
   return (
     <>
-      {AIRCRAFT_TYPES.map((t) => {
+      {AIRCRAFT_TYPES.filter((t) => aircraftEra(t, greatWar) < NEVER).map((t) => {
         const def = aircraftFor(t, ctx.bonus, ctx.goods);
         const blocker = aircraftBlocker(t, ctx, planes.length, b.level);
         return (
@@ -144,7 +149,7 @@ export function AirbaseButtons({ b, runtime }: { b: SelectedBuildingInfo; runtim
             short={blocker}
             count={planes.filter((a) => a.type === t && a.state === 'building').length}
             onClick={() => (blocker ? warn(`${def.label}: ${blocker}`) : runtime.send({ type: 'build_aircraft', buildingId: b.id, aircraftType: t }))}
-            title={`${def.label} — ${def.role}\nCusto: ${formatUsd(def.usd)} do caixa do país + materiais + 1 piloto · ${timeText(def.buildSeconds)}${def.range ? `\nAlcance ${def.range} · manutenção ${def.maintenanceSeconds}s após cada missão` : ''}`}
+            title={`${aircraftLabel(t, greatWar)} — ${def.role}\nCusto: ${formatUsd(def.usd)} do caixa do país + materiais + 1 piloto · ${timeText(def.buildSeconds)}${def.range ? `\nAlcance ${def.range} · manutenção ${def.maintenanceSeconds}s após cada missão` : ''}`}
           >
             <CostLabel cost={def.cost} have={ctx.resources} compact />
             {def.goods?.fuel && (
@@ -157,6 +162,7 @@ export function AirbaseButtons({ b, runtime }: { b: SelectedBuildingInfo; runtim
           </CardButton>
         );
       })}
+      {reconExists && (
       <CardButton
         icon={<Telescope size={20} />}
         label="Reconhecer área"
@@ -165,6 +171,7 @@ export function AirbaseButtons({ b, runtime }: { b: SelectedBuildingInfo; runtim
         onClick={() => (recon.length ? runtime.startAirTarget('recon', b.id, recon.slice(0, 1)) : warn('Reconhecimento: nenhuma aeronave de reconhecimento pronta nesta base'))}
         title={`Reconhecimento: escolha um ponto no alcance. Revela a área por ${AIR.reconSeconds}s e registra os edifícios inimigos vistos (alvos de ataque).`}
       />
+      )}
       <CardButton
         icon={<Target size={20} />}
         label="Ataque aéreo"

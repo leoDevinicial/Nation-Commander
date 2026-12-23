@@ -1438,7 +1438,7 @@ export class GameRuntime {
     const techs = this.myTechs();
     const me = this.snapshot?.players.find((p) => p.slot === this.mySlot);
     const era = effectiveEra(me);
-    const can = (t: BuildingType) => buildingEra(t) <= era && (!BUILDINGS[t].requiresTech || techs === null || techs.includes(BUILDINGS[t].requiresTech as string));
+    const can = (t: BuildingType) => buildingEra(t, this.isEpoch) <= era && (!BUILDINGS[t].requiresTech || techs === null || techs.includes(BUILDINGS[t].requiresTech as string));
     const build = (['solar_farm', 'wind_farm', 'coal_plant'] as BuildingType[]).find(can) ?? null;
     let upgrade: number | null = null;
     let city: string | null = null;
@@ -5785,6 +5785,7 @@ export class GameRuntime {
       fundsUsd: effectiveFund(nation ? nation.works.fundUsd : null),
       constructionTimeMul: nation ? combineEffects(nation.research.done).constructionTimeMul : 1,
       maxLevelByEra: ERAS[effectiveEra(me) as Era].maxUpgradeLevel,
+      ...(this.isEpoch ? { epoch: true } : {}),
       ...(this.snapshot?.sandbox ? { sandbox: { instant: this.snapshot.sandbox.instant } } : {}),
     };
   }

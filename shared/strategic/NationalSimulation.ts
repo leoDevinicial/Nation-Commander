@@ -765,6 +765,11 @@ export class NationalSimulation {
     return this.theater?.knowledge ? this.theater.knowledge(slot) : null;
   }
 
+  /** Partida da Grande Guerra (países com código de época). */
+  get greatWar(): boolean {
+    return !!epochOf(this.nations[0]?.countryId);
+  }
+
   /** Era da nação no teatro (null sem teatro ligado). */
   theaterEra(slot: Slot): number | null {
     return this.theater?.era ? this.theater.era(slot) : null;
@@ -780,11 +785,12 @@ export class NationalSimulation {
         ...(t?.era ? { era: t.era(slot) } : {}),
         ...(t?.knowledge ? { knowledge: t.knowledge(slot) } : {}),
         kpPaid,
+        epoch: this.greatWar,
       });
       if (blocker) return blocker;
       // o conhecimento é pago uma vez, ao começar (pausar e retomar não cobra de novo)
       if (!kpPaid && t?.spendKnowledge) {
-        if (!t.spendKnowledge(slot, techKnowledge(techId))) return 'Conhecimento insuficiente';
+        if (!t.spendKnowledge(slot, techKnowledge(techId, this.greatWar))) return 'Conhecimento insuficiente';
         (n.research.kpPaid ??= []).push(techId);
       }
     }

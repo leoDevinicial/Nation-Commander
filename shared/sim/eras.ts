@@ -1,5 +1,6 @@
 import type { AircraftType } from './air.ts';
 import type { BuildingType, Cost, MilitaryResearchId, UnitType } from './config.ts';
+import { inAircraft1914, inBuildings1914, inUnits1914 } from './epochArsenal.ts';
 
 /**
  * Progressão por eras (docs/BALANCEAMENTO_E_PROGRESSAO.md, lote 1, §3.1): o eixo central da
@@ -119,10 +120,17 @@ export const BUILDING_ERA: Partial<Record<BuildingType, Era>> = {
 /** Aeronaves: caças, reconhecimento e cargueiros na Era Digital; bombardeiros no Futuro Próximo. */
 export const AIRCRAFT_ERA: Record<AircraftType, Era> = { fighter: 3, recon: 3, transport: 3, bomber: 4, drone: 3, airlifter: 3 };
 
-export const buildingEra = (t: BuildingType): Era => BUILDING_ERA[t] ?? 1;
+/** Era exigida do que não existe na partida (Grande Guerra): nenhuma nação chega nela. */
+export const NEVER = 9;
 
-/** Era da pesquisa militar: a da tropa que ela libera. */
-export function researchEra(id: MilitaryResearchId, units: Record<UnitType, { requires?: MilitaryResearchId }>): Era {
+/** Era exigida. `epoch` = partida da Grande Guerra: tudo o que existe em 1914 é da era 1 e o resto nunca (`epochArsenal.ts`). */
+export const unitEra = (u: UnitType, epoch = false): number => (epoch ? (inUnits1914(u) ? 1 : NEVER) : UNIT_ERA[u]);
+export const aircraftEra = (a: AircraftType, epoch = false): number => (epoch ? (inAircraft1914(a) ? 1 : NEVER) : AIRCRAFT_ERA[a]);
+export const buildingEra = (t: BuildingType, epoch = false): number => (epoch ? (inBuildings1914(t) ? 1 : NEVER) : (BUILDING_ERA[t] ?? 1));
+
+/** Era da pesquisa militar: a da primeira tropa que ela libera (na Grande Guerra, a primeira que existe em 1914). */
+export function researchEra(id: MilitaryResearchId, units: Record<UnitType, { requires?: MilitaryResearchId }>, epoch = false): number {
+  if (epoch) return (Object.keys(units) as UnitType[]).some((u) => units[u].requires === id && inUnits1914(u)) ? 1 : NEVER;
   for (const [u, def] of Object.entries(units) as [UnitType, { requires?: MilitaryResearchId }][]) if (def.requires === id) return UNIT_ERA[u];
   return 1;
 }

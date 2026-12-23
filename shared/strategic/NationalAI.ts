@@ -5,6 +5,8 @@ import { researchBlocker, techKnowledge, TECH_IDS, type TechId } from './technol
 
 /** Conhecimento que a IA não gasta na pesquisa nacional (fica para as pesquisas militares do teatro). */
 const AI_KNOWLEDGE_RESERVE = 20;
+/** Pesquisas de base antes de a IA da Grande Guerra juntar conhecimento para a aviação. */
+const AI_1914_BASE_TECHS = 4;
 import { DIPLO, MONEY_GIFT, type DiplomaticAction } from './Diplomacy.ts';
 
 /** Ajuda da IA a aliados (23/11): socorre quem tem menos de 40% do caixa dela, com 15% do caixa por revisão. */
@@ -130,9 +132,15 @@ export class NationalAI {
       const kp = sim.theaterKnowledge(n.slot);
       const era = sim.theaterEra(n.slot);
       const ready = (t: TechId) =>
-        researchBlocker(t, n.research.done, era !== null ? { era } : {}) === null &&
-        (kp === null || (n.research.kpPaid ?? []).includes(t) || kp >= techKnowledge(t) + AI_KNOWLEDGE_RESERVE);
-      research = (this.naval ? AI_NAVAL_FIRST.find(ready) : undefined) ?? (this.militaryFirst ? AI_MILITARY_FIRST.find(ready) : undefined) ?? AI_RESEARCH_ORDER.find(ready) ?? TECH_IDS.find(ready) ?? null;
+        researchBlocker(t, n.research.done, { ...(era !== null ? { era } : {}), epoch: sim.greatWar }) === null &&
+        (kp === null || (n.research.kpPaid ?? []).includes(t) || kp >= techKnowledge(t, sim.greatWar) + AI_KNOWLEDGE_RESERVE);
+      // Grande Guerra: não há comunicação digital antes da aviação; com a base da economia pronta, guarda o conhecimento
+      // para ela em vez de gastar em pesquisas baratas (senão nunca junta o bastante e a partida acaba sem aviões)
+      const saving = sim.greatWar && this.militaryFirst && n.research.done.length >= AI_1914_BASE_TECHS && !n.research.done.includes('military_aviation');
+      if (saving) research = ready('military_aviation') ? 'military_aviation' : null;
+      else
+        research =
+          (this.naval ? AI_NAVAL_FIRST.find(ready) : undefined) ?? (this.militaryFirst ? AI_MILITARY_FIRST.find(ready) : undefined) ?? AI_RESEARCH_ORDER.find(ready) ?? TECH_IDS.find(ready) ?? null;
     }
     return { areas, research, diplomacy: this.diplomacy(sim), decrees: this.decrees(sim, n) };
   }
@@ -185,7 +193,8 @@ export class NationalAI {
       if (i < 3 && !d.missions.has(`${me}>${npc.slot}`)) out.push({ type: 'set_mission', partner: npc.slot, active: true });
       const rel = d.relation(me, npc.slot);
       if (rel >= 55 && !d.active('alliance', me, npc.slot)) out.push({ type: 'propose', treaty: 'alliance', partner: npc.slot });
-      if (rel >= 45) for (const e of enemies) if (d.knows(npc.slot, e.slot) && !d.active('sanctions', npc.slot, e.slot, true)) out.push({ type: 'request_sanctions', partner: npc.slot, target: e.slot });
+      if (rel >= 45)
+        for (const e of enemies) if (d.knows(npc.slot, e.slot) && !d.active('sanctions', npc.slot, e.slot, true)) out.push({ type: 'request_sanctions', partner: npc.slot, target: e.slot });
     }
     // aliado do mapa em guerra e com o caixa bem menor que o nosso (23/11): manda dinheiro (até 15% do caixa por mês)
     const mine = sim.nation(me);

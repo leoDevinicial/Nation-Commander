@@ -1,4 +1,5 @@
-import { ERAS, eraPhrase, researchEra } from './eras.ts';
+import { NOT_1914 } from './epochArsenal.ts';
+import { ERAS, NEVER, eraPhrase, researchEra } from './eras.ts';
 /**
  * Tabelas de regras da operação tática. Todos os valores são parâmetros de jogo
  * (game_parameter), não dados factuais. Ajustar aqui, nunca espalhados pelo código.
@@ -975,10 +976,11 @@ export const MILITARY_RESEARCH_KNOWLEDGE = [15, 30, 50] as const;
 export const MILITARY_RESEARCH_USD_SHARE = [0.03, 0.06, 0.1] as const;
 export const militaryResearchKnowledge = (id: MilitaryResearchId): number => MILITARY_RESEARCH_KNOWLEDGE[MILITARY_RESEARCH[id].tier - 1]!;
 
-export function militaryResearchBlocker(id: MilitaryResearchId, done: readonly string[], centerLevel: number, era = 4): string | null {
+export function militaryResearchBlocker(id: MilitaryResearchId, done: readonly string[], centerLevel: number, era = 4, epoch = false): string | null {
   const def = MILITARY_RESEARCH[id];
   if (done.includes(id)) return 'Pesquisa já concluída';
-  const need = researchEra(id, UNITS);
+  const need = researchEra(id, UNITS, epoch);
+  if (need >= NEVER) return NOT_1914;
   if (need > era) return `Requer ${eraPhrase(need)} (avance de era no Centro de Comando)`;
   const missing = def.prereqs.filter((p) => !done.includes(p));
   if (missing.length) return `Requer: ${missing.map((m) => MILITARY_RESEARCH[m].label).join(', ')}`;

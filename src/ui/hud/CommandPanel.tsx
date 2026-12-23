@@ -38,7 +38,6 @@ import {
   ESCALATING_COST_STEP,
   recruitsFor,
   type BuildingType,
-  type MilitaryResearchId,
   type ProducibleType,
   type Stockpile,
   type UnitType,
@@ -64,7 +63,8 @@ import { countryName } from '../../../shared/data/countries.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { buildingEffects, formatUsd as usdShort, maxLevelOf, specDef, upgradeTrack } from '../../../shared/sim/upgrades.ts';
 import { effectiveEra, effectiveMilitaryResearch, effectivePopCap, effectiveTechs, isSandboxMatch, timeText } from '../../state/sandbox.ts';
-import { BUILDING_ERA, ERAS, UNIT_ERA, buildingEra, eraPhrase, eraTitle, type Era } from '../../../shared/sim/eras.ts';
+import { buildingText, isGreatWarMatch, militaryResearchText, unitText, unlockedBy, useGreatWarMatch } from '../epoch/arsenal.ts';
+import { BUILDING_ERA, ERAS, NEVER, UNIT_ERA, buildingEra, unitEra, eraPhrase, eraTitle, type Era } from '../../../shared/sim/eras.ts';
 import { POWER_GEN, POWER_USE, powerUse } from '../../../shared/sim/power.ts';
 import { MARKET, MARKET_RESOURCES, marketPrice, marketQuote, marketBuyPrice, marketBuyQuote } from '../../../shared/sim/market.ts';
 
@@ -163,6 +163,9 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
   const [buildTab, setBuildTab] = useState<BuildTab>('production');
   const techs = effectiveTechs(useNationalStore((s) => s.nations.find((n) => n.slot === mySlot)?.research.done ?? EMPTY_TECHS));
   const myEra = effectiveEra(players.find((p) => p.slot === mySlot));
+  // Grande Guerra: o que não existe em 1914 nem aparece
+  const greatWar = useGreatWarMatch();
+  const tabTypes = (t: (typeof BUILD_TABS)[number]) => t.types.filter((b) => buildingEra(b, greatWar) < NEVER);
   const myNation = useNationalStore((s) => s.nations.find((n) => n.slot === mySlot));
   const worksCap = myNation?.works.capUsd ?? 0;
   const fund = myNation ? myNation.works.fundUsd : null;
@@ -354,7 +357,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
         {mode.kind !== 'normal' && <CardButton icon={<X size={20} />} hotkey="Esc" label="Cancelar" onClick={() => runtime.cancelMode()} title="Cancelar (Esc)" />}
         {command && mode.kind === 'normal' && runtime.battleOp === null && (
           <div className="flex shrink-0 flex-col gap-0 sm:col-span-4 sm:flex-row xl:col-span-6 [@media(max-height:520px)]:col-span-4 [@media(max-height:520px)]:flex-row" role="tablist" aria-label="Categorias de construção">
-            {BUILD_TABS.map((t) => (
+            {BUILD_TABS.filter((t) => tabTypes(t).length > 0).map((t) => (
               <button
                 key={t.id}
                 role="tab"
@@ -425,10 +428,11 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
         {command &&
           mode.kind === 'normal' &&
           runtime.battleOp === null &&
-          BUILD_TABS.find((t) => t.id === buildTab)!.types.map((type) => {
+          tabTypes(BUILD_TABS.find((t) => t.id === buildTab)!).map((type) => {
             const def = BUILDINGS[type];
+            const words = buildingText(type, greatWar);
             const techMissing = def.requiresTech && !(techs as readonly string[]).includes(def.requiresTech) ? def.requiresTech : null;
-            const needEra = buildingEra(type);
+            const needEra = buildingEra(type, greatWar);
             const eraMissing = needEra > myEra ? needEra : null;
             const sandbox = isSandboxMatch();
             const hqMissing = !sandbox && def.minHqLevel && hqLevel < def.minHqLevel ? def.minHqLevel : null;
@@ -472,7 +476,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
                         tone: 'warn',
                       })
                 }
-                title={`${def.label} — ${def.description}\nTempo: ${timeText(def.buildSeconds)} · Vida: ${def.maxHp}${def.workers ? ` · Trabalhadores: ${def.workers}` : ''}${def.territoryRadius ? ` · Fronteira: ${def.territoryRadius} células` : ''}${def.project ? `\nGrande Projeto: ${def.project.effect} · ${usdShort(projectUsd)} do caixa do país` : ''}${def.honor ? `\n${honorLegend(def.honor.player)}` : ''}${feeUsd > 0 ? `\nTaxa de obra: ${usdShort(feeUsd)} do caixa do país` : ''}${next ? `\nCusto crescente (+${Math.round(ESCALATING_COST_STEP * 100)}% por edifício do tipo, em recursos e em US$): você tem ${owned}; depois deste, o próximo custará ${costText(next)}${sandbox ? '' : ` + ${usdShort(buildingUsd(type, owned + 1, worksCap))}`}` : ''}${day ? `\n${dayText(day)}` : ''}`}
+                title={`${words.label} — ${words.description}\nTempo: ${timeText(def.buildSeconds)} · Vida: ${def.maxHp}${def.workers ? ` · Trabalhadores: ${def.workers}` : ''}${def.territoryRadius ? ` · Fronteira: ${def.territoryRadius} células` : ''}${def.project ? `\nGrande Projeto: ${def.project.effect} · ${usdShort(projectUsd)} do caixa do país` : ''}${def.honor ? `\n${honorLegend(def.honor.player)}` : ''}${feeUsd > 0 ? `\nTaxa de obra: ${usdShort(feeUsd)} do caixa do país` : ''}${next ? `\nCusto crescente (+${Math.round(ESCALATING_COST_STEP * 100)}% por edifício do tipo, em recursos e em US$): você tem ${owned}; depois deste, o próximo custará ${costText(next)}${sandbox ? '' : ` + ${usdShort(buildingUsd(type, owned + 1, worksCap))}`}` : ''}${day ? `\n${dayText(day)}` : ''}`}
               >
                 <CostLabel cost={cost} have={resources} compact />
                 {feeUsd > 0 && <span className={`nc-num text-[9px] leading-tight ${feeShort ? 'text-red-300' : 'text-brass-400'}`}>+{usdShort(feeUsd)}</span>}
@@ -650,14 +654,16 @@ function EngineerButtons({ runtime }: { runtime: GameRuntime }) {
         onClick={() => runtime.startRoad()}
         title={`Estrada: com o engenheiro por perto (${ROAD.engineerRange} células), dá para pavimentar fora do território — terra neutra ou de um país em guerra.\nCusto: ${ROAD.stonePerCell} de pedra por célula e verba de obras.`}
       />
-      <CardButton
-        thumb={useHudStore.getState().thumbs.tank_trap}
-        label={trap.label}
-        onClick={() => runtime.startPlacement('tank_trap')}
-        title={`${trap.label} — ${trap.description}\nCom o engenheiro por perto, pode ser erguido fora do território.`}
-      >
-        <CostLabel cost={trap.cost} have={resources} compact />
-      </CardButton>
+      {!isGreatWarMatch() && (
+        <CardButton
+          thumb={useHudStore.getState().thumbs.tank_trap}
+          label={trap.label}
+          onClick={() => runtime.startPlacement('tank_trap')}
+          title={`${trap.label} — ${trap.description}\nCom o engenheiro por perto, pode ser erguido fora do território.`}
+        >
+          <CostLabel cost={trap.cost} have={resources} compact />
+        </CardButton>
+      )}
     </>
   );
 }
@@ -881,8 +887,8 @@ export function GoodsLabel({ goods }: { goods: Partial<Record<'fuel' | 'steel', 
 }
 
 function ProduceButtons({ runtime, b }: { runtime: GameRuntime; b: SelectedBuilding }) {
-  const epoch = !!epochOf(useAppStore((s) => s.match?.players[0]?.countryId));
-  const options = (Object.keys(UNITS) as UnitType[]).filter((u) => UNITS[u].producedBy === b.type && (epoch || !UNITS[u].epochOnly));
+  const epoch = useGreatWarMatch();
+  const options = (Object.keys(UNITS) as UnitType[]).filter((u) => UNITS[u].producedBy === b.type && (epoch || !UNITS[u].epochOnly) && unitEra(u, epoch) < NEVER);
   const recruits = useHudStore((s) => s.players.find((p) => p.slot === s.mySlot)?.population?.recruits ?? 0);
   return (
     <>
@@ -906,7 +912,7 @@ function ProduceButtons({ runtime, b }: { runtime: GameRuntime; b: SelectedBuild
             hotkey={def.hotkey}
             label={def.label}
             onRun={() => runtime.produce(u)}
-            title={`${def.label} — ${def.description}\nTripulação: ${recruitsFor(u)} recruta${recruitsFor(u) > 1 ? "s" : ""}${def.carrierFighters ? ` (com ${def.carrierFighters} pilotos)` : ""} (reserva: ${recruits})${def.cargo ? ` · Leva ${def.cargo.infantry} a pé${def.cargo.vehicles ? ` e ${def.cargo.vehicles} veículos` : ""}` : ""} · Tempo: ${timeText(def.buildSeconds)} · Vida: ${def.maxHp} · Dano: ${def.weapon.damage} · Alcance: ${def.weapon.range} · Visão: ${def.sight}${counterText(u)}`}
+            title={`${unitText(u, epoch).label} — ${unitText(u, epoch).description}\nTripulação: ${recruitsFor(u)} recruta${recruitsFor(u) > 1 ? "s" : ""}${def.carrierFighters ? ` (com ${def.carrierFighters} pilotos)` : ""} (reserva: ${recruits})${def.cargo ? ` · Leva ${def.cargo.infantry} a pé${def.cargo.vehicles ? ` e ${def.cargo.vehicles} veículos` : ""}` : ""} · Tempo: ${timeText(def.buildSeconds)} · Vida: ${def.maxHp} · Dano: ${def.weapon.damage} · Alcance: ${def.weapon.range} · Visão: ${def.sight}${counterText(u)}`}
           />
         );
       })}
@@ -945,7 +951,7 @@ function ResearchButtons({ runtime, b }: { runtime: GameRuntime; b: SelectedBuil
   const thumbs = useHudStore((s) => s.thumbs);
   const done = effectiveMilitaryResearch(me?.militaryResearch ?? []);
   const resources = me?.resources ?? emptyStockpile();
-  const unlockOf = (id: MilitaryResearchId) => (Object.keys(UNITS) as UnitType[]).find((u) => UNITS[u].requires === id)!;
+  const epoch = useGreatWarMatch();
   // 02/11: conhecimento (escolas e universidades) e US$ do caixa do país
   const mySlot = useHudStore((s) => s.mySlot);
   const works = useNationalStore((s) => s.nations.find((n) => n.slot === mySlot)?.works);
@@ -953,12 +959,12 @@ function ResearchButtons({ runtime, b }: { runtime: GameRuntime; b: SelectedBuil
   const knowledge = me?.knowledge ?? 0;
   return (
     <>
-      {MILITARY_RESEARCH_IDS.map((id) => {
-        const def = MILITARY_RESEARCH[id];
-        const unit = unlockOf(id);
+      {MILITARY_RESEARCH_IDS.filter((id) => unlockedBy(id, epoch).length > 0).map((id) => {
+        const def = { ...MILITARY_RESEARCH[id], ...militaryResearchText(id, epoch) };
+        const unit = unlockedBy(id, epoch)[0]!;
         const current = b.research?.id === id;
         const isDone = done.includes(id);
-        const blocker = isDone ? 'Pesquisa já concluída' : b.research && !current ? 'O centro já está pesquisando outra coisa' : militaryResearchBlocker(id, done, b.level, effectiveEra(me));
+        const blocker = isDone ? 'Pesquisa já concluída' : b.research && !current ? 'O centro já está pesquisando outra coisa' : militaryResearchBlocker(id, done, b.level, effectiveEra(me), epoch);
         const short = isDone ? 'concluída' : current ? null : blocker ? (blocker.startsWith('Requer o Centro') ? `nível ${def.tier}` : blocker.startsWith('Requer:') ? 'pré-requisito' : 'ocupado') : null;
         const kp = militaryResearchKnowledge(id);
         const usd = Math.round((works?.capUsd ?? 0) * MILITARY_RESEARCH_USD_SHARE[def.tier - 1]!);
@@ -980,7 +986,7 @@ function ResearchButtons({ runtime, b }: { runtime: GameRuntime; b: SelectedBuil
               const why = blocker ?? (!canAfford(resources, def.cost) ? 'recursos insuficientes' : kpShort ? `conhecimento insuficiente (${Math.floor(knowledge)} de ${kp}): forme mais em escolas e universidades` : 'caixa do país sem saldo');
               useHudStore.getState().pushEvent({ tick: useHudStore.getState().tick, text: `${def.label}: ${why}`, tone: 'warn' });
             }}
-            title={`${def.label} — ${def.description}\nLibera: ${UNITS[unit].label} (${UNITS[unit].producedBy === 'barracks' ? 'base militar' : 'fábrica'})\nTempo: ${timeText(def.seconds)} (com 3 pesquisadores; o orçamento nacional de P&D acelera)${def.prereqs.length ? `\nRequer: ${def.prereqs.map((p) => MILITARY_RESEARCH[p].label).join(', ')}` : ''}${def.tier > 1 ? `\nCentro de Pesquisa no nível ${def.tier}` : ''}${current ? '\nEm andamento — clique para cancelar (devolve 75%)' : blocker ? `\nBloqueado: ${blocker}` : ''}`}
+            title={`${def.label} — ${def.description}\nLibera: ${unlockedBy(id, epoch).slice(0, epoch ? 3 : 1).map((u) => UNITS[u].label).join(', ')} (${UNITS[unit].producedBy === 'barracks' ? 'base militar' : 'fábrica'})\nTempo: ${timeText(def.seconds)} (com 3 pesquisadores; o orçamento nacional de P&D acelera)${def.prereqs.length ? `\nRequer: ${def.prereqs.map((p) => MILITARY_RESEARCH[p].label).join(', ')}` : ''}${def.tier > 1 ? `\nCentro de Pesquisa no nível ${def.tier}` : ''}${current ? '\nEm andamento — clique para cancelar (devolve 75%)' : blocker ? `\nBloqueado: ${blocker}` : ''}`}
           >
             {!isDone && !current && <CostLabel cost={def.cost} have={resources} compact />}
             {!isDone && !current && !sandbox && (
@@ -1239,7 +1245,7 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
       <div>
         <div className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
           {def.label}
-          {def.crew !== 0 && <span className="text-[10px] font-normal text-ink-400">{equipmentTag(u.type, u.mods)}</span>}
+          {def.crew !== 0 && !isGreatWarMatch() && <span className="text-[10px] font-normal text-ink-400">{equipmentTag(u.type, u.mods)}</span>}
         </div>
         <HpLine hp={u.hp} max={u.maxHp} />
         {u.refit && (
@@ -1315,7 +1321,7 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
             <div
               key={u.id}
               className={`relative flex h-7 w-7 flex-col justify-between rounded border bg-ink-850 p-0.5 ${u.refit ? 'border-brass-400' : 'border-ink-600'}`}
-              title={`${UNITS[u.type].label} — ${Math.ceil(u.hp)} PV — ${equipmentTag(u.type, u.mods)}${u.refit ? ' — em modernização' : ''}`}
+              title={`${UNITS[u.type].label} — ${Math.ceil(u.hp)} PV${isGreatWarMatch() ? '' : ` — ${equipmentTag(u.type, u.mods)}`}${u.refit ? ' — em modernização' : ''}`}
             >
               <span className="text-center text-[10px] leading-none">{u.type === 'tank' ? '▣' : '●'}</span>
               {u.mods.length > 0 && <span className="absolute -top-1 -right-1 rounded bg-signal-blue px-0.5 text-[8px] leading-3 text-ink-950">{u.mods.length}</span>}
@@ -1566,6 +1572,7 @@ function ArchInfo({ b, runtime }: { b: SelectedBuilding; runtime: GameRuntime })
   const desert = runtime.map.kind === 'desert';
   let hint: string;
   if (stage >= 5) hint = 'Estágio máximo.';
+  else if (stage >= cap && isGreatWarMatch()) hint = 'Estágio máximo.';
   else if (stage >= cap) hint = `Teto da era: o estágio ${stage + 1} chega com ${eraPhrase((stage) as Era)}.`;
   else if (next !== null && score >= next) hint = 'A cidade já sustenta o próximo estágio: a reforma começa em instantes.';
   else {
@@ -1702,7 +1709,7 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
       ) : b.status !== 'ok' ? (
         <div className="mt-1.5 text-xs text-brass-400">{STATUS_TEXT[b.status]}</div>
       ) : (
-        <div className="mt-1.5 text-xs text-ink-400">{def.description}</div>
+        <div className="mt-1.5 text-xs text-ink-400">{buildingText(b.type, isGreatWarMatch()).description}</div>
       )}
       <HonorLegend type={b.type} />
       {done && b.honored && <div className="mt-1.5 text-xs text-signal-green">Na área de uma estátua dos fundadores: unidades 20% mais rápidas, 30% mais baratas e com +10% de vida</div>}

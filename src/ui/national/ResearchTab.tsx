@@ -6,6 +6,7 @@ import {
   TECH_IDS,
   TECHNOLOGIES,
   missingPrereqs,
+  techPrereqs,
   researchBlocker,
   techKnowledge,
   researchEtaDays,
@@ -18,6 +19,8 @@ import { formatUsd } from '../../lib/format.ts';
 import { treeLayout } from './techTree.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
 import { isSandboxMatch } from '../../state/sandbox.ts';
+import { inTechs1914 } from '../../../shared/sim/epochArsenal.ts';
+import { techText, useGreatWarMatch } from '../epoch/arsenal.ts';
 
 const CATEGORY_ORDER: TechCategory[] = ['military', 'state', 'industry', 'resources'];
 
@@ -68,13 +71,13 @@ const GAP_Y = 10;
 
 type NodeState = 'done' | 'active' | 'locked' | 'paused' | 'ready';
 
-function nodeState(id: TechId, nation: NationView, era = 4): NodeState {
+function nodeState(id: TechId, nation: NationView, era = 4, epoch = false): NodeState {
   const r = nation.research;
   if (r.done.includes(id)) return 'done';
   if (r.current === id) return 'active';
-  if (missingPrereqs(id, r.done).length > 0) return 'locked';
+  if (missingPrereqs(id, r.done, epoch).length > 0) return 'locked';
   const minEra = TECHNOLOGIES[id].minEra;
-  if (minEra && era < minEra) return 'locked';
+  if (minEra && !epoch && era < minEra) return 'locked';
   return (r.progress[id] ?? 0) > 0 ? 'paused' : 'ready';
 }
 
@@ -88,8 +91,11 @@ function AreaTree({ nation, onSelect }: { nation: NationView; onSelect: (id: Tec
   const era = useHudStore((s) => s.players.find((p) => p.slot === s.mySlot)?.era ?? 1);
   const [area, setArea] = useState<TechCategory>(() => (r.current ? TECHNOLOGIES[r.current].category : CATEGORY_ORDER[0]!));
   const [picked, setPicked] = useState<TechId | null>(r.current);
-  const ids = TECH_IDS.filter((id) => TECHNOLOGIES[id].category === area);
-  const tree = useMemo(() => treeLayout(ids, (id) => TECHNOLOGIES[id as TechId].prereqs), [area]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Grande Guerra: só as pesquisas que cabem em 1914
+  const epoch = useGreatWarMatch();
+  const available = epoch ? TECH_IDS.filter(inTechs1914) : TECH_IDS;
+  const ids = available.filter((id) => TECHNOLOGIES[id].category === area);
+  const tree = useMemo(() => treeLayout(ids, (id) => techPrereqs(id as TechId, epoch)), [area, epoch]); // eslint-disable-line react-hooks/exhaustive-deps
   const at = new Map(tree.nodes.map((n) => [n.id, n]));
   const x = (col: number) => col * (NODE_W + GAP_X);
   const y = (row: number) => row * (NODE_H + GAP_Y);
@@ -100,10 +106,10 @@ function AreaTree({ nation, onSelect }: { nation: NationView; onSelect: (id: Tec
     <>
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="tablist" aria-label="Áreas de pesquisa">
         {CATEGORY_ORDER.map((cat) => {
-          const all = TECH_IDS.filter((id) => TECHNOLOGIES[id].category === cat);
+          const all = available.filter((id) => TECHNOLOGIES[id].category === cat);
           const done = all.filter((id) => r.done.includes(id)).length;
           const running = r.current !== null && TECHNOLOGIES[r.current].category === cat;
-          const open = all.filter((id) => nodeState(id, nation, era) === 'ready' || nodeState(id, nation, era) === 'paused').length;
+          const open = all.filter((id) => nodeState(id, nation, era, epoch) === 'ready' || nodeState(id, nation, era, epoch) === 'paused').length;
           return (
             <button
               key={cat}
@@ -153,8 +159,8 @@ function AreaTree({ nation, onSelect }: { nation: NationView; onSelect: (id: Tec
           </svg>
           {tree.nodes.map((n) => {
             const id = n.id as TechId;
-            const t = TECHNOLOGIES[id];
-            const state = nodeState(id, nation, era);
+            const t = techText(id, epoch);
+            const state = nodeState(id, nation, era, epoch);
             const progress = r.progress[id] ?? 0;
             const look = {
               done: 'border-signal-green/60 bg-[#13261c]',
@@ -177,8 +183,8 @@ function AreaTree({ nation, onSelect }: { nation: NationView; onSelect: (id: Tec
                 <div className="line-clamp-2 text-[10px] leading-tight text-ink-400">{t.unlocks[0] ?? t.description}</div>
                 {state !== 'done' && (
                   <div className="truncate text-[9px] text-ink-300">
-                    <Brain size={11} className="inline-block align-[-1px] text-[#b9a4f2]" aria-hidden /> {techKnowledge(id)}
-                    {t.minEra ? ` · era ${t.minEra}` : ''}
+                    <Brain size={11} className="inline-block align-[-1px] text-[#b9a4f2]" aria-hidden /> {techKnowledge(id, epoch)}
+                    {t.minEra && !epoch ? ` · era ${t.minEra}` : ''}
                   </div>
                 )}
                 {n.external.length > 0 && state === 'locked' && (
@@ -206,7 +212,9 @@ function AreaTree({ nation, onSelect }: { nation: NationView; onSelect: (id: Tec
 
 function TechCard({ id, nation, onSelect }: { id: TechId; nation: NationView; onSelect: (id: TechId | null) => void }) {
   const r = nation.research;
-  const t = TECHNOLOGIES[id];
+  const epoch = useGreatWarMatch();
+  const t = techText(id, epoch);
+  const prereqs = techPrereqs(id, epoch);
   const done = r.done.includes(id);
   const active = r.current === id;
   const progress = r.progress[id] ?? 0;
@@ -214,8 +222,8 @@ function TechCard({ id, nation, onSelect }: { id: TechId; nation: NationView; on
   const me = useHudStore((s) => s.players.find((p) => p.slot === s.mySlot));
   const sandbox = isSandboxMatch();
   const kpPaid = (r.kpPaid ?? []).includes(id);
-  const blocker = done ? null : researchBlocker(id, r.done, sandbox ? {} : { era: me?.era ?? 1, knowledge: me?.knowledge ?? 0, kpPaid });
-  const locked = !done && missingPrereqs(id, r.done).length > 0;
+  const blocker = done ? null : researchBlocker(id, r.done, sandbox ? { epoch } : { era: me?.era ?? 1, knowledge: me?.knowledge ?? 0, kpPaid, epoch });
+  const locked = !done && missingPrereqs(id, r.done, epoch).length > 0;
   const dailyUsd = techDailyUsd(id) * (r.usdScale ?? 1);
   const totalUsd = dailyUsd * techDays(id);
   const eta = researchEtaDays(id, progress);
@@ -243,10 +251,10 @@ function TechCard({ id, nation, onSelect }: { id: TechId; nation: NationView; on
         )}
       </div>
 
-      {t.prereqs.length > 0 && (
+      {prereqs.length > 0 && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10px]">
           <span className="text-ink-400">Requer:</span>
-          {t.prereqs.map((p) => {
+          {prereqs.map((p) => {
             const ok = r.done.includes(p);
             return (
               <span key={p} className={`rounded border px-1 ${ok ? 'border-signal-green/40 text-signal-green' : 'border-red-400/40 text-red-300'}`}>
@@ -280,7 +288,7 @@ function TechCard({ id, nation, onSelect }: { id: TechId; nation: NationView; on
           </div>
           <div className="mt-1 grid grid-cols-2 gap-x-3 text-[10px] text-ink-400 sm:grid-cols-4">
             <span>Custo: {formatUsd(dailyUsd)}/dia do caixa</span>
-            <span>Conhecimento: <Brain size={11} className="inline-block align-[-1px] text-[#b9a4f2]" aria-hidden /> {techKnowledge(id)}{kpPaid ? ' (pago)' : ''}</span>
+            <span>Conhecimento: <Brain size={11} className="inline-block align-[-1px] text-[#b9a4f2]" aria-hidden /> {techKnowledge(id, epoch)}{kpPaid ? ' (pago)' : ''}</span>
             <span>Investido: {formatUsd(invested)}</span>
             <span>Falta: {formatUsd(totalUsd * (1 - progress))}</span>
             <span>Prazo: {t.minDays} dias (total {formatUsd(totalUsd)})</span>
