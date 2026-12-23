@@ -1,6 +1,7 @@
 import { u35 } from './epochSubmarine.ts';
 import { disposeMachineGun, vickers, type MachineGunModel } from './epochMachineGun.ts';
 import { wickes } from './epochDestroyer.ts';
+import { castleTrawler, riverClyde, xLighter } from './epochMerchant.ts';
 import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../../shared/sim/config.ts';
 import { layers, type ModelLayers } from './kit.ts';
@@ -61,6 +62,8 @@ export interface UnitModel {
   battery?: MainBattery;
   /** Bocas das chaminés (navio a vapor): soltam fumaça de carvão, mais andando. */
   funnels?: V3[];
+  /** Medidas do casco na água, quando o modelo tem peça que passa dele (a prancha do lanchão de desembarque). */
+  waterline?: { length: number; beam: number };
   /** Caldeiras a óleo: fumaça rala. */
   oilFired?: boolean;
   /** Luzes de navegação dos navios (referencial do casco): acendem ao anoitecer (`UnitVisual`). */
@@ -192,6 +195,9 @@ const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => Built
   towed_artillery: { 1: siegeUnit },
   submarine: { 1: u35 },
   frigate: { 1: wickes },
+  cargo_ship: { 1: riverClyde },
+  fishing_boat: { 1: castleTrawler },
+  transport_ship: { 1: xLighter },
 };
 const epochVehicle = (type: UnitType, era: number, owner?: number): { war: 1 | 2; build: () => BuiltUnit } | null => {
   const war = epochArmyOf(owner, era)?.war;

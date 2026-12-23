@@ -26,6 +26,21 @@ const UNIT_TEXT: Partial<Record<UnitType, Partial<Text>>> = {
       'Navio rápido de escolta: combate outros navios, bombardeia construções na costa e é o único navio de superfície que atinge submarinos, com cargas de profundidade lançadas de perto. Tem defesa antiaérea própria e leva até 15 soldados a pé. Não atira em tropas em terra.',
   },
   submarine: { description: 'Navega na superfície e mergulha para atacar navios com torpedos. Só outro submarino e as cargas de profundidade do contratorpedeiro o atingem; não ataca construções nem tropas em terra.' },
+  transport_ship: {
+    label: 'Lanchão de Desembarque',
+    description:
+      'Barco baixo a motor, com prancha na proa para a praia: leva até 10 tropas a pé e 10 veículos pelo mar. Selecione as tropas e clique com o botão direito no lanchão para embarcar; com ele selecionado, botão direito na terra para desembarcar na costa. Sem arma: escolte-o. Afundado, a carga se perde.',
+  },
+  cargo_ship: {
+    label: 'Cargueiro a vapor',
+    description:
+      'Navio mercante movido a vapor: as vendas e compras por navio entre as nações só saem com cargueiros (cada cargueiro pronto leva uma remessa por vez, do Porto do vendedor ao do comprador). Sem arma.',
+  },
+  fishing_boat: {
+    label: 'Pesqueiro a vapor',
+    description:
+      'Barco de pesca civil: sai sozinho do Porto, pesca no mar perto da costa e volta para descarregar comida (precisa de silo com espaço). Até 3 por Porto; cada um novo custa 18% a mais. Sem arma: em guerra, o inimigo pode afundá-lo.',
+  },
   sniper: {
     description:
       'Dupla de atirador e observador, com fuzil de luneta: longo alcance, dois tiros derrubam um soldado. Parado e sem atirar, se camufla; o tiro o revela por alguns segundos. Quase não fere veículos. Até 3 por nação.',

@@ -139,7 +139,7 @@ normal: a tabela única é `shared/sim/epochArsenal.ts`, lida pelos auxiliares d
 `aircraftEra`, `researchEra`; `NEVER` = não existe na partida). Servidor, IA e painéis usam a mesma tabela.
 
 - **Tropas:** infantaria, franco atirador, antitanque, engenheiro, espião, explorador, FT-17, blindado, antiaérea, obuseiro,
-  encouraçado e submarino, mais fragata, desembarque, cargueiro e pesqueiro (ainda com a cara de hoje). O que tinha pesquisa militar continua
+  encouraçado, submarino, contratorpedeiro, desembarque, cargueiro e pesqueiro. O que tinha pesquisa militar continua
   pedindo a pesquisa.
 - **Aviões:** caça e bombardeiro (base no nível 2). A Aviação militar não espera a comunicação digital e já basta para atacar.
 - **Prédios abertos desde o começo:** Centro de Pesquisa, Base Aérea, residencial, mercado, refinaria, siderúrgica, hospital e
@@ -217,6 +217,35 @@ hélice de quatro pás, cauda que sobe, dois lugares (o observador olha para tr�
 - **Inventado ou deduzido** (as fotos não mostram): interior das cabines, traseira do aro, tom exato da tela.
 - Teste: `src/test/aviaoEpoca.test.ts`.
 
-## 13. Falta
-Os outros navios de 1914 (cargueiro a vapor, pesqueiro e barco
-de desembarque). As versões de 1939.
+## 13. Navios de serviço (23/12)
+Os três em `src/game/render/models/epochMerchant.ts`, iguais para todos os países, com as regras, o custo e a força dos navios de hoje.
+Aqui as fotos **foram abertas** antes do modelo; as do Australian War Memorial (AWM) estão marcadas lá como domínio público. Nenhuma está no repositório.
+
+**Cargueiro a vapor** (`riverClyde`, vaga `cargo_ship`): **SS River Clyde**, 1905, ~344 por 50 pés.
+- Fotos: [lado, G00955](https://www.awm.gov.au/collection/C57200); [três quartos, G00265](https://www.awm.gov.au/collection/C1003242);
+  [proa, G00957](https://www.awm.gov.au/collection/C57202); [proa de perto, C03213](https://www.awm.gov.au/collection/C03213);
+  [meia-nau, G00953](https://www.awm.gov.au/collection/C57198); [ao longe, H10290](https://www.awm.gov.au/collection/C318266).
+- Das fotos: três ilhas, proa reta, faixa branca no castelo, passadiço claro à frente da chaminé alta, mastros de topo em T, pau de carga içado.
+- Deduzido: cores (fotos em preto e branco), porões, guinchos, casinha da popa. Fora: sacos de areia, portas abertas no costado e a pintura do
+  desembarque de 1915. A boca é um pouco mais larga que a real.
+
+**Pesqueiro a vapor** (`castleTrawler`, vaga `fishing_boat`): traineira **tipo Castle**, 1914, medidas do
+[ST Koraaga](https://en.wikipedia.org/wiki/ST_Koraaga) (34,9 por 6,6 m).
+- Fotos: [Millimumul, lado, 303619](https://www.awm.gov.au/collection/C249891) e [Bar-Ea-Mul, de cima, 302975](https://www.awm.gov.au/collection/C241944).
+  As duas são catalogadas como Segunda Guerra e não achei a ficha que confirme a classe desses dois barcos: servem de forma do tipo.
+- Das fotos: tosamento, proa alta, popa em balanço, chaminé inclinada, ventiladores, timoneira estreita, mezena com retranca.
+- Do conhecimento geral: arcos de arrasto, portas da rede e a rede na borda; cores.
+
+**Lanchão de Desembarque** (`xLighter`, vaga `transport_ship`): **X-Lighter**, 1915, 105,5 por 21 pés.
+- [Planta original dos X.1 a X.200](https://www.xlighter.org/x127/plans.html) (perfil, vista de cima e corte) e as fotos da
+  [galeria](https://www.xlighter.org/gallery/index.html) (X10, X39, X67, X99/X100), mais
+  [a de lado com a prancha armada](https://commons.wikimedia.org/wiki/File:Britischer_X-Typ_Leichter_WK_1.jpg).
+- Da planta: proa em colher, dois verdugos, braçola estreita, casa de máquinas à ré com o cano, posto de governo com chapas, mastro, lanças e prancha.
+- Do jogo: o toldo na cor da nação (na foto a lona é clara) e a prancha sempre armada. Leva veículos porque a regra do jogo leva.
+
+- **Cor da nação:** faixa da chaminé, lona do passadiço, toldo e filete. Sem nome, número, bandeira nem símbolo.
+- **Fumaça:** carvão no cargueiro e no pesqueiro; rala no lanchão (motor a óleo). O casco na água usa `waterline` (a prancha não conta).
+- **Som:** o motor naval do jogo; sem gravação própria. Teste em `src/test/naviosServicoEpoca.test.ts`.
+
+## 14. Falta
+As versões de 1939.
