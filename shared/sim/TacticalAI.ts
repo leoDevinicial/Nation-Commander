@@ -1,4 +1,4 @@
-import { BUILDINGS, buildingCost, emptyStockpile, Terrain, ROAD, ROAD_STEPS, TUNNEL_TERRAIN, HIGHWAY, CITIZEN, GOODS_TYPES, MINE, OIL_TANK_RANGE, emptyGoods, RECRUIT, type ResourceType, POP_ABSOLUTE_CAP, RESOURCE_TYPES, TICK_RATE, UNITS, unitWeapon, CAPITAL, NAVAL, MILITARY_RESEARCH, militaryResearchBlocker, militaryResearchKnowledge, canAfford, type MilitaryResearchId, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
+import { BUILDINGS, sizeOf, sizeIn, buildingCost, emptyStockpile, Terrain, ROAD, ROAD_STEPS, TUNNEL_TERRAIN, HIGHWAY, CITIZEN, GOODS_TYPES, MINE, OIL_TANK_RANGE, emptyGoods, RECRUIT, type ResourceType, POP_ABSOLUTE_CAP, RESOURCE_TYPES, TICK_RATE, UNITS, unitWeapon, CAPITAL, NAVAL, MILITARY_RESEARCH, militaryResearchBlocker, militaryResearchKnowledge, canAfford, type MilitaryResearchId, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
 import { claimableCells, claimedBy } from './gathering.ts';
 import { reachable } from './MapGen.ts';
 import { checkProduce } from './production.ts';
@@ -1373,7 +1373,7 @@ export class TacticalAI {
       const near = this.meshNear(sim);
       const W2 = sim.map.width;
       for (const b of mine) {
-        if (!(POWER_USE[b.type]?.stops || POWER_USE[b.type]?.slows) || b.progress < 1 || b.hp <= 0 || sim.hasLight(b) || near(b.cell, BUILDINGS[b.type].size)) continue;
+        if (!(POWER_USE[b.type]?.stops || POWER_USE[b.type]?.slows) || b.progress < 1 || b.hp <= 0 || sim.hasLight(b) || near(b.cell, sizeOf(b))) continue;
         const route = this.roadRoute(sim, b, hq);
         if (!route) continue;
         const fresh = route.filter((c) => sim.map.terrain[c.cy * W2 + c.cx] !== Terrain.Road).slice(0, ROAD.maxCells);
@@ -1492,7 +1492,7 @@ export class TacticalAI {
       return t === Terrain.Fertile ? 3 : 1;
     };
     const ring = (b: Building): number[] => {
-      const size = BUILDINGS[b.type].size;
+      const size = sizeOf(b);
       const out: number[] = [];
       for (let dy = -1; dy <= size; dy++)
         for (let dx = -1; dx <= size; dx++) {
@@ -1510,8 +1510,8 @@ export class TacticalAI {
     // rodovia: se não chega ao terminal do vizinho (falta a parte dele), vai até a célula alcançada mais perto dele
     let near = -1;
     let nearD = Infinity;
-    const tx = to.cell.cx + BUILDINGS[to.type].size / 2;
-    const ty = to.cell.cy + BUILDINGS[to.type].size / 2;
+    const tx = to.cell.cx + sizeOf(to) / 2;
+    const ty = to.cell.cy + sizeOf(to) / 2;
     const best = new Float64Array(W * H).fill(Infinity);
     const prev = new Int32Array(W * H).fill(-1);
     // fila de prioridade (heap binário de [custo, célula])
@@ -1928,7 +1928,7 @@ export class TacticalAI {
           const cell = { cx: center.cx + dx, cy: center.cy + dy };
           const c = sim.grid.cellCenter(cell);
           let score = r * 4 + dist(c, mid) * 0.2;
-          const n = BUILDINGS[type].size;
+          const n = sizeIn(type, sim.greatWar);
           // conta só o que a coleta vai explorar de fato: células livres, no próprio território (a coleta não usa as de
           // fora) e fora do próprio terreno do edifício
           const outside = (i: number) => {
@@ -1942,7 +1942,7 @@ export class TacticalAI {
           score += covers * 30;
           // fora da malha: quem para sem luz pesa muito; coletas (rendem 75% no escuro) pesam menos e ganham estrada
           // depois; depósitos e serviços só um pouco
-          if (wired && !wired(cell, BUILDINGS[type].size)) score += POWER_USE[type]?.stops || POWER_GEN[type] ? 400 : POWER_USE[type]?.slows ? 60 : 30;
+          if (wired && !wired(cell, n)) score += POWER_USE[type]?.stops || POWER_GEN[type] ? 400 : POWER_USE[type]?.slows ? 60 : 30;
           candidates.push({ cell, score });
         }
       }
@@ -1951,7 +1951,7 @@ export class TacticalAI {
         const err = sim.placementError(this.slot, type, cell);
         if (err !== null && !(ignoreCost && err === 'Recursos insuficientes')) continue;
         // o Porto precisa dar para o mar aberto, não para um lago
-        if (type === 'port' && !this.touchesSea(sim, cell, BUILDINGS[type].size)) continue;
+        if (type === 'port' && !this.touchesSea(sim, cell, sizeIn(type, sim.greatWar))) continue;
         // deixa um corredor livre de 1 célula ao redor para as unidades circularem (o Porto já confere a própria saída)
         if (type !== 'port' && !this.hasClearance(sim, cell, BUILDINGS[type].size)) continue;
         return cell;
@@ -1980,7 +1980,7 @@ export class TacticalAI {
     for (const r of sim.roads) if (r.owner === this.slot) mesh[r.i] = 1;
     for (const b of sim.buildings)
       if (b.owner === this.slot && (b.type === 'hq' || POWER_GEN[b.type])) {
-        const n = BUILDINGS[b.type].size;
+        const n = sizeOf(b);
         for (let y = b.cell.cy; y < b.cell.cy + n; y++) for (let x = b.cell.cx; x < b.cell.cx + n; x++) mesh[y * W + x] = 1;
       }
     const R = POWER.reach;

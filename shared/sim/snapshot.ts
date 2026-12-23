@@ -1,5 +1,5 @@
 import { ZONE_KINDS, type CityZoneStats, type ZoneTax } from './zoning.ts';
-import { BUILDERS, BUILDINGS, MINE, RESOURCE_TYPES, SPACE, TICK_RATE, UNITS, towedLayTicks, type BuildingType, type DepositSize, type MilitaryResearchId, type ProducibleType, type Stockpile, type UnitType } from './config.ts';
+import { BUILDERS, BUILDINGS, sizeOf, MINE, RESOURCE_TYPES, SPACE, TICK_RATE, UNITS, towedLayTicks, type BuildingType, type DepositSize, type MilitaryResearchId, type ProducibleType, type Stockpile, type UnitType } from './config.ts';
 import type { PlayerPower, Population, Simulation } from './Simulation.ts';
 import { encodeTerritory } from './territory.ts';
 import { POWER_USE } from './power.ts';
@@ -64,6 +64,8 @@ export interface BuildingSnapshot {
   owner: Slot;
   cx: number;
   cy: number;
+  /** Lado em células, só quando difere do padrão do tipo (`sizeOf`). */
+  size?: number;
   hp: number;
   /** Vida máxima atual (cresce com o nível). */
   maxHp: number;
@@ -417,6 +419,7 @@ export function makeSnapshot(sim: Simulation, events: SimEvent[], viewer?: Viewe
         owner: e.owner,
         cx: e.cell.cx,
         cy: e.cell.cy,
+        ...(e.size !== undefined ? { size: e.size } : {}),
         hp: Math.ceil(e.hp),
         maxHp: e.maxHp,
         progress: r2(e.progress),
@@ -448,7 +451,7 @@ export function makeSnapshot(sim: Simulation, events: SimEvent[], viewer?: Viewe
     for (const [id, mem] of viewer.memory.known) {
       if (seenBuildings.has(id)) continue;
       // área do edifício lembrado está à vista e ele não está lá: foi destruído
-      const size = BUILDINGS[mem.type].size;
+      const size = sizeOf(mem);
       let inView = false;
       for (let y = mem.cy; y < mem.cy + size && !inView; y++) for (let x = mem.cx; x < mem.cx + size; x++) if (visible[y * w + x] === 1) inView = true;
       // área à vista e edifício ausente: foi destruído (só se descobre ao observar o local)

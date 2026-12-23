@@ -7,7 +7,7 @@
  * Determinístico: o campo de distâncias sai só do mapa (a água não muda durante a partida) e do ponto da explosão;
  * o salvamento guarda só a origem, o início e quem já foi atingido.
  */
-import { BUILDINGS, TICK_RATE, Terrain } from './config.ts';
+import { sizeOf, TICK_RATE, Terrain } from './config.ts';
 import { canHit } from './targeting.ts';
 import type { Entity, EntityId, MapData, SimEvent, Slot, Vec2 } from './types.ts';
 
@@ -204,7 +204,7 @@ export class TsunamiSystem {
       const y = Math.floor(e.pos.y / cs);
       return x < 0 || y < 0 || x >= W || y >= this.host.map.height ? Infinity : field[y * W + x]!;
     }
-    const size = BUILDINGS[e.type].size;
+    const size = sizeOf(e);
     let best = Infinity;
     for (let y = e.cell.cy; y < e.cell.cy + size; y++) for (let x = e.cell.cx; x < e.cell.cx + size; x++) best = Math.min(best, field[y * W + x] ?? Infinity);
     return best;

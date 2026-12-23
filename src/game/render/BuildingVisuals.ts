@@ -86,6 +86,8 @@ export interface BuildingVisualOptions {
   lodDistance?: number;
   /** Giro do modelo em torno de y (ex.: porto com o cais virado para a água). */
   facing?: number;
+  /** Lado em células, quando difere do padrão do tipo (`sizeOf`). */
+  size?: number;
   /** Jeito local da nação dona: tradição do mapa Deserto (`models/desertStyle.ts`) ou região da Grande Guerra (`models/europeHomes.ts`). */
   tradition?: LocalStyle | null;
   /** Arquitetura evolutiva (18/12): estágio e estilo iniciais (casa, residencial, fazenda e escola). */
@@ -366,7 +368,7 @@ export class BuildingVisual {
     friendly: boolean,
     private readonly opts: BuildingVisualOptions,
   ) {
-    this.size = BUILDINGS[type].size * opts.cellSize;
+    this.size = (opts.size ?? BUILDINGS[type].size) * opts.cellSize;
     this.lod = opts.lodDistance ?? DEFAULT_LOD;
     this.group.position.set(opts.center.x, 0, opts.center.y);
     this.group.add(this.model);
@@ -995,8 +997,8 @@ export class PlacementGhost {
   private readonly mats: THREE.MeshStandardMaterial[];
   private valid = true;
 
-  constructor(type: BuildingType, cellSize: number, owner: number, tradition: LocalStyle | null = null) {
-    const s = BUILDINGS[type].size * cellSize;
+  constructor(type: BuildingType, cellSize: number, owner: number, tradition: LocalStyle | null = null, size = BUILDINGS[type].size) {
+    const s = size * cellSize;
     this.base = new THREE.Mesh(new THREE.BoxGeometry(s, 0.08, s), mat.ghostOk());
     this.base.position.y = 0.05;
     this.base.renderOrder = 5;

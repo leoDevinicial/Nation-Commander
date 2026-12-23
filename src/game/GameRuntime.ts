@@ -3,7 +3,7 @@ import { lotStrideOf } from './render/ZoneLayers.ts';
 import * as THREE from 'three';
 import type { GameSpeed, MatchStartInfo, ServerMessage } from '../../shared/protocol.ts';
 import type { Command, SandboxToggle } from '../../shared/sim/commands.ts';
-import { BUILDINGS, CITIZEN, CITY, REPAIR, MILITARY_RESEARCH, MILITARY_RESEARCH_IDS, RECRUIT, RESOURCE_TYPES, ROAD, HIGHWAY, TUNNEL_TERRAIN, SERVICES, TICK_RATE, UNITS, emptyStockpile, type BuildingType, type MilitaryResearchId, type Terrain, type UnitType } from '../../shared/sim/config.ts';
+import { BUILDINGS, sizeOf, sizeIn, CITIZEN, CITY, REPAIR, MILITARY_RESEARCH, MILITARY_RESEARCH_IDS, RECRUIT, RESOURCE_TYPES, ROAD, HIGHWAY, TUNNEL_TERRAIN, SERVICES, TICK_RATE, UNITS, emptyStockpile, type BuildingType, type MilitaryResearchId, type Terrain, type UnitType } from '../../shared/sim/config.ts';
 import { waterField } from './render/water/WaterField.ts';
 import { FoamField } from './render/water/FoamField.ts';
 import { WaterFx } from './render/water/WaterFx.ts';
@@ -610,7 +610,7 @@ export class GameRuntime {
         const b = t.snap;
         // os próprios ficam de fora (o drone sai de dentro da base aérea; a batida neles, se houver, vem do servidor)
         if (b.remembered || b.owner === this.mySlot) continue;
-        const s = BUILDINGS[b.type].size * cs;
+        const s = sizeOf(b) * cs;
         const x0 = b.cx * cs;
         const z0 = b.cy * cs;
         if (x >= x0 && x <= x0 + s && z >= z0 && z <= z0 + s) return BUILDING_SOLID_HEIGHT[b.type] * Math.max(0.3, Math.min(1, b.progress));
@@ -940,7 +940,7 @@ export class GameRuntime {
     const out: Dock[] = [];
     for (const b of buildings) {
       if (!((b.type === 'hq' && b.owner === owner) || b.id === cityId)) continue;
-      const size = BUILDINGS[b.type].size;
+      const size = sizeOf(b);
       // estradas coladas ao prédio (inclusive na quina), como o `roadRing` da simulação
       const roads: { x: number; y: number }[] = [];
       for (let dy = -1; dy <= size; dy++)
@@ -967,7 +967,7 @@ export class GameRuntime {
     if (t === T.Water || t === T.Road || this.lotCells.has(i)) return false;
     for (const tb of this.buildings.values()) {
       const b = tb.snap;
-      const size = BUILDINGS[b.type].size;
+      const size = sizeOf(b);
       if (cx >= b.cx && cy >= b.cy && cx < b.cx + size && cy < b.cy + size) return false;
     }
     return true;
@@ -1106,7 +1106,7 @@ export class GameRuntime {
         t = undefined;
       }
       if (!t) {
-        const size = BUILDINGS[b.type].size;
+        const size = sizeOf(b);
         const center = new THREE.Vector2((b.cx + size / 2) * this.map.cellSize, (b.cy + size / 2) * this.map.cellSize);
         // obra nova sobre uma ruína: o entulho sai
         if (this.collapses.length)
@@ -1126,6 +1126,7 @@ export class GameRuntime {
           arch: this.archOf(b),
           // celular: os detalhes pequenos das melhorias somem mais cedo ao afastar a câmera
           lodDistance: this.opts.profile.terrain === 'low' ? 50 : 80,
+          size,
           ...(b.type === 'port' ? { facing: this.waterFacing(b.cx, b.cy, size) } : {}),
         });
         this.scene.add(visual.group, visual.rallyObject);
@@ -1191,7 +1192,7 @@ export class GameRuntime {
     const ambientKey = `${s.buildings.length}:${s.buildings.reduce((a, b) => a + b.id, 0)}`;
     if (ambientKey !== this.ambientKey) {
       this.ambientKey = ambientKey;
-      this.ambient.setBuildings(s.buildings.map((b) => ({ cx: b.cx, cy: b.cy, size: BUILDINGS[b.type].size })));
+      this.ambient.setBuildings(s.buildings.map((b) => ({ cx: b.cx, cy: b.cy, size: sizeOf(b) })));
     }
     this.updateSiloHatches(s);
 
@@ -1294,7 +1295,7 @@ export class GameRuntime {
     const W = this.map.width;
     const occupied = new Set<number>();
     for (const { snap: b } of this.buildings.values()) {
-      const size = BUILDINGS[b.type].size;
+      const size = sizeOf(b);
       for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) occupied.add((b.cy + dy) * W + b.cx + dx);
     }
     for (const i of this.roadCells) occupied.add(i);
@@ -1459,7 +1460,7 @@ export class GameRuntime {
     for (let i = 0; i < this.map.terrain.length; i++) if (this.map.terrain[i] === T.Road && this.territory[i] === this.mySlot && !this.highwayCells.has(i)) mesh.push(i);
     for (const { snap: b } of this.buildings.values()) {
       if (b.owner !== this.mySlot || b.progress < 1 || b.hp <= 0) continue;
-      const size = BUILDINGS[b.type].size;
+      const size = sizeOf(b);
       if (b.type === 'hq' || POWER_GEN[b.type]) {
         plants.push({ cx: b.cx, cy: b.cy, size });
         for (let y = b.cy; y < b.cy + size; y++) for (let x = b.cx; x < b.cx + size; x++) mesh.push(y * W + x);
@@ -1485,7 +1486,7 @@ export class GameRuntime {
     this.decorKey = key;
     const cs = this.map.cellSize;
     const rects = [...this.buildings.values()].map(({ snap: b }) => {
-      const size = BUILDINGS[b.type].size;
+      const size = sizeOf(b);
       return { x0: b.cx * cs, z0: b.cy * cs, x1: (b.cx + size) * cs, z1: (b.cy + size) * cs };
     });
     for (const i of [...this.roadCells, ...this.lotCells, ...this.clearedCells]) {
@@ -2226,7 +2227,7 @@ export class GameRuntime {
     }
     for (const t of this.buildings.values()) {
       if (t.snap.owner !== this.mySlot) continue;
-      const size = BUILDINGS[t.snap.type].size;
+      const size = sizeOf(t.snap);
       mark((t.snap.cx + size / 2) * cs, (t.snap.cy + size / 2) * cs, BUILDINGS[t.snap.type].sight);
     }
     // Sandbox com o mapa revelado, ou satélite em órbita (Programa Espacial): tudo à vista
@@ -3210,7 +3211,7 @@ export class GameRuntime {
     if (u) return u.visual.renderPos;
     const b = this.buildings.get(id);
     if (b) {
-      const size = BUILDINGS[b.snap.type].size;
+      const size = sizeOf(b.snap);
       return new THREE.Vector2((b.snap.cx + size / 2) * this.map.cellSize, (b.snap.cy + size / 2) * this.map.cellSize);
     }
     return null;
@@ -3363,7 +3364,7 @@ export class GameRuntime {
   minimapData() {
     const units: { x: number; y: number; owner: number; selected: boolean }[] = [];
     for (const t of this.units.values()) units.push({ x: t.visual.renderPos.x, y: t.visual.renderPos.y, owner: t.snap.owner, selected: this.selection.has(t.snap.id) });
-    const buildings = [...this.buildings.values()].map((t) => ({ cx: t.snap.cx, cy: t.snap.cy, size: BUILDINGS[t.snap.type].size, owner: t.snap.owner }));
+    const buildings = [...this.buildings.values()].map((t) => ({ cx: t.snap.cx, cy: t.snap.cy, size: sizeOf(t.snap), owner: t.snap.owner }));
     // trapézio visível: interseção dos cantos da tela com o chão
     const corners = [
       [-1, -1],
@@ -3412,7 +3413,7 @@ export class GameRuntime {
       const id = [...this.selection].find((x) => this.units.has(x)) ?? [...this.selection][0] ?? null;
       this.follow = id;
       const b = id !== null ? this.buildings.get(id) : undefined;
-      ctl.zoomTo(b ? 4 + BUILDINGS[b.snap.type].size * 2.6 : 6.5);
+      ctl.zoomTo(b ? 4 + sizeOf(b.snap) * 2.6 : 6.5);
     } else {
       ctl.closeUp = false;
       this.follow = null;
@@ -3655,7 +3656,7 @@ export class GameRuntime {
     const W = this.map.width;
     const occupied = new Set<number>();
     for (const { snap: b } of this.buildings.values()) {
-      const size = BUILDINGS[b.type].size;
+      const size = sizeOf(b);
       for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) occupied.add((b.cy + dy) * W + b.cx + dx);
     }
     const engineers = [...this.units.values()].filter((u) => u.snap.owner === this.mySlot && u.snap.type === 'engineer').map((u) => u.curr);
@@ -3790,7 +3791,7 @@ export class GameRuntime {
   startPlacement(type: BuildingType): void {
     this.setMode({ kind: 'place', buildingType: type, valid: false, reason: null, yield: null });
     this.ghost?.dispose();
-    this.ghost = new PlacementGhost(type, this.map.cellSize, this.mySlot, this.localStyle(this.mySlot));
+    this.ghost = new PlacementGhost(type, this.map.cellSize, this.mySlot, this.localStyle(this.mySlot), sizeIn(type, this.isEpoch));
     this.scene.add(this.ghost.group);
     this.showPowerArea(type);
     if (useHudStore.getState().touchUi || (this.ghostAt.x === 0 && this.ghostAt.y === 0)) {
@@ -4059,7 +4060,7 @@ export class GameRuntime {
       }
       for (const t of this.buildings.values()) {
         if (t.snap.owner === this.mySlot || t.snap.remembered) continue;
-        const size = BUILDINGS[t.snap.type].size * this.map.cellSize;
+        const size = sizeOf(t.snap) * this.map.cellSize;
         const x = t.snap.cx * this.map.cellSize + size / 2;
         const z = t.snap.cy * this.map.cellSize + size / 2;
         if (near(x, z)) targets.push({ pos: new THREE.Vector3(x, 0.8, z), label: BUILDINGS[t.snap.type].label.toUpperCase(), kind: 'building' });
@@ -4213,9 +4214,9 @@ export class GameRuntime {
         owner: t.snap.owner,
         ready: t.snap.progress >= 1 && t.snap.hp > 0,
         level: t.snap.level,
-        x: (t.snap.cx + BUILDINGS[t.snap.type].size / 2) * cs,
-        y: (t.snap.cy + BUILDINGS[t.snap.type].size / 2) * cs,
-        half: (BUILDINGS[t.snap.type].size * cs) / 2,
+        x: (t.snap.cx + sizeOf(t.snap) / 2) * cs,
+        y: (t.snap.cy + sizeOf(t.snap) / 2) * cs,
+        half: (sizeOf(t.snap) * cs) / 2,
       }));
     const baseBusy = new Map<number, number>();
     for (const t of this.units.values()) if (t.snap.refit) baseBusy.set(t.snap.refit.facility, (baseBusy.get(t.snap.refit.facility) ?? 0) + 1);
@@ -4566,7 +4567,7 @@ export class GameRuntime {
       const until = last && pr > last.p ? now + 1500 : (last?.until ?? 0);
       this.buildProgress.set(b.snap.id, { p: pr, until });
       if (pr >= 1 || now > until || this.paused) continue;
-      const size = BUILDINGS[b.snap.type].size;
+      const size = sizeOf(b.snap);
       const sp = spatialMix(L, (b.snap.cx + size / 2) * cs, (b.snap.cy + size / 2) * cs);
       if (!sp) continue;
       sum.construction.g += sp.gain;
@@ -5489,7 +5490,7 @@ export class GameRuntime {
     if (best !== null) return best;
     const cs = this.map.cellSize;
     for (const t of this.buildings.values()) {
-      const s = BUILDINGS[t.snap.type].size;
+      const s = sizeOf(t.snap);
       if (p.x >= t.snap.cx * cs && p.x <= (t.snap.cx + s) * cs && p.y >= t.snap.cy * cs && p.y <= (t.snap.cy + s) * cs) return t.snap.id;
     }
     return null;
@@ -5554,9 +5555,9 @@ export class GameRuntime {
     const type = this.mode.buildingType;
     const cs = this.map.cellSize;
     const cursor = { cx: Math.floor(p.x / cs), cy: Math.floor(p.y / cs) };
-    const cell = anchorForCursor(type, cursor, this.map.resourceNodes, this.map.gemNodes);
+    const cell = anchorForCursor(type, cursor, this.map.resourceNodes, this.map.gemNodes, this.isEpoch);
     this.ghostCell = cell;
-    const size = BUILDINGS[type].size;
+    const size = sizeIn(type, this.isEpoch);
     this.ghost.group.position.set((cell.cx + size / 2) * cs, 0, (cell.cy + size / 2) * cs);
     const reason = this.localPlacementError(type, cell);
     this.ghost.setValid(!reason);
@@ -5597,7 +5598,7 @@ export class GameRuntime {
     for (const t of this.buildings.values()) {
       const b = t.snap;
       if (b.owner !== this.mySlot || b.progress < 1 || (b.type !== 'hq' && !POWER_GEN[b.type])) continue;
-      const n = BUILDINGS[b.type].size;
+      const n = sizeOf(b);
       for (let y = b.cy; y < b.cy + n; y++) for (let x = b.cx; x < b.cx + n; x++) if (x >= 0 && y >= 0 && x < W && y < H) mesh[y * W + x] = 1;
     }
     const R = POWER.reach;
@@ -5649,6 +5650,7 @@ export class GameRuntime {
         cityName: (seat) => s.buildings.find((b) => b.type === seat.type && b.cx === seat.cell.cx && b.cy === seat.cell.cy)?.city ?? null,
         lots: this.lotCells,
         ...(this.map.spring ? { spring: this.map.spring } : {}),
+        ...(this.isEpoch ? { epoch: true } : {}),
       },
       this.mySlot,
       type,
@@ -5679,7 +5681,7 @@ export class GameRuntime {
     return (this.snapshot?.buildings ?? []).map((b) => {
       const first = b.claims?.[0];
       const depositId = first !== undefined ? this.deposits.cellDeposit[first]! : -1;
-      return { type: b.type, owner: b.owner, cell: { cx: b.cx, cy: b.cy }, progress: b.progress, hp: b.hp, claims: b.claims, depositId: depositId >= 0 ? depositId : null };
+      return { type: b.type, owner: b.owner, cell: { cx: b.cx, cy: b.cy }, size: b.size, progress: b.progress, hp: b.hp, claims: b.claims, depositId: depositId >= 0 ? depositId : null };
     });
   }
 

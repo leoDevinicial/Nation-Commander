@@ -1,4 +1,4 @@
-import { BUILDINGS, CARAVAN, HIGHWAY, ROAD, ROAD_STEPS, TICK_RATE, Terrain } from './config.ts';
+import { sizeOf, CARAVAN, HIGHWAY, ROAD, ROAD_STEPS, TICK_RATE, Terrain } from './config.ts';
 import type { Simulation } from './Simulation.ts';
 import { TRADE } from './trade.ts';
 import type { Building, Cell, EntityId, Slot, Vec2 } from './types.ts';
@@ -212,7 +212,7 @@ export class CaravanSystem {
 
 /** Células de estrada coladas ao edifício (inclusive na diagonal), como no "bairro pavimentado". */
 export function roadRing(sim: Simulation, b: Building): number[] {
-  const size = BUILDINGS[b.type].size;
+  const size = sizeOf(b);
   const W = sim.map.width;
   const out: number[] = [];
   for (let dy = -1; dy <= size; dy++)

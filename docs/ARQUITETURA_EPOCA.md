@@ -80,15 +80,22 @@ em `EPOCH_SKY`. Fogo, tiros e aviões têm material próprio e não passam por a
 - Melhorias: nível 3 sacos de areia no portão, 6 alvos de treino, 9 mastro do telégrafo.
 
 ## Porto (23/12, imagem de exemplo do responsável)
-`render/models/epochPort.ts`, o mesmo para todos os países, no terreno de 2×2, com o cais virado para a água.
+`render/models/epochPort.ts`, o mesmo para todos os países, com o cais virado para a água.
+
+**Terreno de 4×4 células** (o do jogo normal segue 2×2), a pedido do responsável, porque o mapa Europa é bem maior. O
+lado sai de `sizeIn(tipo, época)` ao construir (`EPOCH_SIZE`, `shared/sim/config.ts`) e fica no próprio prédio
+(`Building.size`, no snapshot e no salvamento só quando difere): **para um prédio que já existe, usar sempre `sizeOf(b)`**,
+nunca `BUILDINGS[b.type].size`. Custo, vida, manutenção e alcance não mudam. Outro prédio pode crescer na época do mesmo
+jeito. Teste em `shared/test/epochPort.test.ts`. Medido em 184 bases (23 países, 8 sementes): já no território inicial, o
+de 2×2 caberia em 106 e o de 4×4 cabe em 91; nas outras, é preciso ampliar a fronteira até o mar antes.
 
 | | 1914 (era 1) | 1939 (era 2) |
 |---|---|---|
 | Armazéns | tijolo | concreto claro |
 | Guindaste | um, a vapor (caldeira e chaminé) | dois, elétricos, de lança mais longa |
-| Trilho | locomotiva de manobra com dois vagões | locomotiva e vagão-tanque entre os guindastes |
+| Trilho | locomotiva de manobra com três vagões | locomotiva, vagão e vagão-tanque entre os guindastes |
 
-- Comuns: cais de pedra com defensas e cabeços, três armazéns, farol na ponta (a lente gira), postes, caminhão e carga.
+- Comuns: cais de pedra com defensas e cabeços, quatro armazéns, farol na ponta (a lente gira), postes, caminhão e carga.
 - Os navios da imagem ficam de fora: no jogo eles são de verdade e atracam ali.
 - Cor da nação: faixa sob o beiral dos armazéns, casa do guindaste, farol, locomotiva e caminhão.
 - Melhorias: nível 3 mais carga, 6 segundo guindaste (1914) ou tanque de óleo (1939), 9 mastro de sinais com

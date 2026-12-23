@@ -18,6 +18,7 @@ import { marketBuyQuote, marketQuote, marketRecover } from './market.ts';
 import { decodeNonFinite, encodeNonFinite } from './json.ts';
 import {
   BUILDINGS,
+  sizeOf, sizeIn,
   CITY,
   CHASE_REPATH_TICKS,
   MAX_REPLANS,
@@ -786,7 +787,7 @@ export class Simulation {
     });
     sim.clearedForest = [...cleared];
     // descarta o estado inicial criado pelo construtor e aplica o salvo
-    for (const b of sim.buildings) sim.grid.setOccupied(b.cell, BUILDINGS[b.type].size, 0);
+    for (const b of sim.buildings) sim.grid.setOccupied(b.cell, sizeOf(b), 0);
     sim.entities.clear();
     sim.events = [];
     sim.tick = data.tick;
@@ -806,7 +807,7 @@ export class Simulation {
         e.refit ??= null;
       }
       sim.entities.set(e.id, e);
-      if (e.kind === 'building') sim.grid.setOccupied(e.cell, BUILDINGS[e.type].size, e.id);
+      if (e.kind === 'building') sim.grid.setOccupied(e.cell, sizeOf(e), e.id);
     }
     sim.retireCiws();
     // salvamentos antigos: lavouras que ficaram embaixo de edifícios construídos depois
@@ -1507,7 +1508,7 @@ export class Simulation {
       return this.isVisibleTo(slot, e.pos);
     }
     const vis = this.visibilityOf(slot);
-    const size = BUILDINGS[e.type].size;
+    const size = sizeOf(e);
     for (let y = e.cell.cy; y < e.cell.cy + size; y++) for (let x = e.cell.cx; x < e.cell.cx + size; x++) if (vis[y * this.map.width + x] === 1) return true;
     return false;
   }
@@ -1529,7 +1530,7 @@ export class Simulation {
     for (const e of this.entities.values()) {
       if (e.owner !== slot || e.hp <= 0) continue;
       const watch = e.kind === 'building' && (e.type === 'tower' || e.type === 'police_station') && e.progress >= 1;
-      const reach = (watch ? SPY.detectCellsWatch : SPY.detectCells) * cs + (e.kind === 'building' ? (BUILDINGS[e.type].size * cs) / 2 : 0);
+      const reach = (watch ? SPY.detectCellsWatch : SPY.detectCells) * cs + (e.kind === 'building' ? (sizeOf(e) * cs) / 2 : 0);
       if (dist(e.pos, spy.pos) <= reach) {
         seen = true;
         break;
@@ -1562,7 +1563,7 @@ export class Simulation {
       if (e.owner !== slot || e.hp <= 0) continue;
       const watch = e.kind === 'building' && (e.type === 'tower' || e.type === 'police_station') && e.progress >= 1;
       const cells = watch ? SNIPER.detectCellsWatch : e.kind === 'unit' && e.type === 'scout' ? SNIPER.detectCellsScout : SNIPER.detectCells;
-      const reach = cells * cs + (e.kind === 'building' ? (BUILDINGS[e.type].size * cs) / 2 : 0);
+      const reach = cells * cs + (e.kind === 'building' ? (sizeOf(e) * cs) / 2 : 0);
       if (dist(e.pos, u.pos) <= reach) {
         seen = true;
         break;
@@ -1595,13 +1596,13 @@ export class Simulation {
   }
 
   entityRadius(e: Entity): number {
-    return e.kind === 'unit' ? UNITS[e.type].radius : (BUILDINGS[e.type].size * this.grid.cellSize) / 2;
+    return e.kind === 'unit' ? UNITS[e.type].radius : (sizeOf(e) * this.grid.cellSize) / 2;
   }
 
   /** Distância de um ponto até a borda do alvo. */
   distanceToEdge(p: Vec2, target: Entity): number {
     if (target.kind === 'unit') return Math.max(0, dist(p, target.pos) - UNITS[target.type].radius);
-    const half = (BUILDINGS[target.type].size * this.grid.cellSize) / 2;
+    const half = (sizeOf(target) * this.grid.cellSize) / 2;
     const dx = Math.max(Math.abs(p.x - target.pos.x) - half, 0);
     const dy = Math.max(Math.abs(p.y - target.pos.y) - half, 0);
     return Math.hypot(dx, dy);
@@ -1760,7 +1761,8 @@ export class Simulation {
         this.spend(player, this.buildingCostFor(slot, cmd.buildingType));
         const b = this.addBuilding(cmd.buildingType, slot, cell, 0);
         if (b.type === 'city_hall') b.city = this.nextCity(slot);
-        for (let dy = 0; dy < def.size; dy++) for (let dx = 0; dx < def.size; dx++) this.zones.clearCell((cell.cy + dy) * this.map.width + cell.cx + dx);
+        const side = sizeOf(b);
+        for (let dy = 0; dy < side; dy++) for (let dx = 0; dx < side; dx++) this.zones.clearCell((cell.cy + dy) * this.map.width + cell.cx + dx);
         if (this.builders) this.staff(slot);
         this.emit({ type: 'construction_started', tick: this.tick, id: b.id, owner: slot, buildingType: b.type, pos: { ...b.pos } });
         if (def.project && !this.isSandbox(slot)) this.emit({ type: 'world', tick: this.tick, kind: 'project', slot, buildingType: b.type, phase: 'started' });
@@ -2206,7 +2208,7 @@ export class Simulation {
       level: b.level,
       x: b.pos.x,
       y: b.pos.y,
-      half: (BUILDINGS[b.type].size * cs) / 2,
+      half: (sizeOf(b) * cs) / 2,
     }));
     return pickRefitFacility({ type: u.type, owner: u.owner, x: u.pos.x, y: u.pos.y }, facilities, (id) => this.refitsAt(id));
   }
@@ -2641,7 +2643,7 @@ export class Simulation {
 
   /** A construção encosta numa estrada (alguma célula vizinha ao terreno dela é estrada). */
   touchesRoad(b: Building): boolean {
-    const size = BUILDINGS[b.type].size;
+    const size = sizeOf(b);
     for (let dy = -1; dy <= size; dy++)
       for (let dx = -1; dx <= size; dx++) {
         if (dx >= 0 && dx < size && dy >= 0 && dy < size) continue;
@@ -2713,12 +2715,17 @@ export class Simulation {
     return Math.round((this.national?.worksCapUsd?.(slot) ?? 0) * ERAS[to].usdShare);
   }
 
+  /** Partida da Grande Guerra (países com código de época). */
+  get greatWar(): boolean {
+    return !!epochOf(this.countries[0]);
+  }
+
   /**
    * Última era alcançável. Na Grande Guerra (22/12) as eras de hoje não valem: até a virada para a Segunda existir, a
    * partida fica no arsenal mais antigo, sem mísseis, satélites nem armas nucleares em 1914.
    */
   get maxEra(): Era {
-    return epochOf(this.countries[0]) ? 1 : 4;
+    return this.greatWar ? 1 : 4;
   }
 
   /** Era da aparência das construções e tropas do jogador. */
@@ -2873,6 +2880,7 @@ export class Simulation {
         cityName: (seat) => this.cityName(seat as Building) ?? null,
         lots: this.zones.cover,
         ...(this.map.spring ? { spring: this.map.spring } : {}),
+        ...(this.greatWar ? { epoch: true } : {}),
       },
       slot,
       type,
@@ -3003,7 +3011,7 @@ export class Simulation {
         let homes = 0;
         for (const b of this.buildings) {
           if (b.owner !== slot || b.progress < 1 || b.hp <= 0) continue;
-          const node: PowerNode = { id: b.id, type: b.type, cx: b.cell.cx, cy: b.cell.cy, size: BUILDINGS[b.type].size, gen: this.powerGen(b), use: powerUse(b.type, p.era ?? 1) };
+          const node: PowerNode = { id: b.id, type: b.type, cx: b.cell.cx, cy: b.cell.cy, size: sizeOf(b), gen: this.powerGen(b), use: powerUse(b.type, p.era ?? 1) };
           if (b.type === 'hq' || POWER_GEN[b.type]) hubs.push(node);
           else if (node.use > 0) nodes.push(node);
           if (b.type === 'house' || b.type === 'residential') homes++;
@@ -3262,7 +3270,7 @@ export class Simulation {
   private removeEntity(e: Entity): void {
     this.entities.delete(e.id);
     if (e.kind === 'building') {
-      this.grid.setOccupied(e.cell, BUILDINGS[e.type].size, 0);
+      this.grid.setOccupied(e.cell, sizeOf(e), 0);
       if (BUILDINGS[e.type].territoryRadius > 0 && e.progress >= 1) this.territoryDirty = true;
     }
   }
@@ -4128,7 +4136,7 @@ export class Simulation {
       if (!g) this.spatialByOwner.set(e.owner, (g = new SpatialGrid<Entity>(this.map.width * cs, this.map.height * cs, SPATIAL_CELL)));
       if (e.kind === 'unit') g.insertPoint(e.pos.x, e.pos.y, e);
       else {
-        const size = BUILDINGS[e.type].size;
+        const size = sizeOf(e);
         g.insertRect(e.cell.cx * cs, e.cell.cy * cs, (e.cell.cx + size) * cs, (e.cell.cy + size) * cs, e);
       }
     }
@@ -4497,7 +4505,7 @@ export class Simulation {
     const H = this.map.height;
     const g = this.grid;
     const start = new Set<number>();
-    const size = BUILDINGS.port.size;
+    const size = sizeOf(port);
     for (let y = port.cell.cy - 2; y < port.cell.cy + size + 2; y++)
       for (let x = port.cell.cx - 2; x < port.cell.cx + size + 2; x++) if (g.inBounds(x, y) && g.terrainAt(x, y) === Terrain.Water) start.add(y * W + x);
     if (!start.size) return null;
@@ -4977,7 +4985,7 @@ export class Simulation {
   }
 
   private nearestCellAround(b: Building, from: Vec2): Cell | null {
-    const size = BUILDINGS[b.type].size;
+    const size = sizeOf(b);
     let best: Cell | null = null;
     let bestD = Infinity;
     for (let y = b.cell.cy - 1; y <= b.cell.cy + size; y++) {
@@ -5269,16 +5277,18 @@ export class Simulation {
 
   addBuilding(type: BuildingType, owner: Slot, cell: Cell, progress: number): Building {
     const def = BUILDINGS[type];
+    const size = sizeIn(type, this.greatWar);
     const cs = this.grid.cellSize;
     // obra sobre mata (08/11): as árvores embaixo são derrubadas, como na estrada (o cliente repete isso ao ver o prédio)
-    for (let y = cell.cy; y < cell.cy + def.size; y++) for (let x = cell.cx; x < cell.cx + def.size; x++) this.clearForestCell(y * this.map.width + x);
+    for (let y = cell.cy; y < cell.cy + size; y++) for (let x = cell.cx; x < cell.cx + size; x++) this.clearForestCell(y * this.map.width + x);
     const b: Building = {
       kind: 'building',
       id: this.opaqueId('entity', this.nextId++),
       type,
       owner,
       cell: { ...cell },
-      pos: { x: (cell.cx + def.size / 2) * cs, y: (cell.cy + def.size / 2) * cs },
+      ...(size !== def.size ? { size } : {}),
+      pos: { x: (cell.cx + size / 2) * cs, y: (cell.cy + size / 2) * cs },
       hp: progress >= 1 ? def.maxHp : def.maxHp * 0.1,
       maxHp: def.maxHp,
       level: 1,
@@ -5311,7 +5321,7 @@ export class Simulation {
       const own = (i: number) => {
         const x = i % this.map.width;
         const y = (i - x) / this.map.width;
-        return x >= cell.cx && x < cell.cx + def.size && y >= cell.cy && y < cell.cy + def.size;
+        return x >= cell.cx && x < cell.cx + size && y >= cell.cy && y < cell.cy + size;
       };
       const free = (i: number) => {
         const x = i % this.map.width;
@@ -5322,8 +5332,8 @@ export class Simulation {
       b.depositId = choice.depositId;
     }
     this.entities.set(b.id, b);
-    this.grid.setOccupied(cell, def.size, b.id);
-    this.releaseClaimsUnder(cell, def.size, b);
+    this.grid.setOccupied(cell, size, b.id);
+    this.releaseClaimsUnder(cell, size, b);
     if (progress >= 1 && def.territoryRadius > 0) this.territoryDirty = true;
     return b;
   }
@@ -5374,7 +5384,7 @@ export class Simulation {
       });
       if (o.claims.length === before) continue;
       // repõe com células livres ao alcance (mesmo depósito), como se a lavoura andasse um pouco para o lado
-      const os = BUILDINGS[o.type].size;
+      const os = sizeOf(o);
       const mine = (i: number) => {
         const x = i % w;
         const y = (i - x) / w;
@@ -5390,7 +5400,7 @@ export class Simulation {
 
   /** Cria uma unidade numa célula livre ao redor do edifício. */
   spawnUnitNear(b: Building, type: UnitType, hpMul = 1, mods: readonly ModId[] = []): Unit | null {
-    const size = BUILDINGS[b.type].size;
+    const size = sizeOf(b);
     const occupied = new Set(this.units.map((u) => this.grid.index(...cellTuple(this.grid.worldToCell(u.pos)))));
     // primeiro só células com saída (o edifício pode ter sido cercado por obras); se nada servir, a regra antiga
     // navio (03/11): nasce na água ao lado do Porto
@@ -5652,7 +5662,7 @@ export class Simulation {
       if (e.kind === 'building') {
         // destruir o edifício interrompe a fila (sem reembolso) e libera as células
         e.queue = [];
-        this.grid.setOccupied(e.cell, BUILDINGS[e.type].size, 0);
+        this.grid.setOccupied(e.cell, sizeOf(e), 0);
         const def = BUILDINGS[e.type];
         if (def.territoryRadius > 0 && e.progress >= 1) this.territoryDirty = true;
         if (e.type === 'hq') {
@@ -5682,7 +5692,7 @@ export class Simulation {
     for (const e of [...this.entities.values()]) {
       if (e.owner !== slot) continue;
       this.entities.delete(e.id);
-      if (e.kind === 'building') this.grid.setOccupied(e.cell, BUILDINGS[e.type].size, 0);
+      if (e.kind === 'building') this.grid.setOccupied(e.cell, sizeOf(e), 0);
     }
   }
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUILDINGS, TERRAIN, type BuildingType, type ResourceType, type Terrain } from '../../../shared/sim/config.ts';
+import { BUILDINGS, sizeOf, TERRAIN, type BuildingType, type ResourceType, type Terrain } from '../../../shared/sim/config.ts';
 import { findPath } from '../../../shared/sim/pathfinding/AStar.ts';
 import { Grid } from '../../../shared/sim/pathfinding/Grid.ts';
 import type { BuildingSnapshot } from '../../../shared/sim/snapshot.ts';
@@ -243,7 +243,7 @@ export class CitizenLayer {
     const cs = this.map.cellSize;
     this.sites.clear();
     for (const b of own) {
-      const size = BUILDINGS[b.type].size;
+      const size = sizeOf(b);
       this.sites.set(b.id, { id: b.id, type: b.type, cx: b.cx, cy: b.cy, size, x: (b.cx + size / 2) * cs, y: (b.cy + size / 2) * cs, done: b.progress >= 1 });
     }
     // grade de caminhos com os prédios como obstáculos (refeita só quando o conjunto muda)
@@ -252,7 +252,7 @@ export class CitizenLayer {
     if (key !== this.gridKey) {
       this.gridKey = key;
       this.grid = new Grid(this.map.width, this.map.height, cs, this.map.terrain);
-      for (const b of allBuildings) this.grid.setOccupied({ cx: b.cx, cy: b.cy }, BUILDINGS[b.type].size, b.id);
+      for (const b of allBuildings) this.grid.setOccupied({ cx: b.cx, cy: b.cy }, sizeOf(b), b.id);
       const lotSet = new Set(lots);
       this.grid.blocker = (cx, cy) => lotSet.has(cy * this.map.width + cx);
       this.formations.clear();

@@ -1,4 +1,4 @@
-import { BUILDINGS, HIGHWAY, ROAD, ROAD_STEPS, TICK_RATE, Terrain, UNITS, type BuildingType } from './config.ts';
+import { sizeOf, HIGHWAY, ROAD, ROAD_STEPS, TICK_RATE, Terrain, UNITS, type BuildingType } from './config.ts';
 import { TICKS_PER_DAY } from '../strategic/params.ts';
 import { findPath } from './pathfinding/AStar.ts';
 import type { Simulation } from './Simulation.ts';
@@ -1006,7 +1006,7 @@ export class TradeSystem {
   /** Células de estrada vizinhas ao terreno de uma construção. */
   private roadCellsAround(b: Building): number[] {
     const W = this.sim.map.width;
-    const size = BUILDINGS[b.type].size;
+    const size = sizeOf(b);
     const out: number[] = [];
     for (let dy = -1; dy <= size; dy++)
       for (let dx = -1; dx <= size; dx++) {
@@ -1067,7 +1067,7 @@ export class TradeSystem {
     const W = this.sim.map.width;
     const g = this.sim.grid;
     const c = b.cell;
-    const size = BUILDINGS[b.type].size;
+    const size = sizeOf(b);
     const out: number[] = [];
     for (let dy = -3; dy < size + 3; dy++)
       for (let dx = -3; dx < size + 3; dx++) {

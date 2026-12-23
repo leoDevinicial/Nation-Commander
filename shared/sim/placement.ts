@@ -1,4 +1,4 @@
-import { BUILDINGS, buildingCost, canAfford, CITY, TERRAIN, ownedOfType, UNITS, type BuildingType, type Stockpile, type Terrain, type UnitType } from './config.ts';
+import { BUILDINGS, sizeOf, sizeIn, buildingCost, canAfford, CITY, TERRAIN, ownedOfType, UNITS, type BuildingType, type Stockpile, type Terrain, type UnitType } from './config.ts';
 import type { DepositIndex } from './deposits.ts';
 import { chooseClaims, claimedBy, sitesByDeposit } from './gathering.ts';
 import { cityCount } from './cities.ts';
@@ -43,6 +43,8 @@ export interface PlacementWorld {
   builtRoads?: { has(i: number): boolean };
   /** Fonte Central (2.1.0): o bloco e a faixa de captura são de todos; ninguém constrói ali. */
   spring?: SpringSite;
+  /** Partida da Grande Guerra: alguns prédios ocupam mais terreno (`sizeIn`). */
+  epoch?: boolean;
 }
 
 /** Mensagem da recusa de obra na área da Fonte Central. */
@@ -51,12 +53,13 @@ export const SPRING_AREA_ERROR = 'Área da Fonte Central: ninguém constrói aqu
 /** Motivo pelo qual não se pode construir, ou null se a posição é válida. */
 export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType, cell: Cell): string | null {
   const def = BUILDINGS[type];
+  const size = sizeIn(type, w.epoch);
   if (!def.buildable) return 'Este edifício não pode ser construído';
   const buildings = [...w.buildings];
   let foreign = -1;
   let outside = false;
-  for (let y = cell.cy; y < cell.cy + def.size; y++) {
-    for (let x = cell.cx; x < cell.cx + def.size; x++) {
+  for (let y = cell.cy; y < cell.cy + size; y++) {
+    for (let x = cell.cx; x < cell.cx + size; x++) {
       if (x < 0 || y < 0 || x >= w.width || y >= w.height) return 'Fora do mapa';
       const t = w.terrain[y * w.width + x];
       // 08/11: mata também serve (as árvores são derrubadas, como na estrada) e a praia (lama) serve para o que fica
@@ -67,7 +70,7 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
       // a estrada construída leva tropas, comboios e energia: nada vai em cima dela (as do mapa seguem livres)
       if (t === ROAD && w.builtRoads?.has(y * w.width + x)) return 'Estrada no caminho: construa ao lado dela';
       const occupied = buildings.some((b) => {
-        const s = BUILDINGS[b.type].size;
+        const s = sizeOf(b);
         return x >= b.cell.cx && x < b.cell.cx + s && y >= b.cell.cy && y < b.cell.cy + s;
       });
       if (occupied) return 'Local ocupado';
@@ -92,22 +95,22 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
   const node = def.gather?.terrain === null ? (def.gather.node ?? 'oil') : null;
   if (node !== 'oil') {
     for (const n of w.resourceNodes) {
-      const overlaps = cell.cx < n.cx + 2 + OIL_MARGIN && cell.cx + def.size > n.cx - OIL_MARGIN && cell.cy < n.cy + 2 + OIL_MARGIN && cell.cy + def.size > n.cy - OIL_MARGIN;
+      const overlaps = cell.cx < n.cx + 2 + OIL_MARGIN && cell.cx + size > n.cx - OIL_MARGIN && cell.cy < n.cy + 2 + OIL_MARGIN && cell.cy + size > n.cy - OIL_MARGIN;
       if (overlaps) return 'Jazida de petróleo: aqui só cabe um Poço de Petróleo';
     }
   }
   // 2.5.0: a chaminé de kimberlito e o veio de jade ficam para a extração do seu tipo
   for (const n of w.gemNodes ?? []) {
     if (n.gem === node) continue;
-    if (cell.cx < n.cx + 2 && cell.cx + def.size > n.cx && cell.cy < n.cy + 2 && cell.cy + def.size > n.cy)
+    if (cell.cx < n.cx + 2 && cell.cx + size > n.cx && cell.cy < n.cy + 2 && cell.cy + size > n.cy)
       return n.gem === 'diamond' ? 'Chaminé de kimberlito: aqui só cabe uma Mina de Diamante' : 'Veio de jade: aqui só cabe uma Pedreira de Jade';
   }
   if (type === 'city_hall') {
     // cidades espaçadas: a prefeitura precisa de distância de outra prefeitura e de qualquer QG
-    const c = { x: cell.cx + def.size / 2, y: cell.cy + def.size / 2 };
+    const c = { x: cell.cx + size / 2, y: cell.cy + size / 2 };
     for (const b of buildings) {
       if (b.type !== 'city_hall' && b.type !== 'hq') continue;
-      const s = BUILDINGS[b.type].size;
+      const s = sizeOf(b);
       if (Math.hypot(b.cell.cx + s / 2 - c.x, b.cell.cy + s / 2 - c.y) < CITY.spacingCells)
         return `Muito perto de ${b.type === 'hq' ? 'um Centro de Comando' : 'outra cidade'}: prefeituras ficam a pelo menos ${CITY.spacingCells} células de outra prefeitura ou do QG`;
     }
@@ -126,9 +129,9 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
     const near = def.nearType;
     const ok = buildings.some((b) => {
       if (b.owner !== slot || b.type !== near.type || (b.hp !== undefined && b.hp <= 0)) return false;
-      const s = BUILDINGS[b.type].size;
-      const gapX = Math.max(0, b.cell.cx - (cell.cx + def.size), cell.cx - (b.cell.cx + s));
-      const gapY = Math.max(0, b.cell.cy - (cell.cy + def.size), cell.cy - (b.cell.cy + s));
+      const s = sizeOf(b);
+      const gapX = Math.max(0, b.cell.cx - (cell.cx + size), cell.cx - (b.cell.cx + s));
+      const gapY = Math.max(0, b.cell.cy - (cell.cy + size), cell.cy - (b.cell.cy + s));
       return Math.max(gapX, gapY) <= near.cells;
     });
     if (!ok) return `${def.label}: fica a até ${near.cells} células de uma ${BUILDINGS[near.type].label} sua`;
@@ -136,8 +139,8 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
   const cs = w.cellSize;
   const minX = cell.cx * cs;
   const minY = cell.cy * cs;
-  const maxX = (cell.cx + def.size) * cs;
-  const maxY = (cell.cy + def.size) * cs;
+  const maxX = (cell.cx + size) * cs;
+  const maxY = (cell.cy + size) * cs;
   for (const u of w.units) {
     const r = UNITS[u.type].radius;
     if (u.pos.x + r > minX && u.pos.x - r < maxX && u.pos.y + r > minY && u.pos.y - r < maxY) return 'Há unidades no local';
@@ -145,28 +148,28 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
   if (def.nearWater) {
     // o cais precisa encostar na água: ao menos duas células de água em volta do terreno
     let water = 0;
-    for (let y = cell.cy - 1; y <= cell.cy + def.size; y++)
-      for (let x = cell.cx - 1; x <= cell.cx + def.size; x++) {
-        const inside = x >= cell.cx && x < cell.cx + def.size && y >= cell.cy && y < cell.cy + def.size;
+    for (let y = cell.cy - 1; y <= cell.cy + size; y++)
+      for (let x = cell.cx - 1; x <= cell.cx + size; x++) {
+        const inside = x >= cell.cx && x < cell.cx + size && y >= cell.cy && y < cell.cy + size;
         if (inside || x < 0 || y < 0 || x >= w.width || y >= w.height) continue;
         if (w.terrain[y * w.width + x] === WATER) water++;
       }
     if (water < 2) return `${def.label}: precisa ficar na margem da água`;
     // 03/11: lagoa pequena não serve (os navios ficariam presos): a água em volta precisa ser um mar ou um lago grande
-    if (type === 'port' && !bigWaterNear(w, cell, def.size, PORT_MIN_WATER)) return `${def.label}: essa água é uma lagoa pequena; construa na margem do mar`;
+    if (type === 'port' && !bigWaterNear(w, cell, size, PORT_MIN_WATER)) return `${def.label}: essa água é uma lagoa pequena; construa na margem do mar`;
   }
   if (def.gather) {
     // mesma regra do servidor: a coleta não conta células embaixo de edifícios (nem embaixo do próprio)
     const under = new Set<number>();
-    for (const b of [...buildings, { type, cell }]) {
-      const s = BUILDINGS[b.type].size;
+    for (const b of [...buildings, { type, cell, size }]) {
+      const s = sizeOf(b);
       for (let y = b.cell.cy; y < b.cell.cy + s; y++) for (let x = b.cell.cx; x < b.cell.cx + s; x++) under.add(y * w.width + x);
     }
     const oil = def.gather?.terrain === null;
     const choice = chooseClaims(w, w.deposits, type, cell, claimedBy(buildings, type), sitesByDeposit(buildings), (i) => w.territory[i] === slot && (oil || !under.has(i)));
     if (choice.error) return choice.error;
   }
-  const blocked = exitBlocked(w, buildings, slot, type, cell);
+  const blocked = exitBlocked(w, buildings, slot, type, cell, size);
   if (blocked) return blocked;
   // custo crescente: cada edifício do mesmo tipo encarece o próximo
   if (!canAfford(w.resources, buildingCost(type, ownedOfType(buildings, slot, type)))) return 'Recursos insuficientes';
@@ -174,7 +177,7 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
 }
 
 /** Célula âncora (canto superior esquerdo) para centralizar um edifício sob o cursor. */
-export function anchorForCursor(type: BuildingType, cursor: Cell, resourceNodes: Cell[], gemNodes: GemNode[] = []): Cell {
+export function anchorForCursor(type: BuildingType, cursor: Cell, resourceNodes: Cell[], gemNodes: GemNode[] = [], epoch = false): Cell {
   const g = BUILDINGS[type].gather;
   if (g?.terrain === null) {
     // encaixa na jazida (do tipo da extração) mais próxima do cursor, se houver uma a até 2 células
@@ -190,7 +193,7 @@ export function anchorForCursor(type: BuildingType, cursor: Cell, resourceNodes:
     }
     if (best && bestD <= 2.5) return { ...best };
   }
-  const s = BUILDINGS[type].size;
+  const s = sizeIn(type, epoch);
   return { cx: cursor.cx - Math.floor((s - 1) / 2), cy: cursor.cy - Math.floor((s - 1) / 2) };
 }
 
@@ -198,14 +201,13 @@ export function anchorForCursor(type: BuildingType, cursor: Cell, resourceNodes:
  * A obra fecharia a saída de um quartel ou fábrica (os veículos nasceriam presos)? Compara o antes e o depois: só
  * recusa se a saída estava aberta e deixaria de estar (um edifício já cercado pelo relevo não trava as obras vizinhas).
  */
-function exitBlocked(w: PlacementWorld, buildings: { type: BuildingType; owner: Slot; cell: Cell }[], slot: Slot, type: BuildingType, cell: Cell): string | null {
-  const size = BUILDINGS[type].size;
+function exitBlocked(w: PlacementWorld, buildings: { type: BuildingType; owner: Slot; cell: Cell; size?: number }[], slot: Slot, type: BuildingType, cell: Cell, size: number): string | null {
   const producers = buildings.filter((b) => b.owner === slot && PRODUCERS.has(b.type) && near(b, cell, size));
-  if (PRODUCERS.has(type)) producers.push({ type, owner: slot, cell });
+  if (PRODUCERS.has(type)) producers.push({ type, owner: slot, cell, size });
   if (!producers.length) return null;
   const occupied = new Set<number>();
   for (const b of buildings) {
-    const s = BUILDINGS[b.type].size;
+    const s = sizeOf(b);
     for (let y = b.cell.cy; y < b.cell.cy + s; y++) for (let x = b.cell.cx; x < b.cell.cx + s; x++) occupied.add(y * w.width + x);
   }
   const added = new Set<number>();
@@ -224,14 +226,14 @@ function exitBlocked(w: PlacementWorld, buildings: { type: BuildingType; owner: 
   return null;
 }
 
-function near(b: { type: BuildingType; cell: Cell }, cell: Cell, size: number): boolean {
-  const s = BUILDINGS[b.type].size;
+function near(b: { type: BuildingType; cell: Cell; size?: number }, cell: Cell, size: number): boolean {
+  const s = sizeOf(b);
   return b.cell.cx - 2 <= cell.cx + size && cell.cx <= b.cell.cx + s + 2 && b.cell.cy - 2 <= cell.cy + size && cell.cy <= b.cell.cy + s + 2;
 }
 
 /** Busca em largura a partir das células em volta do edifício: alcança `EXIT_CELLS` células livres? */
-function open(w: PlacementWorld, b: { type: BuildingType; cell: Cell }, free: (x: number, y: number) => boolean): boolean {
-  const s = BUILDINGS[b.type].size;
+function open(w: PlacementWorld, b: { type: BuildingType; cell: Cell; size?: number }, free: (x: number, y: number) => boolean): boolean {
+  const s = sizeOf(b);
   const seen = new Set<number>();
   const queue: number[] = [];
   for (let y = b.cell.cy - 1; y <= b.cell.cy + s; y++)

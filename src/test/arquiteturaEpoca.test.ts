@@ -107,11 +107,11 @@ describe('moradias da Grande Guerra (23/12)', () => {
             n += p.count / 3;
             const b = box(g);
             // só a lança sai do terreno, e só para a água (o guindaste do jogo normal vai até 3,0)
-            expect(Math.max(-b.min.x, b.max.x, -b.min.z), `era ${era} nível ${level}`).toBeLessThanOrEqual(2);
-            expect(b.max.z).toBeLessThan(3);
-            for (let i = 0; i < p.count; i++) if (p.getZ(i) > 2.05) expect(p.getY(i)).toBeGreaterThan(0.5);
+            expect(Math.max(-b.min.x, b.max.x, -b.min.z), `era ${era} nível ${level}`).toBeLessThanOrEqual(4);
+            expect(b.max.z).toBeLessThan(5);
+            for (let i = 0; i < p.count; i++) if (p.getZ(i) > 4.1) expect(p.getY(i)).toBeGreaterThan(0.5);
           }
-        expect(n, `era ${era} nível ${level}`).toBeLessThan(6200);
+        expect(n, `era ${era} nível ${level}`).toBeLessThan(7000); // terreno de 4×4, quatro vezes a área
       }
     }
     expect(buildingModel('port').tone).toBeUndefined();

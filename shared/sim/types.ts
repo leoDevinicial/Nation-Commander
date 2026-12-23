@@ -150,6 +150,8 @@ export interface Building {
   owner: Slot;
   /** Célula do canto superior esquerdo. */
   cell: Cell;
+  /** Lado em células, só quando difere do padrão do tipo (`sizeOf`; o porto da Grande Guerra). */
+  size?: number;
   /** Centro em unidades de mundo. */
   pos: Vec2;
   hp: number;

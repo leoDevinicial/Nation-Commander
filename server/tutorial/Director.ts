@@ -4,7 +4,7 @@
  * jogador só o passo atual. O cliente informa apenas fatos da própria tela (câmera, seleção, painéis), aceitos só no
  * passo que os pede: nada que ele mande muda a partida.
  */
-import { BUILDINGS, TICK_RATE, Terrain, UNITS, type BuildingType } from '../../shared/sim/config.ts';
+import { BUILDINGS, sizeOf, TICK_RATE, Terrain, UNITS, type BuildingType } from '../../shared/sim/config.ts';
 import type { NationalSimulation } from '../../shared/strategic/NationalSimulation.ts';
 import type { Simulation } from '../../shared/sim/Simulation.ts';
 import type { Building, EntityId, SimEvent, Slot } from '../../shared/sim/types.ts';
@@ -562,7 +562,7 @@ export class TutorialDirector {
   private ring(b: Building): number[] {
     const { sim } = this;
     const W = sim.map.width;
-    const size = BUILDINGS[b.type].size;
+    const size = sizeOf(b);
     const out: number[] = [];
     for (let k = 0; k < size; k++)
       for (const [x, y] of [

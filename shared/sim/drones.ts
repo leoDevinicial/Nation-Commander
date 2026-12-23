@@ -1,4 +1,4 @@
-import { BUILDINGS, TICK_RATE, UNITS } from './config.ts';
+import { sizeOf, TICK_RATE, UNITS } from './config.ts';
 import { canHit } from './targeting.ts';
 import type { Simulation } from './Simulation.ts';
 import type { Building, Slot, Vec2 } from './types.ts';
@@ -328,7 +328,7 @@ export class DroneSystem {
     const own = (this.sim.tick - d.launchTick) / TICK_RATE > 3;
     for (const b of this.sim.buildings) {
       if (b.hp <= 0 || (b.owner === d.owner && !own)) continue;
-      const s = BUILDINGS[b.type].size * cs;
+      const s = sizeOf(b) * cs;
       const x0 = b.cell.cx * cs;
       const y0 = b.cell.cy * cs;
       if (d.pos.x >= x0 && d.pos.x <= x0 + s && d.pos.y >= y0 && d.pos.y <= y0 + s) return b;

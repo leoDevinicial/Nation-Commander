@@ -1,10 +1,10 @@
 import type { BuildingModel } from './buildingModels.ts';
 import { bar, hipRoof, keg, truck } from './epochBarracks.ts';
-import { layers, type PartBuilder } from './kit.ts';
+import { layers, type ModelLayers, type PartBuilder } from './kit.ts';
 
 /**
  * Porto da Grande Guerra (23/12, pela imagem de exemplo do responsável, `docs/ARQUITETURA_EPOCA.md`): o mesmo para todos os
- * países, no terreno de 2×2 células, com a água do lado +z (o jogo gira o prédio para a margem). Cais de pedra com
+ * países, no terreno de 4×4 células, com a água do lado +z (o jogo gira o prédio para a margem). Cais de pedra com
  * trilho, armazéns, guindastes de pórtico e farol na ponta. 1914: tijolo e um guindaste a vapor. 1939: concreto e dois
  * guindastes elétricos. O navio atracado da imagem fica de fora: no jogo, os navios são de verdade.
  */
@@ -207,6 +207,13 @@ function engine(b: PartBuilder, a: PartBuilder, x: number, z: number): void {
   for (const s of [-1, 1]) for (const dx of [-0.18, 0, 0.18]) b.cyl(0.06, 0.06, 0.03, '#5a4038', [x + dx, y + 0.06, z + s * 0.11], [Math.PI / 2, 0, 0], 6);
 }
 
+/**
+ * Escala do modelo no jogo: a cena abaixo é montada num quadrado de ±`E` e ampliada para o terreno de 4×4 células
+ * (8 unidades), o tamanho do porto na Grande Guerra (`EPOCH_SIZE`, `shared/sim/config.ts`).
+ */
+const SCALE = 1.6;
+const E = 2.45;
+
 /** Porto da época: `war` 1 (1914) ou 2 (1939); `level` acrescenta equipamento da época. */
 export function epochPort(war: 1 | 2, level: number): BuildingModel {
   const l = layers();
@@ -214,99 +221,114 @@ export function epochPort(war: 1 | 2, level: number): BuildingModel {
   const { body: b, accent: a, glass: g } = l;
   const d = small.body;
   const L = LOOK[war];
+  const two = war === 2 || level >= 6;
 
   // pátio e cais de pedra: capa clara, face em blocos, defensas de madeira e cabeços
-  b.box(3.9, Y, 3.9, L.yard, [0, Y / 2, 0]);
-  b.box(3.92, 0.05, 0.3, L.edge, [0, Y, 1.82]);
-  b.box(3.9, 0.5, 0.1, '#7a7265', [0, -0.08, 1.93]);
-  for (let i = 0; i < 9; i++) {
-    const x = -1.76 + i * 0.44;
-    d.box(0.016, 0.3, 0.012, '#5f584e', [x + 0.22, -0.02, 1.984]);
-    if (i % 2 === 0) b.box(0.09, 0.5, 0.07, TIMBER, [x, -0.05, 1.99]);
+  b.box(E * 2, Y, E * 2, L.yard, [0, Y / 2, 0]);
+  b.box(E * 2, 0.05, 0.32, L.edge, [0, Y, E - 0.15]);
+  b.box(E * 2, 0.5, 0.1, '#7a7265', [0, -0.08, E - 0.04]);
+  for (let i = 0; i < 11; i++) {
+    const x = -2.2 + i * 0.44;
+    d.box(0.016, 0.3, 0.012, '#5f584e', [x + 0.2, -0.02, E + 0.014]);
+    if (i % 2 === 0) b.box(0.09, 0.5, 0.07, TIMBER, [x, -0.05, E + 0.02]);
     else {
-      d.cyl(0.045, 0.055, 0.09, DARK, [x, Y + 0.07, 1.84], undefined, 8);
-      d.cyl(0.065, 0.065, 0.025, DARK, [x, Y + 0.12, 1.84], undefined, 8);
+      d.cyl(0.045, 0.055, 0.09, DARK, [x, Y + 0.07, E - 0.12], undefined, 6);
+      d.cyl(0.065, 0.065, 0.025, DARK, [x, Y + 0.12, E - 0.12], undefined, 6);
     }
   }
   // juntas das lajes do pátio
-  for (const x of [-0.98, 0, 0.98]) d.box(0.014, 0.006, 2.6, L.edge, [x, Y + 0.003, -0.6]);
+  for (const x of [-1.62, -0.54, 0.54, 1.62]) d.box(0.014, 0.006, 3.3, L.edge, [x, Y + 0.003, -0.75]);
+  d.box(E * 2, 0.006, 0.014, L.edge, [0, Y + 0.003, 0.72]);
 
   // trilho ao longo do cais, sob os guindastes
-  const rz = 1.12;
-  for (let i = 0; i < 14; i++) d.box(0.07, 0.02, 0.36, TIMBER, [-1.82 + i * 0.28, Y + 0.01, rz]);
-  for (const s of [-1, 1]) b.box(3.86, 0.03, 0.025, IRON, [0, Y + 0.025, rz + s * 0.1]);
+  const rz = 1.42;
+  for (let i = 0; i < 16; i++) d.box(0.07, 0.02, 0.36, TIMBER, [-2.32 + i * 0.309, Y + 0.01, rz]);
+  for (const s of [-1, 1]) b.box(E * 2 - 0.04, 0.03, 0.025, IRON, [0, Y + 0.025, rz + s * 0.1]);
 
-  // armazéns: o grande no fundo, um menor na frente e outro à direita
-  shed(b, g, a, L, -1.08, -1.18, 1.5, 1.05, 0.66 + L.up, 2, true);
-  shed(b, g, a, L, -1.14, 0.12, 1.24, 0.62, 0.44 + L.up * 0.5, 2, false);
-  shed(b, g, a, L, 0.72, -1.34, 1.36, 0.72, 0.5 + L.up * 0.5, 2, false);
+  // armazéns: o grande no fundo, um menor na frente, outro à direita e o depósito do pátio
+  shed(b, g, a, L, -1.42, -1.52, 1.72, 1.24, 0.7 + L.up, 2, true);
+  shed(b, g, a, L, -1.5, 0.1, 1.44, 0.72, 0.46 + L.up * 0.5, 2, false);
+  shed(b, g, a, L, 0.82, -1.82, 1.6, 0.86, 0.54 + L.up * 0.5, 2, false);
+  shed(b, g, a, L, 1.72, -0.62, 1.0, 0.62, 0.4 + L.up * 0.5, 1, false);
 
-  crane(b, a, g, L, 0.66, rz, 0.32, war === 1);
-  if (war === 2 || level >= 6) crane(b, a, g, L, -0.52, rz, -0.22, war === 1);
-  const lamp = lighthouse(b, a, g, L, 1.6, 1.52);
+  crane(b, a, g, L, 0.86, rz, 0.3, war === 1);
+  if (two) crane(b, a, g, L, -0.62, rz, -0.24, war === 1);
+  const lamp = lighthouse(b, a, g, L, 2.06, 2.02);
 
-  // composição parada no trilho; com dois guindastes, o vagão espera entre os dois
-  const two = war === 2 || level >= 6;
-  engine(b, a, two ? -1.56 : -0.98, rz);
-  if (two) wagon(b, 0.07, rz, war === 2 ? 2 : 1);
+  // composição parada no trilho; com dois guindastes, o último vagão espera entre os dois
+  wagon(b, -2.12, rz, 0);
+  engine(b, a, two ? -1.5 : -0.34, rz);
+  if (two) wagon(b, 0.12, rz, war === 2 ? 2 : 1);
   else {
-    wagon(b, -1.58, rz, 0);
-    wagon(b, -0.38, rz, 1);
+    wagon(b, -1.55, rz, 1);
+    wagon(b, -0.98, rz, 1);
   }
 
   // carga no pátio
-  const pile = (x: number, z: number, n: number, two: boolean) => {
+  const pile = (x: number, z: number, n: number, high: boolean) => {
     for (let i = 0; i < n; i++) crate(d, x + i * 0.23, z, 0.2, Y, i % 2 ? 0.05 : -0.04);
-    if (two) for (let i = 0; i < n - 1; i++) crate(d, x + 0.115 + i * 0.23, z, 0.18, Y + 0.17, 0.06);
+    if (high) for (let i = 0; i < n - 1; i++) crate(d, x + 0.115 + i * 0.23, z, 0.18, Y + 0.17, 0.06);
   };
-  pile(0.05, -0.28, 3, true);
-  pile(0.1, -0.03, 2, false);
-  pile(-0.1, 0.42, 2, true);
-  pile(1.62, -0.62, 2, true);
+  pile(-0.36, -0.42, 3, true);
+  pile(-0.32, 0.5, 2, true);
+  pile(0.28, 0.42, 3, true);
+  pile(1.5, 0.92, 2, true);
   for (const [x, z] of [
-    [0.92, 0.42],
-    [1.09, 0.46],
+    [2.18, 0.98],
+    [2.3, 1.14],
   ] as const)
     keg(d, x, z);
   // rolos de corda na beira
-  for (const x of [-1.1, 0.24])
+  for (const x of [-1.52, 0.28])
     for (const [r, h] of [
       [0.085, 0.02],
       [0.07, 0.05],
     ] as const)
-      d.cyl(r, r, 0.03, '#b19c72', [x, Y + 0.03 + h, 1.68], undefined, 7);
-  truck(b, g, a, 1.2, -0.12, war);
+      d.cyl(r, r, 0.03, '#b19c72', [x, Y + 0.03 + h, 2.14], undefined, 7);
+  truck(b, g, a, 1.7, 0.36, war);
 
   // postes de luz na beira do cais
-  for (const x of [-1.8, -0.06, 1.12]) {
-    b.cyl(0.014, 0.022, 0.62, DARK, [x, Y + 0.31, 1.72], undefined, 6);
-    g.box(0.06, 0.08, 0.06, '#ffffff', [x, Y + 0.65, 1.72]);
-    hipRoof(b, 0.06, 0.04, DARK, [x, Y + 0.71, 1.72]);
+  for (const x of [-2.3, -1.06, 0.1, 1.46]) {
+    b.cyl(0.014, 0.022, 0.62, DARK, [x, Y + 0.31, 2.18], undefined, 5);
+    g.box(0.06, 0.08, 0.06, '#ffffff', [x, Y + 0.65, 2.18]);
+    hipRoof(b, 0.06, 0.04, DARK, [x, Y + 0.71, 2.18]);
   }
 
   // melhorias da época: 3 mais carga, 6 segundo guindaste (1914) ou tanque de óleo (1939), 9 mastro de sinais
   if (level >= 3) {
-    pile(0.72, 0.18, 1, false);
-    pile(-0.32, -0.62, 2, true);
-    pile(1.55, -0.95, 2, false);
+    pile(0.36, -0.42, 2, true);
+    pile(0.42, -1.12, 3, false);
+    pile(1.9, -1.2, 2, false);
   }
   if (level >= 6 && war === 2) {
-    b.cyl(0.27, 0.27, 0.56, '#8b8f8a', [1.62, Y + 0.28, -1.6], undefined, 10);
-    b.cyl(0.02, 0.29, 0.08, '#6b6f6c', [1.62, Y + 0.6, -1.6], undefined, 10);
-    a.cyl(0.276, 0.276, 0.08, '#ffffff', [1.62, Y + 0.42, -1.6], undefined, 10);
+    const [x, z] = [2.06, -1.94];
+    b.cyl(0.3, 0.3, 0.6, '#8b8f8a', [x, Y + 0.3, z], undefined, 10);
+    b.cyl(0.02, 0.32, 0.08, '#6b6f6c', [x, Y + 0.64, z], undefined, 10);
+    a.cyl(0.306, 0.306, 0.08, '#ffffff', [x, Y + 0.45, z], undefined, 10);
   }
   if (level >= 9) {
-    const [x, z] = [-1.82, 1.66];
+    const [x, z] = [-2.3, 1.98];
     b.cyl(0.018, 0.03, 1.9, TIMBER, [x, Y + 0.95, z], undefined, 6);
-    b.box(0.6, 0.025, 0.025, TIMBER, [x + 0.14, Y + 1.55, z]);
+    b.box(0.6, 0.025, 0.025, TIMBER, [x + 0.16, Y + 1.55, z]);
     // bandeirolas lisas, só na cor da nação
     for (let i = 0; i < 3; i++) a.box(0.13, 0.1, 0.012, '#ffffff', [x + 0.05 + i * 0.16, Y + 1.46, z]);
-    for (const s of [-1, 1]) bar(b, [x, Y + 1.8, z], [x + 0.1 * (s + 1), Y, z - 0.2 * (s + 1)], 0.01, DARK);
+    bar(b, [x, Y + 1.8, z], [x, Y, z - 0.44], 0.01, DARK);
+    bar(b, [x, Y + 1.8, z], [x + 0.36, Y, z], 0.01, DARK);
   }
 
   // lente do farol, girando devagar dentro da lanterna
   const lens = layers();
   lens.body.box(0.02, 0.12, 0.1, '#ffe9a8', [0.03, 0, 0]);
   lens.body.cyl(0.025, 0.025, 0.13, '#8d7644', [0, 0, 0], undefined, 6);
-  return { base: l.build(), detail: small.build(), moving: { layers: lens.build(), pivot: lamp, kind: 'spin' }, height: 2.6, tone: 'epoch' };
+  const grow = (m: ModelLayers): ModelLayers => {
+    for (const k of [m.body, m.accent, m.glass]) if (k.getAttribute('position')) k.scale(SCALE, SCALE, SCALE);
+    return m;
+  };
+  return {
+    base: grow(l.build()),
+    detail: grow(small.build()),
+    moving: { layers: grow(lens.build()), pivot: [lamp[0] * SCALE, lamp[1] * SCALE, lamp[2] * SCALE], kind: 'spin' },
+    height: 4.1,
+    tone: 'epoch',
+  };
 }
