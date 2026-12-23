@@ -5,7 +5,7 @@ import { layers, type PartBuilder } from './kit.ts';
 
 /**
  * Base Militar da Grande Guerra (23/12, pela imagem de exemplo do responsável, `docs/ARQUITETURA_EPOCA.md`): a mesma para
- * todos os países, no terreno de 2×2 células. 1914: acampamento de lona com um alojamento de madeira. 1939: alojamentos
+ * todos os países, no terreno de 3×3 células (`EPOCH_SIZE`; no jogo normal, 2×2). 1914: acampamento de lona com um alojamento de madeira. 1939: alojamentos
  * de madeira, galpão de teto curvo e cerca de arame com portal. A tenda da enfermaria não leva a cruz vermelha (emblema
  * protegido pelas Convenções de Genebra, e o modo não tem símbolos): é a tenda branca com a faixa da nação.
  */
@@ -13,8 +13,10 @@ type V3 = [number, number, number];
 type P2 = [number, number];
 
 const Y = 0.15;
+/** Escala do quartel no jogo. */
+const SCALE = 1.25;
 /** Meio terreno até a cerca. */
-const E = 1.9;
+const E = 2.28;
 /** Passagem do portão na cerca da frente. */
 const GATE: P2 = [-0.42, 0.5];
 
@@ -253,9 +255,8 @@ export function hipRoof(b: PartBuilder, r: number, h: number, color: string, pos
 }
 
 /** Caminhão do quartel parado no pátio, de frente para +x: cabine aberta em 1914, fechada em 1939. */
-export function truck(b: PartBuilder, g: PartBuilder, a: PartBuilder, x: number, z: number, war: 1 | 2): void {
+export function truck(b: PartBuilder, g: PartBuilder, a: PartBuilder, x: number, z: number, war: 1 | 2, y = Y): void {
   const paint = war === 1 ? '#6a6a4c' : '#5c6247';
-  const y = Y;
   b.box(0.92, 0.05, 0.2, IRON, [x, y + 0.13, z]);
   // caçamba com o toldo de lona arqueado
   b.box(0.54, 0.09, 0.36, paint, [x - 0.2, y + 0.2, z]);
@@ -298,39 +299,41 @@ export function epochBarracks(war: 1 | 2, level: number): BuildingModel {
   const seam = war === 1 ? '#5a5145' : '#4a4c4e';
 
   // chão batido, com o caminho do portão mais gasto
-  b.box(3.96, 0.12, 3.96, '#8c7657', [0, 0.06, 0]);
-  b.box(3.8, 0.04, 3.8, '#998263', [0, 0.13, 0]);
-  b.box(0.72, 0.02, 1.7, '#a99373', [0.04, 0.156, 1.04]);
+  b.box(4.72, 0.12, 4.72, '#8c7657', [0, 0.06, 0]);
+  b.box(4.56, 0.04, 4.56, '#998263', [0, 0.13, 0]);
+  b.box(0.76, 0.02, 2.1, '#a99373', [0.04, 0.156, 1.22]);
   fence(b, war);
-  watchtower(b, a, -1.42, -1.42, roof);
-  sentryBox(b, a, -0.68, 1.6, roof);
+  watchtower(b, a, -1.76, -1.76, roof);
+  sentryBox(b, a, -0.72, 1.96, roof);
 
   if (war === 1) {
-    hut(b, g, -0.98, 0.42, 1.55, 0.74, 0.5, 0.3, { wall: WOOD, roof, seam }, 5, 3, [-0.3]);
-    for (const x of [-0.42, 0.45, 1.32]) tent(b, d, x, -1.32, 0.66, 0.86, 0.3, 0.32, CANVAS, CANVAS_DARK);
-    tent(b, d, 1.32, -0.12, 0.66, 0.86, 0.3, 0.32, CANVAS, CANVAS_DARK);
-    // fogueira do acampamento, com a panela no tripé
-    for (let i = 0; i < 6; i++) d.box(0.07, 0.05, 0.06, '#7f786c', [0.4 + Math.cos((i * Math.PI) / 3) * 0.13, Y + 0.02, -0.25 + Math.sin((i * Math.PI) / 3) * 0.13], [0, -(i * Math.PI) / 3, 0]);
+    hut(b, g, -1.18, 0.38, 1.8, 0.84, 0.54, 0.34, { wall: WOOD, roof, seam }, 5, 3, [-0.3]);
+    for (const x of [-0.72, 0.13, 0.98, 1.83]) tent(b, d, x, -1.66, 0.66, 0.92, 0.3, 0.32, CANVAS, CANVAS_DARK);
+    tent(b, d, 1.8, -0.38, 0.7, 0.96, 0.32, 0.34, CANVAS, CANVAS_DARK);
+    // fogueira do acampamento, com a panela no tripé e os troncos de sentar
+    const [fx, fz] = [0.78, -0.42];
+    for (let i = 0; i < 6; i++) d.box(0.07, 0.05, 0.06, '#7f786c', [fx + Math.cos((i * Math.PI) / 3) * 0.13, Y + 0.02, fz + Math.sin((i * Math.PI) / 3) * 0.13], [0, -(i * Math.PI) / 3, 0]);
     for (let i = 0; i < 3; i++) {
       const t = (i * Math.PI * 2) / 3 + 0.4;
-      bar(d, [0.4 + Math.cos(t) * 0.17, Y, -0.25 + Math.sin(t) * 0.17], [0.4, Y + 0.36, -0.25], 0.016, WOOD_DARK);
+      bar(d, [fx + Math.cos(t) * 0.17, Y, fz + Math.sin(t) * 0.17], [fx, Y + 0.36, fz], 0.016, WOOD_DARK);
+      d.box(0.26, 0.07, 0.08, WOOD, [fx + Math.cos(t + 1) * 0.36, Y + 0.035, fz + Math.sin(t + 1) * 0.36], [0, Math.PI / 2 - t - 1, 0]);
     }
-    d.cyl(0.06, 0.05, 0.08, IRON, [0.4, Y + 0.16, -0.25], undefined, 8);
+    d.cyl(0.06, 0.05, 0.08, IRON, [fx, Y + 0.16, fz], undefined, 8);
   } else {
     const c = { wall: '#89745a', roof, seam };
-    hut(b, g, -0.06, -1.4, 1.75, 0.72, 0.5, 0.3, c, 5, 3, [-0.22, 0.2]);
-    hut(b, g, -0.98, 0.34, 1.55, 0.74, 0.5, 0.3, c, 5, 3, [-0.25]);
-    arcShed(b, g, a, 1.32, -0.45, 0.94, 1.35);
+    hut(b, g, 0.22, -1.72, 2.5, 0.84, 0.54, 0.34, c, 7, 4, [-0.26, 0.22]);
+    hut(b, g, -1.18, 0.38, 1.8, 0.84, 0.54, 0.34, c, 5, 3, [-0.25]);
+    arcShed(b, g, a, 1.58, -0.38, 1.12, 1.5);
   }
 
   // enfermaria: tenda branca com a faixa da nação (sem emblema)
-  tent(b, d, 1.28, 1.14, 0.82, 0.92, 0.36, 0.36, WHITE, '#bdb299');
-  const ang = Math.atan2(0.36, 0.41);
-  for (const s of [-1, 1]) a.box(Math.hypot(0.41, 0.36) + 0.06, 0.012, 0.2, '#ffffff', [1.28 + s * 0.24, Y + 0.36 + 0.18 + 0.022, 1.08], [0, 0, -s * ang]);
+  tent(b, d, 1.62, 1.42, 0.94, 1.08, 0.38, 0.4, WHITE, '#bdb299');
+  const ang = Math.atan2(0.4, 0.47);
+  for (const s of [-1, 1]) a.box(Math.hypot(0.47, 0.4) + 0.06, 0.012, 0.22, '#ffffff', [1.62 + s * 0.27, Y + 0.38 + 0.2 + 0.022, 1.36], [0, 0, -s * ang]);
 
   // mastro com a flâmula lisa na cor da nação
-  const mx = -0.02;
-  const mz = war === 1 ? -0.42 : -0.5;
+  const mx = 0.04;
+  const mz = -0.62;
   b.cyl(0.018, 0.028, 1.75, WOOD_LIGHT, [mx, Y + 0.87, mz], undefined, 6);
   b.box(0.2, 0.06, 0.2, '#7b7263', [mx, Y + 0.03, mz]);
   a.side(
@@ -344,18 +347,22 @@ export function epochBarracks(war: 1 | 2, level: number): BuildingModel {
     [mx + 0.02, Y + 1.45, mz],
   );
 
-  truck(b, g, a, -1.3, 1.16, war);
+  truck(b, g, a, -1.5, 1.36, war);
 
   // carga espalhada, fora da passagem
   const at = (x: number, z: number, s: number, up = 0, turn = 0) => crate(d, x, z, s, Y + up, turn);
-  at(0.72, 1.66, 0.2);
-  at(0.72, 1.66, 0.15, 0.165, 0.4);
-  at(0.68, 1.4, 0.17, 0, 0.2);
-  at(-0.12, 0.72, 0.16, 0, 0.3);
-  keg(d, 1.72, 0.52);
-  at(1.7, -0.75 + (war === 2 ? 1.12 : 0), 0.16);
-  at(-1.7, -0.45, 0.2, 0, 0.2);
-  at(-1.7, -0.45, 0.14, 0.165);
+  at(0.84, 2.0, 0.2);
+  at(0.84, 2.0, 0.15, 0.165, 0.4);
+  at(0.82, 1.72, 0.17, 0, 0.2);
+  at(-0.1, 0.62, 0.18, 0, 0.3);
+  at(-0.1, 0.4, 0.16);
+  keg(d, 2.08, 0.62);
+  keg(d, 1.9, 0.6);
+  at(-2.06, -0.62, 0.22, 0, 0.2);
+  at(-2.06, -0.62, 0.15, 0.18);
+  at(-1.76, -0.6, 0.18, 0, -0.1);
+  at(0.62, 0.42, 0.2, 0, 0.1);
+  at(0.86, 0.44, 0.18, 0, -0.2);
 
   // melhorias da época: 3 sacos de areia no portão, 6 alvos de treino, 9 mastro do telégrafo sem fio
   if (level >= 3)
@@ -366,18 +373,22 @@ export function epochBarracks(war: 1 | 2, level: number): BuildingModel {
       for (let r = 0; r < 3; r++)
         for (let i = 0; i < 3 - (r > 1 ? 1 : 0); i++) b.box(0.19, 0.075, 0.12, r % 2 ? '#a3946f' : '#93855f', [x0 + dir * (0.05 + i * 0.2 + (r % 2) * 0.06), Y + 0.04 + r * 0.075, E - 0.13]);
   if (level >= 6)
-    for (const x of [-1.62, -1.2]) {
-      b.box(0.03, 0.42, 0.03, WOOD_DARK, [x, Y + 0.21, 1.62]);
-      b.cyl(0.13, 0.13, 0.03, WHITE, [x, Y + 0.45, 1.62], [Math.PI / 2, 0, 0], 10);
-      for (const s of [-1, 1]) b.cyl(0.05, 0.05, 0.01, DARK, [x, Y + 0.45, 1.62 + s * 0.02], [Math.PI / 2, 0, 0], 8);
+    for (const x of [-1.96, -1.5]) {
+      b.box(0.03, 0.42, 0.03, WOOD_DARK, [x, Y + 0.21, 1.98]);
+      b.cyl(0.13, 0.13, 0.03, WHITE, [x, Y + 0.45, 1.98], [Math.PI / 2, 0, 0], 10);
+      for (const s of [-1, 1]) b.cyl(0.05, 0.05, 0.01, DARK, [x, Y + 0.45, 1.98 + s * 0.02], [Math.PI / 2, 0, 0], 8);
     }
   if (level >= 9) {
-    const x = -1.72;
-    const z = -0.7;
+    const x = -2.1;
+    const z = -0.95;
     b.cyl(0.02, 0.035, 2.3, WOOD_DARK, [x, Y + 1.15, z], undefined, 6);
     for (const y of [1.75, 2.1]) b.box(0.5, 0.03, 0.03, WOOD, [x + 0.05, Y + y, z]);
     for (const s of [-1, 1]) bar(b, [x, Y + 1.9, z], [x + 0.12 * (s + 1), Y, z + s * 0.38], 0.01, IRON);
   }
 
-  return { base: l.build(), detail: small.build(), moving: null, height: 2.75, tone: 'epoch' };
+  const base = l.build();
+  const detail = small.build();
+  // a cena acima é montada em ±2,36 e ampliada para as 3×3 células (6 unidades)
+  for (const m of [base, detail]) for (const k of [m.body, m.accent, m.glass]) if (k.getAttribute('position')) k.scale(SCALE, SCALE, SCALE);
+  return { base, detail, moving: null, height: 3.4, tone: 'epoch' };
 }

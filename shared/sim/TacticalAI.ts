@@ -1953,7 +1953,7 @@ export class TacticalAI {
         // o Porto precisa dar para o mar aberto, não para um lago
         if (type === 'port' && !this.touchesSea(sim, cell, sizeIn(type, sim.greatWar))) continue;
         // deixa um corredor livre de 1 célula ao redor para as unidades circularem (o Porto já confere a própria saída)
-        if (type !== 'port' && !this.hasClearance(sim, cell, BUILDINGS[type].size)) continue;
+        if (type !== 'port' && !this.hasClearance(sim, cell, sizeIn(type, sim.greatWar))) continue;
         return cell;
       }
       return null;

@@ -64,12 +64,13 @@ em `EPOCH_SKY`. Fogo, tiros e aviões têm material próprio e não passam por a
   existir a virada para a Segunda.
 
 ## Base Militar (23/12, imagem de exemplo do responsável)
-`render/models/epochBarracks.ts`, a mesma para todos os países, no terreno de 2×2 de sempre (mais compacta que a imagem).
+`render/models/epochBarracks.ts`, a mesma para todos os países, no **terreno de 3×3 células** (`EPOCH_SIZE`; no jogo
+normal segue 2×2; ver a seção do porto), a pedido do responsável. Custo, vida e produção não mudam. ~3,7 a 5,2 mil triângulos.
 
 | | 1914 (era 1) | 1939 (era 2) |
 |---|---|---|
-| Alojamento | tendas de lona e um barracão de madeira | dois barracões de madeira |
-| Outro | fogueira com panela | galpão de teto curvo |
+| Alojamento | tendas de lona e um barracão de madeira | dois barracões de madeira, um deles comprido |
+| Outro | fogueira com panela e troncos | galpão de teto curvo |
 | Cerca | mourões e travessas de madeira | arame, com portal na entrada |
 | Caminhão | cabine aberta | cabine fechada, três eixos |
 
@@ -78,6 +79,22 @@ em `EPOCH_SKY`. Fogo, tiros e aviões têm material próprio e não passam por a
   tenda branca com a faixa da nação.
 - Cor da nação: faixa da torre, guarita, flâmula, enfermaria, galpão e caminhão.
 - Melhorias: nível 3 sacos de areia no portão, 6 alvos de treino, 9 mastro do telégrafo.
+
+## Centro de Comando (23/12, imagem de exemplo do responsável)
+`render/models/epochHq.ts`, o mesmo para todos os países, nas 3×3 células de sempre (o começo da partida não muda).
+~4,2 a 5,2 mil triângulos.
+
+| | 1914 (era 1) | 1939 (era 2) |
+|---|---|---|
+| Material | pedra amarelada | concreto mais frio |
+| Pórtico | colunas redondas | pilares quadrados |
+| Telhado | mastro com flâmula lisa e tirantes, chaminé, caixas | torre de rádio, antenas, guarda-corpo, holofote que gira |
+| Outro | três janelas sobre o pórtico | garagem com rampa e o caminhão saindo |
+
+- Comuns: terraço murado com escadaria, bloco de dois andares, torre com a sala envidraçada, alpendre lateral.
+- **Sem a coroa e sem a estrela da imagem** (o modo não tem símbolos): painel liso na cor da nação no lugar delas.
+- Melhorias: nível 3 mais sacos de areia e carga, 6 duas guaritas, 9 faixas compridas na fachada e outra antena.
+- As peças de era e os módulos do Centro de Comando do jogo normal (`HQ_ANCHORS`) não entram nele.
 
 ## Porto (23/12, imagem de exemplo do responsável)
 `render/models/epochPort.ts`, o mesmo para todos os países, com o cais virado para a água.

@@ -2025,7 +2025,7 @@ export function scaleCostBy(c: Cost, mul: number): Cost {
  * Prédios que ocupam mais terreno na Grande Guerra (23/12, pedido do responsável): o mapa Europa é bem maior. O tamanho
  * fica no próprio prédio (`Building.size`, só quando difere), então a partida salva de antes segue com o dela.
  */
-const EPOCH_SIZE: Partial<Record<BuildingType, number>> = { port: 4 };
+const EPOCH_SIZE: Partial<Record<BuildingType, number>> = { port: 4, barracks: 3 };
 /** Lado (células) de um prédio novo deste tipo na partida. */
 export const sizeIn = (type: BuildingType, epoch?: boolean): number => (epoch ? EPOCH_SIZE[type] : undefined) ?? BUILDINGS[type].size;
 /** Lado (células) de um prédio que já existe. */

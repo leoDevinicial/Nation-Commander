@@ -6,7 +6,7 @@ import { Simulation, type NationalLink } from '../sim/Simulation.ts';
 import { makeSnapshot } from '../sim/snapshot.ts';
 import { BUILDING_TECHS, flatMap } from './helpers.ts';
 
-/** Porto da Grande Guerra (23/12): ocupa 4×4 células; no jogo normal segue 2×2 (`sizeIn`, `sizeOf`). */
+/** Prédios maiores na Grande Guerra (23/12): porto de 4×4 células e Base Militar de 3×3; no jogo normal segue 2×2 (`sizeIn`, `sizeOf`). */
 function coast(countries: string[]) {
   const map = flatMap(48, (set) => {
     for (let y = 0; y < 48; y++) for (let x = 24; x < 48; x++) set(x, y, Terrain.Water);
@@ -38,7 +38,7 @@ const cells = (sim: Simulation, id: number) => {
   return n;
 };
 
-describe('porto maior na Grande Guerra', () => {
+describe('prédios maiores na Grande Guerra', () => {
   it('ocupa 4×4 na época e 2×2 no jogo normal', () => {
     for (const [countries, side] of [
       [W1, 4],
@@ -62,6 +62,25 @@ describe('porto maior na Grande Guerra', () => {
       const again = back.buildings.find((b) => b.type === 'port')!;
       expect(sizeOf(again)).toBe(side);
       expect(cells(back, again.id)).toBe(side * side);
+    }
+  });
+
+  it('a Base Militar ocupa 3×3 na época e 2×2 no jogo normal, e a infantaria sai para fora dela', () => {
+    for (const [countries, side] of [
+      [W1, 3],
+      [['FRA', 'DEU'], 2],
+    ] as const) {
+      const sim = coast([...countries]);
+      expect(sim.applyCommand(0, { type: 'build', buildingType: 'barracks', cx: 14, cy: 14 })).toBeNull();
+      expect(sizeOf(sim.buildings.find((b) => b.type === 'barracks')!)).toBe(side);
+      const base = sim.addBuilding('barracks', 0, { cx: 14, cy: 20 }, 1);
+      expect(cells(sim, base.id)).toBe(side * side);
+      sim.players[0]!.recruits = 10;
+      expect(sim.applyCommand(0, { type: 'produce', buildingId: base.id, unitType: 'infantry' })).toBeNull();
+      for (let i = 0; i < 60 * TICK_RATE; i++) sim.step();
+      const u = sim.units.find((x) => x.type === 'infantry')!;
+      const c = sim.grid.worldToCell(u.pos);
+      expect(sim.grid.occupant(c.cx, c.cy)).not.toBe(base.id);
     }
   });
 
