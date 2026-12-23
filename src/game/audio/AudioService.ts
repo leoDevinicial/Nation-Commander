@@ -230,6 +230,7 @@ const SFX = {
   ft17: ['epoca-renault-ft17'],
   krupp: ['epoca-krupp-m1914'],
   mannlicher: ['epoca-mannlicher-m1895'],
+  godsal: ['epoca-godsal'],
   belleville: ['epoca-belleville-1', 'epoca-belleville-2'],
   engineEpoch: ['epoca-motor-m1914'],
   mg: ['metralhadora-tiro-1', 'metralhadora-tiro-2', 'metralhadora-tiro-3', 'metralhadora-tiro-4'],
@@ -336,7 +337,7 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
   ],
   // Grande Guerra: fuzil de ferrolho (um tiro por soldado, espaçados, mais graves) e fuzil antitanque (um tiro pesado)
   bolt_rifle: { files: SFX.mg, gain: 0.5, rate: 0.82, rounds: [2, 3], interval: 0.13 },
-  heavy_rifle: { files: SFX.sniper, gain: 1.3, rate: 0.85 },
+  heavy_rifle: { files: SFX.godsal, gain: 1.25 },
   // sniper: um disparo só, bem mais pesado que o tiro do fuzil (a cauda de campo aberto já vem gravada)
   sniper: { files: SFX.sniper, gain: 1.75 },
   // metralhadora do caça: rajada gravada, mais rápida e aguda (cadência ~750 tiros/min)

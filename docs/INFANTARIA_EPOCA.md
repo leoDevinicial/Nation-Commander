@@ -35,9 +35,10 @@ A farda segue o **dono** da tropa: `setEpochArmies` recebe os países por vaga n
 ## 3. Armas e tiro
 - `boltRifle`: em 1914 o fuzil curto britânico escolhido; em 1939 uma versão provisória com a ponta do cano à mostra. Com
   luneta, é a arma do atirador (o modelo próprio do Mannlicher ainda falta).
-- `antiTankRifle`: primeira versão do fuzil antitanque, no lugar do foguete. O dano chega na velocidade da bala
+- `antiTankRifle`: fuzil antitanque Godsal pela foto enviada pelo responsável (cano comprido e nu, punho reto de madeira, boca em
+  corneta com dois discos, sem bipé), no lugar do foguete. Em 1939 ainda é o mesmo, até a escolha da arma da Segunda. O dano chega na velocidade da bala
   (`shotImpacts(..., epoch)`); o valor do dano não mudou.
-- Um tiro por soldado, sem rajada; sons `bolt_rifle` e `heavy_rifle` reaproveitam gravações que já existiam.
+- Um tiro por soldado, sem rajada; o `heavy_rifle` é a gravação do Godsal enviada pelo responsável; o `bolt_rifle` reaproveita uma que já existia.
 - Engenheiro: vara de sondagem no lugar do detector, pá e picareta nas costas.
 
 Orçamento: até 6.300 triângulos por esquadra. Teste em `src/test/soldadosEpoca.test.ts`.

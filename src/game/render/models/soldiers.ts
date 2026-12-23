@@ -825,7 +825,7 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
     });
   switch (kit) {
     case 'at':
-      return def('at', -0.2, () => arms({ r: [0.2, -0.02, 0.07], l: [0.4, -0.02, 0.062], er: [0.05, -0.14, 0.2], el: [0.21, -0.12, -0.05] }, (b) => antiTankRifle(b, RIFLE_BUTT)));
+      return def('at', -0.2, () => arms({ r: [0.24, -0.022, 0.07], l: [0.375, 0.006, 0.062], er: [0.06, -0.14, 0.2], el: [0.2, -0.11, -0.05] }, (b) => antiTankRifle(b, RIFLE_BUTT)));
     case 'sniper':
       return def('marksman', -0.5, () => arms(MARKSMAN_HANDS, (b) => boltRifle(b, RIFLE_BUTT, u.war, true)));
     case 'scout':

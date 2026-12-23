@@ -121,6 +121,7 @@ MORE = [
     # Grande Guerra (23/12, gravações enviadas pelo responsável): o antiaéreo atira a cada 0,6 s, então a cauda é curta
     ('epoca-krupp-m1914', 'grande-guerra/krupp-m1914-tiro', 0.165, 2.0, 1.1, -23, 0),
     ('epoca-mannlicher-m1895', 'grande-guerra/mannlicher-m1895-tiro', 0.02, 2.8, 1.3, -28, 0),
+    ('epoca-godsal', 'grande-guerra/godsal-tiro', 0.17, 3.2, 1.5, -26, 0),
     ('epoca-renault-ft17', 'grande-guerra/renault-ft17-tiro', 0.0, 2.6, 1.3, -27, 0),
     # duas rajadas de ~0,6 s (a do jogo): a segunda da gravação inteira e o fim da primeira, cortada no começo de um tiro
     ('epoca-belleville-1', 'grande-guerra/belleville-rajada', 2.475, 4.1, 0.7, -21, 0),

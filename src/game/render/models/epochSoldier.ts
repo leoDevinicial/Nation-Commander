@@ -1036,31 +1036,67 @@ export function boltRifle(b: PartBuilder, o: V3, war: 1 | 2, scope = false): V3 
   return at(0.7, war === 1 ? 0 : 0.004);
 }
 
-/** Fuzil antitanque: cano longo e grosso, coronha acolchoada, bipé dobrado e freio de boca. Primeira versão. */
+/**
+ * Fuzil antitanque Godsal, pela foto de referência do responsável (1 px da foto = 0,000824): cano comprido e nu, culatra
+ * recuada sobre a coronha de madeira escura, punho reto de madeira, alça na base do cano e a boca em corneta com dois
+ * discos. Não tem bipé nem carregador à mostra.
+ */
+const GODSAL = { wood: paint('#573625', 'polymer'), grip: paint('#4a2e20', 'polymer'), steel: paint('#66655f', 'gunmetal'), dark: paint('#3a3a3a', 'gunmetal') };
 export function antiTankRifle(b: PartBuilder, o: V3): V3 {
   const at = (dx: number, dy: number, dz = 0): V3 => [o[0] + dx, o[1] + dy, o[2] + dz];
+  const X: V3 = [0, 0, Math.PI / 2];
+  const { wood, grip, steel, dark } = GODSAL;
+  // coronha larga e caída, que afina no pescoço, e o berço de madeira sob a culatra
   b.side(
     [
-      [0, -0.095],
-      [0.12, -0.06],
-      [0.36, -0.05],
-      [0.36, -0.01],
-      [0.13, 0.004],
-      [0, 0.004],
+      [0, -0.048],
+      [0.034, -0.136],
+      [0.06, -0.128],
+      [0.178, -0.052],
+      [0.178, -0.018],
+      [0.01, -0.042],
     ],
-    0.042,
-    WOOD,
+    0.034,
+    wood,
     at(0, 0),
   );
-  box(b, 0.024, 0.1, 0.048, WEB.brown[1], at(-0.004, -0.046));
-  box(b, 0.24, 0.05, 0.044, STEEL, at(0.26, 0.008));
-  box(b, 0.06, 0.075, 0.034, STEEL, at(0.27, 0.06));
-  limb(b, at(0.19, 0.008, 0.016), at(0.18, -0.02, 0.054), 0.007, 0.007, BRIGHT);
-  egg(b, at(0.179, -0.024, 0.058), [0.012, 0.012, 0.012], BRIGHT, 5);
-  box(b, 0.06, 0.006, 0.018, STEEL, at(0.225, -0.078));
-  box(b, 0.02, 0.05, 0.022, WOOD_DARK, at(0.19, -0.075), [0, 0, -0.25]);
-  cyl(b, 0.012, 0.018, 0.56, STEEL, at(0.64, 0.008), [0, 0, -Math.PI / 2], 7);
-  cyl(b, 0.021, 0.021, 0.06, STEEL, at(0.92, 0.008), [0, 0, Math.PI / 2], 7);
-  for (const s of [-1, 1]) limb(b, at(0.56, -0.012, s * 0.01), at(0.8, -0.04, s * 0.022), 0.006, 0.006, BRIGHT);
-  return at(0.95, 0.008);
+  b.side(
+    [
+      [0.172, -0.054],
+      [0.3, -0.05],
+      [0.366, -0.036],
+      [0.366, -0.018],
+      [0.172, -0.017],
+    ],
+    0.037,
+    wood,
+    at(0, 0),
+  );
+  // soleira: a chapa escura acompanha o corte inclinado
+  box(b, 0.01, 0.095, 0.036, dark, at(0.015, -0.093), [0, 0, 0.37]);
+  // punho reto, gatilho e guarda-mato
+  box(b, 0.029, 0.074, 0.028, grip, at(0.209, -0.083));
+  box(b, 0.04, 0.005, 0.01, steel, at(0.244, -0.071));
+  box(b, 0.005, 0.026, 0.01, steel, at(0.266, -0.061), [0, 0, -0.35]);
+  box(b, 0.005, 0.018, 0.005, dark, at(0.24, -0.057), [0, 0, -0.25]);
+  // culatra: bloco de trás, ferrolho com a bola e o anel que prende o cano
+  box(b, 0.034, 0.018, 0.024, steel, at(0.19, -0.01));
+  box(b, 0.17, 0.026, 0.031, steel, at(0.285, -0.004));
+  cyl(b, 0.0165, 0.0165, 0.12, steel, at(0.262, 0.004), X, 6);
+  box(b, 0.05, 0.006, 0.018, dark, at(0.33, 0.012));
+  box(b, 0.011, 0.038, 0.01, steel, at(0.284, -0.012, 0.027), [-0.78, 0, 0]);
+  cyl(b, 0.0115, 0.0115, 0.022, steel, at(0.289, -0.03, 0.043), [-0.78, 0, 0], 5);
+  cyl(b, 0.0195, 0.0195, 0.03, steel, at(0.38, 0), X, 6);
+  // cano comprido, afinando até a boca
+  cyl(b, 0.0095, 0.0155, 0.53, steel, at(0.655, 0), [0, 0, -Math.PI / 2], 6);
+  // alça de mira na base do cano, massa perto da boca
+  box(b, 0.07, 0.007, 0.016, dark, at(0.415, 0.021), [0, 0, 0.05]);
+  for (const x of [0.385, 0.447]) box(b, 0.012, 0.018, 0.02, dark, at(x, 0.018));
+  box(b, 0.018, 0.026, 0.024, dark, at(0.88, 0.002));
+  box(b, 0.008, 0.018, 0.006, dark, at(0.88, 0.022));
+  // a boca em corneta com os dois discos
+  cyl(b, 0.0215, 0.0115, 0.056, steel, at(0.95, 0), [0, 0, -Math.PI / 2], 7);
+  for (const x of [0.978, 0.989]) cyl(b, 0.0285, 0.0285, 0.0055, dark, at(x, 0), X, 7);
+  cyl(b, 0.0185, 0.0185, 0.014, steel, at(0.997, 0), X, 6);
+  return at(1.005, 0);
 }
