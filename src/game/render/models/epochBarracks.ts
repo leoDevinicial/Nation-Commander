@@ -35,10 +35,13 @@ const BAR_ROT = (dx: number, dy: number, dz: number): V3 => {
 };
 
 /** Barra entre dois pontos (travas da torre, cordas, fios). */
-function bar(b: PartBuilder, p: V3, q: V3, t: number, color: string): void {
+export function bar(b: PartBuilder, p: V3, q: V3, t: number, color: string): void {
   const [dx, dy, dz] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
   const len = Math.hypot(dx, dy, dz);
-  b.box(t, len, t, color, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], BAR_ROT(dx, dy, dz));
+  const mid: V3 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
+  // barra fina: três faces e sem tampa (metade dos triângulos; de longe é igual)
+  if (t < 0.035) b.add(new THREE.CylinderGeometry(t * 0.62, t * 0.62, len, 3, 1, true), color, { pos: mid, rot: BAR_ROT(dx, dy, dz) });
+  else b.box(t, len, t, color, mid, BAR_ROT(dx, dy, dz));
 }
 
 /** Tenda de duas águas, com a boca para +z: paredes baixas, lona com beiral, abertura escura e cordas. */
@@ -243,14 +246,14 @@ function arcShed(b: PartBuilder, g: PartBuilder, a: PartBuilder, x: number, z: n
 }
 
 /** Telhado de quatro águas, com as faces chapadas. */
-function hipRoof(b: PartBuilder, r: number, h: number, color: string, pos: V3): void {
+export function hipRoof(b: PartBuilder, r: number, h: number, color: string, pos: V3): void {
   const g = new THREE.CylinderGeometry(0.02, r, h, 4, 1).toNonIndexed();
   g.computeVertexNormals();
   b.add(g, color, { pos, rot: [0, Math.PI / 4, 0] });
 }
 
 /** Caminhão do quartel parado no pátio, de frente para +x: cabine aberta em 1914, fechada em 1939. */
-function truck(b: PartBuilder, g: PartBuilder, a: PartBuilder, x: number, z: number, war: 1 | 2): void {
+export function truck(b: PartBuilder, g: PartBuilder, a: PartBuilder, x: number, z: number, war: 1 | 2): void {
   const paint = war === 1 ? '#6a6a4c' : '#5c6247';
   const y = Y;
   b.box(0.92, 0.05, 0.2, IRON, [x, y + 0.13, z]);
@@ -275,12 +278,12 @@ function truck(b: PartBuilder, g: PartBuilder, a: PartBuilder, x: number, z: num
     b.box(0.2, 0.02, 0.08, paint, [x + 0.34, y + 0.2, z + s * 0.15]);
     for (const wx of war === 1 ? [-0.27, 0.33] : [-0.33, -0.14, 0.33]) {
       b.cyl(0.088, 0.088, 0.05, '#2b2925', [x + wx, y + 0.088, z + s * 0.16], [Math.PI / 2, 0, 0], 10);
-      b.cyl(0.045, 0.045, 0.06, war === 1 ? WOOD_LIGHT : paint, [x + wx, y + 0.088, z + s * 0.16], [Math.PI / 2, 0, 0], 8);
+      b.box(0.065, 0.065, 0.062, war === 1 ? WOOD_LIGHT : paint, [x + wx, y + 0.088, z + s * 0.16]);
     }
   }
 }
 
-function keg(b: PartBuilder, x: number, z: number): void {
+export function keg(b: PartBuilder, x: number, z: number): void {
   b.cyl(0.075, 0.075, 0.22, '#6d5a40', [x, Y + 0.11, z], undefined, 8);
   for (const k of [0.05, 0.17]) b.cyl(0.082, 0.082, 0.018, IRON, [x, Y + k, z], undefined, 8);
 }

@@ -79,6 +79,21 @@ em `EPOCH_SKY`. Fogo, tiros e aviões têm material próprio e não passam por a
 - Cor da nação: faixa da torre, guarita, flâmula, enfermaria, galpão e caminhão.
 - Melhorias: nível 3 sacos de areia no portão, 6 alvos de treino, 9 mastro do telégrafo.
 
+## Porto (23/12, imagem de exemplo do responsável)
+`render/models/epochPort.ts`, o mesmo para todos os países, no terreno de 2×2, com o cais virado para a água.
+
+| | 1914 (era 1) | 1939 (era 2) |
+|---|---|---|
+| Armazéns | tijolo | concreto claro |
+| Guindaste | um, a vapor (caldeira e chaminé) | dois, elétricos, de lança mais longa |
+| Trilho | locomotiva de manobra com dois vagões | locomotiva e vagão-tanque entre os guindastes |
+
+- Comuns: cais de pedra com defensas e cabeços, três armazéns, farol na ponta (a lente gira), postes, caminhão e carga.
+- Os navios da imagem ficam de fora: no jogo eles são de verdade e atracam ali.
+- Cor da nação: faixa sob o beiral dos armazéns, casa do guindaste, farol, locomotiva e caminhão.
+- Melhorias: nível 3 mais carga, 6 segundo guindaste (1914) ou tanque de óleo (1939), 9 mastro de sinais com
+  bandeirolas lisas.
+
 ## Regras de arte
 - Nenhum símbolo, letreiro ou bandeira; nada religioso. A cor da nação fica na porta, na barra do toldo e na roupa do varal.
 - Sem carro, painel solar ou ar-condicionado.

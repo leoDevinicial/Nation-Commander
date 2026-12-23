@@ -88,6 +88,35 @@ describe('moradias da Grande Guerra (23/12)', () => {
     expect(buildingModel('barracks').tone).toBeUndefined();
   }, 30_000);
 
+  it('porto: o mesmo para todos os países, cais virado para +z, sem passar muito da margem', () => {
+    setModelDetail('standard');
+    for (const era of [1, 2]) {
+      const m = buildingModel('port', 1, null, 'france', null, era);
+      for (const st of EPOCH_STYLES) expect(buildingModel('port', 1, null, st, null, era)).toBe(m);
+      expect(m.tone).toBe('epoch');
+      // a lente do farol gira dentro da lanterna, na ponta do cais
+      expect(m.moving!.kind).toBe('spin');
+      expect(m.moving!.pivot[2]).toBeGreaterThan(1.2);
+      for (const level of [1, 3, 6, 9]) {
+        const v = buildingModel('port', level, null, 'france', null, era);
+        let n = 0;
+        for (const l of [v.base, v.detail!])
+          for (const g of [l.body, l.accent, l.glass]) {
+            const p = g.getAttribute('position');
+            if (!p) continue;
+            n += p.count / 3;
+            const b = box(g);
+            // só a lança sai do terreno, e só para a água (o guindaste do jogo normal vai até 3,0)
+            expect(Math.max(-b.min.x, b.max.x, -b.min.z), `era ${era} nível ${level}`).toBeLessThanOrEqual(2);
+            expect(b.max.z).toBeLessThan(3);
+            for (let i = 0; i < p.count; i++) if (p.getZ(i) > 2.05) expect(p.getY(i)).toBeGreaterThan(0.5);
+          }
+        expect(n, `era ${era} nível ${level}`).toBeLessThan(6200);
+      }
+    }
+    expect(buildingModel('port').tone).toBeUndefined();
+  }, 30_000);
+
   it('cores envelhecidas em todas as regiões (nem vivas nem cinza), e o tom da época desligado no jogo normal', () => {
     const c = new THREE.Color();
     const hsl = { h: 0, s: 0, l: 0 };
