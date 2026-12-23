@@ -60,7 +60,7 @@ export type Volumes = Record<Channel | 'master', number>;
 export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.35, ui: 0.7, ambient: 0.5, combat: 0.8, production: 0.6 };
 
 export type UiSound = 'click' | 'confirm' | 'error' | 'alert' | 'success' | 'hold' | 'herald' | 'warning' | 'attack' | 'era';
-export type CombatSound = 'rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'naval_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
+export type CombatSound = 'rifle' | 'bolt_rifle' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'naval_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
 /**
  * Só os sons grandes abaixam a música, e pouco (fração do volume dela). Tiro de fuzil, metralhadora e canhão leve não
  * mexem nela. A música não passa por filtro nem compressor (2.0.2): o som dela é o da faixa, só o volume muda.
@@ -140,6 +140,8 @@ interface Voice {
 /** Prioridade (maior não é descartado quando o limite de vozes é atingido). */
 const PRIORITY: Record<CombatSound, number> = {
   rifle: 1,
+  bolt_rifle: 1,
+  heavy_rifle: 2,
   sniper: 2,
   tower: 1,
   flak: 2,
@@ -308,6 +310,9 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
     { files: SFX.mg, gain: 0.42, rounds: [3, 5], interval: 0.085, weight: 1 },
     { files: SFX.burstShort, gain: 0.45, weight: 1 },
   ],
+  // Grande Guerra: fuzil de ferrolho (um tiro por soldado, espaçados, mais graves) e fuzil antitanque (um tiro pesado)
+  bolt_rifle: { files: SFX.mg, gain: 0.5, rate: 0.82, rounds: [2, 3], interval: 0.13 },
+  heavy_rifle: { files: SFX.sniper, gain: 1.3, rate: 0.85 },
   // sniper: um disparo só, bem mais pesado que o tiro do fuzil (a cauda de campo aberto já vem gravada)
   sniper: { files: SFX.sniper, gain: 1.75 },
   // metralhadora do caça: rajada gravada, mais rápida e aguda (cadência ~750 tiros/min)
@@ -512,6 +517,8 @@ const LAUNCH: PostClass = { wet: 0.2, echo: 0.15, sub: 0.15, impulse: false };
 const PASS: PostClass = { wet: 0.12, echo: 0, sub: 0, impulse: false };
 const POST: Partial<Record<CombatSound, PostClass>> = {
   rifle: GUN,
+  bolt_rifle: GUN,
+  heavy_rifle: GUN,
   // sniper (17/12): um tiro só, que rola longe pelo terreno
   sniper: { ...GUN, wet: 0.12, echo: 0.28, sub: 0.1 },
   tower: GUN,

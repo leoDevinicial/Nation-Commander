@@ -368,6 +368,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `render/models/europeHomes.ts`, `GameRuntime.localStyle`), 1914 nos estágios 1–2 e 1939 do 3 em diante; o jogo normal e o Deserto não mudam.
   Paleta vintage (reboco amarelado, tijolo gasto; nem colorida nem cinza) e mapa acinzentado só na época (`epochUniforms.uEpoch`, `gradeGlsl`, `EPOCH_SKY`); cor da nação segue legível.
   Fábrica de veículos da época em `render/models/epochFactory.ts` (igual para todos os países; era 1 = 1914, era 2 = 1939; portão e laje pelo `FACTORY_BAY`, fumaça só produzindo); Centro de Comando em `epochHq.ts`; Base Militar em `epochBarracks.ts` (3×3 células) e porto em `epochPort.ts` (4×4), maiores só na época (`sizeIn`/`EPOCH_SIZE`; prédio existente: sempre `sizeOf(b)`, nunca `BUILDINGS[b.type].size`) (mesmas regras; nunca a cruz vermelha, emblema protegido).
+- Infantaria da Grande Guerra (`docs/INFANTARIA_EPOCA.md`, 23/12): `render/models/epochSoldier.ts`, capacete e farda por país (`EPOCH_UNIFORMS`), escolhidos pelo dono da tropa
+  (`setEpochArmies`; passe sempre o `owner` a `unitModel`/`unitModelKey`); fuzil de ferrolho dá um tiro só e o antitanque atira bala. Nunca símbolo nem rosto; o jogo normal não muda.
 - Mapa Europa (`shared/sim/europeMap.ts`, `docs/MAPA_EUROPA.md`, 23/12): só na Grande Guerra, o maior do jogo (240 a 288); costa real gerada por
   `scripts/epoca-mapa-europa.py` (não editar `shared/data/europeShape.ts`), cada país na sua região (`europeStarts`), estreitos reservados, visual em `render/europeGround.ts`.
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886

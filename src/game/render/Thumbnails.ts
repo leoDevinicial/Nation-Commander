@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { BUILDINGS, UNITS, type BuildingType, type UnitType } from '../../../shared/sim/config.ts';
 import { animRestPivot, buildingModel } from './models/buildingModels.ts';
 import { stillSoldiers } from './models/soldiers.ts';
-import { citizenModel, recruitModel, unitModel } from './models/unitModels.ts';
+import { citizenModel, recruitModel, unitModel, unitModelKey } from './models/unitModels.ts';
 import type { ModelLayers } from './models/kit.ts';
 import { factionColor } from './palette.ts';
 
@@ -18,8 +18,8 @@ type AddLayers = (group: THREE.Group, l: ModelLayers, at?: [number, number, numb
  * Peças de uma tropa em repouso (casco, torre, canos, casulo, esteiras, rodas e soldados com a arma à frente), para as
  * miniaturas e o ícone da placa. `solo` deixa só o primeiro soldado da esquadra.
  */
-function unitPieces(g: THREE.Group, type: UnitType, add: AddLayers, body: THREE.Material, solo: boolean): void {
-  const m = unitModel(type);
+function unitPieces(g: THREE.Group, type: UnitType, add: AddLayers, body: THREE.Material, solo: boolean, owner?: number): void {
+  const m = unitModel(type, 1, owner);
   add(g, m.hull);
   if (m.turret) add(g, m.turret, m.turretPivot);
   for (const gun of m.guns ?? []) {
@@ -195,7 +195,7 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
       type,
       () => {
         const g = new THREE.Group();
-        unitPieces(g, type, (to, l, at) => add(to, l, at), mats.body, false);
+        unitPieces(g, type, (to, l, at) => add(to, l, at), mats.body, false, slot);
         // frente (+x) virada para a câmera
         g.rotation.y = -0.35;
         return g;
@@ -204,7 +204,7 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
   }
   for (const [key, make] of [
     ['citizen', citizenModel],
-    ['recruit', recruitModel],
+    ['recruit', () => recruitModel(slot)],
   ] as const) {
     shots.push([
       key,
@@ -286,9 +286,10 @@ export function releaseThumbnails(keep: Partial<Record<string, string>>): void {
 }
 
 const ICON = 128;
-const icons = new Map<UnitType, HTMLCanvasElement>();
+/** Pela chave do modelo: na Grande Guerra, a mesma tropa muda de farda com o país. */
+const icons = new Map<string, HTMLCanvasElement>();
 /** Ícones pedidos à placa de vídeo e ainda não lidos (null = a leitura falhou: sem ícone para o tipo). */
-const pendingIcons = new Map<UnitType, Promise<void> | null>();
+const pendingIcons = new Map<string, Promise<void> | null>();
 
 /**
  * Ícone da placa da tropa (2.5.5): silhueta clara do próprio modelo vista de lado, frente para a direita (um soldado só
@@ -297,10 +298,11 @@ const pendingIcons = new Map<UnitType, Promise<void> | null>();
  * 19/12: os pixels são lidos sem esperar a placa de vídeo; até chegarem (um ou dois quadros), devolve null e a placa
  * desenha sem o ícone, redesenhando quando ele chega.
  */
-export function unitIcon(renderer: THREE.WebGLRenderer, type: UnitType): HTMLCanvasElement | null {
-  const hit = icons.get(type);
+export function unitIcon(renderer: THREE.WebGLRenderer, type: UnitType, owner?: number): HTMLCanvasElement | null {
+  const key = unitModelKey(type, 1, owner);
+  const hit = icons.get(key);
   if (hit) return hit;
-  if (pendingIcons.has(type)) return null;
+  if (pendingIcons.has(key)) return null;
   const rt = new THREE.WebGLRenderTarget(ICON, ICON, { samples: 4 });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
@@ -318,7 +320,7 @@ export function unitIcon(renderer: THREE.WebGLRenderer, type: UnitType): HTMLCan
       to.add(mesh);
     }
   };
-  unitPieces(g, type, add, mat, true);
+  unitPieces(g, type, add, mat, true, owner);
   scene.add(g);
   const box = new THREE.Box3().setFromObject(g);
   const size = box.getSize(new THREE.Vector3());
@@ -357,17 +359,17 @@ export function unitIcon(renderer: THREE.WebGLRenderer, type: UnitType): HTMLCan
   const job = read
     .then(() => {
       blit(canvas, px, ICON);
-      icons.set(type, canvas);
-      pendingIcons.delete(type);
+      icons.set(key, canvas);
+      pendingIcons.delete(key);
     })
     .catch((err: unknown) => {
-      pendingIcons.set(type, null);
+      pendingIcons.set(key, null);
       console.warn('Ícone da placa indisponível', type, err);
     })
     .finally(() => {
       rt.dispose();
       mat.dispose();
     });
-  pendingIcons.set(type, job);
+  pendingIcons.set(key, job);
   return null;
 }

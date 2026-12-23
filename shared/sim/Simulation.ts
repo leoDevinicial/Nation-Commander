@@ -4816,7 +4816,7 @@ export class Simulation {
 
   /** Põe o tiro no ar: o dano chega com o projétil (o blindado divide o dano pelas três rajadas). */
   private launchShot(attacker: Unit | Building, targetId: EntityId, distance: number, damage: number, cell?: number): void {
-    const hits = shotImpacts(attacker.kind === 'unit' ? attacker.type : null, distance);
+    const hits = shotImpacts(attacker.kind === 'unit' ? attacker.type : null, distance, this.greatWar);
     for (const t of hits)
       this.shots.push({ owner: attacker.owner, attackerId: attacker.id, targetId, ...(cell !== undefined ? { cell } : {}), impactTick: this.tick + t, damage: damage / hits.length, from: { ...attacker.pos } });
   }

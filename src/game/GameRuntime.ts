@@ -42,6 +42,7 @@ import type { Dock } from './render/caravanDock.ts';
 import { climateUniforms, cloudUniforms, disposeMaterials, epochUniforms, fogUniforms, setCloudShadows, weatherUniforms, windUniforms } from './render/materials.ts';
 import { disposeBuildingModels, type LocalStyle } from './render/models/buildingModels.ts';
 import { disposeCitizenModel, disposeUnitModels, unitModel, unitModelKey } from './render/models/unitModels.ts';
+import { setEpochArmies } from './render/models/epochSoldier.ts';
 import { setSoldierTheater, WEAPON_PROFILES } from './render/models/soldiers.ts';
 import { NuclearBlast } from './render/NuclearBlast.ts';
 import { TsunamiWave } from './render/TsunamiWave.ts';
@@ -473,6 +474,10 @@ export class GameRuntime {
     // trilha própria do mapa Deserto (1.8.48): Mahtob, Ẓufār e Uzaq Yollar na construção, Zawal e Rihla no combate
     audio.setMusicTheater(this.map.kind === 'desert' ? 'desert' : 'default');
     this.mySlot = match.yourSlot;
+    // farda e capacete por país na Grande Guerra (23/12): antes de montar qualquer tropa
+    const countries: (string | null)[] = [];
+    for (const p of match.players) countries[p.slot] = p.countryId ?? null;
+    setEpochArmies(Array.from(countries, (c) => c ?? null));
     for (const p of match.players) this.epochStyles[p.slot] = epochStyleOf(p.countryId);
     this.climate = matchClimate(
       match.players.map((p) => p.countryId),
@@ -1066,7 +1071,7 @@ export class GameRuntime {
         t.currFacing = u.facing;
         t.snap = u;
         // modernizada numa era que troca o veículo (ex.: Lança-Foguetes do Futuro Próximo): refaz o modelo
-        if (unitModelKey(u.type, u.era ?? 1) !== t.visual.modelKey) {
+        if (unitModelKey(u.type, u.era ?? 1, u.owner) !== t.visual.modelKey) {
           const old = t.visual;
           const visual = new UnitVisual(u.id, u.type, u.owner, u.owner === this.mySlot, u.era ?? 1);
           this.wireUnit(visual);
@@ -1829,11 +1834,16 @@ export class GameRuntime {
         const aim = () => to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.5));
         if (type === 'at_infantry') {
           // um foguete por tiro, de um dos dois atiradores (alternado ao acaso); o municiador não atira
-          if (w === WEAPON_PROFILES.at && i === atPick) this.effects.rocketShot(from, to, 0);
-        } else if (w === WEAPON_PROFILES.marksman) this.effects.bullet(from, to, { speed: SHOT_SPEED.sniper, suppressed: true, dir });
+          if (w === WEAPON_PROFILES.at && i === atPick) {
+            // Grande Guerra: fuzil antitanque, uma bala pesada na velocidade do fuzil
+            if (this.isEpoch) this.effects.bullet(from, to, { heavy: true, speed: SHOT_SPEED.rifle, dir });
+            else this.effects.rocketShot(from, to, 0);
+          }
+        } else if (w === WEAPON_PROFILES.marksman) this.effects.bullet(from, to, { speed: SHOT_SPEED.sniper, suppressed: !this.isEpoch, dir });
         else if (type !== 'sniper') {
           // fuzil: um ou dois tiros; metralhadora: rajada curta de três
-          const n = w === WEAPON_PROFILES.mg ? 3 : Math.random() < 0.4 ? 2 : 1;
+          // fuzil de ferrolho da Grande Guerra: um tiro só por soldado
+          const n = w === WEAPON_PROFILES.mg ? 3 : this.isEpoch ? 1 : Math.random() < 0.4 ? 2 : 1;
           const gap = w === WEAPON_PROFILES.mg ? 0.07 : 0.1 + Math.random() * 0.04;
           for (let k = 0; k < n; k++) this.effects.bullet(from, aim(), { delay: k * gap, dir });
           return { rounds: n, gap: gap / this.speed };
@@ -4611,7 +4621,11 @@ export class GameRuntime {
                             ? 'torpedo'
                             : attacker.visual.type === 'sniper'
                               ? 'sniper'
-                              : 'rifle'
+                              : this.isEpoch && UNITS[attacker.visual.type].armor === 'infantry'
+                                ? attacker.visual.type === 'at_infantry'
+                                  ? 'heavy_rifle'
+                                  : 'bolt_rifle'
+                                : 'rifle'
           : 'tower';
         audio.playAt(sound, e.from.x, e.from.y);
         // o torpedo explode na água junto ao alvo (a gravação já começa ~1 s depois)
@@ -5272,7 +5286,7 @@ export class GameRuntime {
   private plateIcon(type: UnitType): HTMLCanvasElement | null {
     if (this.plateIconFailed.has(type)) return null;
     try {
-      return unitIcon(this.renderer, type);
+      return unitIcon(this.renderer, type, this.mySlot);
     } catch (err) {
       this.plateIconFailed.add(type);
       console.warn('Ícone da placa indisponível', type, err);
@@ -5901,6 +5915,7 @@ export class GameRuntime {
     disposeSharedResources();
     disposeUnitModels();
     setSoldierTheater('default');
+    setEpochArmies([]);
     audio.setMusicTheater('default');
     disposeEquipmentModels();
     disposeCitizenModel();

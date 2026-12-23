@@ -34,7 +34,7 @@ export const APC_BURST = { count: 3, gap: 0.3 } as const;
 /** Do disparo ao coice do soldado do meio da esquadra (`soldier(..., delay)`), em segundos. */
 const SQUAD_DELAY = 0.1;
 
-function flightSeconds(type: UnitType | null, distance: number): number {
+function flightSeconds(type: UnitType | null, distance: number, epoch: boolean): number {
   switch (type) {
     case 'artillery':
     case 'towed_artillery':
@@ -51,7 +51,7 @@ function flightSeconds(type: UnitType | null, distance: number): number {
     case 'mobile_aa':
       return distance / SHOT_SPEED.flak;
     case 'at_infantry':
-      return SQUAD_DELAY + distance / SHOT_SPEED.rocket;
+      return SQUAD_DELAY + distance / (epoch ? SHOT_SPEED.rifle : SHOT_SPEED.rocket);
     case 'sniper':
       return SQUAD_DELAY + distance / SHOT_SPEED.sniper;
     case null:
@@ -63,10 +63,11 @@ function flightSeconds(type: UnitType | null, distance: number): number {
 
 /**
  * Ticks até cada impacto de um disparo (`null` = construção). Arredonda para cima e soma um tick: o aviso do tiro pode
- * esperar o próximo snapshot, e a vida nunca pode cair antes de o projétil chegar.
+ * esperar o próximo snapshot, e a vida nunca pode cair antes de o projétil chegar. Na Grande Guerra (`epoch`), a
+ * infantaria antitanque usa fuzil, não foguete: a bala chega na velocidade do fuzil.
  */
-export function shotImpacts(type: UnitType | null, distance: number): number[] {
-  const first = flightSeconds(type, distance);
+export function shotImpacts(type: UnitType | null, distance: number, epoch = false): number[] {
+  const first = flightSeconds(type, distance, epoch);
   const n = type === 'apc' ? APC_BURST.count : 1;
   return Array.from({ length: n }, (_, i) => Math.ceil((first + i * APC_BURST.gap) * TICK_RATE - 1e-6) + 1);
 }

@@ -4,6 +4,7 @@ import { HEAD_COLORS, type HeadLook } from './headgear.ts';
 import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, ring, slab, tube, type V3 } from './soldierPrims.ts';
 import { pilotArms, pilotHead, pilotLegs, pilotTorso, type VestKind } from './pilotSoldier.ts';
+import { antiTankRifle, boltRifle, currentArmy, epochArms, epochHead, epochLegs, epochTorso, type EpochArmy, type EpochLoad } from './epochSoldier.ts';
 import { bren2, GUN_METAL, hk416, launcher, LENS, marksmanRifle, POLYMER, rocketCase, RPG_Y, RPG_Z } from './weapons.ts';
 
 /**
@@ -333,7 +334,7 @@ function machineGun(b: PartBuilder, o: V3): V3 {
  * tronco, então acompanha o corpo em toda animação. A bandoleira sai da coronha, passa sobre o ombro direito, cruza o
  * peito até o quadril esquerdo e volta à argola da frente do fuzil.
  */
-function slungRifle(b: PartBuilder, strap: string): void {
+function slungRifle(b: PartBuilder, strap: string, gun: (g: PartBuilder) => void = (g) => void hk416(g, [0, 0, 0])): void {
   const tilt = 0.44;
   const c = Math.cos(tilt);
   const s = Math.sin(tilt);
@@ -346,7 +347,7 @@ function slungRifle(b: PartBuilder, strap: string): void {
   const back = b.backAt(-0.05, 0.38, 0.16);
   butt.x = (Number.isFinite(back) ? back : -0.11) - 0.03;
   const g = new PartBuilder();
-  hk416(g, [0, 0, 0]);
+  gun(g);
   const m = new THREE.Matrix4().makeBasis(along, top, side).setPosition(butt);
   b.merge(g.build(), m);
   // bandoleira: argola da coronha → sobre o ombro direito → peito → quadril esquerdo → argola da frente
@@ -743,15 +744,20 @@ function baseLook(kit: Kit, slot: number): Look {
 export const NECK: V3 = [0, 0.33, 0];
 const HEAD_LIFT = 0.012;
 
-function headPart(look: HeadLook): ModelLayers {
-  // padrão novo (19/12, `pilotSoldier.ts`): cabeça facetada, cobertura camuflada (menos o chapéu do espião)
-  const out = pilotHead(look);
+/** Cabeça da Grande Guerra no mesmo pivô. */
+const epochHeadPart = (u: EpochArmy): ModelLayers => onNeck(epochHead(u));
+// padrão novo (19/12, `pilotSoldier.ts`): cabeça facetada, cobertura camuflada (menos o chapéu do espião)
+const headPart = (look: HeadLook): ModelLayers => onNeck(pilotHead(look));
+
+function onNeck(out: ModelLayers): ModelLayers {
   // a cabeça sobe 1,2 cm sobre o pivô (13/12): aparece o pescoço entre a gola e a cobertura
   for (const g of [out.body, out.accent, out.glass]) if (g.getAttribute('position')) g.translate(-NECK[0], -NECK[1] + HEAD_LIFT, -NECK[2]);
   return out;
 }
 
 function kitDef(kit: Kit, slot: number): KitDef {
+  const army = currentArmy();
+  if (army && kit !== 'spy') return { ...epochKit(army, kit, slot), head: SPY_LOOK };
   return { ...kitBase(kit, slot), head: kit === 'spy' ? SPY_LOOK : lookFor(kit, slot).head };
 }
 
@@ -788,6 +794,80 @@ function binocularArms(): { arms: ArmBuild; muzzle: V3 } {
     box(b, 0.03, 0.02, 0.03, '#24272a', [0.13, 0.13, 0]);
     return [0.2, 0.11, 0];
   });
+}
+
+/**
+ * As mesmas funções com a farda, o equipamento e as armas da Grande Guerra (23/12, `epochSoldier.ts`): fuzil de ferrolho
+ * para quase todos, o de luneta para o atirador e o fuzil antitanque; nada de colete, rádio de mochila ou detector.
+ */
+function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
+  const load: EpochLoad = kit === 'rifle' || kit === 'sf' ? (slot === 1 ? 'roll' : slot === 2 ? 'light' : 'pack') : kit === 'loader' ? 'pack' : kit === 'gunner' ? 'none' : 'light';
+  const arms = (hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => V3): { arms: ArmBuild; muzzle: V3 } => {
+    let muzzle: V3 = [0.5, 0, 0];
+    const built = epochArms(u, SHOULDER_JOINT, hands, (b) => void (muzzle = held(b)));
+    return { arms: built, muzzle };
+  };
+  const slung = (b: PartBuilder) => slungRifle(b, u.webDark, (g) => void boltRifle(g, [-0.1, 0, 0], u.war));
+  const def = (a: KitDef['arms'], carry: number, buildArms: KitDef['buildArms'], extras?: (b: PartBuilder, a: PartBuilder) => void): Omit<KitDef, 'head'> => ({
+    uniform: 'army',
+    torso: `${kit}:${slot}`,
+    arms: a,
+    carry,
+    buildTorso: () => epochTorso(u, load, extras),
+    buildArms,
+  });
+  const rifle = () => arms(MARKSMAN_HANDS, (b) => boltRifle(b, RIFLE_BUTT, u.war));
+  const glasses = () =>
+    arms({ r: [0.1, 0.105, 0.05], l: [0.1, 0.105, -0.05], er: [0.03, -0.15, 0.17], el: [0.03, -0.15, -0.17] }, (b) => {
+      for (const dz of [-0.03, 0.03]) cyl(b, 0.022, 0.028, 0.09, '#2c2723', [0.14, 0.115, dz], [0, 0, Math.PI / 2], 7);
+      box(b, 0.03, 0.018, 0.03, '#8d7b52', [0.13, 0.13, 0]);
+      return [0.2, 0.11, 0];
+    });
+  switch (kit) {
+    case 'at':
+      return def('at', -0.2, () => arms({ r: [0.2, -0.02, 0.07], l: [0.4, -0.02, 0.062], er: [0.05, -0.14, 0.2], el: [0.21, -0.12, -0.05] }, (b) => antiTankRifle(b, RIFLE_BUTT)));
+    case 'sniper':
+      return def('marksman', -0.5, () => arms(MARKSMAN_HANDS, (b) => boltRifle(b, RIFLE_BUTT, u.war, true)));
+    case 'scout':
+    case 'spotter':
+      return def('binoculars', -1.15, glasses, slung);
+    case 'detector':
+      // sondagem de minas à mão: a vara comprida com a ponta de aço
+      return def(
+        'detector',
+        0,
+        () =>
+          arms({ r: [0.12, -0.13, 0.08], l: [0.22, -0.18, 0.01], er: [0.03, -0.15, 0.19], el: [0.13, -0.15, -0.08] }, (b) => {
+            limb(b, [0.0, -0.05, 0.12], [0.58, -0.68, 0.0], 0.012, 0.011, C.wood);
+            limb(b, [0.58, -0.68, 0.0], [0.68, -0.79, -0.02], 0.01, 0.003, C.metal);
+            return [0.2, -0.1, 0.08];
+          }),
+        slung,
+      );
+    case 'sapper':
+      // pá e picareta cruzadas nas costas
+      return def('rifle', -0.42, rifle, (b) => {
+        limb(b, [-0.13, 0.06, 0.08], [-0.15, 0.44, -0.08], 0.011, 0.011, C.wood);
+        box(b, 0.014, 0.12, 0.09, C.metal, [-0.152, 0.48, -0.097], [0.4, 0, 0]);
+        limb(b, [-0.15, 0.06, -0.08], [-0.165, 0.44, 0.08], 0.011, 0.011, C.wood);
+        box(b, 0.02, 0.022, 0.2, C.metal, [-0.168, 0.44, 0.08], [0.4, 0, 0]);
+      });
+    case 'tape':
+      return def('rifle', -0.42, rifle, (b, a) => {
+        // rolo de arame com a fita da nação
+        cyl(b, 0.062, 0.062, 0.05, C.metal, [-0.13, 0.17, 0], [0, 0, Math.PI / 2], 9);
+        cyl(a, 0.045, 0.045, 0.056, '#ffffff', [-0.13, 0.17, 0], [0, 0, Math.PI / 2], 9);
+      });
+    case 'gunner':
+      return def('shell', 0, () =>
+        arms({ r: [0.07, -0.24, 0.07], l: [0.2, -0.13, -0.04], er: [-0.04, -0.2, 0.17], el: [0.05, -0.22, -0.18] }, (b) => {
+          shellHeld(b);
+          return [0.5, -0.05, 0];
+        }),
+      );
+    default:
+      return def('rifle', -0.42, rifle);
+  }
 }
 
 function kitBase(kit: Kit, slot: number): Omit<KitDef, 'head'> {
@@ -996,12 +1076,13 @@ function kitBase(kit: Kit, slot: number): Omit<KitDef, 'head'> {
 export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: PartBuilder }, x: number, z: number, kit: Kit, delay = 0, slot = 0): V3 {
   const def = kitDef(kit, slot);
   // pernas do padrão novo (19/12) nos militares; o espião segue com calça social e sapato, só facetados
-  const legsOf = () => (def.uniform === 'spy' ? buildLegs(uniformOf('spy'), false) : pilotLegs(uniformOf(def.uniform), LEG));
+  const army = kit === 'spy' ? null : currentArmy();
+  const legsOf = () => (army ? epochLegs(army, LEG) : def.uniform === 'spy' ? buildLegs(uniformOf('spy'), false) : pilotLegs(uniformOf(def.uniform), LEG));
   const hip: V3 = [x, HIP_Y, z];
   if (!collect) {
     // parado: arma baixa, pernas retas (cada peça na sua pose de repouso, fundidas)
     const torso = def.buildTorso();
-    const head = headPart(def.head);
+    const head = army ? epochHeadPart(army) : headPart(def.head);
     const built = def.buildArms();
     const legs = legsOf();
     const pieces = restPieces(hip, def.carry * 0.7, built.arms.bones);
@@ -1039,7 +1120,7 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
     return i;
   };
   const torso = part(`torso:${def.torso}`, def.buildTorso);
-  const head = part(`head:${def.torso}`, () => headPart(def.head));
+  const head = part(`head:${def.torso}`, () => (army ? epochHeadPart(army) : headPart(def.head)));
   // arma, braços e antebraços saem da mesma montagem (os ossos medem a peça da arma)
   const armsKey = `arms:${def.arms}`;
   let arms = c.keys.get(armsKey);

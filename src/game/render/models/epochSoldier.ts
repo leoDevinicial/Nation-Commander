@@ -1,0 +1,1066 @@
+import * as THREE from 'three';
+import { greatWarOf } from '../../../../shared/data/greatWar.ts';
+import type { ArmBones } from '../armRig.ts';
+import { layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
+import type { PilotArms } from './pilotSoldier.ts';
+import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, tube, type V3 } from './soldierPrims.ts';
+
+/**
+ * Soldados da Grande Guerra (23/12, pela imagem de exemplo do responsável; `docs/INFANTARIA_EPOCA.md`). O esqueleto é o
+ * de `soldiers.ts` (pivôs, ossos dos braços, pernas, marcha, mira e coice iguais); aqui mudam a roupa, o equipamento e
+ * as armas. Farda lisa e facetada, gola de lapela, correame de couro, cartucheiras, bornal e mochila; em 1914,
+ * perneiras enroladas e, em alguns países, o capote (as abas vão presas às coxas e abrem com o passo); em 1939, correame
+ * escuro, bota de cano alto ou perneira e rolo de lona.
+ *
+ * Cada país tem o seu capacete e a sua cor de farda (`ARMIES`). **Nenhum símbolo**, em lugar nenhum: a cor da nação vai
+ * em faixas lisas (capacete, braçadeiras, mochila). Sem rosto, como todos os soldados do jogo: uma máscara lisa.
+ */
+export type EpochHelmet = 'adrian' | 'brodie' | 'stahlhelm' | 'pot' | 'papakha' | 'kabalak' | 'slouch' | 'rogatywka' | 'kepi' | 'felt';
+
+export interface EpochArmy {
+  key: string;
+  war: 1 | 2;
+  helmet: EpochHelmet;
+  helmetColor: string;
+  cloth: string;
+  clothDark: string;
+  /** Correame, cinto e cartucheiras. */
+  web: string;
+  webDark: string;
+  pack: string;
+  boot: string;
+  /** Perneira enrolada, ou bota de cano alto. */
+  leg: 'puttee' | 'boot';
+  puttee: string;
+  /** Capote comprido. */
+  coat: boolean;
+}
+
+/** Capacete, cor da farda, cor do capacete (null = a da farda, mais escura), capote ou bota. */
+type Row = [helmet: EpochHelmet, cloth: string, helmetColor: string | null, opt?: { coat?: boolean; boot?: boolean; web?: 'brown' | 'black' | 'canvas' }];
+
+const W1: Record<string, Row> = {
+  FRA: ['adrian', '#66788d', '#62748a', { coat: true }],
+  BEL: ['adrian', '#85764f', '#6e6547', { coat: true }],
+  ITA: ['adrian', '#767c6b', '#666d5e', {}],
+  ROU: ['adrian', '#6d7b86', '#65727d', { coat: true }],
+  GRC: ['adrian', '#84784f', '#6f6849', {}],
+  SRB: ['adrian', '#7a7a62', '#66705f', { coat: true }],
+  DEU: ['stahlhelm', '#6f7362', '#5b6153', { web: 'black', boot: true }],
+  AUH: ['stahlhelm', '#78808a', '#626a70', {}],
+  BGR: ['stahlhelm', '#7b6a53', '#615c4d', {}],
+  GBR: ['brodie', '#7d6c4b', '#686447', { web: 'canvas' }],
+  USA: ['brodie', '#78704d', '#656347', { web: 'canvas' }],
+  CAN: ['brodie', '#7b6d48', '#676246', { web: 'canvas' }],
+  PRT: ['brodie', '#73808a', '#66717a', { web: 'canvas' }],
+  AUS: ['slouch', '#83754f', '#8a7a54', { web: 'canvas' }],
+  RUS: ['papakha', '#83795a', '#57534d', { coat: true, boot: true }],
+  FIN: ['papakha', '#777b7a', '#54565a', { boot: true }],
+  OTT: ['kabalak', '#8b7a56', '#94835d', {}],
+  POL: ['rogatywka', '#697c90', '#5e7188', { boot: true }],
+  JPN: ['kepi', '#8d7a4e', '#85724a', {}],
+  BRA: ['kepi', '#8a7c56', '#7f7250', {}],
+  CHN: ['kepi', '#66717e', '#5c6775', {}],
+  THA: ['kepi', '#8a8058', '#7e7551', {}],
+  ALB: ['felt', '#7c7862', '#cfc8b4', {}],
+};
+
+/** 1939: capacetes de aço por família. Só aparece com a virada de era; os detalhes de cada país ainda serão escolhidos. */
+const W2: Record<string, Row> = {
+  DEU: ['stahlhelm', '#5f654d', '#474b41', { web: 'black', boot: true }],
+  AUT: ['stahlhelm', '#676a58', '#4d5147', { web: 'black', boot: true }],
+  HUN: ['stahlhelm', '#756c4c', '#54533f', {}],
+  BGR: ['stahlhelm', '#736349', '#54503f', { boot: true }],
+  FIN: ['stahlhelm', '#6d716f', '#50554f', { boot: true, web: 'black' }],
+  CHN: ['stahlhelm', '#66707a', '#4f5654', {}],
+  FRA: ['adrian', '#796d4b', '#5d5a42', { coat: true }],
+  BEL: ['adrian', '#7a6d4a', '#5c593f', {}],
+  YUG: ['adrian', '#6d705c', '#565c4c', {}],
+  TUR: ['adrian', '#786c4c', '#5d5a45', {}],
+  THA: ['adrian', '#7c7450', '#605d45', {}],
+  GBR: ['brodie', '#74664a', '#5b5a43', { web: 'canvas' }],
+  CAN: ['brodie', '#716747', '#5a5b43', { web: 'canvas' }],
+  AUS: ['brodie', '#7a6c4b', '#5e5c44', { web: 'canvas' }],
+  PRT: ['brodie', '#6f7778', '#5a6163', { web: 'canvas' }],
+  USA: ['pot', '#736c4b', '#56583f', { web: 'canvas' }],
+  SUN: ['pot', '#7c724f', '#535a40', { boot: true }],
+  ITA: ['pot', '#6b7460', '#545d4b', {}],
+  JPN: ['pot', '#837548', '#645d3f', { web: 'brown' }],
+  POL: ['pot', '#736e4f', '#5a5b44', {}],
+  ROU: ['pot', '#766a4a', '#58573f', {}],
+  GRC: ['pot', '#74694a', '#595a44', {}],
+  BRA: ['pot', '#6f7053', '#565940', { web: 'canvas' }],
+  ALB: ['felt', '#73715a', '#cfc8b4', {}],
+};
+
+export const EPOCH_UNIFORMS: Record<1 | 2, Record<string, Row>> = { 1: W1, 2: W2 };
+const DEFAULT: Row = ['kepi', '#7c7354', null, {}];
+const WEB = {
+  brown: [paint('#675038', 'leather'), paint('#4b3a29', 'leather')],
+  black: [paint('#34312e', 'leather'), paint('#232120', 'leather')],
+  canvas: [paint('#8c7f5a', 'fabric'), paint('#6b6145', 'fabric')],
+} as const;
+const FACE = paint('#87755d', 'leather');
+const JAW = paint('#393029', 'leather');
+const NECK_DARK = paint('#25211e', 'knit');
+const GLOVE = paint('#3a2f26', 'leather');
+const WOOD = paint('#66482f', 'polymer');
+const WOOD_DARK = paint('#513a26', 'polymer');
+const STEEL = paint('#45484a', 'gunmetal');
+const BRIGHT = paint('#8b8a82', 'metal');
+const BRASS = paint('#77694a', 'metal');
+const SOLE = paint('#211c18', 'rubber');
+const CANVAS = paint('#847a5c', 'fabric');
+const FELT_BAG = paint('#6f6a52', 'fabric');
+const SIDES = 6;
+const FACET = { facet: true };
+const fine = () => modelDetail() !== 'standard';
+
+/** Tom mais escuro (ou claro) do mesmo pano. */
+const shade = (hex: string, k: number, s: 'fabric' | 'rigid' = 'fabric'): string => paint('#' + new THREE.Color(hex).multiplyScalar(k).getHexString(), s);
+
+const cache = new Map<string, EpochArmy>();
+/** Exército de um país da Grande Guerra na era da tropa (1 = 1914, 2 = 1939); null fora do modo. */
+export function epochArmy(countryId: string | null | undefined, era = 1): EpochArmy | null {
+  const g = countryId ? greatWarOf(countryId) : undefined;
+  if (!g) return null;
+  const war = g.epoch === 2 || era >= 2 ? 2 : 1;
+  // país de 1914 com tropa já modernizada: a farda da nação em que ele se torna
+  const code = war === g.epoch ? g.stage.key : g.nation.stages[1].key;
+  const key = `w${war}-${code}`;
+  let a = cache.get(key);
+  if (!a) {
+    const [helmet, cloth, hc, o = {}] = EPOCH_UNIFORMS[war][code] ?? DEFAULT;
+    const soft = helmet === 'papakha' || helmet === 'kabalak' || helmet === 'slouch' || helmet === 'rogatywka' || helmet === 'kepi' || helmet === 'felt';
+    const web = WEB[o.web ?? 'brown'];
+    a = {
+      key,
+      war,
+      helmet,
+      helmetColor: paint(hc ?? '#' + new THREE.Color(cloth).multiplyScalar(0.85).getHexString(), helmet === 'papakha' ? 'knit' : soft ? 'fabric' : 'rigid'),
+      cloth: paint(cloth, 'fabric'),
+      clothDark: shade(cloth, 0.72),
+      web: web[0],
+      webDark: web[1],
+      pack: war === 1 ? (o.web === 'canvas' ? CANVAS : paint('#735c43', 'leather')) : FELT_BAG,
+      boot: o.boot ? paint('#2f2a26', 'leather') : paint('#4c3828', 'leather'),
+      leg: o.boot ? 'boot' : 'puttee',
+      puttee: war === 1 ? shade('#6a5b48', 1) : shade(cloth, 0.8),
+      coat: !!o.coat,
+    };
+    cache.set(key, a);
+  }
+  return a;
+}
+
+let armies: (string | null)[] = [];
+/** Países da partida por vaga (só na Grande Guerra); chamar antes de montar qualquer tropa. */
+export function setEpochArmies(countries: readonly (string | null | undefined)[]): void {
+  armies = countries.map((c) => (c && greatWarOf(c) ? c : null));
+}
+/** Exército do dono da tropa, ou null no jogo normal. */
+export const epochArmyOf = (owner: number | undefined, era = 1): EpochArmy | null => (owner === undefined ? null : epochArmy(armies[owner], era));
+
+let current: EpochArmy | null = null;
+export const currentArmy = (): EpochArmy | null => current;
+/** Monta com a farda dada (os kits de `soldiers.ts` leem `currentArmy`). */
+export function withArmy<T>(a: EpochArmy | null, f: () => T): T {
+  const old = current;
+  current = a;
+  try {
+    return f();
+  } finally {
+    current = old;
+  }
+}
+
+// ------------------------------------------------------------------ peças
+
+/** Bolsa facetada com a face de fora recuada (o mesmo desenho do padrão dos soldados): `w` z, `h` y, `d` x. */
+function pouch(b: PartBuilder, w: number, h: number, d: number, color: string, pos: V3, yaw = 0, tilt = 0): void {
+  const k = Math.min(h, w, d) * 0.2;
+  const pts: V3[] = [];
+  for (const sy of [-1, 1]) for (const sz of [-1, 1]) pts.push([-d / 2, (sy * h) / 2, (sz * w) / 2], [d / 2, sy * (h / 2 - k), sz * (w / 2 - k)]);
+  const g = new PartBuilder().convex(pts, color).build();
+  b.merge(g, new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, tilt)), new THREE.Vector3(1, 1, 1)));
+}
+
+/** Cartucheira ou bornal: bolsa com a aba e o fecho. */
+function flapBag(b: PartBuilder, w: number, h: number, d: number, color: string, flap: string, pos: V3, yaw = 0): void {
+  pouch(b, w, h, d, color, pos, yaw);
+  const out = new THREE.Vector3(0.004, h * 0.26, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  pouch(b, w * 1.07, h * 0.5, d * 1.08, flap, [pos[0] + out.x, pos[1] + out.y, pos[2] + out.z], yaw);
+  if (fine()) {
+    const c = new THREE.Vector3(d * 0.58, h * 0.04, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+    box(b, 0.006, 0.014, 0.012, BRASS, [pos[0] + c.x, pos[1] + c.y, pos[2] + c.z], [0, yaw, 0]);
+  }
+}
+
+const strap = (b: PartBuilder, pts: V3[], color: string, r = 0.0105): void => tube(b, pts, r, color, 4, pts.length, { ref: [0, 1, 0], ell: [0.45, 1.35] });
+
+/** O que o soldado leva nas costas e de lado, por posição na esquadra (a esquadra não é feita de cópias). */
+export type EpochLoad = 'pack' | 'roll' | 'light' | 'none';
+
+/** Tronco: casaco facetado, lapelas, correame e carga. Origem no quadril. */
+export function epochTorso(u: EpochArmy, load: EpochLoad, extras?: (b: PartBuilder, a: PartBuilder) => void): ModelLayers {
+  const l = layers();
+  const b = l.body;
+  const a = l.accent;
+  tube(
+    b,
+    [
+      [0, -0.06, 0],
+      [0, 0.03, 0],
+      [0.004, 0.12, 0],
+      [0.01, 0.228, 0],
+      [0, 0.302, 0],
+    ],
+    [0.108, 0.108, 0.112, 0.136, 0.116],
+    u.cloth,
+    SIDES,
+    4,
+    { ref: [1, 0, 0], ell: [0.74, 1] },
+  );
+  // aba do casaco abrindo abaixo do cinto
+  tube(
+    b,
+    [
+      [0, 0.055, 0],
+      [0, -0.03, 0],
+      [0, u.coat ? -0.09 : -0.125, 0],
+    ],
+    [0.108, 0.128, 0.146],
+    u.cloth,
+    8,
+    2,
+    { ref: [1, 0, 0], ell: [0.78, 1], caps: false },
+  );
+  tube(
+    b,
+    [
+      [-0.008, 0.278, -0.15],
+      [-0.004, 0.316, 0],
+      [-0.008, 0.278, 0.15],
+    ],
+    [0.044, 0.058, 0.044],
+    u.cloth,
+    SIDES,
+    3,
+    { ref: [0, 1, 0], ell: [0.75, 1] },
+  );
+  // frente trespassada, botões, bolsos do peito
+  b.convex(
+    [
+      [0.09, 0.292, -0.03],
+      [0.09, 0.292, 0.044],
+      [0.119, 0.225, -0.034],
+      [0.119, 0.225, 0.05],
+      [0.1, 0.07, -0.022],
+      [0.1, 0.07, 0.034],
+      [0.07, 0.225, -0.04],
+      [0.07, 0.225, 0.056],
+      [0.06, 0.07, 0],
+    ],
+    u.cloth,
+  );
+  for (const y of fine() ? [0.105, 0.155, 0.205, 0.25] : [0.12, 0.19]) box(b, 0.008, 0.012, 0.012, BRASS, [0.108 + (y > 0.2 ? 0.01 : 0.062 * (y - 0.07)) - (y > 0.24 ? 0.012 : 0), y, 0.03]);
+  if (fine()) for (const s of [-1, 1]) pouch(b, 0.05, 0.05, 0.014, u.clothDark, [0.1, 0.19, s * 0.075], -s * 0.35);
+  // gola de lapelas abertas
+  tube(
+    b,
+    [
+      [-0.006, 0.292, 0],
+      [-0.002, 0.35, 0],
+    ],
+    [0.074, 0.058],
+    u.clothDark,
+    SIDES,
+    1,
+    { caps: false },
+  );
+  for (const s of [-1, 1])
+    b.convex(
+      [
+        [0.05, 0.352, s * 0.03],
+        [0.02, 0.35, s * 0.062],
+        [0.084, 0.314, s * 0.012],
+        [0.09, 0.27, s * 0.05],
+        [0.058, 0.3, s * 0.084],
+        [0.04, 0.3, s * 0.03],
+      ],
+      u.cloth,
+    );
+  // cinto e fivela
+  band(b, 0.092, 0.034, 0.122, 0.048, u.web);
+  box(b, 0.012, 0.034, 0.04, BRIGHT, [0.094, 0.048, 0]);
+  // suspensórios em Y: do cinto, por cima dos ombros, até o meio das costas
+  for (const s of [-1, 1])
+    strap(
+      b,
+      [
+        [0.088, 0.06, s * 0.064],
+        [0.114, 0.21, s * 0.078],
+        [0.024, 0.35, s * 0.086],
+        [-0.084, 0.27, s * 0.06],
+        [-0.092, 0.06, s * 0.026],
+      ],
+      u.web,
+    );
+  // cartucheiras dos dois lados da fivela
+  if (u.war === 1)
+    for (const s of [-1, 1]) {
+      flapBag(b, 0.062, 0.062, 0.042, u.web, u.webDark, [0.1, 0.044, s * 0.066], -s * 0.3);
+      if (load !== 'light') flapBag(b, 0.046, 0.056, 0.036, u.web, u.webDark, [0.056, 0.044, s * 0.124], -s * 1.05);
+    }
+  else
+    for (const s of [-1, 1])
+      for (const [x, z, y] of [
+        [0.106, 0.046, 0.15],
+        [0.092, 0.088, 0.5],
+        [0.056, 0.12, 1],
+      ] as const)
+        if (load !== 'light' || x > 0.06) flapBag(b, 0.037, 0.054, 0.034, u.web, u.webDark, [x, 0.044, s * z], -s * y);
+  // bornal de pano no quadril esquerdo, cantil no direito
+  flapBag(b, 0.09, 0.085, 0.036, FELT_BAG, CANVAS, [-0.05, -0.012, -0.145], Math.PI / 2 + 0.25);
+  egg(b, [-0.05, -0.02, 0.128], [0.036, 0.044, 0.024], u.war === 1 ? u.clothDark : u.webDark, 6);
+  if (load !== 'none')
+    // correia do bornal cruzando o peito
+    strap(
+      b,
+      [
+        [-0.09, 0.16, 0.06],
+        [-0.03, 0.352, 0.072],
+        [0.07, 0.31, 0.05],
+        [0.128, 0.19, -0.02],
+        [0.09, 0.075, -0.09],
+        [0, 0.03, -0.136],
+      ],
+      u.webDark,
+      0.0095,
+    );
+  if (load === 'pack' && u.war === 1) knapsack(b, a, u);
+  else if (load === 'roll' && u.war === 1) blanketRoll(b, a, u);
+  if (u.war === 2 && load !== 'none') {
+    // 1939: estojo cilíndrico da máscara, rolo no cinto na cor da nação e, no fuzileiro, a marmita nas costas
+    cyl(b, 0.03, 0.03, 0.12, shade('#5c6152', 1, 'rigid'), [-0.108, -0.028, 0.07], [0.9, 0, 0.1], 6);
+    if (load !== 'light') {
+      cyl(a, 0.038, 0.038, 0.18, '#ffffff', [-0.122, 0.082, 0], [Math.PI / 2, 0, 0], 6);
+      for (const s of [-1, 1]) cyl(b, 0.0405, 0.0405, 0.016, u.webDark, [-0.122, 0.082, s * 0.052], [Math.PI / 2, 0, 0], 6);
+    }
+    if (load === 'pack') {
+      pouch(b, 0.15, 0.115, 0.04, u.pack, [-0.115, 0.232, 0], Math.PI);
+      pouch(b, 0.072, 0.082, 0.045, shade('#4d5245', 1, 'rigid'), [-0.142, 0.2, 0], Math.PI);
+      box(b, 0.006, 0.1, 0.012, u.webDark, [-0.166, 0.2, 0]);
+    }
+  }
+  extras?.(b, a);
+  const out = l.build();
+  finishSoldierPart(out.body, FACET);
+  return out;
+}
+
+/** Mochila quadrada de couro ou lona, com a tampa, as tiras, a marmita e a manta enrolada por cima. */
+function knapsack(b: PartBuilder, a: PartBuilder, u: EpochArmy): void {
+  const x = -0.135;
+  pouch(b, 0.176, 0.17, 0.085, u.pack, [x, 0.185, 0], Math.PI);
+  pouch(b, 0.184, 0.08, 0.094, u.war === 1 ? u.webDark : u.clothDark, [x - 0.002, 0.238, 0], Math.PI);
+  for (const s of [-1, 1]) box(b, 0.006, 0.15, 0.014, u.webDark, [x - 0.05, 0.18, s * 0.05]);
+  // manta enrolada no alto, na cor da nação (lisa), presa por duas tiras
+  cyl(a, 0.034, 0.034, 0.22, '#ffffff', [x, 0.304, 0], [Math.PI / 2, 0, 0], 7);
+  for (const s of [-1, 1]) cyl(b, 0.0365, 0.0365, 0.016, u.webDark, [x, 0.304, s * 0.062], [Math.PI / 2, 0, 0], 7);
+  flapBag(b, 0.1, 0.07, 0.05, u.web, u.webDark, [-0.118, 0.055, 0], Math.PI);
+}
+
+/** Manta em ferradura: enrolada a tiracolo do ombro esquerdo ao quadril direito. */
+function blanketRoll(b: PartBuilder, a: PartBuilder, u: EpochArmy): void {
+  const pts: V3[] = [
+    [0.02, 0.0, 0.15],
+    [0.108, 0.11, 0.075],
+    [0.118, 0.24, -0.03],
+    [0.02, 0.352, -0.096],
+    [-0.106, 0.27, -0.05],
+    [-0.112, 0.12, 0.06],
+    [-0.04, 0.0, 0.15],
+  ];
+  tube(b, pts, 0.029, u.clothDark, SIDES, 9);
+  const t = (p: V3, q: V3) => tube(a, [p, q], 0.0325, '#ffffff', SIDES, 1, { caps: false });
+  t([0.1105, 0.13, 0.062], [0.1175, 0.19, 0.014]);
+  t([-0.1105, 0.15, 0.04], [-0.1075, 0.21, -0.002]);
+}
+
+/** Braços: manga cheia com vinco no cotovelo, punho virado e a braçadeira lisa da nação. Mesmos ossos do padrão. */
+export function epochArms(u: EpochArmy, joints: [V3, V3], hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => void): PilotArms {
+  const gun = layers();
+  const g = gun.body;
+  const upper: ModelLayers[] = [];
+  const fore: ModelLayers[] = [];
+  const bones: ArmBones[] = [];
+  for (const [sh, el, hand, s] of [
+    [joints[0], hands.er, hands.r, 1],
+    [joints[1], hands.el, hands.l, -1],
+  ] as [V3, V3, V3, number][]) {
+    const at = (t: number): V3 => [el[0] + (hand[0] - el[0]) * t, el[1] + (hand[1] - el[1]) * t, el[2] + (hand[2] - el[2]) * t];
+    const d = new THREE.Vector3(hand[0] - el[0], hand[1] - el[1], hand[2] - el[2]);
+    const len = d.length();
+    d.normalize();
+    const rot = eulerAlongX([d.x, d.y, d.z]);
+    const L1 = Math.hypot(el[0] - sh[0], el[1] - sh[1], el[2] - sh[2]);
+    const L2 = len * 0.8;
+    bones.push({ shoulder: sh, elbow: el, wrist: at(0.8), upper: L1, fore: L2 });
+    const o = { caps: false, ref: [0, 1, 0] as V3, ell: [1, 0.94] as [number, number] };
+    const ua = layers();
+    egg(ua.body, [L1 * 0.1, 0.006, s * 0.004], [0.066, 0.052, 0.052], u.cloth, 5);
+    tube(
+      ua.body,
+      [
+        [0, 0, 0],
+        [L1 * 0.5, 0, 0],
+        [L1, 0, 0],
+      ],
+      [0.048, 0.05, 0.039],
+      u.cloth,
+      SIDES,
+      2,
+      o,
+    );
+    tube(
+      ua.accent,
+      [
+        [L1 * 0.3, 0, 0],
+        [L1 * 0.74, 0, 0],
+      ],
+      [0.0555, 0.0525],
+      '#ffffff',
+      SIDES,
+      1,
+      o,
+    );
+    const up = ua.build();
+    finishSoldierPart(up.body, FACET);
+    upper.push(up);
+    const fa = layers();
+    egg(fa.body, [0, 0, 0], [0.041, 0.038, 0.04], u.cloth, 5);
+    tube(
+      fa.body,
+      [
+        [0, 0, 0],
+        [L2 * 0.4, 0, 0],
+        [L2 * 0.8, 0, 0],
+      ],
+      [0.039, 0.043, 0.033],
+      u.cloth,
+      SIDES,
+      2,
+      o,
+    );
+    // punho virado, mais largo
+    tube(
+      fa.body,
+      [
+        [L2 * 0.68, 0, 0],
+        [L2 * 1.0, 0, 0],
+      ],
+      [0.041, 0.043],
+      u.clothDark,
+      SIDES,
+      1,
+      { ...o, caps: true },
+    );
+    const fo = fa.build();
+    finishSoldierPart(fo.body, FACET);
+    fore.push(fo);
+    // mão: palma e dedos fechados
+    const palm = new PartBuilder().convex(
+      [
+        [-0.034, -0.018, -0.02],
+        [-0.034, -0.018, 0.02],
+        [-0.034, 0.02, -0.018],
+        [-0.034, 0.02, 0.018],
+        [0.03, -0.018, -0.026],
+        [0.03, -0.018, 0.026],
+        [0.032, 0.02, -0.024],
+        [0.032, 0.02, 0.024],
+      ],
+      GLOVE,
+    );
+    g.merge(palm.build(), new THREE.Matrix4().compose(new THREE.Vector3(...at(0.9)), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(1, 1, 1)));
+    egg(g, [hand[0] + d.x * 0.02, hand[1] + d.y * 0.02 - 0.01, hand[2] + d.z * 0.02], [0.022, 0.022, 0.026], GLOVE, 5, rot);
+  }
+  held(g);
+  const out = gun.build();
+  finishSoldierPart(out.body, FACET);
+  return { gun: out, upper: upper as [ModelLayers, ModelLayers], fore: fore as [ModelLayers, ModelLayers], bones: bones as [ArmBones, ArmBones] };
+}
+
+/** Uma face da aba do capote em torno da coxa, aberta 69° para cada lado da frente; `inset` > 0 é o avesso. */
+function skirt(b: PartBuilder, color: string, inset: number): void {
+  const rings: [y: number, r: number][] = [
+    [0.012, 0.081],
+    [-0.12, 0.096],
+    [-0.245, 0.118],
+  ];
+  const n = 6;
+  const open = 1.2;
+  const p = (ring: number, i: number): V3 => {
+    const [y, r] = rings[ring]!;
+    const a = open + ((Math.PI * 2 - open * 2) * i) / n;
+    const back = (1 - Math.cos(a)) / 2;
+    return [Math.cos(a) * (r - inset) - 0.006, y - (ring === 2 ? 0.02 * back : 0), Math.sin(a) * (r - inset)];
+  };
+  const v: number[] = [];
+  for (let k = 0; k < rings.length - 1; k++)
+    for (let i = 0; i < n; i++) {
+      const [q0, q1, q2, q3] = [p(k, i), p(k, i + 1), p(k + 1, i + 1), p(k + 1, i)];
+      if (inset) v.push(...q0, ...q2, ...q1, ...q0, ...q3, ...q2);
+      else v.push(...q0, ...q1, ...q2, ...q0, ...q2, ...q3);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  b.add(g, color);
+}
+
+/** Pernas: calça bufante, perneira enrolada ou bota de cano alto; com capote, a aba de cada lado vai presa à coxa. */
+export function epochLegs(
+  u: EpochArmy,
+  leg: { thigh: number; ankle: number; sole: number; heel: number; toe: number },
+): { thigh: THREE.BufferGeometry; shin: THREE.BufferGeometry; foot: THREE.BufferGeometry } {
+  const o = { ref: [1, 0, 0] as V3, ell: [1, 0.92] as [number, number] };
+  const t = new PartBuilder();
+  tube(
+    t,
+    [
+      [0, 0.02, 0],
+      [0.006, -0.11, 0],
+      [0.004, -0.21, 0],
+      [0.006, -leg.thigh - 0.006, 0],
+    ],
+    [0.076, 0.072, 0.07, 0.054],
+    u.clothDark === u.cloth ? u.cloth : shade(u.cloth, 0.88),
+    SIDES,
+    4,
+    o,
+  );
+  if (u.coat) {
+    // aba do capote: aberta na frente (mostra a calça), mais comprida atrás e com espessura de pano
+    skirt(t, u.cloth, 0);
+    skirt(t, u.clothDark, 0.007);
+  }
+  const s = new PartBuilder();
+  // joelho da calça, franzido para dentro da perneira
+  tube(
+    s,
+    [
+      [0.006, 0.02, 0],
+      [0.002, -0.035, 0],
+      [0, -0.07, 0],
+    ],
+    [0.054, 0.061, 0.046],
+    shade(u.cloth, 0.88),
+    SIDES,
+    2,
+    o,
+  );
+  const y0 = -0.056;
+  const y1 = -leg.ankle - 0.008;
+  if (u.leg === 'puttee') {
+    // faixa enrolada: voltas em cone, uma por cima da outra
+    const n = 5;
+    const r = (k: number) => 0.049 - 0.012 * k;
+    for (let i = 0; i < n; i++) {
+      const [p, q] = [i / n, (i + 1.08) / n];
+      tube(
+        s,
+        [
+          [0.001, y0 + (y1 - y0) * p, 0],
+          [0.001, y0 + (y1 - y0) * Math.min(1, q), 0],
+        ],
+        [r(p) - 0.003, r(p) + 0.0015],
+        i % 2 ? u.puttee : shade(u.puttee, 0.86),
+        SIDES,
+        1,
+        { ...o, caps: false },
+      );
+    }
+  } else {
+    tube(
+      s,
+      [
+        [0.002, y0, 0],
+        [0, -0.13, 0],
+        [0, y1, 0],
+      ],
+      [0.052, 0.049, 0.041],
+      u.boot,
+      SIDES,
+      2,
+      { ...o, caps: false },
+    );
+    tube(
+      s,
+      [
+        [0.002, y0 + 0.004, 0],
+        [0.002, y0 - 0.016, 0],
+      ],
+      [0.0545, 0.0535],
+      shade(u.boot, 1.25),
+      SIDES,
+      1,
+      { ...o, caps: false },
+    );
+  }
+  const f = new PartBuilder();
+  egg(f, [0, -0.002, 0], [0.041, 0.032, 0.042], u.boot, 5);
+  f.convex(
+    [
+      [leg.heel - 0.004, 0, -0.034],
+      [leg.heel - 0.004, 0, 0.034],
+      [leg.heel - 0.006, -0.032, -0.036],
+      [leg.heel - 0.006, -0.032, 0.036],
+      [0.032, 0.002, -0.031],
+      [0.032, 0.002, 0.031],
+      [leg.toe - 0.006, -0.014, -0.03],
+      [leg.toe - 0.006, -0.014, 0.03],
+      [leg.toe + 0.006, -0.032, -0.026],
+      [leg.toe + 0.006, -0.032, 0.026],
+    ],
+    u.boot,
+  );
+  box(f, leg.toe - leg.heel + 0.014, 0.014, 0.068, SOLE, [(leg.toe + leg.heel) / 2, -leg.sole + 0.007, 0]);
+  return { thigh: finishSoldierPart(t.build(), FACET), shin: finishSoldierPart(s.build(), FACET), foot: finishSoldierPart(f.build(), FACET) };
+}
+
+// ------------------------------------------------------------------ cabeça e coberturas
+
+/** Sólido de revolução em pé, com os vértices ajustados por `bend` (aba que sobe, desce ou dobra). */
+function turned(b: PartBuilder, profile: [number, number][], color: string, seg: number, bend?: (v: THREE.Vector3) => void): void {
+  const g = new THREE.LatheGeometry(
+    profile.map(([r, y]) => new THREE.Vector2(r, y)),
+    seg,
+  );
+  if (bend) {
+    const p = g.getAttribute('position');
+    const v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      bend(v);
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+  }
+  b.add(g, color);
+}
+
+/** Pala curta na frente (quepes e gorros). */
+function peak(b: PartBuilder, color: string, y = 0): void {
+  b.convex(
+    [
+      [0.066, y + 0.008, -0.05],
+      [0.066, y + 0.008, 0.05],
+      [0.084, y + 0.006, 0],
+      [0.116, y - 0.014, -0.026],
+      [0.116, y - 0.014, 0.026],
+      [0.066, y, -0.05],
+      [0.066, y, 0.05],
+    ],
+    color,
+  );
+}
+
+/** Cobertura do país em torno da origem do capacete (borda em y ≈ 0). Lisa: sem emblema, coroa, cocar ou insígnia. */
+function cover(b: PartBuilder, a: PartBuilder, u: EpochArmy): void {
+  const c = u.helmetColor;
+  const n = fine() ? 12 : 9;
+  const stripe = (r0: number, y0: number, r1: number, y1: number, seg = n) =>
+    turned(
+      a,
+      [
+        [r0, y0],
+        [r1, y1],
+      ],
+      '#ffffff',
+      seg,
+    );
+  switch (u.helmet) {
+    case 'adrian': {
+      turned(
+        b,
+        [
+          [0.103, -0.026],
+          [0.103, -0.02],
+          [0.0895, 0.002],
+          [0.088, 0.03],
+          [0.078, 0.06],
+          [0.058, 0.083],
+          [0.03, 0.096],
+          [0, 0.099],
+        ],
+        c,
+        n,
+        (v) => void (v.y < 0.002 && (v.x *= 1.1)),
+      );
+      stripe(0.0935, 0.003, 0.0895, 0.031);
+      // crista de aço, da testa à nuca
+      const arc = (r: number, k: number): [number, number][] =>
+        Array.from({ length: 7 }, (_, i) => [Math.cos((Math.PI * (k ? 6 - i : i)) / 6) * r * 0.92, 0.022 + Math.max(0, Math.sin((Math.PI * i) / 6)) * r * 0.86]);
+      b.side([...arc(0.1, 0).map(([x, y]) => [x, y + 0.004] as [number, number]), ...arc(0.08, 1).map(([x, y]) => [x, y] as [number, number])], 0.02, shade(c, 1.15, 'rigid'));
+      break;
+    }
+    case 'brodie':
+      turned(
+        b,
+        [
+          [0.132, 0.0],
+          [0.13, 0.008],
+          [0.094, 0.02],
+          [0.089, 0.038],
+          [0.076, 0.064],
+          [0.05, 0.082],
+          [0, 0.09],
+        ],
+        c,
+        fine() ? 14 : 11,
+      );
+      stripe(0.0975, 0.0215, 0.0885, 0.046, fine() ? 14 : 11);
+      break;
+    case 'stahlhelm':
+      turned(
+        b,
+        [
+          [0.112, -0.04],
+          [0.108, -0.036],
+          [0.093, -0.006],
+          [0.09, 0.024],
+          [0.083, 0.058],
+          [0.063, 0.085],
+          [0.032, 0.1],
+          [0, 0.103],
+        ],
+        c,
+        fine() ? 14 : 11,
+        // a saia desce nos lados e na nuca; na frente sobe e vira a pala
+        (v) => {
+          if (v.y < -0.01) {
+            const k = THREE.MathUtils.smoothstep(v.x, -0.03, 0.09);
+            v.y += 0.034 * k;
+            v.x *= 1.04;
+          }
+        },
+      );
+      stripe(0.096, 0.0, 0.0922, 0.027, fine() ? 14 : 11);
+      break;
+    case 'pot':
+      turned(
+        b,
+        [
+          [0.1, -0.02],
+          [0.097, -0.014],
+          [0.0915, 0.004],
+          [0.09, 0.034],
+          [0.081, 0.064],
+          [0.06, 0.087],
+          [0.03, 0.1],
+          [0, 0.103],
+        ],
+        c,
+        n,
+        (v) => void (v.y < -0.01 && v.x > 0.05 && ((v.x += 0.012), (v.y += 0.012))),
+      );
+      stripe(0.095, 0.006, 0.0922, 0.034);
+      break;
+    case 'papakha':
+      // gorro alto de pelo, mais largo em cima
+      turned(
+        b,
+        [
+          [0.084, -0.012],
+          [0.095, 0.004],
+          [0.091, 0.03],
+          [0.1, 0.058],
+          [0.096, 0.09],
+          [0.07, 0.106],
+          [0, 0.098],
+        ],
+        c,
+        n,
+        (v) => void (v.y > 0 && v.multiply(new THREE.Vector3(1 + 0.03 * Math.sin(v.z * 90), 1, 1 + 0.03 * Math.sin(v.x * 80)))),
+      );
+      stripe(0.0975, 0.018, 0.0955, 0.036);
+      break;
+    case 'kabalak':
+      // turbante de pano em voltas sobre a armação, com a ponta arredondada
+      turned(
+        b,
+        [
+          [0.088, -0.012],
+          [0.1, 0.004],
+          [0.09, 0.02],
+          [0.098, 0.034],
+          [0.086, 0.05],
+          [0.088, 0.062],
+          [0.066, 0.086],
+          [0.034, 0.106],
+          [0, 0.112],
+        ],
+        c,
+        n,
+      );
+      stripe(0.0945, 0.0165, 0.0945, 0.0235);
+      peak(b, c, -0.004);
+      break;
+    case 'slouch':
+      // feltro de aba larga, com um lado dobrado para cima
+      turned(
+        b,
+        [
+          [0.15, -0.006],
+          [0.146, 0],
+          [0.09, 0.006],
+          [0.086, 0.04],
+          [0.074, 0.082],
+          [0.05, 0.092],
+          [0, 0.074],
+        ],
+        c,
+        fine() ? 16 : 12,
+        (v) => {
+          if (v.y < 0.003 && v.z < -0.06) {
+            const k = THREE.MathUtils.smoothstep(-v.z, 0.06, 0.12);
+            v.z = THREE.MathUtils.lerp(v.z, -0.1, k);
+            v.y += 0.085 * k;
+          }
+        },
+      );
+      stripe(0.0925, 0.009, 0.0895, 0.029, fine() ? 16 : 12);
+      break;
+    case 'rogatywka': {
+      // gorro de quatro pontas
+      turned(
+        b,
+        [
+          [0.084, -0.008],
+          [0.088, 0.0],
+          [0.084, 0.036],
+        ],
+        c,
+        8,
+      );
+      const top: V3[] = [];
+      for (let i = 0; i < 8; i++) {
+        const t = (i * Math.PI) / 4 + Math.PI / 4;
+        const r = i % 2 ? 0.084 : 0.122;
+        top.push([Math.cos(t) * r, i % 2 ? 0.088 : 0.098, Math.sin(t) * r]);
+        top.push([Math.cos(t) * 0.083, 0.032, Math.sin(t) * 0.083]);
+      }
+      b.convex(top, c);
+      stripe(0.0905, 0.004, 0.0875, 0.032, 8);
+      peak(b, u.webDark);
+      break;
+    }
+    case 'kepi':
+      turned(
+        b,
+        [
+          [0.083, -0.008],
+          [0.087, 0.0],
+          [0.084, 0.036],
+          [0.088, 0.06],
+          [0.08, 0.07],
+          [0, 0.068],
+        ],
+        c,
+        n,
+        (v) => void (v.y > 0.05 && (v.y -= v.x * 0.12)),
+      );
+      stripe(0.0895, 0.003, 0.0872, 0.032);
+      peak(b, u.webDark);
+      break;
+    case 'felt':
+      turned(
+        b,
+        [
+          [0.082, -0.004],
+          [0.087, 0.004],
+          [0.084, 0.04],
+          [0.07, 0.066],
+          [0.042, 0.082],
+          [0, 0.086],
+        ],
+        c,
+        n,
+      );
+      stripe(0.0905, 0.003, 0.0885, 0.024);
+      break;
+  }
+}
+
+/** Cabeça: pescoço e cabeça escuros, a máscara lisa facetada (sem olhos, boca ou pele) e a cobertura do país. */
+export function epochHead(u: EpochArmy): ModelLayers {
+  const l = layers();
+  const b = l.body;
+  egg(b, [0.0, 0.43, 0], [0.06, 0.066, 0.056], NECK_DARK, 7);
+  tube(
+    b,
+    [
+      [-0.002, 0.3, 0],
+      [0.008, 0.385, 0],
+    ],
+    [0.044, 0.042],
+    NECK_DARK,
+    SIDES,
+    1,
+    { caps: false },
+  );
+  // máscara: laterais e queixo escuros, placa lisa no meio (nem olho, nem boca, nem pele)
+  const jaw = (s: number): V3[] => [
+    [0.03, 0.44, s * 0.053],
+    [0.062, 0.438, s * 0.03],
+    [0.03, 0.4, s * 0.053],
+    [0.06, 0.398, s * 0.03],
+    [0.03, 0.368, s * 0.038],
+    [0.06, 0.352, s * 0.016],
+    [0.03, 0.352, s * 0.02],
+  ];
+  b.convex([...jaw(1), ...jaw(-1)], JAW);
+  const plateOf = (s: number): V3[] => [
+    [0.058, 0.44, s * 0.034],
+    [0.076, 0.438, s * 0.012],
+    [0.058, 0.402, s * 0.034],
+    [0.083, 0.4, s * 0.011],
+    [0.072, 0.37, s * 0.013],
+    [0.056, 0.372, s * 0.018],
+  ];
+  b.convex([...plateOf(1), ...plateOf(-1)], FACE);
+  const cb = new PartBuilder();
+  const ca = new PartBuilder();
+  cover(cb, ca, u);
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(-0.004, 0.436, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.05)), new THREE.Vector3(1.04, 1.04, 1.02));
+  b.merge(cb.build(), m);
+  l.accent.merge(ca.build(), m);
+  if (fine())
+    // jugular de couro até o queixo
+    tube(
+      b,
+      [
+        [0.0, 0.43, -0.07],
+        [0.034, 0.372, -0.044],
+        [0.056, 0.35, 0],
+        [0.034, 0.372, 0.044],
+        [0.0, 0.43, 0.07],
+      ],
+      0.0042,
+      u.webDark,
+      3,
+      5,
+    );
+  const out = l.build();
+  finishSoldierPart(out.body, FACET);
+  return out;
+}
+
+// ------------------------------------------------------------------ armas
+
+/**
+ * Fuzil de ferrolho da época (1 m ≈ 0,61), com a soleira em `o` e o cano em +x. 1914: o fuzil curto britânico escolhido
+ * pelo responsável (madeira até a boca, bocal de aço chato, carregador à frente do gatilho). 1939: madeira mais curta e
+ * a ponta do cano à mostra. `scope`: luneta comprida (atirador).
+ */
+export function boltRifle(b: PartBuilder, o: V3, war: 1 | 2, scope = false): V3 {
+  const at = (dx: number, dy: number, dz = 0): V3 => [o[0] + dx, o[1] + dy, o[2] + dz];
+  const end = war === 1 ? 0.655 : 0.56;
+  // coronha com a soleira de aço, o punho fino e a madeira do cano em duas partes
+  b.side(
+    [
+      [0.006, -0.09],
+      [0.13, -0.052],
+      [0.2, -0.046],
+      [0.2, -0.008],
+      [0.165, -0.014],
+      [0.13, -0.002],
+      [0.006, -0.004],
+    ],
+    0.03,
+    WOOD,
+    at(0, 0),
+  );
+  box(b, 0.01, 0.09, 0.034, BRIGHT, at(0.002, -0.046));
+  b.side(
+    [
+      [0.2, -0.044],
+      [0.42, -0.038],
+      [end, -0.026],
+      [end, -0.004],
+      [0.2, -0.008],
+    ],
+    0.034,
+    WOOD,
+    at(0, 0),
+  );
+  b.side(
+    [
+      [0.35, -0.004],
+      [end, -0.004],
+      [end, 0.014],
+      [0.35, 0.018],
+    ],
+    0.029,
+    WOOD_DARK,
+    at(0, 0),
+  );
+  // caixa da culatra, ferrolho com a bola, guarda-mato e carregador
+  cyl(b, 0.014, 0.014, 0.17, STEEL, at(0.268, 0.004), [0, 0, Math.PI / 2], 6);
+  limb(b, at(0.205, 0.004, 0.01), at(0.2, -0.018, 0.04), 0.005, 0.005, BRIGHT);
+  egg(b, at(0.199, -0.022, 0.044), [0.009, 0.009, 0.009], BRIGHT, 5);
+  box(b, 0.055, 0.005, 0.014, STEEL, at(0.225, -0.066));
+  box(b, 0.005, 0.022, 0.012, STEEL, at(0.198, -0.055));
+  box(b, 0.05, 0.042, 0.024, STEEL, at(0.284, -0.056), [0, 0, 0.1]);
+  // alça e massa de mira, braçadeiras do cano
+  box(b, 0.05, 0.01, 0.016, STEEL, at(0.385, 0.022), [0, 0, 0.12]);
+  for (const x of war === 1 ? [0.47] : [0.42, 0.53]) box(b, 0.014, 0.052, 0.037, BRIGHT, at(x, -0.01));
+  if (war === 1) {
+    // bocal chato que envolve a ponta, com as orelhas da massa
+    box(b, 0.03, 0.036, 0.032, STEEL, at(0.662, -0.008));
+    for (const s of [-1, 1]) box(b, 0.016, 0.014, 0.004, STEEL, at(0.664, 0.016, s * 0.011));
+    cyl(b, 0.009, 0.009, 0.022, STEEL, at(0.689, 0), [0, 0, Math.PI / 2], 6);
+  } else {
+    cyl(b, 0.0085, 0.01, 0.15, STEEL, at(0.625, 0.004), [0, 0, -Math.PI / 2], 6);
+    box(b, 0.02, 0.022, 0.006, STEEL, at(0.68, 0.02));
+  }
+  // bandoleira de couro por baixo
+  limb(b, at(0.09, -0.074), at(0.28, -0.092), 0.005, 0.005, WEB.brown[1]);
+  limb(b, at(0.28, -0.092), at(0.47, -0.04), 0.005, 0.005, WEB.brown[1]);
+  if (scope) {
+    cyl(b, 0.011, 0.011, 0.2, STEEL, at(0.27, 0.05), [0, 0, Math.PI / 2], 7);
+    for (const x of [0.17, 0.372]) cyl(b, 0.0155, 0.0155, 0.03, STEEL, at(x, 0.05), [0, 0, Math.PI / 2], 7);
+    for (const x of [0.225, 0.32]) box(b, 0.014, 0.04, 0.016, BRIGHT, at(x, 0.028));
+  }
+  return at(0.7, war === 1 ? 0 : 0.004);
+}
+
+/** Fuzil antitanque: cano longo e grosso, coronha acolchoada, bipé dobrado e freio de boca. Primeira versão. */
+export function antiTankRifle(b: PartBuilder, o: V3): V3 {
+  const at = (dx: number, dy: number, dz = 0): V3 => [o[0] + dx, o[1] + dy, o[2] + dz];
+  b.side(
+    [
+      [0, -0.095],
+      [0.12, -0.06],
+      [0.36, -0.05],
+      [0.36, -0.01],
+      [0.13, 0.004],
+      [0, 0.004],
+    ],
+    0.042,
+    WOOD,
+    at(0, 0),
+  );
+  box(b, 0.024, 0.1, 0.048, WEB.brown[1], at(-0.004, -0.046));
+  box(b, 0.24, 0.05, 0.044, STEEL, at(0.26, 0.008));
+  box(b, 0.06, 0.075, 0.034, STEEL, at(0.27, 0.06));
+  limb(b, at(0.19, 0.008, 0.016), at(0.18, -0.02, 0.054), 0.007, 0.007, BRIGHT);
+  egg(b, at(0.179, -0.024, 0.058), [0.012, 0.012, 0.012], BRIGHT, 5);
+  box(b, 0.06, 0.006, 0.018, STEEL, at(0.225, -0.078));
+  box(b, 0.02, 0.05, 0.022, WOOD_DARK, at(0.19, -0.075), [0, 0, -0.25]);
+  cyl(b, 0.012, 0.018, 0.56, STEEL, at(0.64, 0.008), [0, 0, -Math.PI / 2], 7);
+  cyl(b, 0.021, 0.021, 0.06, STEEL, at(0.92, 0.008), [0, 0, Math.PI / 2], 7);
+  for (const s of [-1, 1]) limb(b, at(0.56, -0.012, s * 0.01), at(0.8, -0.04, s * 0.022), 0.006, 0.006, BRIGHT);
+  return at(0.95, 0.008);
+}

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TOWED, towedCrew, unitWeapon, type TowedVariant } from '../../../shared/sim/config.ts';
 import { accentMaterial, eraUnitCamoMaterial, unitGlassMaterial, walkerPartMaterial } from './materials.ts';
 import { layers, type ModelLayers } from './models/kit.ts';
+import { epochArmyOf, withArmy } from './models/epochSoldier.ts';
 import { beginSoldiers, disposeSoldierMotion, endSoldiers, soldier, type Kit, type SoldierMotion } from './models/soldiers.ts';
 import type { TowedGun } from './models/towedGuns.ts';
 import type { V3 } from './models/soldierPrims.ts';
@@ -63,7 +64,7 @@ export class TowedCrewLayer {
     if (!b) {
       beginSoldiers();
       const l = layers();
-      soldier(l, 0, 0, kit, 0, slot);
+      withArmy(epochArmyOf(owner), () => soldier(l, 0, 0, kit, 0, slot));
       const merged = l.build();
       for (const g of [merged.body, merged.accent, merged.glass]) g.dispose();
       const motion = endSoldiers()!;

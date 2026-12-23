@@ -1,0 +1,102 @@
+import * as THREE from 'three';
+import { afterEach, describe, expect, it } from 'vitest';
+import { SHOT_SPEED, shotImpacts } from '../../shared/sim/ballistics.ts';
+import { TICK_RATE, UNITS, type UnitType } from '../../shared/sim/config.ts';
+import { GREAT_WAR_NATIONS, greatWarId, secondWarPaths } from '../../shared/data/greatWar.ts';
+import { EPOCH_UNIFORMS, epochArmy, setEpochArmies, type EpochHelmet } from '../game/render/models/epochSoldier.ts';
+import { LEG, recruitMotion, stillSoldiers } from '../game/render/models/soldiers.ts';
+import { disposeUnitModels, recruitModel, unitModel, unitModelKey } from '../game/render/models/unitModels.ts';
+
+const FOOT = (Object.keys(UNITS) as UnitType[]).filter((t) => UNITS[t].armor === 'infantry');
+const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0)) / 3;
+const total = (t: UnitType, era: number, owner?: number) =>
+  stillSoldiers(unitModel(t, era, owner).motion.soldiers!).reduce((n, p) => n + tris(p.layers.body) + tris(p.layers.accent) + tris(p.layers.glass), 0);
+
+afterEach(() => {
+  setEpochArmies([]);
+  disposeUnitModels();
+});
+
+describe('infantaria da Grande Guerra', () => {
+  it('cada país tem o capacete combinado', () => {
+    const want: Record<EpochHelmet, string[]> = {
+      stahlhelm: ['DEU', 'AUH', 'BGR'],
+      brodie: ['GBR', 'USA', 'CAN', 'PRT'],
+      adrian: ['FRA', 'ITA', 'BEL', 'ROU', 'GRC', 'SRB'],
+      papakha: ['RUS', 'FIN'],
+      kabalak: ['OTT'],
+      slouch: ['AUS'],
+      rogatywka: ['POL'],
+      kepi: ['JPN', 'BRA', 'CHN', 'THA'],
+      felt: ['ALB'],
+      pot: [],
+    };
+    for (const [h, list] of Object.entries(want)) for (const c of list) expect(epochArmy(`W1-${c}`)?.helmet, c).toBe(h);
+    expect(Object.values(want).flat()).toHaveLength(23);
+  });
+
+  it('todo país das duas etapas tem farda própria, não a de reserva', () => {
+    for (const n of GREAT_WAR_NATIONS) {
+      expect(EPOCH_UNIFORMS[1][n.stages[0].key], n.id).toBeDefined();
+      for (const p of secondWarPaths(n)) expect(EPOCH_UNIFORMS[2][p.key], p.key).toBeDefined();
+      expect(epochArmy(greatWarId(1, n.stages[0].key), 2)!.key).toBe(`w2-${n.stages[1].key}`);
+    }
+    expect(epochArmy('BRA')).toBeNull();
+  });
+
+  it('o jogo normal não muda; na época a farda segue o dono, menos no espião', () => {
+    const before = FOOT.map((t) => unitModelKey(t, 1));
+    expect(FOOT.map((t) => unitModelKey(t, 1, 0))).toEqual(before);
+    setEpochArmies(['BRA', 'W1-DEU', 'W1-FRA']);
+    expect(unitModelKey('infantry', 1, 0)).toBe(unitModelKey('infantry', 1));
+    expect(unitModelKey('infantry', 1, 1)).not.toBe(unitModelKey('infantry', 1, 2));
+    expect(unitModelKey('infantry', 1, 1)).not.toBe(unitModelKey('infantry', 2, 1));
+    expect(unitModelKey('spy', 1, 1)).toBe(unitModelKey('spy', 1));
+    expect(unitModelKey('tank', 1, 1)).toBe(unitModelKey('tank', 1));
+    expect(recruitModel(1)).not.toBe(recruitModel(2));
+    expect(recruitMotion().soldiers.length).toBeGreaterThan(0);
+  });
+
+  it('cabe no orçamento, tem a cor da nação, não é camuflada e pisa no chão', () => {
+    setEpochArmies(['W1-FRA', 'W1-AUS', 'W1-RUS']);
+    for (const t of FOOT)
+      for (const era of [1, 2])
+        for (const o of [0, 1, 2]) {
+          expect(total(t, era, o), `${t} ${era} ${o}`).toBeLessThanOrEqual(6300);
+          if (t === 'spy') continue;
+          const box = new THREE.Box3();
+          for (const p of stillSoldiers(unitModel(t, era, o).motion.soldiers!)) {
+            const camo = p.layers.body.getAttribute('aCamo');
+            if (camo) for (let i = 0; i < camo.count; i++) expect(camo.getX(i)).toBe(0);
+            const g = p.layers.body.clone().applyMatrix4(p.matrix);
+            g.computeBoundingBox();
+            box.union(g.boundingBox!);
+          }
+          // a sonda do engenheiro toca o chão; o resto fica sobre a sola
+          expect(box.min.y, `${t}`).toBeGreaterThan(t === 'engineer' ? -0.32 : -0.02);
+          const m = unitModel(t, era, o).motion.soldiers!;
+          expect(m.soldiers.every((s) => tris(m.parts[s.head]!.accent) > 0)).toBe(true);
+        }
+    expect(LEG.sole).toBeGreaterThan(0);
+  });
+
+  it('a boca do fuzil fica na ponta do cano', () => {
+    setEpochArmies(['W1-GBR']);
+    for (const t of ['infantry', 'at_infantry', 'sniper'] as UnitType[])
+      for (const era of [1, 2]) {
+        const m = unitModel(t, era, 0).motion.soldiers!;
+        const def = m.soldiers.find((s) => s.weapon.kick > 0)!;
+        const g = m.parts[def.arms]!.body;
+        g.computeBoundingBox();
+        expect(Math.abs(g.boundingBox!.max.x - def.muzzle[0]), `${t} ${era}`).toBeLessThan(0.03);
+      }
+  });
+
+  it('o antitanque atira bala: o dano chega na velocidade do fuzil', () => {
+    const [bala] = shotImpacts('at_infantry', 10, true);
+    const [foguete] = shotImpacts('at_infantry', 10);
+    expect(bala!).toBeLessThan(foguete!);
+    expect(bala! / TICK_RATE).toBeGreaterThanOrEqual(10 / SHOT_SPEED.rifle);
+    expect(shotImpacts('infantry', 10, true)).toEqual(shotImpacts('infantry', 10));
+  });
+});

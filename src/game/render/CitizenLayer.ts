@@ -4,6 +4,7 @@ import { findPath } from '../../../shared/sim/pathfinding/AStar.ts';
 import { Grid } from '../../../shared/sim/pathfinding/Grid.ts';
 import type { BuildingSnapshot } from '../../../shared/sim/snapshot.ts';
 import { accentMaterial, unitGlassMaterial, walkerPartMaterial } from './materials.ts';
+import { epochArmyOf, withArmy } from './models/epochSoldier.ts';
 import { civilianMotion, disposeSoldierMotion, recruitMotion, type CivilDress } from './models/soldiers.ts';
 import { newWalkerState, WalkerBatch, type WalkerState } from './walkers.ts';
 
@@ -204,7 +205,7 @@ export class CitizenLayer {
     /** Roupa dos civis no mapa Deserto, pela tradição da nação (2.0.3); fora dele, o macacão de sempre. */
     dress: CivilDress | null = null,
   ) {
-    this.motions = [civilianMotion(dress), recruitMotion()];
+    this.motions = [civilianMotion(dress), withArmy(epochArmyOf(owner), recruitMotion)];
     const mats = { body: walkerPartMaterial(), accent: accentMaterial(owner), glass: unitGlassMaterial() };
     this.civil = new WalkerBatch(this.motions[0]!, mats, MAX, 'civil');
     this.drill = new WalkerBatch(this.motions[1]!, mats, MAX, 'drill');

@@ -687,9 +687,9 @@ export class UnitVisual {
     era = 1,
   ) {
     this.era = era;
-    const model = unitModel(type, era);
+    const model = unitModel(type, era, owner);
     this.model = model;
-    this.modelKey = unitModelKey(type, era);
+    this.modelKey = unitModelKey(type, era, owner);
     this.group.add(this.body);
     for (const m of layerMeshes(model.hull, owner, era, !!UNITS[type].naval)) this.body.add(m);
     if (model.turret) {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../../shared/sim/config.ts';
 import { layers, type ModelLayers } from './kit.ts';
 import { beginSoldiers, civilianMotion, disposeSoldierMotion, endSoldiers, soldier, soldierTheater, stillSoldiers, type Kit, type SoldierMotion } from './soldiers.ts';
+import { epochArmyOf, withArmy, type EpochArmy } from './epochSoldier.ts';
 import { pilotTank } from './pilotTank.ts';
 import { pilotMbt } from './pilotMbt.ts';
 import { pilotApc } from './pilotApc.ts';
@@ -155,15 +156,20 @@ function eraVariant(type: UnitType, era: number): { from: number; build: () => B
 }
 
 /** Chave do modelo da unidade na era dada (muda quando a era troca o veículo). */
-export function unitModelKey(type: UnitType, era = 1): string {
+/** Farda da Grande Guerra do dono (só tropa a pé; o espião segue de sobretudo). */
+const armyFor = (type: UnitType, era: number, owner?: number): EpochArmy | null => (UNITS[type].armor === 'infantry' && type !== 'spy' ? epochArmyOf(owner, era) : null);
+
+export function unitModelKey(type: UnitType, era = 1, owner?: number): string {
   const v = eraVariant(type, era);
   const key = v ? `${type}@${v.from}` : type;
+  const army = armyFor(type, era, owner);
+  if (army) return `${key}~${army.key}`;
   // infantaria no mapa Deserto: uniforme de areia (1.8.46); o espião segue de terno
   return soldierTheater() === 'desert' && UNITS[type].armor === 'infantry' && type !== 'spy' ? `${key}~desert` : key;
 }
 
-export function unitModel(type: UnitType, era = 1): UnitModel {
-  const key = unitModelKey(type, era);
+export function unitModel(type: UnitType, era = 1, owner?: number): UnitModel {
+  const key = unitModelKey(type, era, owner);
   let m = cache.get(key);
   if (!m) {
     rig = { rolling: new Map() };
@@ -171,7 +177,7 @@ export function unitModel(type: UnitType, era = 1): UnitModel {
     const v = eraVariant(type, era);
     let built: BuiltUnit;
     try {
-      built = key !== type && v ? v.build() : BUILDERS[type]();
+      built = withArmy(armyFor(type, era, owner), () => (key !== type && v ? v.build() : BUILDERS[type]()));
     } catch (err) {
       endSoldiers();
       throw err;
@@ -347,16 +353,18 @@ export function citizenModel(): ModelLayers {
 }
 
 let recruitCache: ModelLayers | null = null;
-let recruitTheater = soldierTheater();
+let recruitTheater: string = soldierTheater();
 
 /** Recruta da reserva: um soldado de uniforme e fuzil (mesmo modelo da infantaria, sozinho). */
-export function recruitModel(): ModelLayers {
-  if (recruitCache && recruitTheater === soldierTheater()) return recruitCache;
+export function recruitModel(owner?: number): ModelLayers {
+  const army = epochArmyOf(owner);
+  const look = army?.key ?? soldierTheater();
+  if (recruitCache && recruitTheater === look) return recruitCache;
   if (recruitCache) for (const g of [recruitCache.body, recruitCache.accent, recruitCache.glass]) g.dispose();
-  recruitTheater = soldierTheater();
+  recruitTheater = look;
   const l = layers();
   // recrutas são desenhados em lote, sem animação: tronco, braços e pernas vão fundidos, parados, numa peça só
-  soldier(l, 0, 0, 'rifle');
+  withArmy(army, () => soldier(l, 0, 0, 'rifle'));
   recruitCache = l.build();
   return recruitCache;
 }
