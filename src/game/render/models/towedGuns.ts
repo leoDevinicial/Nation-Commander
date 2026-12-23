@@ -48,10 +48,12 @@ export interface TowedGun {
   base: ModelLayers;
   /** Sapata do macaco central (clássica): desce até o chão montada e sobe `footTravel` na marcha. */
   foot: { layers: ModelLayers; travel: number } | null;
-  /** Rodas (pneus do kit, `tires` = lado -z e +z), com o eixo em `axle`; montada, o eixo sobe `raise`. */
-  wheels: { axle: V3; r: number; w: number; z: number; raise: number; tires: [THREE.BufferGeometry, THREE.BufferGeometry] };
-  /** Pernas: dobradiça, rumo (em torno do vertical) e inclinação montada e na marcha; a geometria aponta para -x. */
-  trails: { layers: ModelLayers; hinge: V3; fired: [number, number]; travel: [number, number] }[];
+  /** Rodas (pneus do kit, `tires` = lado -z e +z), com o eixo em `axle`; montada, o eixo sobe `raise`, ou as rodas saem e ficam deitadas em ±z (`aside`: x, z). */
+  wheels: { axle: V3; r: number; w: number; z: number; raise: number; tires: [THREE.BufferGeometry, THREE.BufferGeometry]; aside?: [number, number] };
+  /** Quanto a carreta anda acima da pose montada (a peça sem rodas próprias desce ao chão para atirar). */
+  lift?: number;
+  /** Pernas: dobradiça, rumo (em torno do vertical) e inclinação montada e na marcha; a geometria aponta para -x. `stow`: recolhe na direção da carreta (-x) ao montar. */
+  trails: { layers: ModelLayers; hinge: V3; fired: [number, number]; travel: [number, number]; stow?: number }[];
   /** Parte de cima: gira em torno do vertical no `pivot`; `travel` é o giro na marcha. */
   upper: { layers: ModelLayers; pivot: V3; travel: number };
   /** Berço: eleva no munhão (`pivot`, referencial da parte de cima); elevação montada e na marcha. */
@@ -62,6 +64,8 @@ export interface TowedGun {
   travelYaw: number;
   /** Olhal de reboque no referencial da peça, com tudo na pose de marcha. */
   hitch: V3;
+  /** Impulso do coice na carreta, no lugar do da variante. */
+  jolt?: number;
   /** Setor de tiro da parte de cima em volta da carreta (π = gira inteira). */
   arc: number;
   /**
@@ -137,7 +141,7 @@ function shell(b: PartBuilder, pos: V3, r: number, len: number, rotY = 0): void 
 }
 
 /** Caixas de munição empilhadas ao lado da peça (uma aberta, com as granadas à mostra). */
-function ammoStack(b: PartBuilder, x: number, z: number, rotY: number, r: number, len: number): void {
+export function ammoStack(b: PartBuilder, x: number, z: number, rotY: number, r: number, len: number): void {
   const co = Math.cos(rotY);
   const si = Math.sin(rotY);
   const at = (dx: number, dy: number, dz: number): V3 => [x + dx * co + dz * si, dy, z - dx * si + dz * co];

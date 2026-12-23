@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { finish1917, IRON, IRON_DK, rivets, tyreAndRim } from './epochVehicleKit.ts';
 import { layers, PartBuilder, type ModelLayers } from './kit.ts';
 import { paint, type V3 } from './soldierPrims.ts';
+import type { TowedTruck } from './towedGuns.ts';
 import { ALONG_X, ALONG_Z, bore, box, convex, crate, cyl, finishGear, lathe, mirrored, prism, VOID, type PilotVehicle } from './vehicleKit.ts';
 
 /**
@@ -22,6 +23,9 @@ const SHELL = paint('#d1a648', 'metal');
 const LEATHER = paint('#4a3d35', 'fabric');
 const PLANK = paint('#85755e', 'fabric');
 const PLANK_DK = paint('#786a55', 'fabric');
+/** Lona do caminhão de carga. */
+const TARP = paint('#8b8160', 'fabric');
+const TARP_DK = paint('#6f674c', 'fabric');
 const GUNMETAL = paint('#50554d', 'gunmetal');
 
 const WHEEL = { r: 0.265, w: 0.095, z: 0.45, front: 1.0, rear: -0.72 };
@@ -50,6 +54,8 @@ function wheel(side: number): THREE.BufferGeometry {
   b.add(new THREE.CylinderGeometry(0.026, 0.036, 0.04, 8), BRASS, { pos: [0, 0, side * 0.068], rot: [(side * Math.PI) / 2, 0, 0] });
   return finishGear(b.build());
 }
+
+const roadWheels = () => [1, -1].map((s) => ({ geo: wheel(s), at: [WHEEL.front, WHEEL.rear].map((x): V3 => [x, WHEEL.r, s * WHEEL.z]), r: WHEEL.r, kind: 'tire' as const }));
 
 // ------------------------------------------------------------------ caminhão
 
@@ -131,8 +137,8 @@ function lamp(b: PartBuilder, glass: PartBuilder, x: number, y: number, z: numbe
   if (foot > 0) box(b, 0.022, foot, 0.022, GREY_DK, [x - 0.005, y - 0.06 * k - foot / 2, z]);
 }
 
-function buildHull(): ModelLayers {
-  const hull = layers();
+/** Frente comum aos caminhões Daimler: chassi, capô, cabine aberta e a plataforma de tábuas. */
+function frontAndBed(hull: ReturnType<typeof layers>): void {
   const b = hull.body;
   chassis(b);
   for (const s of [-1, 1]) {
@@ -255,6 +261,12 @@ function buildHull(): ModelLayers {
   for (const x of [0.38, 0.54]) cyl(b, 0.079, 0.079, 0.02, IRON, [x, 0.47, 0.33], ALONG_X, 10);
   cyl(b, 0.024, 0.024, 0.62, IRON_DK, [0.36, 0.36, -0.3], ALONG_X, 6);
   cyl(b, 0.045, 0.045, 0.24, IRON_DK, [0.3, 0.36, -0.3], ALONG_X, 8);
+}
+
+function buildHull(): ModelLayers {
+  const hull = layers();
+  const b = hull.body;
+  frontAndBed(hull);
   // baús de munição atrás: dois embaixo com as cintas em X e a bandeja inclinada em cima
   for (const x of [-0.79, -1.06]) {
     crate(b, 0.255, 0.19, 0.6, 0.012, GREY, [x, BED + 0.1, 0]);
@@ -395,8 +407,74 @@ export function kruppDaimler(): PilotVehicle {
     gear: {
       motion: {
         treads: null,
-        wheels: [1, -1].map((s) => ({ geo: wheel(s), at: [WHEEL.front, WHEEL.rear].map((x): V3 => [x, WHEEL.r, s * WHEEL.z]), r: WHEEL.r, kind: 'tire' as const })),
+        wheels: roadWheels(),
       },
     },
+  };
+}
+
+// ------------------------------------------------------------------ caminhão de carga
+
+/** O mesmo caminhão com carroceria de tábuas e lona em arcos: puxa o obuseiro de cerco e leva a guarnição. */
+export function daimlerLorry(): TowedTruck {
+  const hull = layers();
+  const b = hull.body;
+  frontAndBed(hull);
+  const [x0, x1] = [-1.235, 0.06];
+  const mid = (x0 + x1) / 2;
+  const side = 0.2;
+  for (const s of [-1, 1]) {
+    for (const [y, c] of [
+      [0.05, PLANK_DK],
+      [0.15, PLANK],
+    ] as const)
+      box(b, x1 - x0, 0.09, 0.022, c, [mid, BED + y, s * (HALF - 0.012)]);
+    for (let k = 0; k < 4; k++) box(b, 0.032, side + 0.02, 0.016, GREY_DK, [x0 + 0.06 + (k * (x1 - x0 - 0.12)) / 3, BED + 0.1, s * (HALF + 0.006)]);
+  }
+  for (const x of [x0, x1]) box(b, 0.022, side, HALF * 2 - 0.03, PLANK, [x, BED + 0.1, 0]);
+  // lona: arco de cinco faces, com os arcos marcando por cima e a boca escura atrás
+  const arch: [number, number][] = [
+    [HALF - 0.005, side],
+    [HALF - 0.005, 0.42],
+    [HALF - 0.13, 0.57],
+    [0, 0.62],
+  ];
+  const [c0, c1] = [x0 + 0.01, x1 - 0.01];
+  convex(b, mirrored([c0, c1].flatMap((x) => arch.map(([z, y]): V3 => [x, BED + y, z]))), TARP);
+  convex(
+    b,
+    mirrored(arch.map(([z, y]): V3 => [c0 - 0.004, BED + (y === side ? side + 0.02 : y - 0.05), z * 0.84])).concat(
+      mirrored(arch.map(([z, y]): V3 => [c0 + 0.02, BED + (y === side ? side + 0.02 : y - 0.05), z * 0.84])),
+    ),
+    VOID,
+  );
+  for (let k = 0; k < 4; k++) {
+    const x = c0 + 0.03 + (k * (c1 - c0 - 0.06)) / 3;
+    for (const s of [-1, 1])
+      for (let j = 0; j < 3; j++) {
+        const [za, ya] = arch[j]!;
+        const [zb, yb] = arch[j + 1]!;
+        box(b, 0.024, Math.hypot(zb - za, yb - ya) + 0.006, 0.012, TARP_DK, [x, BED + (ya + yb) / 2, (s * (za + zb)) / 2], [s * Math.atan2(zb - za, yb - ya), 0, 0]);
+      }
+  }
+  // gancho de reboque
+  box(b, 0.1, 0.07, 0.24, GREY_DK, [-1.24, 0.49, 0]);
+  cyl(b, 0.032, 0.032, 0.07, IRON, [-1.31, 0.475, 0], undefined, 7);
+  // cor da nação: faixa no capô, uma cinta larga na lona (lê de cima) e a borda da plataforma
+  hull.accent.box(0.085, 0.006, 0.29, '#ffffff', [0.74, 0.9, 0], [0, 0, -0.07]);
+  for (const s of [-1, 1]) {
+    hull.accent.box(0.085, 0.006, 0.102, '#ffffff', [0.74, 0.867, s * 0.187], [s * 0.72, 0, -0.06]);
+    const [[za, ya], [zb, yb]] = [arch[2]!, arch[3]!];
+    hull.accent.box(0.22, 0.006, Math.hypot(za - zb, ya - yb), '#ffffff', [mid, BED + (ya + yb) / 2 + 0.004, (s * (za + zb)) / 2], [s * Math.atan2(yb - ya, za - zb), 0, 0]);
+    hull.accent.box(0.5, 0.034, 0.006, '#ffffff', [-0.4, BED - 0.02, s * (HALF + 0.0215)]);
+  }
+  return {
+    hull: finish1917(hull.build()),
+    turret: null,
+    turretPivot: [0, 0, 0],
+    muzzle: [0, 0.6, 0],
+    gear: { motion: { treads: null, wheels: roadWheels() } },
+    pintle: [-1.31, 0.475, 0],
+    tailgate: [-1.32, 0, 0],
   };
 }

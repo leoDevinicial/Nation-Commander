@@ -11,7 +11,8 @@ import { pilotArtilleryFuture, pilotMobileAaFuture, pilotRocket, pilotRocketFutu
 import { PILOT_PITCH, tire, trackGear, trackIdler, trackLinks, trackRoadWheel, trackSprocket, type PilotGear, type TrackSpec } from './vehicleKit.ts';
 import { renaultFt17 } from './epochTank.ts';
 import { delaunayBelleville } from './epochArmoredCar.ts';
-import { kruppDaimler } from './epochAaTruck.ts';
+import { daimlerLorry, kruppDaimler } from './epochAaTruck.ts';
+import { siegeHowitzer } from './epochSiegeGun.ts';
 import type { TrackLoop } from './trackLoop.ts';
 import { towedClassic, towedModern, towTruckClassic, towTruckModern, disposeTowedGun, type TowedGun } from './towedGuns.ts';
 import { buildCarrier, buildCargoShip, buildFishingBoat, buildFrigateEra1, buildFrigateEra2, buildFrigateEra4, buildL402, buildMissileSubmarine, buildSubmarine } from './naval.ts';
@@ -176,6 +177,7 @@ const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => Built
   tank: { 1: () => pilotUnit(renaultFt17()) },
   apc: { 1: () => pilotUnit(delaunayBelleville()) },
   mobile_aa: { 1: () => pilotUnit(kruppDaimler()) },
+  towed_artillery: { 1: siegeUnit },
 };
 const epochVehicle = (type: UnitType, era: number, owner?: number): { war: 1 | 2; build: () => BuiltUnit } | null => {
   const war = epochArmyOf(owner, era)?.war;
@@ -271,6 +273,12 @@ function towedUnit(modern: boolean): BuiltUnit {
   const { pintle, tailgate, ...truck } = modern ? towTruckModern() : towTruckClassic();
   const gun = modern ? towedModern() : towedClassic();
   return { ...pilotUnit(truck), shot: 'howitzer', towed: { gun, pintle, tailgate, modern } };
+}
+
+/** Obuseiro de 9,2 polegadas (Primeira Grande Guerra) puxado pelo caminhão da época. */
+function siegeUnit(): BuiltUnit {
+  const { pintle, tailgate, ...truck } = daimlerLorry();
+  return { ...pilotUnit(truck), shot: 'howitzer', towed: { gun: siegeHowitzer(), pintle, tailgate, modern: false } };
 }
 
 // ------------------------------------------------------------------ infantaria

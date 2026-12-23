@@ -90,7 +90,7 @@ export function vehicleClass(type: UnitType, era = 1, modelKey?: string): Vehicl
   // veículos da Grande Guerra: modelo próprio, movimento próprio
   if (modelKey === 'tank~w1') return 'light_tank';
   if (modelKey === 'apc~w1') return 'armored_car';
-  if (modelKey === 'mobile_aa~w1') return 'aa_truck';
+  if (modelKey === 'mobile_aa~w1' || modelKey === 'towed_artillery~w1') return 'aa_truck';
   switch (type) {
     case 'mbt':
       return 'mbt';

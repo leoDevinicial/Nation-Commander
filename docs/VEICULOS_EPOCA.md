@@ -57,10 +57,23 @@ Feita pela imagem do responsável pelo projeto: canhão de 77 mm sobre caminhão
 - Regras iguais às da Antiaérea Móvel. Contra aeronaves a derrubada é por chance na área: a simulação não solta tiro visível.
 - Teste em `src/test/antiaereaEpoca.test.ts` (limite de 6,5 mil triângulos).
 
-## 4. Pendência de regra: o que se produz na partida
+## 4. Obuseiro de 1914: BL de 9,2 polegadas (`render/models/epochSiegeGun.ts`)
+Feito pela imagem do responsável pelo projeto. Entra no lugar do Obuseiro Rebocado na Grande Guerra, com as mesmas regras.
+- Silhueta: tubo curto e grosso entre duas chapas altas em triângulo, volante de cada lado, freio de recuo por baixo e recuperador por
+  cima, mesa de giro parafusada e a plataforma de vigas em I no chão. O número e a marca pintados da referência **não entraram**.
+- Marcha: a peça real viajava desmontada. No jogo ela anda erguida em duas rodas de aço com um cambão (`lift`, `wheels.aside`,
+  `trails[].stow` no `TowedGun`); ao montar, a plataforma desce, o cambão recolhe e as rodas ficam deitadas ao lado.
+- Coice próprio e pequeno (`jolt`): a plataforma pesa toneladas; quem recua é o tubo.
+- Caminhão: o Daimler da antiaérea com carroceria de tábuas e lona (`daimlerLorry` em `epochAaTruck.ts`, frente comum em
+  `frontAndBed`). É escolha nossa: a referência não mostra o trator.
+- Cor da nação: cinta no tubo, capa dos munhões, vigas da plataforma, lona e capô.
+- Guarnição de três com a farda do país. Som ainda é o do obuseiro clássico de hoje (`towed_d30`); falta gravação da época.
+- Teste em `src/test/obuseiroEpoca.test.ts` (peça e caminhão, até 6 mil triângulos cada).
+
+## 5. Pendência de regra: o que se produz na partida
 A Grande Guerra trava na era 1 (`Simulation.maxEra`) e o arsenal ainda segue `UNIT_ERA` do jogo normal. Tanque, antitanque e
 engenheiro (era 2) e antiaérea, sniper e espião (era 3) têm modelo, mas **ainda não podem ser produzidos numa partida do modo**; o
 Centro de Pesquisa também é da era 2. Falta uma tabela própria de liberação da Primeira Grande Guerra.
 
-## 5. Falta
-Obuseiro BL de 9,2 polegadas e as versões de 1939.
+## 6. Falta
+As versões de 1939.

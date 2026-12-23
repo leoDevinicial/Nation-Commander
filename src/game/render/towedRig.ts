@@ -190,8 +190,11 @@ export class TowedRig {
       this.carriage.add(this.foot);
     }
     gun.wheels.tires.forEach((geo, i) => {
-      const w = new THREE.Mesh(geo, eraUnitCamoMaterial(era, 'gear'));
-      w.userData.gear = true;
+      // rodas da época sem a lama da rodagem, que clareava os raios (como nos outros veículos de 1914)
+      const own = !!gun.wheels.aside;
+      const w = new THREE.Mesh(geo, eraUnitCamoMaterial(era, own ? true : 'gear'));
+      if (own) w.userData.unitBody = w.userData.raised = true;
+      else w.userData.gear = true;
       w.castShadow = true;
       w.position.set(gun.wheels.axle[0], gun.wheels.axle[1], (i === 0 ? -1 : 1) * gun.wheels.z);
       this.wheels.push(w);
@@ -306,7 +309,7 @@ export class TowedRig {
       // arfagem: o olhal sobe (ou desce) até a altura do gancho, girando em volta do eixo das rodas
       const gy = f.ground.height(this.ax, this.az);
       const hitchY = g.hitch[1] - g.wheels.axle[1];
-      const want = hy - gy - g.wheels.axle[1];
+      const want = hy - gy - g.wheels.axle[1] - (g.lift ?? 0);
       this.pitch = Math.asin(THREE.MathUtils.clamp((want - hitchY) / (this.ell * this.hitchSide), -0.45, 0.45));
       this.dropX = this.ax - Math.cos(this.phi) * g.wheels.axle[0];
       this.dropZ = this.az - Math.sin(this.phi) * g.wheels.axle[0];
@@ -360,7 +363,7 @@ export class TowedRig {
     // coice (22/12): a carreta inteira pula para trás contra as sapatas, as rodas saem do chão, e ela assenta de volta
     if (this.struck) {
       this.struck = false;
-      this.jolt.v += JOLT[this.variant];
+      this.jolt.v += this.gun.jolt ?? JOLT[this.variant];
     }
     spring(this.jolt, 0, 10, 0.5, dt);
     const push = this.jolt.x * d;
@@ -369,7 +372,8 @@ export class TowedRig {
     const hop = Math.max(0, push) * 0.45;
     // matriz da carreta no mundo: centro no chão, rumo, arfagem em volta do eixo das rodas
     const ax = g.wheels.axle;
-    tmpM.makeTranslation(cx, gy + hop, cz);
+    const lift = (g.lift ?? 0) * (1 - smoothstep(UNFOLD.from, UNFOLD.to, d));
+    tmpM.makeTranslation(cx, gy + hop + lift, cz);
     tmpM.multiply(tmpM2.makeRotationY(-this.phi));
     tmpM.multiply(tmpM2.makeTranslation(ax[0], ax[1], 0));
     tmpM.multiply(tmpM2.makeRotationZ(pitch + push * 0.4 * Math.cos(this.rel)));
@@ -393,12 +397,26 @@ export class TowedRig {
       const tr = this.trails[i]!;
       tr.rotation.y = t.travel[0] + wrap(t.fired[0] - t.travel[0]) * s2;
       tr.rotation.z = t.travel[1] + (t.fired[1] - t.travel[1]) * s2;
+      tr.position.x = t.hinge[0] - (t.stow ?? 0) * s2;
     });
     const wy = g.wheels.axle[1] + g.wheels.raise * s2;
-    for (const w of this.wheels) {
+    // peça sem rodas próprias: a carreta desce, a roda sai de lado e tomba no chão
+    const out = g.wheels.aside ? smoothstep(0.15, 0.6, s2) : 0;
+    const tip = g.wheels.aside ? smoothstep(0.55, 1, s2) : 0;
+    this.wheels.forEach((w, i) => {
+      const side = i === 0 ? -1 : 1;
       w.position.y = wy;
+      if (g.wheels.aside) {
+        const stand = g.wheels.axle[1] + (g.lift ?? 0) * s2;
+        w.position.set(
+          g.wheels.axle[0] + (g.wheels.aside[0] - g.wheels.axle[0]) * out,
+          stand + (g.wheels.w / 2 - stand) * tip,
+          side * (g.wheels.z + (g.wheels.aside[1] - g.wheels.z) * out),
+        );
+        w.rotation.x = side * (Math.PI / 2) * tip;
+      }
       w.rotation.z = -this.wheelTurn / g.wheels.r;
-    }
+    });
     if (this.foot && g.foot) this.foot.position.y = g.foot.travel * (1 - s2);
     this.upper.rotation.y = -this.rel;
     // recuo: corre para trás em ~50 ms, segura um instante e volta no freio hidráulico

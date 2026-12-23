@@ -209,6 +209,8 @@ const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
   cargo_ship: 'naval',
   fishing_boat: 'naval',
 };
+/** Veículos a motor de 1914 (a esteira do FT-17 segue com o som de lagarta). */
+const EPOCH_ENGINES: ReadonlySet<string> = new Set(['mobile_aa~w1', 'apc~w1', 'towed_artillery~w1']);
 const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'towed_artillery', 'rocket_artillery', 'mobile_aa']);
 const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.3, mbt: 0.36, artillery: 0.46, towed_artillery: 0.42, rocket_artillery: 0.07 };
 
@@ -4561,7 +4563,7 @@ export class GameRuntime {
     if (!this.paused)
       for (const u of this.units.values()) {
         // Grande Guerra: o blindado e o caminhão antiaéreo de 1914 têm o motor da época
-        const k: EngineClass | undefined = u.visual.modelKey === 'mobile_aa~w1' || u.visual.modelKey === 'apc~w1' ? 'epoch_wheeled' : ENGINE_CLASS[u.visual.type];
+        const k: EngineClass | undefined = EPOCH_ENGINES.has(u.visual.modelKey) ? 'epoch_wheeled' : ENGINE_CLASS[u.visual.type];
         if (!k || Math.abs(u.curr.x - u.prev.x) + Math.abs(u.curr.y - u.prev.y) < 0.01) continue;
         const sp = spatialMix(L, u.curr.x, u.curr.y);
         if (!sp) continue;
