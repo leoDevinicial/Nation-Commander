@@ -4,7 +4,7 @@ import type { Effects } from './Effects.ts';
 import { glowTexture, volumetricSmokeTexture } from './textures.ts';
 
 /** Tipo de disparo visível (ver `UnitModel.shot`). */
-export type ShotKind = 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun';
+export type ShotKind = 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun' | 'aa_shell';
 
 interface Round {
   kind: ShotKind;
@@ -47,11 +47,16 @@ const STYLE: Record<ShotKind, { color: string; core: number; streak: number; wid
   howitzer: { color: '#ffb066', core: 0.22, streak: 0.5, width: 0.02, speed: HOWITZER_FLIGHT.speed },
   // antiaérea: traçantes laranja em rajada
   flak: { color: '#ffb24a', core: 0.26, streak: 1.4, width: 0.016, speed: SHOT_SPEED.flak },
+  // canhão antiaéreo de 77 mm da Grande Guerra: uma granada por vez, na velocidade da antiaérea
+  aa_shell: { color: '#ffd9a0', core: 0.24, streak: 0.8, width: 0.018, speed: SHOT_SPEED.flak },
   // canhões gêmeos de 30 mm da antiaérea do Futuro Próximo: dois traçantes grossos, um de cada cano
   twin: { color: '#ffbf5a', core: 0.34, streak: 1.8, width: 0.022, speed: SHOT_SPEED.twin },
   // canhão automático do blindado: traçantes curtos amarelos
   autocannon: { color: '#ffd76a', core: 0.2, streak: 1, width: 0.014, speed: SHOT_SPEED.autocannon },
 };
+
+/** Canhões leves de 1914: um tiro só, clarão médio. */
+const single = (k: ShotKind): boolean => k === 'light_gun' || k === 'aa_shell';
 
 /**
  * Disparos visíveis dos veículos: o projétil sai da boca do cano (clarão, onda de pressão e
@@ -144,8 +149,8 @@ export class Projectiles {
     const heavy = r.kind === 'apfsds' || r.kind === 'howitzer' || r.kind === 'twin';
     // clarão na boca (estrela de fogo) e luz no entorno
     // canhão e obus com freio de boca (jatos para os lados); rajadas deixam um fio de fumaça a cada tiro
-    this.effects.muzzleFlash(tmpA, tmpDir, heavy ? 0.75 : r.kind === 'light_gun' ? 0.42 : 0.28, { brake: r.kind === 'apfsds' || r.kind === 'howitzer', smoke: heavy ? 3 : r.kind === 'light_gun' ? 2 : 1 });
-    if (r.kind === 'light_gun') this.effects.light(tmpA, '#ffcf8a', 22, 7, 0.12);
+    this.effects.muzzleFlash(tmpA, tmpDir, heavy ? 0.75 : single(r.kind) ? 0.42 : 0.28, { brake: r.kind === 'apfsds' || r.kind === 'howitzer', smoke: heavy ? 3 : single(r.kind) ? 2 : 1 });
+    if (single(r.kind)) this.effects.light(tmpA, '#ffcf8a', 22, 7, 0.12);
     if (heavy) {
       this.effects.light(tmpA, '#ffcf8a', r.kind === 'howitzer' ? 70 : r.kind === 'twin' ? 35 : 45, 10, 0.14);
       // fumaça da boca: anel que se abre para a frente e para os lados, e poeira levantada no chão
@@ -178,7 +183,7 @@ export class Projectiles {
       // impacto da flecha: clarão curto e faíscas no alvo
       this.effects.muzzleFlash(r.to, tmpDir.subVectors(r.from, r.to).normalize(), 0.6);
       this.effects.light(r.to, '#ffb36b', 30, 7, 0.12);
-    } else this.effects.muzzleFlash(r.to, tmpDir.subVectors(r.from, r.to).normalize(), r.kind === 'light_gun' ? 0.4 : 0.22);
+    } else this.effects.muzzleFlash(r.to, tmpDir.subVectors(r.from, r.to).normalize(), single(r.kind) ? 0.4 : 0.22);
   }
 
   private point(r: Round, k: number, out: THREE.Vector3): THREE.Vector3 {

@@ -44,5 +44,23 @@ Feito pelas duas vistas (lateral e frente) do responsável pelo projeto.
 
 Paleta, rebites e pintura comuns aos veículos de 1914 em `render/models/epochVehicleKit.ts`: o próximo veículo parte dali.
 
-## 3. Falta
-Obuseiro BL de 9,2 polegadas, antiaérea Krupp-Daimler e as versões de 1939.
+## 3. Antiaérea de 1914: Krupp-Daimler (`render/models/epochAaTruck.ts`)
+Feita pela imagem do responsável pelo projeto: canhão de 77 mm sobre caminhão.
+- Silhueta: cano comprido apontado para o céu sobre a coluna, plataforma baixa de tábuas, capô com radiador e faróis de latão,
+  cabine aberta com volante, estante de cartuchos dos dois lados e baús de munição atrás.
+- Pintura lisa cinza-esverdeada, como na referência (sem as manchas do tanque e do blindado). Sem motorista nem guarnição, também
+  como na referência.
+- Cor da nação: tampa dos baús, faixa no capô, borda da plataforma e anel na coluna. O emblema do radiador não entrou.
+- Pontaria: em repouso o cano aponta para o céu; com alvo no chão, abaixa (`guns[].level`, só visual).
+- Classe `aa_truck`: caminhão comprido que vira devagar e rola; só a frente esterça. O motor soa como veículo de rodas.
+- Disparo `aa_shell`: uma granada por tiro, na velocidade da antiaérea (`SHOT_SPEED.flak`). Som `light_gun`, o mesmo do FT-17.
+- Regras iguais às da Antiaérea Móvel. Contra aeronaves a derrubada é por chance na área: a simulação não solta tiro visível.
+- Teste em `src/test/antiaereaEpoca.test.ts` (limite de 6,5 mil triângulos).
+
+## 4. Pendência de regra: o que se produz na partida
+A Grande Guerra trava na era 1 (`Simulation.maxEra`) e o arsenal ainda segue `UNIT_ERA` do jogo normal. Tanque, antitanque e
+engenheiro (era 2) e antiaérea, sniper e espião (era 3) têm modelo, mas **ainda não podem ser produzidos numa partida do modo**; o
+Centro de Pesquisa também é da era 2. Falta uma tabela própria de liberação da Primeira Grande Guerra.
+
+## 5. Falta
+Obuseiro BL de 9,2 polegadas e as versões de 1939.

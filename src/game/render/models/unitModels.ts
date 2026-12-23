@@ -11,6 +11,7 @@ import { pilotArtilleryFuture, pilotMobileAaFuture, pilotRocket, pilotRocketFutu
 import { PILOT_PITCH, tire, trackGear, trackIdler, trackLinks, trackRoadWheel, trackSprocket, type PilotGear, type TrackSpec } from './vehicleKit.ts';
 import { renaultFt17 } from './epochTank.ts';
 import { delaunayBelleville } from './epochArmoredCar.ts';
+import { kruppDaimler } from './epochAaTruck.ts';
 import type { TrackLoop } from './trackLoop.ts';
 import { towedClassic, towedModern, towTruckClassic, towTruckModern, disposeTowedGun, type TowedGun } from './towedGuns.ts';
 import { buildCarrier, buildCargoShip, buildFishingBoat, buildFrigateEra1, buildFrigateEra2, buildFrigateEra4, buildL402, buildMissileSubmarine, buildSubmarine } from './naval.ts';
@@ -39,11 +40,11 @@ export interface UnitModel {
    * culatra no referencial da torre, `elev` a elevação (rad) e `muzzle` a boca no referencial do
    * cano, que aponta para +x. `recoil` é o curso do recuo.
    */
-  guns?: { layers: ModelLayers; pivot: V3; elev: number; muzzle: V3; recoil: number }[];
+  guns?: { layers: ModelLayers; pivot: V3; elev: number; muzzle: V3; recoil: number; level?: number }[];
   /** Velocidade com que a torre gira para o alvo (padrão 5). */
   turretSlew?: number;
   /** Tipo de disparo visível (projétil que sai da boca do cano). */
-  shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun';
+  shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun' | 'aa_shell';
   /**
    * Lentes e luzes acesas na torre (referencial da torre): disco brilhante com halo, voltado para `normal`.
    * `color: 'faction'` usa a cor da facção do dono.
@@ -174,6 +175,7 @@ const armyFor = (type: UnitType, era: number, owner?: number): EpochArmy | null 
 const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => BuiltUnit>>>> = {
   tank: { 1: () => pilotUnit(renaultFt17()) },
   apc: { 1: () => pilotUnit(delaunayBelleville()) },
+  mobile_aa: { 1: () => pilotUnit(kruppDaimler()) },
 };
 const epochVehicle = (type: UnitType, era: number, owner?: number): { war: 1 | 2; build: () => BuiltUnit } | null => {
   const war = epochArmyOf(owner, era)?.war;

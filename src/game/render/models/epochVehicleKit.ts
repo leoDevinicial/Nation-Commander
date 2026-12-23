@@ -43,3 +43,41 @@ export function rivets(b: PartBuilder, a: V3, c: V3, n: number, normal: V3, r?: 
     rivet(b, [a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k, a[2] + (c[2] - a[2]) * k], normal, r, color);
   }
 }
+
+/** Pneu com pó de estrada. */
+const TYRE = paint('#5d564e', 'rubber');
+/** Pneu estreito e aro das rodas de 1914 (eixo em z); os raios e o cubo são de cada carro. */
+export function tyreAndRim(b: PartBuilder, r: number, w: number, rim: string = IRON_DK): void {
+  const ring = (profile: [number, number][], n: number, color: string) => {
+    const g = new THREE.LatheGeometry(
+      profile.map(([a, z]) => new THREE.Vector2(a, z)),
+      n,
+    );
+    g.rotateX(Math.PI / 2);
+    b.add(g, color);
+  };
+  const h = w / 2;
+  const n = fine() ? 28 : 20;
+  ring(
+    [
+      [r - 0.052, -h * 0.8],
+      [r - 0.012, -h],
+      [r, -h * 0.45],
+      [r, h * 0.45],
+      [r - 0.012, h],
+      [r - 0.052, h * 0.8],
+    ],
+    n,
+    TYRE,
+  );
+  ring(
+    [
+      [r - 0.052, h * 0.8],
+      [r - 0.07, h * 0.5],
+      [r - 0.07, -h * 0.5],
+      [r - 0.052, -h * 0.8],
+    ],
+    n,
+    rim,
+  );
+}

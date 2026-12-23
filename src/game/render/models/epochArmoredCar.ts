@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { BARE, DARK, finish1917, HARD, ID, IRON, IRON_DK, PLATE, rivet, rivets } from './epochVehicleKit.ts';
+import { BARE, DARK, finish1917, HARD, ID, IRON, IRON_DK, PLATE, rivet, rivets, tyreAndRim } from './epochVehicleKit.ts';
 import { layers, PartBuilder, type ModelLayers } from './kit.ts';
-import { paint, type V3 } from './soldierPrims.ts';
-import { ALONG_X, ALONG_Z, bore, box, convex, crate, cyl, fine, finishGear, lathe, prism, VOID, type PilotVehicle } from './vehicleKit.ts';
+import type { V3 } from './soldierPrims.ts';
+import { ALONG_X, ALONG_Z, bore, box, convex, crate, cyl, finishGear, lathe, prism, VOID, type PilotVehicle } from './vehicleKit.ts';
 
 /**
  * Blindado da Primeira Grande Guerra: automóvel Delaunay-Belleville (23/12, `docs/VEICULOS_EPOCA.md`), pelas duas vistas de
@@ -14,9 +14,6 @@ import { ALONG_X, ALONG_Z, bore, box, convex, crate, cyl, fine, finishGear, lath
  *
  * Referencial: frente = +x, cima = +y, direita = +z. ~2,5 de comprimento e 1,4 de altura (escala dos soldados).
  */
-
-/** Pneu com pó de estrada. */
-const TYRE = paint('#5d564e', 'rubber');
 
 const WHEEL = { r: 0.262, w: 0.088, z: 0.47, front: 0.79, rear: -0.82 };
 const TURRET_PIVOT: V3 = [-0.24, 1.085, 0];
@@ -34,38 +31,7 @@ const CAB = { y0: 0.43, y1: 1.075, back: -0.26, r: 0.335 };
 function wheel(side: number): THREE.BufferGeometry {
   const b = new PartBuilder();
   const { r, w } = WHEEL;
-  const ring = (profile: [number, number][], n: number, color: string) => {
-    const g = new THREE.LatheGeometry(
-      profile.map(([a, z]) => new THREE.Vector2(a, z)),
-      n,
-    );
-    g.rotateX(Math.PI / 2);
-    b.add(g, color);
-  };
-  const h = w / 2;
-  const n = fine() ? 28 : 20;
-  ring(
-    [
-      [r - 0.052, -h * 0.8],
-      [r - 0.012, -h],
-      [r, -h * 0.45],
-      [r, h * 0.45],
-      [r - 0.012, h],
-      [r - 0.052, h * 0.8],
-    ],
-    n,
-    TYRE,
-  );
-  ring(
-    [
-      [r - 0.052, h * 0.8],
-      [r - 0.07, h * 0.5],
-      [r - 0.07, -h * 0.5],
-      [r - 0.052, -h * 0.8],
-    ],
-    n,
-    IRON_DK,
-  );
+  tyreAndRim(b, r, w);
   // raios: saem do cubo ora de um lado, ora do outro, e se cruzam
   const spokes = 14;
   for (let k = 0; k < spokes; k++) {

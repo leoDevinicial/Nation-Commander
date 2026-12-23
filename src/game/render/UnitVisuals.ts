@@ -1574,6 +1574,11 @@ export class UnitVisual {
     for (const g of this.guns) {
       // o cano corre para trás em ~45 ms (o clarão nasce na boca antes de ela sair do lugar), segura e volta
       g.age += dt;
+      // canhão antiaéreo de 1914: em repouso aponta para o céu; com alvo no chão, abaixa
+      if (g.def.level !== undefined) {
+        const m = g.barrel.parent!;
+        m.rotation.z += ((aimAngle === null ? g.def.elev : g.def.level) - m.rotation.z) * Math.min(1, dt * (aimAngle === null ? 1.2 : 6));
+      }
       const travel = g.def.recoil > 0.05 ? smoothstep(0, 0.045, g.age) : 1;
       g.barrel.position.x = -g.def.recoil * travel * (g.recoil > 0.85 ? 1 : Math.pow(g.recoil / 0.85, 2));
       g.recoil = Math.max(0, g.recoil - dt * (g.def.recoil > 0.3 ? 1.6 : 6));

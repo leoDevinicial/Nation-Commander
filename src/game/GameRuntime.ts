@@ -4560,7 +4560,8 @@ export class GameRuntime {
     const sum: Record<EngineClass, { g: number; p: number }> = { tracked: { g: 0, p: 0 }, wheeled: { g: 0, p: 0 }, naval: { g: 0, p: 0 }, construction: { g: 0, p: 0 } };
     if (!this.paused)
       for (const u of this.units.values()) {
-        const k = ENGINE_CLASS[u.visual.type];
+        // na Grande Guerra a antiaérea é um caminhão, não um carro de lagartas
+        const k = u.visual.modelKey === 'mobile_aa~w1' ? 'wheeled' : ENGINE_CLASS[u.visual.type];
         if (!k || Math.abs(u.curr.x - u.prev.x) + Math.abs(u.curr.y - u.prev.y) < 0.01) continue;
         const sp = spatialMix(L, u.curr.x, u.curr.y);
         if (!sp) continue;
@@ -4606,7 +4607,9 @@ export class GameRuntime {
               : attacker.visual.type === 'mobile_aa'
                 ? attacker.visual.modelKey === unitModelKey('mobile_aa', 4)
                   ? 'aa_twin'
-                  : 'aa_gun'
+                  : attacker.visual.model.shot === 'aa_shell'
+                    ? 'light_gun'
+                    : 'aa_gun'
                 : attacker.visual.type === 'mbt'
                   ? 'mbt_gun'
                   : attacker.visual.type === 'tank'

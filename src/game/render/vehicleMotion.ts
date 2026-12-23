@@ -14,7 +14,7 @@ import type { UnitType } from '../../../shared/sim/config.ts';
  * Sem three.js aqui: a classe só faz contas (testável em `src/test/veiculos.test.ts`); `UnitVisual` aplica a pose.
  */
 
-export type VehicleClass = 'mbt' | 'tank' | 'light_tank' | 'spg' | 'spg_wheeled' | 'mlrs' | 'mlrs_heavy' | 'apc' | 'armored_car' | 'aa_tracked' | 'aa_wheeled';
+export type VehicleClass = 'mbt' | 'tank' | 'light_tank' | 'spg' | 'spg_wheeled' | 'mlrs' | 'mlrs_heavy' | 'apc' | 'armored_car' | 'aa_truck' | 'aa_tracked' | 'aa_wheeled';
 
 /** Mola de segunda ordem: frequência natural (rad/s) e amortecimento (1 = crítico, sem passar do ponto). */
 interface Spring {
@@ -77,6 +77,8 @@ export const VEHICLE_PROFILES: Record<VehicleClass, VehicleProfile> = {
   apc: { drive: 'wheels', yawRate: 1.9, yaw: S(7.5, 1), pitch: S(8.5, 0.38), roll: S(7.5, 0.42), heave: S(10, 0.45), accelPitch: 0.0075, brakePitch: 0.01, turnRoll: 0.0095, maxPitch: 0.06, maxRoll: 0.06, travel: 0.045, wheelRate: 18, bumpGain: 1, idle: { amp: 0.0022, hz: 14 }, run: 0.0016, steer: 0.45, steerAxles: 2, dust: 0.9 },
   // Delaunay-Belleville (Grande Guerra): chassi de automóvel com a blindagem alta — feixe de molas mole, rola na curva e só a frente esterça
   armored_car: { drive: 'wheels', yawRate: 1.7, yaw: S(6.5, 1), pitch: S(6.5, 0.36), roll: S(5.5, 0.38), heave: S(8, 0.42), accelPitch: 0.009, brakePitch: 0.0125, turnRoll: 0.0115, maxPitch: 0.065, maxRoll: 0.07, travel: 0.04, wheelRate: 16, bumpGain: 1.05, idle: { amp: 0.0024, hz: 9 }, run: 0.002, steer: 0.5, steerAxles: 1, dust: 0.9 },
+  // Krupp-Daimler (Grande Guerra): caminhão comprido com o canhão alto no meio — vira devagar, rola e demora a assentar
+  aa_truck: { drive: 'wheels', yawRate: 1.15, yaw: S(5, 1), pitch: S(5.8, 0.42), roll: S(5, 0.44), heave: S(7.5, 0.5), accelPitch: 0.0075, brakePitch: 0.0105, turnRoll: 0.01, maxPitch: 0.055, maxRoll: 0.06, travel: 0.036, wheelRate: 13, bumpGain: 0.95, idle: { amp: 0.0022, hz: 8 }, run: 0.0018, steer: 0.45, steerAxles: 1, dust: 0.9 },
   // Antiaérea de lagartas: chassi médio e ágil, torre leve
   aa_tracked: { drive: 'tracks', yawRate: 1.5, yaw: S(6, 1), pitch: S(8, 0.55), roll: S(8.5, 0.6), heave: S(10, 0.62), accelPitch: 0.006, brakePitch: 0.008, turnRoll: 0.005, maxPitch: 0.05, maxRoll: 0.04, travel: 0.022, wheelRate: 17, bumpGain: 0.7, idle: { amp: 0.0016, hz: 11 }, run: 0.0028, steer: 0, steerAxles: 0, dust: 0.9 },
   // Antiaérea 8×8 (Futuro Próximo): plataforma sobre rodas com radar alto — rolagem contida
@@ -88,6 +90,7 @@ export function vehicleClass(type: UnitType, era = 1, modelKey?: string): Vehicl
   // veículos da Grande Guerra: modelo próprio, movimento próprio
   if (modelKey === 'tank~w1') return 'light_tank';
   if (modelKey === 'apc~w1') return 'armored_car';
+  if (modelKey === 'mobile_aa~w1') return 'aa_truck';
   switch (type) {
     case 'mbt':
       return 'mbt';

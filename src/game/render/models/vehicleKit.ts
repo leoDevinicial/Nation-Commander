@@ -482,10 +482,10 @@ export interface PilotVehicle {
   turret: ModelLayers | null;
   turretPivot: V3;
   muzzle: V3;
-  guns?: { layers: ModelLayers; pivot: V3; elev: number; muzzle: V3; recoil: number }[];
+  guns?: { layers: ModelLayers; pivot: V3; elev: number; muzzle: V3; recoil: number; /** Elevação ao mirar no chão; sem ela, o cano fica em `elev`. */ level?: number }[];
   pod?: { layers: ModelLayers; hinge: V3; tubes: V3[]; stowed: number; raised: number };
   turretSlew?: number;
-  shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun';
+  shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun' | 'aa_shell';
   glow?: { at: V3; normal: V3; r: number; color: string }[];
   launchers?: V3[];
   gear: PilotGear;
