@@ -14,11 +14,28 @@ Código: `src/game/render/models/europeHomes.ts`. Só aparência: nenhuma regra 
 | `flanders` | Bélgica | tijolo com faixas claras, fachada estreita com empena em degraus, janela de sacada em madeira |
 | `central` | Alemanha, Áustria-Hungria (Áustria e Hungria) | bloco de aluguel alto, base rusticada, frontões, portal em arco, torreão de esquina; no campo, enxaimel |
 | `britain` | Reino Unido, Canadá, Austrália, Estados Unidos | fileira de tijolo, vergas brancas, janela saliente, chaminés com potes, jardinzinho |
-| `east` | Rússia, Polônia, Finlândia, Romênia, Bulgária, Sérvia, Japão, China | casa de troncos com janela entalhada; na cidade, reboco colorido e telhado de chapa |
-| `med` | Itália, Grécia, Portugal, Espanha, Albânia, Otomano, Brasil, Sião | reboco claro, cantos de pedra, venezianas, telha cerâmica |
+| `east` | Rússia, Polônia, Finlândia, Romênia, Bulgária, Sérvia | casa de troncos com janela entalhada; na cidade, reboco colorido e telhado de chapa |
+| `med` | Itália, Grécia, Portugal, Espanha, Albânia |
+| `japan` | Japão | na cidade, casa de rua (machiya) com treliça de madeira e telha cinza; no campo, telhado de palha e varanda de tábuas |
+| `china` | China | tijolo e telha cinza; casa de pátio com portão no canto; na rua, sobrados de lilong com muro e portal de pedra |
+| `siam` | Sião/Tailândia | madeira sobre estacas com terraço; na cidade, sobrado de comércio com portas de tábua e janelas em arco |
+| `ottoman` | Império Otomano/Turquia | térreo de pedra e andar avançado; na cidade, tábuas deitadas, sacada fechada e beiral largo |
+| `brazil` | Brasil | caiada com varanda e telha de barro; na cidade, porão alto com respiros e platibanda | reboco claro, cantos de pedra, venezianas, telha cerâmica |
 
-**Provisório:** Japão, China, Sião, Império Otomano e Brasil usam a família da região em que começam no mapa Europa ou a
-mais próxima. Não é a arquitetura deles; se o responsável quiser, cada um ganha a sua.
+### Fora da Europa (23/12)
+Pedido do responsável: "não pode ficar exagerado, não pode ter estereótipos, respeito total às culturas". Código em
+`render/models/worldHomes.ts` (peças comuns às duas em `epochHomeKit.ts`). Regras:
+- São as casas comuns de quem morava lá por volta de 1914, com o mesmo grau de detalhe e a mesma paleta envelhecida das europeias.
+- **Fora, de propósito:** templo, santuário, mesquita e igreja (prédio é destruído na guerra), telhado de ponta virada, dragão,
+  lanterna, torii, letreiro e qualquer escrita. A cor da nação fica na folha da porta, como em todas.
+- O residencial são duas fileiras com uma viela no meio, a forma das nagaya, das lilong e das vilas operárias.
+- O estágio 3 (1939) usa o desenho liso comum às outras regiões, com a cor e o telhado de cada país.
+
+Base: artigos da Wikipédia em inglês *Machiya*, *Siheyuan* (portão no canto sudeste, casa principal ao norte), *Shikumen*
+(portal de pedra, pátio estreito, sobrados de 1910–1919) e *Traditional Thai house* (estacas, terraço, beiral comprido).
+As casas otomanas e brasileiras e os sobrados de Bangkok saíram de conhecimento geral. **As fotos de referência não puderam ser
+baixadas** (o Wikimedia recusou por excesso de pedidos): vale o responsável, ou alguém de cada país, conferir.
+Simplificações: um país inteiro cabe num só jeito de construir, e isso não representa todas as regiões dele.
 
 ## Estágios
 

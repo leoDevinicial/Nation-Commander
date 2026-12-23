@@ -21,6 +21,17 @@ describe('moradias da Grande Guerra (23/12)', () => {
     expect(epochStyleOf('W1-FRA')).toBe('france');
     expect(epochStyleOf('W1-DEU')).toBe('central');
     expect(epochStyleOf('W1-ITA')).toBe('med');
+    // fora da Europa, cada país tem a própria casa, nas duas épocas (23/12)
+    for (const [key, style] of [
+      ['W1-JPN', 'japan'],
+      ['W1-CHN', 'china'],
+      ['W1-THA', 'siam'],
+      ['W1-OTT', 'ottoman'],
+      ['W2-TUR', 'ottoman'],
+      ['W1-BRA', 'brazil'],
+      ['W2-BRA', 'brazil'],
+    ] as const)
+      expect(epochStyleOf(key), key).toBe(style);
     expect(epochStyleOf('DEU')).toBeNull();
     expect(epochStyleOf(undefined)).toBeNull();
   });

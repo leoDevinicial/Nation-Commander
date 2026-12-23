@@ -1,8 +1,9 @@
-import * as THREE from 'three';
 import { greatWarOf } from '../../../../shared/data/greatWar.ts';
 import type { ArchStyle } from '../../../../shared/sim/architecture.ts';
 import { K, bush, clothesline, fence, garden, hedge, hipRoof, mix, tree } from './archKit.ts';
-import { layers, type ModelLayers, type PartBuilder } from './kit.ts';
+import { BRICK, IRON, LOG, STONE, TIMBER, balcony, bay, block, chimney, dark, dormer, light, logs, opening, put, timber, yard, type Face, type Hood, type Pal, type Row, type T, type Wall } from './epochHomeKit.ts';
+import { layers, type ModelLayers } from './kit.ts';
+import { WORLD_PAL, WORLD_STYLES, isWorldStyle, worldBlock, worldCottage, worldRow, worldTown, type WorldStyle } from './worldHomes.ts';
 
 /**
  * Moradias europeias de 1914 a 1945 (Grande Guerra, 23/12, referências do responsável; `docs/ARQUITETURA_EPOCA.md`).
@@ -16,10 +17,11 @@ import { layers, type ModelLayers, type PartBuilder } from './kit.ts';
  * Estágio 1 e 2 = 1914 (campo/popular e cidade); 3 em diante = 1939 (liso, janelas largas, casa de subúrbio).
  * Nada de símbolo, letreiro ou bandeira. Frente para +z, chão em y = 0. Só aparência.
  */
-export type EpochStyle = 'france' | 'flanders' | 'central' | 'britain' | 'east' | 'med';
-export const EPOCH_STYLES: readonly EpochStyle[] = ['france', 'flanders', 'central', 'britain', 'east', 'med'];
+type EuropeStyle = 'france' | 'flanders' | 'central' | 'britain' | 'east' | 'med';
+/** As europeias daqui e as cinco de `worldHomes.ts` (Japão, China, Sião, Otomano e Brasil). */
+export type EpochStyle = EuropeStyle | WorldStyle;
+export const EPOCH_STYLES: readonly EpochStyle[] = ['france', 'flanders', 'central', 'britain', 'east', 'med', ...WORLD_STYLES];
 
-/** Quem não é europeu segue a família mais próxima da própria tradição de construir ou da região onde começa no mapa Europa. */
 const COUNTRY_STYLE: Record<string, EpochStyle> = {
   FRA: 'france',
   BEL: 'flanders',
@@ -39,17 +41,17 @@ const COUNTRY_STYLE: Record<string, EpochStyle> = {
   BGR: 'east',
   SRB: 'east',
   YUG: 'east',
-  JPN: 'east',
-  CHN: 'east',
+  JPN: 'japan',
+  CHN: 'china',
   ITA: 'med',
   GRC: 'med',
   PRT: 'med',
   ESP: 'med',
   ALB: 'med',
-  OTT: 'med',
-  TUR: 'med',
-  BRA: 'med',
-  THA: 'med',
+  OTT: 'ottoman',
+  TUR: 'ottoman',
+  BRA: 'brazil',
+  THA: 'siam',
 };
 
 export function epochStyleOf(countryId: string | undefined): EpochStyle | null {
@@ -58,18 +60,13 @@ export function epochStyleOf(countryId: string | undefined): EpochStyle | null {
 }
 export const isEpochStyle = (s: string | null | undefined): s is EpochStyle => !!s && (EPOCH_STYLES as readonly string[]).includes(s);
 
-interface Pal {
-  wall: string;
-  trim: string;
-  roof: string;
-  base: string;
-}
 /**
  * Tom vintage (23/12, pedido do responsável): reboco amarelado, tijolo gasto, telha desbotada e madeira velha. Nem o
  * colorido de antes nem cinza; as molduras são creme envelhecido, perto da parede, para a fachada não virar xadrez.
  */
 /** Quatro tons por região, na ordem do cartão Arquitetura: areia, terra, claro, grafite. */
 const PAL: Record<EpochStyle, readonly Pal[]> = {
+  ...WORLD_PAL,
   france: [
     { wall: '#cdb88e', trim: '#d3c29e', roof: '#606264', base: '#a08e6c' },
     { wall: '#bc9c74', trim: '#cab691', roof: '#676361', base: '#8d765a' },
@@ -107,347 +104,11 @@ const PAL: Record<EpochStyle, readonly Pal[]> = {
     { wall: '#baa27e', trim: '#cab996', roof: '#815948', base: '#83735a' },
   ],
 };
-const LOG = '#7f5f3f';
-const TIMBER = '#4d382b';
-const IRON = '#2f3335';
-const STONE = '#978b76';
-const BRICK = '#7c5648';
-const SHUTTER: Record<EpochStyle, string> = { france: '#768783', flanders: '#48604f', central: '#5f664a', britain: '#d2c3a2', east: '#567481', med: '#465f4c' };
-const dark = (c: string, k = 0.25) => mix(c, '#000000', k);
-const light = (c: string, k = 0.2) => mix(c, '#ffffff', k);
-
-type T = ReturnType<typeof layers>;
-type V3 = [number, number, number];
-type Face = '+z' | '-z' | '+x' | '-x';
-
-/** Uma parede: o centro dela no chão e para onde olha. `u` corre ao longo da parede. */
-interface Wall {
-  x: number;
-  z: number;
-  face: Face;
-}
-const ANG: Record<Face, number> = {
-  '+z': 0,
-  '+x': Math.PI / 2,
-  '-z': Math.PI,
-  '-x': -Math.PI / 2,
-};
-
-/** Peça encostada na parede: `u` ao longo, `y` altura, `o` para fora, `roll` gira no plano da parede. Sem o verso, que ninguém vê. */
-function put(b: PartBuilder, w: Wall, u: number, y: number, o: number, bw: number, bh: number, bt: number, color: string, roll = 0): void {
-  const a = ANG[w.face];
-  const c = Math.round(Math.cos(a));
-  const s = Math.round(Math.sin(a));
-  if (bt <= 0.02) {
-    // vidro e travessa: só a face da frente
-    const f = o + bt / 2;
-    b.add(new THREE.PlaneGeometry(bw, bh), color, {
-      pos: [w.x + u * c + f * s, y, w.z - u * s + f * c],
-      rot: [0, a, roll],
-    });
-    return;
-  }
-  const g = new THREE.BoxGeometry(bw, bh, bt).toNonIndexed();
-  // a última das seis faces da caixa (−z) é o verso
-  for (const k of Object.keys(g.attributes)) {
-    const at = g.getAttribute(k) as THREE.BufferAttribute;
-    g.setAttribute(k, new THREE.BufferAttribute((at.array as Float32Array).slice(0, 30 * at.itemSize), at.itemSize));
-  }
-  g.clearGroups();
-  b.add(g, color, {
-    pos: [w.x + u * c + o * s, y, w.z - u * s + o * c],
-    rot: [0, a, roll],
-  });
-}
-/** Meio disco em relevo (a metade de baixo fica sempre atrás da moldura): arcos e frontões curvos. */
-function disc(b: PartBuilder, w: Wall, u: number, y: number, o: number, r: number, t: number, color: string): void {
-  const a = ANG[w.face];
-  const c = Math.round(Math.cos(a));
-  const s = Math.round(Math.sin(a));
-  const at = (k: number): V3 => [w.x + u * c + k * s, y, w.z - u * s + k * c];
-  b.add(new THREE.CircleGeometry(r, 7, 0, Math.PI), color, {
-    pos: at(o + t / 2),
-    rot: [0, a, 0],
-  });
-  const rim = new THREE.CylinderGeometry(r, r, t, 7, 1, true, -Math.PI / 2, Math.PI);
-  rim.rotateX(Math.PI / 2);
-  rim.rotateZ(Math.PI);
-  b.add(rim, color, { pos: at(o), rot: [0, a, 0] });
-}
-
-type Hood = 'none' | 'flat' | 'tri' | 'arc' | 'arch' | 'band' | 'shutter' | 'carved';
-
-/** Janela com a moldura da região; `y` é o centro. */
-function opening(t: T, w: Wall, u: number, y: number, ww: number, h: number, hood: Hood, trim: string, extra: string, lite = false): void {
-  const b = t.body;
-  if (lite) {
-    // fundos: só moldura e vidro, para sobrar triângulo na fachada
-    put(b, w, u, y, 0.008, ww + 0.05, h + 0.05, 0.03, trim);
-    put(t.glass, w, u, y, 0.022, ww, h, 0.02, '#ffffff');
-    return;
-  }
-  if (hood === 'arch') {
-    disc(b, w, u, y + h / 2, 0.008, ww / 2 + 0.025, 0.03, trim);
-    disc(t.glass, w, u, y + h / 2, 0.02, ww / 2, 0.03, '#ffffff');
-  }
-  put(b, w, u, y, 0.008, ww + 0.05, h + 0.05, 0.03, trim);
-  put(t.glass, w, u, y, 0.022, ww, h, 0.02, '#ffffff');
-  // travessa da janela: escura de longe, dá a escala da época
-  put(b, w, u, y + h * 0.16, 0.034, ww, 0.016, 0.01, trim);
-  put(b, w, u, y - h / 2 - 0.03, 0.03, ww + 0.09, 0.028, 0.07, trim);
-  const top = y + h / 2;
-  if (hood === 'flat') put(b, w, u, top + 0.055, 0.035, ww + 0.12, 0.035, 0.08, trim);
-  else if (hood === 'band') put(b, w, u, top + 0.035, 0.012, ww + 0.1, 0.06, 0.035, extra);
-  else if (hood === 'tri') {
-    put(b, w, u, top + 0.045, 0.03, ww + 0.13, 0.025, 0.07, trim);
-    for (const s of [-1, 1]) put(b, w, u + s * (ww + 0.1) * 0.25, top + 0.085, 0.03, (ww + 0.12) * 0.56, 0.026, 0.07, trim, -s * 0.42);
-  } else if (hood === 'arc') {
-    // frontão curvo: arco claro com o fundo na cor do barrado
-    disc(b, w, u, top + 0.005, 0.02, ww * 0.5 + 0.02, 0.05, trim);
-    disc(b, w, u, top + 0.012, 0.028, ww * 0.5 - 0.02, 0.05, extra);
-    put(b, w, u, y, 0.03, ww + 0.05, h, 0.012, trim);
-    put(t.glass, w, u, y, 0.036, ww, h, 0.02, '#ffffff');
-  } else if (hood === 'shutter') for (const s of [-1, 1]) put(b, w, u + s * (ww * 0.78 + 0.03), y, 0.022, ww * 0.5, h + 0.03, 0.025, extra);
-  else if (hood === 'carved') {
-    // moldura entalhada: tábuas pintadas dos lados e o topo recortado
-    for (const s of [-1, 1]) put(b, w, u + s * (ww / 2 + 0.045), y, 0.024, 0.045, h + 0.08, 0.03, extra);
-    put(b, w, u, top + 0.055, 0.028, ww + 0.19, 0.05, 0.04, extra);
-    put(b, w, u, top + 0.1, 0.028, ww * 0.55, 0.05, 0.035, trim);
-  }
-}
-
-/** Sacada com guarda-corpo de ferro. */
-function balcony(b: PartBuilder, w: Wall, u: number, y: number, bw: number, out = 0.16, slab = '#cdbd9a'): void {
-  put(b, w, u, y, out / 2, bw, 0.03, out, slab);
-  put(b, w, u, y + 0.15, out - 0.01, bw, 0.016, 0.016, IRON);
-  const n = Math.max(3, Math.round(bw / 0.1));
-  for (let i = 0; i <= n; i++) put(b, w, u - bw / 2 + 0.008 + (i * (bw - 0.016)) / n, y + 0.08, out - 0.01, 0.01, 0.14, 0.01, IRON);
-  for (const s of [-1, 1]) put(b, w, u + s * (bw / 2 - 0.008), y + 0.15, out / 2, 0.014, 0.016, out, IRON);
-}
-
-/** Chaminé de tijolo com potes de barro. */
-function chimney(b: PartBuilder, x: number, y: number, z: number, h: number, pots = 2, color = BRICK, w = 0.13): void {
-  const len = Math.max(w, pots * 0.085 + 0.04);
-  b.box(w, h, len, color, [x, y + h / 2, z]);
-  b.box(w + 0.04, 0.035, len + 0.04, dark(color, 0.12), [x, y + h, z]);
-  for (let i = 0; i < pots; i++) b.cyl(0.022, 0.03, 0.09, '#a26c50', [x, y + h + 0.06, z + (i - (pots - 1) / 2) * 0.085], undefined, 6);
-}
-
-/** Lucarna: janelinha em pé no telhado, com o seu telhadinho. */
-function dormer(t: T, x: number, y: number, z: number, trim: string, roof: string, w = 0.2): void {
-  t.body.box(w, 0.24, 0.2, trim, [x, y + 0.1, z - 0.08]);
-  t.body.gable(0.26, w + 0.07, 0.09, roof, [x, y + 0.22, z - 0.08], Math.PI / 2);
-  t.glass.box(w * 0.6, 0.15, 0.02, '#ffffff', [x, y + 0.11, z + 0.026]);
-}
-
-type RoofKind = 'gable' | 'front' | 'hip' | 'mansard' | 'steps' | 'flat';
-
-interface Block {
-  x: number;
-  z: number;
-  w: number;
-  d: number;
-  floors: number;
-  fh: number;
-  /** Altura extra do térreo (loja, porão alto). */
-  ground?: number;
-  p: Pal;
-  roof: RoofKind;
-  pitch: number;
-  bays: number;
-  sideBays?: number;
-  /** Janela por andar (0 = térreo); o último vale para os de cima. */
-  hoods: readonly Hood[];
-  extra?: string;
-  /** Lado com vizinho encostado: parede cega. */
-  blind?: 'x' | 'none';
-  winW?: number;
-  winH?: number;
-  rustic?: boolean;
-  quoins?: boolean;
-  bands?: boolean;
-  door?: 'arch' | 'plain' | 'shop' | null;
-  doorBay?: number;
-  back?: boolean;
-  eave?: number;
-}
-
-/** Corpo de um prédio: base, paredes, janelas dos quatro lados, cornija e telhado. Devolve a altura da parede e a do cume. */
-function block(t: T, o: Block): { eave: number; top: number; front: Wall } {
-  const { body: b, accent: a, glass: g } = t;
-  const { x, z, w, d, p, fh } = o;
-  const g0 = o.ground ?? 0;
-  const y0 = 0.05;
-  const H = o.floors * fh + g0;
-  const wall = o.p.wall;
-  b.box(w, H, d, wall, [x, y0 + H / 2, z]);
-  b.box(w + 0.04, 0.1, d + 0.04, p.base, [x, y0 + 0.05, z]);
-  const front: Wall = { x, z: z + d / 2, face: '+z' };
-  const rear: Wall = { x, z: z - d / 2, face: '-z' };
-  const right: Wall = { x: x + w / 2, z, face: '+x' };
-  const left: Wall = { x: x - w / 2, z, face: '-x' };
-  if (o.rustic) {
-    b.box(w + 0.025, fh + g0 - 0.04, d + 0.025, p.base, [x, y0 + (fh + g0 - 0.04) / 2, z]);
-    for (let i = 1; i < 4; i++) b.box(w + 0.034, 0.014, d + 0.034, dark(p.base, 0.22), [x, y0 + (i * (fh + g0)) / 4, z]);
-  }
-  // cintas entre os andares e a cornija
-  for (let f = 1; f < o.floors; f++) if (o.bands || f === 1) b.box(w + 0.05, 0.028, d + 0.05, p.trim, [x, y0 + g0 + f * fh, z]);
-  const eave = y0 + H;
-  if (o.roof !== 'gable' && o.roof !== 'front') b.box(w + 0.1, 0.05, d + 0.1, p.trim, [x, eave - 0.02, z]);
-  if (o.quoins)
-    for (const sx of [-1, 1])
-      for (let y = y0 + 0.12, i = 0; y < eave - 0.06; y += 0.11, i++) b.box(i % 2 ? 0.1 : 0.15, 0.085, i % 2 ? 0.15 : 0.1, light(p.base, 0.12), [x + sx * (w / 2 - 0.035), y, z + d / 2 - 0.035]);
-  const ww = o.winW ?? 0.16;
-  const wh = o.winH ?? 0.27;
-  const doorBay = o.doorBay ?? Math.floor(o.bays / 2);
-  const hood = (f: number) => {
-    const h = o.hoods[Math.min(f, o.hoods.length - 1)] ?? 'none';
-    // no último andar o frontão bateria na cornija
-    return f > 0 && f === o.floors - 1 && (h === 'tri' || h === 'arc') ? 'none' : h;
-  };
-  const at = (n: number, len: number, i: number) => -len / 2 + ((i + 0.5) * len) / n;
-  for (let f = 0; f < o.floors; f++) {
-    const y = y0 + (f ? g0 : g0 / 2) + f * fh + fh * 0.53;
-    for (let i = 0; i < o.bays; i++) {
-      if (f === 0 && o.door !== null && (i === doorBay || o.door === 'shop')) continue;
-      opening(t, front, at(o.bays, w, i), y, ww, wh, hood(f), p.trim, o.extra ?? p.base);
-    }
-    if (o.back !== false) for (let i = 0; i < Math.max(1, o.bays - 1); i++) opening(t, rear, at(Math.max(1, o.bays - 1), w, i), y, ww, wh * 0.9, 'none', p.trim, p.base, true);
-    if (o.blind !== 'x')
-      for (let i = 0; i < (o.sideBays ?? 2); i++) for (const s of [right, left]) opening(t, s, at(o.sideBays ?? 2, d, i), y, ww, wh, f === 0 ? hood(0) : hood(f), p.trim, o.extra ?? p.base);
-  }
-  // porta: a folha leva a cor da nação
-  const du = at(o.bays, w, doorBay);
-  const dh = Math.min(fh + g0 - 0.12, 0.4);
-  if (o.door === 'shop') {
-    // vitrine de esquina: vidro largo, moldura de madeira e toldo, sem letreiro
-    put(b, front, 0, y0 + 0.24, 0.02, w - 0.12, 0.4, 0.05, dark(p.base, 0.45));
-    put(g, front, -w * 0.13, y0 + 0.26, 0.05, w * 0.56, 0.26, 0.02, '#ffffff');
-    put(b, front, w * 0.32, y0 + 0.2, 0.05, 0.17, 0.34, 0.02, '#4a3324');
-    // toldo de lona cinza; a cor da nação fica só na barra
-    put(b, front, -w * 0.1, y0 + 0.45, 0.11, w * 0.68, 0.03, 0.2, '#6a5c47');
-    put(a, front, -w * 0.1, y0 + 0.425, 0.2, w * 0.68, 0.045, 0.024, '#ffffff');
-  } else if (o.door === 'arch') {
-    disc(b, front, du, y0 + 0.05 + dh * 0.72, 0.02, 0.17, 0.06, p.trim);
-    put(b, front, du, y0 + 0.05 + dh * 0.36, 0.02, 0.34, dh * 0.72, 0.06, p.trim);
-    disc(b, front, du, y0 + 0.05 + dh * 0.72, 0.03, 0.125, 0.06, '#2b2622');
-    put(a, front, du, y0 + 0.05 + dh * 0.36, 0.04, 0.25, dh * 0.72, 0.05, '#ffffff');
-  } else if (o.door === 'plain') {
-    put(b, front, du, y0 + 0.05 + dh / 2, 0.01, 0.24, dh + 0.04, 0.035, p.trim);
-    put(a, front, du, y0 + 0.05 + dh / 2 - 0.03, 0.028, 0.17, dh - 0.06, 0.03, '#ffffff');
-    put(b, front, du, y0 + 0.035, 0.08, 0.3, 0.07, 0.16, light(p.base, 0.15));
-  }
-  // telhado
-  const e = o.eave ?? 0.07;
-  let top = eave + o.pitch;
-  const r = p.roof;
-  if (o.roof === 'gable') {
-    // empena na cor da parede e as duas águas por cima
-    b.gable(w, d, o.pitch, wall, [x, eave, z]);
-    const run = d / 2 + e;
-    const ang = Math.atan2(o.pitch, d / 2);
-    for (const s of [-1, 1]) b.box(w + (o.blind === 'x' ? 0.0 : e * 2), 0.045, run / Math.cos(ang), r, [x, eave + o.pitch + 0.02 - (Math.tan(ang) * run) / 2, z + (s * run) / 2], [s * ang, 0, 0]);
-    b.box(w + (o.blind === 'x' ? 0 : e * 2), 0.04, 0.07, dark(r, 0.18), [x, top + 0.035, z]);
-  } else if (o.roof === 'front' || o.roof === 'steps') {
-    b.gable(d, w, o.pitch, wall, [x, eave, z], Math.PI / 2);
-    const over = o.roof === 'steps' ? 0 : e;
-    const run = w / 2 + (o.blind === 'x' ? 0 : e);
-    const ang = Math.atan2(o.pitch, w / 2);
-    for (const s of [-1, 1])
-      b.box(
-        run / Math.cos(ang),
-        0.045,
-        d + over * 2 - (o.roof === 'steps' ? 0.08 : 0),
-        r,
-        [x + (s * run) / 2, eave + o.pitch + 0.02 - (Math.tan(ang) * run) / 2, z - (o.roof === 'steps' ? 0.04 : 0)],
-        [0, 0, -s * ang],
-      );
-    if (o.roof === 'steps') {
-      // empena em degraus, com capas claras e o pináculo
-      const n = 4;
-      const sh = (o.pitch + 0.1) / n;
-      for (let i = 0; i < n; i++) {
-        const sw = w * (1 - i / n);
-        put(b, front, 0, eave + sh * (i + 0.5), -0.03, sw, sh, 0.09, wall);
-        for (const s of [-1, 1]) put(b, front, s * (sw / 2 - w / n / 4), eave + sh * (i + 1) + 0.012, -0.03, w / n / 2 + 0.02, 0.028, 0.12, p.trim);
-      }
-      put(b, front, 0, eave + sh * n + 0.07, -0.03, 0.06, 0.14, 0.07, p.trim);
-      top = eave + sh * n + 0.14;
-    }
-    opening(t, front, 0, eave + o.pitch * 0.34, ww * 0.9, wh * 0.62, o.roof === 'steps' ? 'arch' : 'none', p.trim, p.base);
-  } else if (o.roof === 'hip') {
-    // encostado nos vizinhos, o beiral não passa da divisa
-    const ex = o.blind === 'x' ? 0.02 : e * 2;
-    hipRoof(b, w + ex, d + e * 2, o.pitch, r, [x, eave + 0.005, z]);
-    if (e > 0.1) b.box(w + ex * 0.85, 0.03, d + e * 1.7, dark(p.trim, 0.3), [x, eave - 0.005, z]);
-  } else if (o.roof === 'mansard') {
-    const h1 = o.pitch * 0.72;
-    const inset = 0.13;
-    const pts: V3[] = [];
-    for (const sx of [-1, 1])
-      for (const sz of [-1, 1]) pts.push([x + sx * (w / 2 + 0.03), eave, z + sz * (d / 2 + 0.03)], [x + sx * (w / 2 - (o.blind === 'x' ? 0.02 : inset)), eave + h1, z + sz * (d / 2 - inset)]);
-    b.convex(pts, r);
-    hipRoof(b, w - (o.blind === 'x' ? 0.02 : inset * 2) + 0.04, d - inset * 2 + 0.04, o.pitch - h1, light(r, 0.1), [x, eave + h1, z]);
-    for (let i = 0; i < o.bays; i++)
-      if (o.bays < 4 || i % 2 === 0 || o.bays % 2 === 0) dormer(t, x + at(o.bays, w, i), eave + (o.pitch < 0.4 ? -0.04 : 0.01), z + d / 2 - 0.02, p.trim, dark(r, 0.1), 0.18);
-  } else {
-    b.box(w + 0.06, 0.1, d + 0.06, p.trim, [x, eave + 0.03, z]);
-    b.box(w - 0.06, 0.02, d - 0.06, '#766d5e', [x, eave + 0.08, z]);
-    top = eave + 0.1;
-  }
-  return { eave, top, front };
-}
-
-/** Enxaimel: travessas, montantes e escoras de madeira escura sobre o reboco. */
-function timber(b: PartBuilder, w: Wall, len: number, y0: number, h: number, bays: number): void {
-  for (const y of [y0 + 0.02, y0 + h - 0.02]) put(b, w, 0, y, 0.012, len, 0.04, 0.03, TIMBER);
-  for (let i = 0; i <= bays; i++) put(b, w, -len / 2 + 0.02 + (i * (len - 0.04)) / bays, y0 + h / 2, 0.012, 0.035, h, 0.03, TIMBER);
-  for (const s of [-1, 1]) put(b, w, s * (len / 2 - len / bays / 2), y0 + h / 2, 0.011, 0.03, h * 1.08, 0.026, TIMBER, s * 0.5);
-}
-
-/** Troncos encaixados: linhas horizontais e as pontas cruzadas nos cantos. */
-function logs(b: PartBuilder, x: number, z: number, w: number, d: number, y0: number, h: number, color: string): void {
-  const n = Math.round(h / 0.085);
-  for (let i = 0; i < n; i++) {
-    const y = y0 + ((i + 0.5) * h) / n;
-    if (i % 2) b.box(w + 0.025, 0.03, d + 0.025, dark(color, 0.22), [x, y, z]);
-    for (const s of [-1, 1]) {
-      if (i % 2) b.box(w + 0.16, 0.05, 0.06, light(color, 0.12), [x, y, z + s * (d / 2 - 0.03)]);
-      else b.box(0.06, 0.05, d + 0.16, light(color, 0.12), [x + s * (w / 2 - 0.03), y, z]);
-    }
-  }
-}
-
-/** Janela saliente (bay window) de um ou mais andares, com três faces. */
-function bay(t: T, front: Wall, u: number, y0: number, h: number, w: number, out: number, color: string, trim: string, cap: string | null): void {
-  const b = t.body;
-  const x = front.x + u;
-  const z = front.z;
-  const prof = (k: number): [number, number][] => [
-    [-w / 2 - k, 0],
-    [-w * 0.28 - k * 0.6, out + k],
-    [w * 0.28 + k * 0.6, out + k],
-    [w / 2 + k, 0],
-  ];
-  b.plan(prof(0), h, color, [x, y0, z]);
-  const floors = Math.max(1, Math.round(h / 0.42));
-  for (let f = 0; f < floors; f++) {
-    const y = y0 + ((f + 0.55) * h) / floors;
-    t.glass.plan(prof(0.008), (h / floors) * 0.56, '#ffffff', [x, y - (h / floors) * 0.28, z]);
-    for (const s of [-1, 1]) {
-      b.box(0.035, (h / floors) * 0.6, 0.035, trim, [x + s * w * 0.28, y, z + out + 0.002]);
-    }
-    b.plan(prof(0.02), 0.03, trim, [x, y + (h / floors) * 0.3, z]);
-    b.plan(prof(0.025), 0.03, trim, [x, y - (h / floors) * 0.31, z]);
-  }
-  if (cap) b.convex([...prof(0.04).map(([px, pz]): V3 => [x + px, y0 + h, z + pz]), [x - w * 0.24, y0 + h + 0.13, z], [x + w * 0.24, y0 + h + 0.13, z]], cap);
-}
-
-function yard(b: PartBuilder, half: number, color: string = K.lawnDark): void {
-  b.box(half * 2, 0.05, half * 2, color, [0, 0.025, 0]);
-}
-
+const SHUTTER: Record<EuropeStyle, string> = { france: '#768783', flanders: '#48604f', central: '#5f664a', britain: '#d2c3a2', east: '#567481', med: '#465f4c' };
 // ------------------------------------------------------------------ casa do campo (estágio 1)
+
+/** Quintal com muro baixo em vez de cerca de madeira. */
+const WALLED: readonly EpochStyle[] = ['med', 'france', 'china', 'ottoman', 'brazil'];
 
 function cottage(t: T, r: EpochStyle, s: ArchStyle, x = 0): number {
   const { body: b, accent: a } = t;
@@ -468,7 +129,8 @@ function cottage(t: T, r: EpochStyle, s: ArchStyle, x = 0): number {
     winH: 0.2,
   };
   let k: { eave: number; top: number; front: Wall };
-  if (r === 'central') {
+  if (isWorldStyle(r)) k = { ...worldCottage(t, r, P, s, x), eave: 0, front: { x, z: 0, face: '+z' } };
+  else if (r === 'central') {
     const p = { ...P, wall: '#cdb990', base: STONE };
     k = block(t, {
       ...base,
@@ -569,31 +231,19 @@ function cottage(t: T, r: EpochStyle, s: ArchStyle, x = 0): number {
   b.box(0.22, 0.012, 0.62, K.path, [x, 0.057, 0.58]);
   garden(b, x - 0.52, 0.58, 0.5, 0.36);
   clothesline(b, a, x + 0.52, 0.5, 0.42);
-  if (r !== 'britain') fence(b, r === 'med' || r === 'france' ? 'wall' : 'picket', [x - 0.86, 0.86], [x - 0.16, 0.86], r === 'med' || r === 'france' ? '#a9a08e' : '#816a4d', 0.05);
+  if (r === 'japan') hedge(b, [x - 0.86, 0.86], [x - 0.16, 0.86], 0.14, 0.09, 0.05);
+  else if (r !== 'britain') fence(b, WALLED.includes(r) ? 'wall' : 'picket', [x - 0.86, 0.86], [x - 0.16, 0.86], WALLED.includes(r) ? '#a9a08e' : '#816a4d', 0.05);
   tree(b, x + 0.7, -0.72, 0.8, K.leaf, 0.05);
   return k.top + 0.2;
 }
 
 // ------------------------------------------------------------------ fachadas da cidade
 
-interface Row {
-  x: number;
-  z: number;
-  w: number;
-  d: number;
-  floors: number;
-  /** Popular (sem enfeite) ou ornamentada. */
-  fine: boolean;
-  s: ArchStyle;
-  seed: number;
-  shop?: boolean;
-  open?: boolean;
-}
-
 /** Um prédio de rua no jeito da região, com vizinhos encostados dos dois lados (salvo `open`). */
 function rowHouse(t: T, r: EpochStyle, o: Row): number {
   const { body: b } = t;
   const P = PAL[r][o.s.p % 4]!;
+  if (isWorldStyle(r)) return worldRow(t, r, P, o);
   const balc = o.s.f === 1;
   const n = (k: number) => Math.max(1, Math.round(o.w / k));
   const blind = o.open ? ('none' as const) : ('x' as const);
@@ -766,6 +416,7 @@ function rowHouse(t: T, r: EpochStyle, o: Row): number {
 
 function townHouse(t: T, r: EpochStyle, s: ArchStyle): number {
   const { body: b } = t;
+  if (isWorldStyle(r)) return worldTown(t, r, PAL[r], s);
   let top: number;
   if (r === 'britain') {
     // par de casas geminadas, espelhadas em cor
@@ -844,17 +495,21 @@ function townHouse(t: T, r: EpochStyle, s: ArchStyle): number {
 
 // ------------------------------------------------------------------ entreguerras (estágio 3 em diante)
 
+/** Tijolo à vista também nos anos 1930. */
+const BRICKED: readonly EpochStyle[] = ['britain', 'flanders', 'china'];
+
 /** Casa de subúrbio dos anos 1930: menos enfeite, telhado marcado, janela larga e garagem nenhuma. */
 function suburban(t: T, r: EpochStyle, s: ArchStyle): number {
   const { body: b } = t;
   const P = PAL[r][s.p % 4]!;
   const smooth: Pal = {
     ...P,
-    wall: r === 'britain' || r === 'flanders' ? P.wall : light(P.wall, 0.3),
+    wall: BRICKED.includes(r) ? P.wall : light(P.wall, 0.3),
     trim: '#dccdac',
-    base: r === 'britain' || r === 'flanders' ? dark(P.wall, 0.15) : P.base,
+    base: BRICKED.includes(r) ? dark(P.wall, 0.15) : P.base,
   };
-  const flat = r === 'flanders' || (r === 'med' && s.f === 1);
+  const flat = r === 'flanders' || r === 'ottoman' || ((r === 'med' || r === 'brazil') && s.f === 1);
+  const low = r === 'med' || r === 'brazil';
   const w = 1.36;
   const k = block(t, {
     x: 0,
@@ -865,10 +520,10 @@ function suburban(t: T, r: EpochStyle, s: ArchStyle): number {
     fh: 0.42,
     p: smooth,
     roof: flat ? 'flat' : r === 'central' && s.r === 0 ? 'gable' : 'hip',
-    pitch: r === 'med' ? 0.24 : r === 'central' ? 0.46 : 0.42,
+    pitch: low ? 0.24 : r === 'central' ? 0.46 : 0.42,
     bays: 4,
     sideBays: 1,
-    hoods: r === 'med' ? ['none', 'shutter'] : ['none'],
+    hoods: low ? ['none', 'shutter'] : ['none'],
     extra: SHUTTER.med,
     winW: 0.22,
     winH: 0.2,
@@ -910,10 +565,10 @@ function suburban(t: T, r: EpochStyle, s: ArchStyle): number {
 function estate(t: T, r: EpochStyle, s: ArchStyle): number {
   const { body: b, glass: g } = t;
   const P = PAL[r][s.p % 4]!;
-  const brick = r === 'britain' || r === 'flanders';
+  const brick = BRICKED.includes(r);
   const wall = brick ? P.wall : light(P.wall, 0.42);
   yard(b, 1.9, K.lawn);
-  const floors = 4;
+  const floors = r === 'japan' || r === 'siam' ? 3 : 4;
   const fh = 0.42;
   let top = 0;
   const bar = (x: number, z: number, w: number, d: number, main: Face) => {
@@ -939,7 +594,7 @@ function estate(t: T, r: EpochStyle, s: ArchStyle): number {
       for (let f = 0; f < floors; f++) {
         const y = 0.05 + f * fh + fh * 0.56;
         for (let i = 0; i < n; i++)
-          opening(t, wl, -len / 2 + ((i + 0.5) * len) / n, y, len === long ? 0.27 : 0.2, 0.2, r === 'med' ? 'shutter' : 'none', '#dccdac', SHUTTER.med, wl.face !== '+z' && wl.face !== main);
+          opening(t, wl, -len / 2 + ((i + 0.5) * len) / n, y, len === long ? 0.27 : 0.2, 0.2, r === 'med' || r === 'brazil' ? 'shutter' : 'none', '#dccdac', SHUTTER.med, wl.face !== '+z' && wl.face !== main);
       }
       // escada com janela corrida e as sacadas brancas empilhadas no lado principal
       if (wl.face === main) {
@@ -978,6 +633,7 @@ function estate(t: T, r: EpochStyle, s: ArchStyle): number {
 function tenement(t: T, r: EpochStyle, s: ArchStyle, fine: boolean): number {
   const { body: b, accent: a } = t;
   yard(b, 1.92, '#a39a88');
+  if (isWorldStyle(r)) return worldBlock(t, r, PAL[r], s, fine);
   const floors = { france: 5, flanders: 4, central: 5, britain: 4, east: 3, med: 4 }[r] - (fine ? 0 : 1);
   const d = 1.05;
   const z = 1.15;
@@ -1162,7 +818,7 @@ export function epochLotModel(r: EpochStyle, variant: number, level: number, sta
     if (st === 3) {
       if (tall) {
         // prédio liso dos anos 1930 encostado nos vizinhos
-        const wall = r === 'britain' || r === 'flanders' ? P.wall : light(P.wall, 0.4);
+        const wall = BRICKED.includes(r) ? P.wall : light(P.wall, 0.4);
         const k = block(t, {
           x: 0,
           z: -0.05,
@@ -1188,7 +844,7 @@ export function epochLotModel(r: EpochStyle, variant: number, level: number, sta
         }
       } else suburban(t, r, s);
     } else if (tall) {
-      const floors = { france: 4, flanders: 4, central: 4, britain: 3, east: 3, med: 3 }[r] + (st === 2 && v === 0 ? 1 : 0);
+      const floors = { france: 4, flanders: 4, central: 4, britain: 3, east: 3, med: 3, japan: 2, china: 2, siam: 2, ottoman: 3, brazil: 2 }[r] + (st === 2 && v === 0 ? 1 : 0);
       if (r === 'flanders' || r === 'britain') {
         rowHouse(t, r, {
           x: -0.49,
