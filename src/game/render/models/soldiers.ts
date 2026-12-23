@@ -1,3 +1,4 @@
+import { GRIP_HANDS } from './gripHands.ts';
 import * as THREE from 'three';
 import { poseArm, type ArmBones } from '../armRig.ts';
 import { HEAD_COLORS, type HeadLook } from './headgear.ts';
@@ -37,7 +38,7 @@ const SHOULDER: V3 = [0, 0.3, 0];
 /** Afastamento lateral de cada perna. */
 const HIP_Z = 0.058;
 
-export type Kit = 'rifle' | 'mg' | 'at' | 'loader' | 'detector' | 'sapper' | 'tape' | 'scout' | 'sf' | 'spy' | 'sniper' | 'spotter' | 'gunner';
+export type Kit = 'rifle' | 'mg' | 'at' | 'loader' | 'detector' | 'sapper' | 'tape' | 'scout' | 'sf' | 'spy' | 'sniper' | 'spotter' | 'gunner' | 'mg_gunner' | 'mg_loader';
 
 interface Uniform {
   /** Camisa e calça. */
@@ -240,6 +241,9 @@ export const WEAPON_PROFILES = {
   detector: { freq: 9, damp: 0.8, heave: 0.8, kick: 0, back: 0, rest: 0, shove: 0 },
   // maleta (espião, 14/12): balanço macio e contido, sem chacoalhar (andar furtivo)
   briefcase: { freq: 5, damp: 0.62, heave: 1.1, kick: 0, back: 0, rest: 0, shove: 0 },
+  // Equipe de Metralhadora (23/12): a arma apoiada no tripé quase não mexe o atirador; o municiador só guia a fita
+  vickers: { freq: 8, damp: 0.8, heave: 0.8, kick: 0.4, back: 0, rest: 1, shove: 0.5 },
+  belt: { freq: 8, damp: 0.85, heave: 0.7, kick: 0, back: 0, rest: 1, shove: 0 },
   // granada nas mãos (municiador do obuseiro, 19/12): pesada, firme junto ao peito
   shell: { freq: 7, damp: 0.85, heave: 0.7, kick: 0, back: 0, rest: 0, shove: 0 },
 } satisfies Record<string, WeaponProfile>;
@@ -560,6 +564,8 @@ const RIFLE_HANDS = { r: [0.2, 0.006, 0.07] as V3, l: [0.35, 0.02, 0.062] as V3,
  */
 /** Fuzil de precisão (17/12): a mão direita na empunhadura e a esquerda bem à frente, no guarda-mão comprido. */
 const MARKSMAN_HANDS = { r: [0.205, 0.004, 0.07] as V3, l: [0.42, 0.016, 0.062] as V3, er: [0.05, -0.125, 0.2] as V3, el: [0.22, -0.095, -0.05] as V3 };
+/** Equipe de Metralhadora (23/12): as duas mãos lado a lado, nos punhos da arma, nas pernas do tripé ou na fita. */
+const GRIPS_POSE = { r: [GRIP_HANDS.x, GRIP_HANDS.y, GRIP_HANDS.half] as V3, l: [GRIP_HANDS.x, GRIP_HANDS.y, -GRIP_HANDS.half] as V3, er: [0.03, -0.14, 0.19] as V3, el: [0.03, -0.14, -0.19] as V3 };
 const BREN_BUTT: V3 = [0.035, 0.062, 0.068];
 const BREN_HANDS = { r: [0.18, 0.012, 0.068] as V3, l: [0.33, 0.034, 0.064] as V3, er: [0.05, -0.12, 0.2] as V3, el: [0.19, -0.09, -0.05] as V3 };
 /** Metralhadora: mais pesada, a mão esquerda segura por baixo, perto da caixa. */
@@ -731,6 +737,8 @@ function baseLook(kit: Kit, slot: number): Look {
       return { head: { mask: 'balaclava', maskColor: K.knitCharcoal, helmet: 'combat', helmetColor: ARMY_HELMET, eyes: 'goggles' }, vest: 'plate', pack: false };
     // guarnição do obuseiro (19/12): capacete, abafador de ouvido (o tiro é alto) e colete leve, sem mochila
     case 'gunner':
+    case 'mg_gunner':
+    case 'mg_loader':
       return slot % 2
         ? { head: { mask: 'shemagh', maskColor: K.knitCoyote, helmet: 'combat', helmetColor: ARMY_HELMET_B, eyes: 'glasses', earPro: true }, vest: 'rig', pack: false }
         : { head: { mask: 'balaclava', maskColor: K.knitOlive, helmet: 'combat', helmetColor: ARMY_HELMET, eyes: 'none', earPro: true }, vest: 'rig', pack: false };
@@ -801,7 +809,7 @@ function binocularArms(): { arms: ArmBuild; muzzle: V3 } {
  * para quase todos, o de luneta para o atirador e o fuzil antitanque; nada de colete, rádio de mochila ou detector.
  */
 function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
-  const load: EpochLoad = kit === 'rifle' || kit === 'sf' ? (slot === 1 ? 'roll' : slot === 2 ? 'light' : 'pack') : kit === 'loader' ? 'pack' : kit === 'gunner' ? 'none' : 'light';
+  const load: EpochLoad = kit === 'rifle' || kit === 'sf' ? (slot === 1 ? 'roll' : slot === 2 ? 'light' : 'pack') : kit === 'loader' ? 'pack' : kit === 'gunner' || kit === 'mg_gunner' || kit === 'mg_loader' ? 'none' : 'light';
   const arms = (hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => V3): { arms: ArmBuild; muzzle: V3 } => {
     let muzzle: V3 = [0.5, 0, 0];
     const built = epochArms(u, SHOULDER_JOINT, hands, (b) => void (muzzle = held(b)));
@@ -865,6 +873,9 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
           return [0.5, -0.05, 0];
         }),
       );
+    case 'mg_gunner':
+    case 'mg_loader':
+      return def(kit === 'mg_gunner' ? 'vickers' : 'belt', 0, () => arms(GRIPS_POSE, () => [0.5, 0, 0]));
     default:
       return def('rifle', -0.42, rifle);
   }
@@ -1031,6 +1042,10 @@ function kitBase(kit: Kit, slot: number): Omit<KitDef, 'head'> {
             return [0.5, -0.05, 0];
           }),
       };
+    case 'mg_gunner':
+    case 'mg_loader':
+      // só existe na Grande Guerra (`epochKit`); aqui, a farda de hoje para quem monta o modelo sem exército
+      return { uniform: 'army', torso: torsoKey, arms: kit === 'mg_gunner' ? 'vickers' : 'belt', carry: 0, buildTorso: () => body(() => {}), buildArms: () => armsWith(u, GRIPS_POSE, () => [0.5, 0, 0]) };
     case 'sf':
       return {
         uniform: 'sf',

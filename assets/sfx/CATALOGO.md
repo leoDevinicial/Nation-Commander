@@ -920,6 +920,7 @@ Originais em `originais/grande-guerra/`. Só tocam na Grande Guerra; o jogo norm
 | `epoca-godsal.mp3` | `godsal-tiro` | 0,17–3,2 s, fade 1,5 s | fuzil antitanque Godsal (`heavy_rifle`) |
 | `epoca-renault-ft17.mp3` | `renault-ft17-tiro` | 0–2,6 s, fade 1,3 s | canhão do FT-17 (`light_gun`) |
 | `epoca-belleville-{1,2}.mp3` | `belleville-rajada` | 2,475–4,1 s e 0,45–2,0 s | rajada de ~0,6 s do blindado (`belleville_mg`), duas variações |
+| `epoca-vickers-{1,2,3}.mp3` | `vickers-rajada` | 4,72–6,2 s; 0,105–0,665 s + 5,34–6,2 s; 2,265–2,855 s + 5,34–6,2 s | rajada de 8 tiros da Equipe de Metralhadora (`vickers_mg`); as três terminam na cauda natural da gravação (`BURSTS`) |
 | `epoca-motor-m1914.mp3` | `krupp-m1914-motor` | laço de 16 s | motor do Krupp-Daimler e do Belleville (`epoch_wheeled`) |
 | `epoca-snipe-decolando.mp3` | `sopwith-snipe-decolando` | 3,65–12,0 s, fade 2,5 s | decolagem do Sopwith Snipe (`biplane_takeoff`); passa pelo ouvido aos ~2,5 s, quando a esquadrilha sai do chão |
 | `epoca-snipe-voando.mp3` | `sopwith-snipe-voando` | 0,3–14,7 s | motor em cruzeiro, no sobrevoo (`biplane`, com `pass` de 6 s) |

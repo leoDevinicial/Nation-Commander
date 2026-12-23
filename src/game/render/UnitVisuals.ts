@@ -17,6 +17,7 @@ import { SHIP_PROFILES, ShipFloat, type ShipClass } from './water/ShipFloat.ts';
 import { waterField } from './water/WaterField.ts';
 import { contactsFor, FLAT_GROUND, VEHICLE_PROFILES, VehicleMotion, vehicleClass, type VehicleGround } from './vehicleMotion.ts';
 import { CargoChutes, SquadChutes } from './parachute.ts';
+import { MgRig } from './mgRig.ts';
 import { TowedRig, type TowedFrame } from './towedRig.ts';
 
 /**
@@ -56,6 +57,10 @@ const gait = {} as Gait;
  * o joelho quase tocar o chão (a mesma cinemática inversa da marcha).
  */
 const KNEEL = { front: 0.2, back: -0.27, toeY: 0.088, toePitch: -1.05, hip: 0.335 };
+/** Sentado atrás da metralhadora (23/12): quadril no chão, joelhos meio dobrados e as pernas abertas em volta do tripé. */
+const SIT = { hip: 0.105, foot: 0.4, splay: 0.36, lean: 0.12 };
+const splayM = new THREE.Matrix4();
+const placeM = new THREE.Matrix4();
 const feet: [FootPose, FootPose] = [{ x: 0, y: 0, pitch: 0, planted: true }, { x: 0, y: 0, pitch: 0, planted: true }];
 const leg: LegAngles = { thigh: 0, shin: 0 };
 const tmpE = new THREE.Euler();
@@ -387,6 +392,7 @@ export class UnitVisual {
   turretAngle = 0;
   /** Obuseiro Rebocado: a peça e a guarnição (o casco é o caminhão). */
   private towed: TowedRig | null = null;
+  private mg: MgRig | null = null;
   /** Peça do Obuseiro Rebocado (D-30 clássico ou M777 moderno), para o som do tiro. */
   get towedVariant(): 'classic' | 'modern' | null {
     return this.towed?.variant ?? null;
@@ -683,6 +689,7 @@ export class UnitVisual {
   /** Obuseiro Rebocado: montagem vinda do snapshot (`UnitSnapshot.lay`/`aim`). */
   setLay(lay: number | undefined, aim: number | undefined): void {
     this.towed?.setLay(lay, aim);
+    this.mg?.setLay(lay, aim);
   }
 
   setEra(era: number): void {
@@ -942,6 +949,12 @@ export class UnitVisual {
       if (p.glass.getAttribute('position')) out.push(inst(p.glass, unitGlassMaterial(), uses[i]!, false));
       return out;
     });
+    if (this.model.mg)
+      this.mg = new MgRig(this.model.mg, (l, count) => {
+        const out = [inst(l.body, bodyMat, count, true)];
+        if (l.accent.getAttribute('position')) out.push(inst(l.accent, accentMaterial(this.owner), count, false));
+        return out;
+      });
     const thighs = m.legs.map((l, i) => inst(l.thigh, bodyMat, legUses[i]!, true));
     const shins = m.legs.map((l, i) => inst(l.shin, bodyMat, legUses[i]!, true));
     const feet = m.legs.map((l, i) => inst(l.foot, bodyMat, legUses[i]!, true));
@@ -1009,9 +1022,15 @@ export class UnitVisual {
     // rumo do corpo: segue o da tropa com atraso (a simulação vira de uma vez); a velocidade de giro inclina na curva
     // furtivo (espião, 14/12): tudo mais macio (vira em arco, arranca e para sem tranco)
     const sneak = sq.men[0]?.def.stealth ?? 0;
-    const wantYaw = -this.facing;
+    const mg = this.mg;
+    if (mg) {
+      // Equipe de Metralhadora: quem mira é a arma no tripé (`mgRig.ts`); os soldados ficam nos postos
+      mg.step(dt, aimRel === null ? null : this.facing - aimRel);
+      aimRel = null;
+    }
+    const wantYaw = mg ? -mg.heading(this.facing) : -this.facing;
     const dYaw = Math.atan2(Math.sin(wantYaw - sq.yaw), Math.cos(wantYaw - sq.yaw));
-    const yawStep = dt > 0 ? dYaw * (1 - Math.exp(-dt * (9 - 4.5 * sneak))) : dYaw;
+    const yawStep = dt > 0 ? dYaw * (1 - Math.exp(-dt * (mg && mg.d > 0.1 ? 3.5 : 9 - 4.5 * sneak))) : dYaw;
     sq.yaw += yawStep;
     if (dt > 0) sq.turn += (yawStep / dt - sq.turn) * (1 - Math.exp(-dt * 6));
     this.body.rotation.y = sq.yaw;
@@ -1041,12 +1060,12 @@ export class UnitVisual {
     // virando parado (13/12): a esquadra dá passinhos no lugar em vez de girar como uma peça só (os pés levantam e
     // pousam onde estão; sem andar, o contato é zero e nada escorrega)
     const turning = (1 - smoothstep(0.04, 0.5, v)) * smoothstep(0.35, 1.4, Math.abs(sq.turn));
-    const vGait = Math.max(v, 0.55 * turning);
+    const vGait = Math.max(v, 0.55 * Math.max(turning, mg ? mg.shuffle : 0));
     const g = gaitFor(vGait, gait, sneak);
     if (vGait > v) g.contact *= v / vGait;
     sq.phase = (sq.phase + g.cadence * dt) % 1;
     // peso da marcha: 0 parado, 1 andando (os pés vão da base parada para o ciclo)
-    const gwSquad = jump ? 0 : Math.max(smoothstep(0.04, 0.5, v), turning);
+    const gwSquad = jump ? 0 : Math.max(smoothstep(0.04, 0.5, v), turning, mg ? mg.shuffle : 0);
     const roll = THREE.MathUtils.clamp(-sq.turn * v * 0.035, -0.14, 0.14);
     const L1 = LEG.thigh;
     for (let i = 0; i < sq.men.length; i++) {
@@ -1062,12 +1081,16 @@ export class UnitVisual {
       const st = man.stance;
       const wantKneel = d.kneel && (aimRel !== null || this.camoHold) && gwSquad < 0.5 ? 1 : 0;
       man.kneel += (wantKneel - man.kneel) * (1 - Math.exp(-dt * (wantKneel ? 4 : 6)));
+      if (mg && i === 1) man.kneel = mg.low(1);
       const kn = smoothstep(0, 1, man.kneel);
       // quadril e pernas (13/12): parado com alvo, a base vira para ele (o tronco só completa); andando, as pernas
       // seguem o rumo. Ao girar a base, os pés dão passos (não escorregam no chão)
       const pelvisWant = aimRel !== null ? THREE.MathUtils.clamp(aimRel, -0.9, 0.9) * 0.6 * (1 - smoothstep(0.04, 0.5, v)) : 0;
       spring(man.pelvis, pelvisWant, 6, 1, dt);
-      const gw = Math.max(gwSquad, smoothstep(0.25, 1.1, Math.abs(man.pelvis.v)) * (1 - smoothstep(0.04, 0.5, v)));
+      // postos da metralhadora: o atirador senta (`sit`), o municiador ajoelha
+      const seat = mg ? mg.low(i) : 0;
+      const sit = i === 0 ? seat : 0;
+      const gw = Math.max(gwSquad, smoothstep(0.25, 1.1, Math.abs(man.pelvis.v)) * (1 - smoothstep(0.04, 0.5, v))) * (1 - seat);
       // troca de apoio parado: o quadril vai devagar de uma perna para a outra
       const shift = Math.sin(sq.clock * 0.31 * pr.tempo + man.seed) * 0.011 * (1 - gw) * (1 - st) * (1 - 0.5 * sneak);
       for (let j = 0; j < 2; j++) {
@@ -1084,6 +1107,11 @@ export class UnitVisual {
           f.y += ((j === 0 ? LEG.sole : KNEEL.toeY) - f.y) * kn;
           f.pitch += ((j === 0 ? 0 : KNEEL.toePitch) - f.pitch) * kn;
         }
+        if (sit > 0) {
+          f.x += (SIT.foot - (j === 0 ? 0 : 0.03) - f.x) * sit;
+          f.y += (LEG.sole - f.y) * sit;
+          f.pitch += (0.12 - f.pitch) * sit;
+        }
         if (jump) {
           // perto do chão as pernas se juntam à frente, prontas para o toque
           const ready = 1 - smoothstep(0.05, 0.3, this.fall);
@@ -1098,6 +1126,7 @@ export class UnitVisual {
       // furtivo parado: joelhos um pouco dobrados, pronto para sair
       let hy = d.hip[1] - g.crouch * gw - (0.004 + 0.018 * sneak) * (1 - gw) - 0.022 * st + Math.cos(mid) * g.bob * gw;
       hy += (KNEEL.hip - hy) * kn;
+      hy += (SIT.hip - hy) * sit;
       hy -= 0.13 * soak;
       hy += Math.sin(sq.clock * 1.6 * pr.tempo + man.seed) * 0.0025 * (1 - gw);
       for (const f of feet) if (f.planted || gw < 1) hy = Math.min(hy, hipReach(f.x, f.y));
@@ -1118,14 +1147,17 @@ export class UnitVisual {
         const f = feet[j]!;
         solveLeg(hy, f.x, f.y, leg);
         const z = hz + LEG_SIDE[j]! * (jump ? 0.8 : 1 + pr.width * 4 * (1 - gw));
+        // cada perna gira no próprio quadril (abertas em volta do tripé)
+        splayM.copy(pelvisM);
+        if (sit > 0) splayM.multiply(tmpM.makeTranslation(hx, 0, z)).multiply(tmpM.makeRotationY(-Math.sign(LEG_SIDE[j]!) * SIT.splay * sit)).multiply(tmpM.makeTranslation(-hx, 0, -z));
         tmpQ.setFromAxisAngle(Z_AXIS, leg.thigh);
-        thighs.setMatrixAt(man.legSlot + j, legM.compose(tmpV.set(hx, hy, z), tmpQ, ONE).premultiply(pelvisM));
+        thighs.setMatrixAt(man.legSlot + j, legM.compose(tmpV.set(hx, hy, z), tmpQ, ONE).premultiply(splayM));
         const kx = hx + Math.sin(leg.thigh) * L1;
         const ky = hy - Math.cos(leg.thigh) * L1;
         tmpQ.setFromAxisAngle(Z_AXIS, leg.shin);
-        shins.setMatrixAt(man.legSlot + j, legM.compose(tmpV.set(kx, ky, z), tmpQ, ONE).premultiply(pelvisM));
+        shins.setMatrixAt(man.legSlot + j, legM.compose(tmpV.set(kx, ky, z), tmpQ, ONE).premultiply(splayM));
         tmpQ.setFromAxisAngle(Z_AXIS, f.pitch);
-        footMesh.setMatrixAt(man.legSlot + j, legM.compose(tmpV.set(hx + f.x, f.y, z), tmpQ, ONE).premultiply(pelvisM));
+        footMesh.setMatrixAt(man.legSlot + j, legM.compose(tmpV.set(hx + f.x, f.y, z), tmpQ, ONE).premultiply(splayM));
         // pisada na areia (1.8.43): o pé que pousa (andando) deixa a marca e levanta um pouco de areia
         if (this.sand && i < 16) {
           const k = i * 2 + j;
@@ -1136,7 +1168,7 @@ export class UnitVisual {
       }
       // tronco: inclina com a velocidade e a base de tiro, mais ao arrancar e para trás ao frear (mola que assenta);
       // gira para o alvo (o que o quadril não girou); ombros contra o passo
-      const leanWant = 0.45 * soak + g.lean * gw + 0.13 * st + 0.09 * kn + 0.06 * sneak * (1 - gw) + pr.slump * (1 - st) + THREE.MathUtils.clamp(sq.accel * 0.03 * dir, -0.12, 0.16) * (1 - 0.5 * sneak);
+      const leanWant = 0.45 * soak + g.lean * gw + 0.13 * st + 0.09 * kn + SIT.lean * sit + (mg && i === 1 ? 0.3 * kn : 0) + 0.06 * sneak * (1 - gw) + pr.slump * (1 - st) + THREE.MathUtils.clamp(sq.accel * 0.03 * dir, -0.12, 0.16) * (1 - 0.5 * sneak);
       spring(man.lean, leanWant, 7 - 2.5 * sneak, 0.65 + 0.2 * sneak, dt);
       // olhar em volta (parado sem alvo; o furtivo mais e mais vezes, e andando dá uma olhada para trás de vez em
       // quando): agora é a cabeça que olha, e o tronco só acompanha um pouco
@@ -1163,6 +1195,7 @@ export class UnitVisual {
         kick += BURST_KICK;
       }
       if (kick) {
+        if (mg && i === 0) mg.shot();
         man.flip.v += w.kick * 0.9 * kick;
         man.arm.v += w.kick * 0.55 * kick;
         man.back.v -= w.back * 28 * kick;
@@ -1215,8 +1248,18 @@ export class UnitVisual {
       armsM.multiply(tmpM.makeRotationX(sw * SWAY.cant));
       armsM.multiply(tmpM.makeTranslation(man.back.x, 0, 0));
       armsM.premultiply(shoulderM);
+      let place: THREE.Matrix4 | null = null;
+      const air = jump?.matrixOf(i);
+      if (mg) {
+        place = mg.place(i, d.hip, placeM);
+        if (air) place.premultiply(air);
+        mg.hold(i, armsM, torsoM, place);
+      } else if (air) place = air;
       for (const mesh of sq.parts[d.arms]!) mesh.setMatrixAt(man.armsSlot, armsM);
-      if (releasing) this.releaseShot(i, armsM, sq.parts[d.arms]![0]);
+      if (releasing) {
+        if (mg) this.releaseShot(i, mg.gunM, sq.parts[d.arms]![0], mg.model.muzzle);
+        else this.releaseShot(i, armsM, sq.parts[d.arms]![0]);
+      }
       // braços (IK): do ombro, que sobe e avança um pouco com a arma no ombro (clavícula) e acompanha o passo, até o
       // pulso preso na arma
       const shouldered = 1 - THREE.MathUtils.clamp(Math.abs(man.arm.x) / 0.5, 0, 1);
@@ -1229,13 +1272,13 @@ export class UnitVisual {
         for (const mesh of sq.parts[d.upper[j]!]!) mesh.setMatrixAt(man.upperSlot[j]!, upperM);
         for (const mesh of sq.parts[d.fore[j]!]!) mesh.setMatrixAt(man.foreSlot[j]!, foreM);
       }
-      const air = jump?.matrixOf(i);
-      if (air) {
-        // tudo que é deste soldado vai junto para o ar, preso à cúpula dele
+      if (place) {
+        const to = place;
+        // tudo que é deste soldado vai junto: para o ar, preso à cúpula dele, ou para o posto na metralhadora
         const lift = (list: THREE.InstancedMesh[], slot: number) => {
           for (const mesh of list) {
             mesh.getMatrixAt(slot, legM);
-            mesh.setMatrixAt(slot, legM.premultiply(air));
+            mesh.setMatrixAt(slot, legM.premultiply(to));
           }
         };
         for (let j = 0; j < 2; j++) {
@@ -1248,6 +1291,7 @@ export class UnitVisual {
         lift(sq.parts[d.arms]!, man.armsSlot);
       }
     }
+    mg?.write();
     for (const list of sq.parts) for (const mesh of list) mesh.instanceMatrix.needsUpdate = true;
     for (const mesh of sq.thighs) mesh.instanceMatrix.needsUpdate = true;
     for (const mesh of sq.shins) mesh.instanceMatrix.needsUpdate = true;
@@ -1296,12 +1340,12 @@ export class UnitVisual {
     return true;
   }
 
-  private releaseShot(i: number, arms: THREE.Matrix4, mesh: THREE.Object3D | undefined): void {
+  private releaseShot(i: number, arms: THREE.Matrix4, mesh: THREE.Object3D | undefined, muzzle?: [number, number, number]): void {
     const man = this.squad!.men[i]!;
     man.fire = false;
     const v = this.volley;
     if (!v) return;
-    const pos = new THREE.Vector3(...man.def.muzzle).applyMatrix4(arms);
+    const pos = new THREE.Vector3(...(muzzle ?? man.def.muzzle)).applyMatrix4(arms);
     const dir = new THREE.Vector3(1, 0, 0).transformDirection(arms);
     if (mesh) {
       mesh.updateWorldMatrix(true, false);
@@ -1526,6 +1570,7 @@ export class UnitVisual {
     }
     const parent = this.turret ?? this.body;
     parent.updateWorldMatrix(true, false);
+    if (this.mg) return out.set(...this.mg.model.muzzle).applyMatrix4(this.mg.gunM).applyMatrix4(parent.matrixWorld);
     return out.copy(this.muzzleLocal).applyMatrix4(parent.matrixWorld);
   }
 
@@ -1974,6 +2019,7 @@ export class UnitVisual {
   dispose(): void {
     this.chute?.dispose();
     this.towed?.dispose();
+    this.mg?.dispose();
     for (const w of this.wheelSets) w.mesh.dispose();
     for (const l of this.loopSets) l.mesh.dispose();
     this.dust = null;

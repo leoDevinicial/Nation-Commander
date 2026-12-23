@@ -1,5 +1,5 @@
 import { unitName } from '../ui/epoch/arsenal.ts';
-import { APC_BURST, DEPTH_CHARGE, SHOT_SPEED, TORPEDO_SECONDS } from '../../shared/sim/ballistics.ts';
+import { APC_BURST, DEPTH_CHARGE, MG_BURST, SHOT_SPEED, TORPEDO_SECONDS } from '../../shared/sim/ballistics.ts';
 import { lotStrideOf } from './render/ZoneLayers.ts';
 import * as THREE from 'three';
 import type { GameSpeed, MatchStartInfo, ServerMessage } from '../../shared/protocol.ts';
@@ -1876,6 +1876,10 @@ export class GameRuntime {
             if (this.isEpoch) this.effects.bullet(from, to, { heavy: true, speed: SHOT_SPEED.rifle, dir });
             else this.effects.rocketShot(from, to, 0);
           }
+        } else if (w === WEAPON_PROFILES.vickers) {
+          // Equipe de Metralhadora: a rajada inteira, na cadência da gravação
+          for (let k = 0; k < MG_BURST.rounds; k++) this.effects.bullet(from, aim(), { delay: (k * MG_BURST.gap) / this.speed, dir });
+          return { rounds: MG_BURST.rounds, gap: MG_BURST.gap / this.speed };
         } else if (w === WEAPON_PROFILES.marksman) this.effects.bullet(from, to, { speed: SHOT_SPEED.sniper, suppressed: !this.isEpoch, dir });
         else if (type !== 'sniper') {
           // fuzil: um ou dois tiros; metralhadora: rajada curta de três
@@ -4738,6 +4742,8 @@ export class GameRuntime {
                               ? this.isEpoch
                                 ? 'mannlicher'
                                 : 'sniper'
+                              : attacker.visual.type === 'machine_gun'
+                                ? 'vickers_mg'
                               : this.isEpoch && UNITS[attacker.visual.type].armor === 'infantry'
                                 ? attacker.visual.type === 'at_infantry'
                                   ? 'heavy_rifle'

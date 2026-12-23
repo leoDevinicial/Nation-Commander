@@ -11,6 +11,7 @@ const UNITS_1914: ReadonlySet<UnitType> = new Set([
   'infantry',
   'sniper',
   'at_infantry',
+  'machine_gun',
   'engineer',
   'spy',
   'scout',

@@ -1,4 +1,5 @@
 import { u35 } from './epochSubmarine.ts';
+import { disposeMachineGun, vickers, type MachineGunModel } from './epochMachineGun.ts';
 import { wickes } from './epochDestroyer.ts';
 import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../../shared/sim/config.ts';
@@ -69,6 +70,8 @@ export interface UnitModel {
    * no gancho (`pintle`) na marcha e solta no chão montada; a guarnição sobe e desce pela traseira (`tailgate`).
    */
   towed?: { gun: TowedGun; pintle: V3; tailgate: V3; modern: boolean };
+  /** Equipe de Metralhadora (23/12): a arma, o tripé, a caixa e a fita, carregados e montados pela `render/mgRig.ts`. */
+  mg?: MachineGunModel;
 }
 
 type V3 = [number, number, number];
@@ -240,6 +243,7 @@ export function disposeUnitModels(): void {
     for (const w of m.motion.wheels) w.geo.dispose();
     disposeSoldierMotion(m.motion.soldiers);
     if (m.towed) disposeTowedGun(m.towed.gun);
+    if (m.mg) disposeMachineGun(m.mg);
   }
   cache.clear();
 }
@@ -278,6 +282,7 @@ const BUILDERS: Record<UnitType, () => BuiltUnit> = {
   spy: buildSpy,
   towed_artillery: () => towedUnit(false),
   battleship: minasGeraes,
+  machine_gun: buildMachineGun,
 };
 
 /** Obuseiro Rebocado: o caminhão (casco, com os pneus no rig) e a peça com as suas partes (`towedGuns.ts`). */
@@ -354,6 +359,14 @@ function buildSniper(): BuiltUnit {
   const muzzle = soldier(l, 0.12, -0.2, 'sniper', 0, 0);
   soldier(l, -0.1, 0.26, 'spotter', 0, 1);
   return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle };
+}
+
+/** Equipe de Metralhadora (23/12): o atirador com a arma e o municiador com o tripé e a caixa; os lugares ficam na `mgRig.ts`. */
+function buildMachineGun(): BuiltUnit {
+  const l = layers();
+  soldier(l, 0.14, -0.2, 'mg_gunner', 0, 0);
+  soldier(l, -0.16, 0.24, 'mg_loader', 0, 1);
+  return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle: [0.64, 0.42, 0], mg: vickers() };
 }
 
 /** Explorador: um batedor só, de binóculo, com rádio de antena alta nas costas e o fuzil pendurado. */

@@ -60,7 +60,7 @@ export type Volumes = Record<Channel | 'master', number>;
 export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.35, ui: 0.7, ambient: 0.5, combat: 0.8, production: 0.6 };
 
 export type UiSound = 'click' | 'confirm' | 'error' | 'alert' | 'success' | 'hold' | 'herald' | 'warning' | 'attack' | 'era';
-export type CombatSound = 'rifle' | 'bolt_rifle' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'biplane' | 'biplane_takeoff' | 'epoch_bomber' | 'epoch_bomber_takeoff' | 'zeppelin_pass' | 'epoch_recon' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'belleville_mg' | 'krupp_m1914' | 'mannlicher' | 'naval_gun' | 'battleship_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
+export type CombatSound = 'rifle' | 'bolt_rifle' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'biplane' | 'biplane_takeoff' | 'epoch_bomber' | 'epoch_bomber_takeoff' | 'zeppelin_pass' | 'epoch_recon' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'belleville_mg' | 'vickers_mg' | 'krupp_m1914' | 'mannlicher' | 'naval_gun' | 'battleship_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
 /**
  * Só os sons grandes abaixam a música, e pouco (fração do volume dela). Tiro de fuzil, metralhadora e canhão leve não
  * mexem nela. A música não passa por filtro nem compressor (2.0.2): o som dela é o da faixa, só o volume muda.
@@ -160,6 +160,7 @@ const PRIORITY: Record<CombatSound, number> = {
   light_gun: 3,
   apc_gun: 2,
   belleville_mg: 2,
+  vickers_mg: 2,
   krupp_m1914: 3,
   mannlicher: 2,
   cannon: 2,
@@ -236,6 +237,7 @@ const SFX = {
   mannlicher: ['epoca-mannlicher-m1895'],
   godsal: ['epoca-godsal'],
   belleville: ['epoca-belleville-1', 'epoca-belleville-2'],
+  vickers: ['epoca-vickers-1', 'epoca-vickers-2', 'epoca-vickers-3'],
   engineEpoch: ['epoca-motor-m1914'],
   // encouraçado Minas Geraes (gravações do responsável): quatro disparos e as máquinas
   battleshipGun: ['epoca-minas-geraes-1', 'epoca-minas-geraes-2', 'epoca-minas-geraes-3', 'epoca-minas-geraes-4'],
@@ -397,6 +399,8 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
   space_liftoff: { files: ['espaco-decolagem', 'espaco-decolagem-2', 'espaco-decolagem-3'], gain: 2.55 },
   // metralhadora do blindado de 1914: a rajada gravada dura ~0,6 s, como as três da simulação
   belleville_mg: { files: SFX.belleville, gain: 0.35 },
+  // metralhadora Vickers: rajada de 8 tiros, a mesma de `MG_BURST`
+  vickers_mg: { files: SFX.vickers, gain: 0.45 },
   // blindado: rajada de 3 tiros a ~0,3 s montada com tiros únicos, ou a rajada embolada gravada
   apc_gun: [
     { files: SFX.apcShot, gain: 0.46, rounds: [3, 3], interval: 0.3, weight: 2 },
@@ -541,7 +545,7 @@ export const EXTRA_SAMPLES = [
 ];
 
 /** Intervalo mínimo (s) entre dois sons iguais: vários fuzis no mesmo quadro viram um. */
-const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, towed_d30: 0.35, towed_m777: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, biplane: 0.6, biplane_takeoff: 0.6, epoch_bomber: 1.2, epoch_bomber_takeoff: 1.2, zeppelin_pass: 12, epoch_recon: 2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, light_gun: 0.18, apc_gun: 0.25, belleville_mg: 0.25, krupp_m1914: 0.12, naval_gun: 0.15, battleship_gun: 0.2, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
+const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, towed_d30: 0.35, towed_m777: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, biplane: 0.6, biplane_takeoff: 0.6, epoch_bomber: 1.2, epoch_bomber_takeoff: 1.2, zeppelin_pass: 12, epoch_recon: 2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, light_gun: 0.18, apc_gun: 0.25, belleville_mg: 0.25, vickers_mg: 0.3, krupp_m1914: 0.12, naval_gun: 0.15, battleship_gun: 0.2, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
 
 /**
  * Pós-processamento do combate (08/12, 1.8.8): o que muda num tiro ou explosão conforme a distância de quem ouve.
@@ -570,6 +574,7 @@ const POST: Partial<Record<CombatSound, PostClass>> = {
   air_mg: GUN,
   apc_gun: { ...GUN, echo: 0.18 },
   belleville_mg: GUN,
+  vickers_mg: { ...GUN, echo: 0.18 },
   krupp_m1914: CANNON,
   mannlicher: GUN,
   jet_cannon: GUN,
@@ -1349,6 +1354,7 @@ export class AudioService {
       // as armas de 1914 caem aqui quando a gravação não carregou
       case 'bolt_rifle':
       case 'belleville_mg':
+      case 'vickers_mg':
       case 'mannlicher':
       case 'rifle': {
         // rajada de metralhadora (~750 tiros/min): 3 a 5 disparos, cada um com o estalo supersônico,

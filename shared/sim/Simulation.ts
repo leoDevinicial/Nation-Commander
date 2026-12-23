@@ -34,7 +34,9 @@ import {
   SNIPER,
   TOWED,
   towedCrew,
-  towedLayTicks,
+  layTicks,
+  deploys,
+  MACHINE_GUN,
   towedVariant,
   unitWeapon,
   CAPITAL,
@@ -3960,7 +3962,7 @@ export class Simulation {
     }
     if (u.cooldown > 0) u.cooldown--;
     // sniper (17/12): tempo parado (a camuflagem vem depois de `SNIPER.camoSeconds`)
-    if (UNITS[u.type].camo) u.still = u.activity === 'moving' || u.activity === 'chasing' || u.descent ? 0 : (u.still ?? 0) + 1;
+    if (UNITS[u.type].camo || u.type === 'machine_gun') u.still = u.activity === 'moving' || u.activity === 'chasing' || u.descent ? 0 : (u.still ?? 0) + 1;
     // em modernização: parada na instalação, sem disparar
     if (u.refit) {
       u.activity = 'idle';
@@ -4072,6 +4074,11 @@ export class Simulation {
           u.path = [];
           // obuseiro sem alvo: termina o que começou (montar ou desmontar) e fica
           if (u.lay !== undefined) this.settleTowed(u);
+          else if (u.type === 'machine_gun' && (u.still ?? 0) >= MACHINE_GUN.settleSeconds * TICK_RATE) {
+            // metralhadora parada: monta virada para onde andou por último
+            u.lay = 1;
+            u.aim = u.facing;
+          }
           return;
         }
         if (u.engageId !== target.id) {
@@ -4190,7 +4197,7 @@ export class Simulation {
       return true;
     }
     if (d <= weapon.range + fx.rangeAdd) {
-      if (u.type === 'towed_artillery') {
+      if (deploys(u.type)) {
         this.engageTowed(u, target, weapon, fx);
         return true;
       }
@@ -4210,7 +4217,7 @@ export class Simulation {
       return true;
     }
     // obuseiro montado, parado sem ordem: não desmonta para perseguir quem saiu do alcance
-    if (u.type === 'towed_artillery' && auto && u.order.kind === 'idle' && u.lay !== undefined) {
+    if (deploys(u.type) && auto && u.order.kind === 'idle' && u.lay !== undefined) {
       u.engageId = null;
       u.activity = 'idle';
       this.settleTowed(u);
@@ -4247,7 +4254,7 @@ export class Simulation {
     u.facing = bearing;
     if (u.cooldown > 0) return;
     const dmg = weapon.damage * fx.damageMul * rankDamageMul(u.rank ?? 0) * targetMultiplier(weapon, target);
-    this.fire(u, target, dmg, weapon.cooldown * fx.cooldownMul * towedCrew(u.era, u.hp / u.maxHp).mul);
+    this.fire(u, target, dmg, weapon.cooldown * fx.cooldownMul * (u.type === 'towed_artillery' ? towedCrew(u.era, u.hp / u.maxHp).mul : 1));
   }
 
   /**
@@ -4267,13 +4274,21 @@ export class Simulation {
       u.facing = bearing;
       return false;
     }
-    const full = towedLayTicks(u.era);
+    const full = layTicks(u.type, u.era);
     if (u.lay < full) {
       u.lay++;
       return false;
     }
-    const arc = TOWED[towedVariant(u.era)].arc;
+    const mg = u.type === 'machine_gun';
+    const arc = mg ? MACHINE_GUN.arc : TOWED[towedVariant(u.era)].arc;
     if (arc < Math.PI && Math.abs(angleDelta(bearing, u.aim ?? bearing)) > arc) {
+      if (mg) {
+        // ergue o tripé e vira para o alvo, sem desmontar tudo
+        u.lay = Math.max(1, Math.round(full * MACHINE_GUN.turnTo));
+        u.aim = bearing;
+        u.facing = bearing;
+        return false;
+      }
       u.lay = -full;
       return false;
     }
@@ -4288,7 +4303,7 @@ export class Simulation {
         delete u.lay;
         delete u.aim;
       }
-    } else u.lay = Math.min(u.lay + 1, towedLayTicks(u.era));
+    } else u.lay = Math.min(u.lay + 1, layTicks(u.type, u.era));
   }
 
   // ---------------------------------------------------------------- navio de transporte (03/11)
@@ -4668,7 +4683,7 @@ export class Simulation {
     const d = Math.max(0, dist(u.pos, c) - this.map.cellSize * 0.5);
     if (d <= weapon.range + fx.rangeAdd) {
       const towed = u.type === 'towed_artillery';
-      if (towed && !this.towedReady(u, Math.atan2(c.y - u.pos.y, c.x - u.pos.x))) return;
+      if (deploys(u.type) && !this.towedReady(u, Math.atan2(c.y - u.pos.y, c.x - u.pos.x))) return;
       u.activity = 'attacking';
       u.path = [];
       u.facing = Math.atan2(c.y - u.pos.y, c.x - u.pos.x);
@@ -5045,7 +5060,7 @@ export class Simulation {
     if (!wp) return true;
     // obuseiro montado (ou montando): desmonta antes de andar (quanto já montou, tanto leva para desmontar)
     if (u.lay !== undefined) {
-      if (u.lay > 0) u.lay = -Math.min(u.lay, towedLayTicks(u.era));
+      if (u.lay > 0) u.lay = -Math.max(1, Math.round(Math.min(u.lay, layTicks(u.type, u.era)) * (u.type === 'machine_gun' ? MACHINE_GUN.pack : 1)));
       this.settleTowed(u);
       return false;
     }

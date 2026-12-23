@@ -37,6 +37,9 @@ export const DEPTH_CHARGE = { damage: 130, range: 4, cooldown: 3.5, flight: 2 } 
 /** Blindado: três rajadas por tiro, com este intervalo em segundos; cada uma leva um terço do dano. */
 export const APC_BURST = { count: 3, gap: 0.3 } as const;
 
+/** Metralhadora da Grande Guerra: rajada de oito tiros na cadência da gravação; o dano entra em quatro partes, espalhadas por ela. */
+export const MG_BURST = { rounds: 8, gap: 0.115, hits: 4 } as const;
+
 /** Do disparo ao coice do soldado do meio da esquadra (`soldier(..., delay)`), em segundos. */
 const SQUAD_DELAY = 0.1;
 
@@ -75,6 +78,6 @@ function flightSeconds(type: UnitType | null, distance: number, epoch: boolean):
  */
 export function shotImpacts(type: UnitType | null, distance: number, epoch = false, depth = false): number[] {
   const first = depth ? DEPTH_CHARGE.flight : flightSeconds(type, distance, epoch);
-  const n = type === 'apc' ? APC_BURST.count : 1;
-  return Array.from({ length: n }, (_, i) => Math.ceil((first + i * APC_BURST.gap) * TICK_RATE - 1e-6) + 1);
+  const [n, gap] = type === 'apc' ? [APC_BURST.count, APC_BURST.gap] : type === 'machine_gun' ? [MG_BURST.hits, (MG_BURST.gap * MG_BURST.rounds) / MG_BURST.hits] : [1, 0];
+  return Array.from({ length: n }, (_, i) => Math.ceil((first + i * gap) * TICK_RATE - 1e-6) + 1);
 }

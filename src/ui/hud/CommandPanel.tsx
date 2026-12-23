@@ -1018,6 +1018,7 @@ export function producibleIcon(t: ProducibleType): string {
     apc: '▤',
     artillery: '⟋',
     battleship: '⛴',
+    machine_gun: '⋔',
     towed_artillery: '⟀',
     rocket_artillery: '⋰',
     mobile_aa: '⌖',

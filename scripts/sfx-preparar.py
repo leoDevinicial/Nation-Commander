@@ -231,6 +231,15 @@ COUNTDOWNS = [
     ('espaco-contagem-es', 'voz-contagem/voz-contagem-es-1', 4.34, 12.0),
 ]
 
+# rajadas de duração certa tiradas de uma gravação corrida: (saída, original, início s, corte s, início do final s, fim s,
+# fade s, média alvo dB). O corte e o final caem logo antes de um tiro; o final traz a cauda natural da gravação.
+BURSTS = [
+    # Vickers (23/12): 8 tiros a ~520 por minuto, a mesma rajada de `MG_BURST` (`shared/sim/ballistics.ts`)
+    ('epoca-vickers-1', 'grande-guerra/vickers-rajada', 4.72, None, None, 6.2, 0.5, -21),
+    ('epoca-vickers-2', 'grande-guerra/vickers-rajada', 0.105, 0.665, 5.34, 6.2, 0.5, -21),
+    ('epoca-vickers-3', 'grande-guerra/vickers-rajada', 2.265, 2.855, 5.34, 6.2, 0.5, -21),
+]
+
 # loops sem emenda: (saída, original, início s, fim s, cruz s, média alvo dB, estéreo, intro[, nivelar])
 # `nivelar`: tira o vaivém lento de volume da gravação (o navio que passa pelo microfone) antes de fechar o laço
 LOOPS = [
@@ -307,6 +316,29 @@ def make_loop(name, src, start, end, cross, target, stereo, intro, even=False) -
     print(f'{dst}: loop {end - start:.1f} s{f", entrada {start:.1f} s" if intro else ""}, {os.path.getsize(dst) // 1024} KB')
 
 
+def make_burst(name, src, start, cut, tail, end, fade, target) -> None:
+    import numpy as np
+
+    sr = 44100
+    x = decode(os.path.normpath(os.path.join(SRC, src + '.mp3')), False)[:, 0]
+    if cut is None:
+        out = x[int(start * sr) : int(end * sr)].copy()
+    else:
+        n = int(0.006 * sr)
+        a, b = x[int(start * sr) : int(cut * sr) + n].copy(), x[int(tail * sr) : int(end * sr)].copy()
+        k = np.linspace(0, 1, n, dtype=np.float32)
+        b[:n] = b[:n] * k + a[-n:] * (1 - k)
+        out = np.concatenate([a[:-n], b])
+    out *= 10 ** (target / 20) / float(np.sqrt((out**2).mean()))
+    i, f = int(0.004 * sr), int(fade * sr)
+    out[:i] *= np.linspace(0, 1, i)
+    out[-f:] *= np.linspace(1, 0, f)
+    out = np.clip(out, -0.89, 0.89).astype(np.float32)
+    dst = os.path.join(OUT, name + '.mp3')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'f32le', '-ar', str(sr), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '80k', dst], input=out.tobytes(), check=True)
+    print(f'{dst}: rajada {len(out) / sr:.2f} s, {os.path.getsize(dst) // 1024} KB')
+
+
 def mean_db(path: str, start: float, end: float) -> float:
     r = subprocess.run(
         ['ffmpeg', '-hide_banner', '-ss', str(start), '-to', str(end), '-i', path, '-ac', '1', '-af', 'volumedetect', '-f', 'null', '-'],
@@ -331,6 +363,8 @@ def main() -> None:
             check=True,
         )
         print(f'{dst}: {dur:.1f} s, ganho {gain:+.1f} dB, {os.path.getsize(dst) // 1024} KB')
+    for burst in BURSTS:
+        make_burst(*burst)
     for loop in LOOPS:
         make_loop(*loop)
     for name, voice, at, gain in COUNTDOWNS:

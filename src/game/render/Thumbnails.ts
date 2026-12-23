@@ -1,4 +1,5 @@
 import type { EpochStyle } from './models/europeHomes.ts';
+import { stillMachineGun } from './mgRig.ts';
 import * as THREE from 'three';
 import { BUILDINGS, UNITS, type BuildingType, type UnitType } from '../../../shared/sim/config.ts';
 import { animRestPivot, buildingModel } from './models/buildingModels.ts';
@@ -116,6 +117,16 @@ function unitPieces(g: THREE.Group, type: UnitType, add: AddLayers, body: THREE.
         g.add(p);
       }
   for (const w of m.motion.wheels) for (const at of w.at) still(w.geo, at);
+  // Equipe de Metralhadora: a arma montada no tripé diz mais que os dois soldados
+  if (m.mg) {
+    for (const p of stillMachineGun(m.mg)) {
+      const sub = new THREE.Group();
+      add(sub, p.layers);
+      sub.applyMatrix4(p.matrix);
+      g.add(sub);
+    }
+    return;
+  }
   // soldados parados, com a arma à frente
   for (const p of stillSoldiers(solo && m.motion.soldiers ? { ...m.motion.soldiers, soldiers: m.motion.soldiers.soldiers.slice(0, 1) } : m.motion.soldiers)) {
     const sub = new THREE.Group();

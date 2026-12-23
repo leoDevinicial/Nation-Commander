@@ -252,7 +252,7 @@ export const GEM_DEPOSIT_AMOUNT: Record<GemType, number> = { diamond: 420, jade:
 
 // ------------------------------------------------------------------ unidades
 
-export type UnitType = 'infantry' | 'apc' | 'tank' | 'artillery' | 'at_infantry' | 'special_forces' | 'mbt' | 'rocket_artillery' | 'mobile_aa' | 'engineer' | 'scout' | 'transport_ship' | 'frigate' | 'submarine' | 'missile_submarine' | 'aircraft_carrier' | 'cargo_ship' | 'fishing_boat' | 'spy' | 'sniper' | 'towed_artillery' | 'battleship';
+export type UnitType = 'infantry' | 'apc' | 'tank' | 'artillery' | 'at_infantry' | 'special_forces' | 'mbt' | 'rocket_artillery' | 'mobile_aa' | 'engineer' | 'scout' | 'transport_ship' | 'frigate' | 'submarine' | 'missile_submarine' | 'aircraft_carrier' | 'cargo_ship' | 'fishing_boat' | 'spy' | 'sniper' | 'towed_artillery' | 'battleship' | 'machine_gun';
 
 /** Classe de blindagem do alvo: define os bônus das armas (antitanque contra veículos, etc.). */
 export type ArmorClass = 'infantry' | 'vehicle';
@@ -792,6 +792,22 @@ export const UNITS: Record<UnitType, UnitDef> = {
     requires: 'special_operations',
     camo: true,
   },
+  machine_gun: {
+    label: 'Equipe de Metralhadora',
+    cost: { food: 80, iron: 45, supplies: 30 },
+    buildSeconds: 11,
+    maxHp: 90,
+    speed: 2.6,
+    radius: 0.55,
+    sight: 11,
+    weapon: { damage: 72, range: 9, cooldown: 1.8, vsVehicle: 0.12, vsBuilding: 0.25 },
+    producedBy: 'barracks',
+    description:
+      'Dois soldados com uma metralhadora pesada refrigerada a água, sobre tripé. Atira em rajadas e segura a infantaria que vem de frente, mas só depois de montada, e só cobre um setor à frente. Parada, monta sozinha virada para onde andou por último; para andar, desmonta antes. O ponto fraco são os lados: quem dá a volta obriga a equipe a virar o tripé. Quase não fere veículos nem construções.',
+    hotkey: 'G',
+    armor: 'infantry',
+    epochOnly: true,
+  },
 };
 
 /**
@@ -852,6 +868,17 @@ export const towedVariant = (era: number | undefined): TowedVariant => ((era ?? 
 export const unitWeapon = (type: UnitType, era: number | undefined): WeaponDef => (type === 'towed_artillery' && towedVariant(era) === 'modern' ? TOWED.modern.weapon : UNITS[type].weapon);
 /** Ticks para montar (ou desmontar) a peça. */
 export const towedLayTicks = (era: number | undefined): number => Math.round(TOWED[towedVariant(era)].laySeconds * TICK_RATE);
+/**
+ * Equipe de Metralhadora (23/12, só na Grande Guerra, `docs/INFANTARIA_EPOCA.md`): segue a montagem do obuseiro
+ * (`Unit.lay`/`aim`), com o setor de ±`arc`. Alvo fora do setor: ergue e vira o tripé, voltando a `turnTo` da montagem.
+ * Desmontar leva `pack` do tempo de montar; parada sem ordem por `settleSeconds`, monta sozinha.
+ */
+export const MACHINE_GUN = { laySeconds: 3, arc: (40 * Math.PI) / 180, turnTo: 0.4, pack: 0.5, settleSeconds: 3 };
+
+/** Tropas que param e montam antes de atirar. */
+export const deploys = (type: UnitType): boolean => type === 'towed_artillery' || type === 'machine_gun';
+/** Ticks para montar, pelo tipo. */
+export const layTicks = (type: UnitType, era: number | undefined): number => (type === 'machine_gun' ? Math.round(MACHINE_GUN.laySeconds * TICK_RATE) : towedLayTicks(era));
 /** Guarnição pela fração de vida: soldados de pé e multiplicador da recarga. */
 export function towedCrew(era: number | undefined, hpFrac: number): { crew: number; mul: number } {
   const steps = TOWED[towedVariant(era)].crew;

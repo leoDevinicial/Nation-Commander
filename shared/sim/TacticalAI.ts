@@ -1,4 +1,4 @@
-import { BUILDINGS, recruitsFor, sizeOf, sizeIn, buildingCost, emptyStockpile, Terrain, ROAD, ROAD_STEPS, TUNNEL_TERRAIN, HIGHWAY, CITIZEN, GOODS_TYPES, MINE, OIL_TANK_RANGE, emptyGoods, RECRUIT, type ResourceType, POP_ABSOLUTE_CAP, RESOURCE_TYPES, TICK_RATE, UNITS, unitWeapon, CAPITAL, NAVAL, MILITARY_RESEARCH, militaryResearchBlocker, militaryResearchKnowledge, canAfford, type MilitaryResearchId, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
+import { BUILDINGS, recruitsFor, sizeOf, sizeIn, buildingCost, emptyStockpile, Terrain, ROAD, ROAD_STEPS, TUNNEL_TERRAIN, HIGHWAY, CITIZEN, GOODS_TYPES, MINE, OIL_TANK_RANGE, emptyGoods, RECRUIT, type ResourceType, POP_ABSOLUTE_CAP, RESOURCE_TYPES, TICK_RATE, UNITS, unitWeapon, deploys, CAPITAL, NAVAL, MILITARY_RESEARCH, militaryResearchBlocker, militaryResearchKnowledge, canAfford, type MilitaryResearchId, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
 import { claimableCells, claimedBy } from './gathering.ts';
 import { reachable } from './MapGen.ts';
 import { checkProduce } from './production.ts';
@@ -719,10 +719,14 @@ export class TacticalAI {
     const wantEngineer = has('engineer') && army.filter((u) => u.type === 'engineer').length + mine.reduce((a, b) => a + b.queue.filter((q) => q.unitType === 'engineer').length, 0) < level.engineers;
     // sniper (17/12): poucos (abaixo do limite por nação), alternando com as forças especiais
     const wantSniper = has('sniper') && sim.sniperCount(this.slot) < level.snipers;
+    const footNow = army.filter((u) => UNITS[u.type].armor === 'infantry').length;
+    const mgNow = sim.greatWar ? army.filter((u) => u.type === 'machine_gun').length + mine.reduce((a, b) => a + b.queue.filter((q) => q.unitType === 'machine_gun').length, 0) : Infinity;
     const barracksMix: UnitType[] = [
       wantEngineer ? 'engineer' : 'infantry',
       has('at_infantry') ? 'at_infantry' : 'infantry',
       enemyArmor > 3 && has('at_infantry') ? 'at_infantry' : 'infantry',
+      // metralhadora (Grande Guerra): uma a cada quatro tropas a pé, até quatro
+      ...(mgNow < Math.min(4, 1 + Math.floor(footNow / 4)) ? (['machine_gun'] as UnitType[]) : []),
       wantSniper ? 'sniper' : has('special_forces') ? 'special_forces' : 'infantry',
     ];
     const factoryMix: UnitType[] = [
@@ -1058,7 +1062,7 @@ export class TacticalAI {
     if (sim.tick < AI_HARASS_FIRST_TICK || sim.tick - this.lastHarassTick < AI_HARASS_EVERY_TICKS) return;
     const objective = this.enemyObjective(sim);
     if (!objective || sim.formalWar(this.slot, objective.slot) || sim.pacted(this.slot, objective.slot)) return;
-    const raiders = army.filter((u) => !committed.has(u.id) && u.order.kind === 'idle' && !u.refit && UNITS[u.type].weapon.minRange === undefined && u.type !== 'towed_artillery').slice(0, 3);
+    const raiders = army.filter((u) => !committed.has(u.id) && u.order.kind === 'idle' && !u.refit && UNITS[u.type].weapon.minRange === undefined && !deploys(u.type)).slice(0, 3);
     if (raiders.length < 2) return;
     const edge = this.territoryEdge(sim, hq.pos, objective.slot);
     if (!edge) return;

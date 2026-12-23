@@ -219,4 +219,4 @@ hélice de quatro pás, cauda que sobe, dois lugares (o observador olha para tr�
 
 ## 13. Falta
 Os outros navios de 1914 (cargueiro a vapor, pesqueiro e barco
-de desembarque) e a equipe da Vickers. As versões de 1939.
+de desembarque). As versões de 1939.

@@ -1,5 +1,5 @@
 import { ZONE_KINDS, type CityZoneStats, type ZoneTax } from './zoning.ts';
-import { BUILDERS, BUILDINGS, sizeOf, MINE, RESOURCE_TYPES, SPACE, TICK_RATE, UNITS, towedLayTicks, type BuildingType, type DepositSize, type MilitaryResearchId, type ProducibleType, type Stockpile, type UnitType } from './config.ts';
+import { BUILDERS, BUILDINGS, sizeOf, MINE, RESOURCE_TYPES, SPACE, TICK_RATE, UNITS, layTicks, type BuildingType, type DepositSize, type MilitaryResearchId, type ProducibleType, type Stockpile, type UnitType } from './config.ts';
 import type { PlayerPower, Population, Simulation } from './Simulation.ts';
 import { encodeTerritory } from './territory.ts';
 import { POWER_USE } from './power.ts';
@@ -408,7 +408,7 @@ export function makeSnapshot(sim: Simulation, events: SimEvent[], viewer?: Viewe
         // descida de paraquedas (visível a quem vê a tropa): 1 = acabou de sair do avião, 0 = no chão
         ...(sim.camouflaged(e) ? { camo: true as const } : {}),
         ...(e.descent ? { descent: r2(e.descent.left / e.descent.total), descentSecs: r2(e.descent.total / TICK_RATE) } : {}),
-        ...(e.lay !== undefined ? { lay: r2(e.lay / towedLayTicks(e.era)), aim: r2(e.aim ?? e.facing) } : {}),
+        ...(e.lay !== undefined ? { lay: r2(e.lay / layTicks(e.type, e.era)), aim: r2(e.aim ?? e.facing) } : {}),
         ...(e.refit && (!viewer || e.owner === viewer.slot) ? { refit: { mod: e.refit.mod, progress: r2(1 - e.refit.remainingTicks / e.refit.totalTicks), facility: e.refit.facilityId } } : {}),
       });
     } else {

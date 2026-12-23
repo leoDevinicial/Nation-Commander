@@ -43,3 +43,21 @@ A farda segue o **dono** da tropa: `setEpochArmies` recebe os países por vaga n
 - Engenheiro: vara de sondagem no lugar do detector, pá e picareta nas costas.
 
 Orçamento: até 6.300 triângulos por esquadra. Teste em `src/test/soldadosEpoca.test.ts`.
+
+## 4. Equipe de Metralhadora (23/12)
+`UNITS.machine_gun` (`epochOnly`), Base Militar, sem pesquisa. Vickers pelas três fotos do responsável.
+- **Regra** (`MACHINE_GUN`, a montagem do obuseiro: `Unit.lay`/`aim`, `deploys`, `layTicks`): monta em 3 s e só então atira;
+  cobre ±40°. Alvo fora do setor: ergue e vira o tripé (volta a 40% da montagem). Desmonta em metade do tempo antes de andar.
+  Parada 3 s sem ordem, monta sozinha virada para onde andou. Montada, não persegue.
+- **Força:** montada e de frente, vence três Infantarias; perde para as mesmas três pelo lado ou de surpresa, e para cinco de
+  frente (`shared/test/machineGun.test.ts`). Quase não fere veículo nem prédio.
+- **Rajada:** `MG_BURST` (8 tiros, 0,115 s), a cadência medida na gravação; o dano entra em quatro partes.
+- **Modelo** (`render/models/epochMachineGun.ts`): camisa canelada, tampa e bocal, alimentação e volante de latão, punhos de
+  madeira, manivela à direita, três pernas tubulares, fita de lona que sobe da caixa de madeira. Sem inscrição nem emblema.
+- **Pose** (`render/mgRig.ts`, chamada pela `UnitVisual.poseSquad`): em marcha, o atirador leva a arma no ombro e o municiador
+  leva o tripé e a caixa; montada, o atirador senta atrás, com as pernas em volta do tripé, e o municiador ajoelha à direita.
+  A fita anda um cartucho por tiro. Uma equipe tem ~4,9 mil triângulos.
+- **IA:** até quatro por nação, cerca de uma a cada quatro tropas a pé; nunca nos grupos de assédio.
+- **Inventado** (as fotos não mostram): o municiador e sua pose, o jeito de carregar, a faixa da nação na caixa. Todos os países
+  usam a mesma arma; só a farda muda.
+- Teste do desenho: `src/test/metralhadora.test.ts`.
