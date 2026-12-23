@@ -79,7 +79,7 @@ const IRON = '#3a3937';
 const WOOD = '#8a6b47';
 const WOOD_DARK = '#5f4932';
 
-function crate(b: PartBuilder, x: number, z: number, s: number, y = FLOOR, turn = 0): void {
+export function crate(b: PartBuilder, x: number, z: number, s: number, y = FLOOR, turn = 0): void {
   b.box(s, s * 0.82, s * 0.86, WOOD, [x, y + s * 0.41, z], [0, turn, 0]);
   for (const k of [0.1, 0.72]) b.box(s + 0.02, s * 0.1, s * 0.86 + 0.02, WOOD_DARK, [x, y + s * k, z], [0, turn, 0]);
 }

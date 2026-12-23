@@ -63,6 +63,22 @@ em `EPOCH_SKY`. Fogo, tiros e aviões têm material próprio e não passam por a
 - Tom `epoch` (`BodyTone`): fosco nas duas eras e sem as peças modernas de era. A de 1939 só aparece na partida quando
   existir a virada para a Segunda.
 
+## Base Militar (23/12, imagem de exemplo do responsável)
+`render/models/epochBarracks.ts`, a mesma para todos os países, no terreno de 2×2 de sempre (mais compacta que a imagem).
+
+| | 1914 (era 1) | 1939 (era 2) |
+|---|---|---|
+| Alojamento | tendas de lona e um barracão de madeira | dois barracões de madeira |
+| Outro | fogueira com panela | galpão de teto curvo |
+| Cerca | mourões e travessas de madeira | arame, com portal na entrada |
+| Caminhão | cabine aberta | cabine fechada, três eixos |
+
+- Comuns: torre de vigia, guarita, tenda da enfermaria, mastro com flâmula lisa, caixas.
+- **Enfermaria sem a cruz vermelha**: emblema protegido pelas Convenções de Genebra (e o modo não usa símbolos). É a
+  tenda branca com a faixa da nação.
+- Cor da nação: faixa da torre, guarita, flâmula, enfermaria, galpão e caminhão.
+- Melhorias: nível 3 sacos de areia no portão, 6 alvos de treino, 9 mastro do telégrafo.
+
 ## Regras de arte
 - Nenhum símbolo, letreiro ou bandeira; nada religioso. A cor da nação fica na porta, na barra do toldo e na roupa do varal.
 - Sem carro, painel solar ou ar-condicionado.

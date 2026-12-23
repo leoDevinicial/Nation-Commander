@@ -60,6 +60,34 @@ describe('moradias da Grande Guerra (23/12)', () => {
     expect(buildingModel('factory').smokeWhenProducing).toBeUndefined();
   }, 30_000);
 
+  it('Base Militar: a mesma para todos os países, no terreno de 2×2, com o portão livre e sem peça moderna', () => {
+    setModelDetail('standard');
+    for (const era of [1, 2]) {
+      const m = buildingModel('barracks', 1, null, 'france', null, era);
+      for (const st of EPOCH_STYLES) expect(buildingModel('barracks', 1, null, st, null, era)).toBe(m);
+      expect(m.tone).toBe('epoch');
+      expect(m.base.accent.getAttribute('position').count).toBeGreaterThan(0);
+      for (const level of [1, 3, 6, 9]) {
+        const v = buildingModel('barracks', level, null, 'france', null, era);
+        let n = 0;
+        for (const l of [v.base, v.detail!])
+          for (const g of [l.body, l.accent, l.glass]) {
+            const p = g.getAttribute('position');
+            if (!p) continue;
+            n += p.count / 3;
+            const b = box(g);
+            expect(Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), `era ${era} nível ${level}`).toBeLessThanOrEqual(2);
+            for (let i = 0; i < p.count; i++) {
+              const inWay = p.getX(i) > -0.36 && p.getX(i) < 0.44 && p.getY(i) > 0.2 && p.getY(i) < 0.9 && p.getZ(i) > 1.2;
+              expect(inWay).toBe(false);
+            }
+          }
+        expect(n, `era ${era} nível ${level}`).toBeLessThan(6000);
+      }
+    }
+    expect(buildingModel('barracks').tone).toBeUndefined();
+  }, 30_000);
+
   it('cores envelhecidas em todas as regiões (nem vivas nem cinza), e o tom da época desligado no jogo normal', () => {
     const c = new THREE.Color();
     const hsl = { h: 0, s: 0, l: 0 };
@@ -113,7 +141,7 @@ describe('moradias da Grande Guerra (23/12)', () => {
       ),
     );
     expect(seen.size).toBe(EPOCH_STYLES.length);
-    expect(buildingModel('barracks', 3, null, 'france')).toBe(buildingModel('barracks', 3, null, null));
+    expect(buildingModel('tower', 3, null, 'france')).toBe(buildingModel('tower', 3, null, null));
     const arch = { stage: 2, style: { f: 0, r: 0, p: 0 } };
     expect(buildingModel('school', 1, null, 'med', arch)).toBe(buildingModel('school', 1, null, null, arch));
   });

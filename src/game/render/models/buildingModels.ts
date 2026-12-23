@@ -1,3 +1,4 @@
+import { epochBarracks } from './epochBarracks.ts';
 import { epochFactory } from './epochFactory.ts';
 import { epochHome, isEpochStyle, type EpochStyle } from './europeHomes.ts';
 import { BUILDINGS } from '../../../../shared/sim/config.ts';
@@ -191,15 +192,15 @@ export function buildingModel(
   arch: { stage: number; style: ArchStyle } | null = null,
   era = 1,
 ): BuildingModel {
-  // Grande Guerra (23/12, `europeHomes.ts`): casa e residencial no jeito da região do país; a fábrica de
-  // veículos é a da época, igual para todos (`epochFactory.ts`: era 1 = 1914, era 2 = 1939); o resto segue o de sempre
+  // Grande Guerra (23/12, `europeHomes.ts`): casa e residencial no jeito da região do país; fábrica de veículos
+  // e Base Militar são as da época, iguais para todos (`epochFactory.ts`, `epochBarracks.ts`: era 1 = 1914, era 2 = 1939); o resto segue o de sempre
   if (isEpochStyle(tradition)) {
-    if (type === 'factory') {
+    if (type === 'factory' || type === 'barracks') {
       const war = era >= 2 ? 2 : 1;
       const tier = level >= 9 ? 9 : level >= 6 ? 6 : level >= 3 ? 3 : 1;
-      const key = `epoch|factory|${war}|${tier}`;
+      const key = `epoch|${type}|${war}|${tier}`;
       let m = variants.get(key);
-      if (!m) variants.set(key, (m = epochFactory(war, tier, FACTORY_BAY)));
+      if (!m) variants.set(key, (m = type === 'factory' ? epochFactory(war, tier, FACTORY_BAY) : epochBarracks(war, tier)));
       return m;
     }
     if (type !== 'house' && type !== 'residential') return buildingModel(type, level, spec, null, arch, era);
