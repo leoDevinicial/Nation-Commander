@@ -28,7 +28,7 @@ import { NationalPanel } from '../national/NationalPanel.tsx';
 import { useNationalStore } from '../../state/useNationalStore.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
 import { FullscreenPrompt } from '../components/FullscreenButton.tsx';
-import { TECHNOLOGIES } from '../../../shared/strategic/technologies.ts';
+import { isGreatWarMatch, techText } from '../epoch/arsenal.ts';
 import { audio } from '../../game/audio/AudioService.ts';
 import { describeNationalEvent, makeNameOf } from '../../game/nationalText.ts';
 import { battleSnapshotBuffer, useOpsStore } from '../../state/useOpsStore.ts';
@@ -151,7 +151,7 @@ export function GameScreen() {
         if (d) useHudStore.getState().pushEvent({ tick: 0, text: d.text, tone: d.tone });
         // pesquisa própria concluída (08/11, feedback: "não ter que ficar abrindo a aba toda hora"): aviso no topo da tela
         if (l.event.type === 'research_completed' && l.event.slot === match.yourSlot) {
-          const tech = TECHNOLOGIES[l.event.techId];
+          const tech = techText(l.event.techId, isGreatWarMatch());
           useHudStore.getState().pushWorldAlert({ icon: 'research', title: 'Pesquisa concluída', text: tech.unlocks[0] ? `${tech.label} · ${tech.unlocks[0]}` : tech.label, tone: 'good' });
           audio.ui('success');
           audio.announce('research');

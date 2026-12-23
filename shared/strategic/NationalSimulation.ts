@@ -31,7 +31,7 @@ import {
   MAP_IDLE_REF_PCT,
 } from './params.ts';
 import { countryReference, type ReferenceKey } from './reference.ts';
-import { TECHNOLOGIES, techKnowledge, techDailyUsd, techDays, combineEffects, researchBlocker, TECH_IDS, type TechEffects, type TechId } from './technologies.ts';
+import { techLabel, techKnowledge, techDailyUsd, techDays, combineEffects, researchBlocker, TECH_IDS, type TechEffects, type TechId } from './technologies.ts';
 import { countriesOf, countryName } from '../data/countries.ts';
 import { epochOf } from '../data/greatWar.ts';
 import { DIPLO, Diplomacy, warPreview, type DiplomacySave, type DiplomaticAction, type DiplomaticEvent, type NationId, type PactOffer, type RelationView, type Treaty, type WarPreview } from './Diplomacy.ts';
@@ -1362,7 +1362,7 @@ export class NationalSimulation {
       // a pesquisa custa por dia o preço da tecnologia × o nível da área Pesquisa (mais verba, mais rápida)
       const cost = Math.round(techDailyUsd(cur) * level(eff, 'research'));
       if (n.works.fundUsd + day.net >= cost) {
-        day.expense.push({ key: 'research', label: `Pesquisa: ${TECHNOLOGIES[cur].label} (${eff.research}%)`, usd: cost });
+        day.expense.push({ key: 'research', label: `Pesquisa: ${techLabel(cur, this.greatWar)} (${eff.research}%)`, usd: cost });
         day.net -= cost;
         n.research.invested[cur] = (n.research.invested[cur] ?? 0) + cost;
         paid = true;

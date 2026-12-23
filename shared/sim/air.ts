@@ -6,7 +6,7 @@ import { NEVER, aircraftEra, eraPhrase } from './eras.ts';
 import { buildingEffects, missingText } from './upgrades.ts';
 import type { Simulation } from './Simulation.ts';
 import { canHit } from './targeting.ts';
-import { TECHNOLOGIES, type TechId } from '../strategic/technologies.ts';
+import { isTechId, techLabel } from '../strategic/technologies.ts';
 import type { Building, EntityId, Slot, Unit, Vec2 } from './types.ts';
 import { DRONE, DroneSystem, type Drone } from './drones.ts';
 
@@ -614,7 +614,7 @@ export class AirSystem {
     if (need >= NEVER) return this.sim.greatWar ? NOT_1914 : `${def.label} só existe na Grande Guerra`;
     if (need > this.sim.eraOf(slot)) return `${def.label} exige ${eraPhrase(need)}`;
     const reqTech = AIRCRAFT_TECH[type];
-    if (reqTech && this.sim.national && !this.techs(slot).includes(reqTech)) return `${def.label} exige a pesquisa ${TECHNOLOGIES[reqTech as TechId]?.label ?? reqTech}`;
+    if (reqTech && this.sim.national && !this.techs(slot).includes(reqTech)) return `${def.label} exige a pesquisa ${isTechId(reqTech) ? techLabel(reqTech, this.sim.greatWar) : reqTech}`;
     if (base.carrier) {
       if (type !== 'fighter') return 'O porta-aviões só opera caças';
       const max = UNITS.aircraft_carrier.carrierFighters ?? 4;
@@ -1027,7 +1027,8 @@ export class AirSystem {
       const t = m.targetId !== null ? this.building(m.targetId) : null;
       if (!t) r.text = 'Alvo já não existia na chegada';
       else if (m.aircraft.length) {
-        const guided = this.techs(m.owner).includes('guided_munitions');
+        // em 1914 a pesquisa é a bala de núcleo de aço: a bomba continua caindo a olho
+        const guided = !this.sim.greatWar && this.techs(m.owner).includes('guided_munitions');
         let bombers = 0;
         let carpet = 0;
         for (const id of m.aircraft) {

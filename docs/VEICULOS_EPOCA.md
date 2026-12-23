@@ -247,5 +247,37 @@ Aqui as fotos **foram abertas** antes do modelo; as do Australian War Memorial (
 - **Fumaça:** carvão no cargueiro e no pesqueiro; rala no lanchão (motor a óleo). O casco na água usa `waterline` (a prancha não conta).
 - **Som:** o motor naval do jogo; sem gravação própria. Teste em `src/test/naviosServicoEpoca.test.ts`.
 
-## 14. Falta
+## 14. Melhorias de 1914 (23/12)
+Os pacotes de melhoria das tropas eram os de hoje e as pesquisas deles estavam bloqueadas no modo: os botões apareciam e nenhuma tropa podia
+melhorar. Agora cada pacote tem nome, texto e pesquisa da época. **Efeito, preço e tempo são os do jogo normal.**
+
+| Jogo normal | Grande Guerra | Pesquisa | Sigla |
+|---|---|---|---|
+| Colete balístico (infantaria) | Couraça de trincheira | Aços de proteção | CT |
+| Blindagem composta | Chapas de aço reforçadas | Aços de proteção | CR |
+| Munição guiada | Munição de núcleo de aço | Munição de núcleo de aço | NA |
+| Rádio digital | Telégrafo sem fio | Telegrafia sem fio | TS |
+| Óptica térmica | Telêmetro óptico | Telemetria óptica | TO |
+| Motor eficiente | Motor reforçado | Motores reforçados | MR |
+
+- **Dados** em `shared/sim/epochArsenal.ts`: `TECH_LABEL_1914`, `TECH_PREREQS_1914`, `MOD_TEXT_1914`, `MAX_LEVEL_1914`. Na tela, use sempre
+  `techLabel(id, epoch)` e `modText(id, epoch)`, nunca o nome cru. Descrições das pesquisas e especializações dos prédios em `src/ui/epoch/arsenal.ts`.
+- **Prédios:** sobem até o nível 6 no modo (antes o painel pedia um avanço de era que não existe). A torre volta a exigir pesquisa no nível 4
+  (Munição de núcleo de aço), como no jogo normal. O bônus de ataque aéreo de precisão da munição guiada não vale em 1914.
+- **Peças visíveis** (`render/models/epochEquipment.ts`): tanque, blindado e caminhão antiaéreo ganham chapas rebitadas, caixa do telégrafo com
+  mastro, telêmetro, escapamento e caixa de munição. Mastro sem travessa: de longe viraria uma cruz. Infantaria, obuseiro, metralhadora e
+  navios melhoram sem peça no modelo.
+- **Testes:** `shared/test/epochArsenal.test.ts` e `src/test/melhoriasEpoca.test.ts`.
+
+Base histórica (lida nos resumos da busca, sem abrir as páginas; vale revisar antes de publicar):
+- Couraça de trincheira, de 1916, para sentinelas e metralhadores: [The Armory Life](https://www.thearmorylife.com/wwi-body-armor/), [Forgotten Weapons](https://forgottenweapons.com/wwi-german-trench-armor-at-ria).
+- Bala de núcleo de aço e as chapas especiais dos tanques em 1917: [K bullet](https://en.wikipedia.org/wiki/K_bullet), [Warfare History Network](https://warfarehistorynetwork.com/germany-vs-the-tank-developing-the-worlds-first-antitank-tactics/).
+- Telégrafo de centelha nas trincheiras, 1915: [Marconi Heritage](https://marconiheritage.org/ww1-land.html).
+- Telêmetro Barr & Stroud: [Science Museum](https://collection.sciencemuseumgroup.org.uk/objects/co4522/barr-and-stroud-range-finder), [US Naval Institute](https://www.usni.org/magazines/naval-history/2024/february/barr-and-stroud-rangefinder).
+- Motor Ricardo do Mark V, 1917–1918: [Harry Ricardo](https://en.wikipedia.org/wiki/Harry_Ricardo), [Tank Museum](https://tankmuseum.org/mark-v/).
+
+Liberdades do jogo: a partida começa em 1914 e as peças são de 1915 a 1918; os valores são de equilíbrio; e o lugar das peças em cada veículo é
+invenção (não há registro destes modelos com o conjunto inteiro).
+
+## 15. Falta
 As versões de 1939.

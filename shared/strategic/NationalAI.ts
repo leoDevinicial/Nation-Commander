@@ -134,7 +134,7 @@ export class NationalAI {
       const ready = (t: TechId) =>
         researchBlocker(t, n.research.done, { ...(era !== null ? { era } : {}), epoch: sim.greatWar }) === null &&
         (kp === null || (n.research.kpPaid ?? []).includes(t) || kp >= techKnowledge(t, sim.greatWar) + AI_KNOWLEDGE_RESERVE);
-      // Grande Guerra: não há comunicação digital antes da aviação; com a base da economia pronta, guarda o conhecimento
+      // Grande Guerra: a aviação não tem pré-requisito; com a base da economia pronta, guarda o conhecimento
       // para ela em vez de gastar em pesquisas baratas (senão nunca junta o bastante e a partida acaba sem aviões)
       const saving = sim.greatWar && this.militaryFirst && n.research.done.length >= AI_1914_BASE_TECHS && !n.research.done.includes('military_aviation');
       if (saving) research = ready('military_aviation') ? 'military_aviation' : null;

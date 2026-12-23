@@ -2,7 +2,8 @@ import { GLOBAL_EVENTS } from '../../shared/strategic/globalEvents.ts';
 import { countryName } from '../../shared/data/countries.ts';
 import type { TreatyType } from '../../shared/strategic/Diplomacy.ts';
 import type { NationalEvent } from '../../shared/strategic/NationalSimulation.ts';
-import { TECHNOLOGIES } from '../../shared/strategic/technologies.ts';
+import { techLabel } from '../../shared/strategic/technologies.ts';
+import { isGreatWarMatch } from '../ui/epoch/arsenal.ts';
 import { formatPct, formatUsd } from '../lib/format.ts';
 
 const INDICATOR = { inflation: 'Inflação', approval: 'Aprovação do governo', growth: 'Crescimento do PIB' } as const;
@@ -31,7 +32,7 @@ export function describeNationalEvent(e: NationalEvent, mySlot: number, nameOf: 
   const who = mine ? 'Nosso país' : nameOf(e.slot);
   switch (e.type) {
     case 'research_completed':
-      return { text: `${mine ? 'Pesquisa concluída' : `${who} concluiu pesquisa`}: ${TECHNOLOGIES[e.techId].label}`, tone: mine ? 'good' : 'warn' };
+      return { text: `${mine ? 'Pesquisa concluída' : `${who} concluiu pesquisa`}: ${techLabel(e.techId, isGreatWarMatch())}`, tone: mine ? 'good' : 'warn' };
     case 'protest': {
       // protestos em países fora da partida não poluem o painel
       if (e.slot >= 100) return null;

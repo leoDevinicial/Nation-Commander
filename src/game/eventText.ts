@@ -1,5 +1,5 @@
 import type { WorldAlert } from '../state/useHudStore.ts';
-import { MODS } from '../../shared/sim/modernization.ts';
+import { modText } from '../../shared/sim/modernization.ts';
 import { AIRCRAFT, type AircraftType } from '../../shared/sim/air.ts';
 import { BUILDINGS, CARAVAN, RESOURCE_LABELS, SPY, TICK_RATE, VICTORY, type BuildingType, type UnitType } from '../../shared/sim/config.ts';
 import type { BuildingStatus } from '../../shared/sim/types.ts';
@@ -17,10 +17,11 @@ import { SPRING } from '../../shared/sim/spring.ts';
 import { specDef, type SpecId } from '../../shared/sim/upgrades.ts';
 import { RANK_DAMAGE, RANK_HP, RANKS } from '../../shared/sim/veterancy.ts';
 import { ERAS } from '../../shared/sim/eras.ts';
-import { isGreatWarMatch, militaryResearchText, unlockedBy, unitName } from '../ui/epoch/arsenal.ts';
+import { isGreatWarMatch, militaryResearchText, specText, unlockedBy, unitName } from '../ui/epoch/arsenal.ts';
 
 function specLabel(type: BuildingType, spec: SpecId): string {
-  return specDef(type, spec)?.label ?? spec;
+  const def = specDef(type, spec);
+  return def ? specText(type, def, isGreatWarMatch()).label : spec;
 }
 
 /** Mensagens do painel de eventos, derivadas exclusivamente de eventos da simulação. */
@@ -149,16 +150,16 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
         ? { text: `Caravana de ${e.city} destruída por forças inimigas; outra sai do Centro de Comando em ${CARAVAN.respawnSeconds} s`, tone: 'bad' }
         : { text: `Caravana inimiga destruída perto de ${e.city}`, tone: 'good' };
     case 'modernize_started':
-      return e.owner === mySlot ? { text: `Modernização iniciada: ${unitName(e.unitType)} recebendo ${MODS[e.mod].label}`, tone: 'info' } : null;
+      return e.owner === mySlot ? { text: `Modernização iniciada: ${unitName(e.unitType)} recebendo ${modText(e.mod, isGreatWarMatch()).label}`, tone: 'info' } : null;
     case 'unit_modernized':
-      return e.owner === mySlot ? { text: `${unitName(e.unitType)} modernizado: ${MODS[e.mod].label}`, tone: 'good' } : null;
+      return e.owner === mySlot ? { text: `${unitName(e.unitType)} modernizado: ${modText(e.mod, isGreatWarMatch()).label}`, tone: 'good' } : null;
     case 'modernize_cancelled':
       return e.owner === mySlot
         ? {
             text:
               e.reason === 'facility_lost'
-                ? `Modernização interrompida: a instalação foi destruída (${MODS[e.mod].label}, devolução parcial)`
-                : `Modernização cancelada: ${MODS[e.mod].label} (devolução parcial)`,
+                ? `Modernização interrompida: a instalação foi destruída (${modText(e.mod, isGreatWarMatch()).label}, devolução parcial)`
+                : `Modernização cancelada: ${modText(e.mod, isGreatWarMatch()).label} (devolução parcial)`,
             tone: 'warn',
           }
         : null;

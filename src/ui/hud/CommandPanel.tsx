@@ -43,8 +43,8 @@ import {
   type UnitType,
 } from '../../../shared/sim/config.ts';
 import { checkProduce } from '../../../shared/sim/production.ts';
-import { MODS, equipmentTag, unitStatLines, type ModId } from '../../../shared/sim/modernization.ts';
-import { TECHNOLOGIES } from '../../../shared/strategic/technologies.ts';
+import { MODS, equipmentTag, modText, unitStatLines, type ModId } from '../../../shared/sim/modernization.ts';
+import { isTechId, techLabel } from '../../../shared/strategic/technologies.ts';
 import type { BuildingStatus } from '../../../shared/sim/types.ts';
 import { CostLabel, ResourceIcon } from '../components/Resources.tsx';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
@@ -63,7 +63,7 @@ import { countryName } from '../../../shared/data/countries.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { buildingEffects, formatUsd as usdShort, maxLevelOf, specDef, upgradeTrack } from '../../../shared/sim/upgrades.ts';
 import { effectiveEra, effectiveMilitaryResearch, effectivePopCap, effectiveTechs, isSandboxMatch, timeText } from '../../state/sandbox.ts';
-import { buildingText, isGreatWarMatch, militaryResearchText, unitText, unlockedBy, useGreatWarMatch, unitName } from '../epoch/arsenal.ts';
+import { buildingText, isGreatWarMatch, militaryResearchText, specText, unitText, unlockedBy, useGreatWarMatch, unitName } from '../epoch/arsenal.ts';
 import { isAirfield } from '../../../shared/sim/air.ts';
 import { BUILDING_ERA, ERAS, NEVER, UNIT_ERA, buildingEra, unitEra, eraPhrase, eraTitle, type Era } from '../../../shared/sim/eras.ts';
 import { POWER_GEN, POWER_USE, powerUse } from '../../../shared/sim/power.ts';
@@ -281,7 +281,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
               {inspected.kind === 'building' && inspected.level > 1 && (
                 <div className="mt-1 text-xs text-ink-400">
                   Nível {inspected.level}
-                  {inspected.spec ? ` · ${specDef(inspected.type as BuildingType, inspected.spec)?.label ?? ''}` : ''}
+                  {inspected.spec ? ` · ${specOf(inspected.type as BuildingType, inspected.spec)?.label ?? ''}` : ''}
                 </div>
               )}
               {inspected.queue && inspected.queue.length > 0 && (
@@ -473,7 +473,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
                     ? runtime.startPlacement(type)
                     : useHudStore.getState().pushEvent({
                         tick: useHudStore.getState().tick,
-                        text: `${def.label}: ${eraMissing ? `requer ${eraPhrase(eraMissing)} (avance de era no Centro de Comando)` : techMissing ? `exige a pesquisa ${TECHNOLOGIES[techMissing as keyof typeof TECHNOLOGIES]?.label ?? techMissing}` : hqMissing ? `requer o Centro de Comando no nível ${hqMissing}` : hasOne ? (def.honor ? 'estátua dos fundadores: só uma de cada por nação' : 'Grande Projeto: só um por nação') : fundShort ? `caixa do país sem saldo (${usdShort(projectUsd)})` : feeShort ? `caixa do país sem saldo para a taxa de obra (${usdShort(feeUsd)})` : 'recursos insuficientes'}`,
+                        text: `${def.label}: ${eraMissing ? `requer ${eraPhrase(eraMissing)} (avance de era no Centro de Comando)` : techMissing ? `exige a pesquisa ${isTechId(techMissing) ? techLabel(techMissing, isGreatWarMatch()) : techMissing}` : hqMissing ? `requer o Centro de Comando no nível ${hqMissing}` : hasOne ? (def.honor ? 'estátua dos fundadores: só uma de cada por nação' : 'Grande Projeto: só um por nação') : fundShort ? `caixa do país sem saldo (${usdShort(projectUsd)})` : feeShort ? `caixa do país sem saldo para a taxa de obra (${usdShort(feeUsd)})` : 'recursos insuficientes'}`,
                         tone: 'warn',
                       })
                 }
@@ -762,9 +762,14 @@ function WarStatus({ owner, mySlot }: { owner: number; mySlot: number }) {
   );
 }
 
+/** Especialização com o texto desta partida (na Grande Guerra, o da época). */
+const specOf = (type: BuildingType, id: Parameters<typeof specDef>[1]) => {
+  const s = specDef(type, id);
+  return s && specText(type, s, isGreatWarMatch());
+};
+
 /** Abre o painel de melhoria (ou cancela a obra em andamento). */
 function UpgradeButton({ runtime, b }: { runtime: GameRuntime; b: NonNullable<ReturnType<typeof useHudStore.getState>['selectedBuilding']> }) {
-  const track = upgradeTrack(b.type)!;
   const thumb = useHudStore((s) => s.thumbs[b.type]);
   const open = () => useHudStore.getState().set({ upgradeFor: b.id });
   if (b.upgrade)
@@ -781,7 +786,7 @@ function UpgradeButton({ runtime, b }: { runtime: GameRuntime; b: NonNullable<Re
       </CardButton>
     );
   const plan = runtime.upgradePlan(b.id);
-  const max = b.level >= track.maxLevel;
+  const max = b.level >= maxLevelOf(b.type, isGreatWarMatch() && !isSandboxMatch());
   return (
     <CardButton
       thumb={thumb}
@@ -852,14 +857,14 @@ function ProduceButton({ b, unit, hotkey, label, title, onRun }: { b: SelectedBu
         }
         onRun();
       }}
-      title={`${title}${check.mods.length ? `\nSai da linha com: ${check.mods.map((m) => MODS[m].label).join(', ')} (custo do equipamento incluído)` : ''}${check.basic ? '\nSem recursos para o equipamento de linha: sai básica (modernize depois numa instalação)' : ''}${check.blocker ? `\nBloqueado: ${check.blocker}` : ''}`}
+      title={`${title}${check.mods.length ? `\nSai da linha com: ${check.mods.map((m) => modText(m, isGreatWarMatch()).label).join(', ')} (custo do equipamento incluído)` : ''}${check.basic ? '\nSem recursos para o equipamento de linha: sai básica (modernize depois numa instalação)' : ''}${check.blocker ? `\nBloqueado: ${check.blocker}` : ''}`}
     >
       <CostLabel cost={check.cost} have={me?.resources ?? emptyStockpile()} compact />
       <GoodsLabel goods={check.goods} />
       {check.basic && <span className="text-[9px] leading-tight text-brass-400">sai básica</span>}
       {check.mods.length > 0 && (
         <span className="text-[9px] leading-tight text-signal-blue">
-          Ger. {check.mods.length} · {check.mods.map((m) => MODS[m].short).join(' ')}
+          Ger. {check.mods.length} · {check.mods.map((m) => modText(m, isGreatWarMatch()).short).join(' ')}
         </span>
       )}
     </CardButton>
@@ -1164,11 +1169,12 @@ function ModernizeButtons({ runtime }: { runtime: GameRuntime }) {
   const units = useHudStore((s) => s.selectedUnits);
   const me = useHudStore((s) => s.players.find((p) => p.slot === s.mySlot));
   const options = runtime.modernizeOptions();
+  const epoch = useGreatWarMatch();
   const refitting = units.filter((u) => u.refit).length;
   return (
     <>
       {options.map((o) => {
-        const def = MODS[o.mod];
+        const def = { ...MODS[o.mod], ...modText(o.mod, epoch) };
         const blocked = o.readyIds.length === 0;
         return (
           <CardButton
@@ -1185,7 +1191,7 @@ function ModernizeButtons({ runtime }: { runtime: GameRuntime }) {
               }
               runtime.modernize(o.mod);
             }}
-            title={`Modernizar: ${def.label} (${def.area}) — ${def.description}\nPesquisa: ${TECHNOLOGIES[def.tech].label}\n${o.readyIds.length} de ${o.applicable} unidade(s) podem começar agora · ${timeText(o.check.seconds)} parada(s) na instalação · ${usdShort(o.check.usd)} por unidade${o.blocker ? `\nBloqueado: ${o.blocker}` : ''}`}
+            title={`Modernizar: ${def.label} (${def.area}) — ${def.description}\nPesquisa: ${techLabel(def.tech, epoch)}\n${o.readyIds.length} de ${o.applicable} unidade(s) podem começar agora · ${timeText(o.check.seconds)} parada(s) na instalação · ${usdShort(o.check.usd)} por unidade${o.blocker ? `\nBloqueado: ${o.blocker}` : ''}`}
           >
             <CostLabel cost={o.check.cost} have={me?.resources ?? emptyStockpile()} compact />
             {o.check.usd > 0 && <span className="text-[9px] text-signal-green">{usdShort(o.check.usd)}</span>}
@@ -1207,9 +1213,10 @@ function ModernizeButtons({ runtime }: { runtime: GameRuntime }) {
 
 /** Rótulo curto do pacote com a pesquisa de origem (dica). */
 function ModChip({ mod }: { mod: ModId }) {
-  const def = MODS[mod];
+  const epoch = useGreatWarMatch();
+  const def = { ...MODS[mod], ...modText(mod, epoch) };
   return (
-    <span className="rounded border border-signal-blue/40 bg-signal-blue/10 px-1 text-[10px] text-ink-100" title={`${def.label} (${def.area}) — pesquisa: ${TECHNOLOGIES[def.tech].label}`}>
+    <span className="rounded border border-signal-blue/40 bg-signal-blue/10 px-1 text-[10px] text-ink-100" title={`${def.label} (${def.area}) — pesquisa: ${techLabel(def.tech, epoch)}`}>
       <AreaIcon area={def.area} size={11} /> {def.label}
     </span>
   );
@@ -1242,17 +1249,17 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
     const u = units[0]!;
     const def = UNITS[u.type];
     // cada número com a origem do ganho: pacote instalado → pesquisa
-    const lines = unitStatLines(u.type, u.mods, u.maxHp, u.era).filter((l) => l.key !== 'hp' && (l.key !== 'attrition' || l.value !== 100));
+    const lines = unitStatLines(u.type, u.mods, u.maxHp, u.era, isGreatWarMatch()).filter((l) => l.key !== 'hp' && (l.key !== 'attrition' || l.value !== 100));
     return (
       <div>
         <div className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
           {unitName(u.type)}
-          {def.crew !== 0 && !isGreatWarMatch() && <span className="text-[10px] font-normal text-ink-400">{equipmentTag(u.type, u.mods)}</span>}
+          {def.crew !== 0 && <span className="text-[10px] font-normal text-ink-400">{equipmentTag(u.type, u.mods, isGreatWarMatch())}</span>}
         </div>
         <HpLine hp={u.hp} max={u.maxHp} />
         {u.refit && (
           <div className="mt-1 text-xs text-brass-400">
-            Em modernização: {MODS[u.refit.mod].label} — {Math.round(u.refit.progress * 100)}% (parada na instalação)
+            Em modernização: {modText(u.refit.mod, isGreatWarMatch()).label} — {Math.round(u.refit.progress * 100)}% (parada na instalação)
             <div className="mt-0.5 h-1 overflow-hidden rounded bg-ink-950">
               <div className="h-full bg-brass-400" style={{ width: `${u.refit.progress * 100}%` }} />
             </div>
@@ -1323,7 +1330,7 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
             <div
               key={u.id}
               className={`relative flex h-7 w-7 flex-col justify-between rounded border bg-ink-850 p-0.5 ${u.refit ? 'border-brass-400' : 'border-ink-600'}`}
-              title={`${unitName(u.type)} — ${Math.ceil(u.hp)} PV${isGreatWarMatch() ? '' : ` — ${equipmentTag(u.type, u.mods)}`}${u.refit ? ' — em modernização' : ''}`}
+              title={`${unitName(u.type)} — ${Math.ceil(u.hp)} PV — ${equipmentTag(u.type, u.mods, isGreatWarMatch())}${u.refit ? ' — em modernização' : ''}`}
             >
               <span className="text-center text-[10px] leading-none">{u.type === 'tank' ? '▣' : '●'}</span>
               {u.mods.length > 0 && <span className="absolute -top-1 -right-1 rounded bg-signal-blue px-0.5 text-[8px] leading-3 text-ink-950">{u.mods.length}</span>}
@@ -1579,7 +1586,7 @@ function ArchInfo({ b, runtime }: { b: SelectedBuilding; runtime: GameRuntime })
   else if (next !== null && score >= next) hint = 'A cidade já sustenta o próximo estágio: a reforma começa em instantes.';
   else {
     // o que ainda pode render mais pontos (a casa só vai ao nível 3: melhorias rendem pouco nela)
-    const reach = [cityMax, w.invest, Math.min(1, (maxLevelOf(b.type) - 1) / 6) * w.level];
+    const reach = [cityMax, w.invest, Math.min(1, (maxLevelOf(b.type, isGreatWarMatch()) - 1) / 6) * w.level];
     const weak = rows.map(([label, v], i) => [label, reach[i]! - v] as const).sort((x, y) => y[1] - x[1])[0]![0];
     hint = `Faltam ${Math.round(((next ?? 1) - score) * 100)} pontos. O que mais pesa agora: ${weak === 'Cidade' ? 'serviços, empregos e prédios do governo na cidade' : weak === 'Investimento' ? 'investimento do país' : 'melhorias no prédio'}.`;
   }
@@ -1655,7 +1662,7 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
   const def = BUILDINGS[b.type];
   const done = b.progress >= 1;
   const track = upgradeTrack(b.type);
-  const spec = specDef(b.type, b.spec);
+  const spec = specOf(b.type, b.spec);
   // valores do nível e da especialização atuais (os de base valem só no nível 1)
   const fx = buildingEffects(b.type, b.level, b.spec);
   const thumbs = useHudStore((s) => s.thumbs);
@@ -1685,7 +1692,7 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
               </span>
             )}
           </div>
-          {track && done && <LevelPips level={b.level} max={track.maxLevel} spec={spec ? `${spec.label}: ${spec.summary}` : null} specLabel={spec?.label ?? null} />}
+          {track && done && <LevelPips level={b.level} max={maxLevelOf(b.type, isGreatWarMatch() && !isSandboxMatch())} spec={spec ? `${spec.label}: ${spec.summary}` : null} specLabel={spec?.label ?? null} />}
           <HpLine hp={b.hp} max={b.maxHp} />
         </div>
       </div>

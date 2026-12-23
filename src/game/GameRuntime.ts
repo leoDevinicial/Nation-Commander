@@ -4332,7 +4332,7 @@ export class GameRuntime {
       let first: ModernizeCheck | null = null;
       for (const u of applicable) {
         const facility = pickRefitFacility({ type: u.type, owner: u.owner, x: u.x, y: u.y }, facilities, (id) => busy.get(id) ?? 0);
-        const check = checkModernize(mod, { unitType: u.type, mods: u.mods ?? [], refitting: !!u.refit, techs, facility, resources, fundsUsd: funds });
+        const check = checkModernize(mod, { unitType: u.type, mods: u.mods ?? [], refitting: !!u.refit, techs, facility, resources, fundsUsd: funds, epoch: this.isEpoch });
         first ??= check;
         if (check.blocker || !facility.ok) continue;
         ready.push(u.id);

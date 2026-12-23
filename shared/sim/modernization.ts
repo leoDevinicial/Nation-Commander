@@ -1,6 +1,7 @@
 import { BUILDINGS, RESOURCE_TYPES, UNITS, canAfford, unitWeapon, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
+import { MOD_TEXT_1914 } from './epochArsenal.ts';
 import { formatUsd, missingText } from './upgrades.ts';
-import { TECHNOLOGIES, type TechId } from '../strategic/technologies.ts';
+import { techLabel, type TechId } from '../strategic/technologies.ts';
 
 /**
  * Modernização de tropas (Fase 5). Uma pesquisa concluída libera um pacote de equipamento, mas
@@ -125,6 +126,9 @@ export const MODS: Record<ModId, ModDef> = {
 
 export const MOD_IDS = Object.keys(MODS) as ModId[];
 
+/** Nome, sigla e descrição do pacote nesta partida (na Grande Guerra, os de 1914). */
+export const modText = (id: ModId, epoch = false): Pick<ModDef, 'label' | 'short' | 'description'> => (epoch ? MOD_TEXT_1914[id] : MODS[id]);
+
 export const isModId = (v: unknown): v is ModId => typeof v === 'string' && Object.hasOwn(MODS, v);
 
 /** Distância máxima (unidades de mundo, até a borda do edifício) para modernizar numa instalação. */
@@ -199,13 +203,13 @@ export interface StatLine {
 const pct = (m: number) => `${m >= 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
 
 /** Atributos efetivos de uma unidade e a explicação de cada ganho. `hpMul`: equipamento do edifício produtor. `era`: a arma da era (Obuseiro Rebocado). */
-export function unitStatLines(type: UnitType, mods: readonly ModId[], maxHp?: number, era?: number): StatLine[] {
+export function unitStatLines(type: UnitType, mods: readonly ModId[], maxHp?: number, era?: number, epoch = false): StatLine[] {
   const def = { ...UNITS[type], weapon: unitWeapon(type, era) };
   const fx = combineMods(mods);
   const src = (pick: (e: Partial<ModEffects>) => number | undefined, fmt: (v: number) => string) =>
     mods
       .filter((id) => pick(MODS[id].effects) !== undefined)
-      .map((id) => ({ mod: id, label: MODS[id].label, tech: TECHNOLOGIES[MODS[id].tech].label, text: fmt(pick(MODS[id].effects)!) }));
+      .map((id) => ({ mod: id, label: modText(id, epoch).label, tech: techLabel(MODS[id].tech, epoch), text: fmt(pick(MODS[id].effects)!) }));
   return [
     { key: 'hp', label: 'Vida máxima', base: def.maxHp, value: maxHp ?? Math.round(def.maxHp * fx.hpMul), unit: '', sources: src((e) => e.hpMul, pct) },
     { key: 'damage', label: 'Dano por disparo', base: def.weapon.damage, value: Math.round(def.weapon.damage * fx.damageMul * 10) / 10, unit: '', sources: src((e) => e.damageMul, pct) },
@@ -232,10 +236,10 @@ export function unitStatLines(type: UnitType, mods: readonly ModId[], maxHp?: nu
 }
 
 /** Rótulo de equipamento: geração (pacotes instalados / existentes) e siglas. */
-export function equipmentTag(type: UnitType, mods: readonly ModId[]): string {
+export function equipmentTag(type: UnitType, mods: readonly ModId[], epoch = false): string {
   const total = modsFor(type).length;
   if (mods.length === 0) return `Padrão inicial (0/${total})`;
-  return `Ger. ${mods.length}/${total} · ${mods.map((m) => MODS[m].short).join(' ')}`;
+  return `Ger. ${mods.length}/${total} · ${mods.map((m) => modText(m, epoch).short).join(' ')}`;
 }
 
 // ------------------------------------------------------------------ regra única (servidor e HUD)
@@ -300,6 +304,8 @@ export interface ModernizeContext {
   resources: Stockpile;
   /** Verba de obras disponível (null = sem camada nacional: não há cobrança em dinheiro). */
   fundsUsd: number | null;
+  /** Grande Guerra: os nomes são os de 1914. */
+  epoch?: boolean;
 }
 
 export interface ModernizeCheck {
@@ -312,13 +318,14 @@ export interface ModernizeCheck {
 
 export function checkModernize(mod: ModId, c: ModernizeContext): ModernizeCheck {
   const def = MODS[mod];
+  const { label } = modText(mod, c.epoch);
   const usd = c.fundsUsd === null ? 0 : def.retrofit.usd;
   const base = { cost: def.retrofit.cost, usd, seconds: def.retrofit.seconds };
   const no = (blocker: string, short: string): ModernizeCheck => ({ ...base, blocker, short });
-  if (!def.units.includes(c.unitType)) return no(`${def.label} não se aplica a ${UNITS[c.unitType].label}`, 'não se aplica');
-  if (c.mods.includes(mod)) return no(`${UNITS[c.unitType].label} já tem ${def.label}`, 'instalado');
+  if (!def.units.includes(c.unitType)) return no(`${label} não se aplica a ${UNITS[c.unitType].label}`, 'não se aplica');
+  if (c.mods.includes(mod)) return no(`${UNITS[c.unitType].label} já tem ${label}`, 'instalado');
   if (c.refitting) return no('A unidade já está em modernização', 'em obra');
-  if (!c.techs || !c.techs.includes(def.tech)) return no(`Pesquisa necessária: ${TECHNOLOGIES[def.tech].label}`, 'pesquisa');
+  if (!c.techs || !c.techs.includes(def.tech)) return no(`Pesquisa necessária: ${techLabel(def.tech, c.epoch)}`, 'pesquisa');
   if (!c.facility.ok) return no(c.facility.reason, c.facility.short);
   if (!canAfford(c.resources, def.retrofit.cost)) return no(`Recursos insuficientes: faltam ${missingText(c.resources, def.retrofit.cost)}`, 'recursos');
   if (c.fundsUsd !== null && c.fundsUsd + 1e-6 < def.retrofit.usd)

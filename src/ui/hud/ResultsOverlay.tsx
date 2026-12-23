@@ -1,7 +1,8 @@
 import { countryName } from '../../../shared/data/countries.ts';
 import { gameClient } from '../../net/client.ts';
 import { formatDuration, formatPct, formatSigned, formatUsd } from '../../lib/format.ts';
-import { TECHNOLOGIES } from '../../../shared/strategic/technologies.ts';
+import { techLabel } from '../../../shared/strategic/technologies.ts';
+import { isGreatWarMatch } from '../epoch/arsenal.ts';
 import { factionColor } from '../../game/factions.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { preferredCountry } from '../../app/session.ts';
@@ -108,7 +109,7 @@ export function ResultsOverlay() {
                       <td>{formatPct(p.national.approvalEnd, 0)}</td>
                       <td>{formatUsd(p.national.fundEndUsd)}</td>
                       <td>{formatPct(p.national.unemploymentEndPct)}</td>
-                      <td className="font-sans text-xs" title={p.national.researchDone.map((t) => TECHNOLOGIES[t].label).join(', ')}>
+                      <td className="font-sans text-xs" title={p.national.researchDone.map((t) => techLabel(t, isGreatWarMatch())).join(', ')}>
                         {p.national.researchDone.length}
                       </td>
                     </tr>

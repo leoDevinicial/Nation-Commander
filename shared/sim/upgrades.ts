@@ -1,5 +1,5 @@
-import { inTechs1914 } from './epochArsenal.ts';
-import { TECHNOLOGIES, type TechId } from '../strategic/technologies.ts';
+import { MAX_LEVEL_1914, inTechs1914 } from './epochArsenal.ts';
+import { techLabel, type TechId } from '../strategic/technologies.ts';
 import { BUILDINGS, RESOURCE_TYPES, canAfford, type BuildingType, type Cost, type ResourceType, type Stockpile } from './config.ts';
 
 /**
@@ -660,8 +660,10 @@ export function upgradeTrack(type: BuildingType): UpgradeTrack | undefined {
   return UPGRADES[type];
 }
 
-export function maxLevelOf(type: BuildingType): number {
-  return UPGRADES[type]?.maxLevel ?? 1;
+/** Nível máximo da classe; na Grande Guerra a era não avança, então os níveis das eras seguintes não existem. */
+export function maxLevelOf(type: BuildingType, epoch = false): number {
+  const max = UPGRADES[type]?.maxLevel ?? 1;
+  return epoch ? Math.min(max, MAX_LEVEL_1914) : max;
 }
 
 export function specDef(type: BuildingType, spec: SpecId | null | undefined): SpecDef | undefined {
@@ -885,7 +887,7 @@ export function formatUsd(usd: number): string {
  */
 export function planUpgrade(b: UpgradeSubject, world: UpgradeWorld, chosenSpec: SpecId | null = null): UpgradePlan {
   const t = UPGRADES[b.type];
-  const maxLevel = t?.maxLevel ?? 1;
+  const maxLevel = maxLevelOf(b.type, world.epoch && !world.sandbox);
   const base: UpgradePlan = {
     type: b.type,
     fromLevel: b.level,
@@ -918,7 +920,7 @@ export function planUpgrade(b: UpgradeSubject, world: UpgradeWorld, chosenSpec: 
     if (b.type !== 'hq') req.push({ key: 'hq', label: `Centro de Comando no nível ${to - HQ_LEVEL_LEAD} ou mais`, met: world.hqLevel >= to - HQ_LEVEL_LEAD });
     for (const g of t.techAt ?? []) {
       if (to < g.level || (world.epoch && !inTechs1914(g.tech))) continue;
-      req.push({ key: `tech:${g.tech}`, label: `Pesquisa: ${TECHNOLOGIES[g.tech].label}`, met: world.techs === null ? false : world.techs.includes(g.tech) });
+      req.push({ key: `tech:${g.tech}`, label: `Pesquisa: ${techLabel(g.tech, world.epoch)}`, met: world.techs === null ? false : world.techs.includes(g.tech) });
     }
     if (t.storageAt && to >= t.storageAt.from) {
       const need = Math.floor(to / 2);
@@ -943,7 +945,7 @@ export function planUpgrade(b: UpgradeSubject, world: UpgradeWorld, chosenSpec: 
   // ganhos esperados: valores do próximo nível contra os atuais
   const now = buildingEffects(b.type, b.level, b.spec);
   const next = buildingEffects(b.type, to, nextSpec);
-  const gains = compareEffects(b.type, now, next);
+  const gains = compareEffects(b.type, now, next).filter((g) => !world.epoch || g.key !== 'fighterGen'); // o biplano é o mesmo em todos os níveis
   const upkeepDelta: Cost = {};
   for (const r of RESOURCE_TYPES) {
     const d = round3((next.upkeep[r] ?? 0) - (now.upkeep[r] ?? 0));

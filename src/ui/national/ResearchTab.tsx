@@ -6,6 +6,7 @@ import {
   TECH_IDS,
   TECHNOLOGIES,
   missingPrereqs,
+  techLabel,
   techPrereqs,
   researchBlocker,
   techKnowledge,
@@ -35,6 +36,7 @@ const CATEGORY_ICON = { military: Swords, industry: Factory, resources: Pickaxe,
 
 export function ResearchTab({ nation, onSelect }: { nation: NationView; onSelect: (id: TechId | null) => void }) {
   const r = nation.research;
+  const epoch = useGreatWarMatch();
   const scale = r.usdScale ?? 1;
   const current = r.current ? TECHNOLOGIES[r.current] : null;
   const daily = r.current ? techDailyUsd(r.current) * scale : 0;
@@ -47,7 +49,7 @@ export function ResearchTab({ nation, onSelect }: { nation: NationView; onSelect
         </div>
         {current ? (
           <p className="mt-1 text-ink-300">
-            Projeto atual: <b className="text-ink-100">{current.label}</b>, {researchEtaDays(r.current!, r.progress[r.current!] ?? 0)} dias para terminar.
+            Projeto atual: <b className="text-ink-100">{techLabel(r.current!, epoch)}</b>, {researchEtaDays(r.current!, r.progress[r.current!] ?? 0)} dias para terminar.
             {r.stalled && <span className="text-signal-red"> Parada: o caixa do país não tem saldo para o dia.</span>}
           </p>
         ) : (
@@ -188,7 +190,7 @@ function AreaTree({ nation, onSelect }: { nation: NationView; onSelect: (id: Tec
                   </div>
                 )}
                 {n.external.length > 0 && state === 'locked' && (
-                  <div className="truncate text-[9px] text-brass-400">requer {n.external.map((p) => TECHNOLOGIES[p as TechId].label).join(', ')}</div>
+                  <div className="truncate text-[9px] text-brass-400">requer {n.external.map((p) => techLabel(p as TechId, epoch)).join(', ')}</div>
                 )}
                 {progress > 0 && state !== 'done' && (
                   <div className="absolute right-0 bottom-0 left-0 h-1 bg-[#1b2a3a]">
@@ -258,7 +260,7 @@ function TechCard({ id, nation, onSelect }: { id: TechId; nation: NationView; on
             const ok = r.done.includes(p);
             return (
               <span key={p} className={`rounded border px-1 ${ok ? 'border-signal-green/40 text-signal-green' : 'border-red-400/40 text-red-300'}`}>
-                {ok ? <Check size={11} className="inline-block align-[-2px]" aria-hidden /> : <X size={11} className="inline-block align-[-2px]" aria-hidden />} {TECHNOLOGIES[p].label}
+                {ok ? <Check size={11} className="inline-block align-[-2px]" aria-hidden /> : <X size={11} className="inline-block align-[-2px]" aria-hidden />} {techLabel(p, epoch)}
               </span>
             );
           })}

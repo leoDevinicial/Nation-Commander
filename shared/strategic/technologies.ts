@@ -1,4 +1,4 @@
-import { NOT_1914, inTechs1914 } from '../sim/epochArsenal.ts';
+import { NOT_1914, TECH_LABEL_1914, TECH_PREREQS_1914, inTechs1914 } from '../sim/epochArsenal.ts';
 
 /**
  * Pesquisas nacionais (Fase 5). Cada tecnologia tem pré-requisitos, categoria de investimento,
@@ -591,8 +591,11 @@ export function combineEffects(done: readonly TechId[]): TechEffects {
   return e;
 }
 
-/** Pré-requisitos; na Grande Guerra, só os que existem em 1914 (a aviação não espera o rádio digital). */
-export const techPrereqs = (id: TechId, epoch = false): TechId[] => (epoch ? TECHNOLOGIES[id].prereqs.filter(inTechs1914) : TECHNOLOGIES[id].prereqs);
+/** Pré-requisitos; na Grande Guerra, só os que existem em 1914 (a aviação não espera o telégrafo sem fio). */
+export const techPrereqs = (id: TechId, epoch = false): TechId[] => (epoch ? (TECH_PREREQS_1914[id] ?? TECHNOLOGIES[id].prereqs).filter(inTechs1914) : TECHNOLOGIES[id].prereqs);
+
+/** Nome da pesquisa nesta partida (na Grande Guerra, o da época). */
+export const techLabel = (id: TechId, epoch = false): string => (epoch && TECH_LABEL_1914[id]) || TECHNOLOGIES[id].label;
 
 /** Pré-requisitos ainda não concluídos. */
 export function missingPrereqs(id: TechId, done: readonly TechId[], epoch = false): TechId[] {
@@ -604,7 +607,7 @@ export function researchBlocker(id: TechId, done: readonly TechId[], ctx: { era?
   if (done.includes(id)) return 'Pesquisa já concluída';
   if (ctx.epoch && !inTechs1914(id)) return NOT_1914;
   const missing = missingPrereqs(id, done, ctx.epoch);
-  if (missing.length) return `Requer: ${missing.map((m) => TECHNOLOGIES[m].label).join(', ')}`;
+  if (missing.length) return `Requer: ${missing.map((m) => techLabel(m, ctx.epoch)).join(', ')}`;
   const minEra = TECHNOLOGIES[id].minEra;
   if (minEra && !ctx.epoch && ctx.era !== undefined && ctx.era < minEra) return `Requer a era ${minEra} (avance de era no Centro de Comando)`;
   if (!ctx.kpPaid && ctx.knowledge !== undefined && ctx.knowledge + 1e-9 < techKnowledge(id, ctx.epoch))

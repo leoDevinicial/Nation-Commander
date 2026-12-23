@@ -1,5 +1,5 @@
 import { inTechs1914 } from '../../../shared/sim/epochArsenal.ts';
-import { useGreatWarMatch } from '../epoch/arsenal.ts';
+import { specText, useGreatWarMatch } from '../epoch/arsenal.ts';
 import { ArrowBigUp, Check, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BUILDINGS, RESOURCE_LABELS, RESOURCE_TYPES, emptyStockpile, type Cost } from '../../../shared/sim/config.ts';
@@ -14,7 +14,7 @@ import {
   type SpecId,
   type UpgradeGain,
 } from '../../../shared/sim/upgrades.ts';
-import { TECHNOLOGIES } from '../../../shared/strategic/technologies.ts';
+import { techLabel } from '../../../shared/strategic/technologies.ts';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
 import { useNationalStore } from '../../state/useNationalStore.ts';
@@ -67,6 +67,7 @@ export function UpgradePanel({ runtime }: { runtime: GameRuntime }) {
   // Esc fecha o painel só quando ele está aberto (15/12): o componente fica montado a partida inteira, e antes o Esc
   // era engolido sempre, sem cancelar construção, estrada ou zona nem limpar a seleção
   const open = id !== null;
+  const epoch = useGreatWarMatch();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -91,7 +92,11 @@ export function UpgradePanel({ runtime }: { runtime: GameRuntime }) {
   const nation = useNationalStore.getState().nations.find((n) => n.slot === b.owner);
   const fund = effectiveFund(nation?.works.fundUsd ?? null);
   const resources = useHudStore.getState().players.find((p) => p.slot === b.owner)?.resources ?? emptyStockpile();
-  const currentSpec = specDef(b.type, b.spec);
+  const spec1914 = (s: SpecId | null | undefined) => {
+    const d = specDef(b.type, s);
+    return d && specText(b.type, d, epoch);
+  };
+  const currentSpec = spec1914(b.spec);
 
   return (
     <div className="absolute inset-0 z-40 flex items-end justify-center bg-ink-950/55 p-2 sm:items-center" onPointerDown={(e) => e.target === e.currentTarget && close()}>
@@ -99,14 +104,14 @@ export function UpgradePanel({ runtime }: { runtime: GameRuntime }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <div id="upgrade-title" className="text-base font-semibold">
-              {def.label} · Nível {b.level} de {track.maxLevel}
+              {def.label} · Nível {b.level} de {plan.maxLevel}
             </div>
             {currentSpec && (
               <div className="mt-0.5 text-ink-400">
                 Especialização: <span className="text-brass-400">{currentSpec.label}</span> — {currentSpec.summary}
               </div>
             )}
-            <LevelPips level={b.level} max={track.maxLevel} target={b.upgrade?.toLevel ?? null} specLevel={track.specLevel ?? null} />
+            <LevelPips level={b.level} max={plan.maxLevel} target={b.upgrade?.toLevel ?? null} specLevel={track.specLevel ?? null} />
           </div>
           <button className="btn min-h-9 px-3" onClick={close} aria-label="Fechar">
             <X size={14} aria-hidden />
@@ -116,7 +121,7 @@ export function UpgradePanel({ runtime }: { runtime: GameRuntime }) {
         {b.upgrade ? (
           <div className="mt-3 rounded border border-ink-700 bg-ink-900 p-3">
             <div className="flex items-center justify-between">
-              <span className="font-semibold">Obra para o nível {b.upgrade.toLevel}{b.upgrade.spec ? ` · ${specDef(b.type, b.upgrade.spec)?.label}` : ''}</span>
+              <span className="font-semibold">Obra para o nível {b.upgrade.toLevel}{b.upgrade.spec ? ` · ${spec1914(b.upgrade.spec)?.label}` : ''}</span>
               <span className="font-mono">{Math.round(b.upgrade.progress * 100)}%</span>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded bg-ink-950">
@@ -161,7 +166,7 @@ export function UpgradePanel({ runtime }: { runtime: GameRuntime }) {
               <div className="mt-3">
                 <div className="mb-1.5 font-semibold text-ink-200">Especialização do nível {plan.toLevel} — escolha uma (é permanente)</div>
                 <div className="grid gap-2 sm:grid-cols-3">
-                  {plan.specChoice.map((s) => (
+                  {plan.specChoice.map((s0) => specText(b.type, s0, epoch)).map((s) => (
                     <button
                       key={s.id}
                       className={`rounded border p-2 text-left transition-colors ${spec === s.id ? 'border-brass-400 bg-ink-800' : 'border-ink-700 bg-ink-900 hover:border-ink-500'}`}
@@ -251,7 +256,7 @@ export function UpgradePanel({ runtime }: { runtime: GameRuntime }) {
         <button className="btn mt-3 self-start" aria-expanded={roadmap} onClick={() => setRoadmap(!roadmap)}>
           {roadmap ? 'Ocultar' : 'Ver'} todos os níveis
         </button>
-        {roadmap && <Roadmap type={b.type} level={b.level} />}
+        {roadmap && <Roadmap type={b.type} level={b.level} max={plan.maxLevel} />}
       </div>
     </div>
   );
@@ -272,15 +277,15 @@ function LevelPips({ level, max, target, specLevel }: { level: number; max: numb
 }
 
 /** Tabela de todos os níveis da classe: custo, verba, tempo e o que cada um exige. */
-function Roadmap({ type, level }: { type: Parameters<typeof upgradeTrack>[0]; level: number }) {
+function Roadmap({ type, level, max }: { type: Parameters<typeof upgradeTrack>[0]; level: number; max: number }) {
   const t = upgradeTrack(type)!;
   const epoch = useGreatWarMatch();
   const rows = [];
-  for (let l = 2; l <= t.maxLevel; l++) {
+  for (let l = 2; l <= max; l++) {
     const c = upgradeCost(type, l);
     const tags: string[] = [];
     if (type !== 'hq') tags.push(`QG ${l - HQ_LEVEL_LEAD}`);
-    for (const g of t.techAt ?? []) if (g.level === l && (!epoch || inTechs1914(g.tech))) tags.push(TECHNOLOGIES[g.tech].label);
+    for (const g of t.techAt ?? []) if (g.level === l && (!epoch || inTechs1914(g.tech))) tags.push(techLabel(g.tech, epoch));
     if (t.storageAt && l >= t.storageAt.from) tags.push(`${BUILDINGS[t.storageAt.building].label} ${Math.floor(l / 2)}`);
     if (l === INFRA_GATE_LEVEL) tags.push('infraestrutura nacional');
     if (t.stabilityAt?.level === l) tags.push(`estabilidade ${t.stabilityAt.min}`);
@@ -317,7 +322,7 @@ function Roadmap({ type, level }: { type: Parameters<typeof upgradeTrack>[0]; le
         <tbody>{rows}</tbody>
       </table>
       <p className="mt-1 text-[10px] text-ink-400">
-        Tempos sem a pesquisa de construção modular. Recursos: {RESOURCE_TYPES.map((r) => RESOURCE_LABELS[r].toLowerCase()).join(', ')}.
+        {epoch ? 'Tempos sem a pesquisa de peças pré-montadas.' : 'Tempos sem a pesquisa de construção modular.'} Recursos: {RESOURCE_TYPES.map((r) => RESOURCE_LABELS[r].toLowerCase()).join(', ')}.
       </p>
     </div>
   );

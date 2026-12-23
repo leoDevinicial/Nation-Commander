@@ -4,6 +4,7 @@ import { HealthBar, selectionRing } from './HealthBar.ts';
 import { accentMaterial, bodyMaterial, climateUniforms, eraUnitBodyMaterial, eraUnitCamoMaterial, unitGlassMaterial, unitPartMaterial } from './materials.ts';
 import { layers, type ModelLayers } from './models/kit.ts';
 import { platePose, type TrackLoop } from './models/trackLoop.ts';
+import { epochEquipment, hasEpochEquipment } from './models/epochEquipment.ts';
 import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts';
 import type { MainBattery } from './models/epochBattleship.ts';
 import { LEG, LEG_SIDE, NECK, WEAPON_PROFILES, type SoldierMotion, type SoldierPose, type WeaponProfile } from './models/soldiers.ts';
@@ -195,6 +196,23 @@ function equipmentParts(type: UnitType, mods: readonly ModId[], fit: EquipmentFi
       m.receiveShadow = true;
       m.userData.onTurret = onTurret && fit.turretTop !== null;
       if (isBody) m.userData.unitBody = true;
+      out.push(m);
+    }
+  return out;
+}
+
+function epochEquipmentParts(type: UnitType, mods: readonly ModId[], era: number): THREE.Object3D[] {
+  if (!hasEpochEquipment(type)) return [];
+  const key = `${type}~w|${[...mods].sort().join(',')}`;
+  let built = equipmentCache.get(key);
+  if (!built) equipmentCache.set(key, (built = epochEquipment(type, mods)!));
+  const out: THREE.Object3D[] = [];
+  for (const [l, onTurret] of [
+    [built.hull, false],
+    [built.turret, true],
+  ] as const)
+    for (const m of layerMeshes(l, 0, era, false, onTurret)) {
+      m.userData.onTurret = onTurret;
       out.push(m);
     }
   return out;
@@ -1318,8 +1336,11 @@ export class UnitVisual {
     // medir esse casco quebrava a cena inteira: a partida travava e, ao voltar, a tela de "WebGL" só deixava
     // abandonar (relato de 09/12). Os pacotes da infantaria continuam valendo; só não têm peça no modelo.
     if (!mods.length || UNITS[this.type].armor !== 'vehicle') return;
-    // veículo da Grande Guerra: rádio digital, mira térmica e placas de hoje não têm lugar num carro de 1917
-    if (this.modelKey.includes('~w')) return;
+    // veículo da Grande Guerra: peças da época no lugar das de hoje; os navios e o obuseiro ficam sem peça
+    if (this.modelKey.includes('~w')) {
+      for (const part of epochEquipmentParts(this.type, mods, this.era)) (part.userData.onTurret && this.turret ? this.turretEquipment : this.equipment).add(part);
+      return;
+    }
     for (const part of equipmentParts(this.type, mods, equipmentFit(this.type, this.era), this.era)) (part.userData.onTurret && this.turret ? this.turretEquipment : this.equipment).add(part);
   }
 

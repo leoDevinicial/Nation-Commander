@@ -26,7 +26,7 @@ import { addCost, productionStandard, type ModId } from './modernization.ts';
 import type { CountryBonus } from './countryBonus.ts';
 import { NOT_1914 } from './epochArsenal.ts';
 import { NEVER, eraPhrase, unitEra } from './eras.ts';
-import { TECHNOLOGIES, type TechId } from '../strategic/technologies.ts';
+import { isTechId, techLabel } from '../strategic/technologies.ts';
 
 /**
  * Regra única de produção (cidadão, recruta e unidades militares): o servidor valida com ela e o
@@ -157,7 +157,7 @@ export function checkProduce(unit: ProducibleType, c: ProduceContext): ProduceCh
       return no(`Requer a pesquisa "${MILITARY_RESEARCH[def.requires].label}" no Centro de Pesquisa Militar`, 'pesquisar');
     // pesquisa nacional (03/11: navios); sem a camada nacional, não há o que exigir
     if (def.requiresTech && c.techs !== null && !c.techs.includes(def.requiresTech)) {
-      const label = TECHNOLOGIES[def.requiresTech as TechId]?.label ?? def.requiresTech;
+      const label = isTechId(def.requiresTech) ? techLabel(def.requiresTech, c.epoch) : def.requiresTech;
       return no(`Requer a pesquisa nacional "${label}"`, 'pesquisar');
     }
     if (unit === 'sniper' && (c.snipers ?? 0) >= SNIPER.maxPerNation) return no(`Limite de ${SNIPER.maxPerNation} franco atiradores por nação (prontos e na fila)`, `máx. ${SNIPER.maxPerNation}`);

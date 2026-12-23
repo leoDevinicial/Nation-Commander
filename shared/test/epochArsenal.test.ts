@@ -6,9 +6,10 @@ import { BUILDING_ERA, NEVER, UNIT_ERA, aircraftEra, buildingEra, researchEra, u
 import { checkProduce } from '../sim/production.ts';
 import { Simulation, type NationalLink } from '../sim/Simulation.ts';
 import { TacticalAI } from '../sim/TacticalAI.ts';
+import { MODS, MOD_IDS, modText } from '../sim/modernization.ts';
 import { planUpgrade } from '../sim/upgrades.ts';
 import { NationalSimulation } from '../strategic/NationalSimulation.ts';
-import { TECH_IDS, researchBlocker, type TechId } from '../strategic/technologies.ts';
+import { TECH_IDS, researchBlocker, techLabel, type TechId } from '../strategic/technologies.ts';
 import { flatMap } from './helpers.ts';
 
 const units = Object.keys(UNITS) as UnitType[];
@@ -66,7 +67,7 @@ describe('arsenal da Primeira Grande Guerra', () => {
     const done: TechId[] = [];
     for (let i = 0; i < 8; i++) for (const id of TECH_IDS) if (researchBlocker(id, done, { era: 1, epoch: true }) === null) done.push(id);
     expect(done).toContain('military_aviation');
-    for (const t of ['nuclear_weapons', 'ballistic_missiles', 'digital_comms', 'guided_munitions'] as TechId[]) expect(done).not.toContain(t);
+    for (const t of ['nuclear_weapons', 'ballistic_missiles', 'cruise_missiles', 'telecom_5g'] as TechId[]) expect(done).not.toContain(t);
     for (const b of (Object.keys(BUILDINGS) as BuildingType[]).filter((x) => buildingEra(x, true) < NEVER)) if (BUILDINGS[b].requiresTech) expect(done, b).toContain(BUILDINGS[b].requiresTech);
     for (const u of units.filter((x) => unitEra(x, true) < NEVER)) if (UNITS[u].requiresTech) expect(done, u).toContain(UNITS[u].requiresTech);
   });
@@ -86,7 +87,7 @@ describe('arsenal da Primeira Grande Guerra', () => {
       ],
       1,
     );
-    expect(old.setResearch(0, 'digital_comms')).toBe(NOT_1914);
+    expect(old.setResearch(0, 'nuclear_weapons')).toBe(NOT_1914);
     expect(old.setResearch(0, 'military_aviation')).toBeNull();
     expect(now.setResearch(0, 'digital_comms')).toBeNull();
     expect(now.setResearch(0, 'military_aviation')).toMatch(/Requer/);
@@ -124,12 +125,49 @@ describe('arsenal da Primeira Grande Guerra', () => {
     expect(done).toContain('missão:strike');
   }, 30_000);
 
-  it('melhoria não cobra pesquisa que não existe em 1914', () => {
-    const plan = (epoch: boolean) => {
+  it('melhoria de prédio usa o nome de 1914 e para no nível 6, sem falar em avanço de era', () => {
+    const plan = (epoch: boolean, type: BuildingType, level: number) =>
+      planUpgrade({ type, level, spec: null, progress: 1, upgrading: false }, { ...match(epoch).upgradeWorld(0), techs: [] });
+    const label = (epoch: boolean) => plan(epoch, 'tower', 3).requirements.find((r) => r.key === 'tech:guided_munitions')?.label;
+    expect(label(false)).toBe('Pesquisa: Munição guiada');
+    expect(label(true)).toBe('Pesquisa: Munição de núcleo de aço');
+    expect(plan(true, 'factory', 5).toLevel).toBe(6);
+    expect(plan(true, 'factory', 6).blocker).toBe('Nível máximo (6) atingido');
+    expect(plan(false, 'factory', 6).blocker).toMatch(/próxima era/);
+    expect(plan(true, 'airbase', 2).gains.some((g) => g.key === 'fighterGen')).toBe(false);
+  });
+
+  it('melhoria de tropa: todas as pesquisas são alcançáveis, com nome de 1914 e o mesmo efeito do jogo', () => {
+    const modern = /guiad|digital|térmic|compost|balístic|laser|cerâmica|radar|robó/i;
+    const done: TechId[] = [];
+    for (let i = 0; i < 8; i++) for (const id of TECH_IDS) if (researchBlocker(id, done, { era: 1, epoch: true }) === null) done.push(id);
+    for (const id of MOD_IDS) {
+      expect(done, id).toContain(MODS[id].tech);
+      const t = modText(id, true);
+      expect(`${t.label} ${t.description} ${techLabel(MODS[id].tech, true)}`, id).not.toMatch(modern);
+    }
+    for (const id of done) expect(techLabel(id, true), id).not.toMatch(modern);
+    expect(techLabel('digital_comms')).toBe('Comunicações digitais');
+
+    // a tropa melhora de verdade na instalação, com os mesmos números
+    const run = (epoch: boolean) => {
       const sim = match(epoch);
-      return planUpgrade({ type: 'tower', level: 3, spec: null, progress: 1, upgrading: false }, { ...sim.upgradeWorld(0), techs: [] }).requirements.map((r) => r.key);
+      const techs: string[] = [];
+      sim.national = { techs: () => techs, infrastructureIndex: () => 1, stability: () => 60, worksFundUsd: () => 1e9, chargeWorks: () => true, refundWorks: () => {} } as unknown as NationalLink;
+      for (const r of Object.keys(sim.players[0]!.resources) as (keyof (typeof sim.players)[0]['resources'])[]) sim.players[0]!.resources[r] = 3000;
+      const f = sim.addBuilding('factory', 0, { cx: 10, cy: 10 }, 1);
+      const u = sim.addUnit('tank', 0, { x: f.pos.x + 6, y: f.pos.y });
+      const refused = sim.applyCommand(0, { type: 'modernize', unitIds: [u.id], mod: 'composite_armor' });
+      techs.push('composite_armor');
+      const ok = sim.applyCommand(0, { type: 'modernize', unitIds: [u.id], mod: 'composite_armor' });
+      const before = u.maxHp;
+      for (let t = 0; t < 40 * TICK_RATE; t++) sim.step();
+      return { refused, ok, mods: u.mods, gain: u.maxHp / before };
     };
-    expect(plan(false)).toContain('tech:guided_munitions');
-    expect(plan(true)).not.toContain('tech:guided_munitions');
+    const old = run(true);
+    expect(old.refused).toMatch(/Aços de proteção/);
+    expect(old.ok).toBeNull();
+    expect(old.mods).toEqual(['composite_armor']);
+    expect(old.gain).toBeCloseTo(run(false).gain, 5);
   });
 });

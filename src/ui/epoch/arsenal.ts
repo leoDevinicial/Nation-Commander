@@ -1,7 +1,8 @@
 import { epochOf } from '../../../shared/data/greatWar.ts';
 import { AIRCRAFT, type AircraftType } from '../../../shared/sim/air.ts';
 import { BUILDINGS, MILITARY_RESEARCH, UNITS, type BuildingType, type MilitaryResearchId, type UnitType } from '../../../shared/sim/config.ts';
-import { inUnits1914 } from '../../../shared/sim/epochArsenal.ts';
+import { TECH_LABEL_1914, inUnits1914 } from '../../../shared/sim/epochArsenal.ts';
+import type { SpecDef } from '../../../shared/sim/upgrades.ts';
 import { TECHNOLOGIES, type TechDef, type TechId } from '../../../shared/strategic/technologies.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 
@@ -65,7 +66,36 @@ const RESEARCH_TEXT: Partial<Record<MilitaryResearchId, Partial<Text>>> = {
   special_operations: { label: 'Atiradores e espionagem', description: 'Seleção de atiradores e agentes infiltrados: libera o Franco Atirador e o Espião.' },
 };
 
+/** Nomes em `TECH_LABEL_1914` (o servidor também os usa); aqui, as descrições e o que cada uma libera. */
 const TECH_TEXT: Partial<Record<TechId, Partial<TechDef>>> = {
+  digital_comms: { description: 'Aparelhos de centelha em código Morse, levados até a trincheira.', unlocks: ['Melhoria "Telégrafo sem fio" (todas as tropas): +2 de visão e disparo 8% mais rápido'] },
+  sensor_optics: { description: 'Telêmetros de coincidência e lunetas de pontaria.', unlocks: ['Melhoria "Telêmetro óptico" (veículos e navios): +2 de visão e +1 de alcance'] },
+  composite_armor: {
+    description: 'Aços especiais para proteger homens e máquinas.',
+    unlocks: ['Melhoria "Chapas de aço reforçadas" (veículos e navios): +25% de vida', 'Melhoria "Couraça de trincheira" (infantaria): +15% de vida'],
+  },
+  guided_munitions: { description: 'Balas com núcleo de aço endurecido e granadas perfurantes.', unlocks: ['Melhoria "Munição de núcleo de aço" (todas as tropas): +15% de dano', 'Melhorias da torre a partir do nível 4'] },
+  efficient_propulsion: {
+    description: 'Motores mais fortes, com menos fumaça e menos panes.',
+    unlocks: ['Melhoria "Motor reforçado" (veículos e navios): +12% de velocidade e −30% de desgaste fora de linha de suprimento'],
+  },
+  logistics: { description: 'Trens, depósitos e caminhões coordenados com a frente.' },
+  rapid_training: { description: 'Campos de instrução e manuais que encurtam a formação das tropas.' },
+  modular_construction: { description: 'Vigas e painéis cortados na fábrica e montados no local.' },
+  agricultural_mechanization: { description: 'Tratores, debulhadoras e silos no lugar da enxada.' },
+  mechanized_extraction: { description: 'Perfuratrizes a ar comprimido, britadores e guinchos a vapor.' },
+  automation: { description: 'Linha de montagem móvel e peças intercambiáveis.' },
+  advanced_drilling: { description: 'Broca rotativa e lama de perfuração para poços mais fundos.' },
+  territorial_administration: { unlocks: ['+20% no raio de território das construções (fronteiras maiores)'] },
+  road_engineering: { description: 'Terraplenagem, macadame e pontes fora das cidades.' },
+  foreign_trade: { description: 'Alfândega, câmbio e contratos de fornecimento com outros países.' },
+  naval_logistics: { description: 'Cais, guindastes a vapor e embarque de tropas pelo mar.', unlocks: ['Porto: cargas do comércio por navio', 'Lanchão de Desembarque: tropas pelo mar até outra costa'] },
+  urban_planning: { description: 'Ruas planejadas, bondes e redes de água e esgoto.' },
+  public_health: { description: 'Hospitais, vacinação e enfermeiras formadas.' },
+  public_security: { description: 'Delegacias, rondas a pé e telefone nos postos de polícia.' },
+  higher_education: { description: 'Universidades, bibliotecas e laboratórios.' },
+  steelmaking: { description: 'Altos-fornos, aciaria e laminação.' },
+  oil_refining: { description: 'Destilação e tanques de gasolina e óleo combustível.' },
   military_aviation: { description: 'Biplanos de combate, pilotos e campos de pouso.', unlocks: ['Base Aérea: caças, reconhecimento e bombardeiros', 'Hangar de Zepelins (Grande Projeto)'] },
   submarine_warfare: { description: 'Casco duplo, tanques de lastro, periscópio e torpedos.' },
   naval_warfare: { unlocks: ['Contratorpedeiro: combate navios e submarinos, bombardeia a costa, tem antiaérea e leva 15 soldados', 'Encouraçado: o navio mais forte contra a costa e contra outros navios'] },
@@ -78,7 +108,20 @@ export const unitText = (u: UnitType, epoch: boolean): Text => text(epoch, UNITS
 export const unitName = (u: UnitType): string => unitText(u, isGreatWarMatch()).label;
 export const buildingText = (b: BuildingType, epoch: boolean): Text => text(epoch, BUILDINGS[b], BUILDING_TEXT[b]);
 export const militaryResearchText = (id: MilitaryResearchId, epoch: boolean): Text => text(epoch, MILITARY_RESEARCH[id], RESEARCH_TEXT[id]);
-export const techText = (id: TechId, epoch: boolean): TechDef => (epoch && TECH_TEXT[id] ? { ...TECHNOLOGIES[id], ...TECH_TEXT[id] } : TECHNOLOGIES[id]);
+export const techText = (id: TechId, epoch: boolean): TechDef => (epoch ? { ...TECHNOLOGIES[id], ...TECH_TEXT[id], label: TECH_LABEL_1914[id] ?? TECHNOLOGIES[id].label } : TECHNOLOGIES[id]);
+
+/** Especializações citando máquinas de hoje: em 1914, o mesmo efeito com outra explicação. */
+const SPEC_TEXT: Record<string, Partial<Pick<SpecDef, 'label' | 'summary'>>> = {
+  'farm:intensive': { summary: 'Adubo, irrigação e rotação de culturas.' },
+  'oil_well:enhanced': { label: 'Bombeamento reforçado', summary: 'Mais bombas a vapor trabalhando no mesmo campo.' },
+  'oil_well:lean': { summary: 'Uma só casa de máquinas move várias bombas, com menos gente.' },
+  'residential:self_sufficient': { label: 'Vila com hortas', summary: 'Cisternas, hortas e lavanderia comum.' },
+  'factory:energy': { summary: 'Fornos e prensas que aproveitam melhor o calor.' },
+  'factory:advanced': { label: 'Aço de melhor qualidade', summary: 'Chapas e peças escolhidas uma a uma.' },
+};
+export function specText(type: BuildingType, spec: SpecDef, epoch: boolean): SpecDef {
+  return epoch ? { ...spec, ...SPEC_TEXT[`${type}:${spec.id}`] } : spec;
+}
 export const aircraftLabel = (a: AircraftType, epoch: boolean): string => (epoch && a === 'fighter' ? 'Caça biplano' : AIRCRAFT[a].label);
 
 /** Tropas que uma pesquisa militar libera nesta partida (em 1914, só as da época). */

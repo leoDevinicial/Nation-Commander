@@ -103,7 +103,7 @@ import { checkProduce } from './production.ts';
 import { TradeSystem, type TradeLink, type TradeSave } from './trade.ts';
 import { DEPTH_CHARGE, shotImpacts } from './ballistics.ts';
 import { AIRLIFT, AirSystem, type AirSave } from './air.ts';
-import { TECHNOLOGIES, isTechId } from '../strategic/technologies.ts';
+import { isTechId, techLabel as nationalTechLabel } from '../strategic/technologies.ts';
 import { MOD_CANCEL_REFUND, MODS, checkModernize, combineMods, pickRefitFacility, type FacilityPick, type ModId, type ModernizeContext } from './modernization.ts';
 import type { Building, BuildingStatus, Cell, Entity, EntityId, MapData, PlayerState, SimEvent, Slot, TacticalModifiers, Unit, Vec2 } from './types.ts';
 
@@ -388,7 +388,7 @@ export interface SandboxState {
 
 /** Estoque mantido cheio no Sandbox (cada recurso, a cada tick). */
 export const SANDBOX_STOCK = 99_999;
-const techLabel = (id: string) => (isTechId(id) ? TECHNOLOGIES[id].label : id);
+const techLabel = (id: string, epoch: boolean) => (isTechId(id) ? nationalTechLabel(id, epoch) : id);
 
 /**
  * Simulação tática autoritativa. Não depende de rede, DOM nem Three.js: o servidor a executa e
@@ -2236,6 +2236,7 @@ export class Simulation {
       facility,
       resources: this.players[u.owner]!.resources,
       fundsUsd: link ? link.worksFundUsd(u.owner) : null,
+      ...(this.greatWar ? { epoch: true } : {}),
     };
   }
 
@@ -2855,7 +2856,7 @@ export class Simulation {
     if (era >= NEVER) return this.greatWar ? NOT_1914 : `${BUILDINGS[type].label}: só existe na Grande Guerra`;
     const tech = BUILDINGS[type].requiresTech;
     // sem a camada nacional (testes de regra), não há pesquisa a exigir
-    if (tech && this.national && !this.isSandbox(slot) && !this.national.techs(slot).includes(tech as never)) return `Exige a pesquisa ${techLabel(tech)}`;
+    if (tech && this.national && !this.isSandbox(slot) && !this.national.techs(slot).includes(tech as never)) return `Exige a pesquisa ${techLabel(tech, this.greatWar)}`;
     if (era > this.eraOf(slot)) return `Requer ${eraPhrase(era)} (avance de era no Centro de Comando)`;
     const bdef = BUILDINGS[type];
     if (bdef.project && this.buildings.some((b) => b.owner === slot && b.type === type)) return `${bdef.label}: só um por nação`;
