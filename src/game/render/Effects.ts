@@ -465,6 +465,14 @@ export class Effects {
     this.smokeField.emit({ x, y, z, vx: (Math.random() - 0.5) * 0.3, vy: 0.12 + Math.random() * 0.1, vz: (Math.random() - 0.5) * 0.3, life: 1.6 + Math.random() * 0.8, s0: 0.15 * k, s1: 0.75 * k, grow: 0.45, drag: 1.2, windK: 0.7, r: 0.62, g: 0.55, b: 0.44, r1: 0.7, g1: 0.65, b1: 0.56, alpha: 0.26 * k });
   }
 
+  /** Fumaça de carvão de chaminé de navio (Grande Guerra): escura e densa na boca, clareia e abre com o vento. */
+  funnelSmoke(x: number, y: number, z: number, strength: number): void {
+    if (Math.random() > 0.3 + this.density * 0.7) return;
+    const k = 0.35 + 0.65 * strength;
+    const t = 0.025 + Math.random() * 0.02;
+    this.smokeField.emit({ x, y, z, vx: (Math.random() - 0.5) * 0.12, vy: 0.55 + 0.35 * k, vz: (Math.random() - 0.5) * 0.12, life: 2.6 + 2 * k + Math.random(), s0: 0.26, s1: 0.8 + 1.1 * k, grow: 0.55, drag: 0.7, windK: 0.55, r: t, g: t, b: t * 1.03, r1: 0.13, g1: 0.13, b1: 0.135, alpha: 0.35 + 0.45 * k });
+  }
+
   /**
    * Areia atrás das rodas e esteiras (Deserto, 1.8.43): o rabo de galo (areia jogada para trás e para cima pela roda,
    * que cai em arco), grãos soltos que caem logo e uma nuvem farta, baixa e lenta, que o vento leva e demora a

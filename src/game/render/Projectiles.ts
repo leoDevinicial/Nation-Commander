@@ -4,7 +4,7 @@ import type { Effects } from './Effects.ts';
 import { glowTexture, volumetricSmokeTexture } from './textures.ts';
 
 /** Tipo de disparo visível (ver `UnitModel.shot`). */
-export type ShotKind = 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun' | 'aa_shell';
+export type ShotKind = 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun' | 'aa_shell' | 'big_shell';
 
 interface Round {
   kind: ShotKind;
@@ -45,6 +45,8 @@ const STYLE: Record<ShotKind, { color: string; core: number; streak: number; wid
   light_gun: { color: '#ffd9a0', core: 0.24, streak: 0.9, width: 0.018, speed: SHOT_SPEED.apfsds },
   // granada do obus: visível (escura) em arco, traçante fraco e fumaça fina
   howitzer: { color: '#ffb066', core: 0.22, streak: 0.5, width: 0.02, speed: HOWITZER_FLIGHT.speed },
+  // granada de 305 mm do encouraçado (Grande Guerra): o mesmo arco do obus, com clarão e fumaça bem maiores
+  big_shell: { color: '#ffb066', core: 0.3, streak: 0.6, width: 0.028, speed: HOWITZER_FLIGHT.speed },
   // antiaérea: traçantes laranja em rajada
   flak: { color: '#ffb24a', core: 0.26, streak: 1.4, width: 0.016, speed: SHOT_SPEED.flak },
   // canhão antiaéreo de 77 mm da Grande Guerra: uma granada por vez, na velocidade da antiaérea
@@ -56,6 +58,7 @@ const STYLE: Record<ShotKind, { color: string; core: number; streak: number; wid
 };
 
 /** Canhões leves de 1914: um tiro só, clarão médio. */
+const arcing = (k: ShotKind): boolean => k === 'howitzer' || k === 'big_shell';
 const single = (k: ShotKind): boolean => k === 'light_gun' || k === 'aa_shell';
 
 /**
@@ -98,7 +101,7 @@ export class Projectiles {
    * Um disparo de `kind` contra `target`. `muzzle` dá a boca do cano e a direção na hora de cada
    * tiro (e faz o cano recuar). Rajadas saem com um pequeno intervalo entre os tiros.
    */
-  fire(kind: ShotKind, target: { x: number; y: number; z: number }, muzzle: (pos: THREE.Vector3, dir: THREE.Vector3) => void): void {
+  fire(kind: ShotKind, target: { x: number; y: number; z: number }, muzzle: (pos: THREE.Vector3, dir: THREE.Vector3) => void, delay = 0): void {
     const burst = kind === 'flak' || kind === 'twin' ? 2 : kind === 'autocannon' ? 3 : 1;
     const gap = kind === 'flak' ? 0.09 : kind === 'twin' ? 0.2 : 0.11;
     for (let i = 0; i < burst; i++) {
@@ -109,14 +112,18 @@ export class Projectiles {
       core.visible = false;
       const streak = new THREE.Mesh(this.streakGeo, new THREE.MeshBasicMaterial({ color: st.color, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
       streak.visible = false;
-      const shell = kind === 'howitzer' ? new THREE.Mesh(this.shellGeo, this.shellMat) : null;
-      if (shell) shell.visible = false;
+      const shell = arcing(kind) ? new THREE.Mesh(this.shellGeo, this.shellMat) : null;
+      if (shell) {
+        shell.visible = false;
+        // a do encouraçado é mais fina e curta no desenho: são até dez por salva
+        if (kind === 'big_shell') shell.scale.setScalar(0.7);
+      }
       this.group.add(core, streak);
       if (shell) this.group.add(shell);
       // espalhamento pequeno da rajada no alvo
       const spread = kind === 'flak' || kind === 'twin' || kind === 'autocannon' ? 0.35 : 0;
       const to = new THREE.Vector3(target.x + (Math.random() - 0.5) * spread, target.y + (Math.random() - 0.5) * spread * 0.5, target.z + (Math.random() - 0.5) * spread);
-      this.rounds.push({ kind, from: new THREE.Vector3(), to, start: this.time + i * gap, dur: 0, apex: 0, core, streak, shell, smokeAcc: 0, fired: false, muzzle });
+      this.rounds.push({ kind, from: new THREE.Vector3(), to, start: this.time + delay + i * gap, dur: 0, apex: 0, core, streak, shell, smokeAcc: 0, fired: false, muzzle });
     }
   }
 
@@ -141,18 +148,19 @@ export class Projectiles {
     r.muzzle(tmpA, tmpDir);
     r.from.copy(tmpA);
     const dist = r.from.distanceTo(r.to);
-    if (r.kind === 'howitzer') {
+    if (arcing(r.kind)) {
       r.dur = howitzerFlight(dist);
       r.apex = Math.max(1.5, dist * 0.32);
     } else r.dur = Math.max(0.06, dist / STYLE[r.kind].speed);
     r.fired = true;
-    const heavy = r.kind === 'apfsds' || r.kind === 'howitzer' || r.kind === 'twin';
+    const heavy = r.kind === 'apfsds' || arcing(r.kind) || r.kind === 'twin';
+    const big = r.kind === 'big_shell';
     // clarão na boca (estrela de fogo) e luz no entorno
     // canhão e obus com freio de boca (jatos para os lados); rajadas deixam um fio de fumaça a cada tiro
-    this.effects.muzzleFlash(tmpA, tmpDir, heavy ? 0.75 : single(r.kind) ? 0.42 : 0.28, { brake: r.kind === 'apfsds' || r.kind === 'howitzer', smoke: heavy ? 3 : single(r.kind) ? 2 : 1 });
+    this.effects.muzzleFlash(tmpA, tmpDir, big ? 1.05 : heavy ? 0.75 : single(r.kind) ? 0.42 : 0.28, { brake: r.kind === 'apfsds' || r.kind === 'howitzer', smoke: heavy ? 3 : single(r.kind) ? 2 : 1 });
     if (single(r.kind)) this.effects.light(tmpA, '#ffcf8a', 22, 7, 0.12);
     if (heavy) {
-      this.effects.light(tmpA, '#ffcf8a', r.kind === 'howitzer' ? 70 : r.kind === 'twin' ? 35 : 45, 10, 0.14);
+      this.effects.light(tmpA, '#ffcf8a', big ? 110 : r.kind === 'howitzer' ? 70 : r.kind === 'twin' ? 35 : 45, 10, 0.14);
       // fumaça da boca: anel que se abre para a frente e para os lados, e poeira levantada no chão
       // (19/12) velocidades diferentes para a frente: os puffs formam um cone contínuo a partir da boca, sem bola solta
       for (let k = 0; k < 5; k++) {
@@ -176,7 +184,7 @@ export class Projectiles {
   }
 
   private land(r: Round): void {
-    if (r.kind === 'howitzer') {
+    if (arcing(r.kind)) {
       this.effects.explosion(new THREE.Vector3(r.to.x, 0, r.to.z), false);
       this.emit(tmpB.set(r.to.x, 0.4, r.to.z), { life: 3, size0: 0.9, size1: 3, peak: 0.55, tone: 0.55, vy: 0.5 });
     } else if (r.kind === 'apfsds') {
@@ -188,7 +196,7 @@ export class Projectiles {
 
   private point(r: Round, k: number, out: THREE.Vector3): THREE.Vector3 {
     out.lerpVectors(r.from, r.to, k);
-    if (r.kind === 'howitzer') out.y += 4 * r.apex * k * (1 - k);
+    if (arcing(r.kind)) out.y += 4 * r.apex * k * (1 - k);
     return out;
   }
 

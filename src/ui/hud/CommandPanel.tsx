@@ -702,7 +702,7 @@ function EraButton({ runtime }: { runtime: GameRuntime }) {
           ? 'verba insuficiente'
           : null;
   const unlocks = [
-    ...(Object.keys(UNIT_ERA) as UnitType[]).filter((u) => UNIT_ERA[u] === to).map((u) => UNITS[u].label),
+    ...(Object.keys(UNIT_ERA) as UnitType[]).filter((u) => UNIT_ERA[u] === to && !UNITS[u].epochOnly).map((u) => UNITS[u].label),
     ...(Object.keys(BUILDING_ERA) as BuildingType[]).filter((b) => BUILDING_ERA[b] === to).map((b) => BUILDINGS[b].label),
   ];
   return (
@@ -822,6 +822,7 @@ function ProduceButton({ b, unit, hotkey, label, title, onRun }: { b: SelectedBu
     ...(unit === 'fishing_boat' ? { fishing: { owned: me?.fishing?.owned ?? 0, atPort: me?.fishing?.ports.find(([id]) => id === b.id)?.[1] ?? 0 } } : {}),
     ...(unit === 'sniper' ? { snipers: me?.snipers ?? 0 } : {}),
     honor: b.honored === true,
+    epoch: !!epochOf(useAppStore((s) => s.match?.players[0]?.countryId)),
   });
   const queued = b.queue.filter((q) => q.unitType === unit).length;
   const thumb = useHudStore((s) => s.thumbs[unit]);
@@ -880,7 +881,8 @@ export function GoodsLabel({ goods }: { goods: Partial<Record<'fuel' | 'steel', 
 }
 
 function ProduceButtons({ runtime, b }: { runtime: GameRuntime; b: SelectedBuilding }) {
-  const options = (Object.keys(UNITS) as UnitType[]).filter((u) => UNITS[u].producedBy === b.type);
+  const epoch = !!epochOf(useAppStore((s) => s.match?.players[0]?.countryId));
+  const options = (Object.keys(UNITS) as UnitType[]).filter((u) => UNITS[u].producedBy === b.type && (epoch || !UNITS[u].epochOnly));
   const recruits = useHudStore((s) => s.players.find((p) => p.slot === s.mySlot)?.population?.recruits ?? 0);
   return (
     <>
@@ -1008,6 +1010,7 @@ export function producibleIcon(t: ProducibleType): string {
     mbt: '◼',
     apc: '▤',
     artillery: '⟋',
+    battleship: '⛴',
     towed_artillery: '⟀',
     rocket_artillery: '⋰',
     mobile_aa: '⌖',

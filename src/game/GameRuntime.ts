@@ -205,6 +205,7 @@ const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
   rocket_artillery: 'wheeled',
   transport_ship: 'naval',
   frigate: 'naval',
+  battleship: 'naval',
   aircraft_carrier: 'naval',
   cargo_ship: 'naval',
   fishing_boat: 'naval',
@@ -212,7 +213,7 @@ const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
 /** Veículos a motor de 1914 (a esteira do FT-17 segue com o som de lagarta). */
 const EPOCH_ENGINES: ReadonlySet<string> = new Set(['mobile_aa~w1', 'apc~w1', 'towed_artillery~w1']);
 const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'towed_artillery', 'rocket_artillery', 'mobile_aa']);
-const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.3, mbt: 0.36, artillery: 0.46, towed_artillery: 0.42, rocket_artillery: 0.07 };
+const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.3, mbt: 0.36, artillery: 0.46, towed_artillery: 0.42, rocket_artillery: 0.07, battleship: 0.5 };
 
 export class GameRuntime {
   readonly map: MapData;
@@ -907,6 +908,7 @@ export class GameRuntime {
     visual.treadMarks = this.trackMarks;
     visual.ground = this.vehicleGround;
     visual.dust = (x, y, z, strength, mud, back) => this.effects.vehicleDust(x, y, z, strength, mud, back);
+    visual.smoke = (x, y, z, strength) => this.effects.funnelSmoke(x, y, z, strength);
     // areia do Deserto (1.8.43): sulcos, pisadas e a areia levantada pelos passos
     const sand = this.terrain?.sand ?? null;
     visual.sand = sand;
@@ -1824,6 +1826,18 @@ export class GameRuntime {
         const fc = Math.cos(attacker.visual.drawnFacing);
         const fs = Math.sin(attacker.visual.drawnFacing);
         if (this.waterFx) this.waterFx.torpedo(from.x + fc * 1.2, from.y + fs * 1.2, tp.x, tp.y, TORPEDO_SECONDS / this.speed, null);
+      } else if (attacker.visual.model.battery) {
+        // encouraçado: salva em cadência, uma torre de cada vez, só as que alcançam o alvo; o dano da simulação é um só
+        const v = attacker.visual;
+        this.closeUpRecoilShake(v.renderPos, v.type);
+        const spread = () => (Math.random() - 0.5) * 2;
+        v.batteriesOn(Math.atan2(tp.y - v.renderPos.y, tp.x - v.renderPos.x)).forEach((i, n) => {
+          for (const barrel of [0, 1])
+            this.projectiles.fire('big_shell', { x: tp.x + (n ? spread() : 0), y: 0.5, z: tp.y + (n ? spread() : 0) }, (pos, dir) => {
+              v.fireBattery(i, barrel, pos, dir);
+              if (n && !barrel) audio.playAt('naval_gun', pos.x, pos.z);
+            }, n * 0.24 + barrel * 0.05);
+        });
       } else {
         const jitter = () => (Math.random() - 0.5) * 1.2;
         this.projectiles.fire('howitzer', { x: tp.x + jitter(), y: 0.5, z: tp.y + jitter() }, (pos, dir) => attacker.visual.fireGun(pos, dir));
@@ -2928,6 +2942,7 @@ export class GameRuntime {
     models.visible = false;
     const visuals: UnitVisual[] = [];
     for (const type of Object.keys(UNITS) as UnitType[]) {
+      if (UNITS[type].epochOnly && !this.isEpoch) continue;
       try {
         const v = new UnitVisual(-1 - visuals.length, type, this.mySlot, true);
         visuals.push(v);
@@ -4630,7 +4645,7 @@ export class GameRuntime {
                         ? this.isEpoch
                           ? 'belleville_mg'
                           : 'apc_gun'
-                        : attacker.visual.type === 'frigate'
+                        : attacker.visual.type === 'frigate' || attacker.visual.type === 'battleship'
                           ? 'naval_gun'
                           : attacker.visual.type === 'submarine' || attacker.visual.type === 'missile_submarine'
                             ? 'torpedo'

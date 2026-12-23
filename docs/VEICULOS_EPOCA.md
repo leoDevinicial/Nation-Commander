@@ -108,11 +108,35 @@ Pela imagem de referência do responsável, também **sem as escarapelas**. Igua
   (`epoch_bomber`, ao passar perto da câmera).
 - **Regras iguais às do bombardeiro do jogo normal.** ~6.550 triângulos, um pouco acima do teto comum, porque são quatro motores.
 
-## 7. Pendência de regra: o que se produz na partida
+## 7. Encouraçado de 1914: Minas Geraes (`render/models/epochBattleship.ts`)
+Pelas três imagens de referência do responsável, **sem a bandeira hasteada** (os paus de proa e de popa vão nus). Tropa nova
+(`UNITS.battleship`), só na Grande Guerra (`UnitDef.epochOnly`): fora do modo não aparece no Porto nem no Sandbox, e o servidor recusa
+(`ProduceContext.epoch`, `sandbox_spawn`). Igual para todos os países.
+- **Da imagem 1:** casco comprido de proa quase reta com duas âncoras por bordo, faixa escura na linha d'água, vigias e canhões em
+  casamata no costado; convés de madeira; quatro torres duplas sobrepostas (duas na proa, duas na popa); passadiço redondo em andares;
+  mastro tripé com duas gáveas; duas chaminés altas de topo preto; baleeiras nos turcos, pau de carga, mastro grande e a antena.
+- **Das fotos 2 e 3:** as duas torres de bordo a meia-nau (na imagem 1 não se veem), as asas largas do passadiço e a fumaça preta.
+- **Cor da nação:** teto das torres, faixa das chaminés e um filete no costado. Sem letras nem símbolos.
+- **Simplificado:** menos cabos e canhões secundários que o real, torres um pouco maiores e mastros mais grossos, para ler de longe.
+- **Torres:** `UnitModel.battery` (`MainBattery`): as seis usam a mesma geometria, giram cada uma no seu setor (nunca atravessam a
+  superestrutura), erguem os canos e recuam. Só atiram as que alcançam o alvo (`UnitVisual.batteriesOn`): cinco pelo través, uma após a
+  outra. O dano da simulação é um só por salva; a quantidade de granadas é visual.
+- **Efeitos:** granada `big_shell` (mesmo arco e tempo do obus), fumaça de carvão (`UnitModel.funnels`, `Effects.funnelSmoke`), mais
+  forte andando; movimento pesado (`SHIP_PROFILES.capital`). O tiro usa a gravação do canhão da fragata até haver uma própria.
+- **Regras (valores provisórios):** 2.400 de vida, dano 200, alcance 21, um tiro a cada 5 s, velocidade 3,2 (o mais lento), 10
+  tripulantes, pesquisa Guerra Naval, tecla K. Atinge navios e construções na costa; não atinge submarino, avião nem tropa em terra. A
+  IA faz um só, depois das escoltas, quando o alvo fica além-mar e há recursos.
+- ~7.450 triângulos com as seis torres, acima do teto comum: é o maior modelo do modo e sai pouco.
+- **Corrigido no caminho (vale para o jogo todo):** no Sandbox os navios nasciam em terra, agora na água; e a popa dos cascos tinha um
+  triângulo aberto sob o convés (`shipHull`).
+- Testes em `src/test/encouracadoEpoca.test.ts` e `shared/test/battleship.test.ts`.
+
+## 8. Pendência de regra: o que se produz na partida
 A Grande Guerra trava na era 1 (`Simulation.maxEra`) e o arsenal ainda segue `UNIT_ERA` do jogo normal. Tanque, antitanque e
 engenheiro (era 2) e antiaérea, sniper e espião (era 3) têm modelo, mas **ainda não podem ser produzidos numa partida do modo**; o
 Centro de Pesquisa também é da era 2. A Base Aérea é da era 3, então o caça e o bombardeiro também não saem numa partida do modo, e ela
 ainda tem a cara moderna. Falta uma tabela própria de liberação da Primeira Grande Guerra.
 
-## 8. Falta
-As versões de 1939.
+## 9. Falta
+Os outros navios de 1914 (contratorpedeiro Wickes, que ocupa a vaga da fragata, submarino U-35, cargueiro a vapor, pesqueiro e barco
+de desembarque), o avião de reconhecimento, o zepelim e a equipe da Vickers. As versões de 1939.

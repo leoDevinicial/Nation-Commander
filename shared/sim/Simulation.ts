@@ -1793,6 +1793,7 @@ export class Simulation {
           ...(cmd.unitType === 'fishing_boat' ? { fishing: this.fishingFleet(slot, b) } : {}),
           ...(cmd.unitType === 'sniper' ? { snipers: this.sniperCount(slot) } : {}),
           honor: this.honorCovers(b),
+          epoch: this.greatWar,
         });
         if (check.blocker) return check.blocker;
         const cost = check.cost;
@@ -3106,6 +3107,7 @@ export class Simulation {
         return null;
       }
       case 'sandbox_spawn': {
+        if (UNITS[cmd.unitType].epochOnly && !this.greatWar) return `${UNITS[cmd.unitType].label} só existe na Grande Guerra`;
         const owner = cmd.enemy ? (this.players.find((p) => !sb.slots.includes(p.slot) && !p.defeated)?.slot ?? null) : slot;
         if (owner === null) return 'Não há um país inimigo nesta partida';
         const at = this.clampToMap({ x: cmd.x, y: cmd.y });
@@ -3113,6 +3115,8 @@ export class Simulation {
         const taken = new Set(this.units.map((u) => this.grid.index(...cellTuple(this.grid.worldToCell(u.pos)))));
         const origin = this.grid.worldToCell(at);
         let made = 0;
+        // navio nasce na água (23/12: a busca olhava só a terra, e o navio ficava encalhado)
+        this.grid.naval = !!UNITS[cmd.unitType].naval;
         for (let r = 0; r <= 8 && made < cmd.count; r++)
           for (let y = origin.cy - r; y <= origin.cy + r && made < cmd.count; y++)
             for (let x = origin.cx - r; x <= origin.cx + r && made < cmd.count; x++) {
@@ -3122,6 +3126,7 @@ export class Simulation {
               this.addUnit(cmd.unitType, owner, this.grid.cellCenter({ cx: x, cy: y }), cmd.maxed ? this.maxedHpMul(cmd.unitType) : 1, mods);
               made++;
             }
+        this.grid.naval = false;
         return made > 0 ? null : 'Sem espaço livre perto deste ponto';
       }
       case 'sandbox_level': {

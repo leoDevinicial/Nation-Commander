@@ -1,4 +1,4 @@
-import { BUILDINGS, sizeOf, sizeIn, buildingCost, emptyStockpile, Terrain, ROAD, ROAD_STEPS, TUNNEL_TERRAIN, HIGHWAY, CITIZEN, GOODS_TYPES, MINE, OIL_TANK_RANGE, emptyGoods, RECRUIT, type ResourceType, POP_ABSOLUTE_CAP, RESOURCE_TYPES, TICK_RATE, UNITS, unitWeapon, CAPITAL, NAVAL, MILITARY_RESEARCH, militaryResearchBlocker, militaryResearchKnowledge, canAfford, type MilitaryResearchId, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
+import { BUILDINGS, recruitsFor, sizeOf, sizeIn, buildingCost, emptyStockpile, Terrain, ROAD, ROAD_STEPS, TUNNEL_TERRAIN, HIGHWAY, CITIZEN, GOODS_TYPES, MINE, OIL_TANK_RANGE, emptyGoods, RECRUIT, type ResourceType, POP_ABSOLUTE_CAP, RESOURCE_TYPES, TICK_RATE, UNITS, unitWeapon, CAPITAL, NAVAL, MILITARY_RESEARCH, militaryResearchBlocker, militaryResearchKnowledge, canAfford, type MilitaryResearchId, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
 import { claimableCells, claimedBy } from './gathering.ts';
 import { reachable } from './MapGen.ts';
 import { checkProduce } from './production.ts';
@@ -780,6 +780,7 @@ export class TacticalAI {
           goods,
           ...(unitType === 'sniper' ? { snipers: sim.sniperCount(this.slot) } : {}),
           honor: sim.honorCovers(b),
+          epoch: sim.greatWar,
         });
         if (check.blocker || !take(check.cost)) continue;
         for (const g of GOODS_TYPES) goods[g] -= check.goods[g] ?? 0;
@@ -875,7 +876,7 @@ export class TacticalAI {
         this.launchAmphib(sim, idle, ships, target, cmds);
         if (this.amphib) {
           // fragatas de escolta: vão na frente, até a costa do alvo, atacando o que acharem
-          const escorts = own.filter((u) => (u.type === 'frigate' || u.type === 'submarine') && u.order.kind === 'idle');
+          const escorts = own.filter((u) => (u.type === 'frigate' || u.type === 'submarine' || u.type === 'battleship') && u.order.kind === 'idle');
           const coast = sim.coastNear(target);
           if (escorts.length && coast) cmds.push({ type: 'attack_move', unitIds: escorts.map((u) => u.id), x: coast.x, y: coast.y });
           this.attacking = true;
@@ -1674,6 +1675,9 @@ export class TacticalAI {
     const has = (t: UnitType) => !UNITS[t].requiresTech || !sim.national || techs.includes(UNITS[t].requiresTech!);
     if (overseas && !preparing && fleet < Math.min(AI_MAX_SHIPS, Math.ceil(((this.waveSize ?? 4) * 1.5) / 10))) return ['transport_ship'];
     if (overseas && !preparing && has('frigate') && queued('frigate') < 2) return ['frigate'];
+    // Grande Guerra: um encouraçado depois da escolta, só quando dá para pagar (não trava a fila do porto)
+    if (overseas && !preparing && sim.greatWar && has('battleship') && queued('battleship') < 1 && canAfford(sim.players[this.slot]!.resources, UNITS.battleship.cost) && sim.players[this.slot]!.recruits >= recruitsFor('battleship'))
+      return ['battleship'];
     const enemySubs = sim.units.some((u) => u.owner !== this.slot && UNITS[u.type].submarine && sim.isVisibleTo(this.slot, u.pos));
     if ((overseas || enemySubs) && !preparing && has('submarine') && queued('submarine') < (enemySubs ? 2 : 1)) return ['submarine'];
     if (mine.some((b) => b.type === 'market' && b.progress >= 1) && has('cargo_ship') && queued('cargo_ship') < 1) return ['cargo_ship'];

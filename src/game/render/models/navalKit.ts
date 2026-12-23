@@ -48,6 +48,8 @@ export interface Lines {
   /** fração do comprimento em que a popa afina e meia boca do painel de popa (1 = popa larga, 0,3 = redonda) */
   stern: number;
   transom: number;
+  /** meia boca do convés no painel de popa (padrão: `transom` + 0,25) */
+  sternDeck?: number;
   /** caimento do painel de popa (o convés avança para trás) */
   sternRake?: number;
   /** fundo chato a meia-nau (0 em V, 1 chato) */
@@ -127,7 +129,7 @@ function stationAt(l: Lines, u: number, u0: number, u1: number): Station {
     const k = Math.pow(ts, 1.7);
     w = half * (1 + (l.transom - 1) * k);
     // a popa redonda fecha também no convés, um pouco menos (o balanço da popa)
-    wd *= 1 + (Math.min(1, l.transom + 0.25) - 1) * k;
+    wd *= 1 + ((l.sternDeck ?? Math.min(1, l.transom + 0.25)) - 1) * k;
   }
   const h = l.D + l.sheerFwd * tb * tb + (l.sheerAft ?? 0) * ts * ts;
   // o fundo sobe na popa (cutup) e um pouco na proa (pé da roda)
@@ -278,6 +280,8 @@ export function shipHull(b: PartBuilder, lines: Lines, paintOf: HullPaint): Hull
       caps.facing(c, s[r]!, s[r + 1]!, want as V3);
       caps.facing(c, mirror(s[r]!), mirror(s[r + 1]!), want as V3);
     }
+    // fecha o painel de bordo a bordo, sob a borda do convés (23/12: ficava um triângulo aberto na popa)
+    caps.facing(c, s[ROWS]!, mirror(s[ROWS]!), want as V3);
   }
   const dg = deck.geo();
   if (dg) b.add(dg, deckPaint(paintOf.deck));

@@ -32,6 +32,19 @@ function unitPieces(g: THREE.Group, type: UnitType, add: AddLayers, body: THREE.
     add(mount, gun.layers);
     g.add(mount);
   }
+  for (const t of m.battery?.mounts ?? []) {
+    // encouraçado: as seis torres na posição de repouso
+    const house = new THREE.Group();
+    house.position.set(...t.at);
+    house.rotation.y = t.rest;
+    add(house, m.battery!.house);
+    const guns = new THREE.Group();
+    guns.position.set(...m.battery!.gunPivot);
+    guns.rotation.z = m.battery!.elev.rest;
+    add(guns, m.battery!.guns);
+    house.add(guns);
+    g.add(house);
+  }
   if (m.pod) {
     // casulo de foguetes erguido, como no disparo
     const pod = new THREE.Group();
@@ -203,6 +216,7 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
     ]);
   }
   for (const type of Object.keys(UNITS) as UnitType[]) {
+    if (UNITS[type].epochOnly && !epoch) continue;
     shots.push([
       type,
       () => {

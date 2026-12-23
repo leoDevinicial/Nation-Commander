@@ -13,6 +13,7 @@ import { renaultFt17 } from './epochTank.ts';
 import { delaunayBelleville } from './epochArmoredCar.ts';
 import { daimlerLorry, kruppDaimler } from './epochAaTruck.ts';
 import { siegeHowitzer } from './epochSiegeGun.ts';
+import { minasGeraes, type MainBattery } from './epochBattleship.ts';
 import type { TrackLoop } from './trackLoop.ts';
 import { towedClassic, towedModern, towTruckClassic, towTruckModern, disposeTowedGun, type TowedGun } from './towedGuns.ts';
 import { buildCarrier, buildCargoShip, buildFishingBoat, buildFrigateEra1, buildFrigateEra2, buildFrigateEra4, buildL402, buildMissileSubmarine, buildSubmarine } from './naval.ts';
@@ -53,6 +54,10 @@ export interface UnitModel {
   glow?: { at: V3; normal: V3; r: number; color: string | 'faction' }[];
   /** Bocas dos tubos de mísseis interceptadores (referencial da torre, apontando para +x elevado). */
   launchers?: V3[];
+  /** Torres principais do encouraçado (`epochBattleship.ts`): cada uma gira no seu setor e recua sozinha. */
+  battery?: MainBattery;
+  /** Bocas das chaminés (navio a vapor): soltam fumaça de carvão, mais andando. */
+  funnels?: V3[];
   /** Luzes de navegação dos navios (referencial do casco): acendem ao anoitecer (`UnitVisual`). */
   navLights?: { at: V3; color: string }[];
   /**
@@ -220,7 +225,7 @@ export function unitModel(type: UnitType, era = 1, owner?: number): UnitModel {
 
 export function disposeUnitModels(): void {
   for (const m of cache.values()) {
-    for (const l of [m.hull, m.turret, m.pod?.layers, ...(m.guns ?? []).map((g) => g.layers)]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
+    for (const l of [m.hull, m.turret, m.pod?.layers, m.battery?.house, m.battery?.guns, ...(m.guns ?? []).map((g) => g.layers)]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
     for (const l of m.motion.treads?.links ?? []) {
       l.top.dispose();
       l.bottom.dispose();
@@ -266,6 +271,7 @@ const BUILDERS: Record<UnitType, () => BuiltUnit> = {
   fishing_boat: buildFishingBoat,
   spy: buildSpy,
   towed_artillery: () => towedUnit(false),
+  battleship: minasGeraes,
 };
 
 /** Obuseiro Rebocado: o caminhão (casco, com os pneus no rig) e a peça com as suas partes (`towedGuns.ts`). */

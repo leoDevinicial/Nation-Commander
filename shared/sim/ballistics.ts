@@ -39,6 +39,7 @@ function flightSeconds(type: UnitType | null, distance: number, epoch: boolean):
     case 'artillery':
     case 'towed_artillery':
     case 'frigate':
+    case 'battleship':
       return howitzerFlight(distance);
     case 'submarine':
     case 'missile_submarine':

@@ -37,7 +37,7 @@ const fine = () => modelDetail() !== 'standard';
  * Luzes de navegação (acendem à noite): branca no tope do mastro, encarnada a bombordo (−z), verde a boreste (+z) e
  * branca na popa. Cores do sinal, não da nação.
  */
-function navLights(mastTop: V3, sideX: number, sideY: number, sideZ: number, stern: V3): { at: V3; color: string }[] {
+export function navLights(mastTop: V3, sideX: number, sideY: number, sideZ: number, stern: V3): { at: V3; color: string }[] {
   return [
     { at: mastTop, color: '#fff4d8' },
     { at: [sideX, sideY, -sideZ], color: '#ff3b2f' },
@@ -47,7 +47,7 @@ function navLights(mastTop: V3, sideX: number, sideY: number, sideZ: number, ste
 }
 
 /** Acabamento: grava as superfícies do corpo (o material naval lê `aSurf`). */
-function done(l: ReturnType<typeof layers>): ModelLayers {
+export function done(l: ReturnType<typeof layers>): ModelLayers {
   const m = l.build();
   finishPart(m.body);
   return m;
@@ -56,7 +56,7 @@ function done(l: ReturnType<typeof layers>): ModelLayers {
 // ------------------------------------------------------------------ detalhes comuns
 
 /** Guarda-corpo ao longo de x, de x0 a x1, na borda do convés (acompanha o tosamento e a boca). */
-function rail(b: PartBuilder, H: HullShape, x0: number, x1: number, side: 1 | -1, h = 0.07, inset = 0.025): void {
+export function rail(b: PartBuilder, H: HullShape, x0: number, x1: number, side: 1 | -1, h = 0.07, inset = 0.025): void {
   const n = Math.max(2, Math.round((x1 - x0) / 0.3));
   let prev: V3 | null = null;
   for (let i = 0; i <= n; i++) {
@@ -70,13 +70,13 @@ function rail(b: PartBuilder, H: HullShape, x0: number, x1: number, side: 1 | -1
   }
 }
 
-function deckRails(b: PartBuilder, H: HullShape, x0: number, x1: number): void {
+export function deckRails(b: PartBuilder, H: HullShape, x0: number, x1: number): void {
   rail(b, H, x0, x1, 1);
   rail(b, H, x0, x1, -1);
 }
 
 /** Fileira de vigias no costado (os dois bordos), coladas ao casco. */
-function portholes(g: PartBuilder, H: HullShape, x0: number, x1: number, y: number, n: number): void {
+export function portholes(g: PartBuilder, H: HullShape, x0: number, x1: number, y: number, n: number): void {
   for (let i = 0; i < n; i++) {
     const x = x0 + ((x1 - x0) * (i + 0.5)) / n;
     const z = H.sideZ(x, y) + 0.004;
@@ -85,7 +85,7 @@ function portholes(g: PartBuilder, H: HullShape, x0: number, x1: number, y: numb
 }
 
 /** Janelas da ponte: faixa de vidro inclinada na frente e nas laterais de um bloco. */
-function bridgeWindows(g: PartBuilder, x: number, y: number, w: number, depth: number, z = 0, tilt = -0.3): void {
+export function bridgeWindows(g: PartBuilder, x: number, y: number, w: number, depth: number, z = 0, tilt = -0.3): void {
   box(g, 0.025, 0.065, w * 0.86, WINDOW, [x, y, z], [0, 0, tilt]);
   for (const s of [-1, 1]) box(g, depth, 0.055, 0.008, WINDOW, [x - depth / 2 - 0.02, y, z + s * (w / 2 + 0.004)]);
 }
@@ -161,7 +161,7 @@ function mast(b: PartBuilder, a: PartBuilder, x: number, y: number, h: number, z
 }
 
 /** Âncoras e escovéns nos dois bordos da proa, coladas ao costado. */
-function anchors(b: PartBuilder, H: HullShape, x: number, y: number): void {
+export function anchors(b: PartBuilder, H: HullShape, x: number, y: number): void {
   const z = H.sideZ(x, y) + 0.006;
   for (const s of [-1, 1]) {
     box(b, 0.07, 0.1, 0.012, DARK, [x, y, s * z]);

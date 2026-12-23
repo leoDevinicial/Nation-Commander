@@ -5,6 +5,7 @@ import { accentMaterial, bodyMaterial, climateUniforms, eraUnitBodyMaterial, era
 import { layers, type ModelLayers } from './models/kit.ts';
 import { platePose, type TrackLoop } from './models/trackLoop.ts';
 import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts';
+import type { MainBattery } from './models/epochBattleship.ts';
 import { LEG, LEG_SIDE, NECK, WEAPON_PROFILES, type SoldierMotion, type SoldierPose, type WeaponProfile } from './models/soldiers.ts';
 import { poseArm } from './armRig.ts';
 import { footAt, gaitFor, hipReach, smoothstep, solveLeg, spring, type FootPose, type Gait, type LegAngles } from './squadGait.ts';
@@ -401,6 +402,12 @@ export class UnitVisual {
   ground: VehicleGround = FLAT_GROUND;
   /** Poeira e respingo dos veículos (o jogo liga nos efeitos): posição no mundo, intensidade e se é lama. */
   dust: ((x: number, y: number, z: number, strength: number, mud: boolean, back?: { x: number; z: number }) => void) | null = null;
+  /** Fumaça das chaminés (navio a vapor): boca no mundo e a força (0 parado, 1 a toda). */
+  smoke: ((x: number, y: number, z: number, strength: number) => void) | null = null;
+  private smokeDue = 0;
+  private smokeNext = 0;
+  /** Torres do encouraçado. */
+  private readonly batteries: { house: THREE.Group; guns: THREE.Group; def: MainBattery['mounts'][number]; yaw: number; age: number }[] = [];
   private equipment = new THREE.Group();
   /** Equipamento montado na torre (mira térmica, direção de tiro). */
   private readonly turretEquipment = new THREE.Group();
@@ -741,6 +748,22 @@ export class UnitVisual {
       mount.add(barrel);
       this.turret.add(mount);
       this.guns.push({ barrel, recoil: 0, age: 1, def });
+    }
+    if (model.battery) {
+      const B = model.battery;
+      for (const def of B.mounts) {
+        const house = new THREE.Group();
+        house.position.set(...def.at);
+        house.rotation.y = def.rest;
+        for (const m of layerMeshes(B.house, owner, era, true, true)) house.add(m);
+        const guns = new THREE.Group();
+        guns.position.set(...B.gunPivot);
+        guns.rotation.z = B.elev.rest;
+        for (const m of layerMeshes(B.guns, owner, era, true, true)) guns.add(m);
+        house.add(guns);
+        this.body.add(house);
+        this.batteries.push({ house, guns, def, yaw: def.rest, age: 9 });
+      }
     }
     if (model.pod && this.turret) {
       this.pod = new THREE.Group();
@@ -1343,6 +1366,73 @@ export class UnitVisual {
     this.reloadAt = this.reloadClock + 2.8;
   }
 
+  /** Rumo (rotação Y do modelo) em que a torre alcança `want` sem sair do setor, ou null se o alvo fica no ponto cego. */
+  private static bearing(def: { min: number; max: number }, want: number, from: number): number | null {
+    let best: number | null = null;
+    for (const w of [want - Math.PI * 2, want, want + Math.PI * 2])
+      if (w >= def.min - 0.02 && w <= def.max + 0.02 && (best === null || Math.abs(w - from) < Math.abs(best - from))) best = w;
+    return best;
+  }
+
+  /** Torres do encouraçado: cada uma segue o alvo no próprio setor, ergue os canos e recua no disparo. */
+  private updateBatteries(dt: number, aimAngle: number | null): void {
+    const B = this.model.battery;
+    if (!B) return;
+    const want = aimAngle === null ? null : Math.atan2(Math.sin(this.drawnFacing - aimAngle), Math.cos(this.drawnFacing - aimAngle));
+    for (const t of this.batteries) {
+      const to = want === null ? null : UnitVisual.bearing(t.def, want, t.yaw);
+      const goal = to ?? t.def.rest;
+      const step = B.slew * dt * (to === null ? 0.45 : 1);
+      t.yaw += THREE.MathUtils.clamp((goal - t.yaw) * Math.min(1, dt * 5), -step, step);
+      t.house.rotation.y = t.yaw;
+      t.guns.rotation.z += ((to === null ? B.elev.rest : B.elev.fire) - t.guns.rotation.z) * Math.min(1, dt * 1.8);
+      // recuo curto e volta lenta (freio hidráulico)
+      t.age += dt;
+      const back = smoothstep(0, 0.05, t.age) * (1 - smoothstep(0.12, 1.5, t.age));
+      t.guns.position.x = B.gunPivot[0] - back * B.recoil;
+    }
+  }
+
+  /** Torres que alcançam o rumo `aim` (mundo) agora, da mais alinhada para a menos; sempre ao menos uma. */
+  batteriesOn(aim: number): number[] {
+    const want = Math.atan2(Math.sin(this.drawnFacing - aim), Math.cos(this.drawnFacing - aim));
+    const off = this.batteries.map((t, i) => {
+      const to = UnitVisual.bearing(t.def, want, t.yaw);
+      return { i, d: to === null ? Infinity : Math.abs(to - t.yaw) };
+    });
+    off.sort((p, q) => p.d - q.d || p.i - q.i);
+    const ready = off.filter((o) => o.d < 0.3);
+    return (ready.length ? ready : off.slice(0, 1)).map((o) => o.i);
+  }
+
+  /** Disparo de um cano da torre `i`: recuo, coice no casco e a boca no mundo. */
+  fireBattery(i: number, barrel: number, outPos: THREE.Vector3, outDir: THREE.Vector3): void {
+    const B = this.model.battery!;
+    const t = this.batteries[i]!;
+    if (t.age > 0.2) {
+      t.age = 0;
+      this.shotKick(0.2);
+    }
+    t.guns.updateWorldMatrix(true, false);
+    outPos.set(...B.muzzles[barrel % B.muzzles.length]!).applyMatrix4(t.guns.matrixWorld);
+    outDir.set(1, 0, 0).transformDirection(t.guns.matrixWorld);
+  }
+
+  /** Fumaça de carvão das chaminés: grossa andando, um fio parado. */
+  private steam(dt: number, speed: number): void {
+    const F = this.model.funnels;
+    if (!F || !this.smoke || this.death !== null) return;
+    const k = Math.min(1, Math.abs(speed) / UNITS[this.type].speed);
+    this.smokeDue = Math.min(4, this.smokeDue + dt * (1.6 + 5.5 * k) * F.length);
+    if (this.smokeDue < 1) return;
+    this.body.updateWorldMatrix(true, false);
+    while (this.smokeDue >= 1) {
+      this.smokeDue--;
+      tmpDir.set(...F[this.smokeNext++ % F.length]!).applyMatrix4(this.body.matrixWorld);
+      this.smoke(tmpDir.x, tmpDir.y, tmpDir.z, k);
+    }
+  }
+
   /** Recarga visual do casulo: um tubo a cada 0,3 s, depois da pausa da salva. */
   private reloadPod(dt: number): void {
     this.reloadClock += dt;
@@ -1547,6 +1637,7 @@ export class UnitVisual {
     }
     // facing da simulação: ângulo no plano (x, y) → rotação em torno do eixo Y (x, z)
     this.body.rotation.y = -this.drawnFacing;
+    if (this.batteries.length) this.updateBatteries(dt, aimAngle);
     if (this.turret) {
       const target = aimAngle === null ? 0 : -(aimAngle - this.drawnFacing);
       let diff = target - this.turretAngle;
@@ -1605,6 +1696,7 @@ export class UnitVisual {
       if (dx * dx + dy * dy < 9) step = dx * Math.cos(this.facing) + dy * Math.sin(this.facing);
     }
     this.lastPos.copy(this.renderPos);
+    if (this.model.funnels && dt > 0) this.steam(dt, step / dt);
     const treads = this.model.motion.treads;
     if (vp) step = vp.speed * dt;
     if (treads && this.treadMarks && step !== 0) {
@@ -1874,6 +1966,7 @@ export class UnitVisual {
     for (const w of this.wheelSets) w.mesh.dispose();
     for (const l of this.loopSets) l.mesh.dispose();
     this.dust = null;
+    this.smoke = null;
     this.sand = null;
     this.kick = null;
     this.noses?.dispose();
@@ -1888,6 +1981,7 @@ export class UnitVisual {
 export function shipClass(type: UnitType): ShipClass {
   if (UNITS[type].submarine) return 'sub';
   if (type === 'aircraft_carrier') return 'carrier';
+  if (type === 'battleship') return 'capital';
   if (type === 'fishing_boat') return 'boat';
   return 'ship';
 }

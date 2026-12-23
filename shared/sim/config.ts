@@ -251,7 +251,7 @@ export const GEM_DEPOSIT_AMOUNT: Record<GemType, number> = { diamond: 420, jade:
 
 // ------------------------------------------------------------------ unidades
 
-export type UnitType = 'infantry' | 'apc' | 'tank' | 'artillery' | 'at_infantry' | 'special_forces' | 'mbt' | 'rocket_artillery' | 'mobile_aa' | 'engineer' | 'scout' | 'transport_ship' | 'frigate' | 'submarine' | 'missile_submarine' | 'aircraft_carrier' | 'cargo_ship' | 'fishing_boat' | 'spy' | 'sniper' | 'towed_artillery';
+export type UnitType = 'infantry' | 'apc' | 'tank' | 'artillery' | 'at_infantry' | 'special_forces' | 'mbt' | 'rocket_artillery' | 'mobile_aa' | 'engineer' | 'scout' | 'transport_ship' | 'frigate' | 'submarine' | 'missile_submarine' | 'aircraft_carrier' | 'cargo_ship' | 'fishing_boat' | 'spy' | 'sniper' | 'towed_artillery' | 'battleship';
 
 /** Classe de blindagem do alvo: define os bônus das armas (antitanque contra veículos, etc.). */
 export type ArmorClass = 'infantry' | 'vehicle';
@@ -369,6 +369,8 @@ export interface UnitDef {
   shipsAndCoast?: boolean;
   /** Mísseis de cruzeiro que leva (submarino lançador); recarrega junto a um Porto próprio. */
   missiles?: number;
+  /** Só existe na Grande Guerra (23/12): fora dela não aparece nem pode ser produzida. */
+  epochOnly?: boolean;
   /** Porta-aviões: caças que vêm com ele (hangar embarcado). */
   carrierFighters?: number;
 }
@@ -383,7 +385,7 @@ const HEAVY_VEHICLES: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery',
 export function fuelPerWorld(t: UnitType): number {
   const d = UNITS[t];
   if (t === 'fishing_boat') return FUEL.ship * 0.4; // barco pequeno: gasta pouco
-  if (d.naval) return t === 'aircraft_carrier' ? FUEL.carrier : FUEL.ship;
+  if (d.naval) return t === 'aircraft_carrier' || t === 'battleship' ? FUEL.carrier : FUEL.ship;
   if (d.armor !== 'vehicle') return 0;
   return HEAVY_VEHICLES.has(t) ? FUEL.heavy : FUEL.light;
 }
@@ -667,6 +669,26 @@ export const UNITS: Record<UnitType, UnitDef> = {
     carrierFighters: 4,
     crew: 8,
     requiresTech: 'naval_aviation',
+  },
+  battleship: {
+    label: 'Encouraçado',
+    cost: { iron: 520, oil: 260, supplies: 340, wood: 120 },
+    buildSeconds: 100,
+    maxHp: 2400,
+    speed: 3.2,
+    radius: 2.4,
+    sight: 17,
+    weapon: { damage: 200, range: 21, cooldown: 5, vsBuilding: 1.5, vsInfantry: 0.4 },
+    producedBy: 'port',
+    description:
+      'O navio mais forte da Primeira Grande Guerra: seis torres duplas de canhões pesados, blindagem grossa e longo alcance. Afunda outros navios e bombardeia construções na costa (não atira em tropas em terra). Lento e caro; não atinge submarinos nem aviões: leve escolta.',
+    hotkey: 'K',
+    armor: 'vehicle',
+    naval: true,
+    shipsAndCoast: true,
+    crew: 10,
+    requiresTech: 'naval_warfare',
+    epochOnly: true,
   },
   cargo_ship: {
     label: 'Cargueiro',

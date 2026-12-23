@@ -61,6 +61,8 @@ export interface ProduceContext {
   snipers?: number;
   /** Edifício na área da estátua dos fundadores que o favorece (10/12): tropas e navios militares 30% mais baratos. */
   honor?: boolean;
+  /** Partida da Grande Guerra (libera o que só existe nela, `UnitDef.epochOnly`). */
+  epoch?: boolean;
 }
 
 export interface ProduceCheck {
@@ -146,6 +148,7 @@ export function checkProduce(unit: ProducibleType, c: ProduceContext): ProduceCh
   } else {
     const def = UNITS[unit];
     if (def.producedBy !== c.buildingType) return no(`${BUILDINGS[c.buildingType].label} não produz ${def.label}`, 'outro edifício');
+    if (def.epochOnly && !c.epoch) return no(`${def.label} só existe na Grande Guerra`, 'só na Grande Guerra');
     if (c.era !== undefined && UNIT_ERA[unit] > c.era) return no(`Requer ${eraPhrase(UNIT_ERA[unit])} (avance de era no Centro de Comando)`, `era ${UNIT_ERA[unit]}`);
     if (def.requires && !c.militaryResearch.includes(def.requires))
       return no(`Requer a pesquisa "${MILITARY_RESEARCH[def.requires].label}" no Centro de Pesquisa Militar`, 'pesquisar');
