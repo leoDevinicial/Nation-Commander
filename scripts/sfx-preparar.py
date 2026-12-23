@@ -118,6 +118,13 @@ MORE = [
     # Obuseiro Rebocado (20/12, gravações enviadas pelo responsável): D-30 (2A18) nas eras antigas, M777 nas novas
     ('obuseiro-d30', 'obuseiro-rebocado/d30-tiro', 0.04, 4.2, 1.8, -20, 0),
     ('obuseiro-m777', 'obuseiro-rebocado/m777-tiro', 0.04, 4.8, 2.0, -20, 0),
+    # Grande Guerra (23/12, gravações enviadas pelo responsável): o antiaéreo atira a cada 0,6 s, então a cauda é curta
+    ('epoca-krupp-m1914', 'grande-guerra/krupp-m1914-tiro', 0.165, 2.0, 1.1, -23, 0),
+    ('epoca-mannlicher-m1895', 'grande-guerra/mannlicher-m1895-tiro', 0.02, 2.8, 1.3, -28, 0),
+    ('epoca-renault-ft17', 'grande-guerra/renault-ft17-tiro', 0.0, 2.6, 1.3, -27, 0),
+    # duas rajadas de ~0,6 s (a do jogo): a segunda da gravação inteira e o fim da primeira, cortada no começo de um tiro
+    ('epoca-belleville-1', 'grande-guerra/belleville-rajada', 2.475, 4.1, 0.7, -21, 0),
+    ('epoca-belleville-2', 'grande-guerra/belleville-rajada', 0.45, 2.0, 0.7, -21, 0),
     *[(f'explosao-pequena-{i}', f'explosao-pequena/explosao-pequena-{i}', 0.0, 1.0, 0.35, -19, 0) for i in range(1, 5)],
     # lança-foguetes (lote 27): um lançamento por foguete e o ronco da salva inteira
     ('foguete-lancamento-1', 'lanca-foguetes/lanca-foguetes-lancamentos', 0.0, 2.6, 0.8, -20, 0),
@@ -227,6 +234,8 @@ LOOPS = [
     *[(f'motor-lagarta-{i}', f'motor-lagarta/motor-lagarta-{i}', 0.6, 7.6, 0.5, -20, False, False) for i in (1, 2)],
     ('motor-rodas-1', 'motor-rodas/motor-rodas-1', 2.0, 6.5, 0.5, -20, False, False),
     ('motor-rodas-2', 'motor-rodas/motor-rodas-2', 1.5, 6.0, 0.5, -20, False, False),
+    # motor do caminhão de 1914 (Grande Guerra): 16 s, para a repetição não aparecer
+    ('epoca-motor-m1914', 'grande-guerra/krupp-m1914-motor', 1.5, 17.5, 0.8, -20, False, False),
     *[(f'navio-navegando-{i}', f'navio-navegando/navio-navegando-{i}', 1.0, 9.6, 0.8, -20, False, False) for i in (1, 2)],
     # lote 38: obra em andamento, mono; só o trecho uniforme (o começo e o fim dos arquivos oscilam ~20 dB)
     ('obra-1', 'obra/obra-1', 3.0, 8.5, 0.5, -20, False, False),

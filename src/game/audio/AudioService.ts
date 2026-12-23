@@ -60,7 +60,7 @@ export type Volumes = Record<Channel | 'master', number>;
 export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.35, ui: 0.7, ambient: 0.5, combat: 0.8, production: 0.6 };
 
 export type UiSound = 'click' | 'confirm' | 'error' | 'alert' | 'success' | 'hold' | 'herald' | 'warning' | 'attack' | 'era';
-export type CombatSound = 'rifle' | 'bolt_rifle' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'vickers' | 'naval_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
+export type CombatSound = 'rifle' | 'bolt_rifle' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'belleville_mg' | 'krupp_m1914' | 'mannlicher' | 'naval_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
 /**
  * Só os sons grandes abaixam a música, e pouco (fração do volume dela). Tiro de fuzil, metralhadora e canhão leve não
  * mexem nela. A música não passa por filtro nem compressor (2.0.2): o som dela é o da faixa, só o volume muda.
@@ -107,7 +107,7 @@ export type MissileCue = 'prepare' | 'armed' | 'authorize';
 
 /** Som de trabalho de cada edifício (os demais usam o zumbido genérico). */
 /** Laços de atividade no mapa: motores (lote 36: lagarta, rodas, navio) e obras em andamento (lote 38). */
-export type EngineClass = 'tracked' | 'wheeled' | 'naval' | 'construction';
+export type EngineClass = 'tracked' | 'wheeled' | 'epoch_wheeled' | 'naval' | 'construction';
 export type ProductionSound = 'saw' | 'quarry' | 'mine' | 'factory' | 'pump' | 'farm' | 'jet_idle' | 'port' | 'office' | 'hum';
 export const PRODUCTION_SOUND: Record<string, ProductionSound> = {
   sawmill: 'saw',
@@ -158,7 +158,9 @@ const PRIORITY: Record<CombatSound, number> = {
   tank_gun: 3,
   light_gun: 3,
   apc_gun: 2,
-  vickers: 2,
+  belleville_mg: 2,
+  krupp_m1914: 3,
+  mannlicher: 2,
   cannon: 2,
   howitzer: 4,
   towed_d30: 4,
@@ -220,6 +222,12 @@ const SFX = {
   impact: ['missil-impacto-1', 'missil-impacto-2', 'missil-impacto-3', 'missil-impacto-4'],
   // sniper (18/12): gravação do responsável (`assets/sfx/originais/sniper-tiro/`), um disparo com a cauda de campo aberto
   sniper: ['sniper-gravado'],
+  // Grande Guerra (23/12, `assets/sfx/originais/grande-guerra/`): FT-17, Krupp M1914, Mannlicher M1895 e Belleville
+  ft17: ['epoca-renault-ft17'],
+  krupp: ['epoca-krupp-m1914'],
+  mannlicher: ['epoca-mannlicher-m1895'],
+  belleville: ['epoca-belleville-1', 'epoca-belleville-2'],
+  engineEpoch: ['epoca-motor-m1914'],
   mg: ['metralhadora-tiro-1', 'metralhadora-tiro-2', 'metralhadora-tiro-3', 'metralhadora-tiro-4'],
   burstShort: ['metralhadora-rajada-1', 'metralhadora-rajada-3'],
   burstLong: ['metralhadora-rajada-2', 'metralhadora-rajada-4'],
@@ -303,8 +311,10 @@ const DRONE_PASS_GAIN = 1.33;
 export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
   mbt_gun: { files: SFX.tank, gain: 1.1, rate: 0.9 },
   tank_gun: { files: SFX.tank, gain: 0.5 },
-  // canhão curto de 37 mm do FT-17: a mesma gravação, mais aguda e mais fraca
-  light_gun: { files: SFX.tank, gain: 0.38, rate: 1.3 },
+  // Grande Guerra (23/12): gravações do responsável, no nível dos sons que substituíram
+  light_gun: { files: SFX.ft17, gain: 1.5 },
+  krupp_m1914: { files: SFX.krupp, gain: 1.5 },
+  mannlicher: { files: SFX.mannlicher, gain: 1.3 },
   explosion_big: { files: SFX.explosion, gain: 1.35 },
   bomb: { files: SFX.explosion, gain: 1.8 },
   missile_launch: { files: SFX.launch, gain: 1.5 },
@@ -355,8 +365,8 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
     { files: ['espaco-ignicao'], gain: 1.2, delay: 2.6, synth: 0.7, lang: 'outros' },
   ],
   space_liftoff: { files: ['espaco-decolagem', 'espaco-decolagem-2', 'espaco-decolagem-3'], gain: 2.55 },
-  // metralhadora pesada de 1914 (blindado): rajada compassada, os nove tiros das três rajadas da simulação
-  vickers: { files: SFX.mg, gain: 0.42, rate: 0.9, rounds: [9, 9], interval: 0.1 },
+  // metralhadora do blindado de 1914: a rajada gravada dura ~0,6 s, como as três da simulação
+  belleville_mg: { files: SFX.belleville, gain: 0.35 },
   // blindado: rajada de 3 tiros a ~0,3 s montada com tiros únicos, ou a rajada embolada gravada
   apc_gun: [
     { files: SFX.apcShot, gain: 0.46, rounds: [3, 3], interval: 0.3, weight: 2 },
@@ -438,8 +448,8 @@ const DRONE_ONBOARD_GAIN = 1;
  * Laço de cada classe de motor e o volume com a mixagem cheia (`level` 1, uma coluna inteira perto da câmera): no
  * nível médio da chuva gravada, bem abaixo dos tiros (`calibrar.cjs`). O apito fica na energia de um tiro de tanque.
  */
-const ENGINE_SFX: Record<EngineClass, string[]> = { tracked: SFX.engineTracked, wheeled: SFX.engineWheeled, naval: SFX.shipUnderway, construction: SFX.construction };
-const ENGINE_GAIN: Record<EngineClass, number> = { tracked: 0.45, wheeled: 0.45, naval: 0.45, construction: 0.4 };
+const ENGINE_SFX: Record<EngineClass, string[]> = { tracked: SFX.engineTracked, wheeled: SFX.engineWheeled, epoch_wheeled: SFX.engineEpoch, naval: SFX.shipUnderway, construction: SFX.construction };
+const ENGINE_GAIN: Record<EngineClass, number> = { tracked: 0.45, wheeled: 0.45, epoch_wheeled: 0.55, naval: 0.45, construction: 0.4 };
 const SHIP_HORN_GAIN = 0.6;
 /** A onda do tsunami: forte, mas abaixo da explosão nuclear que vem logo antes. */
 const TSUNAMI_GAIN = 0.8;
@@ -491,6 +501,7 @@ export const EXTRA_SAMPLES = [
   ...SFX.tankCrew,
   ...SFX.engineTracked,
   ...SFX.engineWheeled,
+  ...SFX.engineEpoch,
   ...SFX.shipUnderway,
   ...SFX.shipHorn,
   ...SFX.tsunami,
@@ -502,7 +513,7 @@ export const EXTRA_SAMPLES = [
 ];
 
 /** Intervalo mínimo (s) entre dois sons iguais: vários fuzis no mesmo quadro viram um. */
-const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, towed_d30: 0.35, towed_m777: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, light_gun: 0.18, apc_gun: 0.25, vickers: 0.25, naval_gun: 0.15, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
+const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, towed_d30: 0.35, towed_m777: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, light_gun: 0.18, apc_gun: 0.25, belleville_mg: 0.25, krupp_m1914: 0.12, naval_gun: 0.15, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
 
 /**
  * Pós-processamento do combate (08/12, 1.8.8): o que muda num tiro ou explosão conforme a distância de quem ouve.
@@ -530,7 +541,9 @@ const POST: Partial<Record<CombatSound, PostClass>> = {
   tower: GUN,
   air_mg: GUN,
   apc_gun: { ...GUN, echo: 0.18 },
-  vickers: GUN,
+  belleville_mg: GUN,
+  krupp_m1914: CANNON,
+  mannlicher: GUN,
   jet_cannon: GUN,
   cannon: CANNON,
   tank_gun: CANNON,
@@ -1300,7 +1313,8 @@ export class AudioService {
     switch (sound) {
       // as armas de 1914 caem aqui quando a gravação não carregou
       case 'bolt_rifle':
-      case 'vickers':
+      case 'belleville_mg':
+      case 'mannlicher':
       case 'rifle': {
         // rajada de metralhadora (~750 tiros/min): 3 a 5 disparos, cada um com o estalo supersônico,
         // o corpo do tiro, um soco grave curto e o clique do ferrolho; variação leve de tom e força
@@ -1373,12 +1387,13 @@ export class AudioService {
       case 'aa_twin':
       case 'mbt_gun':
       case 'tank_gun':
+      case 'krupp_m1914':
       case 'light_gun': {
         // os tanques usam a mesma receita com um disparo só: o Tanque Moderno mais grave (calibre maior); o tanque
         // comum mais fraco, com menos grave e menos eco (`power`)
         const shots = sound === 'aa_twin' ? 2 : 1;
         const pitch = sound === 'mbt_gun' ? 0.8 : sound === 'tank_gun' ? 0.95 : sound === 'light_gun' ? 1.25 : 1;
-        const power = sound === 'tank_gun' ? 0.55 : sound === 'light_gun' ? 0.4 : 1;
+        const power = sound === 'tank_gun' || sound === 'krupp_m1914' ? 0.55 : sound === 'light_gun' ? 0.4 : 1;
         // canhões gêmeos de 30 mm (antiaérea do Futuro Próximo): dois disparos pesados e separados, um de cada cano.
         // Cada um tem cinco camadas que chegam juntas e somem em tempos diferentes:
         //   1. estalo supersônico: o "crack" seco e muito brilhante do projétil rompendo a barreira do som;
@@ -3586,7 +3601,7 @@ export class AudioService {
     if (!this.ready || !this.useSamples) return;
     const ctx = this.ctx!;
     const t = ctx.currentTime;
-    for (const k of ['tracked', 'wheeled', 'naval', 'construction'] as EngineClass[]) {
+    for (const k of ['tracked', 'wheeled', 'epoch_wheeled', 'naval', 'construction'] as EngineClass[]) {
       const m = mix[k] ?? { level: 0, pan: 0 };
       let e = this.engines.get(k);
       if (!e) {

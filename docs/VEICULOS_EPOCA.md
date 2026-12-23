@@ -24,7 +24,7 @@ Nos tanques de hoje a saia esconde a esteira. Aqui ela fica à vista, então cad
 ### Movimento, tiro e som
 - Classe `light_tank`: quase sem suspensão, cabeceia e treme mais. A velocidade na partida é a mesma do tanque.
 - Disparo `light_gun`: clarão e recuo menores; a granada chega no mesmo tempo da simulação (`SHOT_SPEED.apfsds`). Dano igual.
-- Som `light_gun`: gravação do canhão do tanque, mais aguda e mais fraca. Sem a voz da tripulação no rádio.
+- Som `light_gun`: gravação do responsável (`epoca-renault-ft17`). Sem a voz da tripulação no rádio.
 - Pacotes de modernização não aparecem no modelo (rádio digital e mira térmica não cabem em 1917).
 
 Orçamento: 6,4 mil triângulos no padrão, pouco acima da meta de 6 mil: a esteira inteira à vista custa 1,7 mil. Teste em
@@ -39,7 +39,7 @@ Feito pelas duas vistas (lateral e frente) do responsável pelo projeto.
 - Pintura: a mesma de 1917, com mais verde (`finish1917(l, green)`; a parte decimal do `aCamo` ≥ 2 baixa o corte no shader).
 - Classe `armored_car`: chassi de automóvel, mola mole, rola na curva; só o eixo da frente esterça.
 - Arma: metralhadora pesada com camisa de água, em rajada. As três rajadas, o dano e a velocidade do blindado são os mesmos.
-- Som `vickers`: gravação de metralhadora em rajada compassada de nove tiros.
+- Som `belleville_mg`: rajada gravada pelo responsável, ~0,6 s como a da simulação. Motor da época (`epoch_wheeled`).
 - Teste em `src/test/blindadoEpoca.test.ts` (limite de 6,5 mil triângulos).
 
 Paleta, rebites e pintura comuns aos veículos de 1914 em `render/models/epochVehicleKit.ts`: o próximo veículo parte dali.
@@ -52,8 +52,8 @@ Feita pela imagem do responsável pelo projeto: canhão de 77 mm sobre caminhão
   como na referência.
 - Cor da nação: tampa dos baús, faixa no capô, borda da plataforma e anel na coluna. O emblema do radiador não entrou.
 - Pontaria: em repouso o cano aponta para o céu; com alvo no chão, abaixa (`guns[].level`, só visual).
-- Classe `aa_truck`: caminhão comprido que vira devagar e rola; só a frente esterça. O motor soa como veículo de rodas.
-- Disparo `aa_shell`: uma granada por tiro, na velocidade da antiaérea (`SHOT_SPEED.flak`). Som `light_gun`, o mesmo do FT-17.
+- Classe `aa_truck`: caminhão comprido que vira devagar e rola; só a frente esterça. Motor gravado da época (`epoch_wheeled`).
+- Disparo `aa_shell`: uma granada por tiro, na velocidade da antiaérea (`SHOT_SPEED.flak`). Som `krupp_m1914`, gravação do responsável.
 - Regras iguais às da Antiaérea Móvel. Contra aeronaves a derrubada é por chance na área: a simulação não solta tiro visível.
 - Teste em `src/test/antiaereaEpoca.test.ts` (limite de 6,5 mil triângulos).
 

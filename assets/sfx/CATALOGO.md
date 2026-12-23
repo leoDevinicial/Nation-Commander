@@ -908,3 +908,19 @@ Originais em `originais/obuseiro-rebocado/` (convertidos dos WAV de 12 s, 48 kHz
 | `obuseiro-m777.mp3` | `m777-tiro` | 0,04–4,8 s, fade 2,0 s | tiro do M777, eras 3–4 (`towed_m777`) |
 
 Nível médio −20 dB, igual aos `obus-tiro-*`, com o mesmo ganho (5) e o mesmo tratamento pela distância do `howitzer`.
+
+## Grande Guerra (23/12) — gravações enviadas pelo responsável pelo projeto
+
+Originais em `originais/grande-guerra/`. Só tocam na Grande Guerra; o jogo normal não muda.
+
+| Arquivo no jogo | Original | Trecho | Som |
+|---|---|---|---|
+| `epoca-krupp-m1914.mp3` | `krupp-m1914-tiro` | 0,165–2,0 s, fade 1,1 s | antiaéreo Krupp-Daimler (`krupp_m1914`); cauda curta porque atira a cada 0,6 s |
+| `epoca-mannlicher-m1895.mp3` | `mannlicher-m1895-tiro` | 0,02–2,8 s, fade 1,3 s | sniper (`mannlicher`) |
+| `epoca-renault-ft17.mp3` | `renault-ft17-tiro` | 0–2,6 s, fade 1,3 s | canhão do FT-17 (`light_gun`) |
+| `epoca-belleville-{1,2}.mp3` | `belleville-rajada` | 2,475–4,1 s e 0,45–2,0 s | rajada de ~0,6 s do blindado (`belleville_mg`), duas variações |
+| `epoca-motor-m1914.mp3` | `krupp-m1914-motor` | laço de 16 s | motor do Krupp-Daimler e do Belleville (`epoch_wheeled`) |
+
+Os recortes ficam em nível baixo (−21 a −28 dB médios) para o limitador não achatar o estalo; o volume final vem do ganho no
+`SAMPLES`, medido no motor de áudio do jogo contra o som que cada um substituiu. Ainda com som de hoje no modo: fuzil da
+infantaria (`bolt_rifle`), fuzil antitanque (`heavy_rifle`) e a esteira do FT-17.
