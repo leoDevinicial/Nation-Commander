@@ -19,6 +19,7 @@ const UNITS_1914: ReadonlySet<UnitType> = new Set([
   'mobile_aa',
   'towed_artillery',
   'battleship',
+  'submarine',
   // ainda com a cara de hoje (já saíam no modo): contratorpedeiro, desembarque, cargueiro e pesqueiro
   'frigate',
   'transport_ship',
@@ -56,7 +57,6 @@ const TECHS_OUT: ReadonlySet<TechId> = new Set([
   'nuclear_weapons',
   'space_technology',
   'air_defense',
-  'submarine_warfare',
   'cruise_missiles',
   'naval_aviation',
   'airborne_operations',

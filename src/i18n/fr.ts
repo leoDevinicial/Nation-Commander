@@ -1232,6 +1232,8 @@ export const FR: Dict = {
   "Encouraçado": "Cuirassé",
   "O navio mais forte da Primeira Grande Guerra: seis torres duplas de canhões pesados, blindagem grossa e longo alcance. Afunda outros navios e bombardeia construções na costa (não atira em tropas em terra). Lento e caro; não atinge submarinos nem aviões: leve escolta.": "Le navire le plus puissant de la Première Grande Guerre : six tourelles doubles de canons lourds, blindage épais et longue portée. Coule les autres navires et bombarde les bâtiments sur la côte (il ne tire pas sur les troupes à terre). Lent et cher ; il ne touche ni les sous-marins ni les avions : prévoyez une escorte.",
   "Encouraçado só existe na Grande Guerra": "Cuirassé n’existe que dans la Grande Guerre",
+  "Navega na superfície e mergulha para atacar navios com torpedos. Só outro submarino consegue atacá-lo; não ataca construções nem tropas em terra.": "Navigue en surface et plonge pour attaquer les navires à la torpille. Seul un autre sous-marin peut l’attaquer ; il n’attaque ni les bâtiments ni les troupes à terre.",
+  "Casco duplo, tanques de lastro, periscópio e torpedos.": "Double coque, ballasts, périscope et torpilles.",
   "Não existe na Primeira Grande Guerra": "N’existe pas dans la Première Grande Guerre",
   "não existe em 1914": "pas en 1914",
   "Fuzil antitanque de grosso calibre: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.": "Fusil antichar de gros calibre : perce blindés et chars (triples dégâts contre les véhicules), mais faible contre l’infanterie.",

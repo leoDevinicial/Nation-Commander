@@ -113,6 +113,12 @@ export class ShipFloat {
   private movingFor = 0;
   private stillFor = 10;
   private side = 1;
+  /**
+   * Submarino de 1914: era um barco de superfície que mergulhava para atacar. Com `cruises`, a marcha não o faz mergulhar;
+   * quem decide é `alarm` (alvo na mira ou torpedo recém-disparado).
+   */
+  cruises = false;
+  alarm = false;
   private clock = Math.random() * 20;
   /** Submarino: profundidade sem a curva (anda em linha) e a velocidade da descida (para o embicar). */
   private depthLin = 0;
@@ -224,7 +230,8 @@ export class ShipFloat {
       this.movingFor = 0;
     }
     const before = this.depthWant;
-    if (this.movingFor > S.diveAfter) this.depthWant = 1;
+    if (this.cruises) this.depthWant = this.alarm ? 1 : 0;
+    else if (this.movingFor > S.diveAfter) this.depthWant = 1;
     else if (this.stillFor > S.surfaceAfter) this.depthWant = 0;
     const fx = this.field.fx;
     if (fx && before !== this.depthWant) {

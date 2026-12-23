@@ -1,3 +1,4 @@
+import { u35 } from './epochSubmarine.ts';
 import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../../shared/sim/config.ts';
 import { layers, type ModelLayers } from './kit.ts';
@@ -183,6 +184,7 @@ const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => Built
   apc: { 1: () => pilotUnit(delaunayBelleville()) },
   mobile_aa: { 1: () => pilotUnit(kruppDaimler()) },
   towed_artillery: { 1: siegeUnit },
+  submarine: { 1: u35 },
 };
 const epochVehicle = (type: UnitType, era: number, owner?: number): { war: 1 | 2; build: () => BuiltUnit } | null => {
   const war = epochArmyOf(owner, era)?.war;

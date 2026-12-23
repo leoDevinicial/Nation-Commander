@@ -348,6 +348,9 @@ export const WRECK_SINK = 18;
 const tmpDir = new THREE.Vector3();
 const towedFrame: TowedFrame = { truck: new THREE.Matrix4(), parent: new THREE.Matrix4(), ground: FLAT_GROUND, aim: null as number | null, hp: 1, era: 1 };
 
+/** Tempo (s) que o submarino de 1914 segue mergulhado depois do último alvo ou torpedo. */
+const SUB_ALARM = 5;
+
 export class UnitVisual {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -359,6 +362,8 @@ export class UnitVisual {
   /** Tempo das ondas sob o navio de transporte. */
   /** Navio: flutuação na onda desenhada e esteira (14/12, `water/ShipFloat.ts`). */
   private float: ShipFloat | null = null;
+  /** Submarino de 1914: quanto falta (s) para voltar à superfície depois do último alvo ou torpedo. */
+  private subAlarm = 0;
   /** Navio: rumo desenhado (mola atrás do rumo da simulação: inércia na guinada) e luzes de navegação. */
   private yawS: { x: number; v: number } | null = null;
   private navLights: THREE.Group | null = null;
@@ -1326,6 +1331,7 @@ export class UnitVisual {
 
   onFire(): void {
     this.recoil = 1;
+    this.subAlarm = SUB_ALARM;
     this.towed?.fire();
     // esquadra: cada soldado dá o seu tiro, um pouco depois do outro
     if (this.squad) for (const man of this.squad.men) man.shot = -man.def.delay - Math.random() * 0.04;
@@ -1601,6 +1607,10 @@ export class UnitVisual {
     // navio (14/12): senta na onda desenhada (sondagem do casco no WaterField), com inércia e esteira
     const naval = UNITS[this.type].naval;
     if (naval && this.death === null) this.steer(dt);
+    if (naval && this.float?.cruises) {
+      this.subAlarm = aimAngle !== null ? SUB_ALARM : Math.max(0, this.subAlarm - dt);
+      this.float.alarm = this.subAlarm > 0;
+    }
     const fp = naval ? this.floatPose(dt) : null;
     // veículo: a posição desenhada vem do motorista (`VehicleMotion.drive`); nos quadros sem animação, a mesma folga
     this.group.position.set(this.renderPos.x + this.vmOffX, (fp ? fp.y : this.vm ? this.vmY : 0) + this.airborne, this.renderPos.y + this.vmOffZ);
@@ -1880,6 +1890,7 @@ export class UnitVisual {
       const box = new THREE.Box3().setFromObject(this.body);
       const size = box.getSize(new THREE.Vector3());
       this.float = new ShipFloat({ length: Math.max(0.6, size.x), beam: Math.max(0.3, size.z) }, !!UNITS[this.type].submarine, waterField, shipClass(this.type));
+      this.float.cruises = this.type === 'submarine' && this.modelKey.includes('~w');
       // guinada por fora, depois jogo no eixo do casco e caturro: o navio não "roda" em torno do x do mundo
       this.body.rotation.order = 'YXZ';
     }

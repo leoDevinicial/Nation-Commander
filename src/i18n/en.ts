@@ -1232,6 +1232,8 @@ export const EN: Dict = {
   "Encouraçado": "Battleship",
   "O navio mais forte da Primeira Grande Guerra: seis torres duplas de canhões pesados, blindagem grossa e longo alcance. Afunda outros navios e bombardeia construções na costa (não atira em tropas em terra). Lento e caro; não atinge submarinos nem aviões: leve escolta.": "The strongest ship of the First Great War: six twin turrets of heavy guns, thick armour and long range. Sinks other ships and shells buildings on the coast (it does not fire at troops on land). Slow and expensive; it cannot hit submarines or aircraft: bring an escort.",
   "Encouraçado só existe na Grande Guerra": "Battleship only exists in the Great War",
+  "Navega na superfície e mergulha para atacar navios com torpedos. Só outro submarino consegue atacá-lo; não ataca construções nem tropas em terra.": "Sails on the surface and dives to attack ships with torpedoes. Only another submarine can attack it; it does not attack buildings or ground troops.",
+  "Casco duplo, tanques de lastro, periscópio e torpedos.": "Double hull, ballast tanks, periscope and torpedoes.",
   "Não existe na Primeira Grande Guerra": "Does not exist in the First Great War",
   "não existe em 1914": "not in 1914",
   "Fuzil antitanque de grosso calibre: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.": "Large-caliber anti-tank rifle: pierces armored cars and tanks (triple damage against vehicles), but is weak against infantry.",

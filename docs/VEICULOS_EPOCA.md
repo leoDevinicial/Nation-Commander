@@ -138,14 +138,14 @@ A Grande Guerra continua travada na era 1 (`Simulation.maxEra`), mas o que exist
 normal: a tabela única é `shared/sim/epochArsenal.ts`, lida pelos auxiliares de `eras.ts` com `epoch` (`unitEra`, `buildingEra`,
 `aircraftEra`, `researchEra`; `NEVER` = não existe na partida). Servidor, IA e painéis usam a mesma tabela.
 
-- **Tropas:** infantaria, franco atirador, antitanque, engenheiro, espião, explorador, FT-17, blindado, antiaérea, obuseiro e
-  encouraçado, mais fragata, desembarque, cargueiro e pesqueiro (ainda com a cara de hoje). O que tinha pesquisa militar continua
+- **Tropas:** infantaria, franco atirador, antitanque, engenheiro, espião, explorador, FT-17, blindado, antiaérea, obuseiro,
+  encouraçado e submarino, mais fragata, desembarque, cargueiro e pesqueiro (ainda com a cara de hoje). O que tinha pesquisa militar continua
   pedindo a pesquisa.
 - **Aviões:** caça e bombardeiro (base no nível 2). A Aviação militar não espera a comunicação digital e já basta para atacar.
 - **Prédios abertos desde o começo:** Centro de Pesquisa, Base Aérea, residencial, mercado, refinaria, siderúrgica, hospital e
   universidade, entre os outros que esperavam a era.
 - **Não existe no modo (servidor recusa, painel esconde):** Tanque Moderno, artilharia autopropulsada, lança-foguetes, forças
-  especiais, submarinos (até o U-35), porta-aviões, reconhecimento, cargueiro aéreo, C-5, drone, mísseis, nuclear, 5G, espaço,
+  especiais, submarino lançador, porta-aviões, reconhecimento, cargueiro aéreo, C-5, drone, mísseis, nuclear, 5G, espaço,
   energia solar, eólica e hidrelétrica, bateria antiaérea fixa e obstáculo antitanque. As pesquisas dessas coisas também somem, e
   uma melhoria nunca cobra uma pesquisa que não existe (`UpgradeWorld.epoch`).
 - **Textos de 1914:** `src/ui/epoch/arsenal.ts`.
@@ -155,6 +155,19 @@ normal: a tabela única é `shared/sim/epochArsenal.ts`, lida pelos auxiliares d
   primeiro avião; o uso dos aviões está provado só em teste (`shared/test/epochArsenal.test.ts`).
 - **Provisório:** custos e ritmo ainda são os do jogo normal. Base Aérea e Centro de Pesquisa ainda têm a cara moderna.
 
-## 9. Falta
-Os outros navios de 1914 (contratorpedeiro Wickes, que ocupa a vaga da fragata, submarino U-35, cargueiro a vapor, pesqueiro e barco
+## 9. Submarino U-35 (23/12)
+`u35()` em `src/game/render/models/epochSubmarine.ts`, na vaga `submarine` (`EPOCH_VEHICLES`, chave `submarine~w1`), igual para todos
+os países; ~3,8 mil triângulos.
+- **Referência:** a Wikimedia recusou o download das fotos (429), então **nenhuma foto foi aberta**. Dados em texto: casco duplo, 4 tubos de
+  50 cm (2 na proa, 2 na popa), canhão de 8,8 cm em 1915 trocado por um de 10,5 cm em 1916–17. Forma da torre, posição dos
+  periscópios, mastros deitados e cabos vêm do conhecimento geral do tipo; conferir quando houver imagem.
+- **Cor da nação:** lona da ponte e uma faixa no convés (invenção do jogo). Sem número nem símbolo.
+- **Movimento:** viaja na superfície e só mergulha com alvo na mira ou por 5 s depois do torpedo (`ShipFloat.cruises`/`alarm`,
+  `SUB_ALARM`). O submarino do jogo normal continua mergulhando para andar. Só visual: a regra é a mesma nas duas cotas.
+- **Regra:** a mesma do Submarino de Ataque (só torpedo, só contra navios, só outro submarino o atinge) até as cargas de profundidade do
+  Wickes. O canhão de convés não atira. A pesquisa Submarinos entrou em 1914 e a IA usa a mesma regra do jogo normal.
+- Som do torpedo: o do jogo; motor sem som próprio. Teste em `src/test/u35Epoca.test.ts`.
+
+## 10. Falta
+Os outros navios de 1914 (contratorpedeiro Wickes, que ocupa a vaga da fragata, cargueiro a vapor, pesqueiro e barco
 de desembarque), o avião de reconhecimento, o zepelim e a equipe da Vickers. As versões de 1939.

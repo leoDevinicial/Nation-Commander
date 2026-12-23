@@ -1680,7 +1680,7 @@ export class TacticalAI {
     if (overseas && !preparing && sim.greatWar && has('battleship') && queued('battleship') < 1 && canAfford(sim.players[this.slot]!.resources, UNITS.battleship.cost) && sim.players[this.slot]!.recruits >= recruitsFor('battleship'))
       return ['battleship'];
     const enemySubs = sim.units.some((u) => u.owner !== this.slot && UNITS[u.type].submarine && sim.isVisibleTo(this.slot, u.pos));
-    if ((overseas || enemySubs) && !preparing && has('submarine') && !sim.greatWar && queued('submarine') < (enemySubs ? 2 : 1)) return ['submarine'];
+    if ((overseas || enemySubs) && !preparing && has('submarine') && queued('submarine') < (enemySubs ? 2 : 1)) return ['submarine'];
     if (mine.some((b) => b.type === 'market' && b.progress >= 1) && has('cargo_ship') && queued('cargo_ship') < 1) return ['cargo_ship'];
     // pesqueiros (05/11): 2 por porto, comida que não depende de solo fértil
     const ports = mine.filter((b) => b.type === 'port' && b.progress >= 1).length;

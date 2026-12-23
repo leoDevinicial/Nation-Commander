@@ -1136,6 +1136,8 @@ export const ES: Dict = {
   "Encouraçado": "Acorazado",
   "O navio mais forte da Primeira Grande Guerra: seis torres duplas de canhões pesados, blindagem grossa e longo alcance. Afunda outros navios e bombardeia construções na costa (não atira em tropas em terra). Lento e caro; não atinge submarinos nem aviões: leve escolta.": "El barco más fuerte de la Primera Gran Guerra: seis torretas dobles de cañones pesados, blindaje grueso y largo alcance. Hunde otros barcos y bombardea construcciones en la costa (no dispara a tropas en tierra). Lento y caro; no alcanza submarinos ni aviones: lleva escolta.",
   "Encouraçado só existe na Grande Guerra": "Acorazado solo existe en la Gran Guerra",
+  "Navega na superfície e mergulha para atacar navios com torpedos. Só outro submarino consegue atacá-lo; não ataca construções nem tropas em terra.": "Navega en superficie y se sumerge para atacar barcos con torpedos. Solo otro submarino puede atacarlo; no ataca construcciones ni tropas en tierra.",
+  "Casco duplo, tanques de lastro, periscópio e torpedos.": "Casco doble, tanques de lastre, periscopio y torpedos.",
   "Não existe na Primeira Grande Guerra": "No existe en la Primera Gran Guerra",
   "não existe em 1914": "no existe en 1914",
   "Fuzil antitanque de grosso calibre: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.": "Fusil antitanque de gran calibre: perfora blindados y tanques (daño triple contra vehículos), pero es débil contra infantería.",

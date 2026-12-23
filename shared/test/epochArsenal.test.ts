@@ -39,13 +39,13 @@ const produce = (unit: UnitType, epoch: boolean, research: readonly string[] = M
 
 describe('arsenal da Primeira Grande Guerra', () => {
   it('as tropas de 1914 saem na era 1, com a pesquisa delas', () => {
-    for (const u of ['infantry', 'sniper', 'at_infantry', 'engineer', 'spy', 'tank', 'apc', 'mobile_aa', 'towed_artillery', 'battleship'] as UnitType[]) expect(produce(u, true), u).toBeNull();
+    for (const u of ['infantry', 'sniper', 'at_infantry', 'engineer', 'spy', 'tank', 'apc', 'mobile_aa', 'towed_artillery', 'battleship', 'submarine'] as UnitType[]) expect(produce(u, true), u).toBeNull();
     expect(produce('tank', true, [])).toMatch(/pesquisa/);
     expect(produce('sniper', true, [])).toMatch(/pesquisa/);
   });
 
   it('o que não existia em 1914 é recusado, mesmo com tudo pesquisado', () => {
-    for (const u of ['mbt', 'rocket_artillery', 'artillery', 'special_forces', 'submarine', 'missile_submarine', 'aircraft_carrier'] as UnitType[]) expect(produce(u, true), u).toBe(NOT_1914);
+    for (const u of ['mbt', 'rocket_artillery', 'artillery', 'special_forces', 'missile_submarine', 'aircraft_carrier'] as UnitType[]) expect(produce(u, true), u).toBe(NOT_1914);
     const sim = match(true);
     for (const b of ['missile_silo', 'nuclear_plant', 'space_center', 'solar_farm', 'iron_dome'] as BuildingType[]) expect(sim.placementError(0, b, { cx: 10, cy: 10 }), b).toBe(NOT_1914);
     for (const b of ['airbase', 'research_center', 'residential'] as BuildingType[]) expect(sim.placementError(0, b, { cx: 10, cy: 10 }) ?? '', b).not.toMatch(/era|1914/i);

@@ -20,6 +20,7 @@ interface Text {
 const UNIT_TEXT: Partial<Record<UnitType, Partial<Text>>> = {
   at_infantry: { description: 'Fuzil antitanque de grosso calibre: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.' },
   mobile_aa: { description: 'Canhão antiaéreo sobre caminhão: acompanha as tropas e derruba aeronaves inimigas por perto.' },
+  submarine: { description: 'Navega na superfície e mergulha para atacar navios com torpedos. Só outro submarino consegue atacá-lo; não ataca construções nem tropas em terra.' },
   sniper: {
     description:
       'Dupla de atirador e observador, com fuzil de luneta: longo alcance, dois tiros derrubam um soldado. Parado e sem atirar, se camufla; o tiro o revela por alguns segundos. Quase não fere veículos. Até 3 por nação.',
@@ -46,6 +47,7 @@ const RESEARCH_TEXT: Partial<Record<MilitaryResearchId, Partial<Text>>> = {
 
 const TECH_TEXT: Partial<Record<TechId, Partial<TechDef>>> = {
   military_aviation: { description: 'Biplanos de combate, pilotos e campos de pouso.', unlocks: ['Base Aérea: caças e bombardeiros'] },
+  submarine_warfare: { description: 'Casco duplo, tanques de lastro, periscópio e torpedos.' },
   naval_warfare: { unlocks: ['Fragata: combate navios, bombardeia a costa, tem antiaérea e leva 15 soldados', 'Encouraçado: o navio mais forte contra a costa e contra outros navios'] },
 };
 
