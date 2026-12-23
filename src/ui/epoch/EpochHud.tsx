@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { countryName } from '../../../shared/data/countries.ts';
-import { greatWarByIso } from '../../../shared/data/greatWar.ts';
+import { countryCode, countryName } from '../../../shared/data/countries.ts';
+import { greatWarNation } from '../../../shared/data/greatWar.ts';
 import { factionInfo } from '../../game/factions.ts';
 import { formatPct } from '../../lib/format.ts';
 import { EPOCH_LABEL, useEpoch } from './epoch.ts';
@@ -37,11 +37,11 @@ function EpochGauge({ value }: { value: number }) {
 /** Placa da nação: sigla na cor dela (sem bandeira na barra), a era por extenso e o mostrador da aprovação. */
 export function EpochPlate({ epoch, slot, countryId, approval, advance }: { epoch: 1 | 2; slot: number; countryId: string; approval?: number; advance?: { to: number; progress: number } }) {
   const info = factionInfo(slot);
-  const name = greatWarByIso(countryId)?.stages[epoch - 1]?.name ?? countryName(countryId);
+  const name = greatWarNation(countryId)?.stages[epoch - 1]?.name ?? countryName(countryId);
   return (
     <>
       <span className="ep-tag" style={{ backgroundColor: info.hex, color: info.ink, textShadow: info.ink === '#ffffff' ? '0 1px 1px rgb(0 0 0 / .55)' : 'none' }} title={name} translate="no">
-        {countryId}
+        {countryCode(countryId)}
       </span>
       <div className="min-w-0" title={EPOCH_LABEL[epoch]}>
         <div className="nc-title max-w-[11rem] truncate text-[15px] leading-none">

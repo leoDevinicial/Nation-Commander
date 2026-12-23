@@ -6,7 +6,7 @@ import { ERAS, type Era } from '../../../shared/sim/eras.ts';
 import { GOODS, VICTORY, POP_ABSOLUTE_CAP, RESOURCE_LABELS, RESOURCE_TYPES, STORAGE_LABEL, TICK_RATE, isGem } from '../../../shared/sim/config.ts';
 import { RESOURCE_STYLE, ResourceIcon } from '../components/Resources.tsx';
 import { Frame } from '../components/Frame.tsx';
-import { countryName } from '../../../shared/data/countries.ts';
+import { countryCode, countryName } from '../../../shared/data/countries.ts';
 import { Brain, ChevronDown, ChevronUp, ChevronsUp, CloudLightning, CloudRain, Fuel, Globe, Landmark, Map, Menu as MenuIcon, Moon, Music, Pause, Play, Scale, ShieldCheck, Snowflake, Sun, TriangleAlert, Users, Video, VolumeX, Zap } from 'lucide-react';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
 import { factionColor } from '../../game/render/palette.ts';
@@ -100,7 +100,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
           title={countryName(myCountry)}
           aria-hidden
         >
-          {myCountry}
+          {countryCode(myCountry)}
         </span>
         <div className="hidden min-w-0 flex-col justify-center lg:flex">
           <span className="nc-title hidden max-w-[9rem] truncate text-base leading-none min-[1800px]:block" translate="no">

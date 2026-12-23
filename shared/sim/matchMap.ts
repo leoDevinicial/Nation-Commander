@@ -1,3 +1,4 @@
+import { greatWarProfile } from '../data/greatWarPlay.ts';
 import { CELL_SIZE, TERRAIN, Terrain, type GemType } from './config.ts';
 import { Random } from './Random.ts';
 import { SPRING, springSite, type SpringSite } from './spring.ts';
@@ -84,7 +85,7 @@ const COUNTRY_REGION: Record<string, RegionProfile> = {
   BRN: 'forest',
   SYR: 'fertile',
 };
-export const regionOf = (countryId: string | undefined): RegionProfile => (countryId && COUNTRY_REGION[countryId]) || 'balanced';
+export const regionOf = (countryId: string | undefined): RegionProfile => (countryId && COUNTRY_REGION[countryId]) || greatWarProfile(countryId) || 'balanced';
 
 export interface MatchMapOptions {
   nations: number;

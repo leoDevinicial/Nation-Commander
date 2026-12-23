@@ -1,3 +1,4 @@
+import { greatWarBonus } from '../data/greatWarPlay.ts';
 import type { ResourceType, UnitType } from './config.ts';
 
 /**
@@ -69,5 +70,5 @@ export const COUNTRY_BONUS: Record<string, CountryBonus> = {
 const NONE: CountryBonus = { title: '', description: '' };
 
 export function countryBonus(countryId: string | undefined): CountryBonus {
-  return (countryId && COUNTRY_BONUS[countryId]) || NONE;
+  return (countryId && COUNTRY_BONUS[countryId]) || greatWarBonus(countryId) || NONE;
 }

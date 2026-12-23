@@ -15,19 +15,7 @@ export type Quad = readonly [pt: string, en: string, es: string, fr: string];
 const AT: Record<Lang, number> = { pt: 0, en: 1, es: 2, fr: 3 };
 export const say = (q: Quad, lang: Lang): string => q[AT[lang]]!;
 
-/** [população em milhões, PIB em bilhões de dólares internacionais de 1990], por peça do mapa. */
-export const FIGURES: Record<1 | 2, Record<string, readonly [number, number?]>> = {
-  1: {
-    DEU: [67, 244.3], AUH: [50.6, 100.5], OTT: [23, 25.3], BGR: [4.8, 7.4], GBR: [46, 226.4], FRA: [39.8, 138.7], RUS: [173.2, 257.7], ITA: [35.6, 91.3],
-    USA: [96.5, 511.6], JPN: [55.1, 76.5], SRB: [4.5], BEL: [7.4], ROU: [7.7, 11.7], GRC: [4.8, 7.7], PRT: [6, 7.4], BRA: [25, 20.3], CAN: [7.2], AUS: [5],
-    CHN: [441.5, 243.7], THA: [8.4, 7], POL: [12.2], FIN: [3.2, 3.7], ALB: [0.8],
-  },
-  2: {
-    DEU: [68.6, 351.4], AUT: [6.8, 24.2], HUN: [9.2, 24.3], TUR: [17.4], BGR: [6.6, 10.5], GBR: [47.5, 284.2], FRA: [42, 185.6], SUN: [167, 359], ITA: [43.4, 140.8],
-    USA: [130.5, 800.3], JPN: [71.9, 169.4], YUG: [16.1, 21.9], BEL: [8.4, 39.6], ROU: [15.6, 19.4], GRC: [7.1, 19.3], PRT: [7.6], BRA: [40.3], CAN: [11.3], AUS: [7],
-    CHN: [411.7, 320.5], THA: [15, 12.5], POL: [35.1, 76.6], FIN: [3.7, 12.7], ALB: [1.1],
-  },
-};
+export { GREAT_WAR_FIGURES as FIGURES } from '../../../shared/data/greatWar.ts';
 
 /** Ano dos números da ficha (população: 1913 ou 1914, 1938 ou 1939; PIB: sempre o primeiro). */
 export const FIGURE_YEAR = { 1: { people: '1913–14', gdp: '1913' }, 2: { people: '1938–39', gdp: '1938' } } as const;

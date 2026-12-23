@@ -11,8 +11,10 @@ import {
   Crown,
   Dices,
   Feather,
+  Globe,
   Hourglass,
   Info,
+  Landmark,
   CloudLightning,
   CircleOff,
   LogOut,
@@ -36,10 +38,11 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { countryName } from '../../../shared/data/countries.ts';
 import { DIFFICULTIES, DIFFICULTY } from '../../../shared/sim/difficulty.ts';
 import { VICTORY } from '../../../shared/sim/config.ts';
+import { greatWarOf } from '../../../shared/data/greatWar.ts';
 import { countryReference } from '../../../shared/strategic/reference.ts';
 import type { RoomInfo } from '../../../shared/protocol.ts';
 import { gameClient } from '../../net/client.ts';
@@ -97,6 +100,8 @@ function Ping({ ms }: { ms: number }) {
     </span>
   );
 }
+
+const EpochCountryCard = lazy(() => import('../epoch/EpochFacts.tsx').then((m) => ({ default: m.EpochCountryCard })));
 
 /** Selo de estado da vaga. */
 function Chip({ tone, icon: Icon, children }: { tone: 'host' | 'ok' | 'wait'; icon: LucideIcon; children: ReactNode }) {
@@ -157,6 +162,7 @@ export function LobbyScreen() {
   const mapType = room.mapType ?? 'continental';
   const victoryMode = room.victoryMode ?? 'territory';
   const globalEvents = room.globalEvents ?? true;
+  const epoch = room.epoch ?? 0;
   const size = mapSizeFor(room.maxPlayers, sizeType(room.mapType));
   const showDifficulty = room.mode !== 'pvp' || room.players.some((p) => p.isAI);
   const ready = (p: Player) => !!tournament || !!p.ready || !!p.isAI || p.userId === room.hostUserId;
@@ -313,6 +319,20 @@ export function LobbyScreen() {
                 </span>
               </span>
             </div>
+            {!sandbox && !tournament && (
+              <div className="flex flex-col gap-1.5 border-b border-ink-700 pb-3">
+                <Kicker>Época</Kicker>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Pick name="epoch" on={!epoch} disabled={!isHost} icon={Globe} label="Hoje" onPick={() => gameClient.send({ t: 'set_room', epoch: 0 })} />
+                  <Pick name="epoch" on={!!epoch} disabled={!isHost} icon={Landmark} label="Grande Guerra (1914)" onPick={() => gameClient.send({ t: 'set_room', epoch: 1 })} />
+                </div>
+                <p className="text-xs text-ink-400">
+                  {epoch
+                    ? 'Os 23 países de 1914, com o mapa, o calendário e o jornal da época. Em construção: as tropas e os prédios ainda são os do jogo atual, sem avanço de era.'
+                    : 'O mundo atual, da Guerra Fria ao futuro próximo.'}
+                </p>
+              </div>
+            )}
             <div className="flex flex-col gap-1.5">
               <div className="grid grid-cols-4 gap-1.5">
                 {([...MAP_TYPES, 'random'] as const).map((t) => (
@@ -340,7 +360,7 @@ export function LobbyScreen() {
                 <Kicker>Vitória</Kicker>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(['territory', 'elimination'] as const).map((v) => (
-                    <Pick key={v} name="victoryMode" on={victoryMode === v} disabled={!isHost} icon={VICTORY_MODE[v].icon} label={VICTORY_MODE[v].title} onPick={() => gameClient.send({ t: 'set_room', victoryMode: v })} />
+                    <Pick key={v} name="victoryMode" on={victoryMode === v} disabled={!isHost || !!epoch} icon={VICTORY_MODE[v].icon} label={VICTORY_MODE[v].title} onPick={() => gameClient.send({ t: 'set_room', victoryMode: v })} />
                   ))}
                 </div>
                 <p className="text-xs text-ink-400">{VICTORY_MODE[victoryMode].text}</p>
@@ -420,6 +440,7 @@ export function LobbyScreen() {
                   <SummaryChip icon={MapI}>
                     {MAP_SHORT[mapType]} {size}×{size}
                   </SummaryChip>
+                  {epoch > 0 && <SummaryChip icon={Landmark}>1914</SummaryChip>}
                   {!sandbox && <SummaryChip icon={VICTORY_MODE[victoryMode].icon}>{VICTORY_MODE[victoryMode].short}</SummaryChip>}
                   {showDifficulty && <SummaryChip icon={DiffI}>IA {DIFFICULTY[room.difficulty ?? 'normal'].label}</SummaryChip>}
                   {teamCounts.length > 1 && <SummaryChip icon={Users}>{teamCounts.join(' × ')}</SummaryChip>}
@@ -509,6 +530,7 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
   const sandbox = room.mode === 'sandbox';
   const color = seatColor(p);
   const ref = countryReference(p.countryId);
+  const old = greatWarOf(p.countryId)?.stage;
   const region = REGION_INFO[regionOf(p.countryId)];
   // no torneio não há anfitrião: o servidor decide a operação
   const host = p.userId === room.hostUserId && !room.tournament;
@@ -533,9 +555,10 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             <div className="w-full max-w-[13rem] [&_.field]:py-1 [&_.field]:text-[13px]">
               {isMe ? (
-                <CountrySelect value={p.countryId} onChange={(countryId) => gameClient.send({ t: 'set_country', countryId })} />
+                <CountrySelect epoch={room.epoch ?? 0} value={p.countryId} onChange={(countryId) => gameClient.send({ t: 'set_country', countryId })} />
               ) : p.isAI && isHost ? (
                 <CountrySelect
+                  epoch={room.epoch ?? 0}
                   value={p.countryId}
                   random
                   label={`País de ${p.name}`}
@@ -573,12 +596,25 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
             )}
           </div>
           <button type="button" onClick={onToggle} className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-left text-[11.5px] text-ink-400 hover:text-ink-300" aria-expanded={open}>
-            <span>
-              PIB <span className="nc-num text-ink-200">{formatUsd(ref.values.gdpUsd.value)}</span>
-            </span>
-            <span>
-              Defesa <span className="nc-num text-ink-200">{formatPct(ref.values.militaryPctGdp.value)}</span>
-            </span>
+            {old ? (
+              <>
+                <span>
+                  Capital <span className="text-ink-200">{old.capital}</span>
+                </span>
+                <span>
+                  Governo <span className="text-ink-200">{old.government}</span>
+                </span>
+              </>
+            ) : (
+              <>
+                <span>
+                  PIB <span className="nc-num text-ink-200">{formatUsd(ref.values.gdpUsd.value)}</span>
+                </span>
+                <span>
+                  Defesa <span className="nc-num text-ink-200">{formatPct(ref.values.militaryPctGdp.value)}</span>
+                </span>
+              </>
+            )}
             <span title={region.text}>
               Região <span className="text-ink-200">{region.label}</span>
             </span>
@@ -608,7 +644,13 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
       </div>
       {open && (
         <div className="mt-2">
-          <CountryCard id={p.countryId} />
+          {old ? (
+            <Suspense>
+              <EpochCountryCard id={p.countryId} />
+            </Suspense>
+          ) : (
+            <CountryCard id={p.countryId} />
+          )}
         </div>
       )}
     </div>

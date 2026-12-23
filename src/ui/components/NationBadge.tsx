@@ -1,4 +1,4 @@
-import { countryName } from '../../../shared/data/countries.ts';
+import { countryCode, countryName } from '../../../shared/data/countries.ts';
 import { nationColor, type NationColorId } from '../../../shared/colors.ts';
 import { factionInfo } from '../../game/factions.ts';
 import type { CSSProperties } from 'react';
@@ -38,7 +38,7 @@ export function NationBadge({ slot, countryId, size = 'md', colorId }: { slot: n
       title={countryName(countryId)}
       translate="no"
     >
-      {countryId}
+      {countryCode(countryId)}
     </span>
   );
 }

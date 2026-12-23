@@ -1,11 +1,13 @@
 import { create } from 'zustand';
+import { epochOf } from '../../../shared/data/greatWar.ts';
 import type { Lang } from '../../i18n/translate.ts';
 import { setScenarioStart } from '../../lib/format.ts';
+import { useAppStore } from '../../state/useAppStore.ts';
 
 /**
  * Época da interface (modo Grande Guerra, `docs/GRANDE_GUERRA_INTERFACE.md`): 0 = a de sempre (Sala de Situação),
- * 1 = Primeira Grande Guerra (bronze), 2 = Segunda (aço). O modo ainda não existe na sala: por enquanto a interface só
- * abre pelo endereço (`?epoca=1` ou `?epoca=2`; `?epoca=0` volta), e não muda nenhuma regra da partida.
+ * 1 = Primeira Grande Guerra (bronze), 2 = Segunda (aço). Segue a época da sala ou da partida (`followEpoch`); fora
+ * delas, o endereço ainda abre a pele numa partida comum, para teste (`?epoca=1` ou `?epoca=2`; `?epoca=0` volta).
  */
 export type Epoch = 0 | 1 | 2;
 
@@ -39,9 +41,20 @@ export async function setEpoch(epoch: Epoch, since = 0): Promise<void> {
   useEpochStore.setState({ epoch, since });
 }
 
+/** A aparência acompanha a sala e a partida em que o jogador está; ao sair, volta a de sempre. */
+export function followEpoch(): void {
+  const { screen, room, match } = useAppStore.getState();
+  const here = screen === 'game' ? epochOf(match?.players[0]?.countryId) : screen === 'lobby' ? (room?.epoch ?? 0) : 0;
+  const want = here || requested();
+  if (want === wanted) return;
+  wanted = want;
+  void setEpoch(want);
+}
+let wanted: Epoch = 0;
+
 export function initEpoch(): void {
-  const e = requested();
-  if (e) void setEpoch(e);
+  followEpoch();
+  useAppStore.subscribe(followEpoch);
   if (import.meta.env.DEV) (window as unknown as { __setEpoch?: typeof setEpoch }).__setEpoch = setEpoch;
 }
 

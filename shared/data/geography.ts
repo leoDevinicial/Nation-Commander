@@ -1,3 +1,5 @@
+import { greatWarGeo } from './greatWarPlay.ts';
+
 /**
  * Dados geográficos de base dos países jogáveis, separados do estado político da partida.
  * - `isoNumeric`: ISO 3166-1 numérico, usado pelo `world-atlas` (Natural Earth 1:110m) para
@@ -60,7 +62,7 @@ export const COUNTRY_GEO: readonly CountryGeo[] = [
 ];
 
 export function geoOf(id: string): CountryGeo | undefined {
-  return COUNTRY_GEO.find((g) => g.id === id);
+  return COUNTRY_GEO.find((g) => g.id === id) ?? greatWarGeo(id);
 }
 
 export function regionOf(id: string): Region | undefined {

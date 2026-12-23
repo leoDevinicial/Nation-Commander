@@ -93,6 +93,7 @@ import { findPath } from './pathfinding/AStar.ts';
 import { placementError } from './placement.ts';
 import { nextCityName } from '../data/cities.ts';
 import { geoOf } from '../data/geography.ts';
+import { epochOf } from '../data/greatWar.ts';
 import { Grid } from './pathfinding/Grid.ts';
 import { checkProduce } from './production.ts';
 import { TradeSystem, type TradeLink, type TradeSave } from './trade.ts';
@@ -2712,6 +2713,14 @@ export class Simulation {
     return Math.round((this.national?.worksCapUsd?.(slot) ?? 0) * ERAS[to].usdShare);
   }
 
+  /**
+   * Última era alcançável. Na Grande Guerra (22/12) as eras de hoje não valem: até a virada para a Segunda existir, a
+   * partida fica no arsenal mais antigo, sem mísseis, satélites nem armas nucleares em 1914.
+   */
+  get maxEra(): Era {
+    return epochOf(this.countries[0]) ? 1 : 4;
+  }
+
   /** Era da aparência das construções e tropas do jogador. */
   visualEra(slot: Slot): Era {
     return this.players[slot]?.era ?? 1;
@@ -2722,7 +2731,7 @@ export class Simulation {
     const p = this.players[slot];
     if (!p) return 'Jogador inválido';
     const cur = p.era ?? 1;
-    if (cur >= 4) return 'Já na última era';
+    if (cur >= this.maxEra) return cur >= 4 ? 'Já na última era' : 'Na Grande Guerra, a próxima era ainda não está disponível';
     if (p.eraAdvance) return 'Avanço de era em andamento';
     const to = (cur + 1) as Era;
     const def = ERAS[to];

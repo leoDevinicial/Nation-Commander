@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { geoOf } from '../../../shared/data/geography.ts';
-import { GREAT_WAR_NATIONS, greatWarByIso, greatWarByKey } from '../../../shared/data/greatWar.ts';
+import { GREAT_WAR_NATIONS, greatWarByKey, greatWarNation } from '../../../shared/data/greatWar.ts';
 import type { DiplomaticAction } from '../../../shared/strategic/Diplomacy.ts';
 import { makeNameOf } from '../../game/nationalText.ts';
 import { POLITICAL_COLORS, POLITICAL_LABELS, politicalState, type PoliticalState } from '../../globe/political.ts';
@@ -12,10 +12,10 @@ import { useNationalStore } from '../../state/useNationalStore.ts';
 import { useOpsStore } from '../../state/useOpsStore.ts';
 import { Frame } from '../components/Frame.tsx';
 import { NationActions } from '../geo/NationActions.tsx';
-import { localDate } from './epoch.ts';
+import { EpochFacts, EpochStudy } from './EpochFacts.tsx';
 import { EpochFlag } from './EpochFlag.tsx';
 import { EpochIcon, type EpochIconName } from './EpochIcon.tsx';
-import { FIGURES, FIGURE_YEAR, LABELS, STUDY, gdpText, peopleText, say } from './historia.ts';
+import { LABELS, say } from './historia.ts';
 import { usePaperStore } from './paperStore.ts';
 import { GLOBE, drawMap, loadWorldMap, pick, project, type View, type WorldMap } from './worldMap.ts';
 
@@ -66,7 +66,7 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
   const day = useNationalStore((s) => s.day);
   const focus = useNationalStore((s) => s.globeFocus);
   const nameOf = useMemo(() => makeNameOf(match?.players ?? [], diplomacy?.nations ?? []), [match, diplomacy]);
-  const keyOf = useCallback((iso: string) => greatWarByIso(iso)?.stages[epoch - 1]!.key ?? null, [epoch]);
+  const keyOf = useCallback((id: string) => greatWarNation(id)?.stages[epoch - 1]!.key ?? null, [epoch]);
   const [selected, setSelected] = useState<string | null>(() => keyOf(focus ?? myCountry));
 
   // relações com cada país, só do que o servidor deixa ver
@@ -74,8 +74,8 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
     const out: Record<string, PoliticalState> = {};
     if (diplomacy)
       for (const n of GREAT_WAR_NATIONS) {
-        const f = diplomacy.nations.find((x) => x.countryId === n.iso);
-        if (n.iso === myCountry) out[n.stages[epoch - 1]!.key] = 'self';
+        const f = diplomacy.nations.find((x) => greatWarNation(x.countryId) === n);
+        if (greatWarNation(myCountry) === n) out[n.stages[epoch - 1]!.key] = 'self';
         else if (f) out[n.stages[epoch - 1]!.key] = politicalState(diplomacy, mySlot, f.id);
       }
     return out;
@@ -214,10 +214,7 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
   const nation = selected ? greatWarByKey(epoch, selected) : undefined;
   const alt = epoch === 2 && nation?.choice?.key === selected ? nation?.choice : undefined;
   const stage = alt ?? nation?.stages[epoch - 1];
-  const other = nation?.stages[epoch === 1 ? 1 : 0];
-  const figures = stage && FIGURES[epoch][stage.key];
-  const study = stage && STUDY[epoch][stage.key];
-  const foreign = nation && diplomacy?.nations.find((n) => n.countryId === nation.iso);
+  const foreign = nation && diplomacy?.nations.find((n) => greatWarNation(n.countryId) === nation);
   const state = selected ? states[selected] : undefined;
   const act = (action: DiplomaticAction) => gameClient.send({ t: 'national', cmd: { type: 'diplomacy', action } });
 
@@ -339,7 +336,7 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
         </Frame>
       )}
 
-      {nation && stage && other && (
+      {nation && stage && (
         <Frame className="ep-card" innerClassName="scroll-thin overflow-y-auto">
           <div role="dialog" aria-label="Ficha do país" className="p-4">
             <div className="flex items-start justify-between gap-2">
@@ -352,14 +349,7 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
             <EpochFlag id={alt?.key ?? nation.id} epoch={epoch} width={138} />
             <p className="my-3.5 text-[15px] leading-snug text-ink-200 empty:hidden">{stage.official !== stage.name && stage.official}</p>
             <div className="ep-rule my-3.5" />
-            <dl className="space-y-3">
-              <Fact icon="flag" label="Capital" value={stage.capital} />
-              <Fact icon="nation" label="Governo" value={stage.government} />
-              {figures && <Fact raw icon="people" label={`${say(LABELS.people, lang)} (${FIGURE_YEAR[epoch].people})`} value={peopleText(figures[0], lang)} />}
-              {figures?.[1] && <Fact raw icon="money" label={`${say(LABELS.gdp, lang)} (${FIGURE_YEAR[epoch].gdp})`} value={gdpText(figures[1], lang)} />}
-              <Fact icon="helmet" label="Entrada na guerra" value={localDate(stage.entry, lang)} />
-              {other.name !== stage.name && <Fact icon="era" label={epoch === 1 ? 'Na Segunda Guerra' : 'Na Primeira Guerra'} value={epoch === 1 && nation.choice ? 'Áustria ou Hungria, à sua escolha' : other.name} />}
-            </dl>
+            <EpochFacts epoch={epoch} nation={nation} stage={stage} />
             <div className="ep-rule my-3.5" />
             {state === 'self' ? (
               <p className="text-[13px] text-ink-300">Este é o seu país.</p>
@@ -371,27 +361,11 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
             ) : (
               <p className="text-[13px] text-ink-300">Fora desta partida.</p>
             )}
-            {study && (
-              <div translate="no">
-                <div className="ep-rule my-3.5" />
-                <h3 className="mb-1.5 text-[15px] font-semibold text-brass-400">{say(LABELS.study, lang)}</h3>
-                <p className="ep-study">{say(study, lang)}</p>
-              </div>
-            )}
+            <div className="ep-rule my-3.5" />
+            <EpochStudy epoch={epoch} stage={stage} />
           </div>
         </Frame>
       )}
-    </div>
-  );
-}
-
-/** `raw`: texto já na língua da tela (fora do tradutor do DOM). */
-function Fact({ icon, label, value, raw }: { icon: EpochIconName; label: string; value: string; raw?: boolean }) {
-  return (
-    <div className="ep-fact" translate={raw ? 'no' : undefined}>
-      <EpochIcon name={icon} size={22} className="row-span-2" />
-      <dt>{label}</dt>
-      <dd>{value}</dd>
     </div>
   );
 }

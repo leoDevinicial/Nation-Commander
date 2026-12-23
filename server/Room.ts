@@ -1,4 +1,5 @@
-import { COUNTRIES, countryName } from '../shared/data/countries.ts';
+import { countriesOf, countryInEpoch, countryName, type RoomEpoch } from '../shared/data/countries.ts';
+import { epochOf } from '../shared/data/greatWar.ts';
 import type {
   BalanceMode,
   EndReason,
@@ -162,6 +163,8 @@ export class Room {
   mapType: MapType | 'random' = 'continental';
   /** Como se vence (16/11): também por território (padrão) ou só por eliminação. */
   victoryMode: VictoryMode = 'territory';
+  /** Época (22/12): 1 = Grande Guerra (os 23 países de 1914, vitória só por eliminação). Só multijogador e contra a IA. */
+  epoch: RoomEpoch = 0;
   /** Eventos globais (23/11): o anfitrião liga ou desliga na sala. */
   globalEvents = true;
   /**
@@ -259,14 +262,14 @@ export class Room {
     this.now = deps.now ?? Date.now;
     this.rand = deps.random ?? (deps.seed !== undefined ? () => 0 : Math.random);
     if (!host) return;
-    const countryId = host.countryId;
+    const countryId = this.countryHere(host.countryId);
     this.hostUserId = host.conn.user!.id;
     this.nationLimit = mode === 'sandbox' ? 2 : mode === 'tutorial' ? 3 : host.conn.user!.subscriber ? MAX_NATIONS_SUBSCRIBER : MAX_NATIONS_FREE;
     this.addHuman(host.conn, countryId);
     if (mode === 'tutorial') {
       // tutorial (07/11): o aliado e a Força Vermelha, ambos parados até o diretor mandar
-      const ally = randomFreeCountry([countryId], this.rand);
-      const enemy = randomFreeCountry([countryId, ally], this.rand);
+      const ally = randomFreeCountry([countryId], this.rand, this.epoch);
+      const enemy = randomFreeCountry([countryId, ally], this.rand, this.epoch);
       for (const [slot, name, country] of [
         [1, 'Nação Aliada', ally],
         [2, 'Força Vermelha', enemy],
@@ -279,7 +282,7 @@ export class Room {
         slot: 1,
         userId: null,
         name: 'IA Tática',
-        countryId: randomFreeCountry([countryId], this.rand),
+        countryId: randomFreeCountry([countryId], this.rand, this.epoch),
         ready: true,
         isAI: true,
         connected: true,
@@ -304,6 +307,7 @@ export class Room {
       mapType: this.mapType,
       victoryMode: this.victoryMode,
       globalEvents: this.globalEvents,
+      ...(this.epoch ? { epoch: this.epoch } : {}),
       nationLimit: this.nationLimit,
       ...(this.isPublic ? { isPublic: true } : {}),
       name: this.displayName(),
@@ -317,7 +321,7 @@ export class Room {
     if (!this.isPublic || this.mode !== 'pvp' || this.status !== 'lobby' || this.players.length >= this.maxPlayers) return null;
     const host = this.players.find((p) => p.userId === this.hostUserId);
     if (!host?.connected) return null;
-    return { code: this.code, name: this.displayName(), hostName: host.name, players: this.players.length, maxPlayers: this.maxPlayers, mapType: this.mapType, countries: this.players.map((p) => p.countryId) };
+    return { code: this.code, name: this.displayName(), hostName: host.name, players: this.players.length, maxPlayers: this.maxPlayers, mapType: this.mapType, countries: this.players.map((p) => p.countryId), ...(this.epoch ? { epoch: this.epoch } : {}) };
   }
 
   /** Nome mostrado: o escolhido pelo anfitrião ou "Sala de <anfitrião>". */
@@ -345,6 +349,11 @@ export class Room {
     return null;
   }
 
+  /** O país pedido na época da sala (Turquia vira Império Otomano); sem correspondente, um livre. */
+  private countryHere(id: string): string {
+    return countryInEpoch(id, this.epoch) ?? randomFreeCountry(this.players.map((p) => p.countryId), this.rand, this.epoch);
+  }
+
   private addHuman(conn: Connection, countryId: string): void {
     const used = new Set(this.players.map((p) => p.slot));
     let slot = 0;
@@ -353,7 +362,7 @@ export class Room {
       slot,
       userId: conn.user!.id,
       name: conn.user!.name,
-      countryId,
+      countryId: this.countryHere(countryId),
       ready: false,
       isAI: false,
       connected: true,
@@ -394,11 +403,11 @@ export class Room {
 
   setCountry(conn: Connection, countryId: string): void {
     const p = this.playerOf(conn);
-    if (!p || this.status !== 'lobby') return;
+    if (!p || this.status !== 'lobby' || epochOf(countryId) !== this.epoch) return;
     p.countryId = countryId;
     p.ready = false;
     // a IA sempre comanda um país diferente do jogador
-    for (const ai of this.players.filter((x) => x.isAI && x.countryId === countryId)) ai.countryId = randomFreeCountry(this.players.map((x) => x.countryId), this.rand);
+    for (const ai of this.players.filter((x) => x.isAI && x.countryId === countryId)) ai.countryId = randomFreeCountry(this.players.map((x) => x.countryId), this.rand, this.epoch);
     this.broadcastRoom();
   }
 
@@ -431,7 +440,7 @@ export class Room {
   }
 
   /** Anfitrião: número de nações e tipo de mapa. */
-  setRoom(conn: Connection, opts: { maxPlayers?: number; mapType?: MapType | 'random'; isPublic?: boolean; name?: string; victoryMode?: VictoryMode; globalEvents?: boolean }): void {
+  setRoom(conn: Connection, opts: { maxPlayers?: number; mapType?: MapType | 'random'; isPublic?: boolean; name?: string; victoryMode?: VictoryMode; globalEvents?: boolean; epoch?: RoomEpoch }): void {
     if (!this.hostCan(conn)) return;
     // Sandbox (03/11): só o tipo de mapa muda (um inimigo fixo, sala privada)
     if (this.mode === 'sandbox') opts = opts.mapType !== undefined ? { mapType: opts.mapType } : {};
@@ -444,7 +453,9 @@ export class Room {
       this.system(opts.isPublic ? 'Sala pública: aparece na lista do menu.' : 'Sala privada: só entra quem tiver o código.');
     }
     if (opts.maxPlayers !== undefined) this.maxPlayers = Math.max(2, this.players.length, Math.min(this.nationLimit, opts.maxPlayers));
-    if (opts.victoryMode !== undefined && opts.victoryMode !== this.victoryMode) {
+    if (opts.epoch !== undefined && opts.epoch !== this.epoch) this.setEpoch(opts.epoch);
+    // na Grande Guerra só se vence eliminando
+    if (!this.epoch && opts.victoryMode !== undefined && opts.victoryMode !== this.victoryMode) {
       this.victoryMode = opts.victoryMode;
       this.system(opts.victoryMode === 'elimination' ? 'Vitória só por eliminação.' : 'Vitória por eliminação ou por domínio territorial.');
     }
@@ -457,6 +468,21 @@ export class Room {
       this.system(`Mapa: ${opts.mapType === 'random' ? 'sorteado no início' : MAP_TYPE_INFO[opts.mapType].label}.`);
     }
     this.broadcastRoom();
+  }
+
+  /** Troca a época da sala: cada comandante segue com o mesmo país na outra época e os demais confirmam de novo. */
+  private setEpoch(epoch: RoomEpoch): void {
+    this.epoch = epoch;
+    this.victoryMode = epoch ? 'elimination' : 'territory';
+    const taken: string[] = [];
+    for (const p of [...this.players].sort((a, b) => Number(a.isAI) - Number(b.isAI))) {
+      const same = countryInEpoch(p.countryId, epoch);
+      // bot nunca repete país; humano sem correspondente recebe um livre
+      p.countryId = same && !(p.isAI && taken.includes(same)) ? same : randomFreeCountry(taken, this.rand, epoch);
+      taken.push(p.countryId);
+      if (!p.isAI && p.userId !== this.hostUserId) p.ready = false;
+    }
+    this.system(epoch ? 'Época: Grande Guerra, a partir de 1914. Vitória só por eliminação.' : 'Época: hoje.');
   }
 
   /** Anfitrião: acrescenta uma nação comandada pela IA (bot), com um país ainda livre. */
@@ -478,7 +504,7 @@ export class Room {
       slot,
       userId: null,
       name: bots === 0 ? 'IA Tática' : `IA Tática ${bots + 1}`,
-      countryId: randomFreeCountry(this.players.map((p) => p.countryId), this.rand),
+      countryId: randomFreeCountry(this.players.map((p) => p.countryId), this.rand, this.epoch),
       ready: true,
       isAI: true,
       connected: true,
@@ -504,9 +530,9 @@ export class Room {
   setBotCountry(conn: Connection, slot: Slot, countryId: string | 'random'): void {
     if (!this.hostCan(conn)) return;
     const bot = this.players.find((p) => p.slot === slot && p.isAI);
-    if (!bot) return;
+    if (!bot || (countryId !== 'random' && epochOf(countryId) !== this.epoch)) return;
     const taken = this.players.filter((p) => p !== bot).map((p) => p.countryId);
-    if (countryId === 'random') bot.countryId = randomFreeCountry([...taken, bot.countryId], this.rand);
+    if (countryId === 'random') bot.countryId = randomFreeCountry([...taken, bot.countryId], this.rand, this.epoch);
     else if (!taken.includes(countryId)) bot.countryId = countryId;
     else return;
     this.broadcastRoom();
@@ -570,7 +596,7 @@ export class Room {
         slot,
         userId: null,
         name: bots === 0 ? 'IA Tática' : `IA Tática ${bots + 1}`,
-        countryId: randomFreeCountry(this.players.map((p) => p.countryId), this.rand),
+        countryId: randomFreeCountry(this.players.map((p) => p.countryId), this.rand, this.epoch),
         ready: true,
         isAI: true,
         connected: true,
@@ -861,6 +887,7 @@ export class Room {
     room.speed = save.speed;
     for (const { color, ...p } of save.players) room.players.push({ ...p, ...(isNationColorId(color) ? { pickedColor: color } : {}), ready: true, connected: p.isAI, conn: null, disconnectedAt: p.isAI ? null : now });
     room.players.sort((a, b) => a.slot - b.slot);
+    room.epoch = epochOf(room.players[0]?.countryId) ? 1 : 0;
     room.sim = Simulation.deserialize(save.sim);
     // KAC-06: a mesma chave, para os ids seguintes continuarem únicos e iguais aos da partida original
     if (save.idKey) {
@@ -2183,9 +2210,10 @@ function publicPlayer(p: RoomPlayer, color?: NationColorId): RoomPlayerInfo {
 }
 
 /** País sorteado entre os que ninguém da sala usa (bots variam de partida para partida). */
-function randomFreeCountry(taken: readonly string[], rand: () => number): string {
-  const free = COUNTRIES.filter((c) => !taken.includes(c.id));
-  const pool = free.length ? free : COUNTRIES.filter((c) => c.id !== taken[0]);
+function randomFreeCountry(taken: readonly string[], rand: () => number, epoch: RoomEpoch): string {
+  const all = countriesOf(epoch);
+  const free = all.filter((c) => !taken.includes(c.id));
+  const pool = free.length ? free : all.filter((c) => c.id !== taken[0]);
   return pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))]!.id;
 }
 

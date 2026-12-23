@@ -21,7 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { COUNTRIES } from '../../../shared/data/countries.ts';
+import { countryName } from '../../../shared/data/countries.ts';
 import { REGIONS } from '../../net/regionState.ts';
 import { SERVER_CANDIDATES } from '../../net/servers.ts';
 import { serverTag } from '../components/ConnectionBadge.tsx';
@@ -191,7 +191,6 @@ const DIAG: Record<string, string> = {
   safe_mode: 'Modo leve automático',
 };
 const GPU_KIND: Record<string, string> = { dedicated: 'dedicada', integrated: 'integrada', software: 'software', mobile: 'celular', unknown: '?' };
-const COUNTRY = new Map(COUNTRIES.map((c) => [c.id, c.name]));
 
 const when = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const dayLabel = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -724,7 +723,7 @@ function Matches({ ins, period, details }: { ins: Insights; period: number; deta
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Países mais escolhidos" icon={Users} note="Jogadores humanos, 30 dias; ao lado, a taxa de vitória.">
-          <BarList rows={ins.countries.map((c) => ({ label: COUNTRY.get(c.id) ?? c.id, value: c.picks, note: pct(c.wins, c.picks) }))} />
+          <BarList rows={ins.countries.map((c) => ({ label: countryName(c.id), value: c.picks, note: pct(c.wins, c.picks) }))} />
         </Card>
         <Card title="Mapas" icon={LayoutDashboard} note="Últimas partidas de cada servidor desde o reinício (o banco não grava o mapa).">
           <BarList rows={entries(maps, MAP)} color={SERIES[1]} />

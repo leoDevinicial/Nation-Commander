@@ -386,7 +386,7 @@ export class TacticalAI {
     const nextCore = (['barracks', 'research_center', 'factory'] as BuildingType[]).find((t) => count(t) === 0 && buildingEra(t) <= sim.eraOf(this.slot));
     if (nextCore) want(costOf(nextCore));
     if (pop.total >= pop.cap - 3 && pop.cap < POP_ABSOLUTE_CAP) want(costOf('house'));
-    if (sim.eras && (me.era ?? 1) < 4) {
+    if (sim.eras && (me.era ?? 1) < sim.maxEra) {
       const next = ERAS[((me.era ?? 1) + 1) as Era];
       if (sim.hqLevel(this.slot) >= next.hqLevel) want(next.cost);
       else if (done('barracks')) want(sim.upgradePlan(hq).cost);
@@ -470,7 +470,7 @@ export class TacticalAI {
     // eras: avança assim que o QG permite e sobra uma reserva (destrava tropas e construções). Com o
     // QG pronto para a próxima era, guarda material para ela em vez de gastar em prefeituras e melhorias.
     let savingForEra = false;
-    if (sim.eras && !me.eraAdvance && (me.era ?? 1) < 4) {
+    if (sim.eras && !me.eraAdvance && (me.era ?? 1) < sim.maxEra) {
       const next = ERAS[((me.era ?? 1) + 1) as Era];
       if (sim.hqLevel(this.slot) >= next.hqLevel) {
         const withReserve: Cost = { ...next.cost, supplies: (next.cost.supplies ?? 0) + 40 };
@@ -491,12 +491,12 @@ export class TacticalAI {
     // cidades: duas prefeituras na fronteira depois da economia básica (economiza pedra para elas)
     // era 2 (destrava o Centro de Pesquisa): com a base militar pronta, o QG sobe antes de qualquer outra
     // melhoria e antes da fábrica (a pesquisa vem antes dos blindados)
-    const needHq = sim.eras && (me.era ?? 1) < 2 && done('barracks') && sim.hqLevel(this.slot) < ERAS[2].hqLevel;
+    const needHq = sim.eras && sim.maxEra > 1 && (me.era ?? 1) < 2 && done('barracks') && sim.hqLevel(this.slot) < ERAS[2].hqLevel;
     // eras seguintes: a partir do momento da dificuldade, com o Centro de Pesquisa pronto, o QG sobe até o nível
     // da próxima era antes das outras melhorias (sem parar a fábrica, as cidades nem as tropas)
     const era = me.era ?? 1;
     const pushEra =
-      sim.eras && era >= 2 && era < 4 && !me.eraAdvance && done('research_center') && sim.tick >= level.eraPushMinutes * 60 * TICK_RATE && sim.hqLevel(this.slot) < ERAS[(era + 1) as Era].hqLevel;
+      sim.eras && era >= 2 && era < sim.maxEra && !me.eraAdvance && done('research_center') && sim.tick >= level.eraPushMinutes * 60 * TICK_RATE && sim.hqLevel(this.slot) < ERAS[(era + 1) as Era].hqLevel;
     // guardando para o QG da próxima era: sem outras melhorias (a fábrica, as prefeituras, as estradas e as tropas
     // seguem: as cidades e as caravanas rendem os suprimentos da era)
     const savingCore = savingForEra || savingForResearch || needHq;

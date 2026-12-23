@@ -140,6 +140,7 @@ export function RoomsScreen() {
                   <span className="block truncate font-semibold text-ink-100">{r.name}</span>
                   <span className="text-[11px] text-ink-400">
                     <Star size={11} className="inline-block align-[-2px]" aria-hidden /> {r.hostName} · <span className="font-mono">{r.code}</span>
+                    {r.epoch ? <> · <span className="text-brass-400">Grande Guerra</span></> : null}
                     {multiRegion && regionForCode(REGIONS, r.code) ? ` · ${regionForCode(REGIONS, r.code)!.label}` : ''}
                   </span>
                 </span>

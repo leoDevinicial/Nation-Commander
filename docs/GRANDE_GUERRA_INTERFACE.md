@@ -1,10 +1,10 @@
 # Grande Guerra (1914–1945): HUD e interface
 
-22/12. Primeira entrega do modo **Grande Guerra**: só a pele da interface e o mapa-múndi. O modo ainda não existe na criação da
-sala; nenhuma regra, tropa ou prédio mudou, e o jogo normal segue com a "Sala de Situação".
+22/12: a pele da interface e o mapa-múndi. **23/12: o modo entrou na sala** (seção "Na sala e na partida"): os 23 países de 1914 já são
+jogáveis; tropas, prédios e a virada para a Segunda ainda não existem. O jogo normal segue com a "Sala de Situação".
 
-**Ver:** abrir o jogo com `?epoca=1` (Primeira, bronze) ou `?epoca=2` (Segunda, aço) e entrar numa partida; `?epoca=0` volta. Vale
-para a aba. Em desenvolvimento, `__setEpoch(0 | 1 | 2)` troca na hora.
+**Ver:** criar uma sala (contra a IA ou multijogador) e escolher **Época → Grande Guerra (1914)**. Só para testar a pele numa partida comum,
+`?epoca=1` ou `?epoca=2` no endereço (`?epoca=0` volta). Em desenvolvimento, `__setEpoch(0 | 1 | 2)` troca na hora.
 
 | Primeira (bronze) | Segunda (aço) |
 | --- | --- |
@@ -12,6 +12,23 @@ para a aba. Em desenvolvimento, `__setEpoch(0 | 1 | 2)` troca na hora.
 | ![](grande_guerra/2_mapa_1914.webp) | ![](grande_guerra/4_mapa_1939.webp) |
 
 Celular: `grande_guerra/5_celular_hud.webp` e `6_celular_mapa.webp`.
+
+## Na sala e na partida (23/12)
+![](grande_guerra/14_sala_1914.webp)
+
+- **Época** é uma opção do anfitrião (`set_room.epoch`, `Room.epoch`), fora do Sandbox, do tutorial e do torneio. Ao trocar, cada comandante
+  segue com o mesmo país na outra época (Turquia ↔ Império Otomano); sem correspondente, recebe um livre. Os outros confirmam de novo.
+- **Código próprio por etapa** (`greatWarId`): `W1-DEU` é o Império Alemão, `W2-SUN` a União Soviética; `DEU` continua a Alemanha de hoje.
+  Nome, capital, cidades, bônus e dados saem só do código, em qualquer tela e no salvamento, e a virada de era será trocar um pelo outro.
+  Na insígnia aparece só a sigla (`countryCode`). O servidor só aceita na sala países da época dela (nunca `W2-`).
+- **Dados de partida** em `shared/data/greatWarPlay.ts`: capital, 16 cidades com nome e fronteiras de 1914, região inicial e bônus (só coleta, obra e
+  formação, nada ligado a tropa de hoje). Todos começam iguais.
+- **Regras:** vitória só por eliminação; os países de fora são os outros da época; **sem avanço de era** (`Simulation.maxEra`), para não haver
+  míssil, satélite ou arma nuclear em 1914. IA conferida com `EPOCH=1 npx tsx scripts/sim-economia.ts 2 25` (os critérios de era 3, pesquisa e
+  armazém cheio não valem nesse modo).
+- **Aparência** segue a sala e a partida (`followEpoch`) e volta ao normal ao sair. Ficha do país em `EpochFacts.tsx` (mapa, sala e aba Dados).
+- **Falta:** virada para a Segunda (com a escolha Áustria/Hungria), tropas, veículos, navios, aviões e prédios de época, pesquisas da época e o aviso de
+  repúdio. O mapa das operações contra países de fora ainda usa as fronteiras de hoje e só a região da capital.
 
 ## Decisões do responsável
 - Tudo no mesmo lugar e com a mesma função; só mudam material, cor e letra. Moldura de metal em todos os painéis.

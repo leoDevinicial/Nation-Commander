@@ -1,3 +1,4 @@
+import { greatWarScale } from '../data/greatWarPlay.ts';
 import imf from '../data/reference/imf.json';
 import worldbank from '../data/reference/worldbank.json';
 import { ESTIMATES } from '../data/reference/estimates.ts';
@@ -114,6 +115,13 @@ export function countryReference(id: string): CountryReference {
           notes: `Série ${e.indicator}`,
         }
       : { value: null, unit: '', referenceDate: '', sourceName: 'Sem dado confiável', quality: 'unknown' };
+  }
+  // Grande Guerra: só o tamanho (população e PIB da época); o resto não existe e fica sem dado
+  const old = greatWarScale(id);
+  if (old) {
+    const quality = old.guess ? ('unknown' as const) : ('research' as const);
+    values.population = { value: old.population, unit: '', referenceDate: '', sourceName: '', quality: 'research' };
+    values.gdpUsd = { value: old.gdpUsd, unit: 'US$', referenceDate: '', sourceName: '', quality };
   }
   return { id, values, leaders: LEADERS[id] ?? null, leadersReferenceDate: LEADERS_REFERENCE_DATE };
 }

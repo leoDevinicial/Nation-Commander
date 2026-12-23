@@ -1,3 +1,5 @@
+import { GREAT_WAR_SECTORS } from './greatWarPlay.ts';
+
 /**
  * Setores operacionais de cada país (Fase 8): regiões onde uma operação militar pode ocorrer.
  *
@@ -205,11 +207,11 @@ export const SECTORS: readonly SectorDef[] = [
 ];
 
 export function sectorsOf(countryId: string): SectorDef[] {
-  return SECTORS.filter((s) => s.countryId === countryId);
+  return [...SECTORS, ...GREAT_WAR_SECTORS].filter((s) => s.countryId === countryId);
 }
 
 export function sectorById(id: string): SectorDef | undefined {
-  return SECTORS.find((s) => s.id === id);
+  return SECTORS.find((s) => s.id === id) ?? GREAT_WAR_SECTORS.find((s) => s.id === id);
 }
 
 /** Distância de grande círculo (km) entre dois pontos. */

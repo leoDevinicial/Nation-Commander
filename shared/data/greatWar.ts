@@ -1,7 +1,8 @@
 /**
  * Os 23 países do modo Grande Guerra (escolha do responsável, 22/12): nome, governo, capital e entrada em cada guerra.
- * A nação é escolhida na Primeira e evolui para a Segunda; seis mudam de nome no caminho. `iso` é o país do jogo que
- * ocupa o lugar dela enquanto o modo não existe na sala. Só fatos de enciclopédia, com a data da declaração de guerra (ou
+ * A nação é escolhida na Primeira e evolui para a Segunda; seis mudam de nome no caminho. `iso` é o país de hoje
+ * correspondente (a troca de época na sala usa). Na partida, cada etapa tem o próprio código (`W1-DEU`, `W2-SUN`): ver
+ * `greatWarId` e `greatWarPlay.ts`. Só fatos de enciclopédia, com a data da declaração de guerra (ou
  * da invasão sofrida); as fichas completas, com fonte, vêm depois.
  */
 export interface GreatWarStage {
@@ -65,3 +66,38 @@ export const secondWarPaths = (x: GreatWarNation): GreatWarStage[] => (x.choice 
 
 export const greatWarByIso = (iso: string): GreatWarNation | undefined => GREAT_WAR_NATIONS.find((x) => x.iso === iso);
 export const greatWarByKey = (epoch: 1 | 2, key: string): GreatWarNation | undefined => GREAT_WAR_NATIONS.find((x) => x.stages[epoch - 1]!.key === key || (epoch === 2 && x.choice?.key === key));
+
+/** [população em milhões, PIB em bilhões de dólares internacionais de 1990], por peça do mapa (fontes em `src/ui/epoch/historia.ts`). */
+export const GREAT_WAR_FIGURES: Record<1 | 2, Record<string, readonly [number, number?]>> = {
+  1: {
+    DEU: [67, 244.3], AUH: [50.6, 100.5], OTT: [23, 25.3], BGR: [4.8, 7.4], GBR: [46, 226.4], FRA: [39.8, 138.7], RUS: [173.2, 257.7], ITA: [35.6, 91.3],
+    USA: [96.5, 511.6], JPN: [55.1, 76.5], SRB: [4.5], BEL: [7.4], ROU: [7.7, 11.7], GRC: [4.8, 7.7], PRT: [6, 7.4], BRA: [25, 20.3], CAN: [7.2], AUS: [5],
+    CHN: [441.5, 243.7], THA: [8.4, 7], POL: [12.2], FIN: [3.2, 3.7], ALB: [0.8],
+  },
+  2: {
+    DEU: [68.6, 351.4], AUT: [6.8, 24.2], HUN: [9.2, 24.3], TUR: [17.4], BGR: [6.6, 10.5], GBR: [47.5, 284.2], FRA: [42, 185.6], SUN: [167, 359], ITA: [43.4, 140.8],
+    USA: [130.5, 800.3], JPN: [71.9, 169.4], YUG: [16.1, 21.9], BEL: [8.4, 39.6], ROU: [15.6, 19.4], GRC: [7.1, 19.3], PRT: [7.6], BRA: [40.3], CAN: [11.3], AUS: [7],
+    CHN: [411.7, 320.5], THA: [15, 12.5], POL: [35.1, 76.6], FIN: [3.7, 12.7], ALB: [1.1],
+  },
+};
+
+/**
+ * Código de país da época na partida: `W1-` ou `W2-` e a peça do mapa. É diferente do código de hoje de propósito: nome,
+ * capital, cidades e dados saem certos em qualquer tela só pelo código, e a virada de era é trocar um pelo outro.
+ */
+export const greatWarId = (epoch: 1 | 2, key: string): string => `W${epoch}-${key}`;
+
+export function greatWarOf(countryId: string): { epoch: 1 | 2; nation: GreatWarNation; stage: GreatWarStage } | undefined {
+  const m = /^W([12])-([A-Z]{3})$/.exec(countryId);
+  if (!m) return undefined;
+  const epoch = Number(m[1]) as 1 | 2;
+  const nation = greatWarByKey(epoch, m[2]!);
+  if (!nation) return undefined;
+  return { epoch, nation, stage: epoch === 2 && nation.choice && nation.choice.key === m[2] ? nation.choice : nation.stages[epoch - 1]! };
+}
+
+/** Época de um código de país: 0 = o jogo de hoje. */
+export const epochOf = (countryId: string | undefined): 0 | 1 | 2 => (countryId && greatWarOf(countryId)?.epoch) || 0;
+
+/** A nação da época por qualquer código: o dela ou o do país de hoje. */
+export const greatWarNation = (countryId: string): GreatWarNation | undefined => greatWarOf(countryId)?.nation ?? greatWarByIso(countryId);

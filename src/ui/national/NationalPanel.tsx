@@ -6,7 +6,7 @@ import { EpochOr } from '../epoch/EpochHud.tsx';
 import type { EpochIconName } from '../epoch/EpochIcon.tsx';
 import { Frame } from '../components/Frame.tsx';
 import { ScrollStrip } from '../components/ScrollStrip.tsx';
-import { countryName } from '../../../shared/data/countries.ts';
+import { countryCode, countryName } from '../../../shared/data/countries.ts';
 import type { Areas } from '../../../shared/strategic/areas.ts';
 import type { TechId } from '../../../shared/strategic/technologies.ts';
 import { gameClient } from '../../net/client.ts';
@@ -80,7 +80,7 @@ export function NationalPanel({ onClose }: { onClose: () => void }) {
               style={nationBadgeStyle(mySlot)}
               aria-hidden
             >
-              {nation.countryId}
+              {countryCode(nation.countryId)}
             </span>
           )}
           <div className="min-w-0">

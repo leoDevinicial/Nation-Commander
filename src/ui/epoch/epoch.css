@@ -342,3 +342,8 @@
   .ep-lead h2 { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .ep-paper-new { animation: none; } }
+
+/* Sala na época: no celular as abas já dizem onde se está, e o título não cabe ao lado delas. */
+@media (max-width: 639px) {
+  :root[data-epoch] .lobby .lb-name { display: none; }
+}

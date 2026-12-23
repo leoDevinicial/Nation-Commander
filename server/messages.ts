@@ -111,7 +111,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const name = typeof data.name === 'string' ? sanitizeRoomName(data.name) : undefined;
       const victoryMode = data.victoryMode === 'territory' || data.victoryMode === 'elimination' ? data.victoryMode : undefined;
       const globalEvents = typeof data.globalEvents === 'boolean' ? data.globalEvents : undefined;
-      if (maxPlayers === undefined && mapType === undefined && isPublic === undefined && name === undefined && victoryMode === undefined && globalEvents === undefined) return null;
+      const epoch = data.epoch === 0 || data.epoch === 1 ? data.epoch : undefined;
+      if (epoch === undefined && maxPlayers === undefined && mapType === undefined && isPublic === undefined && name === undefined && victoryMode === undefined && globalEvents === undefined) return null;
       return {
         t: 'set_room',
         ...(maxPlayers !== undefined ? { maxPlayers } : {}),
@@ -120,6 +121,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         ...(name !== undefined ? { name } : {}),
         ...(victoryMode !== undefined ? { victoryMode } : {}),
         ...(globalEvents !== undefined ? { globalEvents } : {}),
+        ...(epoch !== undefined ? { epoch } : {}),
       };
     }
     case 'add_bot':

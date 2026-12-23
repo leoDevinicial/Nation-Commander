@@ -32,7 +32,8 @@ import {
 } from './params.ts';
 import { countryReference, type ReferenceKey } from './reference.ts';
 import { TECHNOLOGIES, techKnowledge, techDailyUsd, techDays, combineEffects, researchBlocker, TECH_IDS, type TechEffects, type TechId } from './technologies.ts';
-import { COUNTRIES } from '../data/countries.ts';
+import { countriesOf, countryName } from '../data/countries.ts';
+import { epochOf } from '../data/greatWar.ts';
 import { DIPLO, Diplomacy, warPreview, type DiplomacySave, type DiplomaticAction, type DiplomaticEvent, type NationId, type PactOffer, type RelationView, type Treaty, type WarPreview } from './Diplomacy.ts';
 import { BUILDINGS, PROJECT_FX, SERVICES, type BuildingType, type Cost, type ResourceType, type Stockpile } from '../sim/config.ts';
 import {
@@ -344,7 +345,8 @@ export class NationalSimulation {
     // dados reais só para o tamanho relativo na diplomacia
     this.nations = players.map((p) => createNation(p.slot, p.countryId, true));
     const used = new Set(players.map((p) => p.countryId));
-    this.npcs = COUNTRIES.filter((c) => !used.has(c.id)).map((c, i) => createNation(NPC_BASE_ID + i, c.id));
+    // na Grande Guerra, o mundo de fora são os outros países da época
+    this.npcs = countriesOf(epochOf(players[0]?.countryId) ? 1 : 0).filter((c) => !used.has(c.id)).map((c, i) => createNation(NPC_BASE_ID + i, c.id));
     // os jogadores da partida têm forças no mesmo teatro: rivais, mas sem guerra até a declaração
     const theaterPairs: [NationId, NationId][] = [];
     for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) theaterPairs.push([players[i]!.slot, players[j]!.slot]);
@@ -1588,7 +1590,7 @@ function needsTheater(d: Demand): boolean {
 
 function countryOf(sim: NationalSimulation, id: number): string {
   const c = sim.nation(id)?.countryId ?? '';
-  return COUNTRIES.find((x) => x.id === c)?.name ?? c;
+  return countryName(c);
 }
 
 /** Peso do dia novo na média da produção (`WorksFund.prodAvg`): ~7 dias para assentar. */

@@ -1,3 +1,5 @@
+import { greatWarCities } from './greatWarPlay.ts';
+
 /**
  * Cidades reais de cada país (fora a capital, que é a sede do QG), na ordem em que as prefeituras
  * do jogador recebem os nomes: das maiores para as menores, em grafia portuguesa quando há uma
@@ -44,7 +46,7 @@ export const CITY_NAMES: Record<string, readonly string[]> = {
  * desconhecido) os nomes são numerados.
  */
 export function nextCityName(countryId: string | undefined, used: ReadonlySet<string>): string {
-  const list = (countryId && CITY_NAMES[countryId]) || [];
+  const list = (countryId && CITY_NAMES[countryId]) || greatWarCities(countryId) || [];
   for (const n of list) if (!used.has(n)) return n;
   for (const n of list) if (!used.has(`Nova ${n}`)) return `Nova ${n}`;
   for (let i = 1; ; i++) if (!used.has(`Cidade ${i}`)) return `Cidade ${i}`;

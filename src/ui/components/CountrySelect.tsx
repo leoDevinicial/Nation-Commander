@@ -1,4 +1,4 @@
-import { COUNTRIES } from '../../../shared/data/countries.ts';
+import { countriesOf, countryCode, type RoomEpoch } from '../../../shared/data/countries.ts';
 
 export function CountrySelect({
   value,
@@ -8,6 +8,7 @@ export function CountrySelect({
   random,
   taken,
   label,
+  epoch = 0,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -18,13 +19,15 @@ export function CountrySelect({
   /** Países já usados por outros na sala (desabilitados). */
   taken?: readonly string[];
   label?: string;
+  /** Época da sala: os países de hoje ou os 23 da Grande Guerra. */
+  epoch?: RoomEpoch;
 }) {
   return (
     <select id={id} className="field" value={value} disabled={disabled} aria-label={label} onChange={(e) => onChange(e.target.value)}>
       {random && <option value="random">Sortear outro país</option>}
-      {COUNTRIES.map((c) => (
+      {countriesOf(epoch).map((c) => (
         <option key={c.id} value={c.id} disabled={taken?.includes(c.id)}>
-          {c.name} ({c.id})
+          {c.name} ({countryCode(c.id)})
         </option>
       ))}
     </select>

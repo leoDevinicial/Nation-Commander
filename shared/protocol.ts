@@ -1,3 +1,4 @@
+import type { RoomEpoch } from './data/countries.ts';
 import type { NationColorId } from './colors.ts';
 import type { GemNode } from './sim/types.ts';
 import type { TournamentInfo } from './tournament.ts';
@@ -149,6 +150,8 @@ export interface RoomInfo {
   name?: string;
   /** Como se vence (16/11): por eliminação ou também por domínio territorial (padrão). */
   victoryMode?: VictoryMode;
+  /** Época (22/12): 1 = Grande Guerra, a partir de 1914; ausente = o jogo de hoje. */
+  epoch?: RoomEpoch;
   /** Eventos globais ligados (23/11). */
   globalEvents?: boolean;
   /** Sala do torneio diário (07/12): sem anfitrião de verdade, começa sozinha em `startsAt`. */
@@ -167,6 +170,7 @@ export interface PublicRoomSummary {
   players: number;
   maxPlayers: number;
   mapType: MapType | 'random';
+  epoch?: RoomEpoch;
   /** Países já escolhidos (bandeiras na lista). */
   countries: string[];
 }
@@ -264,7 +268,7 @@ export type ClientMessage =
   | { t: 'set_balance'; mode: BalanceMode }
   | { t: 'set_difficulty'; difficulty: Difficulty }
   /** Anfitrião: número de nações da sala e tipo de mapa. */
-  | { t: 'set_room'; maxPlayers?: number; mapType?: MapType | 'random'; isPublic?: boolean; name?: string; victoryMode?: VictoryMode; globalEvents?: boolean }
+  | { t: 'set_room'; maxPlayers?: number; mapType?: MapType | 'random'; isPublic?: boolean; name?: string; victoryMode?: VictoryMode; globalEvents?: boolean; epoch?: RoomEpoch }
   | { t: 'add_bot' }
   | { t: 'remove_bot'; slot: Slot }
   /** Anfitrião: país de um bot (ou sorteado entre os livres). */

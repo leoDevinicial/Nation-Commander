@@ -69,11 +69,14 @@ function run(seed: number, difficulty: Difficulty): Result {
   const sim = new Simulation({ map: generateMatchMap(seed, { nations: 2, ...(mapType ? { type: mapType } : {}) }), playerCount: 2 });
   sim.difficulty = difficulty;
   sim.eras = true;
+  // EPOCH=1: Grande Guerra (1914), com a era travada
+  const war1914 = process.env.EPOCH === '1';
+  if (war1914) sim.countries = ['W1-DEU', 'W1-FRA'];
   // camada nacional ligada como em server/Room.ts (wire, advanceNational e applyNationalModifiers)
   const national = new NationalSimulation(
     [
-      { slot: 0, countryId: 'BRA' },
-      { slot: 1, countryId: 'ARG' },
+      { slot: 0, countryId: war1914 ? 'W1-DEU' : 'BRA' },
+      { slot: 1, countryId: war1914 ? 'W1-FRA' : 'ARG' },
     ],
     seed,
     'parity',

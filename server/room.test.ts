@@ -13,6 +13,7 @@ import { publicId } from './kac/identity.ts';
 import type { MatchRecord } from './supabase.ts';
 import { PROTOCOL_VERSION } from '../shared/version.ts';
 import { COUNTRIES } from '../shared/data/countries.ts';
+import { greatWarOf } from '../shared/data/greatWar.ts';
 import { PREPARATION_TICKS } from '../shared/sim/config.ts';
 import { TICKS_PER_DAY } from '../shared/strategic/params.ts';
 import { UPGRADE_CANCEL_REFUND, upgradeCost } from '../shared/sim/upgrades.ts';
@@ -643,6 +644,69 @@ describe('salas públicas', () => {
     await send(guest.conn, { t: 'set_ready', ready: true });
     await send(host.conn, { t: 'start' });
     expect(rooms.get(code)!.national!.globalEvents.on).toBe(false);
+  });
+
+  it('Grande Guerra (22/12): o anfitrião troca a época, cada país vira o seu de 1914 e a partida só acaba por eliminação', async () => {
+    const { send, rooms } = setup();
+    const host = fakeConn();
+    const guest = fakeConn();
+    const late = fakeConn();
+    for (const [c, n] of [[host, 'ana'], [guest, 'beto'], [late, 'caio']] as const) await send(c.conn, { t: 'hello', protocol: PROTOCOL_VERSION, token: `ok-${n}` });
+    await send(host.conn, { t: 'create_room', mode: 'pvp', countryId: 'TUR' });
+    const code = host.last('room')!.room!.code;
+    await send(host.conn, { t: 'set_room', maxPlayers: 4 });
+    await send(guest.conn, { t: 'join_room', code, countryId: 'ARG' }); // não existe entre os 23: recebe um livre
+    await send(host.conn, { t: 'add_bot' });
+    await send(guest.conn, { t: 'set_ready', ready: true });
+    await send(guest.conn, { t: 'set_room', epoch: 1 });
+    expect(guest.last('room')!.room!.epoch).toBeUndefined();
+    await send(host.conn, { t: 'set_room', epoch: 1 });
+    await send(late.conn, { t: 'join_room', code, countryId: 'RUS' });
+    let info = guest.last('room')!.room!;
+    expect(info.epoch).toBe(1);
+    expect(info.victoryMode).toBe('elimination');
+    expect(info.players[0]!.countryId).toBe('W1-OTT');
+    expect(info.players[3]!.countryId).toBe('W1-RUS');
+    expect(info.players[1]!.ready).toBe(false);
+    expect(new Set(info.players.map((p) => p.countryId)).size).toBe(4);
+    expect(info.players.every((p) => greatWarOf(p.countryId)?.epoch === 1)).toBe(true);
+    // KAC: país de outra época, etapa de 1939 e vitória por território não passam
+    await send(guest.conn, { t: 'set_country', countryId: 'BRA' });
+    await send(host.conn, { t: 'set_bot_country', slot: 2, countryId: 'BRA' });
+    await send(host.conn, { t: 'set_room', victoryMode: 'territory' });
+    expect(parseClientMessage(JSON.stringify({ t: 'set_country', countryId: 'W2-SUN' }))).toBeNull();
+    await send(guest.conn, { t: 'set_country', countryId: 'W1-AUH' });
+    info = guest.last('room')!.room!;
+    expect(info.players[1]!.countryId).toBe('W1-AUH');
+    expect(greatWarOf(info.players[2]!.countryId)).toBeDefined();
+    expect(info.victoryMode).toBe('elimination');
+    for (const c of [guest, late]) await send(c.conn, { t: 'set_ready', ready: true });
+    await send(host.conn, { t: 'start' });
+    const room = rooms.get(code)!;
+    const sim = room.sim!;
+    expect(sim.territoryVictory).toBe(false);
+    expect(sim.cityName(sim.hqOf(0)!)).toBe('Constantinopla');
+    // o mundo de fora são os outros 19, e ninguém chega aos mísseis em 1914
+    expect(room.national!.npcs).toHaveLength(19);
+    expect(room.national!.npcs.every((n) => greatWarOf(n.countryId)?.epoch === 1)).toBe(true);
+    expect(sim.eraBlocker(0)).toMatch(/Grande Guerra/);
+    // salvar e retomar mantém a época
+    const back = Room.restore(room.toSave()!, { reconnectGraceMs: 1000, record: async () => true, autoLoop: false, onEmpty: () => undefined } as never);
+    expect(back.epoch).toBe(1);
+    expect(back.sim!.maxEra).toBe(1);
+  });
+
+  it('Grande Guerra: voltar para hoje devolve o país de hoje', async () => {
+    const { send } = setup();
+    const host = fakeConn();
+    await send(host.conn, { t: 'hello', protocol: PROTOCOL_VERSION, token: 'ok-ana' });
+    await send(host.conn, { t: 'create_room', mode: 'vs_ai', countryId: 'RUS' });
+    await send(host.conn, { t: 'set_room', epoch: 1 });
+    await send(host.conn, { t: 'set_room', epoch: 0 });
+    const info = host.last('room')!.room!;
+    expect(info.players[0]!.countryId).toBe('RUS');
+    expect(info.players.every((p) => COUNTRIES.some((c) => c.id === p.countryId))).toBe(true);
+    expect(info.victoryMode).toBe('territory');
   });
 
   it('só salas multijogador podem ser públicas', async () => {

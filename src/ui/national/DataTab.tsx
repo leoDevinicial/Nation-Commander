@@ -1,9 +1,19 @@
 import { TriangleAlert } from 'lucide-react';
+import { lazy, Suspense } from 'react';
+import { epochOf } from '../../../shared/data/greatWar.ts';
 import type { NationView } from '../../../shared/protocol.ts';
 import { countryReference } from '../../../shared/strategic/reference.ts';
 import { ALL_ROWS, ReferenceRow } from '../components/CountryCard.tsx';
 
+const EpochCountryCard = lazy(() => import('../epoch/EpochFacts.tsx').then((m) => ({ default: m.EpochCountryCard })));
+
 export function DataTab({ nation }: { nation: NationView }) {
+  if (epochOf(nation.countryId))
+    return (
+      <Suspense>
+        <EpochCountryCard id={nation.countryId} />
+      </Suspense>
+    );
   const ref = countryReference(nation.countryId);
   return (
     <div className="space-y-2 text-xs">

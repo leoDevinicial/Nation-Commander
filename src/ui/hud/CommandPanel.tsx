@@ -1,3 +1,4 @@
+import { epochOf } from '../../../shared/data/greatWar.ts';
 import { useState } from 'react';
 import { SPRING } from '../../../shared/sim/spring.ts';
 import { ARCH, ARCH_LABEL, ARCH_STYLE_LABEL, ARCH_STYLE_UNLOCK, archCap, type ArchStage } from '../../../shared/sim/architecture.ts';
@@ -671,7 +672,8 @@ function EraButton({ runtime }: { runtime: GameRuntime }) {
   const mySlot = useHudStore((s) => s.mySlot);
   const fund = useNationalStore((s) => s.nations.find((n) => n.slot === mySlot)?.works.fundUsd ?? null);
   const cap = useNationalStore((s) => s.nations.find((n) => n.slot === mySlot)?.works.capUsd ?? 0);
-  if (!me?.eras) return null;
+  // Grande Guerra: a virada para a Segunda ainda não existe (`Simulation.maxEra`)
+  if (!me?.eras || epochOf(useAppStore.getState().match?.players[0]?.countryId)) return null;
   const cur = me.era ?? 1;
   if (me.eraAdvance)
     return (
