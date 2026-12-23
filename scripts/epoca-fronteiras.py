@@ -55,7 +55,7 @@ E1['RUS']=U('RUS','UKR','BLR','MDA','EST','LVA','LTU',ussrAsia,karsA).difference
 E1['SRB']=U('SRB','KOS','MKD'); E1['BGR']=U('BGR',wThrace); E1['ROU']=U('ROU',sbess); E1['GRC']=C['GRC'].difference(dodec)
 E1['ITA']=U('ITA',dodec); E1['FRA']=C['FRA']; E1['BEL']=C['BEL']; E1['PRT']=C['PRT']; E1['GBR']=U('GBR','IRL')
 E1['USA']=C['USA']; E1['CAN']=C['CAN']; E1['BRA']=C['BRA']; E1['AUS']=C['AUS']; E1['JPN']=U('JPN','KOR','PRK','TWN',sakS,kuril)
-E1['CHN']=C['CHN']; E1['THA']=C['THA']
+E1['CHN']=C['CHN']; E1['THA']=C['THA']; E1['ALB']=C['ALB']; E1['MNE']=C['MNE']  # inteiros: pelo resto, a sobra do corte em volta de Montenegro ia para a Albânia
 E2=collections.OrderedDict()                          # 1º de setembro de 1939
 E2['POL']=U(polRU,polAT,cut('POL','Greater Poland','Kuyavian-Pomeranian'),C['POL'].intersection(Polygon([(17.0,53.2),(17.5,53.75),(17.75,54.2),(18.0,54.45),(18.1,55),(18.6,55),(18.62,54.35),(18.85,53.95),(19.2,53.6),(19.6,53.2)])),C['POL'].intersection(Polygon([(18.45,49.3),(18.6,49.95),(18.75,50.3),(18.95,50.55),(18.7,50.9),(18.3,51.3),(20.2,51.4),(20.2,49)])),galicia,volyn,westBel,vilnius)
 E2['FIN']=U('FIN',karel,petsamo)

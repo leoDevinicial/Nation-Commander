@@ -44,6 +44,7 @@ import { BattleBar, BattleLoading, BattlePrompt, OperationChip, OutcomeDialog } 
 
 /** Mapa-múndi da Grande Guerra (só baixado por quem usa a interface de época). */
 const EpochMap = lazy(() => import('../epoch/EpochMap.tsx'));
+const EpochPaper = lazy(() => import('../epoch/EpochPaper.tsx'));
 
 export function GameScreen() {
   const match = useAppStore((s) => s.match);
@@ -353,6 +354,11 @@ export function GameScreen() {
             )
           ) : (
             globeMounted && <GlobePanel visible={globeOpen} onClose={() => useNationalStore.getState().closeGlobe()} />
+          )}
+          {epoch > 0 && (
+            <Suspense fallback={null}>
+              <EpochPaper epoch={epoch as 1 | 2} quiet={globeOpen || nationalOpen || battleActive} />
+            </Suspense>
           )}
           <EventLog />
           <WorldAlerts />

@@ -22,7 +22,7 @@ def project(lon, lat):
 
 # peças do mapa, nome, degrau (0 o maior, 3 os que não jogam), giro máximo, folga para ilhas e penínsulas finas
 WAF = 'MRT MLI NER BFA SEN GIN CIV BEN'; IND = 'IND PAK BGD'
-BOTH = [('ALB', 'Albânia', 3, 80, 0), ('USA', 'Estados Unidos', 1, 0, 0), ('CAN', 'Canadá', 1, 0, 0), ('BRA', 'Brasil', 1, 0, 0), ('CHN', 'China', 1, 0, 0), ('AUS', 'Austrália', 1, 0, 0),
+BOTH = [('ALB', 'Albânia', 2, 80, 0), ('USA', 'Estados Unidos', 1, 0, 0), ('CAN', 'Canadá', 1, 0, 0), ('BRA', 'Brasil', 1, 0, 0), ('CHN', 'China', 1, 0, 0), ('AUS', 'Austrália', 1, 0, 0),
         ('FRA', 'França', 2, 0, 0), ('GBR', 'Reino Unido', 2, 65, .004), ('ITA', 'Itália', 2, 60, .002), ('JPN', 'Japão', 2, 60, .002), ('FIN', 'Finlândia', 2, 75, 0), ('POL', 'Polônia', 2, 0, 0),
         ('PRT', 'Portugal', 2, 90, 0), ('GRC', 'Grécia', 2, 60, .002), ('BGR', 'Bulgária', 2, 0, 0), ('ROU', 'Romênia', 2, 20, 0), ('BEL', 'Bélgica', 2, 30, 0),
         ('ESP', 'Espanha', 3, 0, 0), ('ARG', 'Argentina', 3, 90, 0), ('MEX', 'México', 3, 40, 0), (IND, 'Índia Britânica', 3, 0, 0), ('SWE', 'Suécia', 3, 80, 0), (WAF, 'África Ocidental Francesa', 3, 0, 0),

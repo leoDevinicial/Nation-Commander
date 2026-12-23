@@ -1,5 +1,5 @@
 /**
- * Os 22 países do modo Grande Guerra (escolha do responsável, 22/12): nome, governo, capital e entrada em cada guerra.
+ * Os 23 países do modo Grande Guerra (escolha do responsável, 22/12): nome, governo, capital e entrada em cada guerra.
  * A nação é escolhida na Primeira e evolui para a Segunda; seis mudam de nome no caminho. `iso` é o país do jogo que
  * ocupa o lugar dela enquanto o modo não existe na sala. Só fatos de enciclopédia, com a data da declaração de guerra (ou
  * da invasão sofrida); as fichas completas, com fonte, vêm depois.
@@ -57,6 +57,7 @@ export const GREAT_WAR_NATIONS: readonly GreatWarNation[] = [
   n('THA', 'THA', s('Sião', 'Reino do Sião', 'Bangcoc', 'Monarquia', '22 jul 1917'), s('Tailândia', 'Reino da Tailândia', 'Bangcoc', 'Governo militar sob monarquia', '25 jan 1942')),
   n('POL', 'POL', s('Polônia', 'Terras polonesas sob três impérios', 'Varsóvia', 'Sob domínio estrangeiro', 'Independente em 11 nov 1918'), s('Polônia', 'República da Polônia', 'Varsóvia', 'República autoritária', '1 set 1939')),
   n('FIN', 'FIN', s('Finlândia', 'Grão-Ducado da Finlândia', 'Helsinque', 'Sob o Império Russo', 'Independente em 6 dez 1917'), s('Finlândia', 'República da Finlândia', 'Helsinque', 'República', '30 nov 1939')),
+  n('ALB', 'ALB', s('Albânia', 'Principado da Albânia', 'Durrës', 'Monarquia', 'Neutra, mas ocupada na guerra'), s('Albânia', 'Reino da Albânia', 'Tirana', 'Sob ocupação italiana', 'Invadida em 7 abr 1939')),
 ];
 
 /** Caminhos da nação na Segunda Guerra: um só, ou os dois entre os quais o jogador escolhe na virada de era. */

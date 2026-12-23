@@ -114,7 +114,7 @@ function build(epoch: 1 | 2, raw: Raw): WorldMap {
 const TINT: Record<string, string> = {
   DEU: '#3f4043', AUH: '#a98a54', HUN: '#9b7a4a', OTT: '#5d7356', TUR: '#5d7356', BGR: '#7f6b86', GBR: '#a4605a', FRA: '#51698a', RUS: '#66794f', SUN: '#8a3f38',
   ITA: '#64804f', USA: '#46607c', JPN: '#b08478', SRB: '#8c4c46', YUG: '#8c4c46', BEL: '#b48a43', ROU: '#b69c5b', GRC: '#6b91a3', PRT: '#57724f', BRA: '#586b38',
-  CAN: '#8e4a45', AUS: '#a98d5e', CHN: '#b09a6c', THA: '#7d6a92', POL: '#a8707a', FIN: '#8399a4',
+  CAN: '#8e4a45', AUS: '#a98d5e', CHN: '#b09a6c', THA: '#7d6a92', POL: '#a8707a', FIN: '#8399a4', ALB: '#93803f',
 };
 const OTHER = '#6d685d';
 const EPOCH_PAINT = {

@@ -22,17 +22,21 @@ function requested(): Epoch {
   }
 }
 
-export const useEpochStore = create<{ epoch: Epoch }>(() => ({ epoch: 0 }));
+export const useEpochStore = create<{ epoch: Epoch; since: number }>(() => ({ epoch: 0, since: 0 }));
 
 export const useEpoch = (): Epoch => useEpochStore((s) => s.epoch);
 
-/** Troca a pele inteira (o CSS e as fontes da época só são baixados quando alguém a usa). */
-export async function setEpoch(epoch: Epoch): Promise<void> {
+/**
+ * Troca a época inteira: pele, mapa, nomes, dados e bandeiras das fichas, calendário e jornal. `since` é o dia de jogo em
+ * que ela começou: na virada para a Segunda, o calendário recomeça em 1º de setembro de 1939 naquele dia. O CSS e as
+ * fontes só são baixados quando alguém usa.
+ */
+export async function setEpoch(epoch: Epoch, since = 0): Promise<void> {
   if (epoch) await import('./theme.ts');
   if (epoch) document.documentElement.dataset.epoch = String(epoch);
   else delete document.documentElement.dataset.epoch;
-  setScenarioStart(epoch ? START[epoch] : null);
-  useEpochStore.setState({ epoch });
+  setScenarioStart(epoch ? START[epoch] - since * DAY_MS : null);
+  useEpochStore.setState({ epoch, since });
 }
 
 export function initEpoch(): void {
@@ -41,12 +45,16 @@ export function initEpoch(): void {
   if (import.meta.env.DEV) (window as unknown as { __setEpoch?: typeof setEpoch }).__setEpoch = setEpoch;
 }
 
+const DAY_MS = 86_400_000;
 /** Primeiro dia de cada época na partida: a declaração de guerra à Sérvia e a invasão da Polônia. */
 const START: Record<1 | 2, number> = { 1: Date.UTC(1914, 6, 28), 2: Date.UTC(1939, 8, 1) };
 export const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
-export function epochDate(epoch: 1 | 2, day: number): { day: number; month: string; year: number } {
-  const d = new Date(START[epoch] + Math.max(0, Math.floor(day)) * 86_400_000);
+/** Dia da época (0 = o primeiro) em que cai uma data histórica (AAAA-MM-DD). */
+export const dayOf = (epoch: 1 | 2, date: string): number => Math.round((Date.parse(date) - START[epoch]) / DAY_MS);
+
+export function epochDate(epoch: 1 | 2, day: number, since = useEpochStore.getState().since): { day: number; month: string; year: number } {
+  const d = new Date(START[epoch] + Math.max(0, Math.floor(day - since)) * DAY_MS);
   return { day: d.getUTCDate(), month: MONTHS[d.getUTCMonth()]!, year: d.getUTCFullYear() };
 }
 

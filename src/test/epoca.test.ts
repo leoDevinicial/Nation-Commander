@@ -4,7 +4,8 @@ import w1939 from '../../public/epoca/world-1939.json?raw';
 import { GREAT_WAR_NATIONS, greatWarByKey, secondWarPaths } from '../../shared/data/greatWar.ts';
 import { formatDate, setScenarioStart } from '../lib/format.ts';
 import labels from '../ui/epoch/mapLabels.json';
-import { epochDate, localDate } from '../ui/epoch/epoch.ts';
+import { dayOf, epochDate, localDate } from '../ui/epoch/epoch.ts';
+import { FIGURES, NEWS, STUDY, peopleText } from '../ui/epoch/historia.ts';
 import { flagIds } from '../ui/epoch/EpochFlag.tsx';
 import { GLOBE, project } from '../ui/epoch/worldMap.ts';
 
@@ -17,8 +18,8 @@ const load = (y: number) => JSON.parse(y === 1914 ? w1914 : w1939) as Raw;
 describe('Grande Guerra: interface de época', () => {
   afterEach(() => setScenarioStart(null));
 
-  it('tem 22 países, cada um com bandeira e peça no mapa das duas épocas', () => {
-    expect(GREAT_WAR_NATIONS).toHaveLength(22);
+  it('tem 23 países, cada um com bandeira e peça no mapa das duas épocas', () => {
+    expect(GREAT_WAR_NATIONS).toHaveLength(23);
     expect([...flagIds].sort()).toEqual(GREAT_WAR_NATIONS.flatMap((n) => (n.choice ? [n.id, n.choice.key] : [n.id])).sort());
     for (const [i, year] of [1914, 1939].entries()) {
       const keys = new Set(load(year).features.map((f) => f.k));
@@ -35,6 +36,33 @@ describe('Grande Guerra: interface de época', () => {
     }
     expect(greatWarByKey(1, 'AUT')).toBeUndefined();
     expect(GREAT_WAR_NATIONS.filter((n) => secondWarPaths(n).length > 1)).toEqual([auh]);
+  });
+
+  it('cada país tem população e texto de estudo da época certa, nas quatro línguas', () => {
+    for (const e of [1, 2] as const) {
+      const keys = GREAT_WAR_NATIONS.flatMap((n) => (e === 1 ? [n.stages[0]] : secondWarPaths(n)).map((x) => x.key)).sort();
+      expect(Object.keys(FIGURES[e]).sort()).toEqual(keys);
+      expect(Object.keys(STUDY[e]).sort()).toEqual(keys);
+      for (const q of [...Object.values(STUDY[e]), ...NEWS[e].flatMap((n) => [n.head, n.body])]) {
+        expect(q).toHaveLength(4);
+        expect(q.every((x) => x.trim().length > 5), q[0]).toBe(true);
+      }
+    }
+    expect(peopleText(1.1, 'pt')).toBe('1,1 milhão');
+    expect(peopleText(441.5, 'en')).toBe('441.5 million');
+  });
+
+  it('o jornal sai em ordem de data, dentro da época', () => {
+    for (const e of [1, 2] as const) {
+      const days = NEWS[e].map((n) => dayOf(e, n.date));
+      expect(days.every((d, i) => d > (days[i - 1] ?? 0)), `época ${e}`).toBe(true);
+    }
+    expect(dayOf(1, '1914-08-04')).toBe(7);
+  });
+
+  it('na virada, o calendário da Segunda começa no dia em que ela aconteceu', () => {
+    expect(epochDate(2, 640, 640)).toEqual({ day: 1, month: 'set', year: 1939 });
+    expect(epochDate(2, 642, 640)).toEqual({ day: 3, month: 'set', year: 1939 });
   });
 
   it('todo país que joga tem lugar calculado para o nome nas duas épocas', () => {

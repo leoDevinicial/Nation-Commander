@@ -48,6 +48,15 @@ const union = (
 );
 const canton = <svg x="0" y="0" width="30" height="20" viewBox="0 0 60 40">{union}</svg>;
 
+/** Metade esquerda da águia albanesa; a outra é o espelho dela. */
+const EAGLE = 'M0-6.4C-1.4-9.6-2.6-13-5.6-13.2L-7.4-12.4-9.6-10.8-6.4-10.4C-5-9.4-4.6-7.6-5-5.8L-8-8.4-14-11.6-12.8-8.4-16-7.2-13-4.8-15.8-2.8-12.6-1.2-14.6 1.4-11.2 1.8-12 4.8-8.4 3.8-5 2.4-5.2 5.8-10 8.2-9.6 9.6-7.4 9.3-7.8 11.4-6 11.2-3.4 7.8-4.6 13-2.4 11.8 0 15.4z';
+const eagle = (y: number, k: number): ReactNode => (
+  <g fill={BLACK}>
+    <path transform={`translate(30.1 ${y}) scale(${k})`} d={EAGLE} />
+    <path transform={`translate(29.9 ${y}) scale(${-k} ${k})`} d={EAGLE} />
+  </g>
+);
+
 const germany = h3(BLACK, WHITE, RED);
 const crescent = (cx: number, r: number, bite: number, sx: number, sr: number): ReactNode => (
   <>
@@ -159,6 +168,8 @@ const FLAGS: Record<string, [ReactNode, ReactNode]> = {
       <circle cx="15" cy="10" r="3.7" fill={WHITE} />
     </>,
   ],
+  // a águia de duas cabeças; em 1939 é a do reino, sem os fasces que a ocupação italiana pôs
+  ALB: [<><path fill={RED} d="M0 0h60v40H0z" />{eagle(22, 0.95)}<path fill={WHITE} d={star(30, 4.6, 2.6)} /></>, <><path fill={RED} d="M0 0h60v40H0z" />{eagle(19.4, 1.08)}</>],
   THA: [siam1917, siam1917],
   POL: [<><path fill={WHITE} d="M0 0h60v20H0z" /><path fill={RED} d="M0 20h60v20H0z" /></>, <><path fill={WHITE} d="M0 0h60v20H0z" /><path fill={RED} d="M0 20h60v20H0z" /></>],
   FIN: [<><path fill={WHITE} d="M0 0h60v40H0z" /><path stroke="#2b4d86" strokeWidth="9.6" d="M21.6 0v40M0 20h60" /></>, <><path fill={WHITE} d="M0 0h60v40H0z" /><path stroke="#2b4d86" strokeWidth="9.6" d="M21.6 0v40M0 20h60" /></>],

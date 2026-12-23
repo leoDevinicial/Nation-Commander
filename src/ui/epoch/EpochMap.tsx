@@ -15,6 +15,8 @@ import { NationActions } from '../geo/NationActions.tsx';
 import { localDate } from './epoch.ts';
 import { EpochFlag } from './EpochFlag.tsx';
 import { EpochIcon, type EpochIconName } from './EpochIcon.tsx';
+import { FIGURES, FIGURE_YEAR, LABELS, STUDY, gdpText, peopleText, say } from './historia.ts';
+import { usePaperStore } from './paperStore.ts';
 import { GLOBE, drawMap, loadWorldMap, pick, project, type View, type WorldMap } from './worldMap.ts';
 
 const MENU: { label: string; icon: EpochIconName; tab: string }[] = [
@@ -213,6 +215,8 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
   const alt = epoch === 2 && nation?.choice?.key === selected ? nation?.choice : undefined;
   const stage = alt ?? nation?.stages[epoch - 1];
   const other = nation?.stages[epoch === 1 ? 1 : 0];
+  const figures = stage && FIGURES[epoch][stage.key];
+  const study = stage && STUDY[epoch][stage.key];
   const foreign = nation && diplomacy?.nations.find((n) => n.countryId === nation.iso);
   const state = selected ? states[selected] : undefined;
   const act = (action: DiplomaticAction) => gameClient.send({ t: 'national', cmd: { type: 'diplomacy', action } });
@@ -269,6 +273,10 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
             {m.label}
           </button>
         ))}
+        <button onClick={() => usePaperStore.getState().setOpen(true)} translate="no">
+          <EpochIcon name="news" size={23} />
+          {say(LABELS.paper, lang)}
+        </button>
         <button onClick={onClose} title="Voltar ao teatro de operações (Tab)">
           <EpochIcon name="helmet" size={23} />
           Campo de batalha
@@ -347,6 +355,8 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
             <dl className="space-y-3">
               <Fact icon="flag" label="Capital" value={stage.capital} />
               <Fact icon="nation" label="Governo" value={stage.government} />
+              {figures && <Fact raw icon="people" label={`${say(LABELS.people, lang)} (${FIGURE_YEAR[epoch].people})`} value={peopleText(figures[0], lang)} />}
+              {figures?.[1] && <Fact raw icon="money" label={`${say(LABELS.gdp, lang)} (${FIGURE_YEAR[epoch].gdp})`} value={gdpText(figures[1], lang)} />}
               <Fact icon="helmet" label="Entrada na guerra" value={localDate(stage.entry, lang)} />
               {other.name !== stage.name && <Fact icon="era" label={epoch === 1 ? 'Na Segunda Guerra' : 'Na Primeira Guerra'} value={epoch === 1 && nation.choice ? 'Áustria ou Hungria, à sua escolha' : other.name} />}
             </dl>
@@ -361,6 +371,13 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
             ) : (
               <p className="text-[13px] text-ink-300">Fora desta partida.</p>
             )}
+            {study && (
+              <div translate="no">
+                <div className="ep-rule my-3.5" />
+                <h3 className="mb-1.5 text-[15px] font-semibold text-brass-400">{say(LABELS.study, lang)}</h3>
+                <p className="ep-study">{say(study, lang)}</p>
+              </div>
+            )}
           </div>
         </Frame>
       )}
@@ -368,9 +385,10 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
   );
 }
 
-function Fact({ icon, label, value }: { icon: EpochIconName; label: string; value: string }) {
+/** `raw`: texto já na língua da tela (fora do tradutor do DOM). */
+function Fact({ icon, label, value, raw }: { icon: EpochIconName; label: string; value: string; raw?: boolean }) {
   return (
-    <div className="ep-fact">
+    <div className="ep-fact" translate={raw ? 'no' : undefined}>
       <EpochIcon name={icon} size={22} className="row-span-2" />
       <dt>{label}</dt>
       <dd>{value}</dd>
