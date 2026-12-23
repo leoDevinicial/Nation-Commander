@@ -36,14 +36,15 @@ para a Segunda.
 Os lotes ocupam a frente toda da rua, então vizinhos formam fileira; um em cada quatro é uma casa solta. O cartão
 Arquitetura segue valendo: fachada = sacadas, telhado = duas ou quatro águas (mansarda na França), tons = paleta da região.
 
-## Cores (23/12, pedido do responsável)
-"A época não foi nada agradável": menos cor, sem preto e branco. A pedra e a ardósia da França são a base de todas as
-regiões; cada uma só puxa um pouco para o próprio material (`PAL`): tijolo escuro na Bélgica e no Reino Unido, telha
-queimada na Alemanha e na Itália, zinco e reboco cinza no Leste. As formas não mudaram.
+## Cores (23/12, pedidos do responsável)
+Tom vintage e rústico: nem o colorido da primeira versão, nem o cinza da segunda ("parece filtro de preto e branco").
+Reboco amarelado, tijolo gasto, telha desbotada, ardósia e madeira velha (`PAL`); molduras em creme envelhecido, perto da
+cor da parede. As formas não mudaram. Na época, as paredes ganham manchas de sépia onde o desgaste é maior
+(`materials.ts`, bloco `grade`).
 
-O mapa segue o mesmo tom (`epochUniforms.uEpoch`, `gradeGlsl` em `render/materials.ts`): 1 na Grande Guerra, 0 no jogo
-normal. Tira cor de chão, água, árvores, prédios, tropas e céu; a cor da nação pesa 0,3 (território 0,4) para continuar
-legível. Céu fechado e bruma mais perto em `EPOCH_SKY`. Fogo, tiros e aviões têm material próprio e não passam por aqui.
+O mapa fica acinzentado e levemente quente (`epochUniforms.uEpoch`, `gradeGlsl`): 1 na Grande Guerra, 0 no jogo normal.
+Pesa 1 na paisagem e no céu, 0,3 nos prédios, soldados e cor da nação, 0,4 no território. Céu fechado e bruma mais perto
+em `EPOCH_SKY`. Fogo, tiros e aviões têm material próprio e não passam por aqui.
 
 ## Regras de arte
 - Nenhum símbolo, letreiro ou bandeira; nada religioso. A cor da nação fica na porta, na barra do toldo e na roupa do varal.

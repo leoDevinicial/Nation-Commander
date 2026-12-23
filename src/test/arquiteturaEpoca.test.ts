@@ -24,7 +24,7 @@ describe('moradias da Grande Guerra (23/12)', () => {
     expect(epochStyleOf(undefined)).toBeNull();
   });
 
-  it('cores sóbrias em todas as regiões, e o tom da época desligado no jogo normal', () => {
+  it('cores envelhecidas em todas as regiões (nem vivas nem cinza), e o tom da época desligado no jogo normal', () => {
     const c = new THREE.Color();
     const hsl = { h: 0, s: 0, l: 0 };
     for (const st of EPOCH_STYLES)
@@ -32,7 +32,8 @@ describe('moradias da Grande Guerra (23/12)', () => {
         const col = epochHome(type, st, 2, { f: 0, r: 0, p: 0 }).base.body.getAttribute('color')!;
         let sum = 0;
         for (let i = 0; i < col.count; i++) sum += c.setRGB(col.getX(i), col.getY(i), col.getZ(i)).getHSL(hsl, THREE.SRGBColorSpace).s;
-        expect(sum / col.count, `${st} ${type}`).toBeLessThan(0.25);
+        expect(sum / col.count, `${st} ${type}`).toBeLessThan(0.36);
+        expect(sum / col.count, `${st} ${type}`).toBeGreaterThan(0.12);
       }
     expect(epochUniforms.uEpoch.value).toBe(0);
     expect(gradeGlsl(0.3)).toContain('uEpoch * 0.30');

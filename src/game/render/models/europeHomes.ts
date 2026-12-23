@@ -64,54 +64,54 @@ interface Pal {
   base: string;
 }
 /**
- * Tom sóbrio (23/12, pedido do responsável: "a época não foi nada agradável"): a pedra e a ardósia da França são a base
- * de todos; cada região só puxa um pouco para o próprio material (tijolo escuro, telha queimada, reboco cinza).
+ * Tom vintage (23/12, pedido do responsável): reboco amarelado, tijolo gasto, telha desbotada e madeira velha. Nem o
+ * colorido de antes nem cinza; as molduras são creme envelhecido, perto da parede, para a fachada não virar xadrez.
  */
 /** Quatro tons por região, na ordem do cartão Arquitetura: areia, terra, claro, grafite. */
 const PAL: Record<EpochStyle, readonly Pal[]> = {
   france: [
-    { wall: '#cfc6b0', trim: '#d1cbbb', roof: '#62686e', base: '#a39a87' },
-    { wall: '#b9aa94', trim: '#cac2b2', roof: '#696c70', base: '#8f8371' },
-    { wall: '#d8d3c6', trim: '#d7d2c6', roof: '#666e74', base: '#aaa497' },
-    { wall: '#a9a59b', trim: '#c2bdb1', roof: '#575c60', base: '#858178' },
+    { wall: '#cdb88e', trim: '#d3c29e', roof: '#606264', base: '#a08e6c' },
+    { wall: '#bc9c74', trim: '#cab691', roof: '#676361', base: '#8d765a' },
+    { wall: '#d6c8a8', trim: '#d6c8ab', roof: '#636665', base: '#aa9a7c' },
+    { wall: '#ab9c82', trim: '#c5b596', roof: '#575858', base: '#857860' },
   ],
   flanders: [
-    { wall: '#b8a888', trim: '#cac2b1', roof: '#6e6964', base: '#867e73' },
-    { wall: '#8a6a5d', trim: '#c5bcab', roof: '#666566', base: '#756d65' },
-    { wall: '#cdc7b9', trim: '#a69a8e', roof: '#6e6864', base: '#8f897c' },
-    { wall: '#6e5850', trim: '#bdb4a3', roof: '#5d6064', base: '#625d58' },
+    { wall: '#bb9558', trim: '#ccb994', roof: '#7f5645', base: '#83745f' },
+    { wall: '#94553f', trim: '#c8b48f', roof: '#724f42', base: '#776653' },
+    { wall: '#cbb994', trim: '#a57157', roof: '#805c4d', base: '#8d8068' },
+    { wall: '#7a4a3a', trim: '#bdaa87', roof: '#5d5853', base: '#675a4e' },
   ],
   central: [
-    { wall: '#bdb199', trim: '#cac2b3', roof: '#726560', base: '#978c79' },
-    { wall: '#a3917f', trim: '#c4baab', roof: '#6a6060', base: '#7d7064' },
-    { wall: '#c9c6bb', trim: '#d1cdc2', roof: '#756864', base: '#9b978c' },
-    { wall: '#8b8983', trim: '#bcb7ad', roof: '#615e5e', base: '#6c6a66' },
+    { wall: '#c0a270', trim: '#cebd99', roof: '#7a5647', base: '#937c5a' },
+    { wall: '#a67d5a', trim: '#c6b28e', roof: '#6f4f42', base: '#806248' },
+    { wall: '#c8bb9c', trim: '#d0c2a6', roof: '#7f5c4b', base: '#988a70' },
+    { wall: '#948770', trim: '#bcad8e', roof: '#635349', base: '#72675a' },
   ],
   britain: [
-    { wall: '#a5937d', trim: '#ccc6ba', roof: '#64696e', base: '#7d6f60' },
-    { wall: '#81625a', trim: '#ccc5b9', roof: '#60656a', base: '#66514b' },
-    { wall: '#917168', trim: '#d1cbc0', roof: '#6b7176', base: '#735c55' },
-    { wall: '#64504b', trim: '#beb8ab', roof: '#565a5d', base: '#50433f' },
+    { wall: '#ae8459', trim: '#cfbf9e', roof: '#62615f', base: '#856648' },
+    { wall: '#91503d', trim: '#ccbc9b', roof: '#5d5c5b', base: '#704336' },
+    { wall: '#9e5f4a', trim: '#d3c3a5', roof: '#696865', base: '#7c4c3e' },
+    { wall: '#704236', trim: '#c1b192', roof: '#535251', base: '#55372d' },
   ],
   east: [
-    { wall: '#bfb08d', trim: '#cec7b9', roof: '#6b736d', base: '#938b7d' },
-    { wall: '#a08a7c', trim: '#c8bfb0', roof: '#70635e', base: '#82776b' },
-    { wall: '#b7bdb3', trim: '#cfcbc0', roof: '#6f7679', base: '#92948a' },
-    { wall: '#999b96', trim: '#c0bdb3', roof: '#5f6561', base: '#757672' },
+    { wall: '#c69c56', trim: '#d0c09c', roof: '#606857', base: '#958466' },
+    { wall: '#ab7457', trim: '#cab894', roof: '#725143', base: '#866f58' },
+    { wall: '#b0b397', trim: '#cfc3a6', roof: '#6a6c67', base: '#929078' },
+    { wall: '#9f9882', trim: '#c3b698', roof: '#5b5c51', base: '#787460' },
   ],
   med: [
-    { wall: '#d0c4a9', trim: '#d1c9ba', roof: '#8d776c', base: '#978f81' },
-    { wall: '#bda692', trim: '#cac1b1', roof: '#846f66', base: '#8b8073' },
-    { wall: '#dcd7cb', trim: '#beb7a8', roof: '#927c71', base: '#918d84' },
-    { wall: '#b5aa9b', trim: '#c8c0b2', roof: '#7b6b63', base: '#837c71' },
+    { wall: '#d6b981', trim: '#d4c29b', roof: '#93624d', base: '#978566' },
+    { wall: '#c69368', trim: '#ceb893', roof: '#8b5c49', base: '#8c785e' },
+    { wall: '#ddcdaa', trim: '#c1ad87', roof: '#986a53', base: '#9c8d70' },
+    { wall: '#baa27e', trim: '#cab996', roof: '#815948', base: '#83735a' },
   ],
 };
-const LOG = '#74604c';
-const TIMBER = '#453a33';
+const LOG = '#7f5f3f';
+const TIMBER = '#4d382b';
 const IRON = '#2f3335';
-const STONE = '#918d84';
-const BRICK = '#6f5750';
-const SHUTTER: Record<EpochStyle, string> = { france: '#6f7a80', flanders: '#4a544d', central: '#565a4e', britain: '#cfc9bc', east: '#5b6a70', med: '#4a574d' };
+const STONE = '#978b76';
+const BRICK = '#7c5648';
+const SHUTTER: Record<EpochStyle, string> = { france: '#768783', flanders: '#48604f', central: '#5f664a', britain: '#d2c3a2', east: '#567481', med: '#465f4c' };
 const dark = (c: string, k = 0.25) => mix(c, '#000000', k);
 const light = (c: string, k = 0.2) => mix(c, '#ffffff', k);
 
@@ -216,7 +216,7 @@ function opening(t: T, w: Wall, u: number, y: number, ww: number, h: number, hoo
 }
 
 /** Sacada com guarda-corpo de ferro. */
-function balcony(b: PartBuilder, w: Wall, u: number, y: number, bw: number, out = 0.16, slab = '#cfc6b2'): void {
+function balcony(b: PartBuilder, w: Wall, u: number, y: number, bw: number, out = 0.16, slab = '#cdbd9a'): void {
   put(b, w, u, y, out / 2, bw, 0.03, out, slab);
   put(b, w, u, y + 0.15, out - 0.01, bw, 0.016, 0.016, IRON);
   const n = Math.max(3, Math.round(bw / 0.1));
@@ -229,7 +229,7 @@ function chimney(b: PartBuilder, x: number, y: number, z: number, h: number, pot
   const len = Math.max(w, pots * 0.085 + 0.04);
   b.box(w, h, len, color, [x, y + h / 2, z]);
   b.box(w + 0.04, 0.035, len + 0.04, dark(color, 0.12), [x, y + h, z]);
-  for (let i = 0; i < pots; i++) b.cyl(0.022, 0.03, 0.09, '#8a6d5f', [x, y + h + 0.06, z + (i - (pots - 1) / 2) * 0.085], undefined, 6);
+  for (let i = 0; i < pots; i++) b.cyl(0.022, 0.03, 0.09, '#a26c50', [x, y + h + 0.06, z + (i - (pots - 1) / 2) * 0.085], undefined, 6);
 }
 
 /** Lucarna: janelinha em pé no telhado, com o seu telhadinho. */
@@ -324,7 +324,7 @@ function block(t: T, o: Block): { eave: number; top: number; front: Wall } {
     put(g, front, -w * 0.13, y0 + 0.26, 0.05, w * 0.56, 0.26, 0.02, '#ffffff');
     put(b, front, w * 0.32, y0 + 0.2, 0.05, 0.17, 0.34, 0.02, '#4a3324');
     // toldo de lona cinza; a cor da nação fica só na barra
-    put(b, front, -w * 0.1, y0 + 0.45, 0.11, w * 0.68, 0.03, 0.2, '#5b5a56');
+    put(b, front, -w * 0.1, y0 + 0.45, 0.11, w * 0.68, 0.03, 0.2, '#6a5c47');
     put(a, front, -w * 0.1, y0 + 0.425, 0.2, w * 0.68, 0.045, 0.024, '#ffffff');
   } else if (o.door === 'arch') {
     disc(b, front, du, y0 + 0.05 + dh * 0.72, 0.02, 0.17, 0.06, p.trim);
@@ -391,7 +391,7 @@ function block(t: T, o: Block): { eave: number; top: number; front: Wall } {
       if (o.bays < 4 || i % 2 === 0 || o.bays % 2 === 0) dormer(t, x + at(o.bays, w, i), eave + (o.pitch < 0.4 ? -0.04 : 0.01), z + d / 2 - 0.02, p.trim, dark(r, 0.1), 0.18);
   } else {
     b.box(w + 0.06, 0.1, d + 0.06, p.trim, [x, eave + 0.03, z]);
-    b.box(w - 0.06, 0.02, d - 0.06, '#77746d', [x, eave + 0.08, z]);
+    b.box(w - 0.06, 0.02, d - 0.06, '#766d5e', [x, eave + 0.08, z]);
     top = eave + 0.1;
   }
   return { eave, top, front };
@@ -468,7 +468,7 @@ function cottage(t: T, r: EpochStyle, s: ArchStyle, x = 0): number {
   };
   let k: { eave: number; top: number; front: Wall };
   if (r === 'central') {
-    const p = { ...P, wall: '#cdc6b6', base: STONE };
+    const p = { ...P, wall: '#cdb990', base: STONE };
     k = block(t, {
       ...base,
       d: 0.86,
@@ -485,9 +485,9 @@ function cottage(t: T, r: EpochStyle, s: ArchStyle, x = 0): number {
     const p = {
       ...P,
       wall: LOG,
-      trim: '#d8d1c2',
+      trim: '#dbcba8',
       base: STONE,
-      roof: s.p === 2 ? '#6b655b' : '#5b5147',
+      roof: s.p === 2 ? '#74674f' : '#665039',
     };
     k = block(t, {
       ...base,
@@ -501,12 +501,12 @@ function cottage(t: T, r: EpochStyle, s: ArchStyle, x = 0): number {
       eave: 0.11,
     });
     logs(b, x, base.z, 1.12, 0.86, 0.15, 0.38, LOG);
-    chimney(b, x + 0.2, k.top - 0.2, base.z - 0.14, 0.3, 1, '#d9d2c2');
+    chimney(b, x + 0.2, k.top - 0.2, base.z - 0.14, 0.3, 1, '#d2c19c');
     // varandinha de entrada
     b.gable(0.3, 0.42, 0.13, p.roof, [x, 0.5, base.z + 0.55], Math.PI / 2);
-    for (const q of [-1, 1]) b.box(0.035, 0.44, 0.035, '#8a7560', [x + q * 0.16, 0.28, base.z + 0.66]);
+    for (const q of [-1, 1]) b.box(0.035, 0.44, 0.035, '#9a7850', [x + q * 0.16, 0.28, base.z + 0.66]);
     // pilha de lenha
-    for (let i = 0; i < 6; i++) b.cyl(0.035, 0.035, 0.26, i % 2 ? '#8a7560' : '#74604c', [x - 0.72, 0.09 + Math.floor(i / 3) * 0.065, -0.3 + (i % 3) * 0.07], [0, 0, Math.PI / 2], 6);
+    for (let i = 0; i < 6; i++) b.cyl(0.035, 0.035, 0.26, i % 2 ? '#9a7850' : '#7f5f3f', [x - 0.72, 0.09 + Math.floor(i / 3) * 0.065, -0.3 + (i % 3) * 0.07], [0, 0, Math.PI / 2], 6);
   } else if (r === 'med') {
     // casa rebocada com barrado e cantos de pedra, telhado baixo de beiral largo e venezianas (foto de referência)
     k = block(t, {
@@ -542,7 +542,7 @@ function cottage(t: T, r: EpochStyle, s: ArchStyle, x = 0): number {
       ...base,
       w: 1.36,
       d: 0.76,
-      p: { ...P, wall: '#d3cec1', base: '#3b3a38', roof: '#6b544c' },
+      p: { ...P, wall: '#d5c6a4', base: '#3b3a38', roof: '#7f5a48' },
       roof: hip ? 'hip' : 'gable',
       pitch: 0.48,
       hoods: ['shutter'],
@@ -568,7 +568,7 @@ function cottage(t: T, r: EpochStyle, s: ArchStyle, x = 0): number {
   b.box(0.22, 0.012, 0.62, K.path, [x, 0.057, 0.58]);
   garden(b, x - 0.52, 0.58, 0.5, 0.36);
   clothesline(b, a, x + 0.52, 0.5, 0.42);
-  if (r !== 'britain') fence(b, r === 'med' || r === 'france' ? 'wall' : 'picket', [x - 0.86, 0.86], [x - 0.16, 0.86], r === 'med' || r === 'france' ? '#a9a08e' : '#736554', 0.05);
+  if (r !== 'britain') fence(b, r === 'med' || r === 'france' ? 'wall' : 'picket', [x - 0.86, 0.86], [x - 0.16, 0.86], r === 'med' || r === 'france' ? '#a9a08e' : '#816a4d', 0.05);
   tree(b, x + 0.7, -0.72, 0.8, K.leaf, 0.05);
   return k.top + 0.2;
 }
@@ -648,7 +648,7 @@ function rowHouse(t: T, r: EpochStyle, o: Row): number {
     // faixas claras no tijolo
     const front = k.front;
     for (let f = 0; f < o.floors; f++) for (const y of o.fine ? [0.2, 0.33] : [0.33]) put(b, front, 0, 0.09 + f * 0.42 + y, 0.004, o.w, 0.02, 0.012, P.trim);
-    if (balc || (o.fine && o.seed % 2)) bay(t, front, 0, 0.05 + 0.04 + 0.42 + 0.08, 0.4 * Math.max(1, o.floors - 2), o.w * 0.5, 0.14, '#4f3f39', '#6a5548', '#4f3f39');
+    if (balc || (o.fine && o.seed % 2)) bay(t, front, 0, 0.05 + 0.04 + 0.42 + 0.08, 0.4 * Math.max(1, o.floors - 2), o.w * 0.5, 0.14, '#5f3c30', '#7b4e3c', '#5f3c30');
     chimney(b, o.x + o.w / 2 - 0.1, k.eave + 0.1, o.z - o.d * 0.3, 0.55, 2, dark(P.wall, 0.12));
     return k.top + 0.05;
   }
@@ -736,7 +736,7 @@ function rowHouse(t: T, r: EpochStyle, o: Row): number {
       put(b, k.front, 0, k.eave + 0.07, -0.02, 0.5, 0.16, 0.08, P.wall);
       b.gable(0.12, 0.58, 0.14, P.trim, [o.x, k.eave + 0.15, k.front.z - 0.03], Math.PI / 2);
     }
-    chimney(b, o.x - o.w * 0.28, k.top - 0.2, o.z, 0.32, 1, '#cfc8b8', 0.15);
+    chimney(b, o.x - o.w * 0.28, k.top - 0.2, o.z, 0.32, 1, '#cdbc98', 0.15);
     return k.top + 0.15;
   }
   const bays = n(0.42);
@@ -748,7 +748,7 @@ function rowHouse(t: T, r: EpochStyle, o: Row): number {
     pitch: 0.24,
     bays,
     hoods: ['none', 'shutter'],
-    extra: o.seed % 3 === 2 ? '#5f4e42' : SHUTTER.med,
+    extra: o.seed % 3 === 2 ? '#6e5039' : SHUTTER.med,
     winW: 0.15,
     winH: 0.27,
     quoins: o.fine,
@@ -818,7 +818,7 @@ function townHouse(t: T, r: EpochStyle, s: ArchStyle): number {
       s: { ...s, f: 0, p: (s.p + 1) % 3 },
       seed: 2,
     });
-    b.box(1.5, 0.02, 0.36, K.paving, [0, 0.06, 0.66]);
+    b.box(1.5, 0.02, 0.36, '#9d907a', [0, 0.06, 0.66]);
   } else {
     const floors = r === 'france' || r === 'central' ? 3 : 2;
     top = rowHouse(t, r, {
@@ -850,7 +850,7 @@ function suburban(t: T, r: EpochStyle, s: ArchStyle): number {
   const smooth: Pal = {
     ...P,
     wall: r === 'britain' || r === 'flanders' ? P.wall : light(P.wall, 0.3),
-    trim: '#d9d5ca',
+    trim: '#dccdac',
     base: r === 'britain' || r === 'flanders' ? dark(P.wall, 0.15) : P.base,
   };
   const flat = r === 'flanders' || (r === 'med' && s.f === 1);
@@ -877,11 +877,11 @@ function suburban(t: T, r: EpochStyle, s: ArchStyle): number {
   });
   if (r === 'britain') {
     // par geminado: reboco branco em cima, duas janelas salientes de dois andares e enxaimel fingido na empena
-    b.box(w + 0.012, 0.4, 0.852, '#d3cec1', [0, 0.05 + 0.42 + 0.21, -0.2]);
+    b.box(w + 0.012, 0.4, 0.852, '#d5c6a4', [0, 0.05 + 0.42 + 0.21, -0.2]);
     for (let i = 0; i < 4; i++) opening(t, { ...k.front, z: k.front.z + 0.006 }, -w / 2 + ((i + 0.5) * w) / 4, 0.7, 0.2, 0.2, 'none', '#ffffff', '');
     for (const x of [-0.48, 0.48]) {
-      bay(t, k.front, x, 0.05, 0.84, 0.44, 0.15, P.wall, '#f2eee4', null);
-      b.gable(0.3, 0.5, 0.26, '#d3cec1', [x, 0.89, k.front.z + 0.02], Math.PI / 2);
+      bay(t, k.front, x, 0.05, 0.84, 0.44, 0.15, P.wall, '#dfd0b0', null);
+      b.gable(0.3, 0.5, 0.26, '#d5c6a4', [x, 0.89, k.front.z + 0.02], Math.PI / 2);
       for (const q of [-1, 1]) b.box(0.36, 0.035, 0.36, P.roof, [x + q * 0.13, 1.05, k.front.z + 0.02], [0, 0, -q * 0.8]);
       for (const q of [-0.08, 0, 0.08]) b.box(0.022, 0.13 - Math.abs(q), 0.02, TIMBER, [x + q, 0.95, k.front.z + 0.18]);
     }
@@ -922,8 +922,8 @@ function estate(t: T, r: EpochStyle, s: ArchStyle): number {
     const tiled = !brick && s.r === 1;
     if (tiled) hipRoof(b, w + 0.14, d + 0.14, 0.28, P.roof, [x, 0.05 + H, z]);
     else {
-      b.box(w + 0.1, 0.06, d + 0.1, '#d2cec3', [x, 0.05 + H + 0.03, z]);
-      b.box(w - 0.02, 0.02, d - 0.02, '#77746d', [x, 0.05 + H + 0.07, z]);
+      b.box(w + 0.1, 0.06, d + 0.1, '#d2c2a0', [x, 0.05 + H + 0.03, z]);
+      b.box(w - 0.02, 0.02, d - 0.02, '#766d5e', [x, 0.05 + H + 0.07, z]);
     }
     top = Math.max(top, 0.05 + H + (tiled ? 0.28 : 0.1));
     const long = main === '+x' || main === '-x' ? d : w;
@@ -938,21 +938,21 @@ function estate(t: T, r: EpochStyle, s: ArchStyle): number {
       for (let f = 0; f < floors; f++) {
         const y = 0.05 + f * fh + fh * 0.56;
         for (let i = 0; i < n; i++)
-          opening(t, wl, -len / 2 + ((i + 0.5) * len) / n, y, len === long ? 0.27 : 0.2, 0.2, r === 'med' ? 'shutter' : 'none', '#d9d5ca', SHUTTER.med, wl.face !== '+z' && wl.face !== main);
+          opening(t, wl, -len / 2 + ((i + 0.5) * len) / n, y, len === long ? 0.27 : 0.2, 0.2, r === 'med' ? 'shutter' : 'none', '#dccdac', SHUTTER.med, wl.face !== '+z' && wl.face !== main);
       }
       // escada com janela corrida e as sacadas brancas empilhadas no lado principal
       if (wl.face === main) {
         for (const u of len > 2.4 ? [-len * 0.25, len * 0.25] : [0]) {
-          put(b, wl, u, 0.05 + H / 2, 0.03, 0.26, H, 0.08, brick ? '#e4dcc8' : P.wall);
+          put(b, wl, u, 0.05 + H / 2, 0.03, 0.26, H, 0.08, brick ? '#d8c8a4' : P.wall);
           put(g, wl, u, 0.05 + H * 0.58, 0.075, 0.12, H * 0.66, 0.02, '#ffffff');
           put(t.accent, wl, u, 0.05 + 0.17, 0.08, 0.17, 0.3, 0.02, '#ffffff');
-          put(b, wl, u, 0.42, 0.13, 0.36, 0.03, 0.2, '#d9d5ca');
+          put(b, wl, u, 0.42, 0.13, 0.36, 0.03, 0.2, '#dccdac');
         }
         for (let f = 1; f < floors; f++)
           for (const q of [-1, 1]) {
             const u = q * (len / 2 - 0.27);
-            put(b, wl, u, 0.05 + f * fh + 0.03, 0.12, 0.54, 0.035, 0.24, '#d2cec3');
-            put(b, wl, u, 0.05 + f * fh + 0.12, 0.23, 0.54, 0.15, 0.025, '#d9d5ca');
+            put(b, wl, u, 0.05 + f * fh + 0.03, 0.12, 0.54, 0.035, 0.24, '#d2c2a0');
+            put(b, wl, u, 0.05 + f * fh + 0.12, 0.23, 0.54, 0.15, 0.025, '#dccdac');
           }
       }
     }
@@ -1157,7 +1157,7 @@ export function epochLotModel(r: EpochStyle, variant: number, level: number, sta
     clothesline(b, t.accent, v % 2 ? -0.5 : 0.5, -2.5, 0.5);
     for (const q of [-1, 1]) fence(b, 'wall', [q * 0.95, -1.05], [q * 0.95, -2.95], P.base, 0.04);
   } else {
-    b.box(1.98, 0.04, 1.98, K.paving, [0, 0.02, 0]);
+    b.box(1.98, 0.04, 1.98, '#9d907a', [0, 0.02, 0]);
     if (st === 3) {
       if (tall) {
         // prédio liso dos anos 1930 encostado nos vizinhos
@@ -1169,7 +1169,7 @@ export function epochLotModel(r: EpochStyle, variant: number, level: number, sta
           d: 1.3,
           floors: 4,
           fh: 0.42,
-          p: { ...P, wall, trim: '#d2cec3' },
+          p: { ...P, wall, trim: '#d2c2a0' },
           roof: 'flat',
           pitch: 0.1,
           bays: 4,
@@ -1182,8 +1182,8 @@ export function epochLotModel(r: EpochStyle, variant: number, level: number, sta
           doorBay: 1,
         });
         for (let f = 1; f < 4; f++) {
-          put(b, k.front, 0.73, 0.08 + f * 0.42, 0.1, 0.46, 0.035, 0.2, '#d2cec3');
-          put(b, k.front, 0.73, 0.17 + f * 0.42, 0.19, 0.46, 0.14, 0.025, '#d9d5ca');
+          put(b, k.front, 0.73, 0.08 + f * 0.42, 0.1, 0.46, 0.035, 0.2, '#d2c2a0');
+          put(b, k.front, 0.73, 0.17 + f * 0.42, 0.19, 0.46, 0.14, 0.025, '#dccdac');
         }
       } else suburban(t, r, s);
     } else if (tall) {
