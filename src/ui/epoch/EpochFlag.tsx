@@ -24,7 +24,6 @@ const FLAGS: Record<string, [ReactNode, ReactNode]> = {
   JPN: [<><path fill={WHITE} d="M0 0h60v40H0z" /><circle cx="30" cy="20" r="11.6" fill={RED} /></>, <><path fill={WHITE} d="M0 0h60v40H0z" /><circle cx="30" cy="20" r="11.6" fill={RED} /></>],
   // só a da Primeira (branca e vermelha, no tom da outra); a da Segunda, com a águia, é imagem
   POL: [<><path fill={WHITE} d="M0 0h60v20H0z" /><path fill="#e44335" d="M0 20h60v20H0z" /></>, null],
-  FIN: [<><path fill={WHITE} d="M0 0h60v40H0z" /><path stroke="#0f3c86" strokeWidth="9.6" d="M21.6 0v40M0 20h60" /></>, <><path fill={WHITE} d="M0 0h60v40H0z" /><path stroke="#0f3c86" strokeWidth="9.6" d="M21.6 0v40M0 20h60" /></>],
 };
 
 /** Bandeiras enviadas pelo responsável: [arquivo da Primeira, da Segunda] e a proporção de cada uma. */
@@ -40,6 +39,7 @@ const PHOTO: Record<string, readonly [readonly [string, number] | null, readonly
   BRA: same('BRA', 1.429),
   CAN: [['CAN-1', 2], ['CAN-2', 2]],
   CHN: [['CHN-1', 1.667], ['CHN-2', 1.5]],
+  FIN: same('FIN', 1.639),
   FRA: same('FRA', 1.508),
   GBR: same('GBR', 2.016),
   GRC: same('GRC', 1.503),
