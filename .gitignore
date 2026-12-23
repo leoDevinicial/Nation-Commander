@@ -6,3 +6,6 @@ dist-server
 *.log
 .vercel
 trailer_out/
+scripts/desktop/site/
+scripts/desktop/*.syso
+dist-desktop/
