@@ -129,6 +129,33 @@ describe('moradias da Grande Guerra (23/12)', () => {
     expect(buildingModel('hq').tone).toBeUndefined();
   }, 30_000);
 
+  it('torre, pesquisa, prefeitura e hospital: iguais para todos os países, no terreno, com as peças que se mexem', () => {
+    setModelDetail('standard');
+    const half = { tower: 1, research_center: 2, city_hall: 2, hospital: 2 } as const;
+    for (const type of ['tower', 'research_center', 'city_hall', 'hospital'] as const) {
+      const m = buildingModel(type, 1, null, 'france', null, 1);
+      for (const st of EPOCH_STYLES) for (const era of [1, 2]) expect(buildingModel(type, 1, null, st, null, era)).toBe(m);
+      expect(m.tone).toBe('epoch');
+      expect(tris(m.base) + tris(m.detail!)).toBeLessThan(tris(buildingModel(type, 9, null, 'france', null, 1).base) + tris(buildingModel(type, 9, null, 'france', null, 1).detail!));
+      for (const level of [1, 3, 6, 9]) {
+        const v = buildingModel(type, level, null, 'france', null, 1);
+        expect(tris(v.base) + tris(v.detail!), `${type} nível ${level}`).toBeLessThan(4500);
+        for (const l of [v.base, v.detail!])
+          for (const g of [l.body, l.accent, l.glass]) {
+            if (!g.getAttribute('position')) continue;
+            const b = box(g);
+            expect(Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), `${type} nível ${level}`).toBeLessThanOrEqual(half[type] + 0.02);
+            expect(b.max.y).toBeLessThanOrEqual(v.height + 0.05);
+          }
+      }
+      // o jogo normal segue com o modelo dele
+      expect(buildingModel(type).tone).toBeUndefined();
+    }
+    // hélice do túnel de vento sempre; as conchas da estação do tempo a partir do nível 6
+    expect(buildingModel('research_center', 1, null, 'france').anims).toHaveLength(1);
+    expect(buildingModel('research_center', 6, null, 'france').anims).toHaveLength(2);
+  }, 30_000);
+
   it('porto: o mesmo para todos os países, cais virado para +z, sem passar muito da margem', () => {
     setModelDetail('standard');
     for (const era of [1, 2]) {
@@ -237,7 +264,7 @@ describe('moradias da Grande Guerra (23/12)', () => {
       ),
     );
     expect(seen.size).toBe(EPOCH_STYLES.length);
-    expect(buildingModel('tower', 3, null, 'france')).toBe(buildingModel('tower', 3, null, null));
+    expect(buildingModel('sawmill', 3, null, 'france')).toBe(buildingModel('sawmill', 3, null, null));
     const arch = { stage: 2, style: { f: 0, r: 0, p: 0 } };
     expect(buildingModel('school', 1, null, 'med', arch)).toBe(buildingModel('school', 1, null, null, arch));
   });

@@ -168,6 +168,29 @@ mesmo para todos os países. Não existe no jogo normal. Regras do zepelim em `V
 - Cerca de 7,1 mil triângulos, acima dos ~6 mil de costume, por ser o maior terreno do jogo.
 - O vão da boca e o corredor do dirigível ficam livres (há teste): nada pode ser posto neles.
 
+## Torre, Centro de Pesquisa, Prefeitura e Hospital (23/12)
+`render/models/epochCivic.ts`, os mesmos para todos os países, no terreno do jogo normal. Sem imagem de exemplo do responsável: saíram
+de pesquisa. Só aparência: custo, vida, alcance e efeito não mudam. ~1,6 a 4,1 mil triângulos. Valem nas duas eras até existir o de 1939.
+
+| Prédio | O que identifica | Base | Inventado |
+|---|---|---|---|
+| Torre de Vigilância | postes de tronco, três plataformas desencontradas, escadas de mão, cabine de tábuas aberta | fotos do Australian War Memorial: [La Fère, 1917](https://www.awm.gov.au/collection/C339815) (plataformas e escadas) e [Bazentin Wood, 1917](https://www.awm.gov.au/collection/C274032) (cabine) | as das fotos ficam em árvores; aqui a armação é própria. Metralhadora e luneta |
+| Centro de Pesquisa | tijolo amarelo, pilastras marrons, empena em frontão, lanternim | [prédio R52 de Farnborough](https://britishlistedbuildings.co.uk/101390502-building-r52-at-former-royal-aircraft-establishment-site-rushmoor-empress-ward), planejado em 1916 para o túnel de vento | o duto do lado de fora (no de verdade fica dentro), as chapas de prova e o laboratório baixo |
+| Prefeitura | relógio no eixo, mansarda de ardósia, sacada, torrinha, praça | tipo comum das [prefeituras francesas](https://www.sortiraparis.com/en/what-to-visit-in-paris/history-heritage/articles/340409-why-do-the-town-halls-of-paris-and-ile-de-france-often-feature-a-bell-tower-or-a-small-turret-on-their-rooftops) | não é um prédio real; vale para todos os países |
+| Hospital | duas enfermarias compridas com ventilação na cumeeira e varanda com leitos, jardim no meio | plano em pavilhões, de conhecimento geral | a disposição exata |
+
+- **O Hospital usava o modelo de hoje, com cruz vermelha e heliponto.** Agora leva só a faixa da nação, inclusive na ambulância.
+- Relógio sem números e coluna de avisos com cartazes lisos. Hélice de duas pás: a de quatro lembraria uma cruz.
+- Partes que se mexem: a hélice do túnel e, do nível 6 em diante, as conchas da estação do tempo.
+- Melhorias (níveis 3, 6 e 9): torre com sacos de areia, lanterna de sinais e flâmula; pesquisa com tambores, estação do tempo e faixas;
+  prefeitura com canteiro, anexo e faixas; hospital com varal, reservatório de água e terceiro andar.
+- Fontes de texto lidas só no resumo da busca; as fotos da torre foram vistas. O Wikimedia recusou as buscas por excesso de pedidos.
+
+## Prédios que ainda usam o modelo de hoje
+- **Destoam muito:** Terminal Comercial (contêineres e caminhões), Delegacia (carros), Escola (ônibus), Refinaria, Armazém (empilhadeira).
+- **Destoam um pouco:** Usina a carvão, Siderúrgica, Estação, Tanque de petróleo, Silo, Serraria, Pedreira, Mina, Mina de diamantes.
+- **Quase servem:** Universidade, Fazenda, Poço de petróleo, Pedreira de jade.
+
 ## Regras de arte
 - Nenhum símbolo, letreiro ou bandeira; nada religioso. A cor da nação fica na porta, na barra do toldo e na roupa do varal.
 - Sem carro, painel solar ou ar-condicionado.
