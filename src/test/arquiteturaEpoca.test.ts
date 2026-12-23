@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GREAT_WAR_NATIONS } from '../../shared/data/greatWar.ts';
 import { ARCH_STYLE_COUNT } from '../../shared/sim/architecture.ts';
-import { buildingModel } from '../game/render/models/buildingModels.ts';
+import { FACTORY_BAY, buildingModel } from '../game/render/models/buildingModels.ts';
 import { EPOCH_STYLES, epochHome, epochLotModel, epochStyleOf } from '../game/render/models/europeHomes.ts';
 import { epochUniforms, gradeGlsl } from '../game/render/materials.ts';
 import { setModelDetail, type ModelLayers } from '../game/render/models/kit.ts';
@@ -23,6 +23,42 @@ describe('moradias da Grande Guerra (23/12)', () => {
     expect(epochStyleOf('DEU')).toBeNull();
     expect(epochStyleOf(undefined)).toBeNull();
   });
+
+  it('fábrica de veículos: igual para todos os países, saída livre, no mesmo terreno; a de 1939 é um pouco maior', () => {
+    setModelDetail('standard');
+    const F = FACTORY_BAY;
+    const size: number[] = [];
+    for (const era of [1, 2]) {
+      const m = buildingModel('factory', 1, null, 'france', null, era);
+      for (const st of EPOCH_STYLES) expect(buildingModel('factory', 1, null, st, null, era)).toBe(m);
+      expect(m.shutter!.height).toBe(F.doorH);
+      expect(m.smokeWhenProducing).toBe(true);
+      for (const level of [1, 3, 6, 9]) {
+        const v = buildingModel('factory', level, null, 'france', null, era);
+        let n = 0;
+        for (const l of [v.base, v.detail!])
+          for (const g of [l.body, l.accent, l.glass]) {
+            const p = g.getAttribute('position');
+            if (!p) continue;
+            n += p.count / 3;
+            const b = box(g);
+            expect(Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), `era ${era} nível ${level}`).toBeLessThanOrEqual(3);
+            // nada no caminho do veículo: do portão até o fim da laje
+            for (let i = 0; i < p.count; i++) {
+              const inWay = Math.abs(p.getX(i) - F.doorX) < F.doorW / 2 - 0.03 && p.getY(i) > 0.25 && p.getY(i) < 2.6 && p.getZ(i) > F.front - 1;
+              expect(inWay).toBe(false);
+            }
+          }
+        expect(n, `era ${era} nível ${level}`).toBeLessThan(6000);
+      }
+      const b = box(m.base.body);
+      size.push(m.height * (b.max.x - b.min.x));
+      expect(m.base.accent.getAttribute('position').count).toBeGreaterThan(0);
+    }
+    expect(size[1]!).toBeGreaterThan(size[0]!);
+    // o jogo normal segue com a fábrica de sempre
+    expect(buildingModel('factory').smokeWhenProducing).toBeUndefined();
+  }, 30_000);
 
   it('cores envelhecidas em todas as regiões (nem vivas nem cinza), e o tom da época desligado no jogo normal', () => {
     const c = new THREE.Color();

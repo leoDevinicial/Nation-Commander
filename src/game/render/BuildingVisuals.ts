@@ -510,7 +510,8 @@ export class BuildingVisual {
   private rebuildEraProps(): void {
     if (this.eraProps) this.eraProps.group.removeFromParent();
     // as peças se apoiam no telhado real do modelo (amostrado nas malhas do corpo)
-    this.eraProps = this.era > 1 ? buildEraProps(this.type, this.size, this.height, this.era, this.owner, roofSampler(this.parts), (this.archSel?.stage ?? 0) >= 4, this.eraAnchors) : null;
+    // (prédio da Grande Guerra: a segunda era já é outro modelo, sem peças modernas)
+    this.eraProps = this.era > 1 && this.tone !== 'epoch' ? buildEraProps(this.type, this.size, this.height, this.era, this.owner, roofSampler(this.parts), (this.archSel?.stage ?? 0) >= 4, this.eraAnchors) : null;
     if (this.eraProps) this.model.add(this.eraProps.group);
   }
 
@@ -594,6 +595,7 @@ export class BuildingVisual {
     this.damage?.refresh();
     // peças da era acompanham o novo telhado do modelo (forma e altura mudam com o nível)
     if (this.era > 1 && this.eraProps) this.rebuildEraProps();
+    this.smokeWhenProducing = def.smokeWhenProducing === true;
     const key = JSON.stringify(def.smoke ?? []);
     if (key !== this.smokeKey) {
       this.smokeKey = key;
@@ -684,6 +686,7 @@ export class BuildingVisual {
 
   /** Ritmo das máquinas (0 parado, 1 normal) e o tempo de animação acumulado nesse ritmo. */
   private workRate = 1;
+  private smokeWhenProducing = false;
   // fase inicial própria: construções iguais não ficam em sincronia perfeita
   private workT = Math.random() * 100;
 
@@ -728,7 +731,7 @@ export class BuildingVisual {
     this.detail.visible = camera.position.distanceTo(this.group.position) < this.lod;
     if (this.fields) this.fields.visible = done;
     if (this.smoke) {
-      this.smoke.group.visible = done && !this.remembered && this.workRate > 0.05;
+      this.smoke.group.visible = done && !this.remembered && this.workRate > 0.05 && (!this.smokeWhenProducing || this.producing);
       if (this.smoke.group.visible) this.smoke.update(dt);
     }
     if (done && this.moving && !this.remembered) {

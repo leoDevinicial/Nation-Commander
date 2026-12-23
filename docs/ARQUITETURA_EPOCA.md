@@ -46,6 +46,23 @@ O mapa fica acinzentado e levemente quente (`epochUniforms.uEpoch`, `gradeGlsl`)
 Pesa 1 na paisagem e no céu, 0,3 nos prédios, soldados e cor da nação, 0,4 no território. Céu fechado e bruma mais perto
 em `EPOCH_SKY`. Fogo, tiros e aviões têm material próprio e não passam por aqui.
 
+## Fábrica de veículos (23/12, imagem de exemplo do responsável)
+`render/models/epochFactory.ts`, a mesma para todos os países; só a cor da nação muda. Tijolo em relevo só nos cantos.
+
+| | 1914 (era 1) | 1939 (era 2) |
+|---|---|---|
+| Parede | tijolo, janelas em arco | concreto com pilares, janelas altas e retas |
+| Telhado | três águas duplas com claraboias | as mesmas, com faixas de vidro (acendem à noite) e respiros redondos |
+| Chaminé | quadrada, de tijolo | redonda, de concreto |
+| Cor da nação | viga do portão e anel da chaminé | faixa no alto das paredes e anel da chaminé |
+| Tamanho | menor | um pouco maior em largura, fundo e altura, no mesmo terreno de 3×3 |
+
+- Portão, fachada e laje usam `FACTORY_BAY`: a saída do veículo (`rollOutOfFactory`) é a de sempre.
+- Fumaça só com a fila andando (`BuildingModel.smokeWhenProducing`).
+- Melhorias com peças da época: nível 3 mais carga no pátio, 6 segunda chaminé, 9 caixa-d'água. Nada moderno.
+- Tom `epoch` (`BodyTone`): fosco nas duas eras e sem as peças modernas de era. A de 1939 só aparece na partida quando
+  existir a virada para a Segunda.
+
 ## Regras de arte
 - Nenhum símbolo, letreiro ou bandeira; nada religioso. A cor da nação fica na porta, na barra do toldo e na roupa do varal.
 - Sem carro, painel solar ou ar-condicionado.
