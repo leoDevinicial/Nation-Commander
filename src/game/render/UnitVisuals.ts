@@ -695,8 +695,8 @@ export class UnitVisual {
     this.model = model;
     this.modelKey = unitModelKey(type, era, owner);
     this.group.add(this.body);
-    // FT-17: pintura à mão que se lê até a viga de baixo (sem a lama que cobre o casco dos outros)
-    for (const m of layerMeshes(model.hull, owner, era, !!UNITS[type].naval, this.modelKey === 'tank~w1')) this.body.add(m);
+    // veículos de 1914: pintura à mão que se lê até a viga de baixo (sem a lama que cobre o casco dos outros)
+    for (const m of layerMeshes(model.hull, owner, era, !!UNITS[type].naval, this.modelKey.includes('~w1'))) this.body.add(m);
     if (model.turret) {
       this.turret = new THREE.Group();
       this.turret.position.set(...model.turretPivot);
@@ -807,6 +807,8 @@ export class UnitVisual {
       this.treadSets.push({ top, bottom, positive: l.z > 0 });
     }
     const loop = motion.treads?.loop;
+    // rodagem própria da época
+    const own = this.modelKey.includes('~w1') && UNITS[this.type].armor === 'vehicle';
     if (loop)
       for (const z of [loop.z, -loop.z]) {
         const mesh = new THREE.InstancedMesh(loop.plate, eraUnitCamoMaterial(this.era, true), loop.path.count);
@@ -820,9 +822,9 @@ export class UnitVisual {
       }
     const contacts: { x: number; z: number }[] = [];
     for (const w of motion.wheels) {
-      const mesh = new THREE.InstancedMesh(w.geo, loop ? eraUnitCamoMaterial(this.era, true) : mat(w.geo), w.at.length);
+      const mesh = new THREE.InstancedMesh(w.geo, own ? eraUnitCamoMaterial(this.era, true) : mat(w.geo), w.at.length);
       mesh.castShadow = true;
-      if (loop) mesh.userData.unitBody = mesh.userData.raised = true;
+      if (own) mesh.userData.unitBody = mesh.userData.raised = true;
       else gear(mesh);
       mesh.frustumCulled = false;
       this.body.add(mesh);

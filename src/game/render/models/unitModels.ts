@@ -10,6 +10,7 @@ import { pilotArtillery, pilotMobileAa } from './pilotTracked.ts';
 import { pilotArtilleryFuture, pilotMobileAaFuture, pilotRocket, pilotRocketFuture } from './pilotTrucks.ts';
 import { PILOT_PITCH, tire, trackGear, trackIdler, trackLinks, trackRoadWheel, trackSprocket, type PilotGear, type TrackSpec } from './vehicleKit.ts';
 import { renaultFt17 } from './epochTank.ts';
+import { delaunayBelleville } from './epochArmoredCar.ts';
 import type { TrackLoop } from './trackLoop.ts';
 import { towedClassic, towedModern, towTruckClassic, towTruckModern, disposeTowedGun, type TowedGun } from './towedGuns.ts';
 import { buildCarrier, buildCargoShip, buildFishingBoat, buildFrigateEra1, buildFrigateEra2, buildFrigateEra4, buildL402, buildMissileSubmarine, buildSubmarine } from './naval.ts';
@@ -172,6 +173,7 @@ const armyFor = (type: UnitType, era: number, owner?: number): EpochArmy | null 
 /** Veículos próprios da Grande Guerra, por guerra (1 = 1914, 2 = 1939): os mesmos para todos os países. */
 const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => BuiltUnit>>>> = {
   tank: { 1: () => pilotUnit(renaultFt17()) },
+  apc: { 1: () => pilotUnit(delaunayBelleville()) },
 };
 const epochVehicle = (type: UnitType, era: number, owner?: number): { war: 1 | 2; build: () => BuiltUnit } | null => {
   const war = epochArmyOf(owner, era)?.war;

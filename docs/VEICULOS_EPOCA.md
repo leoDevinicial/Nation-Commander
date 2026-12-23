@@ -30,5 +30,19 @@ Nos tanques de hoje a saia esconde a esteira. Aqui ela fica à vista, então cad
 Orçamento: 6,4 mil triângulos no padrão, pouco acima da meta de 6 mil: a esteira inteira à vista custa 1,7 mil. Teste em
 `src/test/tanqueEpoca.test.ts`.
 
-## 2. Falta
-Carro blindado Delaunay-Belleville, obuseiro BL de 9,2 polegadas, antiaérea Krupp-Daimler e a versão de 1939 do tanque.
+## 2. Blindado de 1914: Delaunay-Belleville (`render/models/epochArmoredCar.ts`)
+Feito pelas duas vistas (lateral e frente) do responsável pelo projeto.
+- Silhueta: capô comprido entre para-lamas em arco, cabine alta com a rampa do para-brisa e costas redondas, torre em tambor,
+  caçamba baixa atrás (com caixas e lona) e quatro rodas grandes de raios, vazadas de verdade.
+- O letreiro "R.N.A.S" da referência **não entrou** (nada de letra ou insígnia): no lugar, uma faixa lisa com a cor da nação. Também
+  no teto da torre (o que se lê na câmera do jogo) e atravessada no capô.
+- Pintura: a mesma de 1917, com mais verde (`finish1917(l, green)`; a parte decimal do `aCamo` ≥ 2 baixa o corte no shader).
+- Classe `armored_car`: chassi de automóvel, mola mole, rola na curva; só o eixo da frente esterça.
+- Arma: metralhadora pesada com camisa de água, em rajada. As três rajadas, o dano e a velocidade do blindado são os mesmos.
+- Som `vickers`: gravação de metralhadora em rajada compassada de nove tiros.
+- Teste em `src/test/blindadoEpoca.test.ts` (limite de 6,5 mil triângulos).
+
+Paleta, rebites e pintura comuns aos veículos de 1914 em `render/models/epochVehicleKit.ts`: o próximo veículo parte dali.
+
+## 3. Falta
+Obuseiro BL de 9,2 polegadas, antiaérea Krupp-Daimler e as versões de 1939.

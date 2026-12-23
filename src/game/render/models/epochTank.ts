@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { layers, PartBuilder, type ModelLayers } from './kit.ts';
 import { paint, type V3 } from './soldierPrims.ts';
+import { BARE, DARK, finish1917, HARD, ID, INSIDE, IRON, IRON_DK, PLATE, rivet, rivets } from './epochVehicleKit.ts';
 import { trackLoop, type TrackLoop } from './trackLoop.ts';
-import { ALONG_X, ALONG_Z, bore, box, convex, crate, cyl, fine, finishGear, finishLayers, lathe, prism, VOID, WOOD, type PilotVehicle } from './vehicleKit.ts';
+import { ALONG_X, ALONG_Z, bore, box, convex, crate, cyl, fine, finishGear, lathe, prism, VOID, WOOD, type PilotVehicle } from './vehicleKit.ts';
 
 /**
  * Tanque da Primeira Grande Guerra: Renault FT-17 (23/12, `docs/VEICULOS_EPOCA.md`), pela imagem de referência do
@@ -20,27 +21,11 @@ import { ALONG_X, ALONG_Z, bore, box, convex, crate, cyl, fine, finishGear, fini
 
 // ------------------------------------------------------------------ cores
 
-/** Chapa: areia; as manchas verde-acinzentadas saem do shader (camuflagem pintada à mão, `aCamo` ≥ 2). */
-const PLATE = paint('#a3835c', 'armor');
-/** Chapas sem mancha: portas abertas (a face de dentro, crua) e caixas. */
-const BARE = paint('#8d7a5d', 'armor');
-/** Por dentro da caixa do motorista. */
-const INSIDE = paint('#76603f', 'armor');
-/** Esteira e rodagem: aço com barro seco. */
-const IRON = paint('#6a5b4d', 'tread');
-const IRON_DK = paint('#51463c', 'tread');
 /** Placas da esteira e garras. */
 const TREAD = paint('#83715f', 'tread');
 const TREAD_DK = paint('#6b5c4e', 'tread');
 /** Furos das garras. */
 const SLOT = paint('#14110f', 'tread');
-/** Canhão e a mola; ferragens e travessas pintadas. */
-const DARK = paint('#38352f', 'gunmetal');
-const HARD = paint('#575044', 'armor');
-
-const CAMO_1917 = { camo: new Set<string>([PLATE]), scale: 2 };
-const finish = (l: ModelLayers) => finishLayers(l, CAMO_1917);
-
 // ------------------------------------------------------------------ medidas
 
 /** Centro da esteira (|z|) e largura da placa. */
@@ -64,25 +49,6 @@ const BELT: [number, number, number][] = [
 const TURRET_PIVOT: V3 = [0.12, 0.965, 0];
 const GUN_PIVOT: V3 = [0.36, 0.125, 0];
 const GUN_LEN = 0.4;
-
-// ------------------------------------------------------------------ peças pequenas
-
-const ID = new THREE.Matrix4();
-
-/** Rebite: cabeça baixa de quatro faces (seis no Alto), com a base na chapa e apontando para `n`. */
-function rivet(b: PartBuilder, at: V3, n: V3, r = 0.0135, color: string = PLATE): void {
-  const g = new THREE.ConeGeometry(r * 1.1, r * 0.75, fine() ? 6 : 4, 1, true);
-  g.translate(0, r * 0.36, 0);
-  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...n).normalize()));
-  b.add(g, color, { pos: at });
-}
-/** Fileira de `n` rebites de `a` até `c`. */
-function rivets(b: PartBuilder, a: V3, c: V3, n: number, normal: V3, r?: number, color?: string): void {
-  for (let i = 0; i < n; i++) {
-    const k = n === 1 ? 0.5 : i / (n - 1);
-    rivet(b, [a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k, a[2] + (c[2] - a[2]) * k], normal, r, color);
-  }
-}
 
 // ------------------------------------------------------------------ rodagem
 
@@ -437,7 +403,7 @@ function buildHull(): ModelLayers {
   // cor da nação: faixa lisa na viga de cada lado e outra atravessada no capô (lê de cima)
   for (const s of [-1, 1]) hull.accent.box(0.2, 0.125, 0.008, '#ffffff', [-0.3, 0.222, s * (TZ + 0.0965)]);
   hull.accent.box(0.1, 0.008, 0.502, '#ffffff', [-0.44, 0.9495, 0], [0, 0, 0.068]);
-  return finish(hull.build());
+  return finish1917(hull.build());
 }
 
 // ------------------------------------------------------------------ torre e canhão
@@ -505,7 +471,7 @@ function buildTurret(): ModelLayers {
   // cor da nação: anel no teto, em volta da cúpula (é o que se lê na câmera do jogo)
   const band = new THREE.CylinderGeometry(0.2, 0.296, 0.049, N, 1, true, Math.PI / N);
   t.accent.add(band, '#ffffff', { pos: [0, 0.2735, 0] });
-  return finish(t.build());
+  return finish1917(t.build());
 }
 
 /** Sólido de revolução em pé: `[raio, y]` de baixo para cima. */
@@ -561,7 +527,7 @@ function buildGun(): ModelLayers {
   );
   crate(g, 0.07, 0.15, 0.06, 0.012, DARK, [0.075, -0.038, 0]);
   box(g, 0.03, 0.03, 0.09, HARD, [0.03, 0.03, 0.03]);
-  return finish(l.build());
+  return finish1917(l.build());
 }
 
 // ------------------------------------------------------------------ montagem

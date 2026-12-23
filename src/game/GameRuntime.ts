@@ -4616,7 +4616,9 @@ export class GameRuntime {
                     : attacker.visual.type === 'rocket_artillery'
                       ? 'cannon'
                       : attacker.visual.type === 'apc'
-                        ? 'apc_gun'
+                        ? this.isEpoch
+                          ? 'vickers'
+                          : 'apc_gun'
                         : attacker.visual.type === 'frigate'
                           ? 'naval_gun'
                           : attacker.visual.type === 'submarine' || attacker.visual.type === 'missile_submarine'
