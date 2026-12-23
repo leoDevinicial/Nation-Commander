@@ -1037,6 +1037,125 @@ export function boltRifle(b: PartBuilder, o: V3, war: 1 | 2, scope = false): V3 
 }
 
 /**
+ * Fuzil de atirador Mannlicher M1895, pelas duas fotos de referência do responsável (1 px da foto = 0,000444; alturas
+ * 10% maiores, para a leitura de longe): madeira avermelhada quase até a boca, carregador inclinado que emenda no
+ * guarda-mato, ferrolho reto com a bola ao lado e a luneta alta, presa em dois suportes.
+ */
+const MANNLICHER = {
+  wood: paint('#694529', 'polymer'),
+  top: paint('#583a23', 'polymer'),
+  butt: paint('#3f2618', 'polymer'),
+  steel: paint('#6d6c67', 'gunmetal'),
+  dark: paint('#2f3031', 'gunmetal'),
+  mount: paint('#4a4a48', 'gunmetal'),
+};
+export function mannlicherRifle(b: PartBuilder, o: V3): V3 {
+  const at = (dx: number, dy: number, dz = 0): V3 => [o[0] + dx, o[1] + dy, o[2] + dz];
+  const X: V3 = [0, 0, Math.PI / 2];
+  const { wood, top, butt, steel, dark, mount } = MANNLICHER;
+  // coronha: larga e caída, com o bico do punho; a ponta escurecida pelo uso
+  b.side(
+    [
+      [0.024, -0.106],
+      [0.133, -0.062],
+      [0.133, -0.019],
+      [0.024, -0.03],
+    ],
+    0.03,
+    wood,
+    at(0, 0),
+  );
+  b.side(
+    [
+      [0.012, -0.11],
+      [0.026, -0.1055],
+      [0.026, -0.0298],
+      [0, -0.034],
+    ],
+    0.031,
+    butt,
+    at(0, 0),
+  );
+  b.side(
+    [
+      [0.132, -0.0624],
+      [0.153, -0.062],
+      [0.168, -0.047],
+      [0.2, -0.041],
+      [0.2, -0.004],
+      [0.153, -0.021],
+      [0.132, -0.019],
+    ],
+    0.027,
+    wood,
+    at(0, 0),
+  );
+  // telha comprida, que afina até a ponta, e a guarda de cima
+  b.side(
+    [
+      [0.198, -0.041],
+      [0.289, -0.031],
+      [0.735, -0.013],
+      [0.735, 0],
+      [0.345, 0],
+      [0.23, -0.003],
+      [0.198, -0.004],
+    ],
+    0.031,
+    wood,
+    at(0, 0),
+  );
+  b.side(
+    [
+      [0.35, -0.001],
+      [0.735, -0.001],
+      [0.735, 0.01],
+      [0.4, 0.0115],
+      [0.35, 0.006],
+    ],
+    0.026,
+    top,
+    at(0, 0),
+  );
+  // carregador inclinado e guarda-mato
+  b.side(
+    [
+      [0.232, -0.036],
+      [0.232, -0.053],
+      [0.275, -0.055],
+      [0.291, -0.041],
+      [0.289, -0.03],
+    ],
+    0.018,
+    steel,
+    at(0, 0),
+  );
+  box(b, 0.034, 0.005, 0.011, steel, at(0.215, -0.059));
+  box(b, 0.005, 0.022, 0.011, steel, at(0.197, -0.049), [0, 0, 0.35]);
+  box(b, 0.004, 0.016, 0.005, dark, at(0.216, -0.048), [0, 0, -0.25]);
+  // culatra e o ferrolho reto, com a bola ao lado
+  cyl(b, 0.0115, 0.0125, 0.14, steel, at(0.278, 0.003), X, 6);
+  limb(b, at(0.221, 0.003, 0.004), at(0.221, 0, 0.03), 0.005, 0.005, steel);
+  egg(b, at(0.221, -0.001, 0.034), [0.0105, 0.0105, 0.0105], steel, 7);
+  box(b, 0.008, 0.016, 0.008, steel, at(0.21, 0.01), [0, 0, 0.4]);
+  // alça de mira, braçadeiras, cano à mostra e massa
+  box(b, 0.044, 0.005, 0.014, dark, at(0.374, 0.0135));
+  box(b, 0.013, 0.034, 0.034, steel, at(0.535, -0.0035));
+  box(b, 0.014, 0.028, 0.034, dark, at(0.722, -0.001));
+  cyl(b, 0.0065, 0.0075, 0.046, dark, at(0.753, 0), [0, 0, -Math.PI / 2], 6);
+  box(b, 0.008, 0.014, 0.005, dark, at(0.76, 0.011));
+  // luneta: ocular larga, tubo, objetiva, torre de regulagem e os dois suportes
+  const sy = 0.035;
+  cyl(b, 0.0095, 0.0125, 0.045, dark, at(0.191, sy), [0, 0, -Math.PI / 2], 9);
+  cyl(b, 0.0085, 0.0085, 0.12, dark, at(0.27, sy), X, 9);
+  cyl(b, 0.0112, 0.0112, 0.024, dark, at(0.339, sy), X, 9);
+  cyl(b, 0.0075, 0.0085, 0.013, steel, at(0.294, sy + 0.013), [0, 0, 0], 6);
+  box(b, 0.017, 0.042, 0.021, mount, at(0.242, 0.025));
+  box(b, 0.011, 0.042, 0.021, mount, at(0.313, 0.025));
+  return at(0.777, 0);
+}
+
+/**
  * Fuzil antitanque Godsal, pela foto de referência do responsável (1 px da foto = 0,000824): cano comprido e nu, culatra
  * recuada sobre a coronha de madeira escura, punho reto de madeira, alça na base do cano e a boca em corneta com dois
  * discos. Não tem bipé nem carregador à mostra.

@@ -4,7 +4,7 @@ import { HEAD_COLORS, type HeadLook } from './headgear.ts';
 import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, ring, slab, tube, type V3 } from './soldierPrims.ts';
 import { pilotArms, pilotHead, pilotLegs, pilotTorso, type VestKind } from './pilotSoldier.ts';
-import { antiTankRifle, boltRifle, currentArmy, epochArms, epochHead, epochLegs, epochTorso, type EpochArmy, type EpochLoad } from './epochSoldier.ts';
+import { antiTankRifle, boltRifle, currentArmy, epochArms, epochHead, epochLegs, epochTorso, mannlicherRifle, type EpochArmy, type EpochLoad } from './epochSoldier.ts';
 import { bren2, GUN_METAL, hk416, launcher, LENS, marksmanRifle, POLYMER, rocketCase, RPG_Y, RPG_Z } from './weapons.ts';
 
 /**
@@ -827,7 +827,7 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
     case 'at':
       return def('at', -0.2, () => arms({ r: [0.24, -0.022, 0.07], l: [0.375, 0.006, 0.062], er: [0.06, -0.14, 0.2], el: [0.2, -0.11, -0.05] }, (b) => antiTankRifle(b, RIFLE_BUTT)));
     case 'sniper':
-      return def('marksman', -0.5, () => arms(MARKSMAN_HANDS, (b) => boltRifle(b, RIFLE_BUTT, u.war, true)));
+      return def('marksman', -0.5, () => arms(MARKSMAN_HANDS, (b) => (u.war === 1 ? mannlicherRifle(b, RIFLE_BUTT) : boltRifle(b, RIFLE_BUTT, 2, true))));
     case 'scout':
     case 'spotter':
       return def('binoculars', -1.15, glasses, slung);
