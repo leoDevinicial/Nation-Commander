@@ -25,7 +25,7 @@ WAF = 'MRT MLI NER BFA SEN GIN CIV BEN'; IND = 'IND PAK BGD'
 BOTH = [('ALB', 'Albânia', 2, 80, 0), ('USA', 'Estados Unidos', 1, 0, 0), ('CAN', 'Canadá', 1, 0, 0), ('BRA', 'Brasil', 1, 0, 0), ('CHN', 'China', 1, 0, 0), ('AUS', 'Austrália', 1, 0, 0),
         ('FRA', 'França', 2, 0, 0), ('GBR', 'Reino Unido', 2, 65, .004), ('ITA', 'Itália', 2, 60, .002), ('JPN', 'Japão', 2, 60, .002), ('FIN', 'Finlândia', 2, 75, 0), ('POL', 'Polônia', 2, 0, 0),
         ('PRT', 'Portugal', 2, 90, 0), ('GRC', 'Grécia', 2, 60, .002), ('BGR', 'Bulgária', 2, 0, 0), ('ROU', 'Romênia', 2, 20, 0), ('BEL', 'Bélgica', 2, 30, 0),
-        ('ESP', 'Espanha', 3, 0, 0), ('ARG', 'Argentina', 3, 90, 0), ('MEX', 'México', 3, 40, 0), (IND, 'Índia Britânica', 3, 0, 0), ('SWE', 'Suécia', 3, 80, 0), (WAF, 'África Ocidental Francesa', 3, 0, 0),
+        ('ESP', 'Espanha', 2, 0, 0), ('ARG', 'Argentina', 3, 90, 0), ('MEX', 'México', 3, 40, 0), (IND, 'Índia Britânica', 3, 0, 0), ('SWE', 'Suécia', 3, 80, 0), (WAF, 'África Ocidental Francesa', 3, 0, 0),
         ('COD', 'Congo Belga', 3, 0, 0), ('ZAF', 'África do Sul', 3, 0, 0), ('ETH', 'Etiópia', 3, 0, 0), ('LBY', 'Líbia', 3, 0, 0)]
 SPEC = {1914: [('RUS', 'Império Russo', 0, 0, 0), ('OTT', 'Império Otomano', 2, 0, 0), ('DEU', 'Império Alemão', 2, 0, 0), ('AUH', 'Áustria-Hungria', 2, 0, 0), ('SRB', 'Sérvia', 2, 80, 0), ('THA', 'Sião', 2, 0, 0), ('IRN', 'Pérsia', 3, 0, 0)] + BOTH,
         1939: [('SUN', 'União Soviética', 0, 0, 0), ('TUR', 'Turquia', 2, 0, 0), ('DEU', 'Alemanha', 2, 0, 0), ('HUN', 'Hungria', 2, 25, 0), ('AUT', 'Áustria', 3, 25, 0), ('YUG', 'Iugoslávia', 2, 50, 0), ('THA', 'Tailândia', 2, 30, 0), ('IRN', 'Irã', 3, 0, 0), ('_MCK', 'Manchúria', 3, 0, 0)] + BOTH}

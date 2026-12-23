@@ -55,6 +55,7 @@ const HOME: Record<string, EuropeSite> = {
   ROU: 'blacksea',
   GRC: 'greece',
   PRT: 'iberia',
+  ESP: 'iberia',
   BRA: 'iberia',
   CAN: 'scandinavia',
   AUS: 'egypt',

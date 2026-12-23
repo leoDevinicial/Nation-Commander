@@ -39,6 +39,7 @@ const PHOTO: Record<string, readonly [readonly [string, number] | null, readonly
   BRA: same('BRA', 1.429),
   CAN: [['CAN-1', 2], ['CAN-2', 2]],
   CHN: [['CHN-1', 1.667], ['CHN-2', 1.5]],
+  ESP: [['ESP-1', 1.521], ['ESP-2', 1.499]],
   FIN: same('FIN', 1.639),
   FRA: same('FRA', 1.508),
   GBR: same('GBR', 2.016),

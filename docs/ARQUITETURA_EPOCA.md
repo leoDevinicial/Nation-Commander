@@ -15,7 +15,7 @@ Código: `src/game/render/models/europeHomes.ts`. Só aparência: nenhuma regra 
 | `central` | Alemanha, Áustria-Hungria (Áustria e Hungria) | bloco de aluguel alto, base rusticada, frontões, portal em arco, torreão de esquina; no campo, enxaimel |
 | `britain` | Reino Unido, Canadá, Austrália, Estados Unidos | fileira de tijolo, vergas brancas, janela saliente, chaminés com potes, jardinzinho |
 | `east` | Rússia, Polônia, Finlândia, Romênia, Bulgária, Sérvia, Japão, China | casa de troncos com janela entalhada; na cidade, reboco colorido e telhado de chapa |
-| `med` | Itália, Grécia, Portugal, Albânia, Otomano, Brasil, Sião | reboco claro, cantos de pedra, venezianas, telha cerâmica |
+| `med` | Itália, Grécia, Portugal, Espanha, Albânia, Otomano, Brasil, Sião | reboco claro, cantos de pedra, venezianas, telha cerâmica |
 
 **Provisório:** Japão, China, Sião, Império Otomano e Brasil usam a família da região em que começam no mapa Europa ou a
 mais próxima. Não é a arquitetura deles; se o responsável quiser, cada um ganha a sua.

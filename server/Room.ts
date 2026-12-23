@@ -164,7 +164,7 @@ export class Room {
   mapType: MapType | 'random' = 'continental';
   /** Como se vence (16/11): também por território (padrão) ou só por eliminação. */
   victoryMode: VictoryMode = 'territory';
-  /** Época (22/12): 1 = Grande Guerra (os 23 países de 1914, vitória só por eliminação). Só multijogador e contra a IA. */
+  /** Época (22/12): 1 = Grande Guerra (os 24 países de 1914, vitória só por eliminação). Só multijogador e contra a IA. */
   epoch: RoomEpoch = 0;
   /** Eventos globais (23/11): o anfitrião liga ou desliga na sala. */
   globalEvents = true;

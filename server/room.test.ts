@@ -686,8 +686,8 @@ describe('salas públicas', () => {
     const sim = room.sim!;
     expect(sim.territoryVictory).toBe(false);
     expect(sim.cityName(sim.hqOf(0)!)).toBe('Constantinopla');
-    // o mundo de fora são os outros 19, e ninguém chega aos mísseis em 1914
-    expect(room.national!.npcs).toHaveLength(19);
+    // o mundo de fora são os outros 20, e ninguém chega aos mísseis em 1914
+    expect(room.national!.npcs).toHaveLength(20);
     expect(room.national!.npcs.every((n) => greatWarOf(n.countryId)?.epoch === 1)).toBe(true);
     expect(sim.eraBlocker(0)).toMatch(/Grande Guerra/);
     // salvar e retomar mantém a época

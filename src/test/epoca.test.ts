@@ -18,8 +18,8 @@ const load = (y: number) => JSON.parse(y === 1914 ? w1914 : w1939) as Raw;
 describe('Grande Guerra: interface de época', () => {
   afterEach(() => setScenarioStart(null));
 
-  it('tem 23 países, cada um com bandeira e peça no mapa das duas épocas', () => {
-    expect(GREAT_WAR_NATIONS).toHaveLength(23);
+  it('tem 24 países, cada um com bandeira e peça no mapa das duas épocas', () => {
+    expect(GREAT_WAR_NATIONS).toHaveLength(24);
     expect([...flagIds].sort()).toEqual(GREAT_WAR_NATIONS.flatMap((n) => (n.choice ? [n.id, n.choice.key] : [n.id])).sort());
     for (const [i, year] of [1914, 1939].entries()) {
       const keys = new Set(load(year).features.map((f) => f.k));

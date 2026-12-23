@@ -9,7 +9,7 @@ import { Simulation } from '../sim/Simulation.ts';
 import type { MapData } from '../sim/types.ts';
 
 const W1 = (...c: string[]) => c.map((x) => `W1-${x}`);
-const SETS = [W1('DEU', 'GBR'), W1('AUH', 'SRB'), W1('FRA', 'DEU', 'RUS', 'OTT'), W1('SRB', 'GRC', 'BGR', 'ROU', 'ALB', 'OTT'), W1('GBR', 'DEU', 'ITA', 'AUH', 'RUS', 'USA'), W1('PRT', 'BRA', 'AUS', 'THA', 'CHN', 'JPN'), W1('BEL', 'FIN', 'POL', 'CAN')];
+const SETS = [W1('DEU', 'GBR'), W1('AUH', 'SRB'), W1('FRA', 'DEU', 'RUS', 'OTT'), W1('SRB', 'GRC', 'BGR', 'ROU', 'ALB', 'OTT'), W1('GBR', 'DEU', 'ITA', 'AUH', 'RUS', 'USA'), W1('PRT', 'BRA', 'AUS', 'THA', 'CHN', 'JPN'), W1('BEL', 'FIN', 'POL', 'CAN'), W1('ESP', 'FRA', 'PRT', 'GBR')];
 const make = (seed: number, countries: string[]) => generateMatchMap(seed, { nations: countries.length, type: 'europe', countries });
 
 /** O maior corpo de água (o mar aberto). */
@@ -44,6 +44,7 @@ describe('mapa Europa (Grande Guerra)', () => {
     expect(europeStarts(W1('GBR', 'DEU'))).toEqual(['britain', 'germany']);
     expect(europeStarts(W1('DEU', 'FRA', 'GBR', 'RUS'))).toEqual(['germany', 'france', 'britain', 'petersburg']);
     expect(europeStarts(W1('ITA', 'OTT'))).toEqual(['italy', 'anatolia']);
+    expect(europeStarts(W1('ESP', 'FRA'))).toEqual(['iberia', 'france']);
     // a Áustria-Hungria fica em casa e a Sérvia recua
     expect(europeStarts(W1('AUH', 'SRB'))[0]).toBe('adriatic');
     for (const a of GREAT_WAR_COUNTRIES) for (const b of GREAT_WAR_COUNTRIES) if (a !== b) expect(new Set(europeStarts([a.id, b.id])).size).toBe(2);

@@ -16,7 +16,8 @@ que seriam estreitas demais para uma base (Grã-Bretanha, Itália, Grécia, Dina
 
 ## Gerador (`shared/sim/europeMap.ts`)
 - **Países em casa:** `europeStarts` põe cada um na sua região. Com vizinhos apertados, alguém é deslocado para a região livre
-  mais próxima. Quem não é da Europa começa numa região do mapa (tabela `HOME`).
+  mais próxima. Na península Ibérica só cabe uma base: com Espanha e Portugal juntos, fica quem vem primeiro na sala e o outro vai para o
+  Oeste da França ou o Magrebe. Quem não é da Europa começa numa região do mapa (tabela `HOME`).
 - **Canais reservados** (`EUROPE_STRAITS`): nem base nem jazida pode aterrar um estreito; o mar é um só.
 - **Não é simétrico:** ilha e continente jogam diferente. Os recursos em volta da base são os mesmos para todos.
 - Cordilheiras com passos, petróleo e diamante em terra neutra (um de cada por nação), frio no norte e seco no sul.

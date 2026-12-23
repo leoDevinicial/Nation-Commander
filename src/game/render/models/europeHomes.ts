@@ -44,6 +44,7 @@ const COUNTRY_STYLE: Record<string, EpochStyle> = {
   ITA: 'med',
   GRC: 'med',
   PRT: 'med',
+  ESP: 'med',
   ALB: 'med',
   OTT: 'med',
   TUR: 'med',

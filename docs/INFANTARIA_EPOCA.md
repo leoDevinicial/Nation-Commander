@@ -26,7 +26,7 @@ Tropas a pé do modo Grande Guerra, pela imagem de exemplo do responsável (sold
 | Turbante de pano armado | Otomano |
 | Feltro de aba dobrada | Austrália |
 | Gorro de quatro pontas | Polônia |
-| Quepe | Japão, Brasil, China, Sião |
+| Quepe | Japão, Brasil, China, Sião, Espanha (cáqui de 1914; o capacete de aço só veio depois da guerra) |
 | Gorro de feltro claro | Albânia (escolha provisória) |
 
 A farda segue o **dono** da tropa: `setEpochArmies` recebe os países por vaga no começo da partida e a chave do modelo ganha

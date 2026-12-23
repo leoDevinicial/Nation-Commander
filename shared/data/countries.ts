@@ -46,7 +46,7 @@ export const COUNTRIES: readonly CountryProfile[] = [
   { id: 'IRQ', name: 'Iraque' },
 ];
 
-/** Grande Guerra: os 23 países de 1914 (a Segunda se alcança jogando, nunca é escolhida na sala). */
+/** Grande Guerra: os 24 países de 1914 (a Segunda se alcança jogando, nunca é escolhida na sala). */
 export const GREAT_WAR_COUNTRIES: readonly CountryProfile[] = GREAT_WAR_NATIONS.map((n) => ({ id: greatWarId(1, n.id), name: n.stages[0].name }));
 
 /** Época da sala: 0 = hoje; 1 = Grande Guerra, a partir de 1914. */

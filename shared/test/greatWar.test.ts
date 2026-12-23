@@ -7,9 +7,9 @@ import { greatWarOf } from '../data/greatWar.ts';
 import { sectorById, sectorsOf } from '../data/sectors.ts';
 import { countryBonus } from '../sim/countryBonus.ts';
 
-describe('Grande Guerra: os 23 países na partida', () => {
+describe('Grande Guerra: os 24 países na partida', () => {
   it('cada um tem capital, cidades sem repetir, região, bônus, tamanho e setor', () => {
-    expect(GREAT_WAR_COUNTRIES).toHaveLength(23);
+    expect(GREAT_WAR_COUNTRIES).toHaveLength(24);
     const seen = new Set<string>();
     for (const { id, name } of GREAT_WAR_COUNTRIES) {
       expect(isCountryId(id)).toBe(true);

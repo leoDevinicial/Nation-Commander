@@ -58,6 +58,8 @@ const W1: Record<string, Row> = {
   FIN: ['papakha', '#777b7a', '#54565a', { boot: true }],
   OTT: ['kabalak', '#8b7a56', '#94835d', {}],
   POL: ['rogatywka', '#697c90', '#5e7188', { boot: true }],
+  // cáqui de 1914 e quepe: o capacete de aço só chegou depois da guerra
+  ESP: ['kepi', '#8f8463', '#7d7356', { web: 'brown' }],
   JPN: ['kepi', '#8d7a4e', '#85724a', {}],
   BRA: ['kepi', '#8a7c56', '#7f7250', {}],
   CHN: ['kepi', '#66717e', '#5c6775', {}],
@@ -89,6 +91,7 @@ const W2: Record<string, Row> = {
   POL: ['pot', '#736e4f', '#5a5b44', {}],
   ROU: ['pot', '#766a4a', '#58573f', {}],
   GRC: ['pot', '#74694a', '#595a44', {}],
+  ESP: ['pot', '#776d4e', '#55563f', { boot: true, web: 'brown' }],
   BRA: ['pot', '#6f7053', '#565940', { web: 'canvas' }],
   ALB: ['felt', '#73715a', '#cfc8b4', {}],
 };

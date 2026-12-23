@@ -1,5 +1,5 @@
 /**
- * Os 23 países do modo Grande Guerra (escolha do responsável, 22/12): nome, governo, capital e entrada em cada guerra.
+ * Os 24 países do modo Grande Guerra (escolha do responsável, 22/12): nome, governo, capital e entrada em cada guerra.
  * A nação é escolhida na Primeira e evolui para a Segunda; seis mudam de nome no caminho. `iso` é o país de hoje
  * correspondente (a troca de época na sala usa). Na partida, cada etapa tem o próprio código (`W1-DEU`, `W2-SUN`): ver
  * `greatWarId` e `greatWarPlay.ts`. Só fatos de enciclopédia, com a data da declaração de guerra (ou
@@ -51,6 +51,7 @@ export const GREAT_WAR_NATIONS: readonly GreatWarNation[] = [
   n('ROU', 'ROU', s('Romênia', 'Reino da Romênia', 'Bucareste', 'Monarquia', '27 ago 1916'), s('Romênia', 'Reino da Romênia', 'Bucareste', 'Monarquia autoritária', '22 jun 1941')),
   n('GRC', 'GRC', s('Grécia', 'Reino da Grécia', 'Atenas', 'Monarquia', '27 jun 1917'), s('Grécia', 'Reino da Grécia', 'Atenas', 'Monarquia autoritária', '28 out 1940')),
   n('PRT', 'PRT', s('Portugal', 'República Portuguesa', 'Lisboa', 'República', '9 mar 1916'), s('Portugal', 'República Portuguesa', 'Lisboa', 'Ditadura (Estado Novo)', 'Neutro até o fim')),
+  n('ESP', 'ESP', s('Espanha', 'Reino da Espanha', 'Madri', 'Monarquia parlamentar', 'Neutra até o fim'), s('Espanha', 'Estado Espanhol', 'Madri', 'Ditadura militar', 'Não declarou guerra')),
   n('BRA', 'BRA', s('Brasil', 'Estados Unidos do Brasil', 'Rio de Janeiro', 'República', '26 out 1917'), s('Brasil', 'Estados Unidos do Brasil', 'Rio de Janeiro', 'Ditadura (Estado Novo)', '22 ago 1942')),
   n('CAN', 'CAN', s('Canadá', 'Domínio do Canadá', 'Ottawa', 'Domínio britânico', '4 ago 1914'), s('Canadá', 'Domínio do Canadá', 'Ottawa', 'Domínio britânico', '10 set 1939')),
   n('AUS', 'AUS', s('Austrália', 'Comunidade da Austrália', 'Melbourne', 'Domínio britânico', '4 ago 1914'), s('Austrália', 'Comunidade da Austrália', 'Camberra', 'Domínio britânico', '3 set 1939')),
@@ -71,12 +72,12 @@ export const greatWarByKey = (epoch: 1 | 2, key: string): GreatWarNation | undef
 export const GREAT_WAR_FIGURES: Record<1 | 2, Record<string, readonly [number, number?]>> = {
   1: {
     DEU: [67, 244.3], AUH: [50.6, 100.5], OTT: [23, 25.3], BGR: [4.8, 7.4], GBR: [46, 226.4], FRA: [39.8, 138.7], RUS: [173.2, 257.7], ITA: [35.6, 91.3],
-    USA: [96.5, 511.6], JPN: [55.1, 76.5], SRB: [4.5], BEL: [7.4], ROU: [7.7, 11.7], GRC: [4.8, 7.7], PRT: [6, 7.4], BRA: [25, 20.3], CAN: [7.2], AUS: [5],
+    USA: [96.5, 511.6], JPN: [55.1, 76.5], SRB: [4.5], BEL: [7.4], ROU: [7.7, 11.7], GRC: [4.8, 7.7], PRT: [6, 7.4], ESP: [20], BRA: [25, 20.3], CAN: [7.2], AUS: [5],
     CHN: [441.5, 243.7], THA: [8.4, 7], POL: [12.2], FIN: [3.2, 3.7], ALB: [0.8],
   },
   2: {
     DEU: [68.6, 351.4], AUT: [6.8, 24.2], HUN: [9.2, 24.3], TUR: [17.4], BGR: [6.6, 10.5], GBR: [47.5, 284.2], FRA: [42, 185.6], SUN: [167, 359], ITA: [43.4, 140.8],
-    USA: [130.5, 800.3], JPN: [71.9, 169.4], YUG: [16.1, 21.9], BEL: [8.4, 39.6], ROU: [15.6, 19.4], GRC: [7.1, 19.3], PRT: [7.6], BRA: [40.3], CAN: [11.3], AUS: [7],
+    USA: [130.5, 800.3], JPN: [71.9, 169.4], YUG: [16.1, 21.9], BEL: [8.4, 39.6], ROU: [15.6, 19.4], GRC: [7.1, 19.3], PRT: [7.6, 12.9], ESP: [25.3, 51.1], BRA: [40.3], CAN: [11.3], AUS: [7],
     CHN: [411.7, 320.5], THA: [15, 12.5], POL: [35.1, 76.6], FIN: [3.7, 12.7], ALB: [1.1],
   },
 };

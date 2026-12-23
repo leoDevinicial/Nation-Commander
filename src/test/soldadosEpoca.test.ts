@@ -27,12 +27,12 @@ describe('infantaria da Grande Guerra', () => {
       kabalak: ['OTT'],
       slouch: ['AUS'],
       rogatywka: ['POL'],
-      kepi: ['JPN', 'BRA', 'CHN', 'THA'],
+      kepi: ['JPN', 'BRA', 'CHN', 'THA', 'ESP'],
       felt: ['ALB'],
       pot: [],
     };
     for (const [h, list] of Object.entries(want)) for (const c of list) expect(epochArmy(`W1-${c}`)?.helmet, c).toBe(h);
-    expect(Object.values(want).flat()).toHaveLength(23);
+    expect(Object.values(want).flat()).toHaveLength(24);
   });
 
   it('todo país das duas etapas tem farda própria, não a de reserva', () => {

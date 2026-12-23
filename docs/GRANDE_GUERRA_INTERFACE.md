@@ -1,6 +1,6 @@
 # Grande Guerra (1914–1945): HUD e interface
 
-22/12: a pele da interface e o mapa-múndi. **23/12: o modo entrou na sala** (seção "Na sala e na partida"): os 23 países de 1914 já são
+22/12: a pele da interface e o mapa-múndi. **23/12: o modo entrou na sala** (seção "Na sala e na partida"): os 24 países de 1914 já são
 jogáveis; tropas, prédios e a virada para a Segunda ainda não existem. O jogo normal segue com a "Sala de Situação".
 
 **Ver:** criar uma sala (contra a IA ou multijogador) e escolher **Época → Grande Guerra (1914)**. Só para testar a pele numa partida comum,
@@ -36,13 +36,13 @@ Celular: `grande_guerra/5_celular_hud.webp` e `6_celular_mapa.webp`.
 - Molduras mais finas que as da referência, poucas nuvens, mais fino ainda no celular.
 - Bandeira só na ficha do país, a oficial da época; tropa, veículo e prédio nunca levam símbolo. Alemanha: tricolor imperial nas
   duas eras.
-- 23 países coloridos e com nome; o resto do mundo em cinza. Só números verdadeiros (ver "Dados, estudo e jornal").
+- 24 países coloridos e com nome; o resto do mundo em cinza. Só números verdadeiros (ver "Dados, estudo e jornal").
 
 ## Os países (lista do responsável, confirmada em 22/12)
 Império Alemão → Alemanha (Terceiro Reich); Áustria-Hungria → **Áustria ou Hungria, à escolha do jogador**; Império Otomano → Turquia; Bulgária; Reino Unido; França;
 Império Russo → União Soviética; Itália; Estados Unidos; Japão; Sérvia → Iugoslávia; Bélgica; Romênia; Grécia; Portugal; Brasil;
 Canadá; Austrália; China; Sião → Tailândia. Mais Polônia, Finlândia e
-Albânia, pedidas depois: 23 ao todo. A Albânia é independente em 1914 e está sob ocupação italiana em 1939 (peça própria, cor da Itália).
+Albânia, pedidas depois, e a Espanha (23/12): 24 ao todo. A Espanha não entrou em nenhuma das duas guerras; na partida joga como as outras. A Albânia é independente em 1914 e está sob ocupação italiana em 1939 (peça própria, cor da Itália).
 
 A escolha da Áustria-Hungria (decisão do responsável, 22/12) já está nos dados (`choice`, `secondWarPaths`), na ficha e no mapa de 1939;
 a tela que pergunta ao jogador entra com o avanço de era do modo.
@@ -53,7 +53,7 @@ a tela que pergunta ao jogador entra com o avanço de era do modo.
   Gothic na Segunda, OFL). Números sempre em Barlow Semi Condensed.
 - `EpochHud.tsx` (placa da nação, mostrador de agulha da aprovação, `EpochOr`), `EpochIcon.tsx` (ícones maciços),
   `EpochFlag.tsx` (bandeiras em SVG), `EpochMap.tsx` + `worldMap.ts` (mapa em canvas 2D).
-- `shared/data/greatWar.ts`: os 23 países nas duas eras.
+- `shared/data/greatWar.ts`: os 24 países nas duas eras.
 - `public/epoca/`: metal (`scripts/epoca-texturas.py`: mapa de altura iluminado, sem foto) e fronteiras
   (`scripts/epoca-fronteiras.py PASTA_DOS_ZIPS SAÍDA 1|2`, com os zips `ne_50m_admin_0_countries` e
   `ne_10m_admin_1_states_provinces` do Natural Earth, domínio público). Teste: `src/test/epoca.test.ts`.
@@ -82,9 +82,9 @@ datas do jornal: Wikipédia em inglês, [baixas da Primeira](https://en.wikipedi
 fatos de conhecimento geral; antes de publicar o modo, vale a revisão de alguém da área.
 
 ## Bandeiras (escolhidas pelo responsável, 23/12)
-Todas juntas em `grande_guerra/13_bandeiras.webp`. Vinte e um países usam as imagens que o responsável enviou, em `public/epoca/bandeiras` (480 px,
+Todas juntas em `grande_guerra/13_bandeiras.webp`. Vinte e dois países usam as imagens que o responsável enviou, em `public/epoca/bandeiras` (480 px,
 sem borda, na proporção de cada uma; tabela `PHOTO` em `EpochFlag.tsx`):
-- **Mudam na Segunda:** Canadá, Sião/Tailândia, Rússia/URSS, Áustria-Hungria → Hungria (ou Áustria), Albânia, China, Polônia (a da Segunda com a águia; a da Primeira é desenho, só as faixas) e Sérvia/Iugoslávia (a da
+- **Mudam na Segunda:** Espanha (reino; depois a da ditadura, com a águia), Canadá, Sião/Tailândia, Rússia/URSS, Áustria-Hungria → Hungria (ou Áustria), Albânia, China, Polônia (a da Segunda com a águia; a da Primeira é desenho, só as faixas) e Sérvia/Iugoslávia (a da
   Iugoslávia leva a estrela vermelha, dos anos finais da guerra; decisão do responsável).
 - **Iguais nas duas:** Reino Unido, Grécia, Austrália, Brasil (21 estrelas, contadas na imagem), França, Itália, Bélgica, Estados Unidos, Turquia,
   Portugal, Bulgária, Romênia e Finlândia.
@@ -101,6 +101,7 @@ aparece ao aproximar. Rússia e URSS vão em uma linha só, inclinadas 8° no ei
 Mapa Europa, só desta época: `docs/MAPA_EUROPA.md`.
 
 ## Limites conhecidos
+- O protetorado espanhol no norte do Marrocos não está separado no mapa-múndi (aparece com o Marrocos francês).
 - As fronteiras são aproximadas: juntam países e províncias atuais, com alguns recortes à mão (Corredor Polonês, Carélia, Petsamo).
 - Só os países que existem no jogo de hoje têm diplomacia na ficha; os outros dizem "Fora desta partida".
 - O nome da capital sobre o mapa 3D, os nomes das eras nos botões, os prédios e as tropas ainda são os do jogo normal.
