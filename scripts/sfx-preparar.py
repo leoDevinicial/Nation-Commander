@@ -123,6 +123,11 @@ MORE = [
     ('epoca-mannlicher-m1895', 'grande-guerra/mannlicher-m1895-tiro', 0.02, 2.8, 1.3, -28, 0),
     ('epoca-godsal', 'grande-guerra/godsal-tiro', 0.17, 3.2, 1.5, -26, 0),
     ('epoca-renault-ft17', 'grande-guerra/renault-ft17-tiro', 0.0, 2.6, 1.3, -27, 0),
+    # Minas Geraes: os quatro disparos da gravação, um por variação
+    ('epoca-minas-geraes-1', 'grande-guerra/minas-geraes-tiro', 0.08, 2.75, 1.2, -22, 0),
+    ('epoca-minas-geraes-2', 'grande-guerra/minas-geraes-tiro', 2.81, 5.9, 1.4, -22, 0),
+    ('epoca-minas-geraes-3', 'grande-guerra/minas-geraes-tiro', 6.13, 8.45, 1.0, -22, 0),
+    ('epoca-minas-geraes-4', 'grande-guerra/minas-geraes-tiro', 8.53, 11.7, 1.4, -16, 0),
     # duas rajadas de ~0,6 s (a do jogo): a segunda da gravação inteira e o fim da primeira, cortada no começo de um tiro
     ('epoca-belleville-1', 'grande-guerra/belleville-rajada', 2.475, 4.1, 0.7, -21, 0),
     ('epoca-belleville-2', 'grande-guerra/belleville-rajada', 0.45, 2.0, 0.7, -21, 0),
@@ -222,7 +227,8 @@ COUNTDOWNS = [
     ('espaco-contagem-es', 'voz-contagem/voz-contagem-es-1', 4.34, 12.0),
 ]
 
-# loops sem emenda: (saída, original, início s, fim s, cruz s, média alvo dB, estéreo, intro)
+# loops sem emenda: (saída, original, início s, fim s, cruz s, média alvo dB, estéreo, intro[, nivelar])
+# `nivelar`: tira o vaivém lento de volume da gravação (o navio que passa pelo microfone) antes de fechar o laço
 LOOPS = [
     ('sirene-loop-1', 'sirene-ataque-aereo/sirene-ataque-aereo-2', 3.0, 9.0, 0.5, -19, False, True),
     ('sirene-loop-2', 'sirene-ataque-aereo/sirene-ataque-aereo-4', 1.5, 9.0, 0.5, -19, False, True),
@@ -243,6 +249,8 @@ LOOPS = [
     ('motor-rodas-2', 'motor-rodas/motor-rodas-2', 1.5, 6.0, 0.5, -20, False, False),
     # motor do caminhão de 1914 (Grande Guerra): 16 s, para a repetição não aparecer
     ('epoca-motor-m1914', 'grande-guerra/krupp-m1914-motor', 1.5, 17.5, 0.8, -20, False, False),
+    # máquinas do Minas Geraes: a gravação cresce e some 10 dB (passagem); o trecho forte, nivelado
+    ('epoca-minas-geraes-motor', 'grande-guerra/minas-geraes-motor', 5.0, 15.5, 0.8, -20, False, False, True),
     *[(f'navio-navegando-{i}', f'navio-navegando/navio-navegando-{i}', 1.0, 9.6, 0.8, -20, False, False) for i in (1, 2)],
     # lote 38: obra em andamento, mono; só o trecho uniforme (o começo e o fim dos arquivos oscilam ~20 dB)
     ('obra-1', 'obra/obra-1', 3.0, 8.5, 0.5, -20, False, False),
@@ -261,12 +269,16 @@ def decode(path: str, stereo: bool) -> 'np.ndarray':
     return np.frombuffer(raw, np.float32).reshape(-1, ch).copy()
 
 
-def make_loop(name, src, start, end, cross, target, stereo, intro) -> None:
+def make_loop(name, src, start, end, cross, target, stereo, intro, even=False) -> None:
     """Loop sem emenda: os últimos `cross` s do trecho viram uma mistura com o que vem antes de `start`."""
     import numpy as np
 
     sr = 44100
     x = decode(os.path.normpath(os.path.join(SRC, src + '.mp3')), stereo)
+    if even:
+        w = int(1.2 * sr)
+        env = np.sqrt(np.convolve((x**2).mean(axis=1), np.hanning(w) / np.hanning(w).sum(), 'same'))
+        x = (x / np.maximum(env, 1e-3)[:, None] * 0.1).astype(np.float32)
     a, b, n = int(start * sr), int(end * sr), int(cross * sr)
     body = x[a:b].copy()
     fade = np.linspace(0, 1, n, dtype=np.float32)[:, None]

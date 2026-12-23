@@ -122,7 +122,9 @@ Pelas três imagens de referência do responsável, **sem a bandeira hasteada** 
   superestrutura), erguem os canos e recuam. Só atiram as que alcançam o alvo (`UnitVisual.batteriesOn`): cinco pelo través, uma após a
   outra. O dano da simulação é um só por salva; a quantidade de granadas é visual.
 - **Efeitos:** granada `big_shell` (mesmo arco e tempo do obus), fumaça de carvão (`UnitModel.funnels`, `Effects.funnelSmoke`), mais
-  forte andando; movimento pesado (`SHIP_PROFILES.capital`). O tiro usa a gravação do canhão da fragata até haver uma própria.
+  forte andando; movimento pesado (`SHIP_PROFILES.capital`).
+- **Som:** duas gravações enviadas pelo responsável: o tiro (`battleship_gun`, os quatro disparos do arquivo viram quatro variações,
+  uma a cada duas torres da salva; mais forte que a fragata, abaixo do obuseiro) e as máquinas (motor `battleship`, em laço, só andando).
 - **Regras (valores provisórios):** 2.400 de vida, dano 200, alcance 21, um tiro a cada 5 s, velocidade 3,2 (o mais lento), 10
   tripulantes, pesquisa Guerra Naval, tecla K. Atinge navios e construções na costa; não atinge submarino, avião nem tropa em terra. A
   IA faz um só, depois das escoltas, quando o alvo fica além-mar e há recursos.

@@ -205,7 +205,7 @@ const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
   rocket_artillery: 'wheeled',
   transport_ship: 'naval',
   frigate: 'naval',
-  battleship: 'naval',
+  battleship: 'battleship',
   aircraft_carrier: 'naval',
   cargo_ship: 'naval',
   fishing_boat: 'naval',
@@ -1835,7 +1835,8 @@ export class GameRuntime {
           for (const barrel of [0, 1])
             this.projectiles.fire('big_shell', { x: tp.x + (n ? spread() : 0), y: 0.5, z: tp.y + (n ? spread() : 0) }, (pos, dir) => {
               v.fireBattery(i, barrel, pos, dir);
-              if (n && !barrel) audio.playAt('naval_gun', pos.x, pos.z);
+              // uma a cada duas torres: a gravação já tem o peso e a cauda de um disparo inteiro
+              if (n && n % 2 === 0 && !barrel) audio.playAt('battleship_gun', pos.x, pos.z);
             }, n * 0.24 + barrel * 0.05);
         });
       } else {
@@ -4580,7 +4581,7 @@ export class GameRuntime {
    */
   private updateEngineSound(): void {
     const L = { x: this.cameraCtl.target.x, y: this.cameraCtl.target.z, dist: this.cameraCtl.distance, yaw: this.cameraCtl.yaw };
-    const sum: Record<EngineClass, { g: number; p: number }> = { tracked: { g: 0, p: 0 }, wheeled: { g: 0, p: 0 }, epoch_wheeled: { g: 0, p: 0 }, naval: { g: 0, p: 0 }, construction: { g: 0, p: 0 } };
+    const sum: Record<EngineClass, { g: number; p: number }> = { tracked: { g: 0, p: 0 }, wheeled: { g: 0, p: 0 }, epoch_wheeled: { g: 0, p: 0 }, naval: { g: 0, p: 0 }, battleship: { g: 0, p: 0 }, construction: { g: 0, p: 0 } };
     if (!this.paused)
       for (const u of this.units.values()) {
         // Grande Guerra: o blindado e o caminhão antiaéreo de 1914 têm o motor da época
@@ -4609,7 +4610,7 @@ export class GameRuntime {
     }
     for (const id of this.buildProgress.keys()) if (!this.buildings.has(id)) this.buildProgress.delete(id);
     const mix = (s: { g: number; p: number }) => ({ level: 1 - Math.exp(-s.g * 0.9), pan: s.g > 0 ? s.p / s.g : 0 });
-    audio.setEngines({ tracked: mix(sum.tracked), wheeled: mix(sum.wheeled), epoch_wheeled: mix(sum.epoch_wheeled), naval: mix(sum.naval), construction: mix(sum.construction) });
+    audio.setEngines({ tracked: mix(sum.tracked), wheeled: mix(sum.wheeled), epoch_wheeled: mix(sum.epoch_wheeled), naval: mix(sum.naval), battleship: mix(sum.battleship), construction: mix(sum.construction) });
   }
 
   /** Sons de um evento da simulação (o serviço descarta o que está longe ou excede as vozes). */
@@ -4645,9 +4646,11 @@ export class GameRuntime {
                         ? this.isEpoch
                           ? 'belleville_mg'
                           : 'apc_gun'
-                        : attacker.visual.type === 'frigate' || attacker.visual.type === 'battleship'
+                        : attacker.visual.type === 'frigate'
                           ? 'naval_gun'
-                          : attacker.visual.type === 'submarine' || attacker.visual.type === 'missile_submarine'
+                          : attacker.visual.type === 'battleship'
+                            ? 'battleship_gun'
+                            : attacker.visual.type === 'submarine' || attacker.visual.type === 'missile_submarine'
                             ? 'torpedo'
                             : attacker.visual.type === 'sniper'
                               ? this.isEpoch
