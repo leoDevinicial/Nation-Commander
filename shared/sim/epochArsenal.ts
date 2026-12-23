@@ -27,7 +27,7 @@ const UNITS_1914: ReadonlySet<UnitType> = new Set([
   'fishing_boat',
 ]);
 
-const AIRCRAFT_1914: ReadonlySet<AircraftType> = new Set(['fighter', 'bomber', 'zeppelin']);
+const AIRCRAFT_1914: ReadonlySet<AircraftType> = new Set(['fighter', 'recon', 'bomber', 'zeppelin']);
 
 const BUILDINGS_OUT: ReadonlySet<BuildingType> = new Set([
   'aa_battery',

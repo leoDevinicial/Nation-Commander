@@ -145,12 +145,12 @@ normal: a tabela única é `shared/sim/epochArsenal.ts`, lida pelos auxiliares d
 - **Prédios abertos desde o começo:** Centro de Pesquisa, Base Aérea, residencial, mercado, refinaria, siderúrgica, hospital e
   universidade, entre os outros que esperavam a era.
 - **Não existe no modo (servidor recusa, painel esconde):** Tanque Moderno, artilharia autopropulsada, lança-foguetes, forças
-  especiais, submarino lançador, porta-aviões, reconhecimento, cargueiro aéreo, C-5, drone, mísseis, nuclear, 5G, espaço,
+  especiais, submarino lançador, porta-aviões, cargueiro aéreo, C-5, drone, mísseis, nuclear, 5G, espaço,
   energia solar, eólica e hidrelétrica, bateria antiaérea fixa e obstáculo antitanque. As pesquisas dessas coisas também somem, e
   uma melhoria nunca cobra uma pesquisa que não existe (`UpgradeWorld.epoch`).
 - **Textos de 1914:** `src/ui/epoch/arsenal.ts`.
 - **IA:** usa tanque, antitanque, engenheiro, blindado e obuseiro; guarda conhecimento para a aviação depois de quatro pesquisas
-  de base (`AI_1914_BASE_TECHS`) e não espera o avião de reconhecimento. Medição: `EPOCH=1 ARSENAL_LOG=1 npx tsx
+  de base (`AI_1914_BASE_TECHS`) e, desde o R.E.8, faz primeiro o avião de reconhecimento. Medição: `EPOCH=1 ARSENAL_LOG=1 npx tsx
   scripts/sim-economia.ts 1 25 hard`. Nas partidas 1×1 medidas (17 a 25 min) ela pesquisou a aviação, mas a partida acabou antes do
   primeiro avião; o uso dos aviões está provado só em teste (`shared/test/epochArsenal.test.ts`).
 - **Provisório:** custos e ritmo ainda são os do jogo normal. Base Aérea e Centro de Pesquisa ainda têm a cara moderna.
@@ -203,6 +203,18 @@ Referência: só a pintura mandada pelo responsável (dirigível cinza-arroxeado
   anuncia o inimigo ao ser avistado. Amarrado ou caindo, os motores calam. O tiro contra ele é o do Krupp-Daimler.
 - IA: faz um depois do bombardeiro. Testes: `shared/test/zeppelin.test.ts` e `src/test/zepelimEpoca.test.ts`.
 
-## 12. Falta
+## 12. Reconhecimento R.E.8 (23/12)
+`buildRe8` em `epochAircraft.ts` (`airframe('re8')`), pelas imagens do responsável, sem escarapelas nem números: asa de cima
+bem mais comprida que a de baixo, motor em V à mostra com a tomada de ar em cima, dois escapamentos altos à frente da asa,
+hélice de quatro pás, cauda que sobe, dois lugares (o observador olha para trás, no aro com a metralhadora).
+- **Escala** do Snipe (1,37× a envergadura dele); cerca de 6,6 mil triângulos de perto. No pátio, 10% menor para caber na vaga
+  (`RE8_PAD`). Cor da nação: leme, faixa da fuselagem e pontas da asa de cima.
+- **Na partida:** ocupa a vaga `recon`, com as regras do reconhecimento do jogo normal (revela a área por 40 s e registra os
+  edifícios vistos). Voo próprio (`spotter`: curva larga e calma). Não larga bombas. A IA de 1914 volta a fazer um antes dos caças.
+- **Som** (gravação do responsável): a passagem, na saída e quando ele passa perto da câmera.
+- **Inventado ou deduzido** (as fotos não mostram): interior das cabines, traseira do aro, tom exato da tela.
+- Teste: `src/test/aviaoEpoca.test.ts`.
+
+## 13. Falta
 Os outros navios de 1914 (cargueiro a vapor, pesqueiro e barco
-de desembarque), o avião de reconhecimento e a equipe da Vickers. As versões de 1939.
+de desembarque) e a equipe da Vickers. As versões de 1939.

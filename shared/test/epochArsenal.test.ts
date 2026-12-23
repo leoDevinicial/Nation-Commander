@@ -49,7 +49,7 @@ describe('arsenal da Primeira Grande Guerra', () => {
     const sim = match(true);
     for (const b of ['missile_silo', 'nuclear_plant', 'space_center', 'solar_farm', 'iron_dome'] as BuildingType[]) expect(sim.placementError(0, b, { cx: 10, cy: 10 }), b).toBe(NOT_1914);
     for (const b of ['airbase', 'research_center', 'residential'] as BuildingType[]) expect(sim.placementError(0, b, { cx: 10, cy: 10 }) ?? '', b).not.toMatch(/era|1914/i);
-    expect((['fighter', 'bomber', 'zeppelin', 'drone', 'airlifter', 'recon'] as AircraftType[]).map((a) => aircraftEra(a, true) < NEVER)).toEqual([true, true, true, false, false, false]);
+    expect((['fighter', 'bomber', 'zeppelin', 'drone', 'airlifter', 'recon'] as AircraftType[]).map((a) => aircraftEra(a, true) < NEVER)).toEqual([true, true, true, false, false, true]);
   });
 
   it('cada pesquisa militar oferecida libera uma tropa da época; as outras não existem', () => {
@@ -96,7 +96,7 @@ describe('arsenal da Primeira Grande Guerra', () => {
     expect(AIRCRAFT_TYPES.every((a) => aircraftEra(a) >= 3)).toBe(true);
   });
 
-  it('a IA monta os biplanos, sem avião de reconhecimento, e ataca o alvo que já viu', () => {
+  it('a IA monta o avião de reconhecimento e os biplanos, e ataca o alvo que já viu', () => {
     const sim = new Simulation({ map: flatMap(36), playerCount: 2, startingUnits: [] });
     sim.countries = ['W1-GBR', 'W1-DEU'];
     const techs = ['military_aviation', 'logistics', 'rapid_training'];
@@ -120,7 +120,7 @@ describe('arsenal da Primeira Grande Guerra', () => {
     }
     expect(done).toContain('fighter');
     expect(done).toContain('bomber');
-    expect(done).not.toContain('recon');
+    expect(done).toContain('recon');
     expect(done).toContain('missão:strike');
   }, 30_000);
 

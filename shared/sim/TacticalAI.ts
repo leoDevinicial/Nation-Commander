@@ -926,8 +926,7 @@ export class TacticalAI {
       const has = (t: AircraftType) => planes.filter((a) => a.type === t).length;
       // drone de ataque (23/11): da Era Digital em diante, até 2 na base (o servidor diz se pode)
       const want: AircraftType | null =
-        // em 1914 ainda não há avião de reconhecimento: direto aos caças
-        has('recon') === 0 && !sim.greatWar
+        has('recon') === 0
           ? 'recon'
           : has('fighter') < 2
             ? 'fighter'

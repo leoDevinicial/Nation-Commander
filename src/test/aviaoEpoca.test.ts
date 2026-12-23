@@ -104,3 +104,41 @@ describe('Bombardeiro da Primeira Guerra (Handley Page V/1500, 23/12)', () => {
     expect(af.anchors.tipZ).toBeGreaterThan(airframe('snipe').anchors.tipZ * 2);
   });
 });
+
+describe('Reconhecimento da Primeira Guerra (R.E.8, 23/12)', () => {
+  setModelDetail('standard');
+  const af = airframe('re8');
+
+  it('cabe no orçamento de triângulos, leva a cor da nação e é maior que o Snipe', () => {
+    let n = 0;
+    for (const l of [af.fixed, ...af.parts.map((p) => p.layers), ...af.legs.map((p) => p.layers)]) n += tris(l.body) + tris(l.accent) + tris(l.glass);
+    expect(n).toBeGreaterThan(4000);
+    expect(n).toBeLessThan(6700);
+    expect(tris(af.layers.accent)).toBeGreaterThan(0);
+    expect(af.anchors.tipZ / airframe('snipe').anchors.tipZ).toBeCloseTo(1.78 / 1.3, 2);
+  });
+
+  it('a asa de cima passa bem da de baixo e os escapamentos sobem acima dela, à frente', () => {
+    const p = af.fixed.body.getAttribute('position');
+    let low = 0;
+    let stack = 0;
+    for (let i = 0; i < p.count; i++) {
+      const [x, y, z] = [p.getX(i) / af.scale, p.getY(i) / af.scale, Math.abs(p.getZ(i)) / af.scale];
+      if (y < 0) low = Math.max(low, z);
+      if (z < 0.15 && x > 0.37) stack = Math.max(stack, y);
+    }
+    expect(low).toBeLessThan(1.45);
+    expect(af.anchors.tipZ / af.scale - low).toBeGreaterThan(0.3);
+    expect(stack).toBeGreaterThan(0.5);
+  });
+
+  it('hélice livre do chão, trem fixo e o patim no mesmo chão das rodas', () => {
+    const t = af.anchors.tail!;
+    const h = t.r - t.axle[0] * Math.sin(t.pitch) - t.axle[1] * Math.cos(t.pitch);
+    const low = (g: THREE.BufferGeometry) => box(g.clone().rotateZ(t.pitch).translate(0, h, 0)).min.y;
+    expect(Math.abs(low(af.gear.body))).toBeLessThan(0.02);
+    expect(Math.abs(low(af.fixed.body))).toBeLessThan(0.03);
+    expect(low(af.parts.find((q) => q.role === 'prop')!.layers.body)).toBeGreaterThan(0.1);
+    expect(af.legs[0]!.travel).toBe(0);
+  });
+});

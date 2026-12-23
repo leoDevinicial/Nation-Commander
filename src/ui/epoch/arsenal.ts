@@ -41,7 +41,7 @@ const BUILDING_TEXT: Partial<Record<BuildingType, Partial<Text>>> = {
     description:
       'Oficinas e campo de provas: pesquisa o que libera tropas novas (tanque, antitanque, engenheiro, antiaérea, franco atirador e espião). A pesquisa anda com os 3 pesquisadores e acelera com o orçamento nacional de P&D.',
   },
-  airbase: { description: 'Pista e hangar para 4 aeronaves. Produz caças, bombardeiros e zepelins (até 2 por nação); com um zepelim inimigo à vista, os caças prontos decolam sozinhos. Cada aeronave exige um piloto (recruta) e consome petróleo por missão e manutenção.' },
+  airbase: { description: 'Pista e hangar para 4 aeronaves. Produz caças, aviões de reconhecimento, bombardeiros e zepelins (até 2 por nação); com um zepelim inimigo à vista, os caças prontos decolam sozinhos. Cada aeronave exige um piloto (recruta) e consome petróleo por missão e manutenção.' },
 };
 
 const RESEARCH_TEXT: Partial<Record<MilitaryResearchId, Partial<Text>>> = {

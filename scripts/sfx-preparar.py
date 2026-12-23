@@ -137,6 +137,8 @@ MORE = [
     # Handley Page V/1500: o trecho mais forte da decolagem cai aos ~3 s, com o líder saindo do chão
     ('epoca-handley-decolando', 'grande-guerra/handley-page-decolando', 8.0, 19.5, 3.5, -24, 0.8),
     ('epoca-handley-voando', 'grande-guerra/handley-page-voando', 0.1, 19.6, 0.3, -22, 0.05),
+    # R.E.8: a passagem, com a chegada mais curta para o pico bater com o avião em cima da câmera
+    ('epoca-re8-passagem', 'grande-guerra/re8-passagem', 7.2, 18.5, 3.5, -24, 0.4),
     # zepelim: a passagem inteira da gravação (chega, passa e some), sem o quase silêncio das pontas
     ('epoca-zepelim-passagem', 'grande-guerra/zepelim-passagem', 3.5, 20.5, 3.5, -24, 1.0),
     *[(f'explosao-pequena-{i}', f'explosao-pequena/explosao-pequena-{i}', 0.0, 1.0, 0.35, -19, 0) for i in range(1, 5)],
