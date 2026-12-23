@@ -65,13 +65,14 @@ datas do jornal: Wikipédia em inglês, [baixas da Primeira](https://en.wikipedi
 fatos de conhecimento geral; antes de publicar o modo, vale a revisão de alguém da área.
 
 ## Bandeiras (escolhidas pelo responsável, 23/12)
-Todas juntas em `grande_guerra/13_bandeiras.webp`. Quinze países usam as imagens que o responsável enviou, em `public/epoca/bandeiras` (480 px,
+Todas juntas em `grande_guerra/13_bandeiras.webp`. Dezenove países usam as imagens que o responsável enviou, em `public/epoca/bandeiras` (480 px,
 sem borda, na proporção de cada uma; tabela `PHOTO` em `EpochFlag.tsx`):
-- **Mudam na Segunda:** Canadá, Sião/Tailândia, Rússia/URSS, Áustria-Hungria → Hungria (ou Áustria), Albânia.
-- **Iguais nas duas:** Grécia, Austrália, Brasil, França, Itália, Bélgica, Estados Unidos, Turquia; o Reino Unido sai do cantão da do Canadá.
-- **Continuam em desenho próprio:** Alemanha (tricolor) e Japão (já combinados) e as que não vieram: Bulgária, Sérvia/Iugoslávia, Romênia,
-  Portugal, China, Polônia e Finlândia.
-- A do Brasil é a atual, de 27 estrelas (a de 1889–1960 tinha 21); foi a escolhida. Conferir a licença das imagens antes de publicar o modo.
+- **Mudam na Segunda:** Canadá, Sião/Tailândia, Rússia/URSS, Áustria-Hungria → Hungria (ou Áustria), Albânia, China e Sérvia/Iugoslávia (a da
+  Iugoslávia leva a estrela vermelha, dos anos finais da guerra; decisão do responsável).
+- **Iguais nas duas:** Reino Unido, Grécia, Austrália, Brasil (21 estrelas, contadas na imagem), França, Itália, Bélgica, Estados Unidos, Turquia,
+  Portugal, Bulgária e Romênia.
+- **Em desenho próprio:** Alemanha (tricolor), Japão, Polônia e Finlândia.
+- Conferir a licença das imagens antes de publicar o modo.
 
 ## Nomes no mapa
 O lugar e o tamanho dos nomes são calculados, não postos à mão: `scripts/epoca-nomes.py public/epoca src/ui/epoch/mapLabels.json`
