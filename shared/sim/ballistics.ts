@@ -28,6 +28,12 @@ export const howitzerFlight = (distance: number): number => HOWITZER_FLIGHT.base
 /** O torpedo leva sempre 1 s (o tempo da gravação). */
 export const TORPEDO_SECONDS = 1;
 
+/**
+ * Cargas de profundidade do contratorpedeiro (23/12, só na Grande Guerra): a única arma de navio de superfície contra
+ * submarino. Alcance curto (o navio precisa chegar quase em cima) e `flight` segundos entre o lançamento e a explosão.
+ */
+export const DEPTH_CHARGE = { damage: 130, range: 4, cooldown: 3.5, flight: 2 } as const;
+
 /** Blindado: três rajadas por tiro, com este intervalo em segundos; cada uma leva um terço do dano. */
 export const APC_BURST = { count: 3, gap: 0.3 } as const;
 
@@ -65,10 +71,10 @@ function flightSeconds(type: UnitType | null, distance: number, epoch: boolean):
 /**
  * Ticks até cada impacto de um disparo (`null` = construção). Arredonda para cima e soma um tick: o aviso do tiro pode
  * esperar o próximo snapshot, e a vida nunca pode cair antes de o projétil chegar. Na Grande Guerra (`epoch`), a
- * infantaria antitanque usa fuzil, não foguete: a bala chega na velocidade do fuzil.
+ * infantaria antitanque usa fuzil, não foguete: a bala chega na velocidade do fuzil. `depth`: carga de profundidade.
  */
-export function shotImpacts(type: UnitType | null, distance: number, epoch = false): number[] {
-  const first = flightSeconds(type, distance, epoch);
+export function shotImpacts(type: UnitType | null, distance: number, epoch = false, depth = false): number[] {
+  const first = depth ? DEPTH_CHARGE.flight : flightSeconds(type, distance, epoch);
   const n = type === 'apc' ? APC_BURST.count : 1;
   return Array.from({ length: n }, (_, i) => Math.ceil((first + i * APC_BURST.gap) * TICK_RATE - 1e-6) + 1);
 }

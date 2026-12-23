@@ -63,7 +63,7 @@ import { countryName } from '../../../shared/data/countries.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { buildingEffects, formatUsd as usdShort, maxLevelOf, specDef, upgradeTrack } from '../../../shared/sim/upgrades.ts';
 import { effectiveEra, effectiveMilitaryResearch, effectivePopCap, effectiveTechs, isSandboxMatch, timeText } from '../../state/sandbox.ts';
-import { buildingText, isGreatWarMatch, militaryResearchText, unitText, unlockedBy, useGreatWarMatch } from '../epoch/arsenal.ts';
+import { buildingText, isGreatWarMatch, militaryResearchText, unitText, unlockedBy, useGreatWarMatch, unitName } from '../epoch/arsenal.ts';
 import { BUILDING_ERA, ERAS, NEVER, UNIT_ERA, buildingEra, unitEra, eraPhrase, eraTitle, type Era } from '../../../shared/sim/eras.ts';
 import { POWER_GEN, POWER_USE, powerUse } from '../../../shared/sim/power.ts';
 import { MARKET, MARKET_RESOURCES, marketPrice, marketQuote, marketBuyPrice, marketBuyQuote } from '../../../shared/sim/market.ts';
@@ -272,7 +272,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
             <div>
               <div className="flex items-center gap-2 text-sm font-semibold">
                 <span className="inline-block h-3 w-3 rounded-sm" style={{ background: factionColor(inspected.owner) }} aria-hidden />
-                {inspected.kind === 'unit' ? UNITS[inspected.type as UnitType].label : BUILDINGS[inspected.type as BuildingType].label}
+                {inspected.kind === 'unit' ? unitName(inspected.type as UnitType) : BUILDINGS[inspected.type as BuildingType].label}
                 <span className="text-xs text-red-300">(rival)</span>
               </div>
               <HpLine hp={inspected.hp} max={inspected.maxHp} />
@@ -708,7 +708,7 @@ function EraButton({ runtime }: { runtime: GameRuntime }) {
           ? 'verba insuficiente'
           : null;
   const unlocks = [
-    ...(Object.keys(UNIT_ERA) as UnitType[]).filter((u) => UNIT_ERA[u] === to && !UNITS[u].epochOnly).map((u) => UNITS[u].label),
+    ...(Object.keys(UNIT_ERA) as UnitType[]).filter((u) => UNIT_ERA[u] === to && !UNITS[u].epochOnly).map((u) => unitName(u)),
     ...(Object.keys(BUILDING_ERA) as BuildingType[]).filter((b) => BUILDING_ERA[b] === to).map((b) => BUILDINGS[b].label),
   ];
   return (
@@ -910,7 +910,7 @@ function ProduceButtons({ runtime, b }: { runtime: GameRuntime; b: SelectedBuild
             b={b}
             unit={u}
             hotkey={def.hotkey}
-            label={def.label}
+            label={unitName(u)}
             onRun={() => runtime.produce(u)}
             title={`${unitText(u, epoch).label} — ${unitText(u, epoch).description}\nTripulação: ${recruitsFor(u)} recruta${recruitsFor(u) > 1 ? "s" : ""}${def.carrierFighters ? ` (com ${def.carrierFighters} pilotos)` : ""} (reserva: ${recruits})${def.cargo ? ` · Leva ${def.cargo.infantry} a pé${def.cargo.vehicles ? ` e ${def.cargo.vehicles} veículos` : ""}` : ""} · Tempo: ${timeText(def.buildSeconds)} · Vida: ${def.maxHp} · Dano: ${def.weapon.damage} · Alcance: ${def.weapon.range} · Visão: ${def.sight}${counterText(u)}`}
           />
@@ -986,7 +986,7 @@ function ResearchButtons({ runtime, b }: { runtime: GameRuntime; b: SelectedBuil
               const why = blocker ?? (!canAfford(resources, def.cost) ? 'recursos insuficientes' : kpShort ? `conhecimento insuficiente (${Math.floor(knowledge)} de ${kp}): forme mais em escolas e universidades` : 'caixa do país sem saldo');
               useHudStore.getState().pushEvent({ tick: useHudStore.getState().tick, text: `${def.label}: ${why}`, tone: 'warn' });
             }}
-            title={`${def.label} — ${def.description}\nLibera: ${unlockedBy(id, epoch).slice(0, epoch ? 3 : 1).map((u) => UNITS[u].label).join(', ')} (${UNITS[unit].producedBy === 'barracks' ? 'base militar' : 'fábrica'})\nTempo: ${timeText(def.seconds)} (com 3 pesquisadores; o orçamento nacional de P&D acelera)${def.prereqs.length ? `\nRequer: ${def.prereqs.map((p) => MILITARY_RESEARCH[p].label).join(', ')}` : ''}${def.tier > 1 ? `\nCentro de Pesquisa no nível ${def.tier}` : ''}${current ? '\nEm andamento — clique para cancelar (devolve 75%)' : blocker ? `\nBloqueado: ${blocker}` : ''}`}
+            title={`${def.label} — ${def.description}\nLibera: ${unlockedBy(id, epoch).slice(0, epoch ? 3 : 1).map((u) => unitName(u)).join(', ')} (${UNITS[unit].producedBy === 'barracks' ? 'base militar' : 'fábrica'})\nTempo: ${timeText(def.seconds)} (com 3 pesquisadores; o orçamento nacional de P&D acelera)${def.prereqs.length ? `\nRequer: ${def.prereqs.map((p) => MILITARY_RESEARCH[p].label).join(', ')}` : ''}${def.tier > 1 ? `\nCentro de Pesquisa no nível ${def.tier}` : ''}${current ? '\nEm andamento — clique para cancelar (devolve 75%)' : blocker ? `\nBloqueado: ${blocker}` : ''}`}
           >
             {!isDone && !current && <CostLabel cost={def.cost} have={resources} compact />}
             {!isDone && !current && !sandbox && (
@@ -1004,7 +1004,7 @@ function ResearchButtons({ runtime, b }: { runtime: GameRuntime; b: SelectedBuil
 
 /** Nome de um item da fila de produção. */
 export function producibleLabel(t: ProducibleType): string {
-  return t === 'citizen' ? CITIZEN.label : t === 'recruit' ? RECRUIT.label : UNITS[t].label;
+  return t === 'citizen' ? CITIZEN.label : t === 'recruit' ? RECRUIT.label : unitName(t);
 }
 
 /** Ícone curto de um item da fila (texto, para não depender de emoji do sistema). */
@@ -1224,7 +1224,7 @@ function CargoInfo({ cargo, capacity }: { cargo: UnitType[]; capacity: { infantr
     <div className="mt-1.5 text-xs text-ink-400">
       <div className="text-ink-200">
         A bordo: {foot}/{capacity.infantry} a pé{capacity.vehicles ? ` · ${cars}/${capacity.vehicles} veículos` : ''}
-        {counts.size > 0 && <span className="text-ink-400"> · {[...counts].map(([t, n]) => `${n}× ${UNITS[t].label}`).join(', ')}</span>}
+        {counts.size > 0 && <span className="text-ink-400"> · {[...counts].map(([t, n]) => `${n}× ${unitName(t)}`).join(', ')}</span>}
       </div>
       <div className="mt-0.5 leading-snug">
         {used > 0
@@ -1244,7 +1244,7 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
     return (
       <div>
         <div className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
-          {def.label}
+          {unitName(u.type)}
           {def.crew !== 0 && !isGreatWarMatch() && <span className="text-[10px] font-normal text-ink-400">{equipmentTag(u.type, u.mods)}</span>}
         </div>
         <HpLine hp={u.hp} max={u.maxHp} />
@@ -1305,7 +1305,7 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
   return (
     <div>
       <div className="text-sm font-semibold">{units.length} unidades</div>
-      <div className="mt-1 text-xs text-ink-400">{[...counts].map(([t, n]) => `${n}× ${UNITS[t].label}`).join(' · ')}</div>
+      <div className="mt-1 text-xs text-ink-400">{[...counts].map(([t, n]) => `${n}× ${unitName(t)}`).join(' · ')}</div>
       <div className="mt-0.5 text-[10px] text-ink-400">
         Equipamento:{' '}
         {[...gens]
@@ -1321,7 +1321,7 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
             <div
               key={u.id}
               className={`relative flex h-7 w-7 flex-col justify-between rounded border bg-ink-850 p-0.5 ${u.refit ? 'border-brass-400' : 'border-ink-600'}`}
-              title={`${UNITS[u.type].label} — ${Math.ceil(u.hp)} PV${isGreatWarMatch() ? '' : ` — ${equipmentTag(u.type, u.mods)}`}${u.refit ? ' — em modernização' : ''}`}
+              title={`${unitName(u.type)} — ${Math.ceil(u.hp)} PV${isGreatWarMatch() ? '' : ` — ${equipmentTag(u.type, u.mods)}`}${u.refit ? ' — em modernização' : ''}`}
             >
               <span className="text-center text-[10px] leading-none">{u.type === 'tank' ? '▣' : '●'}</span>
               {u.mods.length > 0 && <span className="absolute -top-1 -right-1 rounded bg-signal-blue px-0.5 text-[8px] leading-3 text-ink-950">{u.mods.length}</span>}

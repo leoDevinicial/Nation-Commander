@@ -1429,13 +1429,13 @@ export class UnitVisual {
     const F = this.model.funnels;
     if (!F || !this.smoke || this.death !== null) return;
     const k = Math.min(1, Math.abs(speed) / UNITS[this.type].speed);
-    this.smokeDue = Math.min(4, this.smokeDue + dt * (1.6 + 5.5 * k) * F.length);
+    this.smokeDue = Math.min(4, this.smokeDue + dt * (1.6 + 5.5 * k) * F.length * (this.model.oilFired ? 0.3 : 1));
     if (this.smokeDue < 1) return;
     this.body.updateWorldMatrix(true, false);
     while (this.smokeDue >= 1) {
       this.smokeDue--;
       tmpDir.set(...F[this.smokeNext++ % F.length]!).applyMatrix4(this.body.matrixWorld);
-      this.smoke(tmpDir.x, tmpDir.y, tmpDir.z, k);
+      this.smoke(tmpDir.x, tmpDir.y, tmpDir.z, this.model.oilFired ? k * 0.4 : k);
     }
   }
 
@@ -1889,7 +1889,7 @@ export class UnitVisual {
       // medidas do casco pelo modelo (sem rumo), antes de qualquer giro
       const box = new THREE.Box3().setFromObject(this.body);
       const size = box.getSize(new THREE.Vector3());
-      this.float = new ShipFloat({ length: Math.max(0.6, size.x), beam: Math.max(0.3, size.z) }, !!UNITS[this.type].submarine, waterField, shipClass(this.type));
+      this.float = new ShipFloat({ length: Math.max(0.6, size.x), beam: Math.max(0.3, size.z) }, !!UNITS[this.type].submarine, waterField, this.modelKey === 'frigate~w1' ? 'destroyer' : shipClass(this.type));
       this.float.cruises = this.type === 'submarine' && this.modelKey.includes('~w');
       // guinada por fora, depois jogo no eixo do casco e caturro: o navio não "roda" em torno do x do mundo
       this.body.rotation.order = 'YXZ';

@@ -20,8 +20,8 @@ const UNITS_1914: ReadonlySet<UnitType> = new Set([
   'towed_artillery',
   'battleship',
   'submarine',
-  // ainda com a cara de hoje (já saíam no modo): contratorpedeiro, desembarque, cargueiro e pesqueiro
   'frigate',
+  // ainda com a cara de hoje (já saíam no modo): desembarque, cargueiro e pesqueiro
   'transport_ship',
   'cargo_ship',
   'fishing_boat',

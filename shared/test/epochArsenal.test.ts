@@ -39,7 +39,7 @@ const produce = (unit: UnitType, epoch: boolean, research: readonly string[] = M
 
 describe('arsenal da Primeira Grande Guerra', () => {
   it('as tropas de 1914 saem na era 1, com a pesquisa delas', () => {
-    for (const u of ['infantry', 'sniper', 'at_infantry', 'engineer', 'spy', 'tank', 'apc', 'mobile_aa', 'towed_artillery', 'battleship', 'submarine'] as UnitType[]) expect(produce(u, true), u).toBeNull();
+    for (const u of ['infantry', 'sniper', 'at_infantry', 'engineer', 'spy', 'tank', 'apc', 'mobile_aa', 'towed_artillery', 'battleship', 'submarine', 'frigate'] as UnitType[]) expect(produce(u, true), u).toBeNull();
     expect(produce('tank', true, [])).toMatch(/pesquisa/);
     expect(produce('sniper', true, [])).toMatch(/pesquisa/);
   });

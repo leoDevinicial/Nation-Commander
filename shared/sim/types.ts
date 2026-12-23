@@ -349,6 +349,8 @@ export type SimEvent =
       /** Salva de foguetes: quantos saíram e quantos ticks até chegarem (o impacto vem em `salvo_impact`). */
       salvo?: number;
       flightTicks?: number;
+      /** Cargas de profundidade do contratorpedeiro (Grande Guerra). */
+      depth?: boolean;
     }
   /**
    * Domo de Ferro disparou interceptadores contra o míssil `launchId`: saem da bateria em `pos` depois de `fireDelay` s,

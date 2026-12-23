@@ -1,4 +1,5 @@
 import { u35 } from './epochSubmarine.ts';
+import { wickes } from './epochDestroyer.ts';
 import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../../shared/sim/config.ts';
 import { layers, type ModelLayers } from './kit.ts';
@@ -59,6 +60,8 @@ export interface UnitModel {
   battery?: MainBattery;
   /** Bocas das chaminés (navio a vapor): soltam fumaça de carvão, mais andando. */
   funnels?: V3[];
+  /** Caldeiras a óleo: fumaça rala. */
+  oilFired?: boolean;
   /** Luzes de navegação dos navios (referencial do casco): acendem ao anoitecer (`UnitVisual`). */
   navLights?: { at: V3; color: string }[];
   /**
@@ -185,6 +188,7 @@ const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => Built
   mobile_aa: { 1: () => pilotUnit(kruppDaimler()) },
   towed_artillery: { 1: siegeUnit },
   submarine: { 1: u35 },
+  frigate: { 1: wickes },
 };
 const epochVehicle = (type: UnitType, era: number, owner?: number): { war: 1 | 2; build: () => BuiltUnit } | null => {
   const war = epochArmyOf(owner, era)?.war;

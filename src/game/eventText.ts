@@ -1,7 +1,7 @@
 import type { WorldAlert } from '../state/useHudStore.ts';
 import { MODS } from '../../shared/sim/modernization.ts';
 import { AIRCRAFT, type AircraftType } from '../../shared/sim/air.ts';
-import { BUILDINGS, CARAVAN, RESOURCE_LABELS, SPY, TICK_RATE, UNITS, VICTORY, type BuildingType, type UnitType } from '../../shared/sim/config.ts';
+import { BUILDINGS, CARAVAN, RESOURCE_LABELS, SPY, TICK_RATE, VICTORY, type BuildingType, type UnitType } from '../../shared/sim/config.ts';
 import type { BuildingStatus } from '../../shared/sim/types.ts';
 
 const HALT_TEXT: Partial<Record<BuildingStatus, string>> = {
@@ -17,7 +17,7 @@ import { SPRING } from '../../shared/sim/spring.ts';
 import { specDef, type SpecId } from '../../shared/sim/upgrades.ts';
 import { RANK_DAMAGE, RANK_HP, RANKS } from '../../shared/sim/veterancy.ts';
 import { ERAS } from '../../shared/sim/eras.ts';
-import { isGreatWarMatch, militaryResearchText, unlockedBy } from '../ui/epoch/arsenal.ts';
+import { isGreatWarMatch, militaryResearchText, unlockedBy, unitName } from '../ui/epoch/arsenal.ts';
 
 function specLabel(type: BuildingType, spec: SpecId): string {
   return specDef(type, spec)?.label ?? spec;
@@ -44,7 +44,7 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
     case 'repaired':
       return e.owner === mySlot ? { text: `Reparo concluído: ${BUILDINGS[e.buildingType].label}`, tone: 'good' } : null;
     case 'unit_produced':
-      return e.owner === mySlot ? { text: `Pronta para o combate: ${UNITS[e.unitType].label}`, tone: 'good' } : null;
+      return e.owner === mySlot ? { text: `Pronta para o combate: ${unitName(e.unitType)}`, tone: 'good' } : null;
     case 'demolished':
       if (e.owner !== mySlot) return null;
       return e.buildingType
@@ -55,7 +55,7 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
     case 'under_attack':
       return e.owner === mySlot ? { text: 'Nossas forças estão sob ataque!', tone: 'bad' } : null;
     case 'destroyed': {
-      const label = e.entity === 'unit' ? UNITS[e.entityType as UnitType].label : BUILDINGS[e.entityType as BuildingType].label;
+      const label = e.entity === 'unit' ? unitName(e.entityType as UnitType) : BUILDINGS[e.entityType as BuildingType].label;
       if (e.owner === mySlot) return { text: e.entity === 'unit' ? `Unidade perdida: ${label}` : `Estrutura destruída: ${label}`, tone: 'bad' };
       if (e.killerOwner === mySlot && e.entity === 'building') return { text: `Estrutura inimiga destruída: ${label}`, tone: 'good' };
       return null;
@@ -110,7 +110,7 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
       if (e.owner !== mySlot) return null;
       const epoch = isGreatWarMatch();
       const unit = unlockedBy(e.researchId, epoch)[0];
-      return { text: `Pesquisa militar concluída: ${militaryResearchText(e.researchId, epoch).label}${unit ? ` — ${UNITS[unit].label} liberado` : ''}`, tone: 'good' };
+      return { text: `Pesquisa militar concluída: ${militaryResearchText(e.researchId, epoch).label}${unit ? ` — ${unitName(unit)} liberado` : ''}`, tone: 'good' };
     }
     case 'upgrade_cancelled':
       return e.owner === mySlot ? { text: `Obra de melhoria cancelada: ${BUILDINGS[e.buildingType].label} (devolução parcial)`, tone: 'warn' } : null;
@@ -149,9 +149,9 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
         ? { text: `Caravana de ${e.city} destruída por forças inimigas; outra sai do Centro de Comando em ${CARAVAN.respawnSeconds} s`, tone: 'bad' }
         : { text: `Caravana inimiga destruída perto de ${e.city}`, tone: 'good' };
     case 'modernize_started':
-      return e.owner === mySlot ? { text: `Modernização iniciada: ${UNITS[e.unitType].label} recebendo ${MODS[e.mod].label}`, tone: 'info' } : null;
+      return e.owner === mySlot ? { text: `Modernização iniciada: ${unitName(e.unitType)} recebendo ${MODS[e.mod].label}`, tone: 'info' } : null;
     case 'unit_modernized':
-      return e.owner === mySlot ? { text: `${UNITS[e.unitType].label} modernizado: ${MODS[e.mod].label}`, tone: 'good' } : null;
+      return e.owner === mySlot ? { text: `${unitName(e.unitType)} modernizado: ${MODS[e.mod].label}`, tone: 'good' } : null;
     case 'modernize_cancelled':
       return e.owner === mySlot
         ? {
@@ -243,7 +243,7 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
           ? { text: 'Um veículo nosso passou sobre uma mina inimiga', tone: 'bad' }
           : null;
     case 'unit_promoted':
-      return e.owner === mySlot ? { text: `${UNITS[e.unitType].label} promovido a ${RANKS[e.rank]?.label ?? 'veterano'}: +${Math.round(RANK_DAMAGE * e.rank * 100)}% de dano e +${Math.round(RANK_HP * e.rank * 100)}% de vida`, tone: 'good' } : null;
+      return e.owner === mySlot ? { text: `${unitName(e.unitType)} promovido a ${RANKS[e.rank]?.label ?? 'veterano'}: +${Math.round(RANK_DAMAGE * e.rank * 100)}% de dano e +${Math.round(RANK_HP * e.rank * 100)}% de vida`, tone: 'good' } : null;
     case 'border_incident': {
       const secs = Math.round((e.untilTick - e.tick) / TICK_RATE);
       if (e.victim === mySlot) return { text: `Incidente de fronteira: tropas inimigas atacam a nossa borda. Podemos revidar por ${secs} s, sem guerra declarada.`, tone: 'bad' };

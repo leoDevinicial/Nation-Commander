@@ -1,3 +1,4 @@
+import { unitName } from '../epoch/arsenal.ts';
 import { useState } from 'react';
 import { ArrowBigUp, ChevronDown, ChevronRight, FlaskConical, Star, X } from 'lucide-react';
 import { BUILDINGS, UNITS, type UnitType } from '../../../shared/sim/config.ts';
@@ -126,10 +127,10 @@ export function SandboxPanel({ runtime, onClose }: { runtime: GameRuntime; onClo
               key={u}
               className="btn flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1 text-[11px] leading-tight"
               onClick={() => runtime.sandboxSpawn(u, count, enemy, maxed)}
-              title={`Criar ${count}× ${UNITS[u].label} ${enemy ? 'inimigos' : 'seus'}`}
+              title={`Criar ${count}× ${unitName(u)} ${enemy ? 'inimigos' : 'seus'}`}
             >
               {thumbs[u] ? <img src={thumbs[u]} alt="" className="h-10 w-10 object-contain" /> : null}
-              {UNITS[u].label}
+              {unitName(u)}
             </button>
           ))}
         </div>

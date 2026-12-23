@@ -24,7 +24,7 @@ import { StampKind } from './FoamField.ts';
  */
 
 /** Classe de movimento do casco. */
-export type ShipClass = 'boat' | 'ship' | 'capital' | 'carrier' | 'sub';
+export type ShipClass = 'boat' | 'ship' | 'destroyer' | 'capital' | 'carrier' | 'sub';
 
 export interface ShipProfile {
   /** Multiplica a frequência das molas (mais = responde mais rápido). */
@@ -50,6 +50,8 @@ export interface ShipProfile {
 export const SHIP_PROFILES: Record<ShipClass, ShipProfile> = {
   boat: { freq: 1.2, damp: 0.42, wave: 1.1, squat: 1.8, heel: 1.5, surge: 1.4, idle: 0.018, idlePeriod: 3.2, yawTime: 0.35, yawDamp: 0.8, wake: 0.85 },
   ship: { freq: 1, damp: 0.55, wave: 1, squat: 1, heel: 1, surge: 1, idle: 0.008, idlePeriod: 5.5, yawTime: 0.7, yawDamp: 0.95, wake: 1 },
+  // contratorpedeiro de 1918: comprido, estreito e leve; aderna na curva e deixa esteira forte
+  destroyer: { freq: 1.1, damp: 0.5, wave: 1.05, squat: 1.25, heel: 1.5, surge: 1.15, idle: 0.011, idlePeriod: 4.4, yawTime: 0.6, yawDamp: 0.92, wake: 1.2 },
   // encouraçado de 1910: muito peso de blindagem e torres; vira devagar e quase não aderna
   capital: { freq: 0.86, damp: 0.7, wave: 0.72, squat: 0.6, heel: 0.65, surge: 0.65, idle: 0.0045, idlePeriod: 7.5, yawTime: 1.15, yawDamp: 1, wake: 1.15 },
   carrier: { freq: 0.8, damp: 0.8, wave: 0.6, squat: 0.45, heel: 0.45, surge: 0.5, idle: 0.003, idlePeriod: 9, yawTime: 1.3, yawDamp: 1, wake: 1.25 },

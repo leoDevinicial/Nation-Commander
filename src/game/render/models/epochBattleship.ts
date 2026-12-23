@@ -51,7 +51,7 @@ const BOAT_IN = deckPaint('#9a7b50');
 const WHITE = '#ffffff';
 
 /** Cilindro deitado no eixo x, de x0 (raio r0) a x1 (raio r1). */
-const tubeX = (b: PartBuilder, x0: number, x1: number, r0: number, r1: number, c: string, y: number, z: number, seg = 8) => cyl(b, r1, r0, x1 - x0, c, [(x0 + x1) / 2, y, z], [0, 0, -PI / 2], seg);
+export const tubeX = (b: PartBuilder, x0: number, x1: number, r0: number, r1: number, c: string, y: number, z: number, seg = 8) => cyl(b, r1, r0, x1 - x0, c, [(x0 + x1) / 2, y, z], [0, 0, -PI / 2], seg);
 
 function mainBattery(mounts: MainBattery['mounts']): MainBattery {
   const l = layers();
@@ -105,7 +105,7 @@ function mainBattery(mounts: MainBattery['mounts']): MainBattery {
 }
 
 /** Baleeira aberta: casco claro de pontas finas, bancos de madeira. */
-function whaler(b: PartBuilder, x: number, y: number, z: number, len: number): void {
+export function whaler(b: PartBuilder, x: number, y: number, z: number, len: number): void {
   const w = len * 0.15;
   const pts: V3[] = [];
   for (const [px, pz, py] of [
@@ -128,15 +128,15 @@ function whaler(b: PartBuilder, x: number, y: number, z: number, len: number): v
   );
 }
 
-const porthole = (b: PartBuilder, H: HullShape, x: number, y: number) => hullBand(b, H, x - 0.018, x + 0.018, y - 0.016, y + 0.016, RECESS, false, 1);
+export const porthole = (b: PartBuilder, H: HullShape, x: number, y: number) => hullBand(b, H, x - 0.018, x + 0.018, y - 0.016, y + 0.016, RECESS, false, 1);
 
 /** Âncora encostada no costado da proa (escovém, haste e braços), virada com o casco. */
-function anchor(b: PartBuilder, H: HullShape, x: number, y: number): void {
+export function anchor(b: PartBuilder, H: HullShape, x: number, y: number, k = 1): void {
   const yaw = Math.atan2(H.sideZ(x - 0.06, y) - H.sideZ(x + 0.06, y), 0.12);
   for (const s of [1, -1]) {
     // cada peça encosta no costado na própria altura (a proa abre para cima)
-    const at = (dx: number, dy: number): V3 => [x + dx, y + dy, s * (H.sideZ(x + dx, y + dy) + 0.014)];
-    const put = (w: number, h: number, c: string, p: V3, roll = 0) => box(b, w, h, 0.03, c, p, [0, s * yaw, roll]);
+    const at = (dx: number, dy: number): V3 => [x + dx * k, y + dy * k, s * (H.sideZ(x + dx * k, y + dy * k) + 0.014)];
+    const put = (w: number, h: number, c: string, p: V3, roll = 0) => box(b, w * k, h * k, 0.03, c, p, [0, s * yaw, roll]);
     put(0.08, 0.05, RECESS, at(0, 0.03));
     for (const dy of [0, -0.045]) put(0.024, 0.06, IRON, at(0, dy));
     for (const d of [1, -1]) put(0.065, 0.022, IRON, at(d * 0.028, -0.075), d * 0.6);
@@ -144,7 +144,7 @@ function anchor(b: PartBuilder, H: HullShape, x: number, y: number): void {
 }
 
 /** Turco: haste que sobe do convés e dobra para fora, por cima da baleeira. */
-function davit(b: PartBuilder, x: number, y: number, z: number, side: number): void {
+export function davit(b: PartBuilder, x: number, y: number, z: number, side: number): void {
   line(b, [x, y, z], [x, y + 0.3, z], IRON, 0.01, 4);
   line(b, [x, y + 0.3, z], [x, y + 0.36, z + side * 0.1], IRON, 0.009, 4);
 }
@@ -182,7 +182,7 @@ function deckhouse(b: PartBuilder, plan: [number, number][], y: number, h: numbe
 }
 
 /** Guarda-corpo ao longo de uma linha de pontos no mesmo nível. */
-function guard(b: PartBuilder, pts: V3[], h = 0.06): void {
+export function guard(b: PartBuilder, pts: V3[], h = 0.06): void {
   pts.forEach((p, i) => {
     line(b, p, [p[0], p[1] + h, p[2]], FIT, 0.005);
     const q = pts[i + 1];

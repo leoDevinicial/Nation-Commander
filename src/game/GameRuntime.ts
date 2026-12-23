@@ -1,4 +1,5 @@
-import { APC_BURST, SHOT_SPEED, TORPEDO_SECONDS } from '../../shared/sim/ballistics.ts';
+import { unitName } from '../ui/epoch/arsenal.ts';
+import { APC_BURST, DEPTH_CHARGE, SHOT_SPEED, TORPEDO_SECONDS } from '../../shared/sim/ballistics.ts';
 import { lotStrideOf } from './render/ZoneLayers.ts';
 import * as THREE from 'three';
 import type { GameSpeed, MatchStartInfo, ServerMessage } from '../../shared/protocol.ts';
@@ -6,6 +7,7 @@ import type { Command, SandboxToggle } from '../../shared/sim/commands.ts';
 import { BUILDINGS, sizeOf, sizeIn, CITIZEN, CITY, REPAIR, MILITARY_RESEARCH, MILITARY_RESEARCH_IDS, RECRUIT, RESOURCE_TYPES, ROAD, HIGHWAY, TUNNEL_TERRAIN, SERVICES, TICK_RATE, UNITS, emptyStockpile, type BuildingType, type MilitaryResearchId, type Terrain, type UnitType } from '../../shared/sim/config.ts';
 import { waterField } from './render/water/WaterField.ts';
 import { FoamField } from './render/water/FoamField.ts';
+import { DepthCharges } from './render/water/DepthCharges.ts';
 import { WaterFx } from './render/water/WaterFx.ts';
 import { WaterDebug } from './render/water/WaterDebug.ts';
 import { THREAT, ThreatTracker } from './audio/threat.ts';
@@ -1821,22 +1823,29 @@ export class GameRuntime {
       const target = this.units.get(e.targetId);
       const tp = target ? target.visual.drawnXY.clone() : new THREE.Vector2(e.to.x, e.to.y);
       attacker.visual.onFire();
-      if (UNITS[attacker.visual.type].submarine) {
+      if (e.depth) {
+        // contratorpedeiro contra submarino: os tambores saem do lançador em Y, na popa, e explodem submersos
+        const from = attacker.visual.renderPos;
+        const f = attacker.visual.drawnFacing;
+        this.depthCharges?.drop(from.x - Math.cos(f) * 1.93, 0.45, from.y - Math.sin(f) * 1.93, tp.x, tp.y, this.speed);
+      } else if (UNITS[attacker.visual.type].submarine) {
         const from = attacker.visual.renderPos;
         const fc = Math.cos(attacker.visual.drawnFacing);
         const fs = Math.sin(attacker.visual.drawnFacing);
         if (this.waterFx) this.waterFx.torpedo(from.x + fc * 1.2, from.y + fs * 1.2, tp.x, tp.y, TORPEDO_SECONDS / this.speed, null);
       } else if (attacker.visual.model.battery) {
-        // encouraçado: salva em cadência, uma torre de cada vez, só as que alcançam o alvo; o dano da simulação é um só
+        // encouraçado e contratorpedeiro: salva em cadência, uma torre de cada vez, só as que alcançam o alvo; o dano da simulação é um só
         const v = attacker.visual;
         this.closeUpRecoilShake(v.renderPos, v.type);
         const spread = () => (Math.random() - 0.5) * 2;
+        const big = v.type === 'battleship';
+        const barrels = v.model.battery!.muzzles.map((_, i) => i);
         v.batteriesOn(Math.atan2(tp.y - v.renderPos.y, tp.x - v.renderPos.x)).forEach((i, n) => {
-          for (const barrel of [0, 1])
-            this.projectiles.fire('big_shell', { x: tp.x + (n ? spread() : 0), y: 0.5, z: tp.y + (n ? spread() : 0) }, (pos, dir) => {
+          for (const barrel of barrels)
+            this.projectiles.fire(big ? 'big_shell' : 'howitzer', { x: tp.x + (n ? spread() : 0), y: 0.5, z: tp.y + (n ? spread() : 0) }, (pos, dir) => {
               v.fireBattery(i, barrel, pos, dir);
               // uma a cada duas torres: a gravação já tem o peso e a cauda de um disparo inteiro
-              if (n && n % 2 === 0 && !barrel) audio.playAt('battleship_gun', pos.x, pos.z);
+              if (big && n && n % 2 === 0 && !barrel) audio.playAt('battleship_gun', pos.x, pos.z);
             }, n * 0.24 + barrel * 0.05);
         });
       } else {
@@ -3348,7 +3357,7 @@ export class GameRuntime {
     if (selectedUnits.length !== this.lastSelectionCount && selectedUnits.length > 0) {
       useHudStore.getState().pushEvent({
         tick: s.tick,
-        text: selectedUnits.length === 1 ? `${UNITS[selectedUnits[0]!.type].label} selecionada` : `${selectedUnits.length} unidades selecionadas`,
+        text: selectedUnits.length === 1 ? `${unitName(selectedUnits[0]!.type)} selecionada` : `${selectedUnits.length} unidades selecionadas`,
         tone: 'info',
       });
     }
@@ -4090,7 +4099,7 @@ export class GameRuntime {
       for (const t of this.units.values()) {
         if (t.snap.owner === this.mySlot || t.snap.hp <= 0) continue;
         const p = t.visual.renderPos;
-        if (near(p.x, p.y)) targets.push({ pos: new THREE.Vector3(p.x, 0.6, p.y), label: UNITS[t.snap.type].label.toUpperCase(), kind: 'unit' });
+        if (near(p.x, p.y)) targets.push({ pos: new THREE.Vector3(p.x, 0.6, p.y), label: unitName(t.snap.type).toUpperCase(), kind: 'unit' });
       }
       for (const t of this.buildings.values()) {
         if (t.snap.owner === this.mySlot || t.snap.remembered) continue;
@@ -4451,6 +4460,7 @@ export class GameRuntime {
    */
   private foam: FoamField | null = null;
   private waterFx: WaterFx | null = null;
+  private depthCharges: DepthCharges | null = null;
   private waterDebug: WaterDebug | null = null;
   private setupWater(): void {
     const W = this.map.width * this.map.cellSize;
@@ -4464,6 +4474,7 @@ export class GameRuntime {
     this.terrain.setFoam(this.foam.texture, this.foam.target.width, this.foam.target.height);
     this.waterFx = new WaterFx(this.scene, waterField, this.foam, this.effects, p.terrain === 'low' ? 160 : p.cinematic ? 900 : 600);
     waterField.fx = this.waterFx;
+    if (this.isEpoch) this.depthCharges = new DepthCharges(this.scene, waterField, this.waterFx);
     // explosão que cai no mar vira explosão na água (coluna, anel, espuma; sem cratera nem poeira de terra)
     this.effects.water = {
       isWater: (x, z) => waterField.isWater(x, z) && waterField.groundAt(x, z) < -0.3,
@@ -4478,6 +4489,8 @@ export class GameRuntime {
   }
 
   private disposeWater(): void {
+    this.depthCharges?.dispose();
+    this.depthCharges = null;
     this.waterFx?.dispose();
     this.foam?.dispose();
     this.waterDebug?.dispose();
@@ -4498,6 +4511,7 @@ export class GameRuntime {
     fx.setView(this.cameraCtl.target.x, this.cameraCtl.target.z);
     waterField.viewX = this.cameraCtl.target.x;
     waterField.viewZ = this.cameraCtl.target.z;
+    this.depthCharges?.update(dt);
     fx.update(this.paused ? 0 : dt);
     this.foam?.render(this.renderer, waterField.time);
     if (this.waterDebug) {
@@ -4662,6 +4676,13 @@ export class GameRuntime {
                                   : 'bolt_rifle'
                                 : 'rifle'
           : 'tower';
+        if (e.depth) {
+          // carga de profundidade: só a explosão submersa (a gravação espera 1 s por conta própria)
+          setTimeout(() => {
+            if (!this.disposed) audio.playAt('torpedo_hit', e.to.x, e.to.y);
+          }, Math.max(0, DEPTH_CHARGE.flight / this.speed - 1) * 1000);
+          break;
+        }
         audio.playAt(sound, e.from.x, e.from.y);
         // o torpedo explode na água junto ao alvo (a gravação já começa ~1 s depois)
         if (sound === 'torpedo') audio.playAt('torpedo_hit', e.to.x, e.to.y);
@@ -5303,7 +5324,7 @@ export class GameRuntime {
         dt,
         snap
           ? {
-              name: tr(UNITS[snap.type].label),
+              name: tr(unitName(snap.type)),
               hp: snap.hp,
               maxHp: snap.maxHp,
               color: factionColor(snap.owner),

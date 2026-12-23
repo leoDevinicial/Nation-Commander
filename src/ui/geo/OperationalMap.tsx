@@ -1,6 +1,7 @@
+import { unitName } from '../epoch/arsenal.ts';
 import { Swords, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { UNITS, type UnitType } from '../../../shared/sim/config.ts';
+import { type UnitType } from '../../../shared/sim/config.ts';
 import { countryName } from '../../../shared/data/countries.ts';
 import { geoOf } from '../../../shared/data/geography.ts';
 import { BIOME_LABELS, INFRA_LABELS, sectorById } from '../../../shared/data/sectors.ts';
@@ -247,8 +248,8 @@ export function OperationalMap({ runtime, target }: { runtime: GameRuntime; targ
             <div className="font-semibold text-ink-100">Força expedicionária (do teatro)</div>
             {UNIT_ORDER.filter((t) => available(t) > 0).map((t) => (
               <div key={t} className="flex items-center gap-2">
-                <span className="flex-1">{UNITS[t].label}</span>
-                <button className="btn min-h-7 px-2 py-0" aria-label={`Menos ${UNITS[t].label}`} disabled={!counts[t]} onClick={() => setCounts((c) => ({ ...c, [t]: Math.max(0, (c[t] ?? 0) - 1) }))}>
+                <span className="flex-1">{unitName(t)}</span>
+                <button className="btn min-h-7 px-2 py-0" aria-label={`Menos ${unitName(t)}`} disabled={!counts[t]} onClick={() => setCounts((c) => ({ ...c, [t]: Math.max(0, (c[t] ?? 0) - 1) }))}>
                   −
                 </button>
                 <span className="w-12 text-center font-mono">
@@ -256,7 +257,7 @@ export function OperationalMap({ runtime, target }: { runtime: GameRuntime; targ
                 </span>
                 <button
                   className="btn min-h-7 px-2 py-0"
-                  aria-label={`Mais ${UNITS[t].label}`}
+                  aria-label={`Mais ${unitName(t)}`}
                   disabled={(counts[t] ?? 0) >= available(t)}
                   onClick={() => setCounts((c) => ({ ...c, [t]: Math.min(available(t), (c[t] ?? 0) + 1) }))}
                 >

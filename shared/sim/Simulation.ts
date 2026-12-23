@@ -99,7 +99,7 @@ import { epochOf } from '../data/greatWar.ts';
 import { Grid } from './pathfinding/Grid.ts';
 import { checkProduce } from './production.ts';
 import { TradeSystem, type TradeLink, type TradeSave } from './trade.ts';
-import { shotImpacts } from './ballistics.ts';
+import { DEPTH_CHARGE, shotImpacts } from './ballistics.ts';
 import { AIRLIFT, AirSystem, type AirSave } from './air.ts';
 import { TECHNOLOGIES, isTechId } from '../strategic/technologies.ts';
 import { MOD_CANCEL_REFUND, MODS, checkModernize, combineMods, pickRefitFacility, type FacilityPick, type ModId, type ModernizeContext } from './modernization.ts';
@@ -4022,7 +4022,7 @@ export class Simulation {
       case 'attack': {
         const target = this.entities.get(u.order.targetId);
         // alvo destruído, inválido ou unidade que sumiu na névoa: a ordem acaba
-        if (!target || target.hp <= 0 || !this.hostile(u.owner, target.owner) || (target.kind === 'unit' && !this.canSee(u.owner, target)) || !canHit(u.type, target)) {
+        if (!target || target.hp <= 0 || !this.hostile(u.owner, target.owner) || (target.kind === 'unit' && !this.canSee(u.owner, target)) || !canHit(u.type, target, this.greatWar)) {
           this.setIdle(u);
           return;
         }
@@ -4086,7 +4086,7 @@ export class Simulation {
   private validEngageTarget(u: Unit, leash: number): Entity | null {
     if (u.engageId === null) return null;
     const t = this.entities.get(u.engageId);
-    if (!t || t.hp <= 0 || !this.hostile(u.owner, t.owner) || !this.canSee(u.owner, t) || !canHit(u.type, t)) return null;
+    if (!t || t.hp <= 0 || !this.hostile(u.owner, t.owner) || !this.canSee(u.owner, t) || !canHit(u.type, t, this.greatWar)) return null;
     if (this.distanceToEdge(u.pos, t) > leash) return null;
     return t;
   }
@@ -4100,7 +4100,7 @@ export class Simulation {
     let bestScore = Infinity;
     // o resultado é o menor (score, id): não depende da ordem em que os candidatos aparecem
     const consider = (e: Entity) => {
-      if (e.hp <= 0 || !this.hostile(owner, e.owner) || !canHit(attacker, e)) return;
+      if (e.hp <= 0 || !this.hostile(owner, e.owner) || !canHit(attacker, e, this.greatWar)) return;
       if (!this.canSee(owner, e)) return;
       const d = this.distanceToEdge(from, e);
       if (d > radius || d < minRadius) return;
@@ -4157,7 +4157,9 @@ export class Simulation {
    * lança-foguetes não recua de novo de um alvo colado (já recuou dele, ou recebeu "Parar"): a unidade fica.
    */
   private engage(u: Unit, target: Entity, auto = false): boolean {
-    const weapon = unitWeapon(u.type, u.era);
+    // contratorpedeiro contra submarino (só na Grande Guerra): cargas de profundidade no lugar dos canhões
+    const depth = this.depthCharges(u, target);
+    const weapon: WeaponDef = depth ? DEPTH_CHARGE : unitWeapon(u.type, u.era);
     // armamento conforme o equipamento instalado nesta unidade
     const fx = combineMods(u.mods);
     const d = this.distanceToEdge(u.pos, target);
@@ -4195,7 +4197,10 @@ export class Simulation {
       if (weapon.salvo && u.activity !== 'attacking') u.cooldown = Math.max(u.cooldown, SALVO_DEPLOY_TICKS);
       u.activity = 'attacking';
       u.path = [];
+      const before = u.facing;
       u.facing = Math.atan2(target.pos.y - u.pos.y, target.pos.x - u.pos.x);
+      // o lançador em Y joga para os lados: o navio dá o bordo mais próximo
+      if (depth) u.facing += Math.sin(u.facing - before) > 0 ? -Math.PI / 2 : Math.PI / 2;
       // veterania: cada patente soma dano aos pacotes instalados
       const dmgMul = fx.damageMul * rankDamageMul(u.rank ?? 0);
       // sniper no Futuro Próximo (17/12): fuzil antimaterial, fere mais os veículos
@@ -4822,9 +4827,14 @@ export class Simulation {
     }
   }
 
+  /** O ataque de `u` a `target` é com cargas de profundidade? */
+  private depthCharges(u: Unit, target: Entity): boolean {
+    return this.greatWar && u.type === 'frigate' && target.kind === 'unit' && !!UNITS[target.type].submarine;
+  }
+
   /** Põe o tiro no ar: o dano chega com o projétil (o blindado divide o dano pelas três rajadas). */
-  private launchShot(attacker: Unit | Building, targetId: EntityId, distance: number, damage: number, cell?: number): void {
-    const hits = shotImpacts(attacker.kind === 'unit' ? attacker.type : null, distance, this.greatWar);
+  private launchShot(attacker: Unit | Building, targetId: EntityId, distance: number, damage: number, cell?: number, depth = false): void {
+    const hits = shotImpacts(attacker.kind === 'unit' ? attacker.type : null, distance, this.greatWar, depth);
     for (const t of hits)
       this.shots.push({ owner: attacker.owner, attackerId: attacker.id, targetId, ...(cell !== undefined ? { cell } : {}), impactTick: this.tick + t, damage: damage / hits.length, from: { ...attacker.pos } });
   }
@@ -4898,7 +4908,8 @@ export class Simulation {
     }
     const baseTicks = Math.round(cooldownSeconds * TICK_RATE);
     attacker.cooldown = baseTicks + fireJitter(attacker.id, this.tick, baseTicks);
-    this.launchShot(attacker, target.id, dist(attacker.pos, target.pos), damage);
+    const depth = attacker.kind === 'unit' && this.depthCharges(attacker, target);
+    this.launchShot(attacker, target.id, dist(attacker.pos, target.pos), damage, undefined, depth);
     this.emit({
       type: 'shot',
       tick: this.tick,
@@ -4907,6 +4918,7 @@ export class Simulation {
       from: { ...attacker.pos },
       to: { ...target.pos },
       damage: Math.min(damage, target.hp),
+      ...(depth ? { depth: true } : {}),
     });
   }
 

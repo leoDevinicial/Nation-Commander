@@ -164,10 +164,25 @@ os países; ~3,8 mil triângulos.
 - **Cor da nação:** lona da ponte e uma faixa no convés (invenção do jogo). Sem número nem símbolo.
 - **Movimento:** viaja na superfície e só mergulha com alvo na mira ou por 5 s depois do torpedo (`ShipFloat.cruises`/`alarm`,
   `SUB_ALARM`). O submarino do jogo normal continua mergulhando para andar. Só visual: a regra é a mesma nas duas cotas.
-- **Regra:** a mesma do Submarino de Ataque (só torpedo, só contra navios, só outro submarino o atinge) até as cargas de profundidade do
-  Wickes. O canhão de convés não atira. A pesquisa Submarinos entrou em 1914 e a IA usa a mesma regra do jogo normal.
+- **Regra:** a mesma do Submarino de Ataque (só torpedo, só contra navios, só outro submarino o atinge), mais
+  as cargas de profundidade do Wickes (seção 10). O canhão de convés não atira. A pesquisa Submarinos entrou em 1914 e a IA usa a mesma regra do jogo normal.
 - Som do torpedo: o do jogo; motor sem som próprio. Teste em `src/test/u35Epoca.test.ts`.
 
-## 10. Falta
-Os outros navios de 1914 (contratorpedeiro Wickes, que ocupa a vaga da fragata, cargueiro a vapor, pesqueiro e barco
+## 10. Contratorpedeiro Wickes (23/12)
+`wickes()` em `src/game/render/models/epochDestroyer.ts`, na vaga `frigate` (chave `frigate~w1`), igual para todos os países; ~5,8 mil
+triângulos. Na tela o nome é **Contratorpedeiro** (`unitName` em `src/ui/epoch/arsenal.ts`: use-o, nunca `UNITS[u].label`, na interface).
+- **Referência:** a Wikimedia recusou os downloads (429): **nenhuma foto foi aberta**. Confirmado em texto: convés corrido, quatro
+  chaminés, quatro canhões de 4 polegadas, 12 tubos de torpedo, 314 pés por 31. Posição dos canhões, tubos, holofote, lançador em Y e
+  trilhos das cargas vêm do conhecimento geral da classe; conferir quando houver imagem.
+- **Cor da nação:** faixa das chaminés, lona do passadiço, teto dos escudos e filete do costado. Sem número nem símbolo.
+- **Canhões:** os quatro em `battery` (o mesmo sistema do encouraçado, um cano cada); pelo través atiram três. Fumaça rala (`oilFired`).
+- **Cargas de profundidade (regra nova, só na Grande Guerra):** `canHit(..., epoch)` deixa a fragata atingir submarino e
+  `DEPTH_CHARGE` (`shared/sim/ballistics.ts`) dá 130 de dano a cada 3,5 s, alcance 4, explosão 2 s depois. O navio persegue, chega perto e
+  dá o bordo (o lançador joga para os lados). Evento `shot` com `depth`; desenho em `render/water/DepthCharges.ts`. O encouraçado, as
+  torres e a fragata de hoje seguem sem atingir submarino. A IA responde a submarino inimigo com até 2 contratorpedeiros.
+- **Só visual:** os tubos de torpedo. Som: canhão naval e explosão submersa que o jogo já tinha.
+- Testes: `shared/test/destroyerEpoch.test.ts` e `src/test/wickesEpoca.test.ts`.
+
+## 11. Falta
+Os outros navios de 1914 (cargueiro a vapor, pesqueiro e barco
 de desembarque), o avião de reconhecimento, o zepelim e a equipe da Vickers. As versões de 1939.
