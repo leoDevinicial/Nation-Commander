@@ -1,3 +1,4 @@
+import { epochAirfield } from './epochAirfield.ts';
 import { epochBarracks } from './epochBarracks.ts';
 import { epochHq } from './epochHq.ts';
 import { epochPort } from './epochPort.ts';
@@ -64,6 +65,8 @@ export interface BuildingModel {
    * conforme o ângulo; não muda com a era.
    */
   panels?: ModelLayers;
+  /** Chão do terreno do prédio (só `body`): gramado e terra, no material do solo, sem a lama e o desgaste das paredes. */
+  ground?: ModelLayers;
   /** Topos de chaminé que soltam fumaça (coordenadas locais). */
   smoke?: [number, number, number][];
   /** Fumaça só com a fila de produção andando (fábrica da Grande Guerra); sem isto, basta o prédio funcionar. */
@@ -205,6 +208,14 @@ export function buildingModel(
       if (!m) variants.set(key, (m = type === 'factory' ? epochFactory(war, tier, FACTORY_BAY) : type === 'port' ? epochPort(war, tier) : type === 'hq' ? epochHq(war, tier) : epochBarracks(war, tier)));
       return m;
     }
+    // campo de aviação: só o de 1914 por enquanto (o de 1939 segue o de sempre)
+    if (type === 'airbase' && era < 2) {
+      const tier = level >= 5 ? 5 : level >= 3 ? 3 : 1;
+      const key = `epoch|airbase|1|${tier}`;
+      let m = variants.get(key);
+      if (!m) variants.set(key, (m = epochAirfield(tier)));
+      return m;
+    }
     if (type !== 'house' && type !== 'residential') return buildingModel(type, level, spec, null, arch, era);
     const st = Math.max(1, Math.min(3, Math.round(arch?.stage ?? 1)));
     const s = arch?.style ?? { f: 0, r: 0, p: 0 };
@@ -339,7 +350,7 @@ export function disposeBuildingModels(): void {
     const own = key.startsWith('dressed|') || key.startsWith('epoch|factory|') ? [m.moving?.layers, m.shutter?.layers, ...(m.anims ?? []).map((x) => x.layers)] : [];
     // o modelo do Futuro Próximo do Deserto (19/12) tem os painéis em camada própria
     const panels = key.startsWith('desert-future|') ? [m.panels] : [];
-    for (const l of [m.base, m.detail, ...own, ...panels]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
+    for (const l of [m.base, m.detail, m.ground, ...own, ...panels]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
   }
   variants.clear();
   forgetDesertModels();

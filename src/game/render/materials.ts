@@ -658,6 +658,9 @@ export function eraLayerMaterial(layer: 'body' | 'accent' | 'glass', owner: numb
   return layer === 'body' ? eraBodyMaterial(era) : layer === 'accent' ? eraAccentMaterial(owner, era) : eraGlassMaterial(era);
 }
 
+/** Gramado e terra batida que vêm no modelo de um prédio (23/12, campo de aviação): o acabamento do solo do mapa. */
+export const groundMaterial = (): THREE.Material => cached('building-ground', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.3 }));
+
 export function disposeMaterials(): void {
   for (const m of cache.values()) m.dispose();
   cache.clear();

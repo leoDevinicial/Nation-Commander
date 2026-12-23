@@ -4912,7 +4912,8 @@ export class GameRuntime {
     const id = this.selection.size === 1 ? [...this.selection][0]! : null;
     const b = id !== null ? this.buildings.get(id) : undefined;
     const working = b && b.snap.owner === this.mySlot && b.snap.progress >= 1 && (b.snap.status ?? 'ok') === 'ok' && !this.paused;
-    audio.setProduction(working ? (PRODUCTION_SOUND[b.snap.type] ?? null) : null);
+    // em 1914 não há jato no pátio: a base aérea soa como oficina
+    audio.setProduction(working ? (b.snap.type === 'airbase' && this.isEpoch ? 'factory' : (PRODUCTION_SOUND[b.snap.type] ?? null)) : null);
   }
 
   // ------------------------------------------------------------ entrada

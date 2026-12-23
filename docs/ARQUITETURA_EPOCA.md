@@ -118,6 +118,27 @@ de 2×2 caberia em 106 e o de 4×4 cabe em 91; nas outras, é preciso ampliar a 
 - Melhorias: nível 3 mais carga, 6 segundo guindaste (1914) ou tanque de óleo (1939), 9 mastro de sinais com
   bandeirolas lisas.
 
+## Base Aérea de 1914 (23/12, texto e fotos do responsável)
+`render/models/epochAirfield.ts`, a mesma para todos os países, no terreno de sempre (5×5 células): uma fazenda adaptada.
+Sem asfalto, torre envidraçada, luz de pista, concreto ou radar.
+
+- **Campo de grama** irregular, com a faixa de pouso roçada, o rastro das rodas e o círculo e os cantos riscados a cal
+  (o círculo é o da foto aérea de Fowlmere). As vagas e o eixo do pouso são os do jogo normal (`AIRBASE_SLOTS`,
+  `AIRBASE_RUNWAY`), então voo, pouso e regras não mudam; nada pode ficar em cima deles (há teste).
+- **Dois hangares Bessonneau** de lona sobre armação de madeira: teto abaulado, laterais inclinadas, cortinas recolhidas,
+  cordas e escoras. **Um hangar permanente** de teto curvo de chapa, contrafortes e portas de correr de madeira.
+- **Fila de trás:** casa de fazenda que virou o comando, alojamento, oficina (com uma asa nos cavaletes), telheiro de
+  combustível com tambores, caminhão, caixotes, cerca e sebe, ligados por caminhos de terra.
+- **Chão em camada própria** (`BuildingModel.ground`, `groundMaterial`): o material das paredes pinta lama perto do solo e
+  deixava a grama cinza, parecendo concreto.
+- **Cor da nação:** faixa nos hangares, toldo do comando, flâmula lisa e anel da biruta.
+- **Melhorias:** nível 3 barraca e mais tambores; 5 mastro de telégrafo sem fio e sacos de areia.
+- **Som:** oficina no lugar do jato parado do jogo normal (`GameRuntime.updateProductionSound`).
+- **Inventado** (não estava nas fotos): a faixa da nação na lona, a disposição exata das construções e a casa de fazenda,
+  que segue a recomendação do texto. A biruta e o telégrafo são da época, mas não vieram das fotos.
+- De 7,7 a 8,2 mil triângulos, acima dos ~6 mil de costume, por ser o maior terreno do jogo; ~1,2 mil somem de longe.
+- A base de 1939 continua a do jogo normal até o responsável escolher os modelos da Segunda Guerra.
+
 ## Regras de arte
 - Nenhum símbolo, letreiro ou bandeira; nada religioso. A cor da nação fica na porta, na barra do toldo e na roupa do varal.
 - Sem carro, painel solar ou ar-condicionado.

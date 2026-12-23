@@ -204,6 +204,7 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
         const g = new THREE.Group();
         add(g, m.base);
         if (m.detail) add(g, m.detail);
+        if (m.ground) add(g, m.ground);
         if (m.moving) add(g, m.moving.layers, m.moving.pivot);
         if (m.anims) m.anims.forEach((x, i) => add(g, x.layers, animRestPivot(m.anims!, i)));
         for (const h of m.hatch ?? []) add(g, h.layers, h.pivot);

@@ -4,6 +4,7 @@ import { GREAT_WAR_NATIONS } from '../../shared/data/greatWar.ts';
 import { ARCH_STYLE_COUNT } from '../../shared/sim/architecture.ts';
 import { FACTORY_BAY, buildingModel } from '../game/render/models/buildingModels.ts';
 import { EPOCH_STYLES, epochHome, epochLotModel, epochStyleOf } from '../game/render/models/europeHomes.ts';
+import { AIRBASE_RUNWAY, AIRBASE_SLOTS } from '../game/render/models/military.ts';
 import { epochUniforms, gradeGlsl } from '../game/render/materials.ts';
 import { setModelDetail, type ModelLayers } from '../game/render/models/kit.ts';
 
@@ -145,6 +146,32 @@ describe('moradias da Grande Guerra (23/12)', () => {
     }
     expect(buildingModel('port').tone).toBeUndefined();
   }, 30_000);
+
+  it('Base Aérea de 1914: a mesma para todos os países, gramado na altura das rodas, pouso e vagas livres', () => {
+    setModelDetail('standard');
+    for (const level of [1, 3, 5]) {
+      const m = buildingModel('airbase', level, null, 'france', null, 1);
+      for (const st of EPOCH_STYLES) expect(buildingModel('airbase', level, null, st, null, 1)).toBe(m);
+      expect(m.tone).toBe('epoch');
+      expect(tris(m.base) + tris(m.detail!) + tris(m.ground!)).toBeLessThan(8300);
+      for (const l of [m.base, m.detail!, m.ground!])
+        for (const g of [l.body, l.accent, l.glass]) {
+          const pos = g.getAttribute('position');
+          for (let i = 0; i < (pos?.count ?? 0); i++) {
+            const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+            expect(Number.isFinite(x + y + z)).toBe(true);
+            expect(Math.max(Math.abs(x), Math.abs(z))).toBeLessThan(5.06);
+            // eixo do pouso: só o chão, sem nada acima das rodas
+            if (Math.abs(z - AIRBASE_RUNWAY.z) < 1 && Math.abs(x) < 4.95) expect(y).toBeLessThan(0.09);
+            // vagas: nada mais alto que um calço onde o avião fica
+            for (const s of AIRBASE_SLOTS) if (Math.abs(x - s.x) < 0.9 && Math.abs(z - s.z) < 0.7) expect(y).toBeLessThan(0.14);
+          }
+        }
+    }
+    // o jogo normal segue com a base de sempre
+    expect(buildingModel('airbase', 1).tone).toBeUndefined();
+    expect(buildingModel('airbase', 1).ground).toBeUndefined();
+  });
 
   it('cores envelhecidas em todas as regiões (nem vivas nem cinza), e o tom da época desligado no jogo normal', () => {
     const c = new THREE.Color();

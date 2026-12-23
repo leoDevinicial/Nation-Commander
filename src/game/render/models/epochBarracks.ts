@@ -86,7 +86,7 @@ function tent(b: PartBuilder, d: PartBuilder, x: number, z: number, w: number, l
 }
 
 /** Alojamento comprido de madeira, com a cumeeira ao longo de x e a frente para +z. */
-function hut(
+export function hut(
   b: PartBuilder,
   g: PartBuilder,
   x: number,
@@ -99,6 +99,7 @@ function hut(
   windows: number,
   doorAt: number,
   stoves: number[],
+  Y = 0.15,
 ): void {
   const top = Y + 0.06 + wall;
   b.box(w + 0.04, 0.08, dep + 0.04, '#7b7263', [x, Y + 0.04, z]);
@@ -284,7 +285,7 @@ export function truck(b: PartBuilder, g: PartBuilder, a: PartBuilder, x: number,
   }
 }
 
-export function keg(b: PartBuilder, x: number, z: number): void {
+export function keg(b: PartBuilder, x: number, z: number, Y = 0.15): void {
   b.cyl(0.075, 0.075, 0.22, '#6d5a40', [x, Y + 0.11, z], undefined, 8);
   for (const k of [0.05, 0.17]) b.cyl(0.082, 0.082, 0.018, IRON, [x, Y + k, z], undefined, 8);
 }

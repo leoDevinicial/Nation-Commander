@@ -5,7 +5,7 @@ import { eucalyptusCell } from './models/production.ts';
 import * as THREE from 'three';
 import { BUILDINGS, type BuildingType } from '../../../shared/sim/config.ts';
 import { HealthBar, selectionRing } from './HealthBar.ts';
-import { eraLayerMaterial, accentMaterial, buildingBodyMaterial, withFog, type BodyTone } from './materials.ts';
+import { eraLayerMaterial, groundMaterial, accentMaterial, buildingBodyMaterial, withFog, type BodyTone } from './materials.ts';
 import type { EraAnchors } from './models/hq.ts';
 import { cinematicSmokeTexture, smokeTexture, volumetricSmokeTexture } from './textures.ts';
 import { animRestPivot, buildingModel, type BuildingModel, type LocalStyle, type ModelAnim } from './models/buildingModels.ts';
@@ -586,6 +586,11 @@ export class BuildingVisual {
       panels.receiveShadow = true;
       this.parts.add(panels);
     }
+    if (def.ground) {
+      const ground = new THREE.Mesh(def.ground.body, groundMaterial());
+      ground.receiveShadow = true;
+      this.parts.add(ground);
+    }
     if (def.detail)
       for (const m of layerMeshes(def.detail, this.owner, this.era, this.tone)) {
         m.castShadow = false;
@@ -1011,6 +1016,7 @@ export class PlacementGhost {
     const model = buildingModel(type, 1, null, tradition);
     const parts: [ModelLayers, [number, number, number] | null][] = [[model.base, null]];
     if (model.detail) parts.push([model.detail, null]);
+    if (model.ground) parts.push([model.ground, null]);
     if (model.moving) parts.push([model.moving.layers, model.moving.pivot]);
     if (model.pump) parts.push([model.pump.crank, model.pump.crankPivot], [model.pump.rod, model.pump.rodPivot]);
     if (model.anims) model.anims.forEach((x, i) => parts.push([x.layers, animRestPivot(model.anims!, i)]));
