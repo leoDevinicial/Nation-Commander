@@ -1009,8 +1009,9 @@ export class GameRuntime {
         const near = Math.hypot(f.x - cam.x, f.y - cam.z) < 16;
         if (last === undefined || (near && now - last > (f.plane === 'bomber' ? 9 : 6))) {
           this.heardFlights.set(f.id, now);
-          const biplane = f.plane === 'fighter' && this.airLayer.vintage(f.owner);
-          audio.playAt(f.plane === 'bomber' ? 'bomber' : !biplane ? 'jet' : last === undefined && this.airLayer.takingOff(f.id) ? 'biplane_takeoff' : 'biplane', f.x, f.y);
+          const old = this.airLayer.vintage(f.owner);
+          const biplane = f.plane === 'fighter' && old;
+          audio.playAt(f.plane === 'bomber' ? (old ? 'epoch_bomber' : 'bomber') : !biplane ? 'jet' : last === undefined && this.airLayer.takingOff(f.id) ? 'biplane_takeoff' : 'biplane', f.x, f.y);
         }
       }
       if (this.heardFlights.size > 64) for (const id of this.heardFlights.keys()) if (!s.air.flights.some((f) => f.id === id)) this.heardFlights.delete(id);
@@ -1895,7 +1896,7 @@ export class GameRuntime {
       if (e.bombers) {
         // bombardeio em tapete: as fileiras de bombas caem e explodem em sequência pelo rumo da passagem
         audio.playAt('bomb_whistle', e.pos.x, e.pos.y);
-        this.airLayer.dropBombs(e.pos, e.dir ?? 0, e.bombers, (at, i) => {
+        this.airLayer.dropBombs(e.pos, e.dir ?? 0, e.bombers, e.owner, (at, i) => {
           this.effects.explosion(at, i % 3 === 0);
           if (i % 4 === 0) this.effects.plume(at.clone().setY(0.3), { count: 3, size: 1.1, rise: 3.5, life: 4, spread: 0.5, tone: 0.3 });
           if (i % 2 === 0) audio.playAt('bomb', at.x, at.z);

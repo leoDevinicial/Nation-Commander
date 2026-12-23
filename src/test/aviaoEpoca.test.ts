@@ -71,3 +71,36 @@ describe('Caça da Primeira Guerra (Sopwith Snipe, 23/12)', () => {
     expect(layer.vintage(0)).toBe(false);
   });
 });
+
+describe('Bombardeiro da Primeira Guerra (Handley Page V/1500, 23/12)', () => {
+  setModelDetail('standard');
+  const af = airframe('handley');
+
+  it('cabe no orçamento de triângulos e leva a cor da nação', () => {
+    let n = 0;
+    for (const l of [af.fixed, ...af.parts.map((p) => p.layers), ...af.legs.map((p) => p.layers)]) n += tris(l.body) + tris(l.accent) + tris(l.glass);
+    expect(n).toBeGreaterThan(4000);
+    expect(n).toBeLessThan(6700);
+    expect(tris(af.layers.accent)).toBeGreaterThan(0);
+  });
+
+  it('quatro hélices em duas naceles: as de trás giram ao contrário das da frente, e nenhuma raspa na fuselagem', () => {
+    const props = af.parts.filter((p) => p.role === 'prop');
+    expect(props).toHaveLength(4);
+    for (const p of props) {
+      expect(Math.sign(p.axis[0])).toBe(Math.sign(p.pivot[0]));
+      const b = box(p.layers.body);
+      expect(Math.abs(p.pivot[2]) - Math.max(b.max.y, -b.min.y, b.max.z, -b.min.z)).toBeGreaterThan(0.11 * af.scale);
+    }
+  });
+
+  it('quatro lemes, trem fixo nivelado (sem patim no chão) e maior que o caça', () => {
+    expect(af.parts.filter((p) => p.role === 'rudder')).toHaveLength(4);
+    expect(af.legs).toHaveLength(1);
+    expect(af.legs[0]!.travel).toBe(0);
+    expect(af.anchors.tail).toBeUndefined();
+    expect(Math.abs(box(af.gear.body).min.y + af.anchors.gearDrop)).toBeLessThan(0.01);
+    expect(box(af.fixed.body).min.y).toBeGreaterThan(-af.anchors.gearDrop + 0.1);
+    expect(af.anchors.tipZ).toBeGreaterThan(airframe('snipe').anchors.tipZ * 2);
+  });
+});

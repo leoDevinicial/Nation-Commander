@@ -90,11 +90,28 @@ Pela imagem de referência do responsável, **sem as escarapelas** (nem nas asas
 - **Regras iguais às do caça do jogo normal** (velocidade, alcance, dano). Só entra para dono na Primeira Guerra
   (`AirLayer.vintage`). Teste em `src/test/aviaoEpoca.test.ts`.
 
-## 6. Pendência de regra: o que se produz na partida
+## 6. Bombardeiro de 1914: Handley Page V/1500 (`buildHandleyPage`, no mesmo `epochAircraft.ts`)
+Pela imagem de referência do responsável, também **sem as escarapelas**. Igual para todos os países.
+- **Da imagem:** fuselagem em caixa de quina chanfrada com a proa à frente das asas, porta e janelas, duas metralhadoras no
+  posto do nariz e uma na abertura de baixo, para-brisa, mira e farol sob a proa; duas naceles entre as asas, cada uma com dois
+  motores (duas pás de madeira na frente, quatro escuras atrás) e os cilindros à mostra; montantes largos em pares, estaiaria,
+  cauda dupla com quatro derivas de topo em ponta e dois carrinhos de quatro rodas ligados por uma travessa.
+- **Trocado pela cor da nação:** os quatro lemes (eram listrados). **Acrescentado:** as pontas da asa de cima na cor da nação,
+  a tripulação sem rosto (dois pilotos e o atirador do nariz) e o posto de tiro do dorso.
+- **Peças que se mexem:** quatro hélices (as de trás ao contrário), quatro ailerons, profundores e quatro lemes. Trem fixo;
+  parado fica nivelado nos carrinhos, o patim não encosta (`AirAnchors.tail` ausente).
+- **Tamanho:** em voo tem mais que o dobro da envergadura do caça; no pátio e na cabeceira encolhe para a vaga (`HANDLEY_PAD`) e
+  cresce na corrida (`Plane.vintage.pad`), como os outros pesados já encolhiam no pátio.
+- **No voo:** perfil `giant` em `FLIGHT_PROFILE` (curva aberta, pouca inclinação). O tapete de bombas é o do bombardeiro normal, com
+  bombas de aleta (`dropBombs` recebe o dono). Sem jato, luzes nem trilha de condensação.
+- **Som provisório:** `epoch_bomber`, ronco de motor a pistão do lote 13.
+- **Regras iguais às do bombardeiro do jogo normal.** ~6.550 triângulos, um pouco acima do teto comum, porque são quatro motores.
+
+## 7. Pendência de regra: o que se produz na partida
 A Grande Guerra trava na era 1 (`Simulation.maxEra`) e o arsenal ainda segue `UNIT_ERA` do jogo normal. Tanque, antitanque e
 engenheiro (era 2) e antiaérea, sniper e espião (era 3) têm modelo, mas **ainda não podem ser produzidos numa partida do modo**; o
-Centro de Pesquisa também é da era 2. A Base Aérea é da era 3, então o caça também não sai numa partida do modo, e ela
+Centro de Pesquisa também é da era 2. A Base Aérea é da era 3, então o caça e o bombardeiro também não saem numa partida do modo, e ela
 ainda tem a cara moderna. Falta uma tabela própria de liberação da Primeira Grande Guerra.
 
-## 7. Falta
+## 8. Falta
 As versões de 1939.

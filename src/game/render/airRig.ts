@@ -34,7 +34,7 @@ export interface FlightProfile {
   sway: number;
 }
 
-export type AirClass = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'airlifter' | 'drone' | 'biplane';
+export type AirClass = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'airlifter' | 'drone' | 'biplane' | 'giant';
 
 export const FLIGHT_PROFILE: Record<AirClass, FlightProfile> = {
   fighter: { turnK: 0.75, turnMin: 1.4, maxBank: 1.22, rollF: 5.2, pitchF: 5, pitchGain: 1, aoa: 0.03, station: 3.2, sway: 0.7 },
@@ -44,6 +44,8 @@ export const FLIGHT_PROFILE: Record<AirClass, FlightProfile> = {
   airlifter: { turnK: 1.15, turnMin: 0.8, maxBank: 0.45, rollF: 2.1, pitchF: 1.9, pitchGain: 0.85, aoa: 0.045, station: 1.5, sway: 0.5 },
   // biplano de 1918: vira no lugar, rola mais devagar que o jato e sente mais o ar
   biplane: { turnK: 0.62, turnMin: 1.7, maxBank: 1.2, rollF: 4.2, pitchF: 4, pitchGain: 1, aoa: 0.035, station: 2.4, sway: 1.5 },
+  // quadrimotor de 1918: pesado e lento de comando, curva aberta e pouca inclinação
+  giant: { turnK: 1.2, turnMin: 0.75, maxBank: 0.42, rollF: 1.9, pitchF: 2.3, pitchGain: 0.55, aoa: 0.03, station: 1.4, sway: 0.8 },
   drone: { turnK: 1.5, turnMin: 0.8, maxBank: 0.7, rollF: 4, pitchF: 4, pitchGain: 1, aoa: 0.02, station: 2, sway: 0.6 },
 };
 

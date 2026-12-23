@@ -7,7 +7,7 @@ import { paint } from './soldierPrims.ts';
 import { ALONG_X, ALONG_Z, box, cyl, lathe } from './vehicleKit.ts';
 
 /**
- * Aeronaves da Grande Guerra (23/12, `docs/VEICULOS_EPOCA.md`, seção 5): iguais para todos os países; só a cor da nação
+ * Aeronaves da Grande Guerra (23/12, `docs/VEICULOS_EPOCA.md`, seções 5 e 6): iguais para todos os países; só a cor da nação
  * muda. Nenhum símbolo, letra ou escarapela: as marcas da referência viram a cor da nação (leme, faixa da fuselagem e
  * pontas da asa de cima).
  *
@@ -62,21 +62,21 @@ const planform = (w: typeof UP, z0: number): WingSt[] => {
 const RIBS = [0.27, 0.42, 0.57, 0.72, 0.87, 1.02];
 
 /** Montante de madeira de `p` a `q`: tábua com a largura `w` no sentido do voo e a espessura `t` de lado. */
-function strut(b: PartBuilder, p: V3, q: V3, w: number, t: number, color: string): void {
+function strut(b: PartBuilder, p: V3, q: V3, w: number, t: number, color: string, sides = 6): void {
   const [a, c] = [new THREE.Vector3(...p), new THREE.Vector3(...q)];
   const up = c.clone().sub(a);
   const len = up.length();
   up.normalize();
   const x = new THREE.Vector3(1, 0, 0).addScaledVector(up, -up.x).normalize();
   const m = new THREE.Matrix4().makeBasis(x, up, x.clone().cross(up));
-  const g = new THREE.CylinderGeometry(0.5, 0.5, len, 6, 1);
+  const g = new THREE.CylinderGeometry(0.5, 0.5, len, sides, 1, sides < 6);
   g.scale(w, 1, t);
   g.applyMatrix4(m);
   b.add(g, color, { pos: a.add(c).multiplyScalar(0.5).toArray() as V3 });
 }
 
 /** Pá de madeira torcida e afilada, da raiz à ponta clara; `a` = ângulo da pá no disco. */
-function blade(b: PartBuilder, x: number, r: number, a: number): void {
+function blade(b: PartBuilder, x: number, r: number, a: number, wood: string = PROP, tip: string = TIP, N = 6, at: [number, number] = [0, 0]): void {
   // raio, largura, espessura e torção de cada seção
   const st = [
     [0.1, 0.055, 0.04, 1.0],
@@ -86,7 +86,6 @@ function blade(b: PartBuilder, x: number, r: number, a: number): void {
     [0.88, 0.08, 0.014, 0.36],
     [1, 0.04, 0.01, 0.32],
   ] as const;
-  const N = 6;
   const [ca, sa] = [Math.cos(a), Math.sin(a)];
   const run = (from: number, to: number, color: string) => {
     const pos: number[] = [];
@@ -98,7 +97,7 @@ function blade(b: PartBuilder, x: number, r: number, a: number): void {
         const ct = Math.sin(u) * t * 0.5;
         const px = Math.sin(tw) * cw + Math.cos(tw) * ct;
         const pt = Math.cos(tw) * cw - Math.sin(tw) * ct;
-        pos.push(x + px, ca * k * r - sa * pt, sa * k * r + ca * pt);
+        pos.push(x + px, at[0] + ca * k * r - sa * pt, at[1] + sa * k * r + ca * pt);
       }
     for (let s = 0; s + 1 < to - from; s++)
       for (let i = 0; i < N; i++) {
@@ -113,8 +112,8 @@ function blade(b: PartBuilder, x: number, r: number, a: number): void {
     const last = Array.from({ length: N }, (_, i) => new THREE.Vector3(...(pos.slice(-3 * (N - i), pos.length - 3 * (N - i) + 3 || undefined) as V3)));
     capRing(b, last, new THREE.Vector3(0, ca, sa), color);
   };
-  run(0, 5, PROP);
-  run(4, 6, TIP);
+  run(0, 5, wood);
+  run(4, 6, tip);
 }
 
 /** Metralhadora sobre o nariz: camisa do cano com os furos sugeridos por anéis, boca, caixa e o punho de armar. */
@@ -131,12 +130,14 @@ function noseGun(b: PartBuilder, z: number): void {
 }
 
 /** Piloto sem rosto: casaco e capacete de couro, óculos escuros. */
-function airman(b: PartBuilder, x: number, y: number): void {
+function airman(b: PartBuilder, x: number, y: number, z = 0, k = 1): void {
   const coat = paint('#4a3a2b', 'leather');
-  b.add(new THREE.CylinderGeometry(0.042, 0.052, 0.09, 8), coat, { pos: [x, y, 0], scale: [0.8, 1, 1.25] });
-  cyl(b, 0.03, 0.042, 0.022, paint('#b9ad92', 'fabric'), [x + 0.002, y + 0.052, 0], undefined, 8);
-  b.add(new THREE.SphereGeometry(0.036, 9, 7), paint('#5a3a26', 'leather'), { pos: [x + 0.004, y + 0.088, 0], scale: [1.08, 1.05, 0.95] });
-  box(b, 0.014, 0.018, 0.05, paint('#17191b', 'lens'), [x + 0.036, y + 0.092, 0]);
+  // o do bombardeiro é miúdo na tela: menos faces
+  const n = k < 1 ? 6 : 8;
+  b.add(new THREE.CylinderGeometry(0.042 * k, 0.052 * k, 0.09 * k, n), coat, { pos: [x, y, z], scale: [0.8, 1, 1.25] });
+  cyl(b, 0.03 * k, 0.042 * k, 0.022 * k, paint('#b9ad92', 'fabric'), [x + 0.002 * k, y + 0.052 * k, z], undefined, n);
+  b.add(new THREE.SphereGeometry(0.036 * k, n + 1, n - 1), paint('#5a3a26', 'leather'), { pos: [x + 0.004 * k, y + 0.088 * k, z], scale: [1.08, 1.05, 0.95] });
+  box(b, 0.014 * k, 0.018 * k, 0.05 * k, paint('#17191b', 'lens'), [x + 0.036 * k, y + 0.092 * k, z]);
 }
 
 /** Cauda no chão: quanto o nariz sobe parado e a altura da origem com a arfagem `p` (o avião gira em volta das rodas). */
@@ -359,4 +360,304 @@ export function buildSnipe(): AircraftBuild {
   });
   const drop = WHEEL_R - SNIPE_WHEEL[1];
   return finishAircraft(k, 4000, { nozzles: [[0.4, -0.2, 0]], tipZ: SPAN, fin: [-0.93, 0.29, 0], gearDrop: drop, tail: snipeTail() });
+}
+
+// ------------------------------------------------------------------ bombardeiro da Primeira Guerra
+
+/**
+ * Handley Page V/1500, pela imagem de referência do responsável (sem as escarapelas): quatro motores em duas naceles entre
+ * as asas (hélice de duas pás na frente, de quatro atrás), fuselagem em caixa com a proa à frente das asas, cauda dupla com
+ * quatro lemes e dois carrinhos de quatro rodas. Nariz para +x; 1 unidade ≈ 10 m.
+ */
+const G = {
+  span: 1.92,
+  up: { le: 0.27, y: 0.575, dih: 0.05 },
+  low: { le: 0.27, y: 0.108, dih: 0.05 },
+  chord: 0.38,
+  /** nacele: centro (y, z) e raio da hélice */
+  ny: 0.355,
+  nz: 0.4,
+  prop: 0.205,
+  wheelR: 0.098,
+  axle: -0.33,
+};
+const POST = plate('#585437');
+const OLIVE = plate('#4b4830');
+const OLIVE_DK = plate('#3d3b28');
+const PUSHER = paint('#3b3a36', 'polymer');
+
+/** Seção em caixa de quina chanfrada: x, meia largura, topo, fundo e chanfro. */
+type BoxSec = [x: number, w: number, top: number, bot: number, c: number];
+function boxHull(b: PartBuilder, secs: BoxSec[], color: string, y = 0, z = 0): void {
+  const pos: number[] = [];
+  for (const [x, w, t, d, c] of secs)
+    for (const [pz, py] of [
+      [w, t - c],
+      [w - c, t],
+      [c - w, t],
+      [-w, t - c],
+      [-w, d + c],
+      [c - w, d],
+      [w - c, d],
+      [w, d + c],
+    ] as const)
+      pos.push(x, y + py, z + pz);
+  const N = 8;
+  const idx: number[] = [];
+  for (let s = 0; s + 1 < secs.length; s++)
+    for (let i = 0; i < N; i++) {
+      const [p, q] = [s * N + i, s * N + ((i + 1) % N)];
+      idx.push(p, q, p + N, q, q + N, p + N);
+    }
+  orient(pos, idx, N);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  b.add(g, color);
+  const ring = (s: number) => Array.from({ length: N }, (_, i) => new THREE.Vector3(...(pos.slice((s * N + i) * 3, (s * N + i) * 3 + 3) as V3)));
+  capRing(b, ring(0), new THREE.Vector3(-1, 0, 0), color);
+  capRing(b, ring(secs.length - 1), new THREE.Vector3(1, 0, 0), color);
+}
+
+/** Metralhadora leve num pivô: aponta para `yaw` (0 = frente) com a boca erguida em `el`. */
+function flexGun(b: PartBuilder, at: V3, yaw: number, el: number): void {
+  const d = new THREE.Vector3(Math.cos(el) * Math.cos(yaw), Math.sin(el), Math.cos(el) * Math.sin(yaw));
+  const p = (t: number, h = 0): V3 => [at[0] + d.x * t, at[1] + d.y * t + h, at[2] + d.z * t];
+  bar(b, p(-0.05), p(0.03), 0.0085, GUN, 4);
+  bar(b, p(0.03), p(0.12), 0.0062, GUN_LT, 4);
+  bar(b, p(0.12), p(0.15), 0.0036, GUN, 3);
+  // tambor de munição
+  cyl(b, 0.016, 0.016, 0.009, GUN_LT, p(-0.005, 0.013), undefined, 6);
+  bar(b, [at[0], at[1] - 0.035, at[2]], at, 0.004, GUN_LT, 3);
+}
+
+export function buildHandleyPage(): AircraftBuild {
+  const k = new AirBuilder();
+  const b = k.l.body;
+  // fuselagem em caixa: proa curta e chanfrada, corpo reto e a cauda afinando
+  const hull: BoxSec[] = [
+    [-1.06, 0.03, 0.075, -0.0, 0.01],
+    [-0.62, 0.075, 0.1, -0.075, 0.014],
+    [-0.1, 0.102, 0.112, -0.115, 0.018],
+    [0.72, 0.106, 0.112, -0.118, 0.018],
+    [0.845, 0.1, 0.108, -0.098, 0.024],
+    [0.88, 0.078, 0.09, -0.065, 0.024],
+  ];
+  boxHull(b, hull, OLIVE);
+  // cavernas: cintas discretas que dividem os painéis de tela
+  const at = (x: number): BoxSec => {
+    const i = Math.max(
+      1,
+      hull.findIndex((h) => h[0] >= x),
+    );
+    const [p, q] = [hull[i - 1]!, hull[i]!];
+    const f = (x - p[0]) / (q[0] - p[0]);
+    return p.map((v, n) => v + (q[n]! - v) * f) as BoxSec;
+  };
+  for (const x of [-0.7, -0.22, 0.54]) {
+    const [, w, t, d, c] = at(x);
+    boxHull(
+      b,
+      [x - 0.005, x + 0.005].map((q): BoxSec => [q, w + 0.0022, t + 0.0022, d - 0.0022, c]),
+      tone(OLIVE, 0.88),
+    );
+  }
+  for (const s of [1, -1]) {
+    // porta com janela, janela da popa e a abertura da metralhadora de baixo na proa
+    box(b, 0.07, 0.13, 0.006, OLIVE_DK, [0.36, 0.005, s * 0.105]);
+    k.l.glass.add(new THREE.BoxGeometry(0.03, 0.036, 0.006), '#ffffff', { pos: [0.36, 0.035, s * 0.108] });
+    box(b, 0.026, 0.034, 0.006, DARK, [-0.5, 0.015, s * 0.083]);
+    box(b, 0.05, 0.045, 0.008, DARK, [0.8, 0.045, s * 0.103]);
+  }
+  box(b, 0.008, 0.05, 0.1, DARK, [0.88, 0.035, 0]);
+  flexGun(b, [0.87, 0.035, 0.012], 0, 0.02);
+  // posto do nariz: aro com duas metralhadoras; cabine de dois lugares com para-brisa; posto do dorso
+  const top = 0.112;
+  const well = (x: number, r: number) => {
+    cyl(b, r, r, 0.006, DARK, [x, top + 0.001, 0], undefined, 12);
+    const rim = new THREE.TorusGeometry(r, 0.007, 3, 9);
+    rim.rotateX(Math.PI / 2);
+    b.add(rim, GUN_LT, { pos: [x, top + 0.006, 0] });
+  };
+  well(0.79, 0.06);
+  airman(b, 0.775, top + 0.012, 0, 0.62);
+  for (const z of [0.028, -0.028]) flexGun(b, [0.83, top + 0.052, z], 0, 0.1);
+  box(b, 0.12, 0.008, 0.15, DARK, [0.62, top + 0.001, 0]);
+  for (const s of [1, -1]) {
+    airman(b, 0.6, top + 0.012, s * 0.04, 0.62);
+    box(b, 0.13, 0.014, 0.01, LEATHER, [0.62, top + 0.006, s * 0.078]);
+  }
+  k.l.glass.add(new THREE.BoxGeometry(0.005, 0.05, 0.14), '#ffffff', { pos: [0.688, top + 0.026, 0], rot: [0, 0, 0.35] });
+  for (const z of [0.071, 0, -0.071]) bar(b, [0.698, top, z], [0.68, top + 0.053, z], 0.0032, GUN, 4);
+  well(-0.34, 0.05);
+  for (const z of [0.022, -0.022]) flexGun(b, [-0.38, top + 0.034, z], Math.PI, 0.14);
+  // sob a proa: a mira de bombardeio e o farol
+  bar(b, [0.74, -0.115, 0.03], [0.73, -0.158, 0.03], 0.006, GUN, 5);
+  box(b, 0.04, 0.012, 0.016, GUN_LT, [0.735, -0.16, 0.03]);
+  bar(b, [0.62, -0.115, -0.03], [0.62, -0.15, -0.03], 0.006, GUN, 5);
+  cyl(b, 0.016, 0.012, 0.03, HUB, [0.63, -0.16, -0.03], ALONG_X, 7);
+
+  // asas: tela com nervuras, pontas em ângulo; a de cima leva a cor da nação nas pontas
+  const ribs = [0.3, 0.75, 1.2];
+  const wing = (w: typeof G.up, z0: number, tip: number): WingSt[] => {
+    const off = (z: number) => w.y + (w.dih * z) / G.span;
+    const st: WingSt[] = [
+      { le: w.le, at: z0, chord: G.chord, t: 0.07, off: off(z0) },
+      { le: w.le, at: tip - 0.14, chord: G.chord, t: 0.066, off: off(tip - 0.14) },
+      { le: w.le - 0.06, at: tip - 0.02, chord: G.chord - 0.09, t: 0.06, off: off(tip - 0.02) },
+      { le: w.le - 0.1, at: tip, chord: G.chord - 0.17, t: 0.055, off: off(tip) },
+    ];
+    for (const r of ribs) if (r > z0 + 0.02 && r < tip - 0.16) for (const z of [r - 0.006, r + 0.006]) st.push({ ...st[0]!, at: z, off: off(z) });
+    return st.sort((p, q) => p.at - q.at);
+  };
+  const cloth = (c: THREE.Vector3, n: THREE.Vector3) => (!ribs.some((r) => Math.abs(Math.abs(c.z) - r) < 0.0061) ? canvas(c, n) : n.y < -0.2 ? RIB_LOW : RIB);
+  const LOWSPAN = G.span - 0.12;
+  k.pair({ st: wing(G.up, 0, G.span), color: cloth, hinge: 0.78, bands: [[G.span - 0.3, G.span + 0.01]], flaps: [{ a0: 1.18, a1: 1.6, role: 'ailR', travel: 0.35 }] });
+  k.pair({ st: wing(G.low, 0.1, LOWSPAN), color: cloth, hinge: 0.78, flaps: [{ a0: 1.18, a1: 1.6, role: 'ailR', travel: 0.35 }] });
+
+  // montantes largos em pares e a estaiaria
+  const upY = (z: number) => G.up.y + (G.up.dih * z) / G.span;
+  const lowY = (z: number) => G.low.y + (G.low.dih * z) / G.span;
+  const SP = [0.07, 0.28] as const;
+  const T = (i: 0 | 1, z: number, s: number): V3 => [G.up.le - SP[i], upY(z) - 0.008, s * z];
+  const F = (i: 0 | 1, z: number, s: number): V3 => [G.low.le - SP[i], lowY(z) + 0.008, s * z];
+  const posts = [0.13, G.nz, 0.9, 1.42];
+  for (const s of [1, -1]) for (const i of [0, 1] as const) for (const z of posts) strut(b, F(i, z, s), T(i, z, s), z === G.nz ? 0.05 : 0.044, 0.02, POST, 4);
+  k.part('wire', [0, 0, 0], [1, 0, 0], 0, (l) => {
+    for (const s of [1, -1])
+      for (const i of [0, 1] as const)
+        for (let j = 1; j < posts.length; j++) {
+          const [p, q] = [posts[j - 1]!, posts[j]!];
+          // no vão da nacele só passa o tirante de fora
+          if (j > 1) bar(l.body, F(i, p, s), T(i, q, s), 0.0026, WIRE, 3);
+          bar(l.body, T(i, p, s), F(i, q, s), 0.0026, WIRE, 3);
+        }
+    for (const s of [1, -1]) bar(l.body, [-0.02, 0.112, s * 0.08], [-0.86, 0.29, s * 0.14], 0.0026, WIRE, 3);
+  });
+
+  // naceles: casco facetado, motor em V à mostra em cima, radiador na boca e o eixo longo da hélice de trás
+  const { ny, nz } = G;
+  const front = 0.47;
+  const rear = -0.245;
+  for (const s of [1, -1]) {
+    const z = s * nz;
+    boxHull(
+      b,
+      [
+        [-0.06, 0.05, 0.045, -0.045, 0.02],
+        [0, 0.07, 0.062, -0.068, 0.026],
+        [0.27, 0.074, 0.066, -0.076, 0.028],
+        [0.39, 0.056, 0.05, -0.062, 0.024],
+        [0.415, 0.036, 0.032, -0.036, 0.016],
+      ],
+      OLIVE,
+      ny,
+      z,
+    );
+    box(b, 0.05, 0.026, 0.06, DARK, [0.385, ny - 0.045, z], [0, 0, -0.55]);
+    box(b, 0.3, 0.02, 0.07, GUN, [0.14, ny + 0.066, z]);
+    // dois bancos de seis cilindros e o coletor de escape de cada lado
+    for (const v of [1, -1]) {
+      for (let i = 0; i < 3; i++) box(b, 0.062, 0.034, 0.03, i % 2 ? CYL : GUN_LT, [0.05 + i * 0.09, ny + 0.086, z + v * 0.022], [v * 0.35, 0, 0]);
+      cyl(b, 0.012, 0.012, 0.29, GUN_LT, [0.142, ny + 0.106, z + v * 0.03], ALONG_X, 5);
+      cyl(b, 0.01, 0.01, 0.31, CYL, [0.13, ny + 0.076, z + v * 0.052], ALONG_X, 4);
+    }
+    cyl(b, 0.034, 0.044, 0.09, CYL, [-0.1, ny, z], [0, 0, Math.PI / 2], 8);
+    cyl(b, 0.02, 0.03, 0.09, GUN, [-0.185, ny, z], [0, 0, Math.PI / 2], 8);
+    // mãos-francesas do berço
+    for (const x of [0.2, -0.01]) for (const v of [1, -1]) bar(b, [x, ny - 0.06, z + v * 0.05], [x, lowY(nz) + 0.012, z + v * 0.11], 0.008, POST, 4);
+    k.part('prop', [front, ny, z], [1, 0, 0], 0, (l) => {
+      for (const a of [0.12, 0.12 + Math.PI]) blade(l.body, front, G.prop, a * s, PROP, TIP, 4, [ny, z]);
+      cyl(l.body, 0.026, 0.026, 0.034, PROP, [front, ny, z], ALONG_X, 8);
+      cyl(l.body, 0.021, 0.024, 0.012, HUB, [front + 0.022, ny, z], ALONG_X, 8);
+      cyl(l.body, 0.012, 0.012, 0.07, HUB, [front - 0.035, ny, z], ALONG_X, 6);
+    });
+    k.part('prop', [rear, ny, z], [-1, 0, 0], 0, (l) => {
+      for (let i = 0; i < 4; i++) blade(l.body, rear, G.prop * 0.9, 0.5 + (i * Math.PI) / 2, PUSHER, PUSHER, 3, [ny, z]);
+      cyl(l.body, 0.024, 0.024, 0.036, PUSHER, [rear, ny, z], ALONG_X, 8);
+      cyl(l.body, 0.016, 0.011, 0.03, GUN_LT, [rear - 0.03, ny, z], ALONG_X, 6);
+    });
+  }
+
+  // cauda dupla: dois planos, quatro derivas de topo em ponta e os lemes na cor da nação
+  const stab = (y: number, half: number): WingSt[] => [
+    { le: -0.83, at: 0, chord: 0.24, t: 0.05, off: y },
+    { le: -0.83, at: half - 0.06, chord: 0.24, t: 0.05, off: y },
+    { le: -0.87, at: half, chord: 0.15, t: 0.05, off: y },
+  ];
+  const TAIL = [0.075, 0.275] as const;
+  TAIL.forEach((y) => k.pair({ st: stab(y, 0.52), color: canvas, hinge: 0.62, flaps: [{ a0: 0.05, a1: 0.45, role: 'stabR', travel: 0.35 }] }));
+  for (const s of [1, -1])
+    for (const zf of [0.15, 0.4]) {
+      const z = s * zf;
+      box(b, 0.075, 0.27, 0.011, OLIVE, [-0.893, 0.212, z]);
+      // topo em ponta, por cima da deriva e do leme
+      k.solid(
+        b,
+        [
+          { le: -0.85, at: 0.345, chord: 0.185, t: 0.075 },
+          { le: -0.87, at: 0.38, chord: 0.12, t: 0.08 },
+        ],
+        POST,
+        { kind: 'v', z },
+      );
+      k.part('rudder', [-0.935, 0, z], [0, -1, 0], 0.4, (l) => {
+        k.solid(
+          l.accent,
+          [
+            { le: -0.937, at: 0.092, chord: 0.1, t: 0.1 },
+            { le: -0.937, at: 0.342, chord: 0.1, t: 0.1 },
+          ],
+          '#ffffff',
+          { kind: 'v', z },
+        );
+      });
+    }
+  // patim da cauda (não encosta: o avião parado fica nivelado nos dois carrinhos)
+  bar(b, [-0.9, 0.0, 0], [-0.99, -0.055, 0], 0.008, POST, 5);
+  box(b, 0.05, 0.012, 0.02, HUB, [-1.005, -0.057, 0], [0, 0, 0.25]);
+
+  // trem fixo: dois carrinhos de quatro rodas, pernas em "V" até a asa e a fuselagem, travessa entre eles
+  k.part('gear', [0, 0, 0], [0, 0, 1], 0, (l) => {
+    const g = l.body;
+    const R = G.wheelR;
+    const [wx, wy, wz] = [0.12, G.axle, 0.3];
+    const hx = 0.107;
+    for (const s of [1, -1]) {
+      const c: V3 = [wx, wy + 0.03, s * wz];
+      strut(g, [wx, wy + 0.02, s * wz], [0.21, lowY(wz) - 0.012, s * (wz + 0.02)], 0.036, 0.024, OLIVE_DK, 4);
+      strut(g, [wx, wy + 0.02, s * wz], [0.0, lowY(wz) - 0.012, s * (wz + 0.02)], 0.036, 0.024, OLIVE_DK, 4);
+      strut(g, c, [0.2, -0.105, s * 0.085], 0.032, 0.022, OLIVE_DK, 4);
+      strut(g, c, [0.04, -0.105, s * 0.085], 0.032, 0.022, OLIVE_DK, 4);
+      // mão-francesa comprida para a frente
+      strut(g, c, [0.56, -0.11, s * 0.07], 0.026, 0.02, OLIVE_DK, 4);
+      box(g, hx * 2 + 0.03, 0.03, 0.03, OLIVE_DK, [wx, wy + 0.008, s * wz]);
+      for (const f of [1, -1]) {
+        bar(g, [wx + f * hx, wy, s * wz - 0.09], [wx + f * hx, wy, s * wz + 0.09], 0.01, HUB, 5);
+        for (const o of [1, -1]) {
+          const p: V3 = [wx + f * hx, wy, s * wz + o * 0.066];
+          const ring = new THREE.LatheGeometry(
+            [
+              [R * 0.68, -0.02],
+              [R * 0.94, -0.024],
+              [R, 0],
+              [R * 0.94, 0.024],
+              [R * 0.68, 0.02],
+            ].map(([r, h]) => new THREE.Vector2(r, h)),
+            12,
+          );
+          ring.rotateX(Math.PI / 2);
+          g.add(ring, TYRE, { pos: p });
+          for (const q of [1, -1]) {
+            const d = new THREE.ConeGeometry(R * 0.7, 0.012, 8, 1, true);
+            d.rotateX((q * Math.PI) / 2);
+            g.add(d, P.disc, { pos: [p[0], p[1], p[2] + q * 0.025] });
+          }
+        }
+      }
+    }
+    bar(g, [wx, wy + 0.01, -wz], [wx, wy + 0.01, wz], 0.011, OLIVE_DK, 6);
+  });
+  const rows = [front, rear].flatMap((x) => [1, -1].map((s): V3 => [x, ny, s * nz]));
+  return finishAircraft(k, 4000, { nozzles: rows, tipZ: G.span, fin: [-0.95, 0.38, 0], gearDrop: G.wheelR - G.axle });
 }
