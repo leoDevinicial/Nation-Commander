@@ -107,4 +107,4 @@ Mapa Europa, só desta época: `docs/MAPA_EUROPA.md`.
 - O aviso de repúdio da primeira abertura ainda não foi feito.
 - A virada da Primeira para a Segunda ainda não existe na partida: `setEpoch(2, dia)` já troca tudo, falta quem o chame.
 
-Moradias por região (23/12): `docs/ARQUITETURA_EPOCA.md`.
+Moradias por região e tom acinzentado do mapa (23/12): `docs/ARQUITETURA_EPOCA.md`.

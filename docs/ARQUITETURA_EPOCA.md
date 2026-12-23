@@ -36,8 +36,17 @@ para a Segunda.
 Os lotes ocupam a frente toda da rua, então vizinhos formam fileira; um em cada quatro é uma casa solta. O cartão
 Arquitetura segue valendo: fachada = sacadas, telhado = duas ou quatro águas (mansarda na França), tons = paleta da região.
 
+## Cores (23/12, pedido do responsável)
+"A época não foi nada agradável": menos cor, sem preto e branco. A pedra e a ardósia da França são a base de todas as
+regiões; cada uma só puxa um pouco para o próprio material (`PAL`): tijolo escuro na Bélgica e no Reino Unido, telha
+queimada na Alemanha e na Itália, zinco e reboco cinza no Leste. As formas não mudaram.
+
+O mapa segue o mesmo tom (`epochUniforms.uEpoch`, `gradeGlsl` em `render/materials.ts`): 1 na Grande Guerra, 0 no jogo
+normal. Tira cor de chão, água, árvores, prédios, tropas e céu; a cor da nação pesa 0,3 (território 0,4) para continuar
+legível. Céu fechado e bruma mais perto em `EPOCH_SKY`. Fogo, tiros e aviões têm material próprio e não passam por aqui.
+
 ## Regras de arte
-- Nenhum símbolo, letreiro ou bandeira; nada religioso. A cor da nação fica na porta, no toldo e na roupa do varal.
+- Nenhum símbolo, letreiro ou bandeira; nada religioso. A cor da nação fica na porta, na barra do toldo e na roupa do varal.
 - Sem carro, painel solar ou ar-condicionado.
 - Até 6,3 mil triângulos por quarteirão e 2,9 mil por lote com fundos. Relevos de parede não têm verso (`put`, `disc`).
 

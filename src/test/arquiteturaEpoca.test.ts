@@ -1,46 +1,47 @@
-import * as THREE from "three";
-import { describe, expect, it } from "vitest";
-import { GREAT_WAR_NATIONS } from "../../shared/data/greatWar.ts";
-import { ARCH_STYLE_COUNT } from "../../shared/sim/architecture.ts";
-import { buildingModel } from "../game/render/models/buildingModels.ts";
-import {
-  EPOCH_STYLES,
-  epochLotModel,
-  epochStyleOf,
-} from "../game/render/models/europeHomes.ts";
-import { setModelDetail, type ModelLayers } from "../game/render/models/kit.ts";
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { GREAT_WAR_NATIONS } from '../../shared/data/greatWar.ts';
+import { ARCH_STYLE_COUNT } from '../../shared/sim/architecture.ts';
+import { buildingModel } from '../game/render/models/buildingModels.ts';
+import { EPOCH_STYLES, epochHome, epochLotModel, epochStyleOf } from '../game/render/models/europeHomes.ts';
+import { epochUniforms, gradeGlsl } from '../game/render/materials.ts';
+import { setModelDetail, type ModelLayers } from '../game/render/models/kit.ts';
 
-const tris = (m: ModelLayers) =>
-  [m.body, m.accent, m.glass].reduce(
-    (n, g) => n + (g.getAttribute("position")?.count ?? 0) / 3,
-    0,
-  );
+const tris = (m: ModelLayers) => [m.body, m.accent, m.glass].reduce((n, g) => n + (g.getAttribute('position')?.count ?? 0) / 3, 0);
 const box = (g: THREE.BufferGeometry) => {
   g.computeBoundingBox();
   return g.boundingBox!;
 };
 
-describe("moradias da Grande Guerra (23/12)", () => {
-  it("todo país da época tem a sua região; país do jogo normal não muda", () => {
-    for (const n of GREAT_WAR_NATIONS)
-      for (const key of [
-        `W1-${n.stages[0].key}`,
-        `W2-${n.stages[1].key}`,
-        ...(n.choice ? [`W2-${n.choice.key}`] : []),
-      ])
-        expect(epochStyleOf(key), key).not.toBeNull();
-    expect(epochStyleOf("W1-BEL")).toBe("flanders");
-    expect(epochStyleOf("W1-FRA")).toBe("france");
-    expect(epochStyleOf("W1-DEU")).toBe("central");
-    expect(epochStyleOf("W1-ITA")).toBe("med");
-    expect(epochStyleOf("DEU")).toBeNull();
+describe('moradias da Grande Guerra (23/12)', () => {
+  it('todo país da época tem a sua região; país do jogo normal não muda', () => {
+    for (const n of GREAT_WAR_NATIONS) for (const key of [`W1-${n.stages[0].key}`, `W2-${n.stages[1].key}`, ...(n.choice ? [`W2-${n.choice.key}`] : [])]) expect(epochStyleOf(key), key).not.toBeNull();
+    expect(epochStyleOf('W1-BEL')).toBe('flanders');
+    expect(epochStyleOf('W1-FRA')).toBe('france');
+    expect(epochStyleOf('W1-DEU')).toBe('central');
+    expect(epochStyleOf('W1-ITA')).toBe('med');
+    expect(epochStyleOf('DEU')).toBeNull();
     expect(epochStyleOf(undefined)).toBeNull();
   });
 
-  it("casa e residencial de cada região cabem no lote, no chão e no orçamento de triângulos", () => {
-    setModelDetail("standard");
+  it('cores sóbrias em todas as regiões, e o tom da época desligado no jogo normal', () => {
+    const c = new THREE.Color();
+    const hsl = { h: 0, s: 0, l: 0 };
     for (const st of EPOCH_STYLES)
-      for (const type of ["house", "residential"] as const)
+      for (const type of ['house', 'residential'] as const) {
+        const col = epochHome(type, st, 2, { f: 0, r: 0, p: 0 }).base.body.getAttribute('color')!;
+        let sum = 0;
+        for (let i = 0; i < col.count; i++) sum += c.setRGB(col.getX(i), col.getY(i), col.getZ(i)).getHSL(hsl, THREE.SRGBColorSpace).s;
+        expect(sum / col.count, `${st} ${type}`).toBeLessThan(0.25);
+      }
+    expect(epochUniforms.uEpoch.value).toBe(0);
+    expect(gradeGlsl(0.3)).toContain('uEpoch * 0.30');
+  });
+
+  it('casa e residencial de cada região cabem no lote, no chão e no orçamento de triângulos', () => {
+    setModelDetail('standard');
+    for (const st of EPOCH_STYLES)
+      for (const type of ['house', 'residential'] as const)
         for (let stage = 1; stage <= 3; stage++)
           for (let f = 0; f < ARCH_STYLE_COUNT.f; f++)
             for (let r = 0; r < ARCH_STYLE_COUNT.r; r++) {
@@ -54,42 +55,33 @@ describe("moradias da Grande Guerra (23/12)", () => {
               expect(n, id).toBeLessThan(6300);
               for (const g of [m.base.body, m.base.accent, m.base.glass]) {
                 const b = box(g);
-                expect(
-                  Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z),
-                  id,
-                ).toBeLessThanOrEqual((type === "house" ? 1 : 2) + 0.02);
+                expect(Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), id).toBeLessThanOrEqual((type === 'house' ? 1 : 2) + 0.02);
                 expect(b.min.y, id).toBeGreaterThanOrEqual(-0.05);
               }
               // a altura (barra de vida, fogo) acompanha o telhado
-              expect(m.height, id).toBeGreaterThan(
-                box(m.base.body).max.y - 0.6,
-              );
+              expect(m.height, id).toBeGreaterThan(box(m.base.body).max.y - 0.6);
               expect(m.height, id).toBeLessThan(box(m.base.body).max.y + 0.5);
             }
     // monta 108 modelos: prazo folgado para quando a suíte inteira roda em paralelo
   }, 30_000);
 
-  it("cada região tem o próprio modelo, e os outros prédios seguem os de sempre", () => {
+  it('cada região tem o próprio modelo, e os outros prédios seguem os de sempre', () => {
     const seen = new Set(
       EPOCH_STYLES.map(
         (s) =>
-          buildingModel("house", 1, null, s, {
+          buildingModel('house', 1, null, s, {
             stage: 2,
             style: { f: 0, r: 0, p: 0 },
           }).base.body,
       ),
     );
     expect(seen.size).toBe(EPOCH_STYLES.length);
-    expect(buildingModel("barracks", 3, null, "france")).toBe(
-      buildingModel("barracks", 3, null, null),
-    );
+    expect(buildingModel('barracks', 3, null, 'france')).toBe(buildingModel('barracks', 3, null, null));
     const arch = { stage: 2, style: { f: 0, r: 0, p: 0 } };
-    expect(buildingModel("school", 1, null, "med", arch)).toBe(
-      buildingModel("school", 1, null, null, arch),
-    );
+    expect(buildingModel('school', 1, null, 'med', arch)).toBe(buildingModel('school', 1, null, null, arch));
   });
 
-  it("lotes: frente dentro da célula, fundos atrás, leves para desenhar em lote", () => {
+  it('lotes: frente dentro da célula, fundos atrás, leves para desenhar em lote', () => {
     for (const s of EPOCH_STYLES)
       for (const level of [1, 2])
         for (let stage = 1; stage <= 3; stage++)
@@ -99,10 +91,7 @@ describe("moradias da Grande Guerra (23/12)", () => {
             const back = epochLotModel(s, v, level, stage, true);
             expect(tris(front) + tris(back), id).toBeLessThan(4500);
             const b = box(front.body);
-            expect(
-              Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z),
-              id,
-            ).toBeLessThanOrEqual(1.06);
+            expect(Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), id).toBeLessThanOrEqual(1.06);
             expect(box(back.body).max.z, id).toBeLessThanOrEqual(-0.9);
             expect(epochLotModel(s, v, level, stage, false)).toBe(front);
           }

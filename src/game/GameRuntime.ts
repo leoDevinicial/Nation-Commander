@@ -39,7 +39,7 @@ import { Projectiles } from './render/Projectiles.ts';
 import { BIOME_TINT, buildTerrain, type TerrainHandle } from './render/TerrainFactory.ts';
 import type { VehicleGround } from './render/vehicleMotion.ts';
 import type { Dock } from './render/caravanDock.ts';
-import { climateUniforms, cloudUniforms, disposeMaterials, fogUniforms, setCloudShadows, weatherUniforms, windUniforms } from './render/materials.ts';
+import { climateUniforms, cloudUniforms, disposeMaterials, epochUniforms, fogUniforms, setCloudShadows, weatherUniforms, windUniforms } from './render/materials.ts';
 import { disposeBuildingModels, type LocalStyle } from './render/models/buildingModels.ts';
 import { disposeCitizenModel, disposeUnitModels, unitModel, unitModelKey } from './render/models/unitModels.ts';
 import { setSoldierTheater, WEAPON_PROFILES } from './render/models/soldiers.ts';
@@ -66,7 +66,7 @@ import { SpringLayer } from './render/SpringLayer.ts';
 import { ZONING, type ZoneKind } from '../../shared/sim/zoning.ts';
 import { FACTORY_BAY, FACTORY_SLAB_HALF, FACTORY_SLAB_TOP } from './render/models/buildingModels.ts';
 import { TerritoryLayer } from './render/TerritoryLayer.ts';
-import { applySkyTheme, createSky, environmentFromSky, SKY } from './render/Sky.ts';
+import { applySkyTheme, createSky, environmentFromSky, EPOCH_SKY, SKY } from './render/Sky.ts';
 import { DESERT_SKY } from './render/desertScape.ts';
 import { cloudShadowTexture, disposeTextures, grimeTexture, windowTexture } from './render/textures.ts';
 import { disposeEquipmentModels, UnitVisual } from './render/UnitVisuals.ts';
@@ -715,16 +715,20 @@ export class GameRuntime {
     // céu com nuvens, neblina de distância no tom do horizonte e reflexos vindos do céu
     // mapa Deserto (1.8.41): céu de poeira dourada, sol quente e chão que rebate luz (`desertScape.ts`)
     const desertSky = this.map.kind === 'desert' && !this.opts.battle;
-    applySkyTheme(desertSky ? DESERT_SKY : undefined);
+    // Grande Guerra (23/12): céu fechado e tudo com menos cor (`gradeGlsl`); no jogo normal, 0 e nada muda
+    const epoch = this.isEpoch;
+    epochUniforms.uEpoch.value = epoch ? 1 : 0;
+    const theme = desertSky ? DESERT_SKY : epoch ? EPOCH_SKY : null;
+    applySkyTheme(theme ?? undefined);
     this.sky = createSky(480);
     this.scene.add(this.sky);
     this.scene.background = SKY.haze;
-    this.scene.fog = new THREE.Fog(SKY.haze, desertSky ? DESERT_SKY.fogNear : 150, desertSky ? DESERT_SKY.fogFar : 470);
+    this.scene.fog = new THREE.Fog(SKY.haze, theme?.fogNear ?? 150, theme?.fogFar ?? 470);
     this.skyEnv = environmentFromSky(this.renderer);
     this.scene.environment = this.skyEnv;
     weatherUniforms.uGrime.value = grimeTexture(this.opts.profile.terrain === 'high' ? 512 : 256);
     weatherUniforms.uPanes.value = windowTexture();
-    this.hemi = desertSky ? new THREE.HemisphereLight(DESERT_SKY.hemiSky, DESERT_SKY.hemiGround, 0.9) : new THREE.HemisphereLight('#c9dcec', '#5b5340', 0.85);
+    this.hemi = theme ? new THREE.HemisphereLight(theme.hemiSky, theme.hemiGround, 0.9) : new THREE.HemisphereLight('#c9dcec', '#5b5340', 0.85);
     this.scene.add(this.hemi);
     const sun = new THREE.DirectionalLight(SKY.sunColor, 2.6);
     this.sun = sun;
@@ -824,6 +828,10 @@ export class GameRuntime {
     return this.epochStyles[owner] ?? this.desertTradition(owner);
   }
   private epochStyles: (EpochStyle | null)[] = [];
+  /** Partida da Grande Guerra: visual de época, com menos cor. */
+  get isEpoch(): boolean {
+    return this.epochStyles.some((e) => e);
+  }
   private desertTradition(owner: number): DesertTradition | null {
     return this.map.kind === 'desert' && owner >= 0 ? traditionFor(owner) : null;
   }

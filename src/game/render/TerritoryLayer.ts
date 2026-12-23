@@ -34,7 +34,7 @@ export class TerritoryLayer {
     const W = width * cellSize;
     const H = height * cellSize;
     const geo = new THREE.PlaneGeometry(W, H);
-    this.fill = new THREE.Mesh(geo, withFog(new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })));
+    this.fill = new THREE.Mesh(geo, withFog(new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), { epoch: 0.4 }));
     this.fill.rotation.x = -Math.PI / 2;
     this.fill.position.set(W / 2, 0.06, H / 2);
     this.fill.renderOrder = 1;

@@ -63,6 +63,13 @@ export function Minimap({ runtime }: { runtime: GameRuntime }) {
         bctx.fillStyle = MINIMAP_COLORS[map.terrain[cy * map.width + cx]!];
         bctx.fillRect(cx * cellPx, cy * cellPx, cellPx + 0.5, cellPx + 0.5);
       }
+    // Grande Guerra: o mesmo tom apagado do mapa (as nações continuam na cor delas)
+    if (runtime.isEpoch) {
+      bctx.globalCompositeOperation = 'saturation';
+      bctx.fillStyle = 'rgba(128, 128, 128, 0.55)';
+      bctx.fillRect(0, 0, SIZE, SIZE);
+      bctx.globalCompositeOperation = 'source-over';
+    }
     bctx.fillStyle = '#111';
     for (const n of map.resourceNodes) bctx.fillRect(n.cx * cellPx, n.cy * cellPx, cellPx * 2, cellPx * 2);
     // jazidas de gemas (2.5.0): azul-gelo (diamante) e verde-jade

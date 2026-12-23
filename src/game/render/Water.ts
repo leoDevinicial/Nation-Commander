@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
-import { FOG_GLSL, GRADE_GLSL, climateUniforms, fogUniforms } from './materials.ts';
+import { FOG_GLSL, climateUniforms, epochUniforms, fogUniforms, gradeGlsl } from './materials.ts';
 import { SKY } from './Sky.ts';
 import { WATER, disturbGlsl, shipsGlsl, wavesGlsl } from './water/waves.ts';
 import { WATER_FLASHES, WATER_SHIPS, WATER_SUBS, waterField } from './water/WaterField.ts';
@@ -189,6 +189,7 @@ const fragmentShader = /* glsl */ `
   uniform vec4 uFires[${WATER_FIRES}];
   uniform int uFireCount;
   uniform float uNight;
+  uniform float uEpoch;
   uniform vec4 uFlash[${WATER_FLASHES}];
   varying vec4 vReflUv;
   varying vec3 vWorld;
@@ -480,7 +481,7 @@ const fragmentShader = /* glsl */ `
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
-    ${GRADE_GLSL}
+    ${gradeGlsl()}
     ${FOG_GLSL}
   }`;
 
@@ -505,6 +506,7 @@ function uniforms(): Record<string, THREE.IUniform> {
     uFires: fireUniforms.uFires,
     uFireCount: fireUniforms.uFireCount,
     uNight: climateUniforms.uNight,
+    uEpoch: epochUniforms.uEpoch,
     uFlash: waterField.uniforms.uFlash,
     uMid: { value: new THREE.Color('#1f73a0') },
     /** Água natural estilizada (opção 2): ondulação suave, cáusticas macias, raso transparente e espuma recortada. */
@@ -612,6 +614,7 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
   material.uniforms.uFires = fireUniforms.uFires;
   material.uniforms.uFireCount = fireUniforms.uFireCount;
   material.uniforms.uNight = climateUniforms.uNight;
+  material.uniforms.uEpoch = epochUniforms.uEpoch;
   // estado do mar, perturbações e submarinos: os mesmos objetos que o jogo consulta (WaterField)
   Object.assign(material.uniforms, waterField.uniforms);
   if (opts.palette) {

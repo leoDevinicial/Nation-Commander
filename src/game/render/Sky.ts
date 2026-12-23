@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GRADE_GLSL } from './materials.ts';
+import { epochUniforms, gradeGlsl } from './materials.ts';
 
 /**
  * Céu atmosférico: gradiente do zênite ao horizonte, brilho do sol e nuvens procedurais em
@@ -25,6 +25,9 @@ export function applySkyTheme(theme?: { zenith: string; horizon: string; haze: s
   SKY.sunColor.set(theme?.sunColor ?? SKY_DEFAULT.sunColor);
 }
 
+/** Céu da Grande Guerra (23/12): fechado e cinzento, sol pálido, bruma mais perto. */
+export const EPOCH_SKY = { zenith: '#76818a', horizon: '#b3b5b1', haze: '#a3a6a3', sunColor: '#ebe6db', fogNear: 110, fogFar: 400, hemiSky: '#c3c8ca', hemiGround: '#55524a' };
+
 /** Estado do céu controlado pelo clima e pela hora (`WeatherSystem`): noite, nuvens fechadas e clarão de raio. */
 export const skyUniforms = {
   uNight: { value: 0 },
@@ -46,6 +49,7 @@ export function createSky(radius: number): THREE.Mesh {
       uNight: skyUniforms.uNight,
       uCover: skyUniforms.uCover,
       uFlash: skyUniforms.uFlash,
+      uEpoch: epochUniforms.uEpoch,
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -56,7 +60,7 @@ export function createSky(radius: number): THREE.Mesh {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uTime;
-      uniform float uNight; uniform float uCover; uniform float uFlash;
+      uniform float uNight; uniform float uCover; uniform float uFlash; uniform float uEpoch;
       varying vec3 vDir;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) {
@@ -96,7 +100,7 @@ export function createSky(radius: number): THREE.Mesh {
         col += vec3(0.75, 0.8, 1.0) * uFlash;
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
-        ${GRADE_GLSL}
+        ${gradeGlsl()}
       }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16), mat);

@@ -56,16 +56,29 @@ export function setCloudShadows(on: boolean): void {
 const CLOUD_SCALE = 0.0045;
 
 /**
+ * Tom da Grande Guerra (23/12): 0 no jogo normal (nada muda), 1 na época. Tira cor e um pouco de luz de tudo o que passa
+ * pela correção única (chão, água, árvores, prédios, tropas e céu), sem chegar ao preto e branco. Fogo e tiros têm
+ * material próprio e ficam vivos.
+ */
+export const epochUniforms = { uEpoch: { value: 0 } };
+const EPOCH_GRADE = { keep: 0.36, dim: 0.95 };
+
+/**
  * Correção de cor única (aplicada em céu, terreno, vegetação e modelos, depois do tone mapping):
  * saturação levemente contida, sombras um pouco frias e luzes um pouco quentes. É o que faz
  * peças de origens diferentes parecerem pertencer à mesma foto. Custo: poucas instruções por pixel.
+ * `weight`: quanto o tom da época pesa no material (a cor da nação pesa pouco, para continuar legível).
  */
-export const GRADE_GLSL = /* glsl */ `
+export const gradeGlsl = (weight = 1): string => /* glsl */ `
   {
     vec3 gc = gl_FragColor.rgb;
     float gl = dot(gc, vec3(0.2126, 0.7152, 0.0722));
     gc = mix(vec3(gl), gc, 0.93);
     gc += vec3(-0.006, 0.0, 0.01) * (1.0 - gl) + vec3(0.02, 0.01, -0.012) * gl;
+    if (uEpoch > 0.0) {
+      vec3 eg = mix(vec3(dot(gc, vec3(0.2126, 0.7152, 0.0722))), gc, ${EPOCH_GRADE.keep.toFixed(2)}) * ${EPOCH_GRADE.dim.toFixed(2)};
+      gc = mix(gc, eg, uEpoch * ${weight.toFixed(2)});
+    }
     gl_FragColor.rgb = gc;
   }`;
 
@@ -112,6 +125,8 @@ interface EnhanceOpts {
    * menos "plástico". A cor da nação e os vidros não passam por aqui.
    */
   grade?: boolean;
+  /** Peso do tom da Grande Guerra (padrão 1, ou 0,78 com `grade`; a cor da nação usa 0,3). */
+  epoch?: number;
   /** Força da luz de contorno (padrão 0,16; as construções usam menos). */
   rim?: number;
   /** Com `grade`: escurece a base pela altura (construções; padrão sim). As tropas não usam (a altura é do soldado). */
@@ -135,6 +150,8 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
   const ch = opts.seams ? 'g' : 'r';
   const sway = opts.sway ?? 0;
   const clouds = cloudShadows;
+  // o que já tem o tom sóbrio (prédios e soldados) perde um pouco menos de cor que a paisagem
+  const epochWeight = opts.epoch ?? (opts.grade ? 0.78 : 1);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uFogMap = fogUniforms.uFogMap;
     if (sway) shader.uniforms.uWindTime = windUniforms.uWindTime;
@@ -142,6 +159,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
     shader.uniforms.uSnow = climateUniforms.uSnow;
     shader.uniforms.uWet = climateUniforms.uWet;
     shader.uniforms.uNight = climateUniforms.uNight;
+    shader.uniforms.uEpoch = epochUniforms.uEpoch;
     if (clouds) {
       shader.uniforms.uCloudMap = cloudUniforms.uCloudMap;
       shader.uniforms.uCloudOffset = cloudUniforms.uCloudOffset;
@@ -190,7 +208,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
     shader.vertexShader = vs;
     let fs = shader.fragmentShader.replace(
       '#include <common>',
-      '#include <common>\nuniform sampler2D uFogMap;\nuniform vec2 uFogSize;\nvarying vec2 vFogXZ;\nuniform float uSnow;\nuniform float uWet;\nuniform float uNight;' +
+      '#include <common>\nuniform sampler2D uFogMap;\nuniform vec2 uFogSize;\nvarying vec2 vFogXZ;\nuniform float uSnow;\nuniform float uWet;\nuniform float uNight;\nuniform float uEpoch;' +
         (weather ? '\nuniform sampler2D uGrime;\nuniform float uGrimeScale;\nuniform vec3 uRimColor;\nvarying vec3 vObjPos;\nvarying vec3 vObjNormal;\nfloat vGrimeV = 1.0;' : '') +
         (panes ? '\nuniform sampler2D uPanes;\nvarying vec3 vObjPos;\nvarying vec3 vObjNormal;' : '') +
         (clouds ? '\nuniform sampler2D uCloudMap;\nuniform vec2 uCloudOffset;\nuniform float uCloudStrength;' : ''),
@@ -305,11 +323,11 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
     shader.fragmentShader = fs.replace(
       '#include <dithering_fragment>',
       `#include <dithering_fragment>
-        ${GRADE_GLSL}
+        ${gradeGlsl(epochWeight)}
         ${FOG_GLSL}`,
     );
   };
-  material.customProgramCacheKey = () => `nc-fog-v8-w${weather}-p${panes ? 1 : 0}-${ch}-c${clouds ? 1 : 0}-s${sway}-m${opts.mud === false ? 0 : 1}-h${opts.mudHeight ?? 0.6}-a${opts.mudAmount ?? 0.38}-g${opts.grade ? 1 : 0}${opts.gradeBase === false ? 'n' : ''}-r${opts.rim ?? 0.16}`;
+  material.customProgramCacheKey = () => `nc-fog-v8-w${weather}-p${panes ? 1 : 0}-${ch}-c${clouds ? 1 : 0}-s${sway}-m${opts.mud === false ? 0 : 1}-h${opts.mudHeight ?? 0.6}-a${opts.mudAmount ?? 0.38}-g${opts.grade ? 1 : 0}${opts.gradeBase === false ? 'n' : ''}-r${opts.rim ?? 0.16}-e${epochWeight}`;
   return material;
 }
 
@@ -482,7 +500,7 @@ export const unitGlassMaterial = () =>
 
 /** Detalhes na cor da facção (faixas, bandeiras, insígnias), com pintura gasta. */
 export const accentMaterial = (slot: number) =>
-  cached(`accent-${factionColorId(slot)}`, () => new THREE.MeshStandardMaterial({ color: factionColor(slot), roughness: 0.6, metalness: 0.1, envMapIntensity: 0.6 }), { weather: 0.5 });
+  cached(`accent-${factionColorId(slot)}`, () => new THREE.MeshStandardMaterial({ color: factionColor(slot), roughness: 0.6, metalness: 0.1, envMapIntensity: 0.6 }), { weather: 0.5, epoch: 0.3 });
 
 /**
  * Aparência por era (docs/BALANCEAMENTO_E_PROGRESSAO.md, lote 1, §3.1). O corpo dos modelos usa
