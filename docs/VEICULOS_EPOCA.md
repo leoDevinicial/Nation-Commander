@@ -199,7 +199,8 @@ Referência: só a pintura mandada pelo responsável (dirigível cinza-arroxeado
   translúcido quando tapa a seleção ou o cursor (`Airships.setFocus`); nunca recebe clique, então o clique vai no que está
   embaixo. Sombra macia comprida no chão. Cada acerto deixa um rombo com fumaça.
 - **Queda:** o fogo corre pelo tecido (`airshipMaterial`, `uBurn`), sobra o esqueleto, que bate no chão e fica fumegando.
-- **Som:** ainda não tem gravação própria; usa a do Handley Page. O tiro contra ele é o do Krupp-Daimler.
+- **Som** (gravações do responsável): motores em voo em laço, casa de máquinas quando a câmera chega perto e uma passagem que
+  anuncia o inimigo ao ser avistado. Amarrado ou caindo, os motores calam. O tiro contra ele é o do Krupp-Daimler.
 - IA: faz um depois do bombardeiro. Testes: `shared/test/zeppelin.test.ts` e `src/test/zepelimEpoca.test.ts`.
 
 ## 12. Falta

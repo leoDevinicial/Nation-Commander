@@ -69,6 +69,8 @@ interface Ship {
   loose: number;
   hull: number;
   smoke: number;
+  /** motores: 0 (amarrado) a 1 (em voo) */
+  throttle: number;
   /** queda: segundos desde o golpe final (−1 = voando) e se já bateu */
   fall: number;
   vy: number;
@@ -231,9 +233,14 @@ export class Airships {
     ropeMat ??= new THREE.MeshStandardMaterial({ color: '#4c4335', roughness: 0.95 });
     const ropes = [0, 1, 2].map(() => new THREE.Mesh(ropeGeo!, ropeMat!));
     this.group.add(group, shadow, ...ropes);
-    const s: Ship = { owner, group, skin, frame, mats: [body, accent], glass, burn, props, rudder, elevator, shadow, ropes, pos: new THREE.Vector3(), heading: 0, turn: 0, v: 0, climb: 0, pitch: { x: 0, v: 0 }, opacity: 1, seed: Math.random() * 10, t: 0, snap: null, at: { x: 0, y: 0, t: 0 }, orbit: 0, moor: null, loose: 0, hull: 1, smoke: 0, fall: -1, vy: 0, grounded: 0 };
+    const s: Ship = { owner, group, skin, frame, mats: [body, accent], glass, burn, props, rudder, elevator, shadow, ropes, pos: new THREE.Vector3(), heading: 0, turn: 0, v: 0, climb: 0, pitch: { x: 0, v: 0 }, opacity: 1, seed: Math.random() * 10, t: 0, snap: null, at: { x: 0, y: 0, t: 0 }, orbit: 0, moor: null, loose: 0, hull: 1, smoke: 0, throttle: 0, fall: -1, vy: 0, grounded: 0 };
     this.ships.push(s);
     return s;
+  }
+
+  /** Motores ligados, para o som: onde estão, a altura e a força (0 a 1; nada em quem está amarrado ou caindo). */
+  engines(): { x: number; y: number; alt: number; power: number }[] {
+    return this.ships.filter((s) => s.fall < 0 && s.throttle > 0.02).map((s) => ({ x: s.pos.x, y: s.pos.z, alt: s.pos.y, power: s.throttle * Math.min(1, s.opacity * 4) }));
   }
 
   /** O zepelim de `owner` mais perto do ponto pega fogo e cai. Devolve onde foi atingido (nulo = não estava à vista). */
@@ -361,6 +368,7 @@ export class Airships {
       s.pos.x += Math.cos(s.heading) * s.v * dt;
       s.pos.z += Math.sin(s.heading) * s.v * dt;
     }
+    s.throttle = throttle;
     const k = { x: s.pos.y, v: s.climb };
     spring(k, alt, 0.55, 1, dt);
     s.pos.y = k.x;

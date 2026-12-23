@@ -57,6 +57,8 @@ describe('zepelim no mapa', () => {
     run(1, () => [], craft('ready'));
     expect(a.count).toBe(1);
     expect(a.group.children[0]!.position.y).toBeLessThan(7);
+    // amarrado, de motores parados: nenhum som
+    expect(a.engines()).toHaveLength(0);
     let x = 0;
     const ship = a.group.children[0]!;
     const jumps: number[] = [];
@@ -68,6 +70,7 @@ describe('zepelim no mapa', () => {
     run(14, () => [flight({ x: (x += 0.33) })], craft('mission'), watch);
     expect(a.of(7)).toBe(ship);
     expect(ship.position.y).toBeGreaterThan(AIRSHIP_ALT - 1.5);
+    expect(a.engines()[0]!.power).toBe(1);
     run(16, () => [flight({ state: 'returning', x: Math.max(0, (x -= 0.33)), vx: -3.3, heading: Math.PI })], craft('mission'), watch);
     run(30, () => [], craft('maintenance'), watch);
     expect(a.count).toBe(1);
@@ -98,6 +101,7 @@ describe('zepelim no mapa', () => {
     expect(at.y).toBeGreaterThan(AIRSHIP_ALT - 3);
     expect(a.shotDown({ x: 30, y: 0 }, 0)).toBeNull();
     const ship = a.group.children[0]!;
+    expect(a.engines()).toHaveLength(0);
     run(8, () => [], []);
     expect(bursts.length).toBeGreaterThan(0);
     expect(ship.position.y).toBeLessThan(3);

@@ -137,6 +137,8 @@ MORE = [
     # Handley Page V/1500: o trecho mais forte da decolagem cai aos ~3 s, com o líder saindo do chão
     ('epoca-handley-decolando', 'grande-guerra/handley-page-decolando', 8.0, 19.5, 3.5, -24, 0.8),
     ('epoca-handley-voando', 'grande-guerra/handley-page-voando', 0.1, 19.6, 0.3, -22, 0.05),
+    # zepelim: a passagem inteira da gravação (chega, passa e some), sem o quase silêncio das pontas
+    ('epoca-zepelim-passagem', 'grande-guerra/zepelim-passagem', 3.5, 20.5, 3.5, -24, 1.0),
     *[(f'explosao-pequena-{i}', f'explosao-pequena/explosao-pequena-{i}', 0.0, 1.0, 0.35, -19, 0) for i in range(1, 5)],
     # lança-foguetes (lote 27): um lançamento por foguete e o ronco da salva inteira
     ('foguete-lancamento-1', 'lanca-foguetes/lanca-foguetes-lancamentos', 0.0, 2.6, 0.8, -20, 0),
@@ -251,6 +253,9 @@ LOOPS = [
     ('epoca-motor-m1914', 'grande-guerra/krupp-m1914-motor', 1.5, 17.5, 0.8, -20, False, False),
     # máquinas do Minas Geraes: a gravação cresce e some 10 dB (passagem); o trecho forte, nivelado
     ('epoca-minas-geraes-motor', 'grande-guerra/minas-geraes-motor', 5.0, 15.5, 0.8, -20, False, False, True),
+    # zepelim: motores em cruzeiro ouvidos de fora e a casa de máquinas ouvida de perto (gravações já uniformes)
+    ('epoca-zepelim-cruzeiro', 'grande-guerra/zepelim-cruzeiro', 1.2, 19.2, 1.0, -20, False, False),
+    ('epoca-zepelim-maquinas', 'grande-guerra/zepelim-casa-de-maquinas', 1.2, 19.2, 1.0, -20, False, False),
     *[(f'navio-navegando-{i}', f'navio-navegando/navio-navegando-{i}', 1.0, 9.6, 0.8, -20, False, False) for i in (1, 2)],
     # lote 38: obra em andamento, mono; só o trecho uniforme (o começo e o fim dos arquivos oscilam ~20 dB)
     ('obra-1', 'obra/obra-1', 3.0, 8.5, 0.5, -20, False, False),
