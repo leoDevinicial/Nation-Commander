@@ -1010,8 +1010,10 @@ export class GameRuntime {
         if (last === undefined || (near && now - last > (f.plane === 'bomber' ? 9 : 6))) {
           this.heardFlights.set(f.id, now);
           const old = this.airLayer.vintage(f.owner);
-          const biplane = f.plane === 'fighter' && old;
-          audio.playAt(f.plane === 'bomber' ? (old ? 'epoch_bomber' : 'bomber') : !biplane ? 'jet' : last === undefined && this.airLayer.takingOff(f.id) ? 'biplane_takeoff' : 'biplane', f.x, f.y);
+          // aviões de 1914 têm um som para a saída da pista e outro para o sobrevoo
+          const off = last === undefined && this.airLayer.takingOff(f.id);
+          const sound = !old ? (f.plane === 'bomber' ? 'bomber' : 'jet') : f.plane === 'bomber' ? (off ? 'epoch_bomber_takeoff' : 'epoch_bomber') : f.plane !== 'fighter' ? 'jet' : off ? 'biplane_takeoff' : 'biplane';
+          audio.playAt(sound, f.x, f.y);
         }
       }
       if (this.heardFlights.size > 64) for (const id of this.heardFlights.keys()) if (!s.air.flights.some((f) => f.id === id)) this.heardFlights.delete(id);

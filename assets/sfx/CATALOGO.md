@@ -922,6 +922,8 @@ Originais em `originais/grande-guerra/`. Só tocam na Grande Guerra; o jogo norm
 | `epoca-motor-m1914.mp3` | `krupp-m1914-motor` | laço de 16 s | motor do Krupp-Daimler e do Belleville (`epoch_wheeled`) |
 | `epoca-snipe-decolando.mp3` | `sopwith-snipe-decolando` | 3,65–12,0 s, fade 2,5 s | decolagem do Sopwith Snipe (`biplane_takeoff`); passa pelo ouvido aos ~2,5 s, quando a esquadrilha sai do chão |
 | `epoca-snipe-voando.mp3` | `sopwith-snipe-voando` | 0,3–14,7 s | motor em cruzeiro, no sobrevoo (`biplane`, com `pass` de 6 s) |
+| `epoca-handley-decolando.mp3` | `handley-page-decolando` | 8,0–19,5 s, fade 3,5 s | decolagem do Handley Page V/1500 (`epoch_bomber_takeoff`); mais forte dos ~3 aos 5 s, com os aviões saindo do chão |
+| `epoca-handley-voando.mp3` | `handley-page-voando` | 0,1–19,6 s | quatro motores em cruzeiro, no sobrevoo (`epoch_bomber`, com `pass` de 7,5 s) |
 
 Os recortes ficam em nível baixo (−21 a −28 dB médios) para o limitador não achatar o estalo; o volume final vem do ganho no
 `SAMPLES`, medido no motor de áudio do jogo contra o som que cada um substituiu. Ainda com som de hoje no modo: fuzil da

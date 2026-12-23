@@ -128,6 +128,9 @@ MORE = [
     # Sopwith Snipe: na decolagem o avião passa pelo microfone aos ~2,4 s do recorte (quando as rodas saem do chão)
     ('epoca-snipe-decolando', 'grande-guerra/sopwith-snipe-decolando', 3.65, 12.0, 2.5, -28, 0.5),
     ('epoca-snipe-voando', 'grande-guerra/sopwith-snipe-voando', 0.3, 14.7, 0.3, -22, 0.05),
+    # Handley Page V/1500: o trecho mais forte da decolagem cai aos ~3 s, com o líder saindo do chão
+    ('epoca-handley-decolando', 'grande-guerra/handley-page-decolando', 8.0, 19.5, 3.5, -24, 0.8),
+    ('epoca-handley-voando', 'grande-guerra/handley-page-voando', 0.1, 19.6, 0.3, -22, 0.05),
     *[(f'explosao-pequena-{i}', f'explosao-pequena/explosao-pequena-{i}', 0.0, 1.0, 0.35, -19, 0) for i in range(1, 5)],
     # lança-foguetes (lote 27): um lançamento por foguete e o ronco da salva inteira
     ('foguete-lancamento-1', 'lanca-foguetes/lanca-foguetes-lancamentos', 0.0, 2.6, 0.8, -20, 0),

@@ -104,7 +104,8 @@ Pela imagem de referência do responsável, também **sem as escarapelas**. Igua
   cresce na corrida (`Plane.vintage.pad`), como os outros pesados já encolhiam no pátio.
 - **No voo:** perfil `giant` em `FLIGHT_PROFILE` (curva aberta, pouca inclinação). O tapete de bombas é o do bombardeiro normal, com
   bombas de aleta (`dropBombs` recebe o dono). Sem jato, luzes nem trilha de condensação.
-- **Som provisório:** `epoch_bomber`, ronco de motor a pistão do lote 13.
+- **Som:** duas gravações enviadas pelo responsável, a decolagem (`epoch_bomber_takeoff`) e os motores em cruzeiro
+  (`epoch_bomber`, ao passar perto da câmera).
 - **Regras iguais às do bombardeiro do jogo normal.** ~6.550 triângulos, um pouco acima do teto comum, porque são quatro motores.
 
 ## 7. Pendência de regra: o que se produz na partida
