@@ -243,7 +243,7 @@
 .ep-icon { flex-shrink: 0; color: var(--ep-metal); filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.75)); }
 .is-on > .ep-icon, [aria-pressed="true"] > .ep-icon, .tool-wheel-core > .ep-icon, .tool-wheel-item > .ep-icon { color: inherit; }
 .ep-flag { display: inline-block; flex-shrink: 0; position: relative; box-shadow: 0 0 0 1px #070605, 0 0 0 2px rgb(var(--ep-line) / 0.42), 0 3px 7px rgb(0 0 0 / 0.5); }
-.ep-flag svg { display: block; }
+.ep-flag svg, .ep-flag img { display: block; width: 100%; height: 100%; }
 .ep-flag::after { content: ""; position: absolute; inset: 0; background: var(--ep-key) 0 0 / 150px; mix-blend-mode: soft-light; opacity: 0.8; }
 
 .ep-screen { background: var(--color-ink-950); }

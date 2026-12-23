@@ -6,7 +6,7 @@ import { formatDate, setScenarioStart } from '../lib/format.ts';
 import labels from '../ui/epoch/mapLabels.json';
 import { dayOf, epochDate, localDate } from '../ui/epoch/epoch.ts';
 import { FIGURES, NEWS, STUDY, peopleText } from '../ui/epoch/historia.ts';
-import { flagIds } from '../ui/epoch/EpochFlag.tsx';
+import { flagFiles, flagIds } from '../ui/epoch/EpochFlag.tsx';
 import { GLOBE, project } from '../ui/epoch/worldMap.ts';
 
 interface Raw {
@@ -36,6 +36,11 @@ describe('Grande Guerra: interface de época', () => {
     }
     expect(greatWarByKey(1, 'AUT')).toBeUndefined();
     expect(GREAT_WAR_NATIONS.filter((n) => secondWarPaths(n).length > 1)).toEqual([auh]);
+  });
+
+  it('toda bandeira em imagem tem o arquivo na pasta pública', () => {
+    const files = Object.keys(import.meta.glob('../../public/epoca/bandeiras/*.webp')).map((f) => f.replace(/.*\/|\.webp$/g, ''));
+    expect([...new Set(flagFiles)].sort()).toEqual(files.sort());
   });
 
   it('cada país tem população e texto de estudo da época certa, nas quatro línguas', () => {
