@@ -168,7 +168,8 @@ os países; ~3,8 mil triângulos.
   `SUB_ALARM`). O submarino do jogo normal continua mergulhando para andar. Só visual: a regra é a mesma nas duas cotas.
 - **Regra:** a mesma do Submarino de Ataque (só torpedo, só contra navios, só outro submarino o atinge), mais
   as cargas de profundidade do Wickes (seção 10). O canhão de convés não atira. A pesquisa Submarinos entrou em 1914 e a IA usa a mesma regra do jogo normal.
-- Som do torpedo: o do jogo; motor sem som próprio. Teste em `src/test/u35Epoca.test.ts`.
+- **Som** (24/12, gravações do responsável): o torpedo acertando (`u35_hit`; o lançamento é o do jogo) e o motor em laço, só
+  andando (`uboat`; do arquivo entra só o trecho em marcha, 16,8–26,6 s). Teste em `src/test/u35Epoca.test.ts`.
 
 ## 10. Contratorpedeiro Wickes (23/12)
 `wickes()` em `src/game/render/models/epochDestroyer.ts`, na vaga `frigate` (chave `frigate~w1`), igual para todos os países; ~5,8 mil

@@ -131,6 +131,8 @@ MORE = [
     # duas rajadas de ~0,6 s (a do jogo): a segunda da gravação inteira e o fim da primeira, cortada no começo de um tiro
     # lançador de cargas de profundidade do Wickes: o disparo e o ronco na água
     ('epoca-wickes-lancador', 'grande-guerra/wickes-lancador-de-profundidade', 0.17, 3.4, 1.7, -24, 0),
+    # torpedo do U-35: o estouro na água, com a cauda grave
+    ('epoca-u35-torpedo', 'grande-guerra/u35-torpedo', 0.08, 4.0, 1.8, -20, 0),
     ('epoca-belleville-1', 'grande-guerra/belleville-rajada', 2.475, 4.1, 0.7, -21, 0),
     ('epoca-belleville-2', 'grande-guerra/belleville-rajada', 0.45, 2.0, 0.7, -21, 0),
     # Sopwith Snipe: na decolagem o avião passa pelo microfone aos ~2,4 s do recorte (quando as rodas saem do chão)
@@ -272,6 +274,8 @@ LOOPS = [
     ('epoca-ft17-esteira', 'grande-guerra/renault-ft17-esteira', 1.0, 14.4, 0.8, -20, False, False, True),
     # máquinas do Wickes: 30 s já uniformes
     ('epoca-wickes-motor', 'grande-guerra/wickes-motor', 2.5, 22.5, 1.0, -20, False, False),
+    # motor do U-35: a gravação parte, some e volta a crescer; só o trecho em marcha, nivelado
+    ('epoca-u35-motor', 'grande-guerra/u35-motor', 16.8, 26.6, 0.8, -20, False, False, True),
     # máquinas do Minas Geraes: a gravação cresce e some 10 dB (passagem); o trecho forte, nivelado
     ('epoca-minas-geraes-motor', 'grande-guerra/minas-geraes-motor', 5.0, 15.5, 0.8, -20, False, False, True),
     # zepelim: motores em cruzeiro ouvidos de fora e a casa de máquinas ouvida de perto (gravações já uniformes)

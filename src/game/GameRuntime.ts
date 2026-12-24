@@ -197,7 +197,7 @@ const CAMERA_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
 
 /** Tremor (visão aproximada) por disparo dos veículos pesados; no lança-foguetes, por foguete. */
 /** Veículos pesados: a explosão deles tem a munição cozinhando (estouros secundários). */
-/** Classe do motor de cada tropa que anda fazendo barulho (lote 36); infantaria e submarinos ficam de fora. */
+/** Classe do motor de cada tropa que anda fazendo barulho (lote 36); infantaria e submarinos ficam de fora (menos o U-35, `EPOCH_ENGINES`). */
 const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
   tank: 'tracked',
   mbt: 'tracked',
@@ -219,6 +219,7 @@ const EPOCH_ENGINES: Partial<Record<string, EngineClass>> = {
   'apc~w1': 'epoch_wheeled',
   'towed_artillery~w1': 'epoch_wheeled',
   'frigate~w1': 'destroyer',
+  'submarine~w1': 'uboat',
 };
 const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'towed_artillery', 'rocket_artillery', 'mobile_aa']);
 const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.3, mbt: 0.36, artillery: 0.46, towed_artillery: 0.42, rocket_artillery: 0.07, battleship: 0.5 };
@@ -4654,11 +4655,11 @@ export class GameRuntime {
 
   /**
    * Motores (lote 36): soma o volume de cada unidade em movimento perto da câmera por classe (lagarta, rodas, navio) e
-   * satura, para um tanque soar sozinho e uma coluna inteira soar cheia sem estourar. Submarinos andam em silêncio.
+   * satura, para um tanque soar sozinho e uma coluna inteira soar cheia sem estourar. Submarinos andam em silêncio, menos o U-35.
    */
   private updateEngineSound(): void {
     const L = { x: this.cameraCtl.target.x, y: this.cameraCtl.target.z, dist: this.cameraCtl.distance, yaw: this.cameraCtl.yaw };
-    const sum: Record<EngineClass, { g: number; p: number }> = { tracked: { g: 0, p: 0 }, wheeled: { g: 0, p: 0 }, epoch_wheeled: { g: 0, p: 0 }, epoch_tracked: { g: 0, p: 0 }, destroyer: { g: 0, p: 0 }, naval: { g: 0, p: 0 }, battleship: { g: 0, p: 0 }, zeppelin: { g: 0, p: 0 }, zeppelin_near: { g: 0, p: 0 }, construction: { g: 0, p: 0 } };
+    const sum: Record<EngineClass, { g: number; p: number }> = { tracked: { g: 0, p: 0 }, wheeled: { g: 0, p: 0 }, epoch_wheeled: { g: 0, p: 0 }, epoch_tracked: { g: 0, p: 0 }, destroyer: { g: 0, p: 0 }, uboat: { g: 0, p: 0 }, naval: { g: 0, p: 0 }, battleship: { g: 0, p: 0 }, zeppelin: { g: 0, p: 0 }, zeppelin_near: { g: 0, p: 0 }, construction: { g: 0, p: 0 } };
     if (!this.paused)
       for (const u of this.units.values()) {
         const k = EPOCH_ENGINES[u.visual.modelKey] ?? ENGINE_CLASS[u.visual.type];
@@ -4701,7 +4702,7 @@ export class GameRuntime {
     }
     for (const id of this.buildProgress.keys()) if (!this.buildings.has(id)) this.buildProgress.delete(id);
     const mix = (s: { g: number; p: number }) => ({ level: 1 - Math.exp(-s.g * 0.9), pan: s.g > 0 ? s.p / s.g : 0 });
-    audio.setEngines({ tracked: mix(sum.tracked), wheeled: mix(sum.wheeled), epoch_wheeled: mix(sum.epoch_wheeled), epoch_tracked: mix(sum.epoch_tracked), destroyer: mix(sum.destroyer), naval: mix(sum.naval), battleship: mix(sum.battleship), zeppelin: mix(sum.zeppelin), zeppelin_near: mix(sum.zeppelin_near), construction: mix(sum.construction) });
+    audio.setEngines({ tracked: mix(sum.tracked), wheeled: mix(sum.wheeled), epoch_wheeled: mix(sum.epoch_wheeled), epoch_tracked: mix(sum.epoch_tracked), destroyer: mix(sum.destroyer), uboat: mix(sum.uboat), naval: mix(sum.naval), battleship: mix(sum.battleship), zeppelin: mix(sum.zeppelin), zeppelin_near: mix(sum.zeppelin_near), construction: mix(sum.construction) });
   }
 
   /** Sons de um evento da simulação (o serviço descarta o que está longe ou excede as vozes). */
@@ -4765,7 +4766,7 @@ export class GameRuntime {
         }
         audio.playAt(sound, e.from.x, e.from.y);
         // o torpedo explode na água junto ao alvo (a gravação já começa ~1 s depois)
-        if (sound === 'torpedo') audio.playAt('torpedo_hit', e.to.x, e.to.y);
+        if (sound === 'torpedo') audio.playAt(attacker?.visual.modelKey === 'submarine~w1' ? 'u35_hit' : 'torpedo_hit', e.to.x, e.to.y);
         break;
       }
       case 'salvo_impact':
