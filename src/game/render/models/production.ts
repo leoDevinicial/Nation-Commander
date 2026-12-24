@@ -85,6 +85,13 @@ function bench(b: PartBuilder, x: number, z: number, alongZ = false): void {
 
 // ------------------------------------------------------------------ Universidade (3×3)
 
+/** Variante da universidade: cores trocadas e as peças que mudam com a época. */
+export interface UniversityLook {
+  /** Cor do modelo → cor da época. */
+  paint: Record<string, string>;
+  extras(l: ReturnType<typeof layers>): void;
+}
+
 /**
  * Universidade (3×3), a partir das referências do usuário:
  * - prédio principal de três andares: térreo de pedra com janelas em arco, dois andares de tijolo laranja com
@@ -94,10 +101,16 @@ function bench(b: PartBuilder, x: number, z: number, alongZ = false): void {
  * - ala de aulas de dois andares com telhado de duas águas;
  * - campus: praça pavimentada, chafariz, gramados com sebes e canteiros, ciprestes, árvores, bancos, postes, grade com
  *   portão e mastro com a bandeira da nação.
+ *
+ * `look` (Grande Guerra, `epochUniversity`): troca as cores e assume o telhado, os postes, o tímpano e o mastro.
  */
-export function buildUniversity(): Built {
+export function buildUniversity(look?: UniversityLook): Built {
   const l = layers();
   const { body: b, accent: a, glass: g } = l;
+  if (look) {
+    const add = b.add.bind(b);
+    b.add = (geo, color, o) => add(geo, look.paint[String(color)] ?? color, o);
+  }
 
   // --- terreno: laje, praça pavimentada com juntas, gramados com sebes e canteiros
   b.box(5.85, 0.1, 5.85, C.concreteDark, [0, 0.05, 0]);
@@ -143,10 +156,13 @@ export function buildUniversity(): Built {
       windowX(b, g, s * 2.665, 1.12, z, 0.24, 0.36, s < 0);
       windowX(b, g, s * 2.665, 1.85, z, 0.24, 0.36, s < 0);
     }
-  b.box(0.6, 0.25, 0.45, '#9c9a94', [-1.6, 2.67, -2.0]);
-  b.box(0.45, 0.2, 0.4, '#9c9a94', [1.7, 2.65, -1.6]);
-  g.box(0.9, 0.06, 0.5, '#ffffff', [0.0, 2.58, -2.05]); // claraboia
-  for (const x of [-2.2, 2.25]) b.box(0.18, 0.35, 0.18, BRICK_DARK, [x, 2.72, -2.35]);
+  if (look) look.extras(l);
+  else {
+    b.box(0.6, 0.25, 0.45, '#9c9a94', [-1.6, 2.67, -2.0]);
+    b.box(0.45, 0.2, 0.4, '#9c9a94', [1.7, 2.65, -1.6]);
+    g.box(0.9, 0.06, 0.5, '#ffffff', [0.0, 2.58, -2.05]); // claraboia
+    for (const x of [-2.2, 2.25]) b.box(0.18, 0.35, 0.18, BRICK_DARK, [x, 2.72, -2.35]);
+  }
 
   // --- pórtico neoclássico avançado
   const pz = -0.55;
@@ -169,7 +185,7 @@ export function buildUniversity(): Built {
     WHITE,
     [0, 2.15, pz],
   ); // frontão
-  a.cyl(0.12, 0.12, 0.02, '#ffffff', [0, 2.3, pz + 0.375], [Math.PI / 2, 0, 0], 12); // brasão no tímpano
+  if (!look) a.cyl(0.12, 0.12, 0.02, '#ffffff', [0, 2.3, pz + 0.375], [Math.PI / 2, 0, 0], 12); // brasão no tímpano
   a.box(1.2, 0.08, 0.02, '#ffffff', [0, 1.98, pz + 0.37]); // faixa na cor da nação
   for (const x of [-0.44, 0, 0.44]) {
     b.box(0.26, 0.5, 0.02, '#4a3627', [x, 0.56, zF + 0.012]);
@@ -229,7 +245,7 @@ export function buildUniversity(): Built {
     [-0.55, 2.55],
     [0.55, 2.55],
   ] as const)
-    lampPost(b, g, x, z);
+    if (!look) lampPost(b, g, x, z);
   for (const [x, z] of [
     [-2.6, 2.7],
     [2.6, 2.7],
@@ -252,8 +268,10 @@ export function buildUniversity(): Built {
   bench(b, 1.35, 1.1);
 
   // --- grade com portão e mastro com a bandeira da nação
-  b.cyl(0.02, 0.03, 2.0, STEEL, [0.95, 1.1, 2.7], undefined, 6);
-  a.box(0.5, 0.3, 0.02, '#ffffff', [1.2, 1.9, 2.7]);
+  if (!look) {
+    b.cyl(0.02, 0.03, 2.0, STEEL, [0.95, 1.1, 2.7], undefined, 6);
+    a.box(0.5, 0.3, 0.02, '#ffffff', [1.2, 1.9, 2.7]);
+  }
   railing(b, [-2.85, 2.88], [-0.4, 2.88], 0.1, 0.22, DARK, 6);
   railing(b, [0.4, 2.88], [2.85, 2.88], 0.1, 0.22, DARK, 6);
   for (const s of [-1, 1]) b.box(0.14, 0.42, 0.14, STONE, [s * 0.42, 0.3, 2.88]);

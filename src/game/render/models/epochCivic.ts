@@ -4,6 +4,7 @@ import { bar, hipRoof, truck } from './epochBarracks.ts';
 import { crate } from './epochFactory.ts';
 import { balcony, chimney, disc, dormer, IRON, opening, put, type Face, type V3, type Wall } from './epochHomeKit.ts';
 import { layers, type PartBuilder } from './kit.ts';
+import { buildUniversity } from './production.ts';
 
 /**
  * Torre de Vigilância, Centro de Pesquisa, Prefeitura e Hospital da Grande Guerra (23/12, `docs/ARQUITETURA_EPOCA.md`):
@@ -651,4 +652,61 @@ export function epochHospital(level: number): BuildingModel {
     b.cyl(0.02, 0.27, 0.15, SLATE_DARK, [tx, e + 1.04, tz], undefined, 9);
   }
   return { base: l.build(), detail: small.build(), moving: null, height: e + (level >= 6 ? 1.15 : 0.7), tone: 'epoch' };
+}
+
+/** Cores vivas do modelo de hoje → tijolo gasto, pedra amarelada, cobre velho e jardim apagado. */
+const UNIVERSITY_PAINT: Record<string, string> = {
+  '#d2743f': '#8b6551',
+  '#b5612f': '#694a3d',
+  '#cfc4b2': '#b3a686',
+  '#f1ede4': '#c9bd9d',
+  '#e4ddd0': '#b9ac8c',
+  '#c7bfb1': '#968c78',
+  '#aaa294': '#7f7665',
+  '#5f8f4a': '#6d7350',
+  '#3f6b37': '#4f5a3c',
+  '#4f7f3e': '#5a6540',
+  '#5d8f47': '#687248',
+  '#3d6a3a': '#47543a',
+  '#8a6f55': '#6d5842',
+  '#c76b8a': '#94685f',
+  '#5f8f86': '#66807a',
+  '#4d766f': '#53695f',
+  '#7fb2c9': '#66787a',
+  '#a9d3e6': '#8b9b9b',
+  '#9a4434': '#5d6163',
+};
+
+/**
+ * Universidade de 1914 (24/12): o mesmo prédio clássico do jogo com tijolo gasto, pedra amarelada e jardim apagado; telhado de ardósia
+ * de quatro águas com águas-furtadas e chaminés no lugar da laje com casas de máquinas, lampiões e flâmula. Sem brasão no tímpano.
+ */
+export function epochUniversity(): BuildingModel {
+  const m = buildUniversity({
+    paint: UNIVERSITY_PAINT,
+    extras: ({ body: b, accent: a, glass: g }) => {
+      const [zc, y, hw, hd, rise, ridge] = [-1.75, 2.53, 2.72, 0.97, 0.62, 1.85];
+      const [SL, SD] = ['#5d6163', '#484b4d'];
+      b.convex([[-hw, y, zc - hd], [hw, y, zc - hd], [hw, y, zc + hd], [-hw, y, zc + hd], [-ridge, y + rise, zc], [ridge, y + rise, zc]], SL);
+      b.box(ridge * 2 + 0.06, 0.05, 0.08, SD, [0, y + rise, zc]);
+      const ang = Math.atan2(rise, hd);
+      for (let i = 0; i < 9; i++) for (const s of [-1, 1]) b.box(0.02, 0.014, Math.hypot(rise, hd), SD, [-1.72 + i * 0.43, y + rise / 2 + 0.008, zc + (s * hd) / 2], [s * ang, 0, 0]);
+      for (const x of [-1.75, -1.15, 1.15, 1.75]) {
+        b.box(0.26, 0.3, 0.42, '#c2b492', [x, y + 0.24, zc + 0.55]);
+        g.box(0.15, 0.18, 0.02, '#ffffff', [x, y + 0.26, zc + 0.765]);
+        b.gable(0.5, 0.34, 0.14, SD, [x, y + 0.39, zc + 0.56], Math.PI / 2);
+      }
+      for (const x of [-2.0, -0.55, 0.55, 2.0]) {
+        b.box(0.2, 0.62, 0.26, '#694a3d', [x, y + 0.52, zc - 0.32]);
+        b.box(0.25, 0.05, 0.31, '#c2b492', [x, y + 0.83, zc - 0.32]);
+        for (const k of [-0.06, 0.06]) b.cyl(0.032, 0.04, 0.1, '#86604e', [x, y + 0.9, zc - 0.32 + k], undefined, 6);
+      }
+      // óculo envidraçado no tímpano
+      b.cyl(0.13, 0.13, 0.02, '#a3977c', [0, 2.3, -0.175], [Math.PI / 2, 0, 0], 12);
+      g.cyl(0.09, 0.09, 0.03, '#ffffff', [0, 2.3, -0.172], [Math.PI / 2, 0, 0], 12);
+      for (const [x, z] of [[-0.55, 0.35], [0.55, 0.35], [-0.55, 2.55], [0.55, 2.55]] as const) lamp(b, g, x, z, 0.1);
+      pennant(b, a, 1.0, 0.1, 2.7, 1.9);
+    },
+  });
+  return { ...m, detail: null, height: 3.5, tone: 'epoch' };
 }

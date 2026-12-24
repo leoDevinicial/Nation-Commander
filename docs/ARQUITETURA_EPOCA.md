@@ -205,7 +205,7 @@ só com fontes de texto, lidas no resumo da busca; nenhuma foto vista.
 
 ## Prédios que ainda usam o modelo de hoje
 - **Refeitos em 24/12:** usina a carvão e os sete de `epochIndustry.ts` (fim do doc).
-- **Quase servem:** Universidade, Fazenda, Poço de petróleo, Pedreira de jade.
+- **Serve como está:** Pedreira de jade.
 
 ## Regras de arte
 - Nenhum símbolo, letreiro ou bandeira; nada religioso. A cor da nação fica na porta, na barra do toldo e na roupa do varal.
@@ -222,8 +222,8 @@ Teste: `src/test/arquiteturaEpoca.test.ts`.
   guard-rail e placa.
 - **Termelétrica** (`epochCoalPlant` em `epochTrade.ts`): tijolo, duas chaminés e pátio de carvão; igual para todos.
 - Comércio por avião bloqueado em 1914 (`modeBlocker`).
-- Ainda com o modelo de hoje, entre os que dá para construir em 1914: **universidade** (só as cores e as peças do telhado
-  destoam), pedreira de jade e estátuas dos fundadores (servem). A estação ferroviária não conta: saiu do jogo em 02/11
+- Ainda com o modelo de hoje, entre os que dá para construir em 1914: pedreira de jade e estátuas
+  dos fundadores (servem). A estação ferroviária não conta: saiu do jogo em 02/11
   (`buildable: false`) e nunca aparece no modo.
 
 ## Indústria e extração de 1914 (24/12, `render/models/epochIndustry.ts`)
@@ -241,3 +241,5 @@ comuns da época; as buscas por fotos no acervo da Wikimedia não deram resultad
   carroça de barris.
 - **Fazenda** (`epochFarm`): celeiro de tábuas, casa caiada, cata-vento da água girando, medas de feno, horta e cercado de ovelhas; não
   segue os estágios da arquitetura evolutiva.
+- **Universidade** (`epochUniversity`, em `epochCivic.ts`): o prédio do jogo por `buildUniversity(look)`, com as cores trocadas, telhado de
+  ardósia com águas-furtadas e chaminés, lampiões, flâmula e um óculo no lugar do brasão. Mudança no modelo do jogo normal vale nos dois.

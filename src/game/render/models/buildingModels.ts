@@ -2,7 +2,7 @@ import { epochDiamondMine, epochFarm, epochMine, epochOilTank, epochOilWell, epo
 import { epochAirfield } from './epochAirfield.ts';
 import { epochAirshipHangar } from './epochAirshipHangar.ts';
 import { epochBarracks } from './epochBarracks.ts';
-import { epochCityHall, epochHospital, epochResearch, epochTower } from './epochCivic.ts';
+import { epochCityHall, epochHospital, epochResearch, epochTower, epochUniversity } from './epochCivic.ts';
 import { epochHq } from './epochHq.ts';
 import { epochMarket, epochPolice, epochCoalPlant, epochRefinery, epochSchool, epochWarehouse } from './epochTrade.ts';
 import { epochPort } from './epochPort.ts';
@@ -195,6 +195,7 @@ const EPOCH_CIVIC: Partial<Record<BuildingType, (level: number) => BuildingModel
   refinery: epochRefinery,
   coal_plant: epochCoalPlant,
   steel_mill: epochSteelMill,
+  university: epochUniversity,
   oil_well: epochOilWell,
   farm: epochFarm,
   silo: epochSilo,
