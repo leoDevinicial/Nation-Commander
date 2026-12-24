@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { withFog } from './materials.ts';
-import { layers, type PartBuilder } from './models/kit.ts';
+import { PartBuilder, layers } from './models/kit.ts';
 import { strut } from './models/rigging.ts';
 
+/** Quanto a base da boca de túnel entra no chão (a encosta é inclinada de lado). */
+const BURY = 0.6;
 const ASPHALT = '#1f2227';
 const SIDEWALK = '#8e8b84';
 const CURB = '#c3bfb5';
@@ -174,6 +177,7 @@ export class RoadLayer {
     const road = (cx: number, cy: number) => cx >= 0 && cy >= 0 && cx < W && cy < this.height && isRoad(cy * W + cx);
     // células só na diagonal (sem vizinha pelo lado): sem poste (cairia na pista)
     const diagonalOnly = new Set<number>();
+    const portals: THREE.BufferGeometry[] = [];
     for (const i of paved) {
       const cx = i % W;
       const cy = Math.floor(i / W);
@@ -186,7 +190,7 @@ export class RoadLayer {
         [-1, 0, 'w'],
         [1, 0, 'e'],
       ] as const)
-        if (c[side] && tunnels.has((cy + dy) * W + cx + dx)) this.portal(b, cx, cy, dx, dy);
+        if (c[side] && tunnels.has((cy + dy) * W + cx + dx)) portals.push(this.portal(cx, cy, dx, dy));
       if (highways.has(i)) {
         this.highwayTile(b, cx, cy, c);
         continue;
@@ -205,8 +209,17 @@ export class RoadLayer {
     // a rodovia não leva energia: sem postes nas células dela
     this.lampAt = [];
     this.poles(b, new Set([...paved].filter((i) => !highways.has(i) && !tunnels.has(i) && !diagonalOnly.has(i))), road);
-    const geo = l.build().body;
+    let geo = l.build().body;
     this.drape(geo);
+    if (portals.length) {
+      const all = geo.getAttribute('position') ? [geo, ...portals] : portals;
+      const merged = mergeGeometries(all, false);
+      if (merged) {
+        for (const g of all) g.dispose();
+        geo = merged;
+        geo.computeBoundingSphere();
+      }
+    }
     this.mesh.geometry.dispose();
     this.mesh.geometry = geo;
     this.placeLights();
@@ -433,12 +446,20 @@ export class RoadLayer {
 
   /**
    * Boca de túnel (23/11) na borda da célula (cx, cy) voltada para (dx, dy), onde a estrada entra na montanha: portal
-   * de concreto com o vão escuro e uma testeira que some dentro da rocha.
+   * de concreto com o vão escuro e uma testeira que some dentro da rocha. Fica reta, na altura da pista, com a base
+   * enterrada (24/12): assentada vértice por vértice, ela entortava na encosta.
    */
-  private portal(b: PartBuilder, cx: number, cy: number, dx: number, dy: number): void {
+  private portal(cx: number, cy: number, dx: number, dy: number): THREE.BufferGeometry {
     const cs = this.cellSize;
     const ex = (cx + 0.5 + dx * 0.5) * cs;
     const ez = (cy + 0.5 + dy * 0.5) * cs;
+    const b = new PartBuilder();
+    this.concretePortal(b, ex, ez, dx, dy);
+    return b.build().translate(0, this.meshHeight(ex, ez) + LIFT, 0);
+  }
+
+  private concretePortal(b: PartBuilder, ex: number, ez: number, dx: number, dy: number): void {
+    const cs = this.cellSize;
     const along = dx !== 0; // a estrada corre em x: o portal fica no plano yz
     const span = cs * 0.86;
     const H = 1.15;
@@ -446,12 +467,12 @@ export class RoadLayer {
     const sz = (a: number, c: number): [number, number, number] => (along ? [c, H, a] : [a, H, c]);
     // vão escuro (a entrada) e o teto do túnel recuado
     const [vx, , vz] = sz(span - 0.3, 0.04);
-    b.box(vx, H - 0.15, vz, '#0b0c0e', [ex + dx * 0.05, (H - 0.15) / 2, ez + dy * 0.05]);
+    b.box(vx, H - 0.15 + BURY, vz, '#0b0c0e', [ex + dx * 0.05, (H - 0.15 - BURY) / 2, ez + dy * 0.05]);
     // pilares, viga e testeira de concreto
     for (const side of [-1, 1]) {
       const o = (span / 2 - 0.08) * side;
       const [px, , pz] = sz(0.16, t + 0.06);
-      b.box(px, H, pz, '#a7a39a', [ex + (along ? 0 : o), H / 2, ez + (along ? o : 0)]);
+      b.box(px, H + BURY, pz, '#a7a39a', [ex + (along ? 0 : o), (H - BURY) / 2, ez + (along ? o : 0)]);
     }
     const [lx, , lz] = sz(span + 0.1, t + 0.1);
     b.box(lx, 0.22, lz, '#b9b5ab', [ex, H + 0.05, ez]);

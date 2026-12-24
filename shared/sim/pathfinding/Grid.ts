@@ -20,6 +20,8 @@ export class Grid {
   highway: Set<number> | null = null;
   /** Modo naval (03/11): enquanto ligado, só a água é transitável (navio de transporte). */
   naval = false;
+  /** Muda a cada edifício que entra ou sai da grade. */
+  occupancyVersion = 0;
 
   constructor(width: number, height: number, cellSize: number, terrain: Terrain[]) {
     if (terrain.length !== width * height) throw new Error('Tamanho de terreno inválido');
@@ -59,6 +61,7 @@ export class Grid {
   }
 
   setOccupied(cell: Cell, size: number, id: number): void {
+    this.occupancyVersion++;
     for (let y = cell.cy; y < cell.cy + size; y++) {
       for (let x = cell.cx; x < cell.cx + size; x++) {
         if (this.inBounds(x, y)) this.occupancy[this.index(x, y)] = id;

@@ -5,6 +5,7 @@ import { StatsPage } from './ui/screens/StatsPage.tsx';
 import { initAuth, wireGameClient } from './app/session.ts';
 import { installClientDiag, noteDomRepair } from './lib/clientDiag.ts';
 import { captureInvite } from './lib/invite.ts';
+import { watchStaleChunks } from './lib/freshPage.ts';
 import { installDomGuard } from './lib/domGuard.ts';
 import { ErrorBoundary } from './ui/components/ErrorBoundary.tsx';
 // identidade "Sala de Situação" (05/11): fontes livres (OFL) embutidas, sem depender das do sistema
@@ -25,6 +26,7 @@ installDomGuard(Node.prototype, noteDomRepair);
 const statsPage = location.pathname.replace(/\/+$/, '') === '/painel';
 if (!statsPage) {
   // convite direto para a sala (23/11): /sala/ABCDE
+  watchStaleChunks();
   captureInvite();
   wireGameClient();
   initAuth();

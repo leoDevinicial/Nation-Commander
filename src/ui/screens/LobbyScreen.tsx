@@ -35,6 +35,7 @@ import {
   Waves,
   X,
   type LucideIcon,
+  WifiOff,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { countryName } from '../../../shared/data/countries.ts';
@@ -149,7 +150,7 @@ export function LobbyScreen() {
   const isHost = room.hostUserId === me.id && !tournament;
   const mine = room.players.find((p) => p.userId === me.id);
   const others = room.players.filter((p) => p.userId !== room.hostUserId);
-  const canStart = isHost && room.players.length >= 2 && others.every((p) => p.ready || p.isAI);
+  const canStart = isHost && room.players.length >= 2 && others.every((p) => p.isAI || (p.ready && p.connected));
   const sandbox = room.mode === 'sandbox';
   const pvp = room.mode === 'pvp';
   const limit = room.nationLimit ?? 2;
@@ -160,7 +161,7 @@ export function LobbyScreen() {
   const size = mapSizeFor(room.maxPlayers, sizeType(room.mapType));
   const showDifficulty = room.mode !== 'pvp' || room.players.some((p) => p.isAI);
   const ready = (p: Player) => !!tournament || !!p.ready || !!p.isAI || p.userId === room.hostUserId;
-  const waiting = room.players.filter((p) => !ready(p));
+  const waiting = room.players.filter((p) => !ready(p) || !(p.connected || p.isAI));
   const unread = tab !== 'chat' && lastChat > seenChat ? Math.min(9, lastChat - seenChat) : 0;
   const teams = room.players.map((p) => p.team ?? 0);
   const teamCounts = [1, 2, 3].map((t) => teams.filter((x) => x === t).length).filter((n) => n > 0);
@@ -586,7 +587,12 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
           </button>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
-          {host ? (
+          {!p.connected && !p.isAI ? (
+            // caiu há pouco: a vaga espera por ele (24/12)
+            <Chip tone="wait" icon={WifiOff}>
+              Reconectando
+            </Chip>
+          ) : host ? (
             <Chip tone="host" icon={Crown}>
               Anfitrião
             </Chip>

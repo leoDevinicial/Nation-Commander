@@ -89,7 +89,7 @@ import { UPGRADE_CANCEL_REFUND, UPGRADE_WORK_EFFICIENCY, buildingEffects, maxLev
 import { findDeposits, type DepositIndex } from './deposits.ts';
 import { computeTerritory, NO_OWNER, type TerritorySource } from './territory.ts';
 import type { Command, SandboxToggle } from './commands.ts';
-import { findPath } from './pathfinding/AStar.ts';
+import { connectedRegions, findPath } from './pathfinding/AStar.ts';
 import { placementError } from './placement.ts';
 import { nextCityName } from '../data/cities.ts';
 import { geoOf } from '../data/geography.ts';
@@ -228,6 +228,12 @@ export interface SimulationSave {
   roadHp?: [number, number][];
   /** Células de mata derrubadas por estradas (05/11): os depósitos são recalculados como se ainda fossem mata. */
   clearedForest?: number[];
+  /** Células de minério atravessadas por túnel (24/12): fora do veio, mesmo se a estrada cair. */
+  dugOre?: number[];
+  /** Fronteira esperando o próximo recálculo (24/12). */
+  territoryDirty?: true;
+  /** Indústrias privadas com luz por jogador, contadas uma vez por segundo (24/12). */
+  indCount?: number[];
   victory?: VictoryKind | null;
   territoryHold?: number[];
   collapseDays?: number[];
@@ -393,11 +399,57 @@ const techLabel = (id: string) => (isTechId(id) ? TECHNOLOGIES[id].label : id);
  * Mapa das entidades que lembra quem entrou depois da última reconstrução da grade espacial (10/11): tropa formada,
  * desembarque ou prédio novo no meio do tick entram nas buscas mesmo sem estar na grade.
  */
+const NO_BUILDINGS: readonly Building[] = [];
+
 class EntityMap extends Map<EntityId, Entity> {
   fresh: Entity[] = [];
+  /** Listas por tipo, na ordem do mapa, refeitas só quando alguém entra ou sai (24/12: eram copiadas a cada consulta). Só leitura. */
+  private unitList: Unit[] | null = null;
+  private buildingList: Building[] | null = null;
+  private byType: Map<BuildingType, Building[]> | null = null;
+  private changed(): void {
+    this.unitList = null;
+    this.buildingList = null;
+    this.byType = null;
+  }
   override set(id: EntityId, e: Entity): this {
     this.fresh?.push(e);
+    this.changed();
     return super.set(id, e);
+  }
+  override delete(id: EntityId): boolean {
+    this.changed();
+    return super.delete(id);
+  }
+  override clear(): void {
+    this.changed();
+    super.clear();
+  }
+  /** Construções de um tipo (de todas as nações), na ordem do mapa. */
+  buildingsOf(type: BuildingType): readonly Building[] {
+    if (!this.byType) {
+      this.byType = new Map();
+      for (const b of this.buildings) {
+        const list = this.byType.get(b.type);
+        if (list) list.push(b);
+        else this.byType.set(b.type, [b]);
+      }
+    }
+    return this.byType.get(type) ?? NO_BUILDINGS;
+  }
+  get units(): Unit[] {
+    if (!this.unitList) {
+      this.unitList = [];
+      for (const e of this.values()) if (e.kind === 'unit') this.unitList.push(e);
+    }
+    return this.unitList;
+  }
+  get buildings(): Building[] {
+    if (!this.buildingList) {
+      this.buildingList = [];
+      for (const e of this.values()) if (e.kind === 'building') this.buildingList.push(e);
+    }
+    return this.buildingList;
   }
 }
 
@@ -423,12 +475,21 @@ export const SPATIAL = { enabled: true };
 /** Hostilidade guardada por tick para os primeiros slots (`hostile` é chamada milhões de vezes nas batalhas grandes). */
 const HOSTILE_SLOTS = 32;
 
+/** Construções que prestam cada serviço com raio de cobertura. */
+const typesOfService = (kind: ServiceKind) => (Object.keys(BUILDINGS) as BuildingType[]).filter((t) => BUILDINGS[t].service === kind);
+const SERVICE_TYPES: Record<ServiceKind, BuildingType[]> = { health: typesOfService('health'), education: typesOfService('education'), security: typesOfService('security') };
+
+/** Células que a busca de caminho comum pode abrir. */
+const PATH_BUDGET = 6000;
+/** Distância (células) em que duas tropas dividem a mesma viagem longa. */
+const PATH_SHARE_CELLS = 14;
+
 export class Simulation {
   readonly map: MapData;
   readonly grid: Grid;
   tick = 0;
   readonly players: PlayerState[];
-  readonly entities: Map<EntityId, Entity> = new EntityMap();
+  readonly entities: EntityMap = new EntityMap();
   /** Eventos acumulados desde a última chamada a `drainEvents`. */
   private events: SimEvent[] = [];
   private nextId = 1;
@@ -454,6 +515,8 @@ export class Simulation {
   private indCount: number[] = [];
   /** Células de mata derrubadas por estradas (mantém a ordem dos depósitos ao carregar um salvamento). */
   clearedForest: number[] = [];
+  /** Células de minério que saíram do veio por um túnel (o salvamento precisa delas para refazer os mesmos depósitos). */
+  private dugOre: number[] = [];
   /** Células de rodovia (02/11): mais rápidas, sem energia, podem sair do território. A grade usa o mesmo conjunto. */
   readonly highways = new Set<number>();
   /** Vida das células de estrada e rodovia já atingidas por tropas (as intactas não entram). */
@@ -736,6 +799,9 @@ export class Simulation {
       ...(this.roads.length ? { roads: this.roads.map((r) => ({ ...r })) } : {}),
       ...(this.roadHp.size ? { roadHp: [...this.roadHp] } : {}),
       ...(this.clearedForest.length ? { clearedForest: [...this.clearedForest] } : {}),
+      ...(this.dugOre.length ? { dugOre: [...this.dugOre] } : {}),
+      ...(this.territoryDirty ? { territoryDirty: true } : {}),
+      ...(this.indCount.some((n) => n > 0) ? { indCount: [...this.indCount] } : {}),
       ...(this.explored.length ? { explored: this.explored.map(packBits) } : {}),
       ...(this.victory ? { victory: this.victory } : {}),
       ...(this.territoryHold.some((v) => v > 0) ? { territoryHold: [...this.territoryHold] } : {}),
@@ -773,17 +839,25 @@ export class Simulation {
   static fromSave(saved: SimulationSave): Simulation {
     if (saved.version !== 1) throw new Error(`Versão de salvamento não suportada: ${String(saved.version)}`);
     const data = JSON.parse(JSON.stringify(saved, encodeNonFinite), decodeNonFinite) as SimulationSave;
-    // os depósitos saem do mapa: as células de mata derrubadas contam como mata, como no começo da partida
+    // os depósitos saem do mapa como ele era no começo da partida: mata derrubada conta como mata, e o túnel, como a
+    // montanha que ele atravessa (24/12: um túnel que partia a montanha em duas renumerava os depósitos ao reabrir, e
+    // as minas passavam a explorar o depósito errado)
     const cleared = data.clearedForest ?? [];
-    const now = cleared.map((i) => data.map.terrain[i]!);
+    const tunnels = (data.roads ?? []).filter((r) => r.prev !== undefined);
+    const changed = [...new Set([...tunnels.map((r) => r.i), ...cleared])];
+    const now = changed.map((i) => data.map.terrain[i]!);
+    for (const r of tunnels) data.map.terrain[r.i] = r.prev!;
     for (const i of cleared) data.map.terrain[i] = Terrain.Forest;
     const sim = new Simulation({ map: data.map, playerCount: data.players.length, startingUnits: [], power: false });
-    cleared.forEach((i, k) => {
+    changed.forEach((i, k) => {
       sim.map.terrain[i] = now[k]!;
       sim.grid.terrain[i] = now[k]!;
-      sim.deposits.cellDeposit[i] = -1;
     });
+    // salvamentos de antes de 24/12 não têm a lista: valem os túneis de pé no minério
+    const dug = data.dugOre ?? tunnels.filter((r) => r.prev === Terrain.Ore).map((r) => r.i);
+    for (const i of [...cleared, ...dug]) sim.deposits.cellDeposit[i] = -1;
     sim.clearedForest = [...cleared];
+    sim.dugOre = [...dug];
     // descarta o estado inicial criado pelo construtor e aplica o salvo
     for (const b of sim.buildings) sim.grid.setOccupied(b.cell, BUILDINGS[b.type].size, 0);
     sim.entities.clear();
@@ -851,7 +925,8 @@ export class Simulation {
     });
     sim.territory = Int8Array.from(data.territory);
     sim.territoryVersion = data.territoryVersion;
-    sim.territoryDirty = false;
+    sim.territoryDirty = !!data.territoryDirty;
+    sim.indCount = [...(data.indCount ?? [])];
     sim.lastAlertTick = data.lastAlertTick;
     sim.visibilityTick = -1;
     sim.trade.load(data.trade);
@@ -1230,16 +1305,13 @@ export class Simulation {
 
   // ---------------------------------------------------------------- consultas
 
+  /** Tropas e construções, na ordem de criação. A lista é a mesma até alguém entrar ou sair: copie antes de ordenar ou mudar. */
   get units(): Unit[] {
-    const out: Unit[] = [];
-    for (const e of this.entities.values()) if (e.kind === 'unit') out.push(e);
-    return out;
+    return this.entities.units;
   }
 
   get buildings(): Building[] {
-    const out: Building[] = [];
-    for (const e of this.entities.values()) if (e.kind === 'building') out.push(e);
-    return out;
+    return this.entities.buildings;
   }
 
   get(id: EntityId): Entity | undefined {
@@ -1296,11 +1368,12 @@ export class Simulation {
    */
   serviceCovers(slot: Slot, kind: ServiceKind, pos: Vec2): boolean {
     const r = SERVICES.radius * this.map.cellSize;
-    for (const s of this.buildings) {
-      if (s.owner !== slot || BUILDINGS[s.type].service !== kind || s.progress < 1 || s.hp <= 0 || s.unpaid) continue;
-      if (this.fx(s).workers > 0 && s.workers === 0) continue;
-      if (dist(s.pos, pos) <= r) return true;
-    }
+    for (const type of SERVICE_TYPES[kind])
+      for (const s of this.entities.buildingsOf(type)) {
+        if (s.owner !== slot || s.progress < 1 || s.hp <= 0 || s.unpaid) continue;
+        if (this.fx(s).workers > 0 && s.workers === 0) continue;
+        if (dist(s.pos, pos) <= r) return true;
+      }
     return false;
   }
 
@@ -1616,7 +1689,7 @@ export class Simulation {
   }
 
   hqOf(slot: Slot): Building | undefined {
-    return this.buildings.find((b) => b.owner === slot && b.type === 'hq');
+    return this.entities.buildingsOf('hq').find((b) => b.owner === slot);
   }
 
   // ---------------------------------------------------------------- comandos
@@ -1662,7 +1735,7 @@ export class Simulation {
         if (!target || target.owner === slot) return 'Alvo inválido';
         // unidades precisam estar à vista; edifícios inimigos já avistados podem ser alvo
         if (target.kind === 'unit' && !this.canSee(slot, target)) return 'Alvo fora de visão';
-        if (!this.hostile(slot, target.owner)) return 'Sem estado de guerra com este país: declare guerra no globo antes de atacar';
+        if (!this.hostile(slot, target.owner)) return 'Sem estado de guerra com este país: declare guerra na aba Diplomacia antes de atacar';
         for (const u of units) {
           u.order = { kind: 'attack', targetId: target.id };
           u.engageId = null;
@@ -2704,7 +2777,7 @@ export class Simulation {
 
   /** O jogador tem este Grande Projeto pronto e de pé. */
   hasProject(slot: Slot, type: BuildingType): boolean {
-    return this.buildings.some((b) => b.owner === slot && b.type === type && b.progress >= 1 && b.hp > 0);
+    return this.entities.buildingsOf(type).some((b) => b.owner === slot && b.progress >= 1 && b.hp > 0);
   }
 
   /** Custo em US$ de entrar na era `to`: fração do teto anual da verba de obras do país. */
@@ -2827,9 +2900,9 @@ export class Simulation {
     return this.buildings.some((s) => s.owner === b.owner && s.progress >= 1 && s.hp > 0 && BUILDINGS[s.type].honor?.boosts === b.type && Math.hypot(s.pos.x - b.pos.x, s.pos.y - b.pos.y) <= r);
   }
 
-  placementError(slot: Slot, type: BuildingType, cell: Cell): string | null {
-    const player = this.players[slot];
-    if (!player) return 'Jogador inválido';
+  /** Motivo pelo qual o tipo não pode ser erguido agora em lugar nenhum (era, pesquisa, QG, limite, caixa), ou null. */
+  buildBlocker(slot: Slot, type: BuildingType): string | null {
+    if (!this.players[slot]) return 'Jogador inválido';
     const tech = BUILDINGS[type].requiresTech;
     // sem a camada nacional (testes de regra), não há pesquisa a exigir
     if (tech && this.national && !this.isSandbox(slot) && !this.national.techs(slot).includes(tech as never)) return `Exige a pesquisa ${techLabel(tech)}`;
@@ -2844,6 +2917,13 @@ export class Simulation {
       const fee = this.buildingUsdFor(slot, type);
       if (fee > 0 && this.national && this.national.worksFundUsd(slot) + 1e-6 < fee) return `Caixa do país sem saldo para a taxa de obra (US$ ${(fee / 1e6).toFixed(1).replace('.', ',')} mi)`;
     }
+    return null;
+  }
+
+  placementError(slot: Slot, type: BuildingType, cell: Cell): string | null {
+    const blocker = this.buildBlocker(slot, type);
+    if (blocker) return blocker;
+    const player = this.players[slot]!;
     return placementError(
       {
         width: this.map.width,
@@ -2984,6 +3064,9 @@ export class Simulation {
       this.powered = new Set();
       this.powerLoad = new Map();
       const w = this.map.width;
+      // estradas do próprio mapa (uma passada só; antes o mapa inteiro era lido uma vez por nação)
+      const mapRoads: number[] = [];
+      for (let i = 0; i < this.territory.length; i++) if (this.map.terrain[i] === Terrain.Road && !this.highways.has(i)) mapRoads.push(i);
       for (const p of this.players) {
         const slot = p.slot;
         const roads: number[] = [];
@@ -3002,7 +3085,7 @@ export class Simulation {
         // lotes privados do zoneamento: 0,5 cada (entram depois das construções do governo)
         nodes.push(...this.zones.powerNodes(slot));
         // estradas do mapa dentro do território também levam a energia
-        for (let i = 0; i < this.territory.length; i++) if (this.territory[i] === slot && this.map.terrain[i] === Terrain.Road && !this.highways.has(i)) roads.push(i);
+        for (const i of mapRoads) if (this.territory[i] === slot) roads.push(i);
         const res = solvePower(w, this.map.height, roads, hubs, nodes);
         for (const id of res.powered) if (id >= 0) this.powered.add(id);
         this.zones.setLit(res.powered, slot);
@@ -4955,7 +5038,7 @@ export class Simulation {
       goal = g.nearestPassable(g.worldToCell(this.clampToMap(target)), 10);
     }
     if (!goal) return false;
-    const cells = findPath(g, start, goal, { maxExpanded: 6000 });
+    const cells = this.longPath(u.owner, start, goal);
     if (!cells) return false;
     const pts = cells.map((c) => g.cellCenter(c));
     const goalCell = g.worldToCell(target);
@@ -4965,6 +5048,51 @@ export class Simulation {
     u.stuckTicks = 0;
     u.lastProgressDist = Infinity;
     return true;
+  }
+
+  /** Viagens longas achadas neste tick (`longPath`). */
+  private longPaths: { slot: Slot; naval: boolean; free: boolean; start: Cell; goal: Cell; cells: Cell[] | null }[] = [];
+  private longPathTick = -1;
+  /** Regiões ligadas, calculadas só quando a busca comum falha: destino em outra região não tem caminho. */
+  private pathRegions: { slot: Slot; naval: boolean; free: boolean; version: number; labels: Int32Array }[] = [];
+
+  /**
+   * Viagem longa (24/12): nos mapas grandes (até 83 mil células), a volta por mar ou por terra passa do orçamento da busca comum e a
+   * ordem era recusada em silêncio. Depois da busca comum, a segunda vai até o fim; quem parte e chega ao lado, no mesmo tick,
+   * aproveita direto o miolo dela (40 tropas custam quase uma busca só), e um destino sem caminho não é procurado de novo pelo resto do grupo.
+   */
+  private longPath(slot: Slot, start: Cell, goal: Cell): Cell[] | null {
+    const g = this.grid;
+    if (this.longPathTick !== this.tick) {
+      this.longPathTick = this.tick;
+      this.longPaths = [];
+      this.pathRegions = [];
+    }
+    const near = (a: Cell, b: Cell) => Math.max(Math.abs(a.cx - b.cx), Math.abs(a.cy - b.cy)) <= PATH_SHARE_CELLS;
+    const free = g.blocker === null;
+    const group = this.longPaths.filter((p) => p.slot === slot && p.naval === g.naval && p.free === free && near(p.start, start));
+    if (group.some((p) => !p.cells && p.goal.cx === goal.cx && p.goal.cy === goal.cy)) return null;
+    const trip = group.find((p) => p.cells && near(p.goal, goal))?.cells;
+    if (trip) {
+      const from = Math.min(PATH_SHARE_CELLS, trip.length >> 1);
+      const to = trip.length - 1 - from;
+      const head = findPath(g, start, trip[from]!, { maxExpanded: PATH_BUDGET });
+      const tail = to > from ? findPath(g, trip[to]!, goal, { maxExpanded: PATH_BUDGET }) : null;
+      if (head && tail) return [...head, ...trip.slice(from + 1, to), ...tail];
+    }
+    const sameRegions = this.pathRegions.find((r) => r.slot === slot && r.naval === g.naval && r.free === free && r.version === g.occupancyVersion);
+    const apart = (labels: Int32Array) => labels[g.index(start.cx, start.cy)]! > 0 && labels[g.index(start.cx, start.cy)] !== labels[g.index(goal.cx, goal.cy)];
+    if (sameRegions && apart(sameRegions.labels)) return null;
+    const short = findPath(g, start, goal, { maxExpanded: PATH_BUDGET });
+    if (short) return short;
+    let labels = sameRegions?.labels;
+    if (!labels) {
+      labels = connectedRegions(g);
+      this.pathRegions.push({ slot, naval: g.naval, free, version: g.occupancyVersion, labels });
+    }
+    const cells = apart(labels) ? null : findPath(g, start, goal, { weight: 1.45 });
+    this.longPaths.push({ slot, naval: g.naval, free, start, goal, cells });
+    return cells;
   }
 
   private nearestCellAround(b: Building, from: Vec2): Cell | null {
@@ -5339,6 +5467,7 @@ export class Simulation {
   private digOreCell(i: number): void {
     const d = this.deposits.deposits[this.deposits.cellDeposit[i] ?? -1];
     if (d && d.cells.length) d.remaining = Math.max(0, d.remaining - d.initial / d.cells.length);
+    if (this.deposits.cellDeposit[i] !== -1) this.dugOre.push(i);
     this.deposits.cellDeposit[i] = -1;
   }
 

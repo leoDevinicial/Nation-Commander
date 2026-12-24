@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../shared/sim/config.ts';
 import { HealthBar, selectionRing } from './HealthBar.ts';
+import type { SquadSource } from './SquadBatch.ts';
 import { accentMaterial, bodyMaterial, climateUniforms, eraUnitBodyMaterial, eraUnitCamoMaterial, unitGlassMaterial, unitPartMaterial } from './materials.ts';
 import { layers, type ModelLayers } from './models/kit.ts';
 import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts';
@@ -677,6 +678,7 @@ export class UnitVisual {
       else if (o.userData.gear && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = eraUnitCamoMaterial(era, 'gear');
       else if (o.userData.unitPart && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = unitPartMaterial(era);
     });
+    for (const m of this.squadSource?.meshes ?? []) if (m.userData.unitPart) m.material = unitPartMaterial(era);
   }
 
   constructor(
@@ -1074,7 +1076,7 @@ export class UnitVisual {
         if (this.sand && i < 16) {
           const k = i * 2 + j;
           const down = f.planted && gw > 0.5 ? 1 : 0;
-          if (down && !this.footDown[k]) this.footfall(footMesh, legM, v);
+          if (down && !this.footDown[k]) this.footfall(this.body, legM, v);
           this.footDown[k] = down;
         }
       }
@@ -1160,7 +1162,7 @@ export class UnitVisual {
       armsM.multiply(tmpM.makeTranslation(man.back.x, 0, 0));
       armsM.premultiply(shoulderM);
       for (const mesh of sq.parts[d.arms]!) mesh.setMatrixAt(man.armsSlot, armsM);
-      if (releasing) this.releaseShot(i, armsM, sq.parts[d.arms]![0]);
+      if (releasing) this.releaseShot(i, armsM, this.body);
       // braços (IK): do ombro, que sobe e avança um pouco com a arma no ombro (clavícula) e acompanha o passo, até o
       // pulso preso na arma
       const shouldered = 1 - THREE.MathUtils.clamp(Math.abs(man.arm.x) / 0.5, 0, 1);
@@ -1413,8 +1415,45 @@ export class UnitVisual {
     return Math.max(0, 0.42 + this.body.position.y);
   }
 
+  /**
+   * Fora do quadro (24/12): a tropa inteira deixa de ser desenhada. As malhas em lote dos soldados, rodas e esteiras não
+   * têm corte próprio (a caixa delas não acompanha a pose), então antes todas as tropas do mapa iam para a placa.
+   */
+  offscreen = false;
+
+  /**
+   * Peças da esquadra para o lote da cena (`SquadBatch`, 24/12), ou null quando a tropa não é de soldados. Quem chama
+   * passa a desenhá-las: as malhas daqui saem da cena e só guardam a pose.
+   */
+  private squadSource: SquadSource | null = null;
+  toBatch(): SquadSource | null {
+    if (!this.squad) return null;
+    if (!this.squadSource) {
+      const sq = this.squad;
+      const meshes = [...sq.parts.flat(), ...sq.thighs, ...sq.shins, ...sq.feet];
+      // fora da árvore da cena: nada a percorrer nem a mandar para a placa (a matriz delas é a do corpo)
+      for (const m of meshes) m.removeFromParent();
+      const era = () => this.era;
+      this.squadSource = {
+        get era() {
+          return era();
+        },
+        meshes,
+        body: this.body,
+      };
+    }
+    return this.squadSource;
+  }
+
+  setOffscreen(v: boolean): void {
+    if (v === this.offscreen) return;
+    this.offscreen = v;
+    this.group.visible = !v;
+  }
+
   beginDeath(): void {
     if (this.death) return;
+    this.setOffscreen(false);
     this.death = { t: 0, tilt: 0.25 + Math.random() * 0.25, side: Math.random() < 0.5 ? -1 : 1 };
     this.ring.visible = false;
     this.refitRing.visible = false;
@@ -1681,8 +1720,8 @@ export class UnitVisual {
   private vmOffZ = 0;
 
   /** Pé que pousou: carimba a pisada no lugar do pé no mundo (matriz da peça × posição do pé) e solta a areia. */
-  private footfall(mesh: THREE.InstancedMesh, local: THREE.Matrix4, speed: number): void {
-    footW.setFromMatrixPosition(local).applyMatrix4(mesh.matrixWorld);
+  private footfall(body: THREE.Object3D, local: THREE.Matrix4, speed: number): void {
+    footW.setFromMatrixPosition(local).applyMatrix4(body.matrixWorld);
     this.sand!.step(footW.x, footW.z, 0.13);
     if (this.kick && speed > 0.25 && Math.random() < 0.3) this.kick(footW.x, footW.y, footW.z, Math.min(1, speed / 2));
   }

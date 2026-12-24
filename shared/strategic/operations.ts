@@ -199,7 +199,7 @@ export class OperationsSystem {
   launchBlocker(slot: Slot, target: NationId, sectorId: string, unitIds: readonly EntityId[]): string | null {
     if (this.national.isNpc(slot)) return 'Nação inválida';
     if (!this.national.isNpc(target)) return 'Operações expedicionárias são contra governos fora deste teatro (jogadores se enfrentam no próprio teatro)';
-    if (!this.national.diplomacy.atWar(slot, target)) return 'Sem estado de guerra com este país: declare guerra pelo globo primeiro';
+    if (!this.national.diplomacy.atWar(slot, target)) return 'Sem estado de guerra com este país: declare guerra na aba Diplomacia antes de atacar';
     const def = sectorById(sectorId);
     if (!def || def.countryId !== this.countryOf(target)) return 'Setor inválido';
     const st = this.sector(target, sectorId)!;

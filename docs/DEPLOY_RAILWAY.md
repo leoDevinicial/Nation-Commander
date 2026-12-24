@@ -32,9 +32,10 @@ muda código do servidor (`server/`, `shared/`, dependências): mudança só no 
   `leodevinicial/Nation-Commander` na branch de publicação. Endereço: `wss://nation-commander-server-production.up.railway.app/ws`.
 - A variável da Vercel não pôde ser trocada (verificação em duas etapas da conta). Por isso o endereço do Railway está no
   código (`src/net/servers.ts`) como **principal**, e o `VITE_GAME_SERVER_URL` da Vercel (o Render) virou a **reserva**.
-- Alternância (`src/net/failover.ts`): 20 s sem conexão → o próximo da lista; na reserva, a cada minuto e fora de sala,
-  sonda o principal (`/knps/ping`) e volta para ele. Os dois gravam as partidas no mesmo Supabase (a partida retoma no
-  outro). `VITE_PRIMARY_SERVER_URL` troca o principal; `=off` desliga. Com várias regiões (`VITE_GAME_SERVERS`), não age.
+- Alternância (`src/net/failover.ts`; regra nova em 24/12): 12 s sem conexão → sonda os dois (`/knps/ping`) e só troca se o
+  atual não responde e o outro responde. Na reserva, fora de sala, volta ao principal a cada minuto e antes de criar ou
+  entrar numa sala. Os dois gravam no mesmo Supabase e a partida tem um dono (`RAILWAY_SERVICE_ID`/`RENDER_SERVICE_ID`): o
+  outro só a abre depois que o dono a libera ou fica 100 s sem gravar. `VITE_PRIMARY_SERVER_URL` troca o principal; `=off` desliga. Com várias regiões (`VITE_GAME_SERVERS`), não age.
 - O Render (plano free) segue ligado como reserva: dorme sem uso e leva ~30–60 s para acordar numa troca.
 
 ## Depois
@@ -53,3 +54,9 @@ muda código do servidor (`server/`, `shared/`, dependências): mudança só no 
   `claude/serene-bell-7cjnhp` e clicar em *Deploy*. **Redeploy** só repete a versão antiga.
 - Conferir depois de publicar: `https://nation-commander-server-production.up.railway.app/health` mostra `"version"`.
 - O conector do Railway no Claude ainda não enxerga o workspace Hobby: o deploy é feito pelo painel.
+
+## Tempo para salvar ao atualizar (24/12)
+Ao publicar, o Railway avisa o servidor antigo (SIGTERM) e, sem configuração, pode cortá-lo logo em seguida: o último
+salvamento e o aviso "servidor atualizando" se perdem, e a partida volta até 30 s atrás. No painel, em *Variables* do
+serviço, criar `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` com `20`. Não está no `railway.json` porque a documentação e os relatos
+divergem no formato aceito, e um valor recusado impediria a publicação.

@@ -25,6 +25,10 @@ export interface WireDecoder {
   readonly where: 'worker' | 'página';
 }
 
+/** Sem resposta do worker por este tempo (ms), mais a folga: ele parou. */
+const STUCK_MS = 4000;
+const STUCK_GRACE_MS = 600;
+
 const inline: WireDecoder = { decode: decodeData, where: 'página' };
 
 /**
@@ -32,16 +36,17 @@ const inline: WireDecoder = { decode: decodeData, where: 'página' };
  * jogo (no celular fraco, tudo isso disputava com o 3D 10 vezes por segundo). Se o worker falhar, volta para a página
  * sem perder mensagem (cada uma guarda o dado até a resposta).
  */
-class WorkerDecoder implements WireDecoder {
+export class WorkerDecoder implements WireDecoder {
   private seq = 0;
   private readonly pending = new Map<
     number,
     { data: string | ArrayBuffer; inflate: boolean; resolve: (m: ServerMessage) => void; reject: (e: unknown) => void }
   >();
   private broken = false;
+  private watch: ReturnType<typeof setTimeout> | null = null;
   where: 'worker' | 'página' = 'worker';
 
-  constructor(private readonly worker: Worker) {
+  constructor(private readonly worker: Pick<Worker, 'postMessage' | 'terminate' | 'onmessage' | 'onerror'>) {
     worker.onmessage = (e: MessageEvent<{ id: number; msg?: ServerMessage; error?: string }>) => {
       const p = this.pending.get(e.data.id);
       if (!p) return;
@@ -52,9 +57,33 @@ class WorkerDecoder implements WireDecoder {
     worker.onerror = () => this.fail();
   }
 
+  /**
+   * Worker que parou calado (24/12): o celular mata o worker sem avisar, as mensagens ficavam na fila para sempre e o
+   * jogo congelava com a conexão aberta. A mais antiga sem resposta por `STUCK_MS` (e mais uma folga, para a página que
+   * travou ler o que já chegou): passa a ler na página.
+   */
+  private arm(): void {
+    if (this.watch || this.broken || !this.pending.size) return;
+    const oldest = this.pending.keys().next().value!;
+    const answered = () => {
+      this.watch = null;
+      if (this.pending.has(oldest)) return false;
+      this.arm();
+      return true;
+    };
+    this.watch = setTimeout(() => {
+      if (answered()) return;
+      this.watch = setTimeout(() => {
+        if (!answered()) this.fail();
+      }, STUCK_GRACE_MS);
+    }, STUCK_MS);
+  }
+
   private fail(): void {
     if (this.broken) return;
     this.broken = true;
+    if (this.watch) clearTimeout(this.watch);
+    this.watch = null;
     this.where = 'página';
     this.worker.terminate();
     for (const [id, p] of this.pending) {
@@ -71,6 +100,7 @@ class WorkerDecoder implements WireDecoder {
       try {
         // cópia (não transferência): o dado fica aqui para o caso de o worker falhar
         this.worker.postMessage({ id, data, inflate });
+        this.arm();
       } catch {
         this.fail();
       }

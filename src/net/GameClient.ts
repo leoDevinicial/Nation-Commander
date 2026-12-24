@@ -9,8 +9,11 @@ import { LOCAL_URL, LocalSocket } from './localSocket.ts';
 export type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'failed';
 
 export interface Credentials {
-  /** Retorna o access token atual do Supabase (renovado automaticamente) ou null para convidado. */
-  getToken: () => Promise<string | null>;
+  /**
+   * Retorna o access token atual do Supabase (renovado automaticamente) ou null para convidado. `renew`: o servidor
+   * recusou o último; pede um novo.
+   */
+  getToken: (renew?: boolean) => Promise<string | null>;
   guestId?: string;
   guestName?: string;
 }
@@ -18,16 +21,27 @@ export interface Credentials {
 type Listener = (msg: ServerMessage) => void;
 type StatusListener = (status: ConnectionStatus, detail?: string) => void;
 
+/** Conta aberta em outra aba ou aparelho: só volta se o jogador pedir (senão as duas se derrubariam sem parar). */
+export const REPLACED_CLOSE = 4001;
+/** Sessão recusada: com o token renovado também recusado, sai da conta. */
+export const AUTH_CLOSE = 4003;
+/** Versão do protocolo diferente (site e servidor atualizando em momentos diferentes). */
+export const PROTOCOL_CLOSE = 4000;
+/** A partida do jogador está viva no outro servidor (24/12, `RoomManager`). */
+export const ELSEWHERE_CLOSE = 4010;
 /** Códigos de fechamento que não devem provocar reconexão automática. */
-const FATAL_CLOSE = new Set([4000, 4001, 4003]);
+const FATAL_CLOSE = new Set([REPLACED_CLOSE, AUTH_CLOSE]);
 /** Servidor reiniciando (atualização): a partida é gravada e retomada quando a conexão volta. */
 const RESTART_CLOSE = 1012;
+export const RESTART_DETAIL = 'Servidor atualizando: a partida será retomada';
 /**
  * Espera antes de cada nova tentativa (ms): as primeiras são quase imediatas (queda curta de rede no meio da partida
  * volta em menos de 1 s); depois espaça. Somadas, ~2 min 20 s: cobrem um servidor que acorda devagar.
  */
 const RETRY_DELAYS = [250, 750, 1500, 2500, 4000, 6000, 8000, 10_000];
 const MAX_ATTEMPTS = 18;
+/** Fora de partida, depois de `MAX_ATTEMPTS` a tela diz "sem conexão", mas segue tentando a cada tanto (ms; 24/12). */
+const IDLE_RETRY_MS = 30_000;
 /** Ping de vida (ms): o servidor responde na hora; na partida os snapshots já chegam 10 por segundo. */
 const PING_MS = 2500;
 /**
@@ -43,6 +57,9 @@ const DEAD_AFTER_PINGS = 3;
 const DEAD_AFTER_PINGS_IN_MATCH = 2;
 /** Ao voltar para a aba (ou a rede voltar): silêncio total por este tempo (ms) depois do ping é conexão morta. */
 const PROBE_MS = 5000;
+/** O mesmo, com a conexão já muda há `STALE_MS` (celular que dormiu, troca de rede): quase certo que morreu (24/12). */
+const PROBE_STALE_MS = 1500;
+const STALE_MS = 8000;
 /**
  * Intervalo do ping atrasado mais que isto (ms): quem parou foi a página (computador fraco, aba suspensa), não a rede. O
  * que chegou nesse meio-tempo ainda está na fila do navegador: dá mais uma volta antes de concluir que caiu (22/12).
@@ -56,6 +73,12 @@ const HELD_EVENTS_MAX = 4000;
 const REMOTE_ONLY = new Set<ClientMessage['t']>(['feedback', 'client_diag', 'community_join', 'community_leave', 'community_say', 'community_report', 'community_mod', 'list_rooms', 'join_room', 'local_match']);
 /** Abrir a conexão e receber o `welcome` não pode passar disso (ms). */
 const OPEN_TIMEOUT_MS = 9000;
+/** Cada tentativa seguida ganha mais tempo (rede lenta que nunca abria nos 9 s), até este teto (ms; 24/12). */
+const OPEN_TIMEOUT_MAX_MS = 18_000;
+/** Partida no aparelho: o "servidor" é um Web Worker que pode demorar a carregar e a abrir a partida guardada (ms). */
+const LOCAL_OPEN_TIMEOUT_MS = 40_000;
+/** Mensagem que não deu para ler refaz a conexão (a diferença seguinte cairia sobre uma base errada), no máximo a cada (ms). */
+const UNREADABLE_EVERY_MS = 30_000;
 /**
  * KNPS Fase 3 (13/12): ordens dadas há até este tempo (ms) são reenviadas na volta de uma queda; as mais velhas viram
  * aviso. Cobre a conexão que morre sem avisar: na partida, o navegador percebe depois de 2 pings sem resposta (5 a
@@ -96,6 +119,24 @@ export function mergeSnapshots(a: SnapshotMsg, b: SnapshotMsg): SnapshotMsg {
     }
   }
   return { ...b, s };
+}
+
+/** Erro num ouvinte (tela, som, cena) vai para o diagnóstico da página sem impedir os outros nem a leitura da conexão. */
+function reportListenerError(err: unknown): void {
+  if (typeof reportError === 'function') reportError(err);
+  else console.error(err);
+}
+
+let inflateOk: boolean | null = null;
+/** O navegador descomprime o formato que o servidor manda? (os de 2020 a 2022 têm `DecompressionStream` sem o `deflate-raw`) */
+export function canInflate(): boolean {
+  if (inflateOk !== null) return inflateOk;
+  try {
+    inflateOk = typeof DecompressionStream !== 'undefined' && !!new DecompressionStream('deflate-raw');
+  } catch {
+    inflateOk = false;
+  }
+  return inflateOk;
 }
 
 /** Ordem que entra na numeração: tudo do jogador, menos a pilotagem do drone (10/s) e a batalha local das operações. */
@@ -143,6 +184,11 @@ export class GameClient {
   private probeTimer: ReturnType<typeof setTimeout> | null = null;
   private openTimer: ReturnType<typeof setTimeout> | null = null;
   private wakeHooked = false;
+  /** Código do último fechamento vindo do servidor (a troca de servidor decide por ele). */
+  lastCloseCode: number | null = null;
+  /** O servidor recusou o token: a próxima tentativa pede um novo; recusado de novo, aí sim sai da conta (24/12). */
+  private renewToken = false;
+  private unreadableAt = -Infinity;
   status: ConnectionStatus = 'idle';
   /** Latência medida (ms). */
   rtt = 0;
@@ -201,8 +247,13 @@ export class GameClient {
     this.open();
   }
 
+  /** Está numa partida: a reconexão nunca desiste. */
+  private get inMatch(): boolean {
+    return !!this.resumeKey?.();
+  }
+
   /**
-   * A rede voltou (evento `online`) ou a aba voltou a ficar visível: em vez de esperar o próximo intervalo, tenta na
+   * A rede voltou ou mudou (Wi-Fi ↔ 4G), ou a aba voltou a ficar visível: em vez de esperar o próximo intervalo, tenta na
    * hora; se parecia conectado mas está mudo há um tempo, a conexão morreu sem aviso e é refeita.
    */
   private hookWake(): void {
@@ -210,10 +261,13 @@ export class GameClient {
     this.wakeHooked = true;
     const wake = () => {
       if (this.manualClose || !this.creds) return;
-      if (this.status === 'reconnecting') this.reconnectNow();
+      // tentativa já em andamento (socket abrindo) segue; esperando o intervalo, ou depois de ter desistido, tenta agora
+      if (this.reconnectTimer) this.reconnectNow();
       else if (this.status === 'connected') this.probe();
     };
     window.addEventListener('online', wake);
+    window.addEventListener('pageshow', wake);
+    (navigator as Navigator & { connection?: EventTarget }).connection?.addEventListener?.('change', wake);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') wake();
     });
@@ -242,18 +296,20 @@ export class GameClient {
    * própria página travou nesse tempo (remontando a cena ao voltar para a aba), espera mais uma vez antes de decidir.
    */
   private probe(): void {
-    if (this.probeTimer) return;
+    // partida no aparelho: não há rede para cair
+    if (this.probeTimer || this.url === LOCAL_URL) return;
     const ws = this.ws;
     const asked = this.now();
+    const ms = asked - this.heardAt > STALE_MS ? PROBE_STALE_MS : PROBE_MS;
     this.sendPing();
     const wait = (from: number, last: boolean) => {
       this.probeTimer = setTimeout(() => {
         this.probeTimer = null;
         if (this.ws !== ws || this.status !== 'connected' || this.heardAt > asked) return;
         const now = this.now();
-        if (!last && now - from > PROBE_MS + STALL_MS) wait(now, true);
+        if (!last && now - from > ms + STALL_MS) wait(now, true);
         else this.dropDead();
-      }, PROBE_MS);
+      }, ms);
     };
     wait(asked, false);
   }
@@ -286,6 +342,7 @@ export class GameClient {
     this.clearOpenTimer();
     this.stopPing();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
     this.ws?.close(1000, 'logout');
     this.ws = null;
     this.setStatus('idle');
@@ -373,7 +430,7 @@ export class GameClient {
     // na partida local, o que só o servidor remoto atende fica para quando ele voltar (quem chamou guarda e tenta depois)
     if (this.url === LOCAL_URL && REMOTE_ONLY.has(msg.t)) return false;
     // conectado só no papel: o servidor parou de responder e a mensagem se perderia (render-se ficava em "Encerrando…")
-    if (this.status === 'connected' && this.unanswered >= DEAD_AFTER_PINGS - 1) {
+    if (this.url !== LOCAL_URL && this.status === 'connected' && this.unanswered >= DEAD_AFTER_PINGS - 1) {
       this.dropDead();
       return false;
     }
@@ -404,6 +461,8 @@ export class GameClient {
     if (msg.t === 'welcome') {
       this.clearOpenTimer();
       this.attempts = 0;
+      this.renewToken = false;
+      this.lastCloseCode = null;
       this.setStatus('connected');
       this.startPing();
       // KNPS Fase 3: com numeração, as ordens novas esperam o `orders_seen` (logo depois) para sair atrás das reenviadas
@@ -425,6 +484,10 @@ export class GameClient {
       // fora de qualquer sala (a partida acabou durante a queda): as ordens guardadas não têm mais para onde ir
       this.outbox = [];
       this.releaseOrders(0);
+    } else if (msg.t === 'error' && msg.code === 'auth' && !this.renewToken) {
+      // 24/12: token recusado (relógio do aparelho errado, renovação atrasada) não é motivo para sair da conta no meio da
+      // partida: o fechamento que vem a seguir pede um token novo e tenta de novo
+      return;
     } else if (msg.t === 'net') {
       this.stats.network(msg.rtt, msg.region);
     } else if (msg.t === 'pong') {
@@ -443,7 +506,14 @@ export class GameClient {
   }
 
   private emit(msg: ServerMessage): void {
-    for (const l of this.listeners) l(msg);
+    // um ouvinte com erro não pode impedir os outros nem parar a leitura da conexão (24/12)
+    for (const l of this.listeners) {
+      try {
+        l(msg);
+      } catch (err) {
+        reportListenerError(err);
+      }
+    }
   }
 
   /**
@@ -492,7 +562,10 @@ export class GameClient {
   private open(): void {
     if (!this.creds) return;
     this.flushHeld();
-    this.setStatus(this.attempts === 0 ? 'connecting' : 'reconnecting', this.lastDetail);
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    // já disse "sem conexão": continua tentando sem ficar trocando o aviso
+    if (this.status !== 'failed' || this.attempts <= MAX_ATTEMPTS) this.setStatus(this.attempts === 0 ? 'connecting' : 'reconnecting', this.lastDetail);
     let ws: WebSocket;
     try {
       // partida contra a IA no navegador (22/11): o "servidor" é um Web Worker, com a mesma interface
@@ -511,9 +584,10 @@ export class GameClient {
     this.stats.reset();
     // conexão que não abre nem responde ao hello (rede presa): desiste desta e tenta outra
     this.clearOpenTimer();
+    const patience = this.url === LOCAL_URL ? LOCAL_OPEN_TIMEOUT_MS : Math.min(OPEN_TIMEOUT_MAX_MS, OPEN_TIMEOUT_MS + Math.max(0, this.attempts - 1) * 3000);
     this.openTimer = setTimeout(() => {
       if (this.ws === ws && this.status !== 'connected') this.dropDead();
-    }, OPEN_TIMEOUT_MS);
+    }, patience);
 
     ws.onopen = async () => {
       // conexão nova: o servidor manda o snapshot completo, ou só a diferença desde o último ponto de retomada que
@@ -523,12 +597,12 @@ export class GameClient {
       const resume = cpTick !== null && key ? { tick: cpTick, key } : undefined;
       // sem a compressão do WebSocket (algum proxy no caminho tirou), pede ao servidor que comprima ele mesmo
       // (na partida local não há rede: nada a comprimir)
-      const inflate = this.url !== LOCAL_URL && !/permessage-deflate/.test(ws.extensions) && typeof DecompressionStream !== 'undefined';
+      const inflate = this.url !== LOCAL_URL && !/permessage-deflate/.test(ws.extensions) && canInflate();
       this.appInflate = inflate;
       this.stats.compression = /permessage-deflate/.test(ws.extensions) ? 'transporte' : inflate ? 'servidor' : 'nenhuma';
       let token: string | null;
       try {
-        token = await this.creds!.getToken();
+        token = await this.creds!.getToken(this.renewToken);
       } catch {
         // não deu para renovar o token agora (rede voltando): tenta de novo em vez de entrar sem ele (20/11)
         if (this.ws === ws) this.dropDead();
@@ -576,8 +650,17 @@ export class GameClient {
         if (typeof data !== 'string' && this.ws === ws) this.pendingBinary--;
       };
       this.inbox = this.inbox
-        .then(async () => this.receive(ws, await read, bytes))
-        .catch(() => undefined)
+        .then(async () => {
+          let msg: ServerMessage;
+          try {
+            msg = await read;
+          } catch {
+            this.unreadable(ws);
+            return;
+          }
+          this.receive(ws, msg, bytes);
+        })
+        .catch(reportListenerError)
         .finally(done);
     };
 
@@ -587,25 +670,47 @@ export class GameClient {
       this.clearOpenTimer();
       this.ws = null;
       if (this.manualClose) return;
+      this.lastCloseCode = ev.code;
+      if (ev.code === AUTH_CLOSE && !this.renewToken) {
+        this.renewToken = true;
+        this.scheduleReconnect();
+        return;
+      }
       if (FATAL_CLOSE.has(ev.code)) {
         this.setStatus('failed', ev.reason || 'Conexão recusada pelo servidor');
         return;
       }
       if (ev.code === RESTART_CLOSE) this.attempts = 0;
-      this.scheduleReconnect(ev.code === RESTART_CLOSE ? 'Servidor atualizando: a partida será retomada' : undefined);
+      // site e servidor em versões diferentes: um dos dois ainda está atualizando; tenta com calma até combinarem
+      if (ev.code === PROTOCOL_CLOSE) this.attempts = Math.max(this.attempts, 4);
+      this.scheduleReconnect(ev.code === RESTART_CLOSE || ev.code === PROTOCOL_CLOSE ? RESTART_DETAIL : undefined);
     };
+  }
+
+  /**
+   * Mensagem que não deu para ler. Na partida, a diferença seguinte seria aplicada sobre um estado errado (tropas que não
+   * somem, prédios que não mudam) até o próximo snapshot inteiro: refaz a conexão, que retoma do último ponto bom.
+   */
+  private unreadable(ws: WebSocket): void {
+    if (this.ws !== ws || !this.snapshotsFlowing) return;
+    const now = this.now();
+    if (now - this.unreadableAt < UNREADABLE_EVERY_MS) return;
+    this.unreadableAt = now;
+    this.dropDead();
   }
 
   private scheduleReconnect(detail?: string): void {
     this.attempts++;
-    if (this.attempts > MAX_ATTEMPTS) {
-      this.setStatus('failed', 'Não foi possível alcançar o servidor de jogo.');
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    // numa partida não desiste (24/12): antes, depois de 18 tentativas só recarregando a página
+    if (this.attempts > MAX_ATTEMPTS && !this.inMatch) {
+      if (this.status !== 'failed') this.setStatus('failed', 'Não foi possível alcançar o servidor de jogo.');
+      this.reconnectTimer = setTimeout(() => this.open(), IDLE_RETRY_MS);
       return;
     }
     this.setStatus('reconnecting', detail ?? this.lastDetail);
     // ±20% de sorte (KNPS Fase 5, 13/12): depois de um reinício do servidor, os navegadores não voltam todos no mesmo instante
     const delay = Math.round(RETRY_DELAYS[Math.min(this.attempts - 1, RETRY_DELAYS.length - 1)]! * (0.8 + Math.random() * 0.4));
-    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = setTimeout(() => this.open(), delay);
   }
 
@@ -639,7 +744,9 @@ export class GameClient {
         return;
       }
       this.stallGrace = false;
-      if (this.unanswered >= (this.snapshotsFlowing ? DEAD_AFTER_PINGS_IN_MATCH : DEAD_AFTER_PINGS)) {
+      // partida no aparelho (24/12): quem demora a responder é o próprio computador, não a rede; refazer a "conexão" só
+      // travava mais e mostrava "reconectando" a quem joga sem internet. Se o worker quebrar, o LocalSocket avisa
+      if (this.url !== LOCAL_URL && this.unanswered >= (this.snapshotsFlowing ? DEAD_AFTER_PINGS_IN_MATCH : DEAD_AFTER_PINGS)) {
         this.dropDead();
         return;
       }

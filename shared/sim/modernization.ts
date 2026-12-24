@@ -285,8 +285,8 @@ export function pickRefitFacility(u: { type: UnitType; owner: number; x: number;
   }
   if (best) return { ok: true, id: best.id };
   if (full) return { ok: false, reason: `${label} sem vaga: todas as baias de modernização estão ocupadas`, short: 'sem vaga' };
-  if (!any) return { ok: false, reason: `Construa uma ${label} para modernizar ${UNITS[u.type].label}`, short: `sem ${label.split(' ')[0]!.toLowerCase()}` };
-  return { ok: false, reason: `Leve a unidade para perto de uma ${label} (até ${MOD_FACILITY_RANGE} de distância)`, short: 'longe' };
+  if (!any) return { ok: false, reason: `Para modernizar ${UNITS[u.type].label}, construa: ${label}`, short: `sem ${label.split(' ')[0]!.toLowerCase()}` };
+  return { ok: false, reason: `Leve a unidade para perto da instalação: ${label} (até ${MOD_FACILITY_RANGE} de distância)`, short: 'longe' };
 }
 
 export interface ModernizeContext {
@@ -316,7 +316,7 @@ export function checkModernize(mod: ModId, c: ModernizeContext): ModernizeCheck 
   const base = { cost: def.retrofit.cost, usd, seconds: def.retrofit.seconds };
   const no = (blocker: string, short: string): ModernizeCheck => ({ ...base, blocker, short });
   if (!def.units.includes(c.unitType)) return no(`${def.label} não se aplica a ${UNITS[c.unitType].label}`, 'não se aplica');
-  if (c.mods.includes(mod)) return no(`${UNITS[c.unitType].label} já tem ${def.label}`, 'instalado');
+  if (c.mods.includes(mod)) return no(`Já instalado (${UNITS[c.unitType].label}): ${def.label}`, 'instalado');
   if (c.refitting) return no('A unidade já está em modernização', 'em obra');
   if (!c.techs || !c.techs.includes(def.tech)) return no(`Pesquisa necessária: ${TECHNOLOGIES[def.tech].label}`, 'pesquisa');
   if (!c.facility.ok) return no(c.facility.reason, c.facility.short);

@@ -1,20 +1,38 @@
 import { randomInt } from 'node:crypto';
-import { SAVED_MATCHES, type PublicRoomSummary, type RoomMode, type SavedMatchInfo } from '../shared/protocol.ts';
+import { SAVED_MATCHES, type MatchEndInfo, type PublicRoomSummary, type RoomMode, type SavedMatchInfo } from '../shared/protocol.ts';
 import { isSuspendedKey, suspendedKey } from './savedKeys.ts';
 import { GAME_VERSION } from '../shared/version.ts';
 import type { Connection } from './Connection.ts';
 import { log } from './logger.ts';
-import { decodeSave, encodeSaveAsync, MAX_SAVE_AGE_MS, type MatchStore } from './matchStore.ts';
+import { decodeSave, encodeSaveAsync, MAX_SAVE_AGE_MS, StoreUnavailable, type MatchStore } from './matchStore.ts';
 import { Room, type RoomDeps, type RoomSave } from './Room.ts';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem caracteres ambíguos
 /** Ticks simulados numa cópia antes de aceitar um salvamento (um salvamento quebrado não entra). */
 const RESTORE_CHECK_TICKS = 40;
+/**
+ * Dono da partida salva (24/12): o servidor principal e a reserva usam o mesmo banco. Enquanto o salvamento é mais novo que
+ * isto (ms) e foi escrito por outro servidor que não o liberou, a partida está viva lá e este não abre uma cópia.
+ */
+export const HOST_LEASE_MS = 100_000;
+/** Partida parada (pausada) regrava o salvamento a cada tanto (ms), para continuar com dono. */
+const HOST_REFRESH_MS = 45_000;
+/** Busca da partida salva na entrada: sem resposta nesse tempo (ms), conta como armazenamento fora do ar. */
+const FIND_TIMEOUT_MS = 3500;
+/** Resultado guardado para quem estava fora quando a partida acabou. */
+const MISSED_END_MS = 30 * 60_000;
+
+/** A partida do jogador está viva em outro servidor. */
+export class MatchElsewhere extends Error {}
 
 export class RoomManager {
   private readonly rooms = new Map<string, Room>();
   /** Tick da última gravação de cada sala (sala pausada não regrava). */
   private readonly savedTick = new Map<string, number>();
+  /** Quando cada sala foi gravada por último (ms). */
+  private readonly savedAt = new Map<string, number>();
+  /** Fim de partida que o jogador não viu (usuário → resultado), entregue uma vez na volta. */
+  private readonly missedEnds = new Map<string, { key: string; end: MatchEndInfo; at: number }>();
   /** Retomadas em curso por usuário (duas conexões seguidas não retomam duas vezes). */
   private readonly restoring = new Map<string, Promise<Room | undefined>>();
   private readonly roomDeps: RoomDeps;
@@ -22,9 +40,20 @@ export class RoomManager {
   /** KNPS-08: letra da região no início dos códigos de sala ('' = sem região). */
   codePrefix = '';
 
+  /** Identidade deste servidor na loja compartilhada (o serviço, não o processo). Vazia: um servidor só, sem dono. */
+  serverId = '';
+
+  private now(): number {
+    return (this.roomDeps.now ?? Date.now)();
+  }
+
   /** KNPS: reenvia o lobby das salas que ainda não começaram (o ping de cada jogador muda com o tempo). */
   refreshLobbies(): void {
-    for (const r of this.rooms.values()) if (r.status === 'lobby') r.broadcastRoom();
+    for (const r of [...this.rooms.values()]) {
+      if (r.status !== 'lobby') continue;
+      r.sweepLobby();
+      if (this.rooms.has(r.code)) r.broadcastRoom();
+    }
   }
 
   constructor(
@@ -38,6 +67,10 @@ export class RoomManager {
       ...deps,
       onEmpty: (r) => this.rooms.delete(r.code),
       onEnded: (r) => this.forget(r.code),
+      onMissedEnd: (userId, seed, end) => {
+        if (this.missedEnds.size > 500) this.missedEnds.clear();
+        this.missedEnds.set(userId, { key: String(seed), end, at: this.now() });
+      },
       ...(store ? { onSuspend: (r: Room) => this.suspend(r), onAutoSuspend: (r: Room) => this.autoSuspend(r) } : {}),
     };
   }
@@ -80,14 +113,37 @@ export class RoomManager {
   }
 
   /**
+   * Resultado da partida que acabou com o jogador fora (24/12), uma vez só. `key` é a partida que a página dele ainda
+   * mostra (`hello.resume`): quem já está em outra tela não recebe nada.
+   */
+  takeMissedEnd(userId: string, key: string | undefined): MatchEndInfo | null {
+    const m = this.missedEnds.get(userId);
+    if (!m) return null;
+    this.missedEnds.delete(userId);
+    return m.key === key && this.now() - m.at < MISSED_END_MS ? m.end : null;
+  }
+
+  /**
    * Sala do usuário, em memória ou retomada do armazenamento (depois de um reinício do servidor).
    * A retomada é sob demanda, na volta do jogador: numa atualização sem interrupção o servidor
    * novo entra antes de o antigo gravar o estado final, então ler tudo na partida leria salvamentos
    * velhos.
+   *
+   * Lança `MatchElsewhere` se a partida está viva em outro servidor e, para quem estava em partida (`inMatch`),
+   * `StoreUnavailable` se o armazenamento não respondeu: quem chamou pede nova tentativa.
    */
-  async findOrRestore(userId: string): Promise<Room | undefined> {
+  async findOrRestore(userId: string, inMatch = false): Promise<Room | undefined> {
+    try {
+      return await this.lookup(userId);
+    } catch (err) {
+      if (!(err instanceof StoreUnavailable) || inMatch) throw err;
+      return undefined;
+    }
+  }
+
+  private lookup(userId: string): Promise<Room | undefined> {
     const live = this.findByUser(userId);
-    if (live || !this.store) return live;
+    if (live || !this.store) return Promise.resolve(live);
     let pending = this.restoring.get(userId);
     if (!pending) {
       pending = this.restoreFor(userId).finally(() => this.restoring.delete(userId));
@@ -97,12 +153,14 @@ export class RoomManager {
   }
 
   private async restoreFor(userId: string): Promise<Room | undefined> {
-    const stored = await this.store!.findByUser(userId);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new StoreUnavailable('sem resposta')), FIND_TIMEOUT_MS)));
+    const stored = await Promise.race([this.store!.findByUser(userId), late]).finally(() => clearTimeout(timer));
     if (!stored) return undefined;
     // outro jogador da mesma sala pode ter retomado enquanto buscávamos
     const already = this.rooms.get(stored.code);
     if (already) return already.hasUser(userId) && already.status !== 'ended' ? already : undefined;
-    const now = (this.roomDeps.now ?? Date.now)();
+    const now = this.now();
     if (now - stored.updatedAt > MAX_SAVE_AGE_MS) {
       log.info('Salvamento antigo descartado', { room: stored.code });
       await this.store!.remove(stored.code);
@@ -110,6 +168,10 @@ export class RoomManager {
     }
     try {
       const save = this.codec.decode(stored.blob);
+      if (this.serverId && save.host && save.host !== this.serverId && !save.released && now - stored.updatedAt < HOST_LEASE_MS) {
+        log.info('Partida viva em outro servidor', { room: save.code, ageS: Math.round((now - stored.updatedAt) / 1000) });
+        throw new MatchElsewhere(save.code);
+      }
       if (save.gameVersion !== GAME_VERSION) log.warn('Retomando partida de outra versão do jogo', { room: save.code, saved: save.gameVersion, now: GAME_VERSION });
       // ensaio numa cópia: se o salvamento não roda nesta versão, é descartado sem afetar ninguém
       const probe = Room.restore(save, { ...this.roomDeps, autoLoop: false, record: async () => false, onEnded: () => {}, onEmpty: () => {} });
@@ -118,9 +180,12 @@ export class RoomManager {
       const room = Room.restore(save, this.roomDeps);
       this.rooms.set(room.code, room);
       this.savedTick.set(room.code, room.tick);
+      // passa a ser deste servidor já (o próximo salvamento só sai quando a partida andar)
+      if (this.serverId) void this.persist(room).catch((err: unknown) => log.error('Falha ao assumir a partida', { room: room.code, err: String(err) }));
       log.info('Partida retomada', { room: room.code, tick: room.tick, savedAt: new Date(save.savedAt).toISOString(), store: this.store!.kind });
       return room;
     } catch (err) {
+      if (err instanceof MatchElsewhere) throw err;
       log.error('Salvamento inválido descartado', { room: stored.code, err: String(err) });
       await this.store!.remove(stored.code);
       return undefined;
@@ -273,15 +338,11 @@ export class RoomManager {
     let n = 0;
     for (const room of [...this.rooms.values()]) {
       if (room.status !== 'playing') continue;
-      if (!force && this.savedTick.get(room.code) === room.tick) continue;
+      const same = this.savedTick.get(room.code) === room.tick;
+      // pausada: sem mudança para gravar, mas com dono a renovar
+      if (!force && same && !(this.serverId && this.now() - (this.savedAt.get(room.code) ?? 0) >= HOST_REFRESH_MS)) continue;
       try {
-        // o tick do que foi salvo: com a compressão fora do laço (Fase 2c), a sala pode avançar antes de ela terminar
-        const tick = room.tick;
-        const save = room.toSave();
-        if (!save) continue;
-        await this.store.save(room.code, room.userIds(), await this.codec.encode(save));
-        this.savedTick.set(room.code, tick);
-        n++;
+        if (await this.persist(room)) n++;
       } catch (err) {
         log.error('Falha ao salvar partida', { room: room.code, err: String(err) });
       }
@@ -289,15 +350,47 @@ export class RoomManager {
     return n;
   }
 
-  /** Encerramento do servidor: congela todas as partidas e grava o estado final de cada uma. */
+  /** Grava uma partida em andamento. `released`: este servidor está desligando e não fica com ela. */
+  private async persist(room: Room, released = false): Promise<boolean> {
+    // o tick do que foi salvo: com a compressão fora do laço (Fase 2c), a sala pode avançar antes de ela terminar
+    const tick = room.tick;
+    const save = room.toSave();
+    if (!save || !this.store) return false;
+    if (this.serverId) save.host = this.serverId;
+    if (released) save.released = true;
+    await this.store.save(room.code, room.userIds(), await this.codec.encode(save));
+    // a partida pode ter acabado (ou sido guardada) durante a gravação: a linha dela não pode voltar
+    if (!released && (room.status !== 'playing' || this.rooms.get(room.code) !== room)) {
+      await this.store.remove(room.code).catch(() => undefined);
+      return false;
+    }
+    this.savedTick.set(room.code, tick);
+    this.savedAt.set(room.code, this.now());
+    return true;
+  }
+
+  /**
+   * Encerramento do servidor: congela todas as partidas e grava o estado final de cada uma, todas ao mesmo tempo (24/12:
+   * o provedor dá poucos segundos entre o aviso e o corte).
+   */
   async shutdown(): Promise<number> {
+    const playing = [...this.rooms.values()].filter((r) => r.status === 'playing');
     for (const r of this.rooms.values()) r.freeze();
-    return this.persistAll(true);
+    const done = await Promise.all(
+      playing.map((r) =>
+        this.persist(r, true).catch((err: unknown) => {
+          log.error('Falha ao salvar partida no encerramento', { room: r.code, err: String(err) });
+          return false;
+        }),
+      ),
+    );
+    return done.filter(Boolean).length;
   }
 
   /** Partida encerrada: o salvamento deixa de valer. */
   private forget(code: string): void {
     this.savedTick.delete(code);
+    this.savedAt.delete(code);
     void this.store?.remove(code).catch((err) => log.warn('Falha ao apagar salvamento', { room: code, err: String(err) }));
   }
 

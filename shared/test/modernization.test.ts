@@ -180,7 +180,7 @@ describe('Fase 5 — modernização de tropas', () => {
     // tanque ao lado da base militar: a instalação certa é a fábrica
     const far = beside(sim, barracks, 'tank');
     far.pos = { x: 70, y: 70 };
-    expect(sim.applyCommand(0, { type: 'modernize', unitIds: [far.id], mod: 'composite_armor' })).toMatch(/Leve a unidade para perto de uma Fábrica/);
+    expect(sim.applyCommand(0, { type: 'modernize', unitIds: [far.id], mod: 'composite_armor' })).toMatch(/Leve a unidade para perto da instalação: Fábrica/);
     expect(sim.applyCommand(0, { type: 'modernize', unitIds: [tank.id], mod: 'body_armor' })).toMatch(/não se aplica/);
     expect(sim.applyCommand(0, { type: 'modernize', unitIds: [tank.id], mod: 'composite_armor' })).toBeNull();
   });

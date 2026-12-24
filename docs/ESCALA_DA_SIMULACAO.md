@@ -70,3 +70,31 @@ Na batalha de 6 × 600 o custo ficou espalhado: separação (~29%), busca de alv
 que 1.800 tropas recebem a ordem juntas). Depois vêm `population` e `updateUpkeep` (~9%, cada uma varre todas as
 entidades por jogador a cada tick). Para ir além: caminho em grupo (um A* por esquadrão em vez de um por unidade) ou
 campo de fluxo para ordens em massa, e contar a população uma vez por tick.
+
+## 24/12: partidas longas de 6 nações com a IA
+
+Medição em partidas inteiras de IA contra IA (6 nações, 12 a 14 minutos): o que pesava não era o combate, e sim a IA
+procurando lugar para construir (37% do tempo) e contas refeitas do zero a cada tick. Ajustes, todos com resultado idêntico:
+
+| Ajuste | Por quê |
+|---|---|
+| `EntityMap` guarda as listas de tropas, de construções e por tipo | `sim.units` e `sim.buildings` copiavam o mapa inteiro a cada consulta; agora a lista só é refeita quando alguém entra ou sai |
+| `Simulation.buildBlocker` separado de `placementError` | era, pesquisa, QG, limite e caixa não dependem do lugar: a IA confere uma vez, não centenas |
+| `findBuildSpot` descarta antes | fora do território, chão impróprio, sem corredor, porto sem água e coleta sem recurso saem antes da regra completa |
+| `placementError` olha só os prédios sob a obra | cada célula do terreno comparava com todos os prédios do mapa |
+| Rede elétrica lê as estradas do mapa uma vez | lia o mapa inteiro uma vez por nação |
+| `buildingEffects` sem montar chave de texto | é pedida milhares de vezes por segundo |
+
+| Partida (6 nações) | IA antes | IA depois | Ticks acima de 50 ms |
+|---|---|---|---|
+| Arquipélago, 14 min | 38,5 s | 8,5 s | 340 → 2 |
+| Oceano Central, 13 min | 25,2 s | 7,1 s | 203 → 3 |
+
+Prova: nove partidas inteiras (todos os tipos de mapa, 2 a 6 nações, três dificuldades) com o hash de todas as ordens da
+IA, todos os eventos e o estado final iguais antes e depois, além do `sim-escala.ts hash`.
+
+**Destino sem caminho.** Uma ordem para uma ilha ou um continente sem ligação procurava no mapa inteiro antes de desistir
+(até ~100 ms nos mapas grandes). Quando a busca comum falha, `connectedRegions` pinta as regiões ligadas (~8 ms, uma vez por
+tick) e a resposta sai dali; `findPath` também reaproveita a memória de trabalho. Mesmos caminhos (269 buscas comparadas).
+
+**Regra para quem mexer:** `sim.units` e `sim.buildings` devolvem a lista guardada. Só leitura: copie antes de ordenar ou mudar.

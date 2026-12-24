@@ -16,10 +16,16 @@ export interface StoredMatch {
   updatedAt: number;
 }
 
+/** O armazenamento não respondeu (não é o mesmo que "não há partida salva"). */
+export class StoreUnavailable extends Error {}
+
 export interface MatchStore {
   readonly kind: string;
   save(code: string, userIds: readonly string[], blob: string): Promise<void>;
-  /** Partida em andamento salva mais recente de que o usuário participa (nunca as guardadas pelo jogador). */
+  /**
+   * Partida em andamento salva mais recente de que o usuário participa (nunca as guardadas pelo jogador). Sem resposta do
+   * armazenamento: `StoreUnavailable` (24/12; antes virava "não há partida" e o jogador ia para o menu).
+   */
   findByUser(userId: string): Promise<StoredMatch | null>;
   /** Partidas guardadas pelo jogador ("salvar e sair", chave `~CÓDIGO`) de que o usuário participa. */
   listSuspended(userId: string): Promise<StoredMatch[]>;
@@ -182,7 +188,7 @@ export class SupabaseMatchStore implements MatchStore {
       .maybeSingle();
     if (error) {
       log.warn('Falha ao buscar partida salva', { error: error.message });
-      return null;
+      throw new StoreUnavailable(error.message);
     }
     if (!data) return null;
     return { code: data.room_code as string, blob: data.state as string, updatedAt: Date.parse(data.updated_at as string) };

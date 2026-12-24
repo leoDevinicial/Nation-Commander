@@ -1,3 +1,4 @@
+import { frameDt } from '../lib/frameDt.ts';
 import * as THREE from 'three';
 import type { Position } from 'geojson';
 import { COUNTRY_GEO } from '../../shared/data/geography.ts';
@@ -527,7 +528,7 @@ export class GlobeView {
   private readonly frame = (now: number) => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
-    const dt = Math.min(0.1, (now - this.last) / 1000);
+    const dt = frameDt(now, this.last);
     this.last = now;
     // limite de quadros por preset: acumula o tempo e só desenha quando passa do intervalo
     this.accum += dt;

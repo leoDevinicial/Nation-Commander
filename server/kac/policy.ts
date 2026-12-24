@@ -25,4 +25,10 @@ export const DISCONNECT_POLICY = {
   pausesPerPlayer: 3,
   /** Duração máxima de cada pausa automática: depois disso a partida volta sozinha (ms). */
   pauseMs: 90_000,
+  /**
+   * Quem volta antes disso não interrompe ninguém (24/12): sem pausa, sem aviso e sem gastar uma das pausas. A borda da
+   * rede do servidor corta conexões em ondas e o navegador volta em ~1 s; antes cada corte desses parava a partida de todos
+   * e, na terceira, a queda longa já não tinha pausa.
+   */
+  quietMs: 4_000,
 };

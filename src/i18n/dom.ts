@@ -7,7 +7,7 @@ import type { Translator } from './translate.ts';
  * jogadores, nomes digitados, seletor de idioma) ficam como estão.
  */
 const ATTRS = ['title', 'placeholder', 'aria-label', 'alt'] as const;
-const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'PRE', 'CANVAS', 'svg']);
+const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'PRE', 'svg']);
 
 const origText = new WeakMap<Text, string>();
 const wroteText = new WeakMap<Text, string>();

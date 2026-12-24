@@ -69,6 +69,7 @@ import { applySkyTheme, createSky, environmentFromSky, SKY } from './render/Sky.
 import { DESERT_SKY } from './render/desertScape.ts';
 import { cloudShadowTexture, disposeTextures, grimeTexture, windowTexture } from './render/textures.ts';
 import { disposeEquipmentModels, UnitVisual } from './render/UnitVisuals.ts';
+import { SquadBatch } from './render/SquadBatch.ts';
 import { PostFx } from './render/PostFx.ts';
 import { CitizenLayer } from './render/CitizenLayer.ts';
 import { CargoLayer, disposeCargoModels } from './render/CargoLayer.ts';
@@ -100,6 +101,8 @@ import { Kaics, probeCapabilities } from './perf/kaics.ts';
 import { KGPS_CONFIG, Kgps, localGainStore, localProfileStore } from './perf/kgps.ts';
 import { gainKey, profileKey, targetFor, type TargetPolicy } from './perf/device.ts';
 import { MemoryWatch } from './perf/memory.ts';
+import { ProgramKeeper } from './perf/programKeeper.ts';
+import { frameDt } from '../lib/frameDt.ts';
 import { buildReport } from './perf/report.ts';
 import { GpuTimer } from './perf/gpuTimer.ts';
 import { isPreset, localAdvisorStore, recordSession } from './perf/advisor.ts';
@@ -168,6 +171,10 @@ const COLLAPSE_PIXEL_RATIO = 0.45;
 /** Níveis dos botões do KAICS (o primeiro só no colapso): sombras e animação das tropas distantes. */
 const SHADOW_EVERY = [8, 2, 1];
 const FAR_ANIM_EVERY = [4, 2, 1];
+/** Tropa fora do quadro: anima a cada 3 quadros. */
+const OFFSCREEN_ANIM_EVERY = 3;
+/** Folga do corte (raio em volta da tropa): cobre o tamanho do modelo, a sombra comprida e o reflexo na água. */
+const CULL_RADIUS = { land: 10, naval: 20 } as const;
 /** Ultra+: quanto as sombras de nuvens escurecem a luz direta do sol (0–1). */
 const CLOUD_SHADOW_STRENGTH = 0.42;
 /** Peça que tapa o flare: malha opaca e visível (nem sprite, nem vidro, nem brilho). */
@@ -232,6 +239,8 @@ export class GameRuntime {
   /** Tempo de GPU por quadro (só onde o navegador oferece a extensão de temporização). */
   private gpuTimer: GpuTimer | null = null;
   /** Pré-aquecimento de shaders (R-SHD-02): números para o painel e o relatório. */
+  /** Programas de vídeo compilados não são apagados enquanto a partida dura (24/12). */
+  private readonly programs = new ProgramKeeper();
   private prewarmInfo: { enabled: boolean; materials: number; programs: number; ms: number | null } = { enabled: false, materials: 0, programs: 0, ms: null };
   /** Travadas e congelamentos nos primeiros 60 s depois do carregamento (R-SHD-02). */
   private firstMinute: { start: number; hitches: number; stalls: number; done: boolean } | null = null;
@@ -583,6 +592,7 @@ export class GameRuntime {
     }
     this.citizens = new CitizenLayer(this.map, this.mySlot, (x, z) => this.groundHeight(x, z), this.desertTradition(this.mySlot));
     this.scene.add(this.citizens.group);
+    this.scene.add(this.squads.group);
     this.scene.add(this.cargo.group);
     this.effects = new Effects(this.scene, opts.profile.maxEffects, opts.profile.dynamicLights, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic');
     this.effects.onExplosion = (at, big) => this.blastShake(at, big);
@@ -827,8 +837,8 @@ export class GameRuntime {
 
   /**
    * Chão desenhado (16/12, 1.8.38): a altura exata da malha do terreno, com a costa e o leito das estradas
-   * (`render/roadBed.ts`). Estrada, trânsito e veículos na estrada assentam nela; no túnel (e na borda dele) segue a
-   * conta antiga, no nível da estrada por baixo da montanha.
+   * (`render/roadBed.ts`). Estrada, trânsito e veículos na estrada assentam nela; dentro do túnel segue a conta antiga,
+   * no nível da estrada por baixo da montanha (a borda é do chão desenhado: a pista chega inteira à boca, 24/12).
    */
   private surfaceHeight(x: number, z: number): number {
     if (!this.terrain) return this.groundHeight(x, z);
@@ -836,16 +846,12 @@ export class GameRuntime {
       const cs = this.map.cellSize;
       const W = this.map.width;
       const e = 1e-4;
-      for (const [px, pz] of [
-        [x - e, z - e],
-        [x + e, z - e],
-        [x - e, z + e],
-        [x + e, z + e],
-      ] as const) {
+      const inside = (px: number, pz: number): boolean => {
         const cx = Math.floor(px / cs);
         const cy = Math.floor(pz / cs);
-        if (cx >= 0 && cy >= 0 && cx < W && cy < this.map.height && this.tunnelCells.has(cy * W + cx)) return this.groundHeight(x, z);
-      }
+        return cx >= 0 && cy >= 0 && cx < W && cy < this.map.height && this.tunnelCells.has(cy * W + cx);
+      };
+      if (inside(x - e, z - e) && inside(x + e, z - e) && inside(x - e, z + e) && inside(x + e, z + e)) return this.groundHeight(x, z);
     }
     return this.terrain.heightAt(x, z);
   }
@@ -1474,9 +1480,21 @@ export class GameRuntime {
       return { x0: b.cx * cs, z0: b.cy * cs, x1: (b.cx + size) * cs, z1: (b.cy + size) * cs };
     });
     for (const i of [...this.roadCells, ...this.lotCells, ...this.clearedCells]) {
-      if (this.tunnelCells.has(i)) continue; // as pedras da montanha ficam por cima do túnel
       const cx = i % this.map.width;
       const cy = Math.floor(i / this.map.width);
+      if (this.tunnelCells.has(i)) {
+        // as pedras da montanha ficam por cima do túnel; só as que cairiam dentro da boca saem (24/12)
+        const open = (dx: number, dy: number) => {
+          const j = i + dy * this.map.width + dx;
+          return this.roadCells.has(j) && !this.tunnelCells.has(j);
+        };
+        const near = cs * 0.55;
+        if (open(-1, 0)) rects.push({ x0: cx * cs, z0: cy * cs, x1: cx * cs + near, z1: (cy + 1) * cs });
+        if (open(1, 0)) rects.push({ x0: (cx + 1) * cs - near, z0: cy * cs, x1: (cx + 1) * cs, z1: (cy + 1) * cs });
+        if (open(0, -1)) rects.push({ x0: cx * cs, z0: cy * cs, x1: (cx + 1) * cs, z1: cy * cs + near });
+        if (open(0, 1)) rects.push({ x0: cx * cs, z0: (cy + 1) * cs - near, x1: (cx + 1) * cs, z1: (cy + 1) * cs });
+        continue;
+      }
       rects.push({ x0: cx * cs, z0: cy * cs, x1: (cx + 1) * cs, z1: (cy + 1) * cs });
     }
     if (this.terrain.clearUnder(rects)) this.shadowDirty = true;
@@ -2256,9 +2274,9 @@ export class GameRuntime {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
     const workStart = performance.now();
-    const interval = now - this.lastFrame;
+    const interval = Math.max(0, now - this.lastFrame);
     this.renderer.info.reset();
-    const dt = Math.min(interval / 1000, 0.1); // limita delta após perder foco
+    const dt = frameDt(now, this.lastFrame); // nunca negativo; limitado após perder o foco
     this.lastFrame = now;
     // relógio da água: o mesmo para o shader e para os navios deste quadro
     waterField.time = now / 1000;
@@ -2304,7 +2322,9 @@ export class GameRuntime {
       v.setSelected(selected);
       // na visão aproximada a barra de vida (em escala do mundo) cobriria a tela: fica só no painel
       const far = farR !== Infinity && (v.renderPos.x - camT.x) ** 2 + (v.renderPos.y - camT.z) ** 2 > farR * farR;
-      const animate = !far || (this.frameNo + (t.snap.id >>> 0)) % this.farAnimEvery === 0;
+      // fora do quadro a pose só precisa estar pronta quando a tropa voltar (a folga do corte é larga)
+      const every = v.offscreen ? Math.max(OFFSCREEN_ANIM_EVERY, this.farAnimEvery) : far ? this.farAnimEvery : 1;
+      const animate = every === 1 || (this.frameNo + (t.snap.id >>> 0)) % every === 0;
       v.setDescent(t.snap.descent, t.snap.descentSecs, dt);
       v.setLay(t.snap.lay, t.snap.aim);
       v.update(dt, t.snap.activity === 'moving' || t.snap.activity === 'chasing', aim, frac, (selected || frac < 0.999) && !this.cameraCtl.closeUp, this.camera, t.snap.activity === 'attacking', animate);
@@ -2467,8 +2487,10 @@ export class GameRuntime {
       }
       this.frameNo++;
       this.effects.flares.update(this.paused ? 0 : dt, this.camera, climateUniforms.uNight.value);
+      this.cullUnits();
       if (this.postFx && this.postFxOn && this.postFx.needed) this.postFx.render();
       else this.renderer.render(this.scene, this.camera);
+      this.programs.hold(this.renderer.info.programs);
       // ar quente: o pós-processamento já leu (ou não está ligado); o próximo quadro começa vazio
       heatSources.length = 0;
       // medições extras depois do quadro principal (o mapa de sombra já existe e está atualizado)
@@ -2898,6 +2920,8 @@ export class GameRuntime {
         const v = new UnitVisual(-1 - visuals.length, type, this.mySlot, true);
         visuals.push(v);
         models.add(v.group);
+        const sq = v.toBatch();
+        if (sq) this.squads.prepare(sq);
       } catch {
         // modelo indisponível: segue com os outros
       }
@@ -3298,7 +3322,7 @@ export class GameRuntime {
     if (selectedUnits.length !== this.lastSelectionCount && selectedUnits.length > 0) {
       useHudStore.getState().pushEvent({
         tick: s.tick,
-        text: selectedUnits.length === 1 ? `${UNITS[selectedUnits[0]!.type].label} selecionada` : `${selectedUnits.length} unidades selecionadas`,
+        text: selectedUnits.length === 1 ? `Selecionado: ${UNITS[selectedUnits[0]!.type].label}` : `${selectedUnits.length} unidades selecionadas`,
         tone: 'info',
       });
     }
@@ -3344,6 +3368,37 @@ export class GameRuntime {
   /** Dados para o minimapa (chamado pelo componente em baixa frequência). */
   /** Ataques recentes às nossas forças (03/11): o minimapa pulsa em vermelho no lugar por alguns segundos. */
   readonly attackPings: { x: number; y: number; at: number }[] = [];
+
+  /** Esquadras de toda a cena, em lote. */
+  private readonly squads = new SquadBatch();
+  private readonly viewM = new THREE.Matrix4();
+  private readonly viewFrustum = new THREE.Frustum();
+  private readonly viewSphere = new THREE.Sphere();
+
+  /** Tira do desenho as tropas fora do quadro, com a câmera já no lugar final deste quadro (24/12). */
+  private cullUnits(): void {
+    this.camera.updateMatrixWorld();
+    this.viewFrustum.setFromProjectionMatrix(this.viewM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+    for (const t of this.units.values()) {
+      const v = t.visual;
+      this.viewSphere.center.copy(v.group.position);
+      this.viewSphere.radius = UNITS[t.snap.type].naval ? CULL_RADIUS.naval : CULL_RADIUS.land;
+      // selecionada: o anel e o leque de tiro podem alcançar o quadro; descendo de paraquedas: a cúpula fica bem acima
+      v.setOffscreen(!this.selection.has(t.snap.id) && t.snap.descent === undefined && !this.viewFrustum.intersectsSphere(this.viewSphere));
+    }
+    // soldados: peças iguais de todas as tropas numa chamada só (as que estão caindo também)
+    const batch = this.squads;
+    batch.begin();
+    for (const t of this.units.values()) {
+      const s = t.visual.offscreen ? null : t.visual.toBatch();
+      if (s) batch.add(s);
+    }
+    for (const v of this.dying) {
+      const s = v.toBatch();
+      if (s) batch.add(s);
+    }
+    batch.end();
+  }
 
   minimapData() {
     const units: { x: number; y: number; owner: number; selected: boolean }[] = [];
@@ -5605,7 +5660,7 @@ export class GameRuntime {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    this.powerArea = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#f2d24c', transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide }));
+    this.powerArea = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#f2d24c', transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
     this.powerArea.renderOrder = 3;
     this.scene.add(this.powerArea);
   }
@@ -5831,6 +5886,7 @@ export class GameRuntime {
     this.tsunamis.length = 0;
     this.postFx?.dispose();
     this.citizens.dispose();
+    this.squads.dispose();
     this.exposure?.dispose();
     this.probe?.dispose();
     this.selectionBox.remove();

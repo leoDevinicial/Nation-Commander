@@ -676,6 +676,7 @@ export function isSpecId(v: unknown): v is SpecId {
 
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
 const effectsCache = new Map<string, BuildingEffects>();
+const plainEffects: Partial<Record<BuildingType, BuildingEffects[]>> = {};
 
 /**
  * Valores funcionais de um edifício em `level` com `spec`. Pura e memoizada: os mesmos argumentos
@@ -686,6 +687,9 @@ export function buildingEffects(type: BuildingType, level = 1, spec: SpecId | nu
   const t = UPGRADES[type];
   const lv = Math.max(1, Math.min(Math.floor(level), t?.maxLevel ?? 1));
   const s = t?.specLevel !== undefined && lv >= t.specLevel ? specDef(type, spec) : undefined;
+  // sem especialização (o caso comum, pedido milhares de vezes por segundo): direto pelo nível, sem montar a chave
+  const plain = s ? undefined : (plainEffects[type] ??= []);
+  if (plain?.[lv]) return plain[lv]!;
   const key = `${type}|${lv}|${s?.id ?? ''}`;
   const hit = effectsCache.get(key);
   if (hit) return hit;
@@ -741,6 +745,7 @@ export function buildingEffects(type: BuildingType, level = 1, spec: SpecId | nu
     missileGen: type === 'missile_silo' && lv >= MISSILE_GEN2_LEVEL ? 2 : 1,
   });
   effectsCache.set(key, fx);
+  if (plain) plain[lv] = fx;
   return fx;
 }
 

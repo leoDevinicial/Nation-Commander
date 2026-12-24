@@ -30,10 +30,15 @@ interface Peer {
   audio: HTMLAudioElement;
   /** Candidatos que chegaram antes da descrição remota. */
   pending: RTCIceCandidateInit[];
+  restarts: number;
 }
 
 const peers = new Map<number, Peer>();
 let stream: MediaStream | null = null;
+/** A conexão com o servidor caiu com a voz ligada: ele tirou a gente do canal; na volta, entra de novo (24/12). */
+let rejoining = false;
+/** Ligação que falhou é refeita no máximo tantas vezes por jogador. */
+const MAX_RESTARTS = 3;
 
 export const voiceSupported = (): boolean => typeof RTCPeerConnection !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
@@ -111,7 +116,7 @@ function openPeer(slot: number): Peer {
   audio.autoplay = true;
   audio.style.display = 'none';
   document.body.appendChild(audio);
-  const peer: Peer = { pc, audio, pending: [] };
+  const peer: Peer = { pc, audio, pending: [], restarts: 0 };
   for (const t of stream?.getAudioTracks() ?? []) pc.addTrack(t, stream!);
   pc.ontrack = (e) => {
     audio.srcObject = e.streams[0] ?? new MediaStream([e.track]);
@@ -123,10 +128,21 @@ function openPeer(slot: number): Peer {
   pc.onconnectionstatechange = () => {
     const s = pc.connectionState;
     setLink(slot, s === 'connected' ? 'ok' : s === 'failed' ? 'failed' : 'connecting');
+    if (s === 'connected') peer.restarts = 0;
+    // a rede de um dos dois mudou (Wi-Fi para 4G): quem fez a oferta procura outro caminho
+    else if (s === 'failed' && (mySlot() ?? slot) < slot && peer.restarts++ < MAX_RESTARTS) offer(slot, peer, true);
   };
   peers.set(slot, peer);
   setLink(slot, 'connecting');
   return peer;
+}
+
+function offer(slot: number, { pc }: Peer, restart = false): void {
+  void pc
+    .createOffer(restart ? { iceRestart: true } : {})
+    .then((o) => pc.setLocalDescription(o))
+    .then(() => pc.localDescription && sendSignal(slot, { sdp: { type: 'offer', sdp: pc.localDescription.sdp } }))
+    .catch(() => setLink(slot, 'failed'));
 }
 
 /** Lista nova do servidor: liga para quem está no meu canal, desliga quem saiu. Quem tem o slot menor faz a oferta. */
@@ -136,8 +152,10 @@ export function onVoiceState(members: VoiceMember[]): void {
   const me = mySlot();
   if (!mine || me === null) return;
   // o servidor tirou a gente do canal (queda, saída da sala): fecha tudo
-  if (!members.some((m) => m.slot === me && m.channel === mine)) {
+  if (members.some((m) => m.slot === me && m.channel === mine)) rejoining = false;
+  else {
     closeAll();
+    if (rejoining) return;
     for (const t of stream?.getTracks() ?? []) t.stop();
     stream = null;
     useVoiceStore.setState({ channel: null, links: {} });
@@ -147,12 +165,7 @@ export function onVoiceState(members: VoiceMember[]): void {
   for (const slot of [...peers.keys()]) if (!want.has(slot)) closePeer(slot);
   for (const slot of want) {
     if (peers.has(slot) || me > slot) continue;
-    const { pc } = openPeer(slot);
-    void pc
-      .createOffer()
-      .then((o) => pc.setLocalDescription(o))
-      .then(() => pc.localDescription && sendSignal(slot, { sdp: { type: 'offer', sdp: pc.localDescription.sdp } }))
-      .catch(() => setLink(slot, 'failed'));
+    offer(slot, openPeer(slot));
   }
 }
 
@@ -177,6 +190,14 @@ export async function onVoiceSignal(from: number, data: VoiceSignal): Promise<vo
     setLink(from, 'failed');
   }
 }
+
+// queda do servidor de jogo com a voz ligada: o microfone continua com a gente e, na volta, entra no mesmo canal
+gameClient.onStatus((st) => {
+  const { channel } = useVoiceStore.getState();
+  if (!channel) return;
+  if (st === 'reconnecting') rejoining = true;
+  else if (st === 'connected' && rejoining) gameClient.send({ t: 'voice_join', channel });
+});
 
 // saiu da sala ou a partida acabou: sai da voz
 useAppStore.subscribe((s, prev) => {

@@ -263,7 +263,7 @@ export class Effects {
     add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: glowTexture(), color: '#000000', transparent: true, depthWrite: false, opacity: 0 })));
     add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide })));
     // pétalas do clarão de boca (19/12)
-    add(new THREE.Mesh((this.flameGeo ??= flameCrossGeometry()), new THREE.MeshBasicMaterial({ map: muzzleFlameTexture(), color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
+    add(new THREE.Mesh((this.flameGeo ??= flameCrossGeometry()), new THREE.MeshBasicMaterial({ map: muzzleFlameTexture(), color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending })));
     add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#6b6a66', transparent: true, depthWrite: false, roughness: 1 })));
     add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), transparent: true, depthWrite: false })));
     add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), transparent: true, depthWrite: false, fog: false })));
@@ -819,7 +819,7 @@ export class Effects {
   private flameCross(at: THREE.Vector3, dir: THREE.Vector3, length: number, width: number, life: number, color: string): void {
     if (this.items.length >= this.cap) return;
     this.flameGeo ??= flameCrossGeometry();
-    const m = new THREE.MeshBasicMaterial({ map: muzzleFlameTexture(), color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const m = new THREE.MeshBasicMaterial({ map: muzzleFlameTexture(), color, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending });
     const mesh = new THREE.Mesh(this.flameGeo, m);
     mesh.position.copy(at);
     mesh.quaternion.setFromUnitVectors(X_AXIS, tmpJet2.copy(dir).normalize());

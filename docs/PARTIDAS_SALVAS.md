@@ -110,3 +110,23 @@ Pedido dos jogadores no feedback ("save and load", "não ter que se render toda 
   salvas e o jogador é avisado ao voltar (`suspended` com `auto: true`). Pode passar do limite em até 3
   (`SAVED_MATCHES.autoExtra`); com o banco fora do ar tenta a cada 30 s por 10 min; sem vaga, sem loja ou esgotado o
   tempo, vale a regra antiga (derrota). Não vale entre humanos, no tutorial nem no torneio.
+
+## 24/12: reabrir continua idêntico
+
+Teste novo (`shared/test/salvarReabrir.test.ts`): a partida reaberta segue igual à original, ordem por ordem e evento por
+evento. Três coisas se perdiam, também ao reiniciar o servidor com partidas em andamento:
+
+- **Depósitos trocados.** Um túnel que cortava uma montanha em duas fazia os depósitos serem numerados de novo ao
+  reabrir: minas e pedreiras passavam a explorar o depósito errado. Agora o mapa é refeito como era antes dos túneis
+  (`roads[].prev`, `dugOre`), como já se fazia com a mata derrubada. Salvamentos antigos também abrem certo.
+- **Fronteira parada.** Salvar no instante em que uma obra terminava deixava o território sem recalcular
+  (`territoryDirty`).
+- **Lotes no escuro.** Casas e indústrias privadas voltavam sem luz até a conta seguinte da rede (`zoning.lit`, `indCount`).
+- **Times perdidos.** O salvamento da sala não levava o time de cada jogador: uma partida em times voltava sem aliança
+  fixa, sem vitória do time e sem o canal de voz e chat do time. Vale para os salvamentos antigos também (o time sai da
+  simulação).
+- **Estradas alheias já vistas** e a opção de eventos globais da sala também voltam (`fogRoads`).
+
+Conferido com a sala inteira (governo, comércio, operações, IA): partidas de 14 a 16 minutos, reabertas a cada 2, nos
+mapas Continental, Arquipélago e Deserto, continuam idênticas.
+

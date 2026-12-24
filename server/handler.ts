@@ -1,7 +1,7 @@
 import { SAVED_MATCHES, type ClientMessage } from '../shared/protocol.ts';
 import { PROTOCOL_VERSION, GAME_VERSION } from '../shared/version.ts';
 import type { Connection } from './Connection.ts';
-import type { RoomManager } from './RoomManager.ts';
+import { MatchElsewhere, type RoomManager } from './RoomManager.ts';
 import { sanitizeName } from './messages.ts';
 import { recordMatch, saveClientDiag, saveCommunityReport, saveFeedback, type ClientDiagRecord, type FeedbackRecord, type MatchRecord } from './supabase.ts';
 import { validateLocalMatch } from './local/localMatch.ts';
@@ -112,15 +112,32 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
       previous.close(4001, 'replaced');
     }
     deps.sessions.set(conn.user.id, conn);
+    conn.binary = msg.bin === true;
+    conn.resume = msg.resume ?? null;
+    // em memória ou, depois de um reinício do servidor, retomada do salvamento. Antes do `welcome` (24/12): o navegador só
+    // manda ordens depois dele, e quem entrava por um convite era tirado do lobby pelo "sem sala" que chegava atrasado
+    let room: Awaited<ReturnType<RoomManager['findOrRestore']>>;
+    try {
+      room = await deps.rooms.findOrRestore(conn.user.id, !!msg.resume);
+    } catch (err) {
+      if (err instanceof MatchElsewhere) {
+        conn.close(4010, 'match elsewhere');
+        return;
+      }
+      log.warn('Partida salva indisponível; cliente vai tentar de novo', { err: String(err) });
+      conn.close(1013, 'store unavailable');
+      return;
+    }
+    // o jogador já abriu outra conexão enquanto a busca corria: vale a mais nova
+    if (deps.sessions.get(conn.user.id) !== conn) return;
     // KAC-05: o cliente conhece só o próprio id público (o mesmo que aparece para os outros na sala)
     // KNPS Fase 3 (13/12): anuncia que numera as ordens (o navegador antigo ignora o campo)
     conn.send({ t: 'welcome', user: { ...conn.user, id: publicId(conn.user.id) }, serverVersion: GAME_VERSION, orderSeq: true });
-    // em memória ou, depois de um reinício do servidor, retomada do salvamento
-    conn.binary = msg.bin === true;
-    conn.resume = msg.resume ?? null;
-    const room = await deps.rooms.findOrRestore(conn.user.id);
-    if (room && conn.user && deps.sessions.get(conn.user.id) === conn) room.reattach(conn);
+    if (room) room.reattach(conn);
     else {
+      // a partida que a página dele ainda mostra acabou enquanto estava fora: o resultado vai antes do "sem sala"
+      const end = deps.rooms.takeMissedEnd(conn.user.id, msg.resume?.key);
+      if (end) conn.send({ t: 'match_end', end });
       // a partida contra a IA dele foi salva sozinha enquanto estava fora (22/12): avisa onde ela está
       const saved = deps.rooms.takeAutoSaved(conn.user.id);
       if (saved) conn.send({ t: 'suspended', code: saved, auto: true });

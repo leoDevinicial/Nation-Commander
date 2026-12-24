@@ -80,7 +80,7 @@ describe('facções', () => {
     const p = sim.nation(0)!.policies!;
     const open = Object.entries(p.factions).filter(([, f]) => f.demand);
     expect(open.length).toBeGreaterThan(0);
-    expect(policyText(sim).some((t) => t.includes('exigem'))).toBe(true);
+    expect(policyText(sim).some((t) => t.includes('Nova exigência'))).toBe(true);
     // tudo o que pode ser pedido no teatro passa a existir
     st.stats = { buildings: { barracks: 3, airbase: 1, factory: 3, mine: 3, market: 1, farm: 5, silo: 3, residential: 1, house: 5 }, military: 30, workers: 40, food: 900 };
     // e o orçamento atende as exigências sobre ele (Defesa e serviços)
@@ -88,7 +88,7 @@ describe('facções', () => {
     const before = Object.fromEntries(open.map(([id, f]) => [id, f.satisfaction]));
     run(sim, 1);
     const texts = policyText(sim);
-    expect(texts.some((t) => t.includes('satisfeitas'))).toBe(true);
+    expect(texts.some((t) => t.includes('Exigência cumprida'))).toBe(true);
     expect(grants.length).toBeGreaterThan(0);
     const raised = open.filter(([id]) => p.factions[id as keyof typeof p.factions].satisfaction > before[id]!);
     expect(raised.length).toBeGreaterThan(0);
@@ -98,7 +98,7 @@ describe('facções', () => {
   it('exigência ignorada até o prazo frustra a facção; facção em protesto reduz a coleta', () => {
     const { sim } = setup({ buildings: {}, military: 0, workers: 0, food: 0 });
     run(sim, FACTION.firstDay + 40 + FACTION.deadlineDays);
-    expect(policyText(sim).some((t) => t.includes('frustradas'))).toBe(true);
+    expect(policyText(sim).some((t) => t.includes('Exigência não cumprida'))).toBe(true);
     const p = sim.nation(0)!.policies!;
     p.factions.agro.satisfaction = 10;
     expect(policyEffects(p).gatherMul).toBeCloseTo(0.9);
@@ -114,7 +114,7 @@ describe('pedidos das potências', () => {
     run(sim, REQUEST.firstDay);
     const r = sim.nation(0)!.policies!.request!;
     expect(r).toBeTruthy();
-    expect(policyText(sim).some((t) => t.includes('pede'))).toBe(true);
+    expect(policyText(sim).some((t) => t.includes('Novo pedido'))).toBe(true);
     const rel0 = sim.diplomacy.relation(0, r.from);
     // força um pedido simples de cumprir: reforçar a defesa
     r.request = { kind: 'defense', pct: sim.nation(0)!.budget.defensePct + 0.5 };

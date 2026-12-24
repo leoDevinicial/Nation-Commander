@@ -48,25 +48,34 @@ export interface PlacementWorld {
 /** Mensagem da recusa de obra na área da Fonte Central. */
 export const SPRING_AREA_ERROR = 'Área da Fonte Central: ninguém constrói aqui';
 
+/**
+ * O chão serve para este tipo de obra? 08/11: mata também serve (as árvores são derrubadas, como na estrada) e a praia
+ * (lama) serve para o que fica na margem da água (porto); o resto da lama segue impróprio.
+ */
+export const groundOk = (type: BuildingType, t: Terrain | undefined): boolean =>
+  t !== undefined && (TERRAIN[t].buildable || t === FOREST || (t === MUD && !!BUILDINGS[type].nearWater));
+
 /** Motivo pelo qual não se pode construir, ou null se a posição é válida. */
 export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType, cell: Cell): string | null {
   const def = BUILDINGS[type];
   if (!def.buildable) return 'Este edifício não pode ser construído';
   const buildings = [...w.buildings];
+  // só os prédios que tocam o terreno da obra (quase sempre nenhum): cada célula não precisa olhar todos os do mapa
+  const under = buildings.filter((b) => {
+    const s = BUILDINGS[b.type].size;
+    return cell.cx < b.cell.cx + s && cell.cx + def.size > b.cell.cx && cell.cy < b.cell.cy + s && cell.cy + def.size > b.cell.cy;
+  });
   let foreign = -1;
   let outside = false;
   for (let y = cell.cy; y < cell.cy + def.size; y++) {
     for (let x = cell.cx; x < cell.cx + def.size; x++) {
       if (x < 0 || y < 0 || x >= w.width || y >= w.height) return 'Fora do mapa';
       const t = w.terrain[y * w.width + x];
-      // 08/11: mata também serve (as árvores são derrubadas, como na estrada) e a praia (lama) serve para o que fica
-      // na margem da água (porto); o resto da lama segue impróprio
-      const ok = t !== undefined && (TERRAIN[t].buildable || t === FOREST || (t === MUD && !!def.nearWater));
-      if (!ok) return 'Terreno impróprio para construção';
+      if (!groundOk(type, t)) return 'Terreno impróprio para construção';
       if (w.spring && springGap(w.spring, x + 0.5, y + 0.5) <= SPRING.captureCells + 1) return SPRING_AREA_ERROR;
       // a estrada construída leva tropas, comboios e energia: nada vai em cima dela (as do mapa seguem livres)
       if (t === ROAD && w.builtRoads?.has(y * w.width + x)) return 'Estrada no caminho: construa ao lado dela';
-      const occupied = buildings.some((b) => {
+      const occupied = under.some((b) => {
         const s = BUILDINGS[b.type].size;
         return x >= b.cell.cx && x < b.cell.cx + s && y >= b.cell.cy && y < b.cell.cy + s;
       });
@@ -118,7 +127,7 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
     if (!seat) return `${def.label}: precisa de um Centro de Comando ou de uma prefeitura`;
     if (count >= def.perCity) {
       const name = w.cityName?.(seat);
-      return `${name ?? (seat.type === 'hq' ? 'A capital' : 'Esta cidade')} já tem ${def.perCity === 1 ? 'um(a)' : def.perCity} ${def.label} (máximo ${def.perCity} por cidade): funde outra cidade ou construa perto de outra prefeitura`;
+      return `${name ?? (seat.type === 'hq' ? 'A capital' : 'Esta cidade')} já tem ${def.perCity}× ${def.label} (máximo ${def.perCity} por cidade): funde outra cidade ou construa perto de outra prefeitura`;
     }
   }
   // junto de outra construção própria (o forno ao lado da floresta de eucalipto)
@@ -131,7 +140,7 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
       const gapY = Math.max(0, b.cell.cy - (cell.cy + def.size), cell.cy - (b.cell.cy + s));
       return Math.max(gapX, gapY) <= near.cells;
     });
-    if (!ok) return `${def.label}: fica a até ${near.cells} células de uma ${BUILDINGS[near.type].label} sua`;
+    if (!ok) return `${def.label}: fica a até ${near.cells} células desta construção sua: ${BUILDINGS[near.type].label}`;
   }
   const cs = w.cellSize;
   const minX = cell.cx * cs;
@@ -157,13 +166,13 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
   }
   if (def.gather) {
     // mesma regra do servidor: a coleta não conta células embaixo de edifícios (nem embaixo do próprio)
-    const under = new Set<number>();
+    const covered = new Set<number>();
     for (const b of [...buildings, { type, cell }]) {
       const s = BUILDINGS[b.type].size;
-      for (let y = b.cell.cy; y < b.cell.cy + s; y++) for (let x = b.cell.cx; x < b.cell.cx + s; x++) under.add(y * w.width + x);
+      for (let y = b.cell.cy; y < b.cell.cy + s; y++) for (let x = b.cell.cx; x < b.cell.cx + s; x++) covered.add(y * w.width + x);
     }
     const oil = def.gather?.terrain === null;
-    const choice = chooseClaims(w, w.deposits, type, cell, claimedBy(buildings, type), sitesByDeposit(buildings), (i) => w.territory[i] === slot && (oil || !under.has(i)));
+    const choice = chooseClaims(w, w.deposits, type, cell, claimedBy(buildings, type), sitesByDeposit(buildings), (i) => w.territory[i] === slot && (oil || !covered.has(i)));
     if (choice.error) return choice.error;
   }
   const blocked = exitBlocked(w, buildings, slot, type, cell);

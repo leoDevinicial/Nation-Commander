@@ -5,6 +5,7 @@ import type { GameRuntime } from '../../game/GameRuntime.ts';
 import { factionColor } from '../../game/render/palette.ts';
 import { factionInfo, factionOutline } from '../../game/factions.ts';
 import { MINIMAP_COLORS } from '../../game/render/TerrainFactory.ts';
+import { MinimapCells } from './minimapCells.ts';
 
 const SIZE = 180;
 
@@ -71,29 +72,22 @@ export function Minimap({ runtime }: { runtime: GameRuntime }) {
       bctx.fillRect(n.cx * cellPx, n.cy * cellPx, cellPx * 2, cellPx * 2);
     }
 
+    // uma célula por pixel; o canvas amplia (ou reduz, nos mapas maiores que o quadro)
+    const over = document.createElement('canvas');
+    over.width = map.width;
+    over.height = map.height;
+    const octx = over.getContext('2d')!;
+    const image = octx.createImageData(map.width, map.height);
+    const cells = new MinimapCells(map.width, map.height, Array.from({ length: 8 }, (_, i) => factionColor(i)), image.data.buffer);
+    ctx.imageSmoothingQuality = 'high';
+
     const draw = () => {
       const d = runtime.minimapData();
       ctx.drawImage(bg, 0, 0);
-      // território: tom da nação e borda mais forte onde o dono muda
-      const t = d.territory;
-      for (let i = 0; i < t.length; i++) {
-        const o = t[i]!;
-        if (o < 0) continue;
-        const x = i % map.width;
-        const y = Math.floor(i / map.width);
-        const edge = (x > 0 && t[i - 1] !== o) || (x < map.width - 1 && t[i + 1] !== o) || (y > 0 && t[i - map.width] !== o) || (y < map.height - 1 && t[i + map.width] !== o);
-        ctx.globalAlpha = edge ? 0.85 : 0.18;
-        ctx.fillStyle = factionColor(o);
-        ctx.fillRect(x * cellPx, y * cellPx, cellPx + 0.5, cellPx + 0.5);
-      }
-      ctx.globalAlpha = 1;
-      // névoa de guerra: inexplorado escuro, explorado esmaecido
-      for (let i = 0; i < d.fog.length; i++) {
-        const f = d.fog[i];
-        if (f === 2) continue;
-        ctx.fillStyle = f === 1 ? 'rgba(8,12,17,0.5)' : 'rgba(8,12,17,0.92)';
-        ctx.fillRect((i % map.width) * cellPx, Math.floor(i / map.width) * cellPx, cellPx + 0.5, cellPx + 0.5);
-      }
+      // território (tom da nação, borda mais forte onde o dono muda) e névoa de guerra, numa imagem só
+      cells.update(d.territory, d.fog);
+      octx.putImageData(image, 0, 0);
+      ctx.drawImage(over, 0, 0, SIZE, SIZE);
       for (const b of d.buildings) {
         ctx.fillStyle = factionColor(b.owner);
         ctx.fillRect(b.cx * cellPx, b.cy * cellPx, b.size * cellPx, b.size * cellPx);

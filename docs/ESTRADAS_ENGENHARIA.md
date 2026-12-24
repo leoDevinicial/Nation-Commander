@@ -192,7 +192,7 @@ vizinhas: a pista ficava torta, boiava sobre o mar ou afundava na areia. A poça
   montanha). Guarda a altura original e devolve o chão quando a estrada some. Atualiza só as normais em volta e a
   textura de altura do chão que a água usa (`groundTexel`). Chamado no `applyRoads` antes do `RoadLayer.set`.
 - `TerrainHandle.heightAt(x, z)` é a altura exata dos triângulos desenhados (`surfaceAt`, mesma diagonal do
-  `PlaneGeometry`). `GameRuntime.surfaceHeight` usa essa altura (no túnel e na borda dele segue a conta antiga) para a
+  `PlaneGeometry`). `GameRuntime.surfaceHeight` usa essa altura (dentro do túnel segue a conta antiga) para a
   estrada, a prévia da estrada, o trânsito e os veículos sobre a estrada.
 - A poça de petróleo é dividida no passo da malha e deitada nessa superfície (`drapeOil`); as estacas que caem sobre
   estrada, lote ou prédio somem.
@@ -208,3 +208,14 @@ um bico do lado de fora da dobra. Os traços da faixa central seguem o comprimen
 célula). Cruzamentos com saída pela quina e o "V" de duas diagonais em 90° continuam na emenda em esquadro.
 Teste em `src/test/estradaDiagonal.test.ts`.
 
+## Boca do túnel (24/12)
+
+Três defeitos vistos de perto:
+- **A pista sumia antes da boca.** Na borda do túnel a estrada usava a conta antiga de altura e o chão desenhado passava
+  por cima da última célula (até 0,15). Agora só o interior do túnel (as quatro células em volta do ponto são túnel) usa a
+  conta antiga; a borda segue a malha desenhada.
+- **O portal entortava.** Ele era assentado vértice por vértice, como a pista, e deformava na encosta. Agora é uma peça
+  reta na altura da pista, com a base enterrada (`BURY`).
+- **Pedra no vão.** As pedras da montanha que caem na boca saem (`clearDecorUnderBuildings`); as de cima do túnel ficam.
+
+Teste em `src/test/bocaTunel.test.ts`.

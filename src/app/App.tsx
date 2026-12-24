@@ -13,6 +13,7 @@ import { RankingScreen } from '../ui/screens/RankingScreen.tsx';
 import { ProfileScreen } from '../ui/screens/ProfileScreen.tsx';
 import { SettingsScreen } from '../ui/screens/SettingsScreen.tsx';
 import { Toasts } from '../ui/components/Toasts.tsx';
+import { ConnectionAlert } from '../ui/components/ConnectionAlert.tsx';
 import { GlobeBackdrop } from '../ui/components/GlobeBackdrop.tsx';
 
 // Three.js e a cena 3D só são carregados ao entrar numa partida
@@ -44,6 +45,7 @@ export function App() {
       {screen === 'community' && show && <CommunityScreen />}
       {screen === 'ranking' && show && <RankingScreen />}
       {intro !== 'off' && <IntroOverlay />}
+      {(screen === 'game' || screen === 'lobby') && <ConnectionAlert />}
       <Toasts />
     </>
   );
