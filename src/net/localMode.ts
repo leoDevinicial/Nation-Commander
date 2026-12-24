@@ -25,6 +25,9 @@ const sizeOf = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).lengt
 
 let lastRemote = gameClient.serverUrl !== LOCAL_URL ? gameClient.serverUrl : (multiRegion ? REGIONS[0]?.url : SERVER_CANDIDATES[0]) ?? env.gameServerUrl;
 
+/** Servidor remoto da vez (mesmo jogando no aparelho). */
+export const remoteUrl = (): string => lastRemote;
+
 export const isLocal = (): boolean => gameClient.serverUrl === LOCAL_URL;
 
 /** A partida contra a IA vai rodar no aparelho? */

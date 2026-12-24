@@ -1,3 +1,4 @@
+import type { DropDetail, DropHow } from '../../shared/kap/telemetry.ts';
 import type { ClientMessage, ServerMessage } from '../../shared/protocol.ts';
 import { PROTOCOL_VERSION } from '../../shared/version.ts';
 import { NetStats } from './netStats.ts';
@@ -71,6 +72,8 @@ const HELD_MAX_MS = 1000;
 const HELD_EVENTS_MAX = 4000;
 /** Mensagens que só o servidor remoto atende (o servidor local da partida contra a IA não tem rede nem banco). */
 const REMOTE_ONLY = new Set<ClientMessage['t']>(['feedback', 'client_diag', 'community_join', 'community_leave', 'community_say', 'community_report', 'community_mod', 'list_rooms', 'join_room', 'local_match']);
+/** Tentativas até a primeira conexão da página que já contam como dificuldade para entrar (KAP). */
+const HARD_OPENING_TRIES = 3;
 /** Abrir a conexão e receber o `welcome` não pode passar disso (ms). */
 const OPEN_TIMEOUT_MS = 9000;
 /** Cada tentativa seguida ganha mais tempo (rede lenta que nunca abria nos 9 s), até este teto (ms; 24/12). */
@@ -204,6 +207,17 @@ export class GameClient {
   private holdOrders = false;
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
   private lostListeners = new Set<(n: number) => void>();
+  /** KAP (24/12): a queda em curso (contada na volta) e o que cercou ela, para dizer a causa. */
+  private drop: (Omit<DropDetail, 'ev' | 'off' | 'tries' | 'noNet' | 'swap'> & { at: number }) | null = null;
+  private dropListeners = new Set<(d: DropDetail) => void>();
+  private sendListeners = new Set<(m: ClientMessage) => void>();
+  private openedAt = 0;
+  private everConnected = false;
+  private hiddenUntil = -Infinity;
+  private noNetAt = -Infinity;
+  private swapAt = -Infinity;
+  private stall = { at: -Infinity, ms: 0 };
+  private wallTickAt = 0;
   /** Relógio das ordens (substituível nos testes). */
   now: () => number = () => performance.now();
 
@@ -241,6 +255,7 @@ export class GameClient {
 
   connect(creds: Credentials): void {
     this.creds = creds;
+    this.openedAt = this.now();
     this.manualClose = false;
     this.attempts = 0;
     this.hookWake();
@@ -266,15 +281,79 @@ export class GameClient {
       else if (this.status === 'connected') this.probe();
     };
     window.addEventListener('online', wake);
+    window.addEventListener('offline', () => (this.noNetAt = Date.now()));
     window.addEventListener('pageshow', wake);
-    (navigator as Navigator & { connection?: EventTarget }).connection?.addEventListener?.('change', wake);
+    (navigator as Navigator & { connection?: EventTarget }).connection?.addEventListener?.('change', () => {
+      this.swapAt = Date.now();
+      wake();
+    });
     document.addEventListener('visibilitychange', () => {
+      this.hiddenUntil = Date.now();
       if (document.visibilityState === 'visible') wake();
     });
   }
 
+  /** Avisa, na volta, como foi cada queda (KAP). */
+  onDrop(fn: (d: DropDetail) => void): () => void {
+    this.dropListeners.add(fn);
+    return () => this.dropListeners.delete(fn);
+  }
+
+  /** Avisa cada mensagem que o jogador mandou (trilha do diagnóstico). */
+  onSend(fn: (m: ClientMessage) => void): () => void {
+    this.sendListeners.add(fn);
+    return () => this.sendListeners.delete(fn);
+  }
+
+  /** Guarda o que se sabe no instante da queda (a volta apaga os números da conexão). */
+  private noteDrop(how: DropHow, code?: number): void {
+    if (this.drop || this.manualClose || this.url === LOCAL_URL || this.status !== 'connected') return;
+    const now = this.now();
+    const wall = Date.now();
+    const net = this.stats.summary();
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    this.drop = {
+      at: now,
+      how,
+      ...(code !== undefined ? { code } : {}),
+      age: Math.max(0, Math.round((now - this.openedAt) / 1000)),
+      quiet: Math.max(0, Math.round(now - this.heardAt)),
+      rtt50: net.netP50 ?? net.rttP50,
+      rtt95: net.netP95 ?? net.rttP95,
+      jit: net.netJitter ?? net.jitter,
+      ...(hidden ? { hid: 'now' as const } : wall - this.hiddenUntil < 60_000 ? { hid: 'recent' as const } : {}),
+      ...(wall - this.stall.at < 20_000 ? { stall: this.stall.ms } : {}),
+    };
+  }
+
+  private reportDrop(): void {
+    const d = this.drop;
+    const first = !this.everConnected;
+    const now = this.now();
+    this.drop = null;
+    this.everConnected = true;
+    const tries = this.attempts;
+    const openedAt = this.openedAt;
+    this.openedAt = now;
+    if (this.url === LOCAL_URL || (!d && !(first && tries >= HARD_OPENING_TRIES))) return;
+    const wall = Date.now();
+    const off = Math.max(0, Math.round(now - (d?.at ?? openedAt)));
+    const out: DropDetail = {
+      ev: 'drop',
+      ...(d ?? { how: 'opening', age: 0, quiet: 0 }),
+      off,
+      tries,
+      ...(wall - this.noNetAt < off + 20_000 ? { noNet: true } : {}),
+      ...(wall - this.swapAt < off + 20_000 ? { swap: true } : {}),
+    };
+    // o relógio interno do início da queda não vai no relato
+    delete (out as { at?: number }).at;
+    for (const l of this.dropListeners) l(out);
+  }
+
   /** Abandona a conexão atual (sem esperar o fechamento, que numa conexão morta pode levar minutos) e reconecta. */
-  private dropDead(): void {
+  private dropDead(how: DropHow = 'silence'): void {
+    this.noteDrop(how);
     const ws = this.ws;
     this.ws = null;
     this.stopPing();
@@ -308,7 +387,7 @@ export class GameClient {
         if (this.ws !== ws || this.status !== 'connected' || this.heardAt > asked) return;
         const now = this.now();
         if (!last && now - from > ms + STALL_MS) wait(now, true);
-        else this.dropDead();
+        else this.dropDead('probe');
       }, ms);
     };
     wait(asked, false);
@@ -354,6 +433,7 @@ export class GameClient {
    * vira aviso. Devolve se saiu agora.
    */
   send(msg: ClientMessage): boolean {
+    for (const l of this.sendListeners) l(msg);
     if (this.orderSeqOn && isNumberedOrder(msg)) return this.sendOrder(msg);
     const ok = this.trySend(msg);
     // KNPS Fase 1 (13/12): ordem que não saiu fica contada no painel de conexão (a pilotagem do drone, 10/s, fica fora)
@@ -460,6 +540,7 @@ export class GameClient {
     if (msg.t === 'snapshot') this.snapshotsFlowing = true;
     if (msg.t === 'welcome') {
       this.clearOpenTimer();
+      this.reportDrop();
       this.attempts = 0;
       this.renewToken = false;
       this.lastCloseCode = null;
@@ -670,6 +751,7 @@ export class GameClient {
       this.clearOpenTimer();
       this.ws = null;
       if (this.manualClose) return;
+      this.noteDrop('close', ev.code);
       this.lastCloseCode = ev.code;
       if (ev.code === AUTH_CLOSE && !this.renewToken) {
         this.renewToken = true;
@@ -696,7 +778,7 @@ export class GameClient {
     const now = this.now();
     if (now - this.unreadableAt < UNREADABLE_EVERY_MS) return;
     this.unreadableAt = now;
-    this.dropDead();
+    this.dropDead('unreadable');
   }
 
   private scheduleReconnect(detail?: string): void {
@@ -719,6 +801,8 @@ export class GameClient {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.attempts = 0;
     this.manualClose = false;
+    // refeita de propósito (trocar de servidor, tentar de novo): não é queda
+    if (this.status === 'connected') this.drop = null;
     const ws = this.ws;
     this.ws = null;
     if (ws) {
@@ -732,10 +816,16 @@ export class GameClient {
   private startPing(): void {
     this.stopPing();
     this.pingTickAt = this.now();
+    this.wallTickAt = Date.now();
     this.stallGrace = false;
     this.pingTimer = setInterval(() => {
       const now = this.now();
       const stalled = now - this.pingTickAt > PING_MS + STALL_MS;
+      // pelo relógio do sistema: o da página para com o computador suspenso
+      const wall = Date.now();
+      const late = wall - this.wallTickAt - PING_MS;
+      if (late > STALL_MS) this.stall = { at: wall, ms: Math.min(3_600_000, Math.round(late)) };
+      this.wallTickAt = wall;
       this.pingTickAt = now;
       // a página ficou parada: uma volta de tolerância para ler o que está na fila (só uma: conexão morta não se esconde)
       if (stalled && !this.stallGrace) {

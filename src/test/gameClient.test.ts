@@ -132,6 +132,64 @@ describe('GameClient: reconexão', () => {
   });
 });
 
+describe('GameClient: relato das quedas (KAP, 24/12)', () => {
+  beforeEach(() => {
+    FakeWs.all = [];
+    vi.stubGlobal('WebSocket', FakeWs);
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const open = async () => {
+    const c = new GameClient('ws://x');
+    const drops: Record<string, unknown>[] = [];
+    c.onDrop((d) => drops.push({ ...d }));
+    c.connect({ getToken: async () => null, guestId: 'g' });
+    await FakeWs.all[0]!.accept();
+    return { c, drops };
+  };
+
+  it('conta na volta o código, o tempo de conexão e o tempo fora, sem o relógio interno', async () => {
+    const { drops } = await open();
+    expect(drops).toEqual([]);
+    for (let i = 0; i < 8; i++) {
+      await vi.advanceTimersByTimeAsync(2500);
+      FakeWs.all[0]!.recv({ t: 'pong', n: 0 });
+    }
+    FakeWs.all[0]!.onclose?.({ code: 1012, reason: '' });
+    await vi.advanceTimersByTimeAsync(300);
+    await FakeWs.all[1]!.accept();
+    expect(drops).toHaveLength(1);
+    expect(drops[0]).toMatchObject({ ev: 'drop', how: 'close', code: 1012, age: 20 });
+    expect(drops[0]!.off).toBeGreaterThan(0);
+    expect(drops[0]!.off).toBeLessThan(400);
+    expect(drops[0]).not.toHaveProperty('at');
+  });
+
+  it('servidor mudo vira queda por silêncio; sair de propósito não conta', async () => {
+    const { c, drops } = await open();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await FakeWs.all.at(-1)!.accept();
+    expect(drops).toHaveLength(1);
+    expect(drops[0]).toMatchObject({ how: 'silence' });
+    c.disconnect();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(drops).toHaveLength(1);
+  });
+
+  it('avisa o que o jogador mandou (trilha dos passos)', async () => {
+    const { c } = await open();
+    const sent: string[] = [];
+    const off = c.onSend((m) => sent.push(m.t));
+    c.send({ t: 'surrender' });
+    off();
+    c.send({ t: 'surrender' });
+    expect(sent).toEqual(['surrender']);
+  });
+});
+
 describe('GameClient: compressão pelo servidor e snapshots delta (15/11)', () => {
   beforeEach(() => {
     FakeWs.all = [];

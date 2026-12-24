@@ -72,6 +72,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   partidas com os comandantes) só abre com a chave de detalhes, guardada no código só pelo hash.
   19/12 (2.5.8): abas, gráficos SVG (`ui/screens/panel/charts.tsx`), CSV e `GET /stats/insights` (`server/insights.ts`:
   tendência de 30 dias, retenção D1/D7/D30, partidas por modo/motivo/país, saúde técnica do `client_diag`), só com a chave de detalhes.
+  24/12: virou o **Kaiser Analysis Panel** (KAP, `docs/KAISER_ANALYSIS_PANEL.md`): motor puro em `server/kap/` (`analyze.ts`, `rules.ts` = sinal → causa,
+  `stats.ts`), campo `kap` do `/stats/insights`, telas em `ui/screens/panel/`; contexto e passos em `device.ctx`, quedas e jornada como `client_diag` `perf` com
+  `ev`, último aviso em `POST /diag`. Sem migração. Certeza alta só com prova. Pilha minificada: `npx tsx scripts/kap-decodifica.ts "<arquivo.js:l:c>" --versao X`.
 - KNPS — Kaiser Network Performance System (`server/knps/`, `src/net/netStats.ts`, `docs/knps/`): compressão do
   WebSocket, fila de saída limitada (só snapshot é descartável), snapshot extra no tick da ordem e painel de conexão.
   Várias regiões (KNPS-08): `KNPS_REGION*` no servidor e `VITE_GAME_SERVERS` no cliente; a letra da região abre o

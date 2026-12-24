@@ -5,6 +5,8 @@ import { clientIp, networkGuard } from './kac/network.ts';
 import { KacEventStore, STORE_POLICY } from './kac/store.ts';
 import { KacAdmin } from './kac/admin.ts';
 import { GAME_VERSION } from '../shared/version.ts';
+import { BEACON_POLICY, BeaconGate, parseBeacon } from './kap/beacon.ts';
+import { saveClientDiag } from './supabase.ts';
 import { config } from './config.ts';
 import { Connection } from './Connection.ts';
 import { handleClose, handleMessage, type HandlerDeps } from './handler.ts';
@@ -66,6 +68,7 @@ if (config.kacAdminToken && !kacAdmin.enabled) log.warn('KAC_ADMIN_TOKEN curto d
 // detalhes (07/11: feedbacks e últimas partidas com o nome dos comandantes): só o STATS_TOKEN de verdade ou, sem ele, a
 // chave de detalhes provisória (no código fica só o hash). A chave de detalhes também abre os números.
 const detailsHashes = [PROVISIONAL_DETAILS_KEY_SHA256, DETAILS_KEY_SHA256_2].map((h) => Buffer.from(h, 'hex'));
+const beaconGate = new BeaconGate();
 const statsGate = new StatsGate(config.statsToken || PROVISIONAL_STATS_TOKEN, Date.now, config.statsToken ? [] : detailsHashes);
 const detailsGate = config.statsToken ? new StatsGate(config.statsToken) : new StatsGate(undefined, Date.now, detailsHashes);
 const dbStats = new DbStatsCache(getSupabase);
@@ -171,6 +174,28 @@ const http = createServer((req, res) => {
         }),
       );
     });
+    return;
+  }
+  if (path === '/diag') {
+    // KAP: último aviso da página que fecha (`navigator.sendBeacon`); sem resposta útil a quem chama
+    const ok = req.method === 'POST' && isOriginAllowed(req.headers.origin, config.allowedOrigins) && beaconGate.allow(clientIp(req));
+    if (!ok) {
+      res.writeHead(req.method === 'POST' ? 429 : 404, { 'cache-control': 'no-store' }).end();
+      req.resume();
+      return;
+    }
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (c: Buffer) => {
+      size += c.length;
+      if (size > BEACON_POLICY.maxBytes) req.destroy();
+      else chunks.push(c);
+    });
+    req.on('end', () => {
+      for (const rec of parseBeacon(Buffer.concat(chunks).toString('utf8'), GAME_VERSION)) void saveClientDiag(rec);
+      res.writeHead(204, { 'cache-control': 'no-store' }).end();
+    });
+    req.on('error', () => undefined);
     return;
   }
   if (path === '/kac' && req.method === 'GET') {

@@ -1,40 +1,22 @@
-import {
-  Activity,
-  AlertTriangle,
-  Bot,
-  CheckCircle2,
-  Cpu,
-  Download,
-  Gauge,
-  LayoutDashboard,
-  MessageSquare,
-  RefreshCw,
-  Server,
-  Star,
-  Swords,
-  TrendingDown,
-  TrendingUp,
-  Trophy,
-  UserRound,
-  Users,
-  XCircle,
-  type LucideIcon,
-} from 'lucide-react';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Activity, AlertTriangle, Bot, Gauge, LayoutDashboard, MessageSquare, RefreshCw, Server, Star, Stethoscope, Swords, TrendingUp, Trophy, UserRound, Users, Wifi, type LucideIcon } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { COUNTRIES } from '../../../shared/data/countries.ts';
 import { REGIONS } from '../../net/regionState.ts';
 import { SERVER_CANDIDATES } from '../../net/servers.ts';
 import { serverTag } from '../components/ConnectionBadge.tsx';
 import { httpBase } from '../../net/regions.ts';
-import { classifyGpu, gpuLabel } from '../../lib/gpuInfo.ts';
-import { BarChart, BarList, Legend, LineChart, SERIES, STATUS, Sparkline } from './panel/charts.tsx';
+import type { KapPeriods } from '../../../shared/kap/report.ts';
+import { BarChart, BarList, Legend, LineChart, SERIES, STATUS } from './panel/charts.tsx';
+import { Diagnosis } from './panel/Diagnosis.tsx';
+import { JourneyPanel, NetworkPanel, PerformancePanel } from './panel/KapPanels.tsx';
+import { Card, CsvButton, dayLabel, downloadCsv, duration, Kpi, num, pct, StatusPill, sum, when } from './panel/ui.tsx';
 
 /**
- * Painel de números (06/11; refeito em 19/12, 2.5.8), só por link direto: `/painel#<chave>`. A chave fica no fragmento
- * do link (o navegador não a envia a servidor nenhum) e segue no cabeçalho Authorization para o `/stats` de cada região.
- * Sem chave válida, a página não mostra nada. Com a chave pública, só a visão geral; com a chave de detalhes, as abas de
- * crescimento, partidas, saúde técnica e jogadores (`/stats/details` e `/stats/insights`). Não há link para ela no jogo
- * e ela pede para não ser indexada.
+ * Kaiser Analysis Panel (KAP, 24/12; era o "Painel de números", 06/11), só por link direto: `/painel#<chave>`. A chave
+ * fica no fragmento do link (o navegador não a envia a servidor nenhum) e segue no cabeçalho Authorization para o
+ * `/stats` de cada região. Sem chave válida, a página não mostra nada. Com a chave pública, só a visão geral; com a chave
+ * de detalhes, o diagnóstico de causas, rede, desempenho, jogadores, partidas e crescimento (`/stats/details` e
+ * `/stats/insights`). Não há link para ela no jogo e ela pede para não ser indexada. Ver `docs/KAISER_ANALYSIS_PANEL.md`.
  */
 interface RegionStats {
   now: string;
@@ -166,6 +148,8 @@ interface Insights {
     recentErrors: { at: string; version: string; detail: string }[];
   };
   feedback: { count: number; avgRating: number | null; categories: Record<string, number> };
+  /** Análise de causas (servidor 2.8.0 em diante). */
+  kap?: KapPeriods;
   error?: string;
 }
 
@@ -181,114 +165,19 @@ const REASON: Record<string, string> = {
   diplomatic: 'Diplomática',
 };
 const MAP: Record<string, string> = { continental: 'Continental', rivers: 'Rios e Pontes', mountains: 'Montanhoso', desert: 'Deserto', ocean: 'Oceano Central', islands: 'Arquipélago' };
-const DIAG: Record<string, string> = {
-  perf: 'Relatórios de FPS',
-  error: 'Erros de script',
-  abrupt_end: 'Página fechou na partida',
-  context_lost: 'Gráficos perdidos',
-  context_restored: 'Gráficos recuperados',
-  context_failed: 'Gráficos não voltaram',
-  safe_mode: 'Modo leve automático',
-};
-const GPU_KIND: Record<string, string> = { dedicated: 'dedicada', integrated: 'integrada', software: 'software', mobile: 'celular', unknown: '?' };
 const COUNTRY = new Map(COUNTRIES.map((c) => [c.id, c.name]));
-
-const when = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const dayLabel = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
 const REFRESH_MS = 20_000;
 
-function duration(sec: number | null | undefined): string {
-  if (sec === null || sec === undefined) return '—';
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min ${String(s).padStart(2, '0')} s`;
-}
-
-const num = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toLocaleString('pt-BR'));
-const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : '—');
-const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
-
-/** Card do painel: fundo grafite, borda fina, título pequeno e ação opcional à direita. */
-function Card({ title, icon: Icon, action, className = '', children, note }: { title?: string; icon?: LucideIcon; action?: ReactNode; className?: string; children: ReactNode; note?: ReactNode }) {
-  return (
-    <section className={`min-w-0 rounded-md border border-white/[0.07] bg-ink-900/80 p-4 ${className}`}>
-      {(title || action) && (
-        <header className="mb-3 flex flex-wrap items-center gap-2">
-          {Icon && <Icon size={15} className="text-ink-400" aria-hidden />}
-          {title && <h2 className="text-[13px] font-semibold tracking-wide text-ink-100">{title}</h2>}
-          {action && <div className="ml-auto flex items-center gap-2">{action}</div>}
-        </header>
-      )}
-      {note && <p className="-mt-1.5 mb-3 text-xs text-ink-400">{note}</p>}
-      {children}
-    </section>
-  );
-}
-
-/** Número principal com variação contra o período anterior e a forma da tendência. */
-function Kpi({ label, value, note, delta, spark, color }: { label: string; value: string; note?: string; delta?: number | null; spark?: (number | null)[]; color?: string }) {
-  const up = delta !== null && delta !== undefined && delta > 0;
-  const down = delta !== null && delta !== undefined && delta < 0;
-  return (
-    <section className="flex min-w-0 flex-col gap-1 rounded-md border border-white/[0.07] bg-ink-900/80 px-4 py-3">
-      <span className="text-[11px] font-semibold tracking-[0.08em] text-ink-400 uppercase">{label}</span>
-      <div className="flex items-end justify-between gap-2">
-        <span className="nc-num text-[28px] leading-none font-semibold text-ink-100">{value}</span>
-        {spark && <Sparkline values={spark} color={color} />}
-      </div>
-      <span className="flex items-center gap-1.5 text-xs text-ink-400">
-        {delta !== null && delta !== undefined && (
-          <span className={`flex items-center gap-0.5 font-semibold ${up ? 'text-[#53c556]' : down ? 'text-[#f18a59]' : 'text-ink-300'}`}>
-            {up ? <TrendingUp size={12} aria-hidden /> : down ? <TrendingDown size={12} aria-hidden /> : null}
-            {delta > 0 ? '+' : ''}
-            {Math.round(delta)}%
-          </span>
-        )}
-        {note}
-      </span>
-    </section>
-  );
-}
-
-/** Estado com ícone e rótulo (nunca só a cor). */
-function StatusPill({ level, children }: { level: 'good' | 'warning' | 'critical'; children: ReactNode }) {
-  const Icon = level === 'good' ? CheckCircle2 : level === 'warning' ? AlertTriangle : XCircle;
-  return (
-    <span className="inline-flex items-center gap-1 text-xs text-ink-200">
-      <Icon size={13} style={{ color: STATUS[level] }} aria-hidden />
-      {children}
-    </span>
-  );
-}
-
-/** Baixa um CSV (separador ";" para abrir direto no Excel em português). */
-function downloadCsv(name: string, rows: (string | number | null)[][]): void {
-  const csv = rows.map((r) => r.map((c) => (c === null ? '' : /[;"\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : String(c))).join(';')).join('\n');
-  const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function CsvButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button className="flex items-center gap-1 rounded-sm border border-white/10 px-2 py-1 text-xs text-ink-300 hover:text-ink-100" onClick={onClick}>
-      <Download size={12} aria-hidden />
-      CSV
-    </button>
-  );
-}
-
-type Tab = 'overview' | 'growth' | 'matches' | 'health' | 'players';
+type Tab = 'diagnosis' | 'network' | 'performance' | 'players' | 'matches' | 'growth' | 'overview';
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
-  { id: 'overview', label: 'Visão geral', icon: LayoutDashboard },
-  { id: 'growth', label: 'Crescimento', icon: TrendingUp },
-  { id: 'matches', label: 'Partidas', icon: Swords },
-  { id: 'health', label: 'Saúde técnica', icon: Gauge },
+  { id: 'diagnosis', label: 'Diagnóstico', icon: Stethoscope },
+  { id: 'network', label: 'Rede', icon: Wifi },
+  { id: 'performance', label: 'Desempenho', icon: Gauge },
   { id: 'players', label: 'Jogadores', icon: Users },
+  { id: 'matches', label: 'Partidas', icon: Swords },
+  { id: 'growth', label: 'Crescimento', icon: TrendingUp },
+  { id: 'overview', label: 'Visão geral', icon: LayoutDashboard },
 ];
 const PERIODS = [7, 14, 30] as const;
 
@@ -299,11 +188,11 @@ export function StatsPage() {
   const [loading, setLoading] = useState(false);
   const [details, setDetails] = useState<Details[]>([]);
   const [insights, setInsights] = useState<Insights | null>(null);
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>('diagnosis');
   const [period, setPeriod] = useState<(typeof PERIODS)[number]>(14);
 
   useEffect(() => {
-    document.title = 'Painel · Nations Commander';
+    document.title = 'Kaiser Analysis Panel';
     const meta = document.createElement('meta');
     meta.name = 'robots';
     meta.content = 'noindex, nofollow';
@@ -385,7 +274,8 @@ export function StatsPage() {
     );
 
   const full = details.length > 0 || !!insights;
-  const tabs = full ? TABS : TABS.slice(0, 1);
+  const tabs = full ? TABS : TABS.filter((t) => t.id === 'overview');
+  const kap = insights?.kap?.[period];
   const current = tabs.some((t) => t.id === tab) ? tab : 'overview';
 
   return (
@@ -395,8 +285,8 @@ export function StatsPage() {
           <div className="flex items-center gap-2">
             <Activity size={18} className="text-brass-400" aria-hidden />
             <div>
-              <h1 className="text-[15px] leading-tight font-semibold text-ink-100">Nations Commander · Painel</h1>
-              <div className="text-[11px] text-ink-400">Uso restrito dos desenvolvedores · horário de Brasília</div>
+              <h1 className="text-[15px] leading-tight font-semibold text-ink-100">Kaiser Analysis Panel</h1>
+              <div className="text-[11px] text-ink-400">Nations Commander · uso restrito · horário de Brasília</div>
             </div>
           </div>
           <nav className="flex flex-wrap gap-1" aria-label="Seções do painel">
@@ -413,7 +303,7 @@ export function StatsPage() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-xs text-ink-400">
-            {full && current !== 'overview' && current !== 'players' && (
+            {full && current !== 'overview' && (
               <div className="flex overflow-hidden rounded-sm border border-white/10" role="group" aria-label="Período">
                 {PERIODS.map((p) => (
                   <button key={p} onClick={() => setPeriod(p)} aria-pressed={period === p} className={`px-2 py-1 ${period === p ? 'bg-white/[0.08] text-ink-100' : 'hover:text-ink-200'}`}>
@@ -446,9 +336,18 @@ export function StatsPage() {
         )}
         {current === 'growth' && insights && <Growth ins={insights} period={period} />}
         {current === 'matches' && (insights ? <Matches ins={insights} period={period} details={details} /> : <Waiting />)}
-        {current === 'health' && (insights ? <Health ins={insights} period={period} results={results ?? []} /> : <Waiting />)}
+        {(current === 'diagnosis' || current === 'network' || current === 'performance') && !kap && (insights ? <OldServer /> : <Waiting />)}
+        {current === 'diagnosis' && insights && kap && <Diagnosis kap={kap} series={insights.series.slice(-period)} />}
+        {current === 'network' && kap && (
+          <div className="flex flex-col gap-4">
+            <NetworkPanel kap={kap} />
+            <ServersCard results={results ?? []} />
+          </div>
+        )}
+        {current === 'performance' && insights && kap && <PerformancePanel kap={kap} series={insights.series.slice(-period)} />}
         {current === 'players' && (
           <div className="flex flex-col gap-4">
+            {kap && <JourneyPanel kap={kap} />}
             {insights && <PlayersTop ins={insights} />}
             {details.length > 0 && <AccountsPanel details={details} />}
           </div>
@@ -457,6 +356,10 @@ export function StatsPage() {
       </main>
     </div>
   );
+}
+
+function OldServer() {
+  return <p className="text-sm text-ink-400">A análise de causas ainda não chegou: o servidor está numa versão anterior à 2.8.0 ou o banco não respondeu.</p>;
 }
 
 function Waiting() {
@@ -733,104 +636,6 @@ function Matches({ ins, period, details }: { ins: Insights; period: number; deta
           <BarList rows={ins.versions.map((v) => ({ label: `v${v.version}`, value: v.matches, note: `${num(v.diags)} diag.` }))} color={SERIES[2]} />
         </Card>
       </div>
-    </div>
-  );
-}
-
-function Health({ ins, period, results }: { ins: Insights; period: number; results: Result[] }) {
-  const { cur } = window2(ins.series, period);
-  const labels = cur.map((d) => dayLabel(d.day));
-  const h = ins.health;
-  const gpuKinds: Record<string, number> = {};
-  for (const g of h.gpus) gpuKinds[classifyGpu(g.name)] = (gpuKinds[classifyGpu(g.name)] ?? 0) + g.count;
-  const gpuTotal = sum(Object.values(gpuKinds));
-  const fpsLevel = h.perf.avgFps === null ? null : h.perf.avgFps >= 50 ? 'good' : h.perf.avgFps >= 30 ? 'warning' : 'critical';
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi label="FPS médio" value={h.perf.avgFps === null ? '—' : String(Math.round(h.perf.avgFps))} note={`1% pior ${h.perf.low1Fps ?? '—'} · ${num(h.perf.reports)} relatórios`} />
-        <Kpi label="Ping mediano" value={h.perf.pingP50 === null ? '—' : `${Math.round(h.perf.pingP50)} ms`} note={`engasgos: ${h.perf.hitchesPerMin ?? '—'} por minuto`} />
-        <Kpi label="Partidas com queda" value={pct(h.drops.withDrops, h.drops.matches)} note={`${num(h.drops.drops)} quedas em ${num(h.drops.matches)} partidas`} />
-        <Kpi label="Placa integrada" value={pct(gpuKinds.integrated ?? 0, gpuTotal)} note={`dos relatórios de FPS · ${pct(gpuKinds.mobile ?? 0, gpuTotal)} celular`} />
-      </div>
-      <div className="flex flex-wrap gap-4 text-xs">
-        {fpsLevel && <StatusPill level={fpsLevel}>{fpsLevel === 'good' ? 'Desempenho bom' : fpsLevel === 'warning' ? 'Desempenho no limite' : 'Desempenho ruim'}</StatusPill>}
-        <StatusPill level={(h.diag.context_failed ?? 0) > 0 ? 'warning' : 'good'}>{num(h.diag.context_failed ?? 0)} vezes os gráficos não voltaram</StatusPill>
-        <StatusPill level={(h.diag.error ?? 0) > 20 ? 'warning' : 'good'}>{num(h.diag.error ?? 0)} erros de script em 30 dias</StatusPill>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="FPS médio por dia" icon={Gauge}>
-          <LineChart labels={labels} series={[{ name: 'FPS médio', color: SERIES[2], values: cur.map((d) => d.fps) }]} height={170} />
-        </Card>
-        <Card title="Problemas por dia" icon={AlertTriangle} note="Erros de script, páginas que caíram ou perderam os gráficos na partida, e quedas de conexão.">
-          <Legend
-            items={[
-              { name: 'Erros', color: SERIES[0] },
-              { name: 'Caídas / gráficos', color: SERIES[1] },
-              { name: 'Quedas de conexão', color: SERIES[2] },
-            ]}
-          />
-          <LineChart
-            labels={labels}
-            height={170}
-            series={[
-              { name: 'Erros', color: SERIES[0], values: cur.map((d) => d.errors) },
-              { name: 'Caídas / gráficos', color: SERIES[1], values: cur.map((d) => d.crashes) },
-              { name: 'Quedas de conexão', color: SERIES[2], values: cur.map((d) => d.drops) },
-            ]}
-          />
-        </Card>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="Distribuição de FPS" icon={Gauge} note="FPS médio de cada relatório (fim da partida e a cada 10 min).">
-          <BarChart labels={h.perf.buckets.map((b) => b.label)} values={h.perf.buckets.map((b) => b.count)} color={SERIES[2]} labelEvery={1} height={160} />
-        </Card>
-        <Card title="Placas de vídeo" icon={Cpu}>
-          <BarList rows={h.gpus.map((g) => ({ label: gpuLabel(g.name), value: g.count, note: GPU_KIND[classifyGpu(g.name)] }))} />
-        </Card>
-        <Card title="Diagnósticos do navegador" icon={Activity}>
-          <BarList
-            rows={Object.entries(h.diag)
-              .sort((a, b) => b[1] - a[1])
-              .map(([k, v]) => ({ label: DIAG[k] ?? k, value: v }))}
-            color={SERIES[1]}
-          />
-          {Object.keys(h.quality).length > 0 && (
-            <p className="mt-3 text-xs text-ink-400">
-              Qualidade gráfica nos relatórios:{' '}
-              {Object.entries(h.quality)
-                .sort((a, b) => b[1] - a[1])
-                .map(([q, c]) => `${q} (${c})`)
-                .join(' · ')}
-            </p>
-          )}
-        </Card>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
-        <Card title="Motivos das quedas" icon={XCircle} note="Somados do relatório de conexão de cada partida gravada.">
-          <BarList
-            rows={Object.entries(h.drops.causes)
-              .sort((a, b) => b[1] - a[1])
-              .map(([k, v]) => ({ label: k, value: v }))}
-            color={SERIES[2]}
-          />
-        </Card>
-        <Card title="Últimos erros de script" icon={AlertTriangle}>
-          <ul className="-mr-2 flex max-h-72 flex-col gap-1.5 overflow-y-auto pr-2">
-            {h.recentErrors.length === 0 && <li className="text-xs text-ink-400">Nenhum erro no período.</li>}
-            {h.recentErrors.map((e, i) => (
-              <li key={i} className="rounded-sm bg-ink-850 px-2.5 py-1.5 text-xs">
-                <div className="mb-0.5 flex gap-2 text-ink-400">
-                  <span className="nc-num">{when(e.at)}</span>
-                  <span>v{e.version}</span>
-                </div>
-                <code className="block font-mono text-[11px] break-all whitespace-pre-wrap text-ink-200">{e.detail || '—'}</code>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
-      <ServersCard results={results} />
     </div>
   );
 }

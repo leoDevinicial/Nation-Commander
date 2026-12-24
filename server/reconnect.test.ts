@@ -152,6 +152,8 @@ describe('quedas e reconexão no meio da partida', () => {
         drops: 1,
         longestOfflineS: Math.round((DISCONNECT_POLICY.quietMs + DISCONNECT_POLICY.pauseMs + 10 + 60_000) / 1000),
         causes: { 'codigo ?': 1 },
+        // KAP (24/12): cada queda com o que o servidor sabia na hora
+        events: [expect.objectContaining({ cause: 'codigo ?', code: null, off: Math.round((DISCONNECT_POLICY.quietMs + DISCONNECT_POLICY.pauseMs + 10 + 60_000) / 1000) })],
       },
     ]);
   });

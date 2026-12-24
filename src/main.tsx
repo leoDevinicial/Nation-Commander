@@ -1,9 +1,10 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App.tsx';
-import { StatsPage } from './ui/screens/StatsPage.tsx';
 import { initAuth, wireGameClient } from './app/session.ts';
-import { installClientDiag, noteDomRepair } from './lib/clientDiag.ts';
+import { installClientDiag, noteDomRepair, setDiagBeacon } from './lib/clientDiag.ts';
+import { remoteUrl } from './net/localMode.ts';
+import { httpBase } from './net/regions.ts';
 import { captureInvite } from './lib/invite.ts';
 import { watchStaleChunks } from './lib/freshPage.ts';
 import { installDomGuard } from './lib/domGuard.ts';
@@ -20,7 +21,8 @@ import '@fontsource/jetbrains-mono/latin-700.css';
 import './index.css';
 import { initI18n } from './i18n/index.ts';
 
-// painel de números (06/11): só por link direto (/painel#token); não conecta ao jogo nem faz login
+/** Kaiser Analysis Panel: só por link direto (/painel#chave); não conecta ao jogo nem faz login, e só é baixado ali. */
+const StatsPage = lazy(() => import('./ui/screens/StatsPage.tsx').then((m) => ({ default: m.StatsPage })));
 // antes do React: tradutor do navegador e extensões trocam nós da página (22/12)
 installDomGuard(Node.prototype, noteDomRepair);
 const statsPage = location.pathname.replace(/\/+$/, '') === '/painel';
@@ -30,8 +32,9 @@ if (!statsPage) {
   captureInvite();
   wireGameClient();
   initAuth();
+  setDiagBeacon(() => httpBase(remoteUrl()));
   installClientDiag();
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode>{statsPage ? <StatsPage /> : <ErrorBoundary><App /></ErrorBoundary>}</StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode>{statsPage ? <Suspense fallback={null}><StatsPage /></Suspense> : <ErrorBoundary><App /></ErrorBoundary>}</StrictMode>);
 if (!statsPage) void initI18n();
