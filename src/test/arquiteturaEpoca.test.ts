@@ -131,7 +131,7 @@ describe('moradias da Grande Guerra (23/12)', () => {
 
   it('cidade, comércio e indústria: iguais para todos os países, no terreno, com as peças que se mexem', () => {
     setModelDetail('standard');
-    const half = { tower: 1, research_center: 2, city_hall: 2, hospital: 2, market: 3, warehouse: 3, refinery: 2, police_station: 1, school: 2 } as const;
+    const half = { tower: 1, research_center: 2, city_hall: 2, hospital: 2, market: 3, warehouse: 3, refinery: 2, police_station: 1, school: 2, coal_plant: 2, steel_mill: 2, silo: 2, oil_tank: 2, sawmill: 2, quarry: 2, mine: 2, diamond_mine: 2 } as const;
     for (const type of Object.keys(half) as (keyof typeof half)[]) {
       const m = buildingModel(type, 1, null, 'france', null, 1);
       for (const st of EPOCH_STYLES) for (const era of [1, 2]) expect(buildingModel(type, 1, null, st, null, era)).toBe(m);
@@ -266,7 +266,7 @@ describe('moradias da Grande Guerra (23/12)', () => {
       ),
     );
     expect(seen.size).toBe(EPOCH_STYLES.length);
-    expect(buildingModel('sawmill', 3, null, 'france')).toBe(buildingModel('sawmill', 3, null, null));
+    expect(buildingModel('university', 3, null, 'france')).toBe(buildingModel('university', 3, null, null));
     // a escola da época não depende do estágio da arquitetura evolutiva
     const arch = { stage: 2, style: { f: 0, r: 0, p: 0 } };
     expect(buildingModel('school', 1, null, 'med', arch)).toBe(buildingModel('school', 1, null, 'med'));

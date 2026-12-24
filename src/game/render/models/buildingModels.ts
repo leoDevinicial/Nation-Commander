@@ -1,3 +1,4 @@
+import { epochDiamondMine, epochMine, epochOilTank, epochQuarry, epochSawmill, epochSilo, epochSteelMill } from './epochIndustry.ts';
 import { epochAirfield } from './epochAirfield.ts';
 import { epochAirshipHangar } from './epochAirshipHangar.ts';
 import { epochBarracks } from './epochBarracks.ts';
@@ -193,6 +194,13 @@ const EPOCH_CIVIC: Partial<Record<BuildingType, (level: number) => BuildingModel
   warehouse: epochWarehouse,
   refinery: epochRefinery,
   coal_plant: epochCoalPlant,
+  steel_mill: epochSteelMill,
+  silo: epochSilo,
+  oil_tank: epochOilTank,
+  sawmill: epochSawmill,
+  quarry: epochQuarry,
+  mine: epochMine,
+  diamond_mine: epochDiamondMine,
   police_station: epochPolice,
   school: epochSchool,
 };
@@ -214,7 +222,7 @@ export function buildingModel(
   era = 1,
 ): BuildingModel {
   // Grande Guerra (23/12, `europeHomes.ts`): casa e residencial no jeito da região do país; fábrica de veículos,
-  // Base Militar, porto e Centro de Comando são os da época, iguais para todos (`epochFactory.ts`, `epochBarracks.ts`, `epochPort.ts`, `epochHq.ts`: era 1 = 1914, era 2 = 1939; e os de `epochCivic.ts` e `epochTrade.ts`); o resto segue o de sempre
+  // Base Militar, porto e Centro de Comando são os da época, iguais para todos (`epochFactory.ts`, `epochBarracks.ts`, `epochPort.ts`, `epochHq.ts`: era 1 = 1914, era 2 = 1939; e os de `epochCivic.ts`, `epochTrade.ts` e `epochIndustry.ts`); o resto segue o de sempre
   if (isEpochStyle(tradition)) {
     if (type === 'factory' || type === 'barracks' || type === 'port' || type === 'hq') {
       const war = era >= 2 ? 2 : 1;

@@ -26,7 +26,7 @@ const GREEN_IRON = '#4c5a4f';
 const GRASS = '#6d7350';
 
 /** Telhado de duas águas com a cumeeira ao longo de x: duas abas, costuras e a cumeeira. */
-function roofX(b: PartBuilder, x: number, y: number, z: number, w: number, d: number, rise: number, roof: string, seam: string, over = 0.09): void {
+export function roofX(b: PartBuilder, x: number, y: number, z: number, w: number, d: number, rise: number, roof: string, seam: string, over = 0.09): void {
   const ang = Math.atan2(rise, d / 2);
   const slope = Math.hypot(rise, d / 2);
   for (const s of [-1, 1]) {
@@ -42,7 +42,7 @@ function roofX(b: PartBuilder, x: number, y: number, z: number, w: number, d: nu
 }
 
 /** Cavalo de tração atrelado a uma carroça de carga, de frente para +x. */
-function cart(b: PartBuilder, x: number, z: number, y: number, load: 'sacks' | 'crates'): void {
+export function cart(b: PartBuilder, x: number, z: number, y: number, load: 'sacks' | 'crates'): void {
   const H = '#6a4a35';
   b.box(0.42, 0.18, 0.15, H, [x + 0.62, y + 0.4, z]);
   b.box(0.13, 0.25, 0.1, H, [x + 0.87, y + 0.54, z], [0, 0, -0.55]);
@@ -493,7 +493,7 @@ export function epochCoalPlant(level: number): BuildingModel {
   for (const [x, z, r, h] of [[-1.25, -1.5, 0.44, 0.44], [-0.55, -1.52, 0.5, 0.52], [0.2, -1.48, 0.42, 0.4]] as const) b.cyl(0.05, r, h, '#2a2826', [x, G + h / 2, z], [0, x, 0], 7);
   for (const x of [-1.76, 0.72]) b.box(0.05, 0.24, 0.9, WOOD_DARK, [x, G + 0.12, -1.42]);
   b.box(2.5, 0.24, 0.05, WOOD_DARK, [-0.52, G + 0.12, -1.86]);
-  cart(d, 1.0, -1.5, G, 'sacks');
+  cart(d, 0.84, -1.5, G, 'sacks');
   // torre de água de madeira sobre cavalete, para as caldeiras
   for (const [x, z] of [[1.2, 1.2], [1.6, 1.2], [1.2, 1.6], [1.6, 1.6]] as const) bar(b, [x, G, z], [1.4 + (x - 1.4) * 0.8, G + 0.85, 1.4 + (z - 1.4) * 0.8], 0.05, WOOD_DARK);
   b.box(0.52, 0.05, 0.52, WOOD_DARK, [1.4, G + 0.87, 1.4]);

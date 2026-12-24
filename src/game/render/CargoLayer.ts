@@ -3,6 +3,7 @@ import type { ShipmentView } from '../../../shared/sim/snapshot.ts';
 import { accentMaterial, aircraftBodyMaterial, aircraftGlassMaterial, bodyMaterial, unitGlassMaterial } from './materials.ts';
 import { lerpAngle } from '../net/interp.ts';
 import type { ModelLayers } from './models/kit.ts';
+import { epochLoadingBay } from './models/epochIndustry.ts';
 import { epochCargoShip, epochCargoTruck } from './models/epochStreet.ts';
 import { cargoVehicle, loadingBay } from './models/logistics.ts';
 import { dockPose, TRUCK_HALF, type Dock, type DockMem } from './caravanDock.ts';
@@ -130,7 +131,7 @@ export class CargoLayer {
       const had = this.bays.get(k);
       if (had?.side === sk) continue;
       had?.group.removeFromParent();
-      const l = (this.bayModel ??= loadingBay(TRUCK_HALF * 2 + 0.15));
+      const l = (this.bayModel ??= (this.epoch ? epochLoadingBay : loadingBay)(TRUCK_HALF * 2 + 0.15));
       const group = new THREE.Group();
       for (const [geo, mat] of [
         [l.body, bodyMaterial()],

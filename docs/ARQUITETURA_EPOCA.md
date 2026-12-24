@@ -204,7 +204,7 @@ só com fontes de texto, lidas no resumo da busca; nenhuma foto vista.
 - Texto da Delegacia no modo: ronda a pé e de bicicleta (`arsenal.ts`), nas quatro línguas.
 
 ## Prédios que ainda usam o modelo de hoje
-- **Destoam um pouco:** Usina a carvão, Siderúrgica, Estação, Tanque de petróleo, Silo, Serraria, Pedreira, Mina, Mina de diamantes.
+- **Destoa um pouco:** Estação (os outros oito foram refeitos em 24/12, ver o fim do doc).
 - **Quase servem:** Universidade, Fazenda, Poço de petróleo, Pedreira de jade.
 
 ## Regras de arte
@@ -222,4 +222,16 @@ Teste: `src/test/arquiteturaEpoca.test.ts`.
   guard-rail e placa.
 - **Termelétrica** (`epochCoalPlant` em `epochTrade.ts`): tijolo, duas chaminés e pátio de carvão; igual para todos.
 - Comércio por avião bloqueado em 1914 (`modeBlocker`).
-- Ainda destoam: siderúrgica, silo, tanque de petróleo, serraria, pedreira, mina, mina de diamante e a vaga de carga da caravana.
+- Ainda destoa: estação ferroviária.
+
+## Indústria e extração de 1914 (24/12, `render/models/epochIndustry.ts`)
+Iguais para todos os países, até ~3 mil triângulos, com peças novas nos níveis 3, 6 e 9. Desenho do jogo a partir das máquinas
+comuns da época; as buscas por fotos no acervo da Wikimedia não deram resultado, então nenhum copia um lugar real.
+- **Siderúrgica:** alto-forno com carrinho no elevador inclinado, três regeneradores de cúpula, casa de corrida e baias de minério.
+- **Silo:** torre de grãos de madeira, duas tulhas de aduelas ligadas por calhas e alpendre de descarga.
+- **Tanque de petróleo:** chapas rebitadas, dique de terra, escada de madeira, bomba manual e tanque deitado.
+- **Serraria:** galpão aberto, serra circular e carro das toras em movimento, locomóvel a vapor.
+- **Pedreira:** bancadas de rocha, guindaste de mastro que gira com o bloco, guincho a vapor e telheiro.
+- **Mina:** castelete com as duas polias girando, casa do guincho, via com vagonete e caixa de minério.
+- **Mina de diamante:** cava em bancadas, andaime com cabos e caçambas, bacia de lavagem que gira.
+- **Vaga de carga** (`epochLoadingBay`): chão de pedra, guia de madeira e frades, sem pintura nem placa.
