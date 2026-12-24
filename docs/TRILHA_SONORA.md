@@ -111,3 +111,23 @@ O autor trocou o `mahtob.wav` por uma versão nova (3:20, 48 kHz, 16 bits): a an
 abaixo das outras faixas do Deserto acima de 6 kHz (som de "telefone"); a nova está no nível da Ẓufār. Áudio idêntico ao
 enviado (só os metadados e a capa embutida saíram). −14,0 LUFS (a antiga, −15,4): `gain` 0,85 para soar como antes. Fade
 de ~3,5 s e 1,6 s mudos no fim (`tail` 1,6). Troca discreta, sem nota de versão, por pedido do autor.
+
+## Trilha da Grande Guerra (24/12)
+
+Sete faixas originais do responsável pelo projeto, que só tocam no modo Grande Guerra (`MUSIC_SETS.epoch`; o `GameRuntime` escolhe
+por `isEpoch`, antes do teatro do mapa). WAV idênticos aos enviados (conferido pelo MD5 do áudio; só saíram metadados e capa).
+
+| Estado | Faixa | Arquivo | LUFS | `gain` | `tail` |
+|---|---|---|---|---|---|
+| Construção (revezam na ordem) | Horizon March | `horizon-march.wav` | −12,9 | 0,77 | 1,9 s |
+| Construção | Ash Sovereign | `ash-sovereign.wav` | −13,9 | 0,86 | 3,0 s |
+| Construção | Highland Regiments | `highland-regiments.wav` | −11,1 | 0,62 | 0,8 s |
+| Construção | False Moralism | `false-moralism.wav` | −13,9 | 0,86 | 3,0 s |
+| Combate (revezam) | Iron March | `iron-march.wav` | −14,0 | 0,87 | 2,8 s |
+| Combate | Balkan | `balkan.wav` | −14,5 | 0,92 | 2,9 s |
+| Ataque massivo | Grey Skies | `grey-skies.wav` | −14,0 | 0,87 | 3,0 s |
+
+- Os papéis foram escolhidos pelos nomes e pela medição (energia, graves, começo), não de ouvido; trocar é mudar a lista em `MUSIC_SETS`
+  e o `calm` da faixa em `TRACKS`.
+- **Combate com mais de uma faixa:** `combat` virou lista. No fim de uma, entra a outra pela mesma emenda (`nextFight`); combate novo
+  depois de mais de 1 min parado começa pela seguinte. Com uma só (jogo normal e Deserto), segue em laço como antes.

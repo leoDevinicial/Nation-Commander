@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AudioService, DEFAULT_VOLUMES, EXTRA_SAMPLES, MUSIC_CEIL, MUSIC_LEVEL, MUSIC_SETS, PRODUCTION_SOUND, SAMPLES, TRACKS, combatPost, musicPathGain, nextCalm, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
+import { AudioService, DEFAULT_VOLUMES, EXTRA_SAMPLES, MUSIC_CEIL, MUSIC_LEVEL, MUSIC_SETS, PRODUCTION_SOUND, SAMPLES, TRACKS, combatPost, musicPathGain, nextTrack, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
 import { parseSettings, type Settings } from '../state/useSettingsStore.ts';
 
 const L = { x: 50, y: 50, dist: 30, yaw: 0 };
@@ -96,17 +96,28 @@ describe('áudio contextual (Fase 7)', () => {
     for (const t of Object.values(TRACKS)) expect(files.has(t.file), t.file).toBe(true);
     const d = MUSIC_SETS.desert;
     expect(d.calm).toEqual(['mahtob', 'zufar', 'uzaq']);
-    expect([d.combat, d.massive]).toEqual(['zawal', 'rihla']);
+    expect([...d.combat, d.massive]).toEqual(['zawal', 'rihla']);
     for (const id of d.calm) expect(TRACKS[id].calm).toBe(true);
-    for (const id of [d.combat, d.massive]) expect(TRACKS[id].calm).toBe(false);
+    for (const id of [...d.combat, d.massive]) expect(TRACKS[id].calm).toBe(false);
     // nenhuma faixa do Deserto aparece fora dele, e vice-versa
     const def = MUSIC_SETS.default;
-    const defIds = [...def.calm, def.combat, def.massive];
-    for (const id of [...d.calm, d.combat, d.massive]) expect(defIds).not.toContain(id);
-    expect(nextCalm(d.calm, 'mahtob')).toBe('zufar');
-    expect(nextCalm(d.calm, 'uzaq')).toBe('mahtob');
-    expect(nextCalm(d.calm, 'horizon')).toBe('mahtob');
-    expect(nextCalm(def.calm, 'horizon')).toBe('perimeter');
+    const defIds = [...def.calm, ...def.combat, def.massive];
+    for (const id of [...d.calm, ...d.combat, d.massive]) expect(defIds).not.toContain(id);
+    expect(nextTrack(d.calm, 'mahtob')).toBe('zufar');
+    expect(nextTrack(d.calm, 'uzaq')).toBe('mahtob');
+    expect(nextTrack(d.calm, 'horizon')).toBe('mahtob');
+    expect(nextTrack(def.calm, 'horizon')).toBe('perimeter');
+  });
+
+  it('trilha da Grande Guerra: sete faixas próprias, quatro na construção, duas no combate e uma no ataque massivo', () => {
+    const g = MUSIC_SETS.epoch;
+    const ids = [...g.calm, ...g.combat, g.massive];
+    expect([g.calm.length, g.combat.length, new Set(ids).size]).toEqual([4, 2, 7]);
+    for (const id of g.calm) expect(TRACKS[id].calm).toBe(true);
+    for (const id of [...g.combat, g.massive]) expect(TRACKS[id].calm).toBe(false);
+    const others = [MUSIC_SETS.default, MUSIC_SETS.desert].flatMap((s) => [...s.calm, ...s.combat, s.massive]);
+    for (const id of ids) expect(others).not.toContain(id);
+    expect(nextTrack(g.combat, g.combat[1]!)).toBe(g.combat[0]);
   });
 
   it('sem contexto de áudio, trocar o teatro da trilha não quebra', () => {
@@ -122,7 +133,7 @@ describe('áudio contextual (Fase 7)', () => {
     expect(musicPathGain(0.8, 0.35)).toBeCloseTo(0.8 * MUSIC_LEVEL);
     // tudo no máximo: o total (caminho × volume da música × ganho da faixa ≤ 1) fica no teto
     for (const [m, v] of [[1, 1], [1, 0.6], [0.5, 1], [0.8, 0.35]] as const) expect(musicPathGain(m, v) * v).toBeLessThanOrEqual(MUSIC_CEIL + 1e-9);
-    for (const id of [...MUSIC_SETS.desert.calm, MUSIC_SETS.desert.combat, MUSIC_SETS.desert.massive]) {
+    for (const id of [MUSIC_SETS.desert, MUSIC_SETS.epoch].flatMap((s) => [...s.calm, ...s.combat, s.massive])) {
       expect(TRACKS[id].gain).toBeLessThanOrEqual(1);
       // a emenda começa só no finalzinho mudo da faixa
       expect(TRACKS[id].tail).toBeGreaterThan(0);

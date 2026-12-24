@@ -22,7 +22,7 @@ export type Channel = 'music' | 'ui' | 'ambient' | 'combat' | 'production';
  * laço) começa do início e em volume cheio por cima desse finalzinho, e a anterior termina sozinha, sem fade imposto,
  * para não cortar o fim de uma nem a introdução da outra.
  */
-export type TrackId = 'horizon' | 'perimeter' | 'war' | 'zero' | 'mahtob' | 'zufar' | 'uzaq' | 'zawal' | 'rihla';
+export type TrackId = 'horizon' | 'perimeter' | 'war' | 'zero' | 'mahtob' | 'zufar' | 'uzaq' | 'zawal' | 'rihla' | 'horizonMarch' | 'ash' | 'highland' | 'moralism' | 'ironMarch' | 'balkan' | 'greySkies';
 export const TRACKS: Record<TrackId, { file: string; calm: boolean; gain: number; tail?: number }> = {
   horizon: { file: 'architect-of-the-horizon.mp3', calm: true, gain: 0.85 },
   perimeter: { file: 'the-last-perimeter.mp3', calm: true, gain: 0.85 },
@@ -35,17 +35,26 @@ export const TRACKS: Record<TrackId, { file: string; calm: boolean; gain: number
   uzaq: { file: 'uzaq-yollar.wav', calm: true, gain: 0.82, tail: 2.8 },
   zawal: { file: 'zawal.wav', calm: false, gain: 1, tail: 0.4 },
   rihla: { file: 'rihla.wav', calm: false, gain: 0.82, tail: 2.9 },
+  // trilha da Grande Guerra (24/12): WAV originais do autor, idênticos; entre −14,5 e −11,1 LUFS, igualados pelo ganho
+  horizonMarch: { file: 'horizon-march.wav', calm: true, gain: 0.77, tail: 1.9 },
+  ash: { file: 'ash-sovereign.wav', calm: true, gain: 0.86, tail: 3 },
+  highland: { file: 'highland-regiments.wav', calm: true, gain: 0.62, tail: 0.8 },
+  moralism: { file: 'false-moralism.wav', calm: true, gain: 0.86, tail: 3 },
+  ironMarch: { file: 'iron-march.wav', calm: false, gain: 0.87, tail: 2.8 },
+  balkan: { file: 'balkan.wav', calm: false, gain: 0.92, tail: 2.9 },
+  greySkies: { file: 'grey-skies.wav', calm: false, gain: 0.87, tail: 3 },
 };
-export type MusicTheater = 'default' | 'desert';
-/** Próxima faixa calma do revezamento (a seguinte na lista; fora dela, a primeira). */
-export function nextCalm(list: [TrackId, ...TrackId[]], id: TrackId): TrackId {
+export type MusicTheater = 'default' | 'desert' | 'epoch';
+/** Próxima faixa do revezamento (a seguinte na lista; fora dela, a primeira). */
+export function nextTrack(list: [TrackId, ...TrackId[]], id: TrackId): TrackId {
   const i = list.indexOf(id);
   return list[(i + 1) % list.length] ?? list[0];
 }
-/** Faixas por teatro: as calmas se revezam na ordem; combate e ataque massivo tocam em laço. */
-export const MUSIC_SETS: Record<MusicTheater, { calm: [TrackId, ...TrackId[]]; combat: TrackId; massive: TrackId }> = {
-  default: { calm: ['horizon', 'perimeter'], combat: 'war', massive: 'zero' },
-  desert: { calm: ['mahtob', 'zufar', 'uzaq'], combat: 'zawal', massive: 'rihla' },
+/** Faixas por teatro: as calmas e as de combate se revezam na ordem (uma só no combate: laço); a de ataque massivo toca em laço. */
+export const MUSIC_SETS: Record<MusicTheater, { calm: [TrackId, ...TrackId[]]; combat: [TrackId, ...TrackId[]]; massive: TrackId }> = {
+  default: { calm: ['horizon', 'perimeter'], combat: ['war'], massive: 'zero' },
+  desert: { calm: ['mahtob', 'zufar', 'uzaq'], combat: ['zawal'], massive: 'rihla' },
+  epoch: { calm: ['horizonMarch', 'ash', 'highland', 'moralism'], combat: ['ironMarch', 'balkan'], massive: 'greySkies' },
 };
 /** Duração dos crossfades (s): subir de tensão é mais rápido que voltar à calma; entre faixas calmas, o meio-termo. */
 const MUSIC_FADE = { up: 3, down: 5, calm: 4 };
@@ -732,6 +741,8 @@ export class AudioService {
     side: Partial<Record<TrackId, number>>;
     threat: Threat;
     calmNext: TrackId;
+    /** Faixa de combate da vez (a que toca ou a última que tocou). */
+    combatNow: TrackId;
   } | null = null;
   private musicTheater: MusicTheater = 'default';
   private alarm: { stop: () => void; id: number } | null = null;
@@ -3134,7 +3145,7 @@ export class AudioService {
   }
 
   /**
-   * Teatro da trilha: o mapa Deserto tem trilha própria (`MUSIC_SETS.desert`). Chamar antes de `startMusic`; se a
+   * Teatro da trilha: o mapa Deserto e a Grande Guerra têm trilha própria (`MUSIC_SETS`). Chamar antes de `startMusic`; se a
    * música já toca, troca para a faixa do mesmo estado no teatro novo.
    */
   setMusicTheater(theater: MusicTheater): void {
@@ -3143,15 +3154,16 @@ export class AudioService {
     const o = this.ost;
     if (!o) return;
     o.calmNext = MUSIC_SETS[theater].calm[0];
+    o.combatNow = MUSIC_SETS[theater].combat[0];
     const level = o.threat;
     if (level === 'calm') this.musicTo(o.calmNext, MUSIC_FADE.calm, true);
-    else this.musicTo(level === 'combat' ? MUSIC_SETS[theater].combat : MUSIC_SETS[theater].massive, MUSIC_FADE.calm);
+    else this.musicTo(level === 'combat' ? o.combatNow : MUSIC_SETS[theater].massive, MUSIC_FADE.calm);
   }
 
   /**
    * Trilha sonora original (04/11): faixas em `public/music/`, tocadas pelo canal de música (volume e mudo das
-   * configurações). Construção reveza as faixas calmas do teatro; combate convencional e ataque massivo têm uma
-   * faixa cada, em laço (`MUSIC_SETS`). A troca entre estados de ameaça (`setThreat`) é por crossfade de 3–5 s, nunca
+   * configurações). Construção reveza as faixas calmas do teatro; combate convencional reveza as dele (ou faz laço, se for
+   * uma só) e ataque massivo tem uma, em laço (`MUSIC_SETS`). A troca entre estados de ameaça (`setThreat`) é por crossfade de 3–5 s, nunca
    * um corte seco. Faixa com final em fade (`tail`) emenda na seguinte, ou nela mesma, por crossfade desse tamanho.
    */
   startMusic(): void {
@@ -3185,7 +3197,7 @@ export class AudioService {
           if (!o || o.current !== id || (o.side[id] ?? 0) !== side || !(el.duration - el.currentTime < lead)) return;
           // faixa de construção acabando: emenda a próxima, sem silêncio; faixa de combate: laço
           if (tr.calm && o.threat === 'calm') this.musicTo(o.calmNext, tr.tail ? 0 : lead, true, Boolean(tr.tail));
-          else if (!tr.calm) this.loopTrack(id);
+          else if (!tr.calm) this.nextFight(id);
         });
       // terminou sozinha (segue) e não é mais a faixa da vez: fica muda e parada, pronta para voltar com fade
       el.addEventListener('ended', () => {
@@ -3199,7 +3211,7 @@ export class AudioService {
       return d;
     };
     const first = MUSIC_SETS[this.musicTheater].calm[0];
-    this.ost = { deck, current: null, side: {}, threat: 'calm', calmNext: first };
+    this.ost = { deck, current: null, side: {}, threat: 'calm', calmNext: first, combatNow: MUSIC_SETS[this.musicTheater].combat[0] };
     this.musicTo(first, 2.5, true);
   }
 
@@ -3210,8 +3222,13 @@ export class AudioService {
     const up = threatRank(level) > threatRank(o.threat);
     o.threat = level;
     const set = MUSIC_SETS[this.musicTheater];
+    // combate novo, mais de 1 min depois do último: a vez é da outra faixa
+    if (level === 'combat' && set.combat.length > 1) {
+      const last = o.deck(o.combatNow, o.side[o.combatNow] ?? 0);
+      if (last.stoppedAt && last.el.paused && performance.now() - last.stoppedAt > 60_000) o.combatNow = nextTrack(set.combat, o.combatNow);
+    }
     if (level === 'calm') this.musicTo(o.calmNext, MUSIC_FADE.down, true);
-    else this.musicTo(level === 'combat' ? set.combat : set.massive, up ? MUSIC_FADE.up : MUSIC_FADE.down);
+    else this.musicTo(level === 'combat' ? o.combatNow : set.massive, up ? MUSIC_FADE.up : MUSIC_FADE.down);
   }
 
   /** Desce uma cópia da faixa e pausa depois do fade, a menos que ela tenha voltado a tocar nesse meio-tempo. */
@@ -3240,6 +3257,15 @@ export class AudioService {
       d.gain.gain.linearRampToValueAtTime(TRACKS[id].gain, t + fade);
     }
     void d.el.play().catch(() => this.retryOnGesture(d.el, id));
+  }
+
+  /** Faixa de combate acabando: entra a próxima do revezamento ou, se for uma só (ou a do ataque massivo), ela mesma em laço. */
+  private nextFight(id: TrackId): void {
+    const o = this.ost;
+    const set = MUSIC_SETS[this.musicTheater];
+    if (!o || o.threat !== 'combat' || set.combat.length < 2 || !set.combat.includes(id)) return this.loopTrack(id);
+    o.combatNow = nextTrack(set.combat, id);
+    this.musicTo(o.combatNow, 0, false, true);
   }
 
   /**
@@ -3272,7 +3298,7 @@ export class AudioService {
     if (TRACKS[id].calm && (next.el.ended || (next.el.paused && next.el.duration - next.el.currentTime < 30))) next.el.currentTime = 0;
     o.current = id;
     this.fadeInDeck(id, next, fade);
-    if (calm) o.calmNext = nextCalm(MUSIC_SETS[this.musicTheater].calm, id);
+    if (calm) o.calmNext = nextTrack(MUSIC_SETS[this.musicTheater].calm, id);
   }
 
   /**

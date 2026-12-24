@@ -944,4 +944,4 @@ Originais em `originais/grande-guerra/`. Só tocam na Grande Guerra; o jogo norm
 Os recortes ficam em nível baixo (−21 a −28 dB médios) para o limitador não achatar o estalo; o volume final vem do ganho no
 `SAMPLES`, medido no motor de áudio do jogo contra o som que cada um substituiu. Ficam com som do jogo normal, sem
 gravação nova prevista: fuzil da infantaria (`bolt_rifle`), canhão do convés do Wickes, lançamento do torpedo do U-35 e
-motores dos navios civis. Falta só a música.
+motores dos navios civis.

@@ -503,14 +503,14 @@ export class GameRuntime {
     this.baseTerrain = [...this.map.terrain];
     // uniforme de areia na infantaria do mapa Deserto (1.8.46): antes de montar qualquer modelo de tropa
     setSoldierTheater(this.map.kind === 'desert' ? 'desert' : 'default');
-    // trilha própria do mapa Deserto (1.8.48): Mahtob, Ẓufār e Uzaq Yollar na construção, Zawal e Rihla no combate
-    audio.setMusicTheater(this.map.kind === 'desert' ? 'desert' : 'default');
     this.mySlot = match.yourSlot;
     // farda e capacete por país na Grande Guerra (23/12): antes de montar qualquer tropa
     const countries: (string | null)[] = [];
     for (const p of match.players) countries[p.slot] = p.countryId ?? null;
     setEpochArmies(Array.from(countries, (c) => c ?? null));
     for (const p of match.players) this.epochStyles[p.slot] = epochStyleOf(p.countryId);
+    // trilha própria da Grande Guerra (24/12) e do mapa Deserto (1.8.48); `isEpoch` lê os estilos da linha de cima
+    audio.setMusicTheater(this.isEpoch ? 'epoch' : this.map.kind === 'desert' ? 'desert' : 'default');
     this.climate = matchClimate(
       match.players.map((p) => p.countryId),
       match.mapKind,
