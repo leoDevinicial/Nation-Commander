@@ -46,6 +46,9 @@ Os marcados com ★ existem também na versão publicada (2.7.1).
 - ★ Textos sem tradução em inglês, espanhol e francês. O maior: as **dicas dos prédios e das eras** (várias linhas) eram tratadas
   como uma frase só, e saíam metade traduzidas. Agora cada linha é uma frase (`Translator.multi`), listas de nomes e de custos
   também (", ", " + ", " — "), e os rótulos do minimapa entram na tradução. Varrendo os painéis em inglês: 48 → 0.
+- ★ Em tablet e janela estreita (até ~1.000 px), o painel do Centro de Comando não mostrava nome, nível nem vida: os cartões
+  tomavam a largura toda. Agora são 2 ou 3 colunas nessas telas, e nome comprido de prédio não é mais cortado ("Armaz…").
+- Escapamento e vapor de 1914 existiam, mas ninguém via: mais fortes (`Effects.exhaust`, `vapor`), conferidos na tela.
 - Só o atirador antitanque que dispara sofre o coice (antes, os dois).
 
 ## 4. Em aberto

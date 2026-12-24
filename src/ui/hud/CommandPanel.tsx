@@ -295,7 +295,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
           )}
         </div>
       </div>
-      <div className="scroll-thin flex shrink-0 gap-1.5 overflow-x-auto pt-1 sm:grid sm:grid-cols-4 sm:content-start sm:overflow-x-visible sm:overflow-y-auto xl:grid-cols-6 [@media(max-height:520px)]:grid [@media(max-height:520px)]:grid-cols-4 [@media(max-height:520px)]:content-start [@media(max-height:520px)]:overflow-y-auto">
+      <div className="scroll-thin flex shrink-0 gap-1.5 overflow-x-auto pt-1 sm:grid sm:grid-cols-2 sm:content-start min-[52.5rem]:grid-cols-3 lg:grid-cols-4 sm:overflow-x-visible sm:overflow-y-auto xl:grid-cols-6 [@media(max-height:520px)]:grid [@media(max-height:520px)]:grid-cols-4 [@media(max-height:520px)]:content-start [@media(max-height:520px)]:overflow-y-auto">
         {units.length > 0 && mode.kind === 'normal' && (
           <>
             {/* sem arma (pesqueiro, cargueiro, transporte): só parar; atacar não faz sentido (23/11) */}
@@ -357,7 +357,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
           ))}
         {mode.kind !== 'normal' && <CardButton icon={<X size={20} />} hotkey="Esc" label="Cancelar" onClick={() => runtime.cancelMode()} title="Cancelar (Esc)" />}
         {command && mode.kind === 'normal' && runtime.battleOp === null && (
-          <div className="flex shrink-0 flex-col gap-0 sm:col-span-4 sm:flex-row xl:col-span-6 [@media(max-height:520px)]:col-span-4 [@media(max-height:520px)]:flex-row" role="tablist" aria-label="Categorias de construção">
+          <div className="flex shrink-0 flex-col gap-0 sm:col-span-full sm:flex-row [@media(max-height:520px)]:col-span-full [@media(max-height:520px)]:flex-row" role="tablist" aria-label="Categorias de construção">
             {BUILD_TABS.filter((t) => tabTypes(t).length > 0).map((t) => (
               <button
                 key={t.id}
@@ -1678,13 +1678,13 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
       {/* cabeçalho (Sala de Situação, 05/11): retrato 3D, nome, nível em marcadores e vida segmentada */}
       <div className="flex gap-2.5">
         {thumbs[b.type] && (
-          <div className="cmd-card-view !h-[54px] !w-[72px] shrink-0 border border-white/10 [@media(max-height:520px)]:hidden" aria-hidden>
+          <div className="cmd-card-view hidden !h-[54px] !w-[72px] shrink-0 border border-white/10 lg:block [@media(max-height:520px)]:hidden" aria-hidden>
             <img src={thumbs[b.type]} alt="" />
           </div>
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <span className="nc-title truncate text-[17px] leading-none">{def.label}</span>
+            <span className={`nc-title min-w-0 break-words leading-[1.08] ${def.label.length > 14 ? 'text-[14px]' : 'text-[17px]'}`}>{def.label}</span>
             {done && b.status !== 'ok' && (
               <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-brass-400">
                 <TriangleAlert size={12} aria-hidden />

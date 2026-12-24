@@ -477,14 +477,14 @@ export class Effects {
   exhaust(x: number, y: number, z: number, vx: number, vz: number, strength: number): void {
     if (Math.random() > 0.3 + this.density * 0.7) return;
     const k = 0.35 + 0.65 * strength;
-    const t = 0.34 - 0.2 * strength;
-    this.smokeField.emit({ x, y, z, vx: vx + (Math.random() - 0.5) * 0.1, vy: 0.14 + 0.12 * k, vz: vz + (Math.random() - 0.5) * 0.1, life: 0.9 + 0.9 * k + Math.random() * 0.3, s0: 0.055, s1: 0.2 + 0.3 * k, grow: 0.6, drag: 2, windK: 0.6, r: t, g: t, b: t * 1.06, r1: 0.5, g1: 0.5, b1: 0.52, alpha: 0.1 + 0.3 * k });
+    const t = 0.3 - 0.18 * strength;
+    this.smokeField.emit({ x, y, z, vx: vx + (Math.random() - 0.5) * 0.1, vy: 0.14 + 0.12 * k, vz: vz + (Math.random() - 0.5) * 0.1, life: 0.9 + 0.9 * k + Math.random() * 0.3, s0: 0.13, s1: 0.4 + 0.42 * k, grow: 0.55, fadeOut: 0.9, drag: 2, windK: 0.6, r: t, g: t, b: t * 1.08, r1: 0.42, g1: 0.42, b1: 0.45, alpha: 0.32 + 0.48 * k });
   }
 
   /** Vapor de água fervendo (camisa da metralhadora de 1914): fio branco que sobe e some. */
   vapor(x: number, y: number, z: number, strength: number): void {
     if (Math.random() > 0.3 + this.density * 0.7) return;
-    this.smokeField.emit({ x, y, z, vx: (Math.random() - 0.5) * 0.08, vy: 0.3 + 0.15 * strength, vz: (Math.random() - 0.5) * 0.08, life: 0.9 + 0.7 * strength, s0: 0.03, s1: 0.16 + 0.2 * strength, grow: 0.6, drag: 1.2, windK: 0.7, r: 0.86, g: 0.88, b: 0.9, r1: 0.92, g1: 0.93, b1: 0.94, alpha: 0.12 + 0.2 * strength });
+    this.smokeField.emit({ x, y, z, vx: (Math.random() - 0.5) * 0.08, vy: 0.3 + 0.15 * strength, vz: (Math.random() - 0.5) * 0.08, life: 0.9 + 0.7 * strength, s0: 0.07, s1: 0.28 + 0.3 * strength, grow: 0.55, fadeOut: 0.9, drag: 1.2, windK: 0.7, r: 0.9, g: 0.92, b: 0.94, r1: 0.95, g1: 0.96, b1: 0.97, alpha: 0.35 + 0.4 * strength });
   }
 
   /**

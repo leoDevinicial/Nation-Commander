@@ -1559,7 +1559,7 @@ export class UnitVisual {
     const v = Math.min(1, Math.abs(speed) / UNITS[this.type].speed);
     // esforço do motor: sobe com a aceleração e cai devagar
     this.load = Math.max(this.load * Math.exp(-dt * 1.6), Math.min(1, Math.max(0, (this.vm?.effort ?? 0) / 2.2)));
-    this.fumesDue = Math.min(3, this.fumesDue + dt * (1.1 + 3 * v + 9 * this.load));
+    this.fumesDue = Math.min(3, this.fumesDue + dt * (1.6 + 4.5 * v + 9 * this.load));
     if (this.fumesDue < 1) return;
     this.fumesDue--;
     this.body.updateWorldMatrix(true, false);
