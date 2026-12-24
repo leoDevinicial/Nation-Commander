@@ -7,6 +7,8 @@ import { Connection } from './Connection.ts';
 import { handleMessage, type HandlerDeps } from './handler.ts';
 import { parseClientMessage } from './messages.ts';
 import { RoomManager } from './RoomManager.ts';
+import { Room, type RoomSave } from './Room.ts';
+import type { FogMemory } from '../shared/sim/snapshot.ts';
 import { PROTOCOL_VERSION } from '../shared/version.ts';
 import { mapSizeFor } from '../shared/sim/matchMap.ts';
 
@@ -87,5 +89,34 @@ describe('partidas com mais nações', () => {
     await send(a.conn, { t: 'set_team', slot: 5, team: 3 });
     await send(a.conn, { t: 'start' });
     expect(a.last('match_start')!.match.width).toBe(mapSizeFor(6));
+  });
+
+  it('sala reaberta (24/12): times, eventos globais e estradas conhecidas voltam como estavam', async () => {
+    const { send, a, rooms } = await host('ok-alice');
+    for (let i = 0; i < 2; i++) await send(a.conn, { t: 'add_bot' });
+    await send(a.conn, { t: 'set_team', slot: 0, team: 1 });
+    await send(a.conn, { t: 'set_team', slot: 1, team: 1 });
+    await send(a.conn, { t: 'set_room', globalEvents: false });
+    await send(a.conn, { t: 'start' });
+    const r = rooms.get(a.last('room')!.room!.code)!;
+    for (let i = 0; i < 40; i++) r.advance();
+    // estrada de outro país já vista, e hoje fora da vista
+    const fog = (x: Room) => (x as unknown as { fogMemory: Map<number, FogMemory> }).fogMemory.get(0)!;
+    fog(r).roads.set(5, { hw: true, own: false });
+    const again = Room.restore(JSON.parse(JSON.stringify(r.toSave())) as RoomSave, { reconnectGraceMs: 1000, record: async () => true, onEmpty: () => undefined, autoLoop: false, now: () => 0 });
+    expect(again.sim!.teams).toEqual(r.sim!.teams);
+    expect(again.sim!.teams[0]).toBe(1);
+    expect(again.national!.diplomacy.teamMode).toBe(true);
+    expect(again.publicPlayers().map((p) => p.team)).toEqual(r.publicPlayers().map((p) => p.team));
+    expect(again.national!.declareWar(0, 1)).toMatch(/Aliado de time/);
+    expect(again.globalEvents).toBe(false);
+    expect(fog(again).roads.get(5)).toEqual({ hw: true, own: false });
+    // salvamento de antes (sem o time por jogador): vale o que a simulação guardou
+    const old = JSON.parse(JSON.stringify(r.toSave())) as RoomSave;
+    for (const p of old.players) delete p.team;
+    delete old.fogRoads;
+    const legacy = Room.restore(old, { reconnectGraceMs: 1000, record: async () => true, onEmpty: () => undefined, autoLoop: false, now: () => 0 });
+    expect(legacy.sim!.teams).toEqual(r.sim!.teams);
+    expect(legacy.publicPlayers()[0]!.team).toBe(1);
   });
 });

@@ -84,7 +84,7 @@ export interface RoomSave {
   startedAt: number;
   speed: GameSpeed;
   /** `color` (2.4.0): cor da nação na partida; salvamento antigo sem ela usa a ordem automática. */
-  players: { slot: Slot; userId: string | null; name: string; countryId: string; isAI: boolean; color?: NationColorId }[];
+  players: { slot: Slot; userId: string | null; name: string; countryId: string; isAI: boolean; color?: NationColorId; team?: number | null }[];
   /** `Simulation.serialize()` (preserva ±Infinity). */
   sim: string;
   national: NationalSave;
@@ -92,6 +92,8 @@ export interface RoomSave {
   ais: { slot: Slot; state: TacticalAISave }[];
   gdpStart: [Slot, number][];
   fog: [Slot, [EntityId, BuildingSnapshot][]][];
+  /** Estradas que cada jogador conhece, inclusive as alheias já vistas (24/12): [célula, rodovia, própria]. */
+  fogRoads?: [Slot, [number, boolean, boolean][]][];
   /** Relatório pós-partida em construção (amostras e maior patente por jogador). */
   report?: { samples: ReportSample[]; bestRank: [Slot, number][] };
   /** KAC-06: chave da permutação dos ids (só no servidor). Salvamentos antigos não têm: ids seguem sequenciais. */
@@ -861,13 +863,14 @@ export class Room {
       seed: this.seed,
       startedAt: this.startedAt,
       speed: this.speed,
-      players: this.players.map((p) => ({ slot: p.slot, userId: p.userId, name: p.name, countryId: p.countryId, isAI: p.isAI, color: colors.get(p.slot) })),
+      players: this.players.map((p) => ({ slot: p.slot, userId: p.userId, name: p.name, countryId: p.countryId, isAI: p.isAI, color: colors.get(p.slot), ...(p.team ? { team: p.team } : {}) })),
       sim: this.sim.serialize(),
       national: this.national.toSave(),
       ops: this.ops?.toSave() ?? null,
       ais: this.ais.map((a) => ({ slot: a.slot, state: a.toSave() })),
       gdpStart: [...this.gdpStart],
       fog: [...this.fogMemory].map(([slot, m]) => [slot, [...m.known]]),
+      fogRoads: [...this.fogMemory].map(([slot, m]) => [slot, [...m.roads].map(([i, r]) => [i, r.hw, r.own])]),
       report: { samples: this.reportSamples, bestRank: [...this.bestRank] },
       ...(this.idKey ? { idKey: this.idKey } : {}),
       ...(this.awaitingAll ? { suspendWait: true as const } : {}),
@@ -901,13 +904,15 @@ export class Room {
     }
     room.difficulty = room.sim.difficulty;
     room.victoryMode = room.sim.territoryVictory ? 'territory' : 'elimination';
-    room.globalEvents = room.national?.globalEvents.on ?? room.globalEvents;
     room.national = new NationalSimulation(
       room.players.map((p) => ({ slot: p.slot, countryId: p.countryId })),
       save.seed,
       save.balanceMode,
     );
     room.national.load(save.national);
+    room.globalEvents = room.national.globalEvents.on;
+    // times (24/12: não iam no salvamento da sala e a partida em times voltava sem eles); nos de antes, o da simulação
+    for (const p of room.players) p.team ??= room.sim.teams[p.slot] ?? null;
     if (save.mode === 'sandbox') room.national.policiesActive = false;
     room.wire();
     room.setupPactRules();
@@ -928,6 +933,7 @@ export class Room {
     for (const [slot, known] of save.fog) {
       const m = new FogMemory();
       for (const [id, b] of known) m.known.set(id, b);
+      for (const [i, hw, own] of save.fogRoads?.find(([s]) => s === slot)?.[1] ?? []) m.roads.set(i, { hw, own });
       room.fogMemory.set(slot, m);
     }
     room.applyNationalModifiers();

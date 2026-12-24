@@ -122,4 +122,11 @@ evento. Três coisas se perdiam, também ao reiniciar o servidor com partidas em
 - **Fronteira parada.** Salvar no instante em que uma obra terminava deixava o território sem recalcular
   (`territoryDirty`).
 - **Lotes no escuro.** Casas e indústrias privadas voltavam sem luz até a conta seguinte da rede (`zoning.lit`, `indCount`).
+- **Times perdidos.** O salvamento da sala não levava o time de cada jogador: uma partida em times voltava sem aliança
+  fixa, sem vitória do time e sem o canal de voz e chat do time. Vale para os salvamentos antigos também (o time sai da
+  simulação).
+- **Estradas alheias já vistas** e a opção de eventos globais da sala também voltam (`fogRoads`).
+
+Conferido com a sala inteira (governo, comércio, operações, IA): partidas de 14 a 16 minutos, reabertas a cada 2, nos
+mapas Continental, Arquipélago, Deserto e Europa (Grande Guerra), continuam idênticas.
 
