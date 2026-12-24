@@ -93,7 +93,7 @@ import { UPGRADE_CANCEL_REFUND, UPGRADE_WORK_EFFICIENCY, buildingEffects, maxLev
 import { findDeposits, type DepositIndex } from './deposits.ts';
 import { computeTerritory, NO_OWNER, type TerritorySource } from './territory.ts';
 import type { Command, SandboxToggle } from './commands.ts';
-import { findPath } from './pathfinding/AStar.ts';
+import { connectedRegions, findPath } from './pathfinding/AStar.ts';
 import { placementError } from './placement.ts';
 import { nextCityName } from '../data/cities.ts';
 import { geoOf } from '../data/geography.ts';
@@ -233,6 +233,12 @@ export interface SimulationSave {
   roadHp?: [number, number][];
   /** Células de mata derrubadas por estradas (05/11): os depósitos são recalculados como se ainda fossem mata. */
   clearedForest?: number[];
+  /** Células de minério atravessadas por túnel (24/12): fora do veio, mesmo se a estrada cair. */
+  dugOre?: number[];
+  /** Fronteira esperando o próximo recálculo (24/12). */
+  territoryDirty?: true;
+  /** Indústrias privadas com luz por jogador, contadas uma vez por segundo (24/12). */
+  indCount?: number[];
   victory?: VictoryKind | null;
   territoryHold?: number[];
   collapseDays?: number[];
@@ -514,6 +520,8 @@ export class Simulation {
   private indCount: number[] = [];
   /** Células de mata derrubadas por estradas (mantém a ordem dos depósitos ao carregar um salvamento). */
   clearedForest: number[] = [];
+  /** Células de minério que saíram do veio por um túnel (o salvamento precisa delas para refazer os mesmos depósitos). */
+  private dugOre: number[] = [];
   /** Células de rodovia (02/11): mais rápidas, sem energia, podem sair do território. A grade usa o mesmo conjunto. */
   readonly highways = new Set<number>();
   /** Vida das células de estrada e rodovia já atingidas por tropas (as intactas não entram). */
@@ -796,6 +804,9 @@ export class Simulation {
       ...(this.roads.length ? { roads: this.roads.map((r) => ({ ...r })) } : {}),
       ...(this.roadHp.size ? { roadHp: [...this.roadHp] } : {}),
       ...(this.clearedForest.length ? { clearedForest: [...this.clearedForest] } : {}),
+      ...(this.dugOre.length ? { dugOre: [...this.dugOre] } : {}),
+      ...(this.territoryDirty ? { territoryDirty: true } : {}),
+      ...(this.indCount.some((n) => n > 0) ? { indCount: [...this.indCount] } : {}),
       ...(this.explored.length ? { explored: this.explored.map(packBits) } : {}),
       ...(this.victory ? { victory: this.victory } : {}),
       ...(this.territoryHold.some((v) => v > 0) ? { territoryHold: [...this.territoryHold] } : {}),
@@ -833,17 +844,25 @@ export class Simulation {
   static fromSave(saved: SimulationSave): Simulation {
     if (saved.version !== 1) throw new Error(`Versão de salvamento não suportada: ${String(saved.version)}`);
     const data = JSON.parse(JSON.stringify(saved, encodeNonFinite), decodeNonFinite) as SimulationSave;
-    // os depósitos saem do mapa: as células de mata derrubadas contam como mata, como no começo da partida
+    // os depósitos saem do mapa como ele era no começo da partida: mata derrubada conta como mata, e o túnel, como a
+    // montanha que ele atravessa (24/12: um túnel que partia a montanha em duas renumerava os depósitos ao reabrir, e
+    // as minas passavam a explorar o depósito errado)
     const cleared = data.clearedForest ?? [];
-    const now = cleared.map((i) => data.map.terrain[i]!);
+    const tunnels = (data.roads ?? []).filter((r) => r.prev !== undefined);
+    const changed = [...new Set([...tunnels.map((r) => r.i), ...cleared])];
+    const now = changed.map((i) => data.map.terrain[i]!);
+    for (const r of tunnels) data.map.terrain[r.i] = r.prev!;
     for (const i of cleared) data.map.terrain[i] = Terrain.Forest;
     const sim = new Simulation({ map: data.map, playerCount: data.players.length, startingUnits: [], power: false });
-    cleared.forEach((i, k) => {
+    changed.forEach((i, k) => {
       sim.map.terrain[i] = now[k]!;
       sim.grid.terrain[i] = now[k]!;
-      sim.deposits.cellDeposit[i] = -1;
     });
+    // salvamentos de antes de 24/12 não têm a lista: valem os túneis de pé no minério
+    const dug = data.dugOre ?? tunnels.filter((r) => r.prev === Terrain.Ore).map((r) => r.i);
+    for (const i of [...cleared, ...dug]) sim.deposits.cellDeposit[i] = -1;
     sim.clearedForest = [...cleared];
+    sim.dugOre = [...dug];
     // descarta o estado inicial criado pelo construtor e aplica o salvo
     for (const b of sim.buildings) sim.grid.setOccupied(b.cell, sizeOf(b), 0);
     sim.entities.clear();
@@ -911,7 +930,8 @@ export class Simulation {
     });
     sim.territory = Int8Array.from(data.territory);
     sim.territoryVersion = data.territoryVersion;
-    sim.territoryDirty = false;
+    sim.territoryDirty = !!data.territoryDirty;
+    sim.indCount = [...(data.indCount ?? [])];
     sim.lastAlertTick = data.lastAlertTick;
     sim.visibilityTick = -1;
     sim.trade.load(data.trade);
@@ -5087,6 +5107,8 @@ export class Simulation {
   /** Viagens longas achadas neste tick (`longPath`). */
   private longPaths: { slot: Slot; naval: boolean; free: boolean; start: Cell; goal: Cell; cells: Cell[] | null }[] = [];
   private longPathTick = -1;
+  /** Regiões ligadas, calculadas só quando a busca comum falha: destino em outra região não tem caminho. */
+  private pathRegions: { slot: Slot; naval: boolean; free: boolean; version: number; labels: Int32Array }[] = [];
 
   /**
    * Viagem longa (24/12): nos mapas grandes (até 83 mil células), a volta por mar ou por terra passa do orçamento da busca comum e a
@@ -5098,6 +5120,7 @@ export class Simulation {
     if (this.longPathTick !== this.tick) {
       this.longPathTick = this.tick;
       this.longPaths = [];
+      this.pathRegions = [];
     }
     const near = (a: Cell, b: Cell) => Math.max(Math.abs(a.cx - b.cx), Math.abs(a.cy - b.cy)) <= PATH_SHARE_CELLS;
     const free = g.blocker === null;
@@ -5111,9 +5134,17 @@ export class Simulation {
       const tail = to > from ? findPath(g, trip[to]!, goal, { maxExpanded: PATH_BUDGET }) : null;
       if (head && tail) return [...head, ...trip.slice(from + 1, to), ...tail];
     }
+    const sameRegions = this.pathRegions.find((r) => r.slot === slot && r.naval === g.naval && r.free === free && r.version === g.occupancyVersion);
+    const apart = (labels: Int32Array) => labels[g.index(start.cx, start.cy)]! > 0 && labels[g.index(start.cx, start.cy)] !== labels[g.index(goal.cx, goal.cy)];
+    if (sameRegions && apart(sameRegions.labels)) return null;
     const short = findPath(g, start, goal, { maxExpanded: PATH_BUDGET });
     if (short) return short;
-    const cells = findPath(g, start, goal, { weight: 1.45 });
+    let labels = sameRegions?.labels;
+    if (!labels) {
+      labels = connectedRegions(g);
+      this.pathRegions.push({ slot, naval: g.naval, free, version: g.occupancyVersion, labels });
+    }
+    const cells = apart(labels) ? null : findPath(g, start, goal, { weight: 1.45 });
     this.longPaths.push({ slot, naval: g.naval, free, start, goal, cells });
     return cells;
   }
@@ -5492,6 +5523,7 @@ export class Simulation {
   private digOreCell(i: number): void {
     const d = this.deposits.deposits[this.deposits.cellDeposit[i] ?? -1];
     if (d && d.cells.length) d.remaining = Math.max(0, d.remaining - d.initial / d.cells.length);
+    if (this.deposits.cellDeposit[i] !== -1) this.dugOre.push(i);
     this.deposits.cellDeposit[i] = -1;
   }
 

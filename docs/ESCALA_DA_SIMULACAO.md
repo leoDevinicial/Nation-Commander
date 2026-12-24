@@ -94,4 +94,8 @@ procurando lugar para construir (37% do tempo) e contas refeitas do zero a cada 
 Prova: nove partidas inteiras (os sete tipos de mapa, 2 a 6 nações, três dificuldades) com o hash de todas as ordens da
 IA, todos os eventos e o estado final iguais antes e depois, além do `sim-escala.ts hash`.
 
+**Destino sem caminho.** Uma ordem para uma ilha ou um continente sem ligação procurava no mapa inteiro antes de desistir
+(até ~100 ms no mapa Europa). Quando a busca comum falha, `connectedRegions` pinta as regiões ligadas (~8 ms, uma vez por
+tick) e a resposta sai dali; `findPath` também reaproveita a memória de trabalho. Mesmos caminhos (269 buscas comparadas).
+
 **Regra para quem mexer:** `sim.units` e `sim.buildings` devolvem a lista guardada. Só leitura: copie antes de ordenar ou mudar.

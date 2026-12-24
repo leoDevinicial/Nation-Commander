@@ -96,6 +96,8 @@ export interface ZoneSave {
   tax: ZoneTax[];
   heat: number[];
   growth?: Record<number, Record<ZoneKind, number>>[];
+  /** Lotes com luz agora (24/12: sem isto ficavam às escuras até a próxima conta da rede). */
+  lit?: number[];
 }
 
 /** Números de uma cidade para o zoneamento (o que o painel mostra). */
@@ -630,6 +632,7 @@ export class ZoneSystem {
       tax: this.tax.map((t) => ({ ...t })),
       heat: [...this.heat],
       growth: this.growth.map((g) => JSON.parse(JSON.stringify(g ?? {})) as Record<number, Record<ZoneKind, number>>),
+      lit: [...this.litLots],
     };
   }
 
@@ -637,12 +640,14 @@ export class ZoneSystem {
     this.zones.clear();
     this.lots.clear();
     this.cover.clear();
+    this.litLots.clear();
     if (!s) return;
     for (const [i, owner, kind] of s.zones) this.zones.set(i, { owner, kind });
     for (const [i, l] of s.lots) this.placeLot(i, { ...l });
     this.tax = s.tax.map((t) => ({ ...t }));
     this.heat = [...s.heat];
     this.growth = (s.growth ?? []).map((g) => JSON.parse(JSON.stringify(g ?? {})) as Record<number, Record<ZoneKind, number>>);
+    for (const i of s.lit ?? []) if (this.lots.has(i)) this.litLots.add(i);
     this.version++;
   }
 }
