@@ -262,6 +262,8 @@ LOOPS = [
     ('motor-rodas-2', 'motor-rodas/motor-rodas-2', 1.5, 6.0, 0.5, -20, False, False),
     # motor do caminhão de 1914 (Grande Guerra): 16 s, para a repetição não aparecer
     ('epoca-motor-m1914', 'grande-guerra/krupp-m1914-motor', 1.5, 17.5, 0.8, -20, False, False),
+    # esteira e motor do FT-17: a gravação cai ~7 dB no meio; quase inteira, nivelada
+    ('epoca-ft17-esteira', 'grande-guerra/renault-ft17-esteira', 1.0, 14.4, 0.8, -20, False, False, True),
     # máquinas do Minas Geraes: a gravação cresce e some 10 dB (passagem); o trecho forte, nivelado
     ('epoca-minas-geraes-motor', 'grande-guerra/minas-geraes-motor', 5.0, 15.5, 0.8, -20, False, False, True),
     # zepelim: motores em cruzeiro ouvidos de fora e a casa de máquinas ouvida de perto (gravações já uniformes)

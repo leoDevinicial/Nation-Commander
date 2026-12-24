@@ -4652,11 +4652,11 @@ export class GameRuntime {
    */
   private updateEngineSound(): void {
     const L = { x: this.cameraCtl.target.x, y: this.cameraCtl.target.z, dist: this.cameraCtl.distance, yaw: this.cameraCtl.yaw };
-    const sum: Record<EngineClass, { g: number; p: number }> = { tracked: { g: 0, p: 0 }, wheeled: { g: 0, p: 0 }, epoch_wheeled: { g: 0, p: 0 }, naval: { g: 0, p: 0 }, battleship: { g: 0, p: 0 }, zeppelin: { g: 0, p: 0 }, zeppelin_near: { g: 0, p: 0 }, construction: { g: 0, p: 0 } };
+    const sum: Record<EngineClass, { g: number; p: number }> = { tracked: { g: 0, p: 0 }, wheeled: { g: 0, p: 0 }, epoch_wheeled: { g: 0, p: 0 }, epoch_tracked: { g: 0, p: 0 }, naval: { g: 0, p: 0 }, battleship: { g: 0, p: 0 }, zeppelin: { g: 0, p: 0 }, zeppelin_near: { g: 0, p: 0 }, construction: { g: 0, p: 0 } };
     if (!this.paused)
       for (const u of this.units.values()) {
-        // Grande Guerra: o blindado e o caminhão antiaéreo de 1914 têm o motor da época
-        const k: EngineClass | undefined = EPOCH_ENGINES.has(u.visual.modelKey) ? 'epoch_wheeled' : ENGINE_CLASS[u.visual.type];
+        // Grande Guerra: motor e esteira do FT-17; o blindado e os caminhões de 1914 dividem outro motor da época
+        const k: EngineClass | undefined = u.visual.modelKey === 'tank~w1' ? 'epoch_tracked' : EPOCH_ENGINES.has(u.visual.modelKey) ? 'epoch_wheeled' : ENGINE_CLASS[u.visual.type];
         if (!k || Math.abs(u.curr.x - u.prev.x) + Math.abs(u.curr.y - u.prev.y) < 0.01) continue;
         const sp = spatialMix(L, u.curr.x, u.curr.y);
         if (!sp) continue;
@@ -4696,7 +4696,7 @@ export class GameRuntime {
     }
     for (const id of this.buildProgress.keys()) if (!this.buildings.has(id)) this.buildProgress.delete(id);
     const mix = (s: { g: number; p: number }) => ({ level: 1 - Math.exp(-s.g * 0.9), pan: s.g > 0 ? s.p / s.g : 0 });
-    audio.setEngines({ tracked: mix(sum.tracked), wheeled: mix(sum.wheeled), epoch_wheeled: mix(sum.epoch_wheeled), naval: mix(sum.naval), battleship: mix(sum.battleship), zeppelin: mix(sum.zeppelin), zeppelin_near: mix(sum.zeppelin_near), construction: mix(sum.construction) });
+    audio.setEngines({ tracked: mix(sum.tracked), wheeled: mix(sum.wheeled), epoch_wheeled: mix(sum.epoch_wheeled), epoch_tracked: mix(sum.epoch_tracked), naval: mix(sum.naval), battleship: mix(sum.battleship), zeppelin: mix(sum.zeppelin), zeppelin_near: mix(sum.zeppelin_near), construction: mix(sum.construction) });
   }
 
   /** Sons de um evento da simulação (o serviço descarta o que está longe ou excede as vozes). */

@@ -24,7 +24,8 @@ Nos tanques de hoje a saia esconde a esteira. Aqui ela fica à vista, então cad
 ### Movimento, tiro e som
 - Classe `light_tank`: quase sem suspensão, cabeceia e treme mais. A velocidade na partida é a mesma do tanque.
 - Disparo `light_gun`: clarão e recuo menores; a granada chega no mesmo tempo da simulação (`SHOT_SPEED.apfsds`). Dano igual.
-- Som `light_gun`: gravação do responsável (`epoca-renault-ft17`). Sem a voz da tripulação no rádio.
+- Som `light_gun`: gravação do responsável (`epoca-renault-ft17`).
+- Som andando `epoch_tracked` (24/12): motor e esteira gravados pelo responsável (`epoca-ft17-esteira`), só com o tanque em movimento. Sem a voz da tripulação no rádio.
 - Pacotes de modernização não aparecem no modelo (rádio digital e mira térmica não cabem em 1917).
 
 Orçamento: 6,4 mil triângulos no padrão, pouco acima da meta de 6 mil: a esteira inteira à vista custa 1,7 mil. Teste em

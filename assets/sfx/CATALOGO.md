@@ -922,6 +922,7 @@ Originais em `originais/grande-guerra/`. Só tocam na Grande Guerra; o jogo norm
 | `epoca-belleville-{1,2}.mp3` | `belleville-rajada` | 2,475–4,1 s e 0,45–2,0 s | rajada de ~0,6 s do blindado (`belleville_mg`), duas variações |
 | `epoca-vickers-{1,2,3}.mp3` | `vickers-rajada` | 4,72–6,2 s; 0,105–0,665 s + 5,34–6,2 s; 2,265–2,855 s + 5,34–6,2 s | rajada de 8 tiros da Equipe de Metralhadora (`vickers_mg`); as três terminam na cauda natural da gravação (`BURSTS`) |
 | `epoca-motor-m1914.mp3` | `krupp-m1914-motor` | laço de 16 s | motor do Krupp-Daimler e do Belleville (`epoch_wheeled`) |
+| `epoca-ft17-esteira.mp3` | `renault-ft17-esteira` (24/12, 15,0 s) | laço de 13,4 s (1,0–14,4 s), volume nivelado | FT-17 andando (`epoch_tracked`); a gravação caía ~7 dB no meio |
 | `epoca-snipe-decolando.mp3` | `sopwith-snipe-decolando` | 3,65–12,0 s, fade 2,5 s | decolagem do Sopwith Snipe (`biplane_takeoff`); passa pelo ouvido aos ~2,5 s, quando a esquadrilha sai do chão |
 | `epoca-snipe-voando.mp3` | `sopwith-snipe-voando` | 0,3–14,7 s | motor em cruzeiro, no sobrevoo (`biplane`, com `pass` de 6 s) |
 | `epoca-handley-decolando.mp3` | `handley-page-decolando` | 8,0–19,5 s, fade 3,5 s | decolagem do Handley Page V/1500 (`epoch_bomber_takeoff`); mais forte dos ~3 aos 5 s, com os aviões saindo do chão |
@@ -935,4 +936,5 @@ Originais em `originais/grande-guerra/`. Só tocam na Grande Guerra; o jogo norm
 
 Os recortes ficam em nível baixo (−21 a −28 dB médios) para o limitador não achatar o estalo; o volume final vem do ganho no
 `SAMPLES`, medido no motor de áudio do jogo contra o som que cada um substituiu. Ainda com som de hoje no modo: fuzil da
-infantaria (`bolt_rifle`) e a esteira do FT-17.
+infantaria (`bolt_rifle`), metralhadora dos aviões, obuseiro de 9,2 polegadas, canhão e carga de profundidade do Wickes, torpedo
+do U-35 e motores do Wickes, do U-35 e dos navios civis.

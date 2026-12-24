@@ -107,7 +107,7 @@ export type MissileCue = 'prepare' | 'armed' | 'authorize';
 
 /** Som de trabalho de cada edifício (os demais usam o zumbido genérico). */
 /** Laços de atividade no mapa: motores (lote 36: lagarta, rodas, navio) e obras em andamento (lote 38). */
-export type EngineClass = 'tracked' | 'wheeled' | 'epoch_wheeled' | 'naval' | 'battleship' | 'zeppelin' | 'zeppelin_near' | 'construction';
+export type EngineClass = 'tracked' | 'wheeled' | 'epoch_wheeled' | 'epoch_tracked' | 'naval' | 'battleship' | 'zeppelin' | 'zeppelin_near' | 'construction';
 export type ProductionSound = 'saw' | 'quarry' | 'mine' | 'factory' | 'pump' | 'farm' | 'jet_idle' | 'port' | 'office' | 'hum';
 export const PRODUCTION_SOUND: Record<string, ProductionSound> = {
   sawmill: 'saw',
@@ -239,6 +239,7 @@ const SFX = {
   belleville: ['epoca-belleville-1', 'epoca-belleville-2'],
   vickers: ['epoca-vickers-1', 'epoca-vickers-2', 'epoca-vickers-3'],
   engineEpoch: ['epoca-motor-m1914'],
+  engineFt17: ['epoca-ft17-esteira'],
   // encouraçado Minas Geraes (gravações do responsável): quatro disparos e as máquinas
   battleshipGun: ['epoca-minas-geraes-1', 'epoca-minas-geraes-2', 'epoca-minas-geraes-3', 'epoca-minas-geraes-4'],
   engineBattleship: ['epoca-minas-geraes-motor'],
@@ -483,8 +484,8 @@ const DRONE_ONBOARD_GAIN = 1;
  * Laço de cada classe de motor e o volume com a mixagem cheia (`level` 1, uma coluna inteira perto da câmera): no
  * nível médio da chuva gravada, bem abaixo dos tiros (`calibrar.cjs`). O apito fica na energia de um tiro de tanque.
  */
-const ENGINE_SFX: Record<EngineClass, string[]> = { tracked: SFX.engineTracked, wheeled: SFX.engineWheeled, epoch_wheeled: SFX.engineEpoch, naval: SFX.shipUnderway, battleship: SFX.engineBattleship, zeppelin: SFX.engineZeppelin, zeppelin_near: SFX.engineZeppelinNear, construction: SFX.construction };
-const ENGINE_GAIN: Record<EngineClass, number> = { tracked: 0.45, wheeled: 0.45, epoch_wheeled: 0.55, naval: 0.45, battleship: 0.6, zeppelin: 0.6, zeppelin_near: 0.5, construction: 0.4 };
+const ENGINE_SFX: Record<EngineClass, string[]> = { tracked: SFX.engineTracked, wheeled: SFX.engineWheeled, epoch_wheeled: SFX.engineEpoch, epoch_tracked: SFX.engineFt17, naval: SFX.shipUnderway, battleship: SFX.engineBattleship, zeppelin: SFX.engineZeppelin, zeppelin_near: SFX.engineZeppelinNear, construction: SFX.construction };
+const ENGINE_GAIN: Record<EngineClass, number> = { tracked: 0.45, wheeled: 0.45, epoch_wheeled: 0.55, epoch_tracked: 0.5, naval: 0.45, battleship: 0.6, zeppelin: 0.6, zeppelin_near: 0.5, construction: 0.4 };
 const SHIP_HORN_GAIN = 0.6;
 /** A onda do tsunami: forte, mas abaixo da explosão nuclear que vem logo antes. */
 const TSUNAMI_GAIN = 0.8;
@@ -3649,7 +3650,7 @@ export class AudioService {
     if (!this.ready || !this.useSamples) return;
     const ctx = this.ctx!;
     const t = ctx.currentTime;
-    for (const k of ['tracked', 'wheeled', 'epoch_wheeled', 'naval', 'battleship', 'zeppelin', 'zeppelin_near', 'construction'] as EngineClass[]) {
+    for (const k of ['tracked', 'wheeled', 'epoch_wheeled', 'epoch_tracked', 'naval', 'battleship', 'zeppelin', 'zeppelin_near', 'construction'] as EngineClass[]) {
       const m = mix[k] ?? { level: 0, pan: 0 };
       let e = this.engines.get(k);
       if (!e) {
