@@ -212,8 +212,14 @@ const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
   cargo_ship: 'naval',
   fishing_boat: 'naval',
 };
-/** Veículos a motor de 1914 (o FT-17 tem o som próprio, `epoch_tracked`). */
-const EPOCH_ENGINES: ReadonlySet<string> = new Set(['mobile_aa~w1', 'apc~w1', 'towed_artillery~w1']);
+/** Motores de 1914 com gravação própria; o blindado e os caminhões dividem o mesmo. */
+const EPOCH_ENGINES: Partial<Record<string, EngineClass>> = {
+  'tank~w1': 'epoch_tracked',
+  'mobile_aa~w1': 'epoch_wheeled',
+  'apc~w1': 'epoch_wheeled',
+  'towed_artillery~w1': 'epoch_wheeled',
+  'frigate~w1': 'destroyer',
+};
 const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'towed_artillery', 'rocket_artillery', 'mobile_aa']);
 const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.3, mbt: 0.36, artillery: 0.46, towed_artillery: 0.42, rocket_artillery: 0.07, battleship: 0.5 };
 
@@ -4652,11 +4658,10 @@ export class GameRuntime {
    */
   private updateEngineSound(): void {
     const L = { x: this.cameraCtl.target.x, y: this.cameraCtl.target.z, dist: this.cameraCtl.distance, yaw: this.cameraCtl.yaw };
-    const sum: Record<EngineClass, { g: number; p: number }> = { tracked: { g: 0, p: 0 }, wheeled: { g: 0, p: 0 }, epoch_wheeled: { g: 0, p: 0 }, epoch_tracked: { g: 0, p: 0 }, naval: { g: 0, p: 0 }, battleship: { g: 0, p: 0 }, zeppelin: { g: 0, p: 0 }, zeppelin_near: { g: 0, p: 0 }, construction: { g: 0, p: 0 } };
+    const sum: Record<EngineClass, { g: number; p: number }> = { tracked: { g: 0, p: 0 }, wheeled: { g: 0, p: 0 }, epoch_wheeled: { g: 0, p: 0 }, epoch_tracked: { g: 0, p: 0 }, destroyer: { g: 0, p: 0 }, naval: { g: 0, p: 0 }, battleship: { g: 0, p: 0 }, zeppelin: { g: 0, p: 0 }, zeppelin_near: { g: 0, p: 0 }, construction: { g: 0, p: 0 } };
     if (!this.paused)
       for (const u of this.units.values()) {
-        // Grande Guerra: motor e esteira do FT-17; o blindado e os caminhões de 1914 dividem outro motor da época
-        const k: EngineClass | undefined = u.visual.modelKey === 'tank~w1' ? 'epoch_tracked' : EPOCH_ENGINES.has(u.visual.modelKey) ? 'epoch_wheeled' : ENGINE_CLASS[u.visual.type];
+        const k = EPOCH_ENGINES[u.visual.modelKey] ?? ENGINE_CLASS[u.visual.type];
         if (!k || Math.abs(u.curr.x - u.prev.x) + Math.abs(u.curr.y - u.prev.y) < 0.01) continue;
         const sp = spatialMix(L, u.curr.x, u.curr.y);
         if (!sp) continue;
@@ -4696,7 +4701,7 @@ export class GameRuntime {
     }
     for (const id of this.buildProgress.keys()) if (!this.buildings.has(id)) this.buildProgress.delete(id);
     const mix = (s: { g: number; p: number }) => ({ level: 1 - Math.exp(-s.g * 0.9), pan: s.g > 0 ? s.p / s.g : 0 });
-    audio.setEngines({ tracked: mix(sum.tracked), wheeled: mix(sum.wheeled), epoch_wheeled: mix(sum.epoch_wheeled), epoch_tracked: mix(sum.epoch_tracked), naval: mix(sum.naval), battleship: mix(sum.battleship), zeppelin: mix(sum.zeppelin), zeppelin_near: mix(sum.zeppelin_near), construction: mix(sum.construction) });
+    audio.setEngines({ tracked: mix(sum.tracked), wheeled: mix(sum.wheeled), epoch_wheeled: mix(sum.epoch_wheeled), epoch_tracked: mix(sum.epoch_tracked), destroyer: mix(sum.destroyer), naval: mix(sum.naval), battleship: mix(sum.battleship), zeppelin: mix(sum.zeppelin), zeppelin_near: mix(sum.zeppelin_near), construction: mix(sum.construction) });
   }
 
   /** Sons de um evento da simulação (o serviço descarta o que está longe ou excede as vozes). */
@@ -4751,7 +4756,8 @@ export class GameRuntime {
                                 : 'rifle'
           : 'tower';
         if (e.depth) {
-          // carga de profundidade: só a explosão submersa (a gravação espera 1 s por conta própria)
+          // carga de profundidade: o disparo do lançador e, no alvo, a explosão submersa (a gravação espera 1 s por conta própria)
+          audio.playAt('depth_launcher', e.from.x, e.from.y);
           setTimeout(() => {
             if (!this.disposed) audio.playAt('torpedo_hit', e.to.x, e.to.y);
           }, Math.max(0, DEPTH_CHARGE.flight / this.speed - 1) * 1000);

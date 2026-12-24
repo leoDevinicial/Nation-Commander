@@ -182,7 +182,9 @@ triângulos. Na tela o nome é **Contratorpedeiro** (`unitName` em `src/ui/epoch
   `DEPTH_CHARGE` (`shared/sim/ballistics.ts`) dá 130 de dano a cada 3,5 s, alcance 4, explosão 2 s depois. O navio persegue, chega perto e
   dá o bordo (o lançador joga para os lados). Evento `shot` com `depth`; desenho em `render/water/DepthCharges.ts`. O encouraçado, as
   torres e a fragata de hoje seguem sem atingir submarino. A IA responde a submarino inimigo com até 2 contratorpedeiros.
-- **Só visual:** os tubos de torpedo. Som: canhão naval e explosão submersa que o jogo já tinha.
+- **Só visual:** os tubos de torpedo.
+- **Som** (24/12, gravações do responsável): máquinas em laço (`destroyer`, só andando) e o disparo do lançador de cargas
+  (`depth_launcher`); a explosão submersa no alvo e o canhão são os que o jogo já tinha.
 - Testes: `shared/test/destroyerEpoch.test.ts` e `src/test/wickesEpoca.test.ts`.
 
 ## 11. Zepelim (23/12)

@@ -923,6 +923,8 @@ Originais em `originais/grande-guerra/`. Só tocam na Grande Guerra; o jogo norm
 | `epoca-vickers-{1,2,3}.mp3` | `vickers-rajada` | 4,72–6,2 s; 0,105–0,665 s + 5,34–6,2 s; 2,265–2,855 s + 5,34–6,2 s | rajada de 8 tiros da Equipe de Metralhadora (`vickers_mg`); as três terminam na cauda natural da gravação (`BURSTS`) |
 | `epoca-motor-m1914.mp3` | `krupp-m1914-motor` | laço de 16 s | motor do Krupp-Daimler e do Belleville (`epoch_wheeled`) |
 | `epoca-aviao-mg-{1,2,3}.mp3` | `aviao-metralhadora` (24/12, 12,0 s) | 0,05–0,952 s + 1,592–2,18 s; 2,2–3,093 s + 3,603–4,7 s; 0,672–2,18 s | metralhadora dos aviões (`biplane_mg`), no combate aéreo e no rasante: 14 tiros em ~1 s, no ritmo dos traçantes; a terceira rajada da gravação é mais lenta e ficou de fora |
+| `epoca-wickes-lancador.mp3` | `wickes-lancador-de-profundidade` (24/12, 8,0 s) | 0,17–3,4 s, fade 1,7 s | lançador de cargas de profundidade do Wickes (`depth_launcher`); a explosão no alvo segue a `torpedo_hit` |
+| `epoca-wickes-motor.mp3` | `wickes-motor` (24/12, 30,0 s) | laço de 20 s (2,5–22,5 s) | máquinas do Wickes andando (`destroyer`) |
 | `epoca-ft17-esteira.mp3` | `renault-ft17-esteira` (24/12, 15,0 s) | laço de 13,4 s (1,0–14,4 s), volume nivelado | FT-17 andando (`epoch_tracked`); a gravação caía ~7 dB no meio |
 | `epoca-snipe-decolando.mp3` | `sopwith-snipe-decolando` | 3,65–12,0 s, fade 2,5 s | decolagem do Sopwith Snipe (`biplane_takeoff`); passa pelo ouvido aos ~2,5 s, quando a esquadrilha sai do chão |
 | `epoca-snipe-voando.mp3` | `sopwith-snipe-voando` | 0,3–14,7 s | motor em cruzeiro, no sobrevoo (`biplane`, com `pass` de 6 s) |
@@ -937,5 +939,5 @@ Originais em `originais/grande-guerra/`. Só tocam na Grande Guerra; o jogo norm
 
 Os recortes ficam em nível baixo (−21 a −28 dB médios) para o limitador não achatar o estalo; o volume final vem do ganho no
 `SAMPLES`, medido no motor de áudio do jogo contra o som que cada um substituiu. Ainda com som de hoje no modo: fuzil da
-infantaria (`bolt_rifle`), obuseiro de 9,2 polegadas, canhão e carga de profundidade do Wickes, torpedo
-do U-35 e motores do Wickes, do U-35 e dos navios civis.
+infantaria (`bolt_rifle`), obuseiro de 9,2 polegadas, canhão do Wickes, torpedo
+do U-35 e motores do U-35 e dos navios civis.
