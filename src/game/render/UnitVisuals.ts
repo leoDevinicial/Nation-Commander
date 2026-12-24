@@ -1667,8 +1667,20 @@ export class UnitVisual {
     return Math.max(0, 0.42 + this.body.position.y);
   }
 
+  /**
+   * Fora do quadro (24/12): a tropa inteira deixa de ser desenhada. As malhas em lote dos soldados, rodas e esteiras não
+   * têm corte próprio (a caixa delas não acompanha a pose), então antes todas as tropas do mapa iam para a placa.
+   */
+  offscreen = false;
+  setOffscreen(v: boolean): void {
+    if (v === this.offscreen) return;
+    this.offscreen = v;
+    this.group.visible = !v;
+  }
+
   beginDeath(): void {
     if (this.death) return;
+    this.setOffscreen(false);
     this.death = { t: 0, tilt: 0.25 + Math.random() * 0.25, side: Math.random() < 0.5 ? -1 : 1 };
     this.ring.visible = false;
     this.refitRing.visible = false;

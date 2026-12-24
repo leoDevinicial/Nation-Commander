@@ -27,7 +27,7 @@ const glass = () =>
   sharedMaterial('drone-glass', () => new THREE.MeshStandardMaterial({ color: '#0a1016', roughness: 0.05, metalness: 0.9, emissive: '#0d2233', emissiveIntensity: 0.6 }));
 const led = () => sharedMaterial('drone-led', () => new THREE.MeshBasicMaterial({ color: '#e8f4ff' }));
 const blurMat = () =>
-  sharedMaterial('drone-blur', () => new THREE.MeshBasicMaterial({ color: '#2a2f35', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+  sharedMaterial('drone-blur', () => new THREE.MeshBasicMaterial({ color: '#2a2f35', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
 
 function add(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, shadow = false): THREE.Mesh {
   const m = new THREE.Mesh(geo, mat);

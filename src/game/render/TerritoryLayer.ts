@@ -17,7 +17,7 @@ export class TerritoryLayer {
   private readonly texture: THREE.CanvasTexture;
   private readonly fill: THREE.Mesh;
   private borders: THREE.Mesh | null = null;
-  private readonly borderMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+  private readonly borderMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
 
   constructor(
     private readonly width: number,

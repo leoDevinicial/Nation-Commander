@@ -104,6 +104,7 @@ import { Kaics, probeCapabilities } from './perf/kaics.ts';
 import { KGPS_CONFIG, Kgps, localGainStore, localProfileStore } from './perf/kgps.ts';
 import { gainKey, profileKey, targetFor, type TargetPolicy } from './perf/device.ts';
 import { MemoryWatch } from './perf/memory.ts';
+import { ProgramKeeper } from './perf/programKeeper.ts';
 import { buildReport } from './perf/report.ts';
 import { GpuTimer } from './perf/gpuTimer.ts';
 import { isPreset, localAdvisorStore, recordSession } from './perf/advisor.ts';
@@ -172,6 +173,10 @@ const COLLAPSE_PIXEL_RATIO = 0.45;
 /** Níveis dos botões do KAICS (o primeiro só no colapso): sombras e animação das tropas distantes. */
 const SHADOW_EVERY = [8, 2, 1];
 const FAR_ANIM_EVERY = [4, 2, 1];
+/** Tropa fora do quadro: anima a cada 3 quadros. */
+const OFFSCREEN_ANIM_EVERY = 3;
+/** Folga do corte (raio em volta da tropa): cobre o tamanho do modelo, a sombra comprida e o reflexo na água. */
+const CULL_RADIUS = { land: 10, naval: 20 } as const;
 /** Ultra+: quanto as sombras de nuvens escurecem a luz direta do sol (0–1). */
 const CLOUD_SHADOW_STRENGTH = 0.42;
 /** Peça que tapa o flare: malha opaca e visível (nem sprite, nem vidro, nem brilho). */
@@ -246,6 +251,8 @@ export class GameRuntime {
   /** Tempo de GPU por quadro (só onde o navegador oferece a extensão de temporização). */
   private gpuTimer: GpuTimer | null = null;
   /** Pré-aquecimento de shaders (R-SHD-02): números para o painel e o relatório. */
+  /** Programas de vídeo compilados não são apagados enquanto a partida dura (24/12). */
+  private readonly programs = new ProgramKeeper();
   private prewarmInfo: { enabled: boolean; materials: number; programs: number; ms: number | null } = { enabled: false, materials: 0, programs: 0, ms: null };
   /** Travadas e congelamentos nos primeiros 60 s depois do carregamento (R-SHD-02). */
   private firstMinute: { start: number; hitches: number; stalls: number; done: boolean } | null = null;
@@ -2398,7 +2405,9 @@ export class GameRuntime {
       v.setSelected(selected);
       // na visão aproximada a barra de vida (em escala do mundo) cobriria a tela: fica só no painel
       const far = farR !== Infinity && (v.renderPos.x - camT.x) ** 2 + (v.renderPos.y - camT.z) ** 2 > farR * farR;
-      const animate = !far || (this.frameNo + (t.snap.id >>> 0)) % this.farAnimEvery === 0;
+      // fora do quadro a pose só precisa estar pronta quando a tropa voltar (a folga do corte é larga)
+      const every = v.offscreen ? Math.max(OFFSCREEN_ANIM_EVERY, this.farAnimEvery) : far ? this.farAnimEvery : 1;
+      const animate = every === 1 || (this.frameNo + (t.snap.id >>> 0)) % every === 0;
       v.setDescent(t.snap.descent, t.snap.descentSecs, dt);
       v.setLay(t.snap.lay, t.snap.aim);
       v.update(dt, t.snap.activity === 'moving' || t.snap.activity === 'chasing', aim, frac, (selected || frac < 0.999) && !this.cameraCtl.closeUp, this.camera, t.snap.activity === 'attacking', animate);
@@ -2562,8 +2571,10 @@ export class GameRuntime {
       }
       this.frameNo++;
       this.effects.flares.update(this.paused ? 0 : dt, this.camera, climateUniforms.uNight.value);
+      this.cullUnits();
       if (this.postFx && this.postFxOn && this.postFx.needed) this.postFx.render();
       else this.renderer.render(this.scene, this.camera);
+      this.programs.hold(this.renderer.info.programs);
       // ar quente: o pós-processamento já leu (ou não está ligado); o próximo quadro começa vazio
       heatSources.length = 0;
       // medições extras depois do quadro principal (o mapa de sombra já existe e está atualizado)
@@ -3440,6 +3451,23 @@ export class GameRuntime {
   /** Dados para o minimapa (chamado pelo componente em baixa frequência). */
   /** Ataques recentes às nossas forças (03/11): o minimapa pulsa em vermelho no lugar por alguns segundos. */
   readonly attackPings: { x: number; y: number; at: number }[] = [];
+
+  private readonly viewM = new THREE.Matrix4();
+  private readonly viewFrustum = new THREE.Frustum();
+  private readonly viewSphere = new THREE.Sphere();
+
+  /** Tira do desenho as tropas fora do quadro, com a câmera já no lugar final deste quadro (24/12). */
+  private cullUnits(): void {
+    this.camera.updateMatrixWorld();
+    this.viewFrustum.setFromProjectionMatrix(this.viewM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+    for (const t of this.units.values()) {
+      const v = t.visual;
+      this.viewSphere.center.copy(v.group.position);
+      this.viewSphere.radius = UNITS[t.snap.type].naval ? CULL_RADIUS.naval : CULL_RADIUS.land;
+      // selecionada: o anel e o leque de tiro podem alcançar o quadro; descendo de paraquedas: a cúpula fica bem acima
+      v.setOffscreen(!this.selection.has(t.snap.id) && t.snap.descent === undefined && !this.viewFrustum.intersectsSphere(this.viewSphere));
+    }
+  }
 
   minimapData() {
     const units: { x: number; y: number; owner: number; selected: boolean }[] = [];
@@ -5781,7 +5809,7 @@ export class GameRuntime {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    this.powerArea = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#f2d24c', transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide }));
+    this.powerArea = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#f2d24c', transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
     this.powerArea.renderOrder = 3;
     this.scene.add(this.powerArea);
   }

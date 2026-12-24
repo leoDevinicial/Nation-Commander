@@ -518,8 +518,8 @@ export class TowedRig {
   }
 }
 
-const fanFill = new THREE.MeshBasicMaterial({ color: '#d9b45a', transparent: true, opacity: 0.1, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
-const fanEdge = new THREE.MeshBasicMaterial({ color: '#d9b45a', transparent: true, opacity: 0.55, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+const fanFill = new THREE.MeshBasicMaterial({ color: '#d9b45a', transparent: true, opacity: 0.1, depthWrite: false, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true });
+const fanEdge = new THREE.MeshBasicMaterial({ color: '#d9b45a', transparent: true, opacity: 0.55, depthWrite: false, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true });
 
 /**
  * Leque do setor de tiro no chão, no referencial da carreta (+x para onde o cano aponta com a parte de cima centrada):

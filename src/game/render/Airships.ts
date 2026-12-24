@@ -230,7 +230,7 @@ export class Airships {
     }
     skin.add(rudder, elevator);
     discGeo ??= new THREE.CircleGeometry(1, 24).rotateY(Math.PI / 2);
-    discMat ??= new THREE.MeshBasicMaterial({ color: '#c9b48c', transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide });
+    discMat ??= new THREE.MeshBasicMaterial({ color: '#c9b48c', transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
     const props = m.props.map((p) => {
       const node = layer(m.prop);
       node.position.set(...p.at);
@@ -471,7 +471,11 @@ export class Airships {
   }
 
   private setOpacity(s: Ship, o: number): void {
-    for (const m of s.mats) m.opacity = o;
+    for (const m of s.mats) {
+      m.opacity = o;
+      // opaco e inteiro, uma passada basta (a profundidade resolve); translúcido, o avesso é desenhado antes
+      m.forceSinglePass = o > 0.998 && s.burn.value.y < 0;
+    }
     s.glass.opacity = 0.62 * o;
   }
 

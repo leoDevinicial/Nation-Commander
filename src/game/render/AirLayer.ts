@@ -214,7 +214,7 @@ function shadowMaterial(): THREE.MeshBasicMaterial {
 
 let ribbonMat: THREE.MeshBasicMaterial | null = null;
 function ribbonMaterial(): THREE.MeshBasicMaterial {
-  return (ribbonMat ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  return (ribbonMat ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
 }
 let shadowMat: THREE.MeshBasicMaterial | null = null;
 let shadowGeo: THREE.PlaneGeometry | null = null;
@@ -536,8 +536,8 @@ function flameMesh(): THREE.Group {
     flameGeo.rotateZ(Math.PI / 2);
     flameGeo.translate(-1, 0, 0);
     flameMats.push(
-      new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
-      new THREE.MeshBasicMaterial({ color: '#fff4d6', transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }),
+      new THREE.MeshBasicMaterial({ color: '#fff4d6', transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }),
     );
   }
   const g = new THREE.Group();
@@ -557,7 +557,7 @@ let discGeo: THREE.CircleGeometry | null = null;
 let discMat: THREE.MeshBasicMaterial | null = null;
 function propDisc(): THREE.Mesh {
   discGeo ??= new THREE.CircleGeometry(1, 28).rotateY(Math.PI / 2);
-  discMat ??= new THREE.MeshBasicMaterial({ color: '#c9b48c', transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide });
+  discMat ??= new THREE.MeshBasicMaterial({ color: '#c9b48c', transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   return new THREE.Mesh(discGeo, discMat);
 }
 
@@ -616,7 +616,7 @@ function meshes(l: ModelLayers, owner: number, shadow: boolean): THREE.Group {
 
 /** Anel no chão; `width` é a espessura relativa ao raio 1. */
 function ring(color: string, opacity: number, width = 0.08): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.RingGeometry(1 - width, 1, 96), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(new THREE.RingGeometry(1 - width, 1, 96), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
   m.rotation.x = -Math.PI / 2;
   m.renderOrder = 18;
   m.visible = false;
