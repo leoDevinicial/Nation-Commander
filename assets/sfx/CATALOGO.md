@@ -940,6 +940,7 @@ Originais em `originais/grande-guerra/`. Só tocam na Grande Guerra; o jogo norm
 | `epoca-zepelim-passagem.mp3` | `zepelim-passagem` | 3,5–20,5 s, fade 3,5 s | chegada do zepelim inimigo (`zeppelin_pass`): uma vez, ao ser avistado, de qualquer parte do mapa |
 
 Os recortes ficam em nível baixo (−21 a −28 dB médios) para o limitador não achatar o estalo; o volume final vem do ganho no
-`SAMPLES`, medido no motor de áudio do jogo contra o som que cada um substituiu. Ainda com som de hoje no modo: fuzil da
-infantaria (`bolt_rifle`), obuseiro de 9,2 polegadas, canhão do Wickes, lançamento
-do torpedo do U-35 e motores dos navios civis.
+`SAMPLES`, medido no motor de áudio do jogo contra o som que cada um substituiu. O obuseiro de
+9,2 polegadas usa o tiro do D-30 (`towed_d30`), por escolha do responsável (24/12). Ficam com som do jogo normal, sem
+gravação nova prevista: fuzil da infantaria (`bolt_rifle`), canhão do convés do Wickes, lançamento do torpedo do U-35 e
+motores dos navios civis. Falta só a música.
