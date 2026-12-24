@@ -16,7 +16,8 @@ Página só por link direto com contas registradas, jogadores online, partidas d
 
 - O token fica depois do `#`: o navegador não o envia ao site nem a logs; a página o manda só no cabeçalho
   `Authorization: Bearer` para o `GET /stats` de cada região (`VITE_GAME_SERVERS`).
-- Sem token ou com token errado, a página mostra só "Página não encontrada." Não há link para ela no jogo, ela pede
+- Sem token ou com token errado, a página mostra só um campo "Chave de acesso" e o motivo da recusa (24/12: antes dizia
+  "Página não encontrada", não lia a chave completada depois no endereço e insistia na errada até bloquear). Não há link para ela no jogo, ela pede
   para não ser indexada (`X-Robots-Tag` e meta `robots`) e não conecta ao jogo nem faz login.
 - Errar o token 10 vezes em 10 min bloqueia o IP por um tempo (429). Comparação em tempo constante.
 - Só números agregados: nenhum nome, id ou IP sai do `/stats`. CORS só para as origens do jogo (`ALLOWED_ORIGINS`).
