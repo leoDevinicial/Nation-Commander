@@ -41,6 +41,7 @@ import {
   unitWeapon,
   CAPITAL,
   HIGHWAY,
+  WIRE,
   NAVAL,
   SPACE,
   TICK_RATE,
@@ -884,7 +885,7 @@ export class Simulation {
         e.refit ??= null;
       }
       sim.entities.set(e.id, e);
-      if (e.kind === 'building') sim.grid.setOccupied(e.cell, sizeOf(e), e.id);
+      if (e.kind === 'building') sim.grid.setOccupied(e.cell, sizeOf(e), e.id, BUILDINGS[e.type].wire);
     }
     sim.retireCiws();
     // salvamentos antigos: lavouras que ficaram embaixo de edifícios construídos depois
@@ -4187,12 +4188,15 @@ export class Simulation {
    * Seleção de alvo determinística: inimigo (em guerra) visível mais próximo dentro do raio, unidades antes
    * de edifícios; empate resolvido pelo menor id. Respeita a névoa de guerra do dono.
    */
-  acquireTarget(from: Vec2, owner: Slot, radius: number, minRadius = 0, attacker: UnitType | null = null): Entity | null {
+  acquireTarget(from: Vec2, owner: Slot, radius: number, minRadius = 0, attacker: UnitType | null = null, shipsOnly = false): Entity | null {
     let best: Entity | null = null;
     let bestScore = Infinity;
     // o resultado é o menor (score, id): não depende da ordem em que os candidatos aparecem
     const consider = (e: Entity) => {
       if (e.hp <= 0 || !this.hostile(owner, e.owner) || !canHit(attacker, e, this.greatWar)) return;
+      if (shipsOnly && (e.kind !== 'unit' || !UNITS[e.type].naval)) return;
+      // arame farpado: só por ordem (ninguém gasta bala nele sozinho)
+      if (e.kind === 'building' && BUILDINGS[e.type].wire) return;
       if (!this.canSee(owner, e)) return;
       const d = this.distanceToEdge(from, e);
       if (d > radius || d < minRadius) return;
@@ -4934,7 +4938,7 @@ export class Simulation {
 
   /** Põe o tiro no ar: o dano chega com o projétil (o blindado divide o dano pelas três rajadas). */
   private launchShot(attacker: Unit | Building, targetId: EntityId, distance: number, damage: number, cell?: number, depth = false): void {
-    const hits = shotImpacts(attacker.kind === 'unit' ? attacker.type : attacker.type === 'mg_nest' ? 'machine_gun' : null, distance, this.greatWar, depth);
+    const hits = shotImpacts(attacker.kind === 'unit' ? attacker.type : attacker.type === 'mg_nest' ? 'machine_gun' : attacker.type === 'coast_gun' ? 'frigate' : null, distance, this.greatWar, depth);
     for (const t of hits)
       this.shots.push({ owner: attacker.owner, attackerId: attacker.id, targetId, ...(cell !== undefined ? { cell } : {}), impactTick: this.tick + t, damage: damage / hits.length, from: { ...attacker.pos } });
   }
@@ -5051,7 +5055,7 @@ export class Simulation {
       if (t && t.kind === 'unit' && t.hp > 0 && this.hostile(b.owner, t.owner) && this.canSee(b.owner, t) && this.distanceToEdge(b.pos, t) - this.entityRadius(b) <= weapon.range) target = t;
     }
     if (!target) {
-      const candidate = this.acquireTarget(b.pos, b.owner, weapon.range + this.entityRadius(b));
+      const candidate = this.acquireTarget(b.pos, b.owner, weapon.range + this.entityRadius(b), 0, null, BUILDINGS[b.type].shipsOnly);
       target = candidate && candidate.kind === 'unit' ? candidate : null;
     }
     b.engageId = target?.id ?? null;
@@ -5070,11 +5074,37 @@ export class Simulation {
     const here = g.worldToCell(u.pos);
     // espião (23/11) entra em qualquer território: é a função dele
     if (!UNITS[u.type].stealth && this.canEnter(u.owner, here.cx, here.cy)) g.blocker = (cx, cy) => !this.canEnter(u.owner, cx, cy);
+    // arame farpado: o inimigo a pé prefere dar a volta; o tanque passa por cima
+    if (g.wire.size > 0) {
+      const crush = UNITS[u.type].armor === 'vehicle' && u.type === 'tank';
+      g.wireCost = (i) => (crush ? 1.2 : this.wireHostile(u.owner, i) ? WIRE.enemyPathCost : WIRE.ownPathCost);
+    }
     try {
       return this.planPathInner(u, target, building);
     } finally {
+      g.wireCost = null;
       g.blocker = null;
     }
+  }
+
+  /** O arame da célula `i` é de uma nação em guerra com `slot`? */
+  private wireHostile(slot: Slot, i: number): boolean {
+    const x = i % this.map.width;
+    const b = this.entities.get(this.grid.occupant(x, (i - x) / this.map.width));
+    return b !== undefined && this.hostile(slot, b.owner);
+  }
+
+  /** Arame farpado sob a tropa: quanto ela anda (1 = nada muda). O tanque inimigo vai esmagando enquanto passa. */
+  private wireSlow(u: Unit, cell: Cell): number {
+    const g = this.grid;
+    if (g.wire.size === 0 || UNITS[u.type].naval || !g.inBounds(cell.cx, cell.cy) || !g.wire.has(g.index(cell.cx, cell.cy))) return 1;
+    const b = this.entities.get(g.occupant(cell.cx, cell.cy));
+    if (!b || b.kind !== 'building' || b.hp <= 0 || b.progress < 1) return 1;
+    if (!this.hostile(u.owner, b.owner)) return WIRE.ownMul;
+    if (UNITS[u.type].armor !== 'vehicle') return WIRE.footMul;
+    if (u.type !== 'tank') return WIRE.wheelMul;
+    this.applyDamage(b, b.maxHp / (WIRE.crushSeconds * TICK_RATE), u.owner);
+    return WIRE.tankMul;
   }
 
   private planPathInner(u: Unit, target: Vec2, building?: Building): boolean {
@@ -5171,6 +5201,7 @@ export class Simulation {
   private smoothPath(from: Vec2, pts: Vec2[]): Vec2[] {
     if (pts.length <= 1) return pts;
     const out: Vec2[] = [];
+    this.grid.avoidWire = this.grid.wire.size > 0;
     let anchor = from;
     let i = 0;
     while (i < pts.length) {
@@ -5180,6 +5211,7 @@ export class Simulation {
       anchor = pts[j]!;
       i = j + 1;
     }
+    this.grid.avoidWire = false;
     return out;
   }
 
@@ -5199,7 +5231,7 @@ export class Simulation {
     if (UNITS[u.type].naval) terrainMul = 1;
     if (terrain === Terrain.Road && this.highways.has(this.grid.index(cell.cx, cell.cy))) terrainMul = HIGHWAY.unitMul;
     if (terrain === Terrain.Forest) terrainMul *= this.bonusOf(u.owner).forestSpeedMul ?? 1;
-    let speed = UNITS[u.type].speed * combineMods(u.mods).speedMul * Math.max(terrainMul, 0.3) * TICK_SECONDS;
+    let speed = UNITS[u.type].speed * combineMods(u.mods).speedMul * Math.max(terrainMul, 0.3) * TICK_SECONDS * this.wireSlow(u, cell);
     const dx = wp.x - u.pos.x;
     const dy = wp.y - u.pos.y;
     const d = Math.hypot(dx, dy);
@@ -5497,7 +5529,7 @@ export class Simulation {
       b.depositId = choice.depositId;
     }
     this.entities.set(b.id, b);
-    this.grid.setOccupied(cell, size, b.id);
+    this.grid.setOccupied(cell, size, b.id, BUILDINGS[type].wire);
     this.releaseClaimsUnder(cell, size, b);
     if (progress >= 1 && def.territoryRadius > 0) this.territoryDirty = true;
     return b;

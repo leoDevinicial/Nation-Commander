@@ -63,6 +63,7 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
   const size = sizeIn(type, w.epoch);
   if (!def.buildable) return 'Este edifício não pode ser construído';
   const buildings = [...w.buildings];
+  if (def.perNation && ownedOfType(buildings, slot, type) >= def.perNation) return `${def.label}: limite de ${def.perNation} por nação`;
   // só os prédios que tocam o terreno da obra (quase sempre nenhum): cada célula não precisa olhar todos os do mapa
   const under = buildings.filter((b) => {
     const s = sizeOf(b);
@@ -165,7 +166,7 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
       }
     if (water < 2) return `${def.label}: precisa ficar na margem da água`;
     // 03/11: lagoa pequena não serve (os navios ficariam presos): a água em volta precisa ser um mar ou um lago grande
-    if (type === 'port' && !bigWaterNear(w, cell, size, PORT_MIN_WATER)) return `${def.label}: essa água é uma lagoa pequena; construa na margem do mar`;
+    if ((type === 'port' || type === 'coast_gun') && !bigWaterNear(w, cell, size, PORT_MIN_WATER)) return `${def.label}: essa água é uma lagoa pequena; construa na margem do mar`;
   }
   if (def.gather) {
     // mesma regra do servidor: a coleta não conta células embaixo de edifícios (nem embaixo do próprio)
@@ -210,7 +211,10 @@ export function anchorForCursor(type: BuildingType, cursor: Cell, resourceNodes:
  * A obra fecharia a saída de um quartel ou fábrica (os veículos nasceriam presos)? Compara o antes e o depois: só
  * recusa se a saída estava aberta e deixaria de estar (um edifício já cercado pelo relevo não trava as obras vizinhas).
  */
-function exitBlocked(w: PlacementWorld, buildings: { type: BuildingType; owner: Slot; cell: Cell; size?: number }[], slot: Slot, type: BuildingType, cell: Cell, size: number): string | null {
+function exitBlocked(w: PlacementWorld, all: { type: BuildingType; owner: Slot; cell: Cell; size?: number }[], slot: Slot, type: BuildingType, cell: Cell, size: number): string | null {
+  // o arame farpado não fecha saída nenhuma: dá para passar por ele
+  if (BUILDINGS[type].wire) return null;
+  const buildings = all.filter((b) => !BUILDINGS[b.type].wire);
   const producers = buildings.filter((b) => b.owner === slot && PRODUCERS.has(b.type) && near(b, cell, size));
   if (PRODUCERS.has(type)) producers.push({ type, owner: slot, cell, size });
   if (!producers.length) return null;

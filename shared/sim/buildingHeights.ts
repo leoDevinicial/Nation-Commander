@@ -50,6 +50,8 @@ export const BUILDING_SOLID_HEIGHT: Record<BuildingType, number> = {
   space_center: 8.8,
   airship_hangar: 4.6,
   mg_nest: 0.45,
+  barbed_wire: 0.8,
+  coast_gun: 1.5,
   tank_trap: 0.7,
   missile_silo: 0.9,
   iron_dome: 2.9,

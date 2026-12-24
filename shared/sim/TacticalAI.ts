@@ -630,6 +630,8 @@ export class TacticalAI {
       ['tower', count('tower') < 1 && done('factory') && !saving],
       // Grande Guerra: ninhos de metralhadora no lado da base voltado para o mapa
       ['mg_nest', sim.greatWar && atWar && count('mg_nest') < 3 && done('factory') && !saving && !savingCore && budget.iron > 150],
+      // e canhões de costa junto do mar, quando a guerra vem de navio
+      ['coast_gun', sim.greatWar && atWar && overseas && count('coast_gun') < 2 && done('port') && !saving && !savingCore && budget.iron > 260 && budget.stone > 260],
       ['aa_battery', airThreat && count('aa_battery') < 3 && done('factory')],
       ['residential', pop.cap >= 60 && pop.total >= pop.cap - 4 && !housingInProgress && count('residential') < 4],
       ['factory', count('factory') < 2 && !saving && budget.supplies > 350 && budget.oil > 150],
@@ -664,6 +666,12 @@ export class TacticalAI {
         built = type;
         break;
       }
+
+    // --- Grande Guerra: arame farpado três células à frente de cada ninho pronto, do lado de fora da base (uma célula por vez)
+    if (!built && sim.greatWar && atWar && !savingCore && !waitingFor && budget.iron > 120 && budget.wood > 120) {
+      const cell = this.wireSpot(sim, hq, mine);
+      if (cell) cmds.push({ type: 'build', buildingType: 'barbed_wire', cx: cell.cx, cy: cell.cy });
+    }
 
     // --- estradas até as prefeituras (as caravanas só andam por estrada): fora das emergências, sem
     // guardar recursos para algo mais urgente e com pedra de folga
@@ -1993,6 +2001,19 @@ export class TacticalAI {
     return ok;
   }
 
+  /** Próxima célula de arame na frente de um ninho: cinco lado a lado, atravessadas na linha que vai do QG ao ninho. */
+  private wireSpot(sim: Simulation, hq: Building, mine: Building[]): Cell | null {
+    for (const b of mine) {
+      if (b.type !== 'mg_nest' || b.progress < 1) continue;
+      const a = Math.atan2(b.pos.y - hq.pos.y, b.pos.x - hq.pos.x);
+      for (const k of [0, 1, -1, 2, -2]) {
+        const cell = { cx: Math.round(b.cell.cx + Math.cos(a) * 3 - Math.sin(a) * k), cy: Math.round(b.cell.cy + Math.sin(a) * 3 + Math.cos(a) * k) };
+        if (sim.placementError(this.slot, 'barbed_wire', cell) === null) return cell;
+      }
+    }
+    return null;
+  }
+
   private findBuildSpot(sim: Simulation, hq: Building, type: BuildingType, ignoreCost = false, mine?: Building[]): Cell | null {
     // recusa que vale para o mapa inteiro (era, pesquisa, caixa): nem procura
     if (sim.buildBlocker(this.slot, type) !== null) return null;
@@ -2021,7 +2042,7 @@ export class TacticalAI {
         }
       // deixa um corredor livre de 1 célula ao redor para as unidades circularem (o Porto já confere a própria saída, mas
       // precisa do terreno livre e de água encostada)
-      if (type !== 'port') return this.hasClearance(sim, cell, n);
+      if (type !== 'port' && type !== 'coast_gun') return this.hasClearance(sim, cell, n);
       let water = 0;
       for (let y = Math.max(0, cell.cy - 1); y <= Math.min(sim.map.height - 1, cell.cy + n); y++)
         for (let x = Math.max(0, cell.cx - 1); x <= Math.min(W - 1, cell.cx + n); x++) {
@@ -2071,7 +2092,7 @@ export class TacticalAI {
         const err = sim.placementError(this.slot, type, cell);
         if (err !== null && !(ignoreCost && err === 'Recursos insuficientes')) continue;
         // o Porto precisa dar para o mar aberto, não para um lago
-        if (type === 'port' && !this.touchesSea(sim, cell, n)) continue;
+        if ((type === 'port' || type === 'coast_gun') && !this.touchesSea(sim, cell, n)) continue;
         return cell;
       }
       return null;

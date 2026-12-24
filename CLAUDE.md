@@ -377,6 +377,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Animações da época (24/12): ferrolho (`render/boltCycle.ts`), cavalos (`render/horseGait.ts`), escapamento, vapor da Vickers e roupa civil de 1914 (`civilianMotion('epoch')`); só visual, teste em `animacoesEpoca.test.ts`.
   Equipe de Metralhadora (`UNITS.machine_gun`, só no modo; `MACHINE_GUN`): monta como o obuseiro (`deploys`, `layTicks`; nunca comparar só com `towed_artillery`), cobre ±40° e perde pelo lado; arma em `epochMachineGun.ts`, montagem em `render/mgRig.ts`.
   Ninho de Metralhadora (`BUILDINGS.mg_nest`, 24/12, só no modo): construção com a mesma arma, som e dupla (`render/NestCrews.ts`), atira para todos os lados.
+  Arame Farpado (`barbed_wire`, 24/12, só no modo): ocupa a célula mas deixa passar devagar (`Grid.wire`, `WIRE`; tanque esmaga); `epochWire.ts` e `WireLayer.ts`.
+  Canhão de Costa (`coast_gun`, 24/12, só no modo): 6 polegadas Mk VII, só atira em navios (`shipsOnly`); `epochCoastGun.ts`, peça em `render/CoastGuns.ts`.
 - Veículos da Grande Guerra (`docs/VEICULOS_EPOCA.md`, 23/12): um por tipo e por guerra, igual para todos os países (`EPOCH_VEHICLES` em `unitModels.ts`, chave `~w1`); tanque Renault FT-17 em
   `render/models/epochTank.ts`, com esteira que circula placa por placa (`trackLoop.ts`) e pintura de 1917 (`aCamo` ≥ 1,5 em `withCamo`).
   Blindado Delaunay-Belleville em `epochArmoredCar.ts`; paleta, rebites e pintura comuns em `epochVehicleKit.ts`.

@@ -4699,6 +4699,10 @@ export const EN: Dict = {
   "Magrebe": "Maghreb",
   // Zepelim (23/12, Grande Guerra)
   "Zepelim": "Zeppelin",
+  "Arame Farpado": "Barbed Wire",
+  "Estacas de madeira com arame farpado embolado. A infantaria inimiga que entra nele quase para e vira alvo fácil para as metralhadoras; suas tropas passam sem muito atraso. Tiros de fuzil não miram nele sozinhos; o tanque esmaga e a artilharia abre caminho. Segure o botão e arraste para fazer uma linha. Com um Engenheiro de Combate por perto, pode ser colocado fora do território.": "Wooden stakes with tangled barbed wire. Enemy infantry that walks into it almost stops and becomes an easy target for machine guns; your own troops get through without much delay. Rifles do not aim at it on their own; tanks crush it and artillery clears the way. Hold the button and drag to lay a line. With a Combat Engineer nearby, it can be placed outside your territory.",
+  "Canhão de Costa": "Coastal Gun",
+  "Canhão naval de 6 polegadas (152 mm) num poço de concreto à beira da água. Só atira em navios, e de mais longe que o contratorpedeiro; o encouraçado ainda alcança mais que ele, então use dois ou mais juntos. Não atinge submarinos, tropas nem aviões: proteja a retaguarda.": "6-inch (152 mm) naval gun in a concrete pit at the water’s edge. It only fires at ships, and from farther away than the destroyer; the battleship still outranges it, so use two or more together. It cannot hit submarines, troops or aircraft: guard its rear.",
   "Ninho de Metralhadora": "Machine Gun Nest",
   "Metralhadora pesada fixa atrás de sacos de areia, com dois soldados. É a mesma arma da Equipe de Metralhadora, mas atira para todos os lados, já nasce montada e aguenta bem mais. Segura a infantaria que se aproxima; quase não fere veículos, e a artilharia a derruba de longe.": "Fixed heavy machine gun behind sandbags, crewed by two soldiers. It is the same weapon as the Machine Gun Team, but it fires in every direction, is already set up when built and takes far more damage. It holds back approaching infantry; it barely hurts vehicles, and artillery can destroy it from afar.",
   "Hangar de Zepelins": "Zeppelin Hangar",

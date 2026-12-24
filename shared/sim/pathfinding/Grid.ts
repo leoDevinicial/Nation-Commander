@@ -1,4 +1,4 @@
-import { HIGHWAY, TERRAIN, Terrain } from '../config.ts';
+import { HIGHWAY, TERRAIN, Terrain, WIRE } from '../config.ts';
 
 const HIGHWAY_PATH_COST = HIGHWAY.pathCost;
 import type { Cell, Vec2 } from '../types.ts';
@@ -20,6 +20,13 @@ export class Grid {
   highway: Set<number> | null = null;
   /** Modo naval (03/11): enquanto ligado, só a água é transitável (navio de transporte). */
   naval = false;
+  /**
+   * Arame farpado (24/12): células ocupadas por um edifício que não fecha a passagem. `wireCost` é o peso delas no caminho
+   * de quem planeja; `avoidWire` faz a linha reta (`lineWalkable`) contar o arame como parede, para não cortar por cima dele.
+   */
+  readonly wire = new Set<number>();
+  wireCost: ((i: number) => number) | null = null;
+  avoidWire = false;
   /** Muda a cada edifício que entra ou sai da grade. */
   occupancyVersion = 0;
 
@@ -51,20 +58,25 @@ export class Grid {
   isPassable(cx: number, cy: number): boolean {
     if (!this.inBounds(cx, cy)) return false;
     if (this.naval) return this.terrainAt(cx, cy) === Terrain.Water && !this.blocker?.(cx, cy);
-    return TERRAIN[this.terrainAt(cx, cy)].passable && this.occupant(cx, cy) === 0 && !this.blocker?.(cx, cy);
+    return TERRAIN[this.terrainAt(cx, cy)].passable && (this.occupant(cx, cy) === 0 || (this.wire.size > 0 && !this.avoidWire && this.wire.has(this.index(cx, cy)))) && !this.blocker?.(cx, cy);
   }
 
   pathCost(cx: number, cy: number): number {
     if (this.naval) return 1;
+    if (this.wire.size > 0 && this.wire.has(this.index(cx, cy))) return this.wireCost?.(this.index(cx, cy)) ?? WIRE.enemyPathCost;
     if (this.highway?.has(this.index(cx, cy))) return HIGHWAY_PATH_COST;
     return TERRAIN[this.terrainAt(cx, cy)].pathCost;
   }
 
-  setOccupied(cell: Cell, size: number, id: number): void {
+  /** `wire`: o edifício ocupa as células, mas deixa passar (arame farpado). */
+  setOccupied(cell: Cell, size: number, id: number, wire = false): void {
     this.occupancyVersion++;
     for (let y = cell.cy; y < cell.cy + size; y++) {
       for (let x = cell.cx; x < cell.cx + size; x++) {
-        if (this.inBounds(x, y)) this.occupancy[this.index(x, y)] = id;
+        if (!this.inBounds(x, y)) continue;
+        this.occupancy[this.index(x, y)] = id;
+        if (wire) this.wire.add(this.index(x, y));
+        else this.wire.delete(this.index(x, y));
       }
     }
   }

@@ -289,6 +289,8 @@ export type BuildingType =
   // Grande Projeto da Grande Guerra (23/12): só existe em 1914
   | 'airship_hangar'
   | 'mg_nest'
+  | 'barbed_wire'
+  | 'coast_gun'
   // engenharia de combate
   | 'tank_trap'
   // cadeias produtivas e serviços com cobertura (lote 1, §4)
@@ -1081,6 +1083,12 @@ export interface BuildingDef {
   nearWater?: boolean;
   /** Pode ser erguido fora do território, perto de um Engenheiro de Combate (obstáculos). */
   engineerOutside?: boolean;
+  /** Arame farpado: ocupa a célula, mas deixa passar devagar (`WIRE`). */
+  wire?: boolean;
+  /** A arma do prédio só mira navios (Canhão de Costa). */
+  shipsOnly?: boolean;
+  /** Quantos deste tipo cada nação pode ter. */
+  perNation?: number;
   /** Cadeia produtiva: com trabalhadores, transforma um recurso bruto num bem (por segundo). */
   /** `supplies` (23/11): suprimentos por segundo que a usina também rende enquanto trabalha (proporcional aos postos). */
   process?: { from: ResourceType; to: GoodsType; rate: number; supplies?: number };
@@ -1299,6 +1307,12 @@ export const CARAVAN = {
 export const OIL_TANK_RANGE = 9;
 
 const NONE = { workers: 0, housing: 0, storage: {}, upkeep: {}, territoryRadius: 0, territoryWeight: 1 } as const;
+
+/**
+ * Arame farpado da Grande Guerra (24/12, docs/INFANTARIA_EPOCA.md): velocidade de quem atravessa (o inimigo a pé quase para;
+ * roda também se enrosca; os do próprio lado conhecem as passagens), peso no caminho e o tempo que um tanque leva para esmagar.
+ */
+export const WIRE = { footMul: 0.22, wheelMul: 0.35, tankMul: 0.7, ownMul: 0.75, enemyPathCost: 5, ownPathCost: 1.4, crushSeconds: 0.35 } as const;
 
 export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   hq: {
@@ -1915,6 +1929,39 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     description:
       'Metralhadora pesada fixa atrás de sacos de areia, com dois soldados. É a mesma arma da Equipe de Metralhadora, mas atira para todos os lados, já nasce montada e aguenta bem mais. Segura a infantaria que se aproxima; quase não fere veículos, e a artilharia a derruba de longe.',
   },
+  coast_gun: {
+    ...NONE,
+    label: 'Canhão de Costa',
+    cost: { stone: 180, iron: 160, supplies: 80, wood: 40 },
+    buildSeconds: 22,
+    maxHp: 1100,
+    size: 2,
+    income: {},
+    sight: 19,
+    weapon: { damage: 130, range: 20, cooldown: 4 },
+    shipsOnly: true,
+    nearWater: true,
+    territoryRadius: 3,
+    buildable: true,
+    description:
+      'Canhão naval de 6 polegadas (152 mm) num poço de concreto à beira da água. Só atira em navios, e de mais longe que o contratorpedeiro; o encouraçado ainda alcança mais que ele, então use dois ou mais juntos. Não atinge submarinos, tropas nem aviões: proteja a retaguarda.',
+  },
+  barbed_wire: {
+    ...NONE,
+    label: 'Arame Farpado',
+    cost: { wood: 10, iron: 10 },
+    buildSeconds: 4,
+    maxHp: 160,
+    size: 1,
+    income: {},
+    sight: 2,
+    buildable: true,
+    wire: true,
+    perNation: 60,
+    engineerOutside: true,
+    description:
+      'Estacas de madeira com arame farpado embolado. A infantaria inimiga que entra nele quase para e vira alvo fácil para as metralhadoras; suas tropas passam sem muito atraso. Tiros de fuzil não miram nele sozinhos; o tanque esmaga e a artilharia abre caminho. Segure o botão e arraste para fazer uma linha. Com um Engenheiro de Combate por perto, pode ser colocado fora do território.',
+  },
   space_center: {
     ...NONE,
     label: 'Programa Espacial',
@@ -2119,7 +2166,7 @@ export const sizeIn = (type: BuildingType, epoch?: boolean): number => (epoch ? 
 /** Lado (células) de um prédio que já existe. */
 export const sizeOf = (b: { type: BuildingType; size?: number }): number => b.size ?? BUILDINGS[b.type].size;
 
-const MILITARY_BUILDINGS: readonly BuildingType[] = ['barracks', 'factory', 'tower', 'mg_nest', 'research_center', 'tank_trap', 'aa_battery', 'airbase', 'missile_silo', 'iron_dome'];
+const MILITARY_BUILDINGS: readonly BuildingType[] = ['barracks', 'factory', 'tower', 'mg_nest', 'barbed_wire', 'coast_gun', 'research_center', 'tank_trap', 'aa_battery', 'airbase', 'missile_silo', 'iron_dome'];
 for (const u of Object.values(UNITS)) u.cost = scaleCostBy(u.cost, ECONOMY.units);
 RECRUIT.cost = scaleCostBy(RECRUIT.cost, ECONOMY.recruit);
 CITIZEN.cost = scaleCostBy(CITIZEN.cost, ECONOMY.citizen);
@@ -2128,7 +2175,7 @@ for (const [type, b] of Object.entries(BUILDINGS) as [BuildingType, BuildingDef]
   if (type === 'hq' || b.honor) continue;
   b.cost = scaleCostBy(b.cost, b.project ? ECONOMY.projects : MILITARY_BUILDINGS.includes(type) ? ECONOMY.militaryBuildings : ECONOMY.economicBuildings);
   if (b.gather) b.gather.ratePerCell = Math.round(b.gather.ratePerCell * ECONOMY.gather * 1000) / 1000;
-  if (!b.project && type !== 'tank_trap') b.buildSeconds = Math.round(b.buildSeconds * (ECONOMY.buildTimeBy[type] ?? ECONOMY.buildTime));
+  if (!b.project && type !== 'tank_trap' && type !== 'barbed_wire') b.buildSeconds = Math.round(b.buildSeconds * (ECONOMY.buildTimeBy[type] ?? ECONOMY.buildTime));
 }
 MINE.cost = scaleCostBy(MINE.cost, 2);
 
@@ -2158,6 +2205,7 @@ export const ESCALATING_BUILDINGS: ReadonlySet<BuildingType> = new Set<BuildingT
   'factory',
   'tower',
   'mg_nest',
+  'coast_gun',
   'market',
   'aa_battery',
   'port',

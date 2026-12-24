@@ -20,7 +20,7 @@ import type { Cell, MapData, SimEvent } from '../../shared/sim/types.ts';
 import type { GameClient } from '../net/GameClient.ts';
 import { useHudStore, type PointerMode, type SelectedBuildingInfo } from '../state/useHudStore.ts';
 import { gfxEvents } from '../lib/clientDiag.ts';
-import { BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
+import { layerMeshes, BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
 import { releaseThumbnails, renderThumbnails, unitIcon } from './render/Thumbnails.ts';
 import { UnitPlate } from './render/UnitPlate.ts';
 import { factionColor } from './render/palette.ts';
@@ -41,7 +41,7 @@ import { Projectiles } from './render/Projectiles.ts';
 import { BIOME_TINT, buildTerrain, type TerrainHandle } from './render/TerrainFactory.ts';
 import type { VehicleGround } from './render/vehicleMotion.ts';
 import type { Dock } from './render/caravanDock.ts';
-import { climateUniforms, cloudUniforms, disposeMaterials, epochUniforms, fogUniforms, setCloudShadows, weatherUniforms, windUniforms } from './render/materials.ts';
+import { climateUniforms, cloudUniforms, disposeMaterials, epochUniforms, eraUnitBodyMaterial, fogUniforms, setCloudShadows, weatherUniforms, windUniforms } from './render/materials.ts';
 import { disposeBuildingModels, type LocalStyle } from './render/models/buildingModels.ts';
 import { disposeCitizenModel, disposeUnitModels, unitModelKey } from './render/models/unitModels.ts';
 import { setEpochArmies } from './render/models/epochSoldier.ts';
@@ -74,6 +74,8 @@ import { DESERT_SKY } from './render/desertScape.ts';
 import { cloudShadowTexture, disposeTextures, grimeTexture, windowTexture } from './render/textures.ts';
 import { disposeEquipmentModels, UnitVisual } from './render/UnitVisuals.ts';
 import { NestCrews } from './render/NestCrews.ts';
+import { WireLayer, wireFacing } from './render/WireLayer.ts';
+import { CoastGuns } from './render/CoastGuns.ts';
 import { SquadBatch } from './render/SquadBatch.ts';
 import { PostFx } from './render/PostFx.ts';
 import { CitizenLayer } from './render/CitizenLayer.ts';
@@ -407,6 +409,12 @@ export class GameRuntime {
   private readonly towedCrew = new TowedCrewLayer();
   /** Guarnição dos Ninhos de Metralhadora (Grande Guerra). */
   private nests: NestCrews | null = null;
+  /** Fios de arame farpado entre células vizinhas (só na Grande Guerra). */
+  private wires: WireLayer | null = null;
+  /** Peças dos Canhões de Costa (só na Grande Guerra). */
+  private coast: CoastGuns | null = null;
+  /** Linha de arame sendo arrastada: última célula pedida. */
+  private wireStroke: Cell | null = null;
   private readonly projectiles: Projectiles;
   /** Visão aproximada: entidade acompanhada pela câmera e o zoom de antes (para voltar). */
   private follow: number | null = null;
@@ -944,6 +952,87 @@ export class GameRuntime {
     this.nests.end();
   }
 
+  /** Para onde fica o mar em volta de um Canhão de Costa (ângulo da simulação). */
+  private seaward(cx: number, cy: number): number {
+    const W = this.map.width;
+    let x = 0;
+    let y = 0;
+    for (let dy = -6; dy <= 7; dy++)
+      for (let dx = -6; dx <= 7; dx++) {
+        const [px, py] = [cx + dx, cy + dy];
+        if (px < 0 || py < 0 || px >= W || py >= this.map.height || this.map.terrain[py * W + px] !== T.Water) continue;
+        const d = Math.hypot(dx - 0.5, dy - 0.5) || 1;
+        x += (dx - 0.5) / (d * d);
+        y += (dy - 0.5) / (d * d);
+      }
+    return x || y ? Math.atan2(y, x) : 0;
+  }
+
+  /** Navio de outra nação mais perto de um Canhão de Costa, entre os que o jogador vê (submarino mergulhado não conta). */
+  private shipNear(at: THREE.Vector3, owner: number): { x: number; y: number } | null {
+    let best: THREE.Vector2 | null = null;
+    let bestD = BUILDINGS.coast_gun.weapon!.range * 1.25;
+    for (const u of this.units.values()) {
+      const def = UNITS[u.snap.type];
+      if (!def.naval || def.submarine || u.snap.owner === owner) continue;
+      const p = u.visual.renderPos;
+      const d = Math.hypot(p.x - at.x, p.y - at.z);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  /** Canhões de Costa prontos e à vista: a peça entra no poço, virada para o mar. */
+  private syncCoast(buildings: readonly BuildingSnapshot[]): void {
+    if (!this.coast && !buildings.some((b) => b.type === 'coast_gun')) return;
+    this.coast ??= new CoastGuns(this.scene, (l, owner) => {
+      const parts = layerMeshes(l, owner);
+      // material das máquinas: o dos prédios suja de terra o que está perto de y = 0, e o tubo tem a origem no próprio eixo
+      for (const m of parts) if (m.userData.layer === 'body') m.material = eraUnitBodyMaterial(1, true);
+      return parts;
+    }, this.towedCrew);
+    this.coast.begin();
+    for (const b of buildings) {
+      if (b.type !== 'coast_gun' || b.progress < 1 || b.remembered) continue;
+      const at = this.buildings.get(b.id)?.visual.group.position;
+      if (at) this.coast.keep(b.id, b.owner, at, this.seaward(b.cx, b.cy));
+    }
+    this.coast.end();
+  }
+
+  /** Arame farpado pronto e à vista: liga as células vizinhas. */
+  private syncWire(buildings: readonly BuildingSnapshot[]): void {
+    const own = buildings.filter((b) => b.type === 'barbed_wire' && b.progress >= 1);
+    if (!this.wires) {
+      if (!own.length) return;
+      this.wires = new WireLayer();
+      this.scene.add(this.wires.group);
+    }
+    this.wires.set(
+      own.flatMap((b) => {
+        const at = this.buildings.get(b.id)?.visual.group.position;
+        return at ? [{ cx: b.cx, cy: b.cy, owner: b.owner, x: at.x, y: at.y, z: at.z }] : [];
+      }),
+    );
+  }
+
+  /** Coloca arame da última célula até a do cursor, em linha contínua (o botão está apertado). */
+  private wireMove(): void {
+    const from = this.wireStroke;
+    const to = this.ghostCell;
+    if (!from || !to || this.mode.kind !== 'place' || (from.cx === to.cx && from.cy === to.cy)) return;
+    const type = this.mode.buildingType;
+    const n = Math.min(40, Math.max(Math.abs(to.cx - from.cx), Math.abs(to.cy - from.cy)));
+    for (let i = 1; i <= n; i++) {
+      const cell = { cx: Math.round(from.cx + ((to.cx - from.cx) * i) / n), cy: Math.round(from.cy + ((to.cy - from.cy) * i) / n) };
+      if (!this.localPlacementError(type, cell)) this.send({ type: 'build', buildingType: type, ...cell });
+    }
+    this.wireStroke = { ...to };
+  }
+
   private wireUnit(visual: UnitVisual): void {
     visual.treadMarks = this.trackMarks;
     visual.ground = this.vehicleGround;
@@ -1190,6 +1279,8 @@ export class GameRuntime {
           lodDistance: this.opts.profile.terrain === 'low' ? 50 : 80,
           size,
           ...(b.type === 'port' ? { facing: this.waterFacing(b.cx, b.cy, size) } : {}),
+          ...(b.type === 'coast_gun' ? { facing: -this.seaward(b.cx, b.cy) } : {}),
+          ...(b.type === 'barbed_wire' ? { facing: wireFacing(b.cx, b.cy) } : {}),
         });
         this.scene.add(visual.group, visual.rallyObject);
         t = { visual, snap: b };
@@ -1258,6 +1349,8 @@ export class GameRuntime {
     }
     this.updateSiloHatches(s);
     this.syncNests(s.buildings);
+    this.syncWire(s.buildings);
+    this.syncCoast(s.buildings);
 
     this.updateFog();
     if (this.powerGrid.visible) this.refreshPowerGrid();
@@ -1899,6 +1992,13 @@ export class GameRuntime {
         const jitter = () => (Math.random() - 0.5) * 1.2;
         this.projectiles.fire('howitzer', { x: tp.x + jitter(), y: 0.5, z: tp.y + jitter() }, (pos, dir) => attacker.visual.fireGun(pos, dir));
       }
+    } else if (e.type === 'shot' && this.coast?.has(e.attackerId)) {
+      // Canhão de Costa: a peça vira para o navio, recua, e a granada sai da boca do tubo em arco
+      const target = this.units.get(e.targetId);
+      const tp = target ? target.visual.drawnXY.clone() : new THREE.Vector2(e.to.x, e.to.y);
+      const jitter = () => (Math.random() - 0.5) * 1.2;
+      this.closeUpRecoilShake(e.from, 'artillery');
+      this.projectiles.fire('howitzer', { x: tp.x + jitter(), y: 0.5, z: tp.y + jitter() }, (pos, dir) => this.coast?.fire(e.attackerId, e.targetId, tp, pos, dir));
     } else if (e.type === 'shot') {
       const attacker = this.units.get(e.attackerId);
       const heavy = attacker ? attacker.visual.type === 'tank' : true;
@@ -2442,6 +2542,11 @@ export class GameRuntime {
       v.setEra(t.snap.era ?? 1);
       v.setCamo(t.snap.camo === true);
     }
+    this.coast?.update(dt, (id) => this.positionOf(id), (at, owner) => this.shipNear(at, owner), (at) => {
+      this.viewSphere.center.copy(at);
+      this.viewSphere.radius = 3;
+      return this.viewFrustum.intersectsSphere(this.viewSphere);
+    });
     this.towedCrew.end();
     this.nests?.update(dt, this.camera, (id) => this.positionOf(id), (x, y) => this.surfaceHeight(x, y));
     this.updatePlates(dt, now);
@@ -2466,7 +2571,7 @@ export class GameRuntime {
         this.dropChunks(t, breaks);
       }
       // prédio pronto e muito danificado pega fogo antes de cair (o lembrado na névoa, não: não se vê o agora)
-      const level = t.snap.progress >= 1 && !t.visual.remembered ? fireLevel(frac) : 0;
+      const level = t.snap.progress >= 1 && !t.visual.remembered && !BUILDINGS[t.snap.type].wire ? fireLevel(frac) : 0;
       if (level > 0) {
         const ready = t.visual.hasFireAnchors;
         const anchors = t.visual.fireAnchors(anchorBudget > 0);
@@ -4836,7 +4941,9 @@ export class GameRuntime {
                                 : 'rifle'
           : this.buildings.get(e.attackerId)?.snap.type === 'mg_nest'
             ? 'vickers_mg'
-            : 'tower';
+            : this.buildings.get(e.attackerId)?.snap.type === 'coast_gun'
+              ? 'naval_gun'
+              : 'tower';
         if (e.depth) {
           // carga de profundidade: o disparo do lançador e, no alvo, a explosão submersa (a gravação espera 1 s por conta própria)
           audio.playAt('depth_launcher', e.from.x, e.from.y);
@@ -5292,7 +5399,13 @@ export class GameRuntime {
       }
     }
     this.ghostAt = { x: e.clientX, y: e.clientY };
-    if (this.mode.kind === 'place') this.updateGhost();
+    if (this.mode.kind === 'place') {
+      this.updateGhost();
+      if (this.wireStroke) {
+        if (e.buttons & 1) this.wireMove();
+        else this.wireStroke = null;
+      }
+    }
     if (this.mode.kind === 'road') this.roadMove(this.cellAtScreen(e.clientX, e.clientY));
     if (this.mode.kind === 'zone') this.zoneMove(this.cellAtScreen(e.clientX, e.clientY));
   }
@@ -5308,6 +5421,10 @@ export class GameRuntime {
     }
     if (e.pointerType === 'touch') {
       this.touch.up(touchPoint(e));
+      return;
+    }
+    if (this.wireStroke && e.button === 0) {
+      this.wireStroke = null;
       return;
     }
     if (this.mode.kind === 'road' && e.button === 0 && this.roadStroke) {
@@ -6011,6 +6128,11 @@ export class GameRuntime {
       return;
     }
     this.send({ type: 'build', buildingType: this.mode.buildingType, cx: this.ghostCell.cx, cy: this.ghostCell.cy });
+    // arame farpado: segue no modo (Esc ou botão direito sai) e, com o botão apertado, faz uma linha
+    if (BUILDINGS[this.mode.buildingType].wire) {
+      if (this.mouse) this.wireStroke = { ...this.ghostCell };
+      return;
+    }
     this.cancelMode();
   }
 
@@ -6076,6 +6198,8 @@ export class GameRuntime {
     this.unsubscribe();
     for (const fn of this.cleanup) fn();
     this.nests?.dispose();
+    this.wires?.dispose();
+    this.coast?.dispose();
     for (const t of this.units.values()) t.visual.dispose();
     for (const t of this.buildings.values()) t.visual.dispose();
     this.effects.dispose();

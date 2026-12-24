@@ -6,6 +6,8 @@ import { epochCityHall, epochHospital, epochResearch, epochTower, epochUniversit
 import { epochHq } from './epochHq.ts';
 import { epochMarket, epochPolice, epochCoalPlant, epochRefinery, epochSchool, epochWarehouse } from './epochTrade.ts';
 import { epochMgNest } from './epochMgNest.ts';
+import { epochWire } from './epochWire.ts';
+import { epochCoastGun } from './epochCoastGun.ts';
 import { epochPort } from './epochPort.ts';
 import { epochFactory } from './epochFactory.ts';
 import { epochHome, isEpochStyle, type EpochStyle } from './europeHomes.ts';
@@ -65,6 +67,8 @@ export interface BuildingModel {
    */
   shutter?: { layers: ModelLayers; pivot: [number, number, number]; height: number };
   height: number;
+  /** Peça que na partida é desenhada à parte (canhão de costa), parada: só para a miniatura e o fantasma da obra. */
+  still?: ModelLayers;
   /**
    * Painéis fotovoltaicos (só a camada `body` é usada): material próprio, azul-escuro e liso, que reflete o sol
    * conforme o ângulo; não muda com a era.
@@ -189,6 +193,8 @@ function mergeLayer(base: THREE.BufferGeometry, extra: THREE.BufferGeometry): TH
 const EPOCH_CIVIC: Partial<Record<BuildingType, (level: number) => BuildingModel>> = {
   tower: epochTower,
   mg_nest: epochMgNest,
+  barbed_wire: epochWire,
+  coast_gun: epochCoastGun,
   research_center: epochResearch,
   city_hall: epochCityHall,
   hospital: epochHospital,
@@ -394,13 +400,13 @@ export function disposeBuildingModels(): void {
     const own = key.startsWith('dressed|') || key.startsWith('epoch|factory|') ? [m.moving?.layers, m.shutter?.layers, ...(m.anims ?? []).map((x) => x.layers)] : [];
     // o modelo do Futuro Próximo do Deserto (19/12) tem os painéis em camada própria
     const panels = key.startsWith('desert-future|') ? [m.panels] : [];
-    for (const l of [m.base, m.detail, m.ground, ...own, ...panels]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
+    for (const l of [m.base, m.detail, m.ground, m.still, ...own, ...panels]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
   }
   variants.clear();
   forgetDesertModels();
   forgetDesertFuture();
   for (const m of cache.values()) {
-    for (const l of [m.base, m.moving?.layers, m.pump?.crank, m.pump?.pitman, m.pump?.rod, ...(m.anims ?? []).map((x) => x.layers)])
+    for (const l of [m.base, m.detail, m.still, m.moving?.layers, m.pump?.crank, m.pump?.pitman, m.pump?.rod, ...(m.anims ?? []).map((x) => x.layers)])
       if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
   }
   cache.clear();
@@ -442,6 +448,8 @@ const BUILDERS: Record<BuildingType, () => Omit<BuildingModel, 'detail'>> = {
   space_center: buildSpaceCenter,
   airship_hangar: epochAirshipHangar,
   mg_nest: () => epochMgNest(),
+  barbed_wire: () => epochWire(),
+  coast_gun: () => epochCoastGun(),
   tank_trap: buildTankTrap,
   refinery: buildRefinery,
   steel_mill: buildSteelMill,

@@ -108,6 +108,8 @@ export const BUILDING_ERA: Partial<Record<BuildingType, number>> = {
   space_center: 4,
   airship_hangar: 9,
   mg_nest: 9,
+  barbed_wire: 9,
+  coast_gun: 9,
   tank_trap: 2,
   refinery: 2,
   steel_mill: 2,

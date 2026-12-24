@@ -85,7 +85,7 @@ const BUILD_TABS: { id: BuildTab; label: string; icon: LucideIcon; types: Buildi
   // rede elétrica: as usinas (a nuclear e a hidrelétrica continuam nos Grandes Projetos)
   { id: 'energy', label: 'Energia', icon: Zap, types: ['coal_plant', 'wind_farm', 'solar_farm'] },
   { id: 'civic', label: 'Cívicas', icon: Landmark, types: ['house', 'residential', 'city_hall', 'school', 'university', 'hospital', 'police_station', 'market', 'port', 'honor_commander', 'honor_knight', 'honor_seaman'] },
-  { id: 'military', label: 'Militares', icon: Swords, types: ['barracks', 'factory', 'research_center', 'tower', 'mg_nest', 'tank_trap', 'aa_battery', 'airbase', 'missile_silo', 'iron_dome'] },
+  { id: 'military', label: 'Militares', icon: Swords, types: ['barracks', 'factory', 'research_center', 'tower', 'mg_nest', 'barbed_wire', 'coast_gun', 'tank_trap', 'aa_battery', 'airbase', 'missile_silo', 'iron_dome'] },
   // Grandes Projetos Nacionais (Futuro Próximo)
   { id: 'projects', label: 'Projetos', icon: Star, types: ['nuclear_plant', 'network_5g', 'hydro_dam', 'financial_center', 'space_center', 'airship_hangar'] },
 ];
@@ -631,7 +631,9 @@ function EngineerButtons({ runtime }: { runtime: GameRuntime }) {
   const full = mines >= MINE.perNation;
   const sandbox = isSandboxMatch();
   const afford = sandbox || canAfford(resources, MINE.cost);
-  const trap = BUILDINGS.tank_trap;
+  // na Grande Guerra, o obstáculo do engenheiro é o arame farpado
+  const trapType = isGreatWarMatch() ? 'barbed_wire' : 'tank_trap';
+  const trap = BUILDINGS[trapType];
   return (
     <>
       <CardButton
@@ -655,16 +657,14 @@ function EngineerButtons({ runtime }: { runtime: GameRuntime }) {
         onClick={() => runtime.startRoad()}
         title={`Estrada: com o engenheiro por perto (${ROAD.engineerRange} células), dá para pavimentar fora do território — terra neutra ou de um país em guerra.\nCusto: ${ROAD.stonePerCell} de pedra por célula e verba de obras.`}
       />
-      {!isGreatWarMatch() && (
-        <CardButton
-          thumb={useHudStore.getState().thumbs.tank_trap}
-          label={trap.label}
-          onClick={() => runtime.startPlacement('tank_trap')}
-          title={`${trap.label} — ${trap.description}\nCom o engenheiro por perto, pode ser erguido fora do território.`}
-        >
-          <CostLabel cost={trap.cost} have={resources} compact />
-        </CardButton>
-      )}
+      <CardButton
+        thumb={useHudStore.getState().thumbs[trapType]}
+        label={trap.label}
+        onClick={() => runtime.startPlacement(trapType)}
+        title={`${trap.label} — ${trap.description}\nCom o engenheiro por perto, pode ser erguido fora do território.`}
+      >
+        <CostLabel cost={trap.cost} have={resources} compact />
+      </CardButton>
     </>
   );
 }

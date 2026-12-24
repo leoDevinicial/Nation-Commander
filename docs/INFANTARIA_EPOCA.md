@@ -88,3 +88,29 @@ dupla que se vê é a mesma, animada pelo `MgRig` (`render/NestCrews.ts`, uma `U
   Comando não têm esses números na arma, então nada mudou neles.
 - O rumo da dupla vem dos tiros que o jogador vê; o snapshot não ganhou campo. O ninho lembrado na névoa aparece vazio.
 - A IA constrói até 3 quando está em guerra. Inventado por nós: vida, custo e o desenho do anel (não há foto de referência).
+
+## Arame Farpado (24/12, pelas duas fotos do responsável; "algo bem farpado mesmo")
+
+Construção só do modo (`BUILDINGS.barbed_wire`, 1 célula, aba Militares e botão do Engenheiro de Combate). Modelo em
+`epochWire.ts`: estacas de tronco tortas, fios frouxos em três alturas, voltas soltas, rolos no meio e farpas de quatro pontas,
+maiores que as reais para lerem na câmera do jogo (ficam na camada de detalhe e somem de longe).
+
+- **Não fecha a passagem**: ocupa a célula (`Grid.wire`), mas deixa passar (`WIRE`). Inimigo a pé anda a 22%, veículo de roda a
+  35%; as próprias tropas e as aliadas, a 75%. O tanque inimigo esmaga a célula enquanto passa (0,35 s em cima dela). O caminho das tropas dá a volta
+  quando compensa (`wireCost`) e a linha reta nunca corta por cima do arame (`avoidWire`). Não fecha a saída de quartel nem de fábrica.
+- Ninguém atira nele sozinho (só por ordem). Até 60 células por nação. Fora do território, só com o engenheiro por perto.
+- O modo de construir continua ligado depois de cada célula; segurar o botão e arrastar faz a linha (`GameRuntime.wireMove`).
+- `render/WireLayer.ts` estica os fios entre células vizinhas (uma malha para o mapa) e gira cada célula para não repetir.
+- A IA põe até cinco células à frente de cada ninho pronto. Inventado por nós: vida, custo e as velocidades.
+
+## Canhão de Costa (24/12, pelas fotos do responsável: 6 polegadas Mk VII, Bermudas e Forte Newhaven)
+
+Construção só do modo (`BUILDINGS.coast_gun`, 2×2, na beira do mar; lagoa pequena não serve). Modelo em `epochCoastGun.ts`: poço
+redondo com mureta larga de concreto, degrau dos carregadores, nichos com granadas, escudo curvo alto e o tubo comprido. A casamata
+de concreto da foto de 1943 (Forte Nepean) fica para a Segunda Guerra.
+
+- Só atira em navios (`shipsOnly`), nunca em submarino, tropa ou avião. Alcance 20 (contratorpedeiro 17, encouraçado 21), 130 de dano
+  a cada 4 s, 1.100 de vida.
+- A peça é desenhada à parte (`render/CoastGuns.ts`): acompanha o navio de outra nação à vista, eleva pela distância, recua no tiro e
+  tem três artilheiros que andam pelo degrau. Só usa o que o jogador já vê; nada novo no snapshot. Som: o canhão naval do jogo.
+- A IA faz até dois quando a guerra é por mar. Inventado por nós: números, custo e as granadas nos nichos.

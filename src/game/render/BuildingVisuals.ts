@@ -19,7 +19,7 @@ import { box, cyl, factionColor, mat, mesh, sharedMaterial } from './palette.ts'
 import { findFireAnchors, type FireAnchor } from './vfx/fireAnchors.ts';
 import { SurfaceField } from './vfx/surfaceField.ts';
 
-function layerMeshes(l: ModelLayers, owner: number, era = 1, tone: BodyTone | null = null): THREE.Mesh[] {
+export function layerMeshes(l: ModelLayers, owner: number, era = 1, tone: BodyTone | null = null): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
   for (const [geo, layer] of [
     [l.body, 'body'],
@@ -1017,6 +1017,7 @@ export class PlacementGhost {
     const parts: [ModelLayers, [number, number, number] | null][] = [[model.base, null]];
     if (model.detail) parts.push([model.detail, null]);
     if (model.ground) parts.push([model.ground, null]);
+    if (model.still) parts.push([model.still, null]);
     if (model.moving) parts.push([model.moving.layers, model.moving.pivot]);
     if (model.pump) parts.push([model.pump.crank, model.pump.crankPivot], [model.pump.rod, model.pump.rodPivot]);
     if (model.anims) model.anims.forEach((x, i) => parts.push([x.layers, animRestPivot(model.anims!, i)]));
