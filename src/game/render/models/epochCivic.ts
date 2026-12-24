@@ -22,10 +22,10 @@ const HEDGE = '#4f5a3b';
 const WHITE = '#d6cdb8';
 const SAND = '#a3946f';
 
-const wall = (x: number, z: number, face: Face): Wall => ({ x, z, face });
+export const wall = (x: number, z: number, face: Face): Wall => ({ x, z, face });
 
 /** Galpão de duas águas com a cumeeira ao longo de z: paredes, empenas e as duas abas do telhado. Devolve a altura do cume. */
-function hallZ(b: PartBuilder, x: number, z: number, y: number, w: number, d: number, h: number, rise: number, c: { wall: string; roof: string; seam: string }, over = 0.09): number {
+export function hallZ(b: PartBuilder, x: number, z: number, y: number, w: number, d: number, h: number, rise: number, c: { wall: string; roof: string; seam: string }, over = 0.09): number {
   b.side(
     [
       [-w / 2, 0],
@@ -64,7 +64,7 @@ function ladder(b: PartBuilder, p: V3, q: V3, side: 0 | 1, rungs: number): void 
   }
 }
 
-function sacks(b: PartBuilder, x: number, y: number, z: number, n: number, rows: number, turn = 0): void {
+export function sacks(b: PartBuilder, x: number, y: number, z: number, n: number, rows: number, turn = 0): void {
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
   for (let r = 0; r < rows; r++)
     for (let i = 0; i < n - (r % 2); i++) {
@@ -73,28 +73,28 @@ function sacks(b: PartBuilder, x: number, y: number, z: number, n: number, rows:
     }
 }
 
-function lamp(b: PartBuilder, g: PartBuilder, x: number, z: number, y: number): void {
+export function lamp(b: PartBuilder, g: PartBuilder, x: number, z: number, y: number): void {
   b.cyl(0.05, 0.065, 0.1, IRON, [x, y + 0.05, z], undefined, 6);
   b.cyl(0.016, 0.026, 0.62, IRON, [x, y + 0.38, z], undefined, 5);
   g.box(0.085, 0.12, 0.085, '#ffffff', [x, y + 0.75, z]);
   b.box(0.115, 0.03, 0.115, IRON, [x, y + 0.82, z]);
 }
 
-function bench(b: PartBuilder, x: number, z: number, y: number, turn: number): void {
+export function bench(b: PartBuilder, x: number, z: number, y: number, turn: number): void {
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
   b.box(0.36, 0.025, 0.11, WOOD, [x, y + 0.11, z], [0, turn, 0]);
   b.box(0.36, 0.1, 0.02, WOOD, [x - 0.06 * s, y + 0.19, z - 0.06 * c], [0, turn, 0]);
   for (const k of [-0.13, 0.13]) b.box(0.025, 0.1, 0.1, IRON, [x + k * c, y + 0.05, z - k * s], [0, turn, 0]);
 }
 
-function tree(b: PartBuilder, x: number, z: number, y: number, h: number): void {
+export function tree(b: PartBuilder, x: number, z: number, y: number, h: number): void {
   b.cyl(0.03, 0.045, h * 0.5, WOOD_DARK, [x, y + h * 0.25, z], undefined, 5);
   b.sphere(h * 0.27, '#5b663f', [x, y + h * 0.66, z], [1, 1.1, 1], 6);
   b.sphere(h * 0.19, '#667147', [x + h * 0.1, y + h * 0.84, z + h * 0.06], undefined, 6);
 }
 
 /** Flâmula lisa na ponta de um mastro. */
-function pennant(b: PartBuilder, a: PartBuilder, x: number, y: number, z: number, h: number): void {
+export function pennant(b: PartBuilder, a: PartBuilder, x: number, y: number, z: number, h: number): void {
   b.cyl(0.012, 0.022, h, IRON, [x, y + h / 2, z], undefined, 5);
   b.sphere(0.03, IRON, [x, y + h + 0.01, z], undefined, 5);
   a.side(

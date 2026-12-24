@@ -186,8 +186,24 @@ de pesquisa. Só aparência: custo, vida, alcance e efeito não mudam. ~1,6 a 4,
   prefeitura com canteiro, anexo e faixas; hospital com varal, reservatório de água e terceiro andar.
 - Fontes de texto lidas só no resumo da busca; as fotos da torre foram vistas. O Wikimedia recusou as buscas por excesso de pedidos.
 
+## Terminal Comercial, Armazém, Refinaria, Delegacia e Escola (23/12)
+`render/models/epochTrade.ts`, mesmas regras da seção anterior (iguais para todos, só aparência, ~1,5 a 4,5 mil triângulos). Feitos
+só com fontes de texto, lidas no resumo da busca; nenhuma foto vista.
+
+| Prédio | O que identifica | Base | Inventado |
+|---|---|---|---|
+| Terminal Comercial | mercado de ferro e vidro sobre murada de tijolo, lanternim ventilado; carroças, barracas e os 2 caminhões | [pavilhões de Baltard em Les Halles](https://www.wikipedia.org/wiki/Les_Halles), Paris | portada, escritório da balança, pátio |
+| Armazém | três naves de tijolo, porta de carga em cada andar e viga da talha; toras, pedra, ferro e carvão no pátio | conhecimento geral, sem fonte | tudo, como conjunto |
+| Refinaria | fileira de alambiques deitados em alvenaria, com fornalha, condensador de tábuas com água e chaminés | [Pioneer Oil Refinery](https://elsmerecanyon.com/pioneerrefinery/refining/refining.htm) (alambiques em alvenaria, tina de madeira) e a bateria de alambiques de [Wood River, 1917–18](https://madison-historical.siue.edu/archive/collections/show/11) | tamanho dos tanques, passadiço, casa de bombas |
+| Delegacia | tijolo e pedra, empena na entrada, lampiões e grade; bicicleta no lugar da viatura | delegacias eduardianas tombadas, com lampiões e gradis ([exemplo](https://historicengland.org.uk/listing/the-list/list-entry/1130397)) | a fachada e as bicicletas |
+| Escola | bloco central de janelas altas, uma ala de entrada de cada lado, torrinha do sino e recreio | tipo comum do fim do século XIX ([exemplo](https://sah-archipedia.org/buildings/RI-01-WO3)) | telheiro, gangorra, horta |
+
+- Mexem-se: a carga na talha do Armazém e o sino da Escola. A Refinaria solta fumaça pelas duas chaminés.
+- A Escola da época não segue o estágio da arquitetura evolutiva (o modelo é um só); a regra dela não muda.
+- Coisa escura e baixa clareia com a poeira do material (`mudHeight`): o monte de carvão é alto e quase preto por isso.
+- Texto da Delegacia no modo: ronda a pé e de bicicleta (`arsenal.ts`), nas quatro línguas.
+
 ## Prédios que ainda usam o modelo de hoje
-- **Destoam muito:** Terminal Comercial (contêineres e caminhões), Delegacia (carros), Escola (ônibus), Refinaria, Armazém (empilhadeira).
 - **Destoam um pouco:** Usina a carvão, Siderúrgica, Estação, Tanque de petróleo, Silo, Serraria, Pedreira, Mina, Mina de diamantes.
 - **Quase servem:** Universidade, Fazenda, Poço de petróleo, Pedreira de jade.
 

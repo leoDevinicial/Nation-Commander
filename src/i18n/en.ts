@@ -2398,6 +2398,7 @@ export const EN: Dict = {
   "Servidor atualizando… a partida será retomada": "Server updating… the match will resume",
   "Servidor:": "Server:",
   "Serviço com raio de {0} células: moradias cobertas dão aprovação e os protestos pesam menos na estabilidade; a viatura vigia a área (visão de 7 células).": "Service with a radius of {0} cells: covered housing gives approval and protests weigh less on stability; the patrol car watches the area (sight of 7 cells).",
+  "Serviço com raio de {0} células: moradias cobertas dão aprovação e os protestos pesam menos na estabilidade; a ronda a pé e de bicicleta vigia a área (visão de 7 células).": "Service with a radius of {0} cells: covered housing gives approval and protests weigh less on stability; the foot and bicycle patrol watches the area (sight of 7 cells).",
   "Serviço com raio de {0} células: tropas próprias na área recuperam vida aos poucos e moradias cobertas dão aprovação.": "Service with a radius of {0} cells: your troops in the area slowly regain health and covered housing gives approval.",
   "Serviço público: pesa na aprovação.": "Public service: weighs on approval.",
   "Serviço público: pesa na aprovação. Cortes aliviam o déficit.": "Public service: weighs on approval. Cuts ease the deficit.",

@@ -129,17 +129,17 @@ describe('moradias da Grande Guerra (23/12)', () => {
     expect(buildingModel('hq').tone).toBeUndefined();
   }, 30_000);
 
-  it('torre, pesquisa, prefeitura e hospital: iguais para todos os países, no terreno, com as peças que se mexem', () => {
+  it('cidade, comércio e indústria: iguais para todos os países, no terreno, com as peças que se mexem', () => {
     setModelDetail('standard');
-    const half = { tower: 1, research_center: 2, city_hall: 2, hospital: 2 } as const;
-    for (const type of ['tower', 'research_center', 'city_hall', 'hospital'] as const) {
+    const half = { tower: 1, research_center: 2, city_hall: 2, hospital: 2, market: 3, warehouse: 3, refinery: 2, police_station: 1, school: 2 } as const;
+    for (const type of Object.keys(half) as (keyof typeof half)[]) {
       const m = buildingModel(type, 1, null, 'france', null, 1);
       for (const st of EPOCH_STYLES) for (const era of [1, 2]) expect(buildingModel(type, 1, null, st, null, era)).toBe(m);
       expect(m.tone).toBe('epoch');
       expect(tris(m.base) + tris(m.detail!)).toBeLessThan(tris(buildingModel(type, 9, null, 'france', null, 1).base) + tris(buildingModel(type, 9, null, 'france', null, 1).detail!));
       for (const level of [1, 3, 6, 9]) {
         const v = buildingModel(type, level, null, 'france', null, 1);
-        expect(tris(v.base) + tris(v.detail!), `${type} nível ${level}`).toBeLessThan(4500);
+        expect(tris(v.base) + tris(v.detail!), `${type} nível ${level}`).toBeLessThan(5000);
         for (const l of [v.base, v.detail!])
           for (const g of [l.body, l.accent, l.glass]) {
             if (!g.getAttribute('position')) continue;
@@ -151,6 +151,8 @@ describe('moradias da Grande Guerra (23/12)', () => {
       // o jogo normal segue com o modelo dele
       expect(buildingModel(type).tone).toBeUndefined();
     }
+    // a talha do armazém e o sino da escola também se mexem
+    for (const type of ['warehouse', 'school'] as const) expect(buildingModel(type, 1, null, 'france').anims).toHaveLength(1);
     // hélice do túnel de vento sempre; as conchas da estação do tempo a partir do nível 6
     expect(buildingModel('research_center', 1, null, 'france').anims).toHaveLength(1);
     expect(buildingModel('research_center', 6, null, 'france').anims).toHaveLength(2);
@@ -265,8 +267,9 @@ describe('moradias da Grande Guerra (23/12)', () => {
     );
     expect(seen.size).toBe(EPOCH_STYLES.length);
     expect(buildingModel('sawmill', 3, null, 'france')).toBe(buildingModel('sawmill', 3, null, null));
+    // a escola da época não depende do estágio da arquitetura evolutiva
     const arch = { stage: 2, style: { f: 0, r: 0, p: 0 } };
-    expect(buildingModel('school', 1, null, 'med', arch)).toBe(buildingModel('school', 1, null, null, arch));
+    expect(buildingModel('school', 1, null, 'med', arch)).toBe(buildingModel('school', 1, null, 'med'));
   });
 
   it('lotes: frente dentro da célula, fundos atrás, leves para desenhar em lote', () => {

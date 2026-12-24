@@ -2218,6 +2218,7 @@ export const ES: Dict = {
   "Servidor atualizando: a partida será retomada": "Servidor actualizándose: la partida se reanudará",
   "Servidor atualizando… a partida será retomada": "Servidor actualizándose… la partida se reanudará",
   "Serviço com raio de {0} células: moradias cobertas dão aprovação e os protestos pesam menos na estabilidade; a viatura vigia a área (visão de 7 células).": "Servicio con radio de {0} celdas: las viviendas cubiertas dan aprobación y las protestas pesan menos en la estabilidad; la patrulla vigila el área (visión de 7 celdas).",
+  "Serviço com raio de {0} células: moradias cobertas dão aprovação e os protestos pesam menos na estabilidade; a ronda a pé e de bicicleta vigia a área (visão de 7 células).": "Servicio con radio de {0} celdas: las viviendas cubiertas dan aprobación y las protestas pesan menos en la estabilidad; la ronda a pie y en bicicleta vigila el área (visión de 7 celdas).",
   "Serviço com raio de {0} células: tropas próprias na área recuperam vida aos poucos e moradias cobertas dão aprovação.": "Servicio con radio de {0} celdas: tus tropas en el área recuperan vida poco a poco y las viviendas cubiertas dan aprobación.",
   "Serviço público: pesa na aprovação.": "Servicio público: pesa en la aprobación.",
   "Serviço público: pesa na aprovação. Cortes aliviam o déficit.": "Servicio público: pesa en la aprobación. Los recortes alivian el déficit.",

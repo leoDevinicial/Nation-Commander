@@ -57,6 +57,8 @@ const BUILDING_TEXT: Partial<Record<BuildingType, Partial<Text>>> = {
     description:
       'Oficinas e campo de provas: pesquisa o que libera tropas novas (tanque, antitanque, engenheiro, antiaérea, franco atirador e espião). A pesquisa anda com os 3 pesquisadores e acelera com o orçamento nacional de P&D.',
   },
+  // o mesmo texto de hoje, com a ronda no lugar da viatura (o raio vem da regra)
+  police_station: { description: BUILDINGS.police_station.description.replace('a viatura vigia', 'a ronda a pé e de bicicleta vigia') },
   airbase: { description: 'Campo de grama e hangares de lona para 4 aeronaves. Produz caças, aviões de reconhecimento e bombardeiros; com um zepelim inimigo à vista, os caças prontos decolam sozinhos. Cada aeronave exige um piloto (recruta) e consome petróleo por missão e manutenção.' },
 };
 
