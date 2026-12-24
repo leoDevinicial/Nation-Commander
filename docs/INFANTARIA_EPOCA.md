@@ -112,5 +112,5 @@ de concreto da foto de 1943 (Forte Nepean) fica para a Segunda Guerra.
 - Só atira em navios (`shipsOnly`), nunca em submarino, tropa ou avião. Alcance 20 (contratorpedeiro 17, encouraçado 21), 130 de dano
   a cada 4 s, 1.100 de vida.
 - A peça é desenhada à parte (`render/CoastGuns.ts`): acompanha o navio de outra nação à vista, eleva pela distância, recua no tiro e
-  tem três artilheiros que andam pelo degrau. Só usa o que o jogador já vê; nada novo no snapshot. Som: o canhão naval do jogo.
+  tem três artilheiros que andam pelo degrau. Só usa o que o jogador já vê; nada novo no snapshot. Som: gravação enviada pelo responsável (`coast_gun`).
 - A IA faz até dois quando a guerra é por mar. Inventado por nós: números, custo e as granadas nos nichos.

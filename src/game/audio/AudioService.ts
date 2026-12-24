@@ -60,7 +60,7 @@ export type Volumes = Record<Channel | 'master', number>;
 export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.35, ui: 0.7, ambient: 0.5, combat: 0.8, production: 0.6 };
 
 export type UiSound = 'click' | 'confirm' | 'error' | 'alert' | 'success' | 'hold' | 'herald' | 'warning' | 'attack' | 'era';
-export type CombatSound = 'rifle' | 'bolt_rifle' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'biplane' | 'biplane_takeoff' | 'epoch_bomber' | 'epoch_bomber_takeoff' | 'zeppelin_pass' | 'epoch_recon' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'belleville_mg' | 'biplane_mg' | 'depth_launcher' | 'u35_hit' | 'vickers_mg' | 'krupp_m1914' | 'mannlicher' | 'naval_gun' | 'battleship_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
+export type CombatSound = 'rifle' | 'bolt_rifle' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'biplane' | 'biplane_takeoff' | 'epoch_bomber' | 'epoch_bomber_takeoff' | 'zeppelin_pass' | 'epoch_recon' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'belleville_mg' | 'biplane_mg' | 'depth_launcher' | 'u35_hit' | 'vickers_mg' | 'krupp_m1914' | 'mannlicher' | 'naval_gun' | 'coast_gun' | 'siege_howitzer' | 'battleship_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
 /**
  * Só os sons grandes abaixam a música, e pouco (fração do volume dela). Tiro de fuzil, metralhadora e canhão leve não
  * mexem nela. A música não passa por filtro nem compressor (2.0.2): o som dela é o da faixa, só o volume muda.
@@ -191,6 +191,8 @@ const PRIORITY: Record<CombatSound, number> = {
   missile_launch: 6,
   missile_impact: 6,
   naval_gun: 3,
+  coast_gun: 5,
+  siege_howitzer: 4,
   battleship_gun: 6,
   torpedo: 3,
   torpedo_hit: 5,
@@ -250,6 +252,9 @@ const SFX = {
   depthLauncher: ['epoca-wickes-lancador'],
   // encouraçado Minas Geraes (gravações do responsável): quatro disparos e as máquinas
   battleshipGun: ['epoca-minas-geraes-1', 'epoca-minas-geraes-2', 'epoca-minas-geraes-3', 'epoca-minas-geraes-4'],
+  // Canhão de Costa (6 polegadas Mk VII) e obuseiro de 9,2 polegadas (gravações do responsável, 24/12)
+  coastGun: ['epoca-canhao-costa'],
+  siegeHowitzer: ['epoca-obuseiro-9-2'],
   engineBattleship: ['epoca-minas-geraes-motor'],
   mg: ['metralhadora-tiro-1', 'metralhadora-tiro-2', 'metralhadora-tiro-3', 'metralhadora-tiro-4'],
   burstShort: ['metralhadora-rajada-1', 'metralhadora-rajada-3'],
@@ -433,6 +438,8 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
   // naval fica entre o tiro do tanque e o do MBT, o torpedo abaixo, a explosão na água e o naufrágio no nível do
   // veículo pesado destruído. O torpedo chega ao alvo ~1 s depois do disparo
   naval_gun: { files: SFX.navalGun, gain: 1 },
+  coast_gun: { files: SFX.coastGun, gain: 2 },
+  siege_howitzer: { files: SFX.siegeHowitzer, gain: 5 },
   battleship_gun: { files: SFX.battleshipGun, gain: 3 },
   torpedo: { files: SFX.torpedo, gain: 0.6 },
   torpedo_hit: { files: SFX.torpedoHit, gain: 1, delay: 1 },
@@ -560,7 +567,7 @@ export const EXTRA_SAMPLES = [
 ];
 
 /** Intervalo mínimo (s) entre dois sons iguais: vários fuzis no mesmo quadro viram um. */
-const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, towed_d30: 0.35, towed_m777: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, biplane: 0.6, biplane_takeoff: 0.6, epoch_bomber: 1.2, epoch_bomber_takeoff: 1.2, zeppelin_pass: 12, epoch_recon: 2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, light_gun: 0.18, apc_gun: 0.25, belleville_mg: 0.25, biplane_mg: 0.25, depth_launcher: 0.4, u35_hit: 0.2, vickers_mg: 0.3, krupp_m1914: 0.12, naval_gun: 0.15, battleship_gun: 0.2, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
+const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, towed_d30: 0.35, towed_m777: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, biplane: 0.6, biplane_takeoff: 0.6, epoch_bomber: 1.2, epoch_bomber_takeoff: 1.2, zeppelin_pass: 12, epoch_recon: 2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, light_gun: 0.18, apc_gun: 0.25, belleville_mg: 0.25, biplane_mg: 0.25, depth_launcher: 0.4, u35_hit: 0.2, vickers_mg: 0.3, krupp_m1914: 0.12, naval_gun: 0.15, coast_gun: 0.2, siege_howitzer: 0.35, battleship_gun: 0.2, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
 
 /**
  * Pós-processamento do combate (08/12, 1.8.8): o que muda num tiro ou explosão conforme a distância de quem ouve.
@@ -604,6 +611,8 @@ const POST: Partial<Record<CombatSound, PostClass>> = {
   naval_gun: { ...CANNON, sub: 0.45, echo: 0.42 },
   depth_launcher: CANNON,
   u35_hit: { ...BLAST, sub: 0.6, echo: 0.25 },
+  coast_gun: { ...CANNON, sub: 0.5, echo: 0.45 },
+  siege_howitzer: { ...CANNON, sub: 0.45, echo: 0.45 },
   battleship_gun: { ...CANNON, sub: 0.55, echo: 0.5 },
   howitzer: { ...CANNON, sub: 0.45, echo: 0.45 },
   towed_d30: { ...CANNON, sub: 0.45, echo: 0.45 },
@@ -1520,6 +1529,7 @@ export class AudioService {
       }
       // canhão da fragata e torpedo sem a gravação: o estampido abafado do canhão
       case 'naval_gun':
+      case 'coast_gun':
       case 'battleship_gun':
       case 'torpedo':
       case 'depth_launcher':
@@ -1529,6 +1539,7 @@ export class AudioService {
         break;
       case 'towed_d30':
       case 'towed_m777':
+      case 'siege_howitzer':
       case 'howitzer': {
         // obus de 155 mm: estampido supersônico seco, onda de pressão subgrave saturada que "empurra"
         // o ar, jato lateral do freio de boca, estalos do recuo e do retorno do tubo, e o eco do

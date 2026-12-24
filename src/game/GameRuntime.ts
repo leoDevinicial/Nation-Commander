@@ -4903,7 +4903,9 @@ export class GameRuntime {
             : attacker.visual.type === 'towed_artillery'
               ? attacker.visual.towedVariant === 'modern'
                 ? 'towed_m777'
-                : 'towed_d30'
+                : this.isEpoch
+                  ? 'siege_howitzer'
+                  : 'towed_d30'
               : attacker.visual.type === 'mobile_aa'
                 ? attacker.visual.modelKey === unitModelKey('mobile_aa', 4)
                   ? 'aa_twin'
@@ -4942,7 +4944,7 @@ export class GameRuntime {
           : this.buildings.get(e.attackerId)?.snap.type === 'mg_nest'
             ? 'vickers_mg'
             : this.buildings.get(e.attackerId)?.snap.type === 'coast_gun'
-              ? 'naval_gun'
+              ? 'coast_gun'
               : 'tower';
         if (e.depth) {
           // carga de profundidade: o disparo do lançador e, no alvo, a explosão submersa (a gravação espera 1 s por conta própria)

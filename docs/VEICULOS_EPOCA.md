@@ -69,7 +69,7 @@ Feito pela imagem do responsável pelo projeto. Entra no lugar do Obuseiro Reboc
 - Caminhão: o Daimler da antiaérea com carroceria de tábuas e lona (`daimlerLorry` em `epochAaTruck.ts`, frente comum em
   `frontAndBed`). É escolha nossa: a referência não mostra o trator.
 - Cor da nação: cinta no tubo, capa dos munhões, vigas da plataforma, lona e capô.
-- Guarnição de três com a farda do país. Som ainda é o do obuseiro clássico de hoje (`towed_d30`); falta gravação da época.
+- Guarnição de três com a farda do país. Som: gravação enviada pelo responsável em 24/12 (`siege_howitzer`).
 - Teste em `src/test/obuseiroEpoca.test.ts` (peça e caminhão, até 6 mil triângulos cada).
 
 ## 5. Caça de 1914: Sopwith Snipe (`render/models/epochAircraft.ts`)

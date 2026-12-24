@@ -932,6 +932,8 @@ Originais em `originais/grande-guerra/`. Só tocam na Grande Guerra; o jogo norm
 | `epoca-snipe-voando.mp3` | `sopwith-snipe-voando` | 0,3–14,7 s | motor em cruzeiro, no sobrevoo (`biplane`, com `pass` de 6 s) |
 | `epoca-handley-decolando.mp3` | `handley-page-decolando` | 8,0–19,5 s, fade 3,5 s | decolagem do Handley Page V/1500 (`epoch_bomber_takeoff`); mais forte dos ~3 aos 5 s, com os aviões saindo do chão |
 | `epoca-handley-voando.mp3` | `handley-page-voando` | 0,1–19,6 s | quatro motores em cruzeiro, no sobrevoo (`epoch_bomber`, com `pass` de 7,5 s) |
+| `epoca-canhao-costa.mp3` | `canhao-costa-mk7-tiro` (24/12, 15,0 s) | 0,7–5,4 s, fade 2,4 s | tiro do Canhão de Costa, 6 polegadas Mk VII (`coast_gun`) |
+| `epoca-obuseiro-9-2.mp3` | `obuseiro-9-2-tiro` (24/12, 15,0 s) | 0,18–4,4 s, fade 2,0 s | tiro do obuseiro BL de 9,2 polegadas (`siege_howitzer`), com a mesma energia do D-30 que substituiu |
 | `epoca-minas-geraes-{1,2,3,4}.mp3` | `minas-geraes-tiro` | 0,08–2,75 s, 2,81–5,9 s, 6,13–8,45 s e 8,53–11,7 s | tiro do encouraçado (`battleship_gun`): os quatro disparos do arquivo, um por variação |
 | `epoca-minas-geraes-motor.mp3` | `minas-geraes-motor` | laço de 10,5 s (5,0–15,5 s), volume nivelado | máquinas do encouraçado andando (`battleship`); a gravação crescia e sumia ~10 dB |
 | `epoca-re8-passagem.mp3` | `re8-passagem` | 7,2–18,5 s, fade 3,5 s | R.E.8 (`epoch_recon`): na saída da base e quando passa perto da câmera |
@@ -940,7 +942,6 @@ Originais em `originais/grande-guerra/`. Só tocam na Grande Guerra; o jogo norm
 | `epoca-zepelim-passagem.mp3` | `zepelim-passagem` | 3,5–20,5 s, fade 3,5 s | chegada do zepelim inimigo (`zeppelin_pass`): uma vez, ao ser avistado, de qualquer parte do mapa |
 
 Os recortes ficam em nível baixo (−21 a −28 dB médios) para o limitador não achatar o estalo; o volume final vem do ganho no
-`SAMPLES`, medido no motor de áudio do jogo contra o som que cada um substituiu. O obuseiro de
-9,2 polegadas usa o tiro do D-30 (`towed_d30`), por escolha do responsável (24/12). Ficam com som do jogo normal, sem
+`SAMPLES`, medido no motor de áudio do jogo contra o som que cada um substituiu. Ficam com som do jogo normal, sem
 gravação nova prevista: fuzil da infantaria (`bolt_rifle`), canhão do convés do Wickes, lançamento do torpedo do U-35 e
 motores dos navios civis. Falta só a música.

@@ -129,6 +129,9 @@ MORE = [
     ('epoca-minas-geraes-3', 'grande-guerra/minas-geraes-tiro', 6.13, 8.45, 1.0, -22, 0),
     ('epoca-minas-geraes-4', 'grande-guerra/minas-geraes-tiro', 8.53, 11.7, 1.4, -16, 0),
     # duas rajadas de ~0,6 s (a do jogo): a segunda da gravação inteira e o fim da primeira, cortada no começo de um tiro
+    # Canhão de Costa (6 polegadas Mk VII) e obuseiro de 9,2 polegadas: um tiro cada, com a cauda
+    ('epoca-canhao-costa', 'grande-guerra/canhao-costa-mk7-tiro', 0.7, 5.4, 2.4, -22, 0),
+    ('epoca-obuseiro-9-2', 'grande-guerra/obuseiro-9-2-tiro', 0.18, 4.4, 2.0, -20, 0),
     # lançador de cargas de profundidade do Wickes: o disparo e o ronco na água
     ('epoca-wickes-lancador', 'grande-guerra/wickes-lancador-de-profundidade', 0.17, 3.4, 1.7, -24, 0),
     # torpedo do U-35: o estouro na água, com a cauda grave
