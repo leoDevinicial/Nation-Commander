@@ -398,11 +398,57 @@ const techLabel = (id: string, epoch: boolean) => (isTechId(id) ? nationalTechLa
  * Mapa das entidades que lembra quem entrou depois da última reconstrução da grade espacial (10/11): tropa formada,
  * desembarque ou prédio novo no meio do tick entram nas buscas mesmo sem estar na grade.
  */
+const NO_BUILDINGS: readonly Building[] = [];
+
 class EntityMap extends Map<EntityId, Entity> {
   fresh: Entity[] = [];
+  /** Listas por tipo, na ordem do mapa, refeitas só quando alguém entra ou sai (24/12: eram copiadas a cada consulta). Só leitura. */
+  private unitList: Unit[] | null = null;
+  private buildingList: Building[] | null = null;
+  private byType: Map<BuildingType, Building[]> | null = null;
+  private changed(): void {
+    this.unitList = null;
+    this.buildingList = null;
+    this.byType = null;
+  }
   override set(id: EntityId, e: Entity): this {
     this.fresh?.push(e);
+    this.changed();
     return super.set(id, e);
+  }
+  override delete(id: EntityId): boolean {
+    this.changed();
+    return super.delete(id);
+  }
+  override clear(): void {
+    this.changed();
+    super.clear();
+  }
+  /** Construções de um tipo (de todas as nações), na ordem do mapa. */
+  buildingsOf(type: BuildingType): readonly Building[] {
+    if (!this.byType) {
+      this.byType = new Map();
+      for (const b of this.buildings) {
+        const list = this.byType.get(b.type);
+        if (list) list.push(b);
+        else this.byType.set(b.type, [b]);
+      }
+    }
+    return this.byType.get(type) ?? NO_BUILDINGS;
+  }
+  get units(): Unit[] {
+    if (!this.unitList) {
+      this.unitList = [];
+      for (const e of this.values()) if (e.kind === 'unit') this.unitList.push(e);
+    }
+    return this.unitList;
+  }
+  get buildings(): Building[] {
+    if (!this.buildingList) {
+      this.buildingList = [];
+      for (const e of this.values()) if (e.kind === 'building') this.buildingList.push(e);
+    }
+    return this.buildingList;
   }
 }
 
@@ -428,6 +474,10 @@ export const SPATIAL = { enabled: true };
 /** Hostilidade guardada por tick para os primeiros slots (`hostile` é chamada milhões de vezes nas batalhas grandes). */
 const HOSTILE_SLOTS = 32;
 
+/** Construções que prestam cada serviço com raio de cobertura. */
+const typesOfService = (kind: ServiceKind) => (Object.keys(BUILDINGS) as BuildingType[]).filter((t) => BUILDINGS[t].service === kind);
+const SERVICE_TYPES: Record<ServiceKind, BuildingType[]> = { health: typesOfService('health'), education: typesOfService('education'), security: typesOfService('security') };
+
 /** Células que a busca de caminho comum pode abrir. */
 const PATH_BUDGET = 6000;
 /** Distância (células) em que duas tropas dividem a mesma viagem longa. */
@@ -438,7 +488,7 @@ export class Simulation {
   readonly grid: Grid;
   tick = 0;
   readonly players: PlayerState[];
-  readonly entities: Map<EntityId, Entity> = new EntityMap();
+  readonly entities: EntityMap = new EntityMap();
   /** Eventos acumulados desde a última chamada a `drainEvents`. */
   private events: SimEvent[] = [];
   private nextId = 1;
@@ -1240,16 +1290,13 @@ export class Simulation {
 
   // ---------------------------------------------------------------- consultas
 
+  /** Tropas e construções, na ordem de criação. A lista é a mesma até alguém entrar ou sair: copie antes de ordenar ou mudar. */
   get units(): Unit[] {
-    const out: Unit[] = [];
-    for (const e of this.entities.values()) if (e.kind === 'unit') out.push(e);
-    return out;
+    return this.entities.units;
   }
 
   get buildings(): Building[] {
-    const out: Building[] = [];
-    for (const e of this.entities.values()) if (e.kind === 'building') out.push(e);
-    return out;
+    return this.entities.buildings;
   }
 
   get(id: EntityId): Entity | undefined {
@@ -1306,11 +1353,12 @@ export class Simulation {
    */
   serviceCovers(slot: Slot, kind: ServiceKind, pos: Vec2): boolean {
     const r = SERVICES.radius * this.map.cellSize;
-    for (const s of this.buildings) {
-      if (s.owner !== slot || BUILDINGS[s.type].service !== kind || s.progress < 1 || s.hp <= 0 || s.unpaid) continue;
-      if (this.fx(s).workers > 0 && s.workers === 0) continue;
-      if (dist(s.pos, pos) <= r) return true;
-    }
+    for (const type of SERVICE_TYPES[kind])
+      for (const s of this.entities.buildingsOf(type)) {
+        if (s.owner !== slot || s.progress < 1 || s.hp <= 0 || s.unpaid) continue;
+        if (this.fx(s).workers > 0 && s.workers === 0) continue;
+        if (dist(s.pos, pos) <= r) return true;
+      }
     return false;
   }
 
@@ -1627,7 +1675,7 @@ export class Simulation {
   }
 
   hqOf(slot: Slot): Building | undefined {
-    return this.buildings.find((b) => b.owner === slot && b.type === 'hq');
+    return this.entities.buildingsOf('hq').find((b) => b.owner === slot);
   }
 
   // ---------------------------------------------------------------- comandos
@@ -2718,7 +2766,7 @@ export class Simulation {
 
   /** O jogador tem este Grande Projeto pronto e de pé. */
   hasProject(slot: Slot, type: BuildingType): boolean {
-    return this.buildings.some((b) => b.owner === slot && b.type === type && b.progress >= 1 && b.hp > 0);
+    return this.entities.buildingsOf(type).some((b) => b.owner === slot && b.progress >= 1 && b.hp > 0);
   }
 
   /** Custo em US$ de entrar na era `to`: fração do teto anual da verba de obras do país. */
@@ -2854,9 +2902,9 @@ export class Simulation {
     return this.buildings.some((s) => s.owner === b.owner && s.progress >= 1 && s.hp > 0 && BUILDINGS[s.type].honor?.boosts === b.type && Math.hypot(s.pos.x - b.pos.x, s.pos.y - b.pos.y) <= r);
   }
 
-  placementError(slot: Slot, type: BuildingType, cell: Cell): string | null {
-    const player = this.players[slot];
-    if (!player) return 'Jogador inválido';
+  /** Motivo pelo qual o tipo não pode ser erguido agora em lugar nenhum (era, pesquisa, QG, limite, caixa), ou null. */
+  buildBlocker(slot: Slot, type: BuildingType): string | null {
+    if (!this.players[slot]) return 'Jogador inválido';
     const era = buildingEra(type, this.greatWar);
     if (era >= NEVER) return this.greatWar ? NOT_1914 : `${BUILDINGS[type].label}: só existe na Grande Guerra`;
     const tech = BUILDINGS[type].requiresTech;
@@ -2872,6 +2920,13 @@ export class Simulation {
       const fee = this.buildingUsdFor(slot, type);
       if (fee > 0 && this.national && this.national.worksFundUsd(slot) + 1e-6 < fee) return `Caixa do país sem saldo para a taxa de obra (US$ ${(fee / 1e6).toFixed(1).replace('.', ',')} mi)`;
     }
+    return null;
+  }
+
+  placementError(slot: Slot, type: BuildingType, cell: Cell): string | null {
+    const blocker = this.buildBlocker(slot, type);
+    if (blocker) return blocker;
+    const player = this.players[slot]!;
     return placementError(
       {
         width: this.map.width,
@@ -3013,6 +3068,9 @@ export class Simulation {
       this.powered = new Set();
       this.powerLoad = new Map();
       const w = this.map.width;
+      // estradas do próprio mapa (uma passada só; antes o mapa inteiro era lido uma vez por nação)
+      const mapRoads: number[] = [];
+      for (let i = 0; i < this.territory.length; i++) if (this.map.terrain[i] === Terrain.Road && !this.highways.has(i)) mapRoads.push(i);
       for (const p of this.players) {
         const slot = p.slot;
         const roads: number[] = [];
@@ -3031,7 +3089,7 @@ export class Simulation {
         // lotes privados do zoneamento: 0,5 cada (entram depois das construções do governo)
         nodes.push(...this.zones.powerNodes(slot));
         // estradas do mapa dentro do território também levam a energia
-        for (let i = 0; i < this.territory.length; i++) if (this.territory[i] === slot && this.map.terrain[i] === Terrain.Road && !this.highways.has(i)) roads.push(i);
+        for (const i of mapRoads) if (this.territory[i] === slot) roads.push(i);
         const res = solvePower(w, this.map.height, roads, hubs, nodes);
         for (const id of res.powered) if (id >= 0) this.powered.add(id);
         this.zones.setLit(res.powered, slot);

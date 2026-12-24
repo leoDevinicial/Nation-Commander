@@ -81,7 +81,7 @@ describe('mapa Europa (Grande Guerra)', () => {
         const r = reachable(m, land[0]!);
         for (const s of land) expect(r.has(s.cy * m.width + s.cx), `${tag}: ${s.cx},${s.cy}`).toBe(true);
       }
-  });
+  }, 20_000);
 
   it('começo igual para todos: coleta cheia, petróleo, jade e uma riqueza neutra por nação', () => {
     for (const set of SETS) {

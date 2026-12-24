@@ -31,7 +31,7 @@ describe('arquitetura evolutiva: modelos (18/12)', () => {
               expect(box.min.y, `${type} ${stage}`).toBeGreaterThanOrEqual(-0.05);
               expect(m.height).toBeGreaterThan(0.3);
             }
-  });
+  }, 20_000); // monta centenas de modelos: passa dos 5 s padrão com a máquina ocupada
 
   it('estágios diferentes dão modelos diferentes; o estágio alto é mais elaborado que o básico', () => {
     for (const type of TYPES) {

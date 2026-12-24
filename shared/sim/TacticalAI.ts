@@ -1,5 +1,6 @@
 import { BUILDINGS, recruitsFor, sizeOf, sizeIn, buildingCost, emptyStockpile, Terrain, ROAD, ROAD_STEPS, TUNNEL_TERRAIN, HIGHWAY, CITIZEN, GOODS_TYPES, MINE, OIL_TANK_RANGE, emptyGoods, RECRUIT, type ResourceType, POP_ABSOLUTE_CAP, RESOURCE_TYPES, TICK_RATE, UNITS, unitWeapon, deploys, CAPITAL, NAVAL, MILITARY_RESEARCH, militaryResearchBlocker, militaryResearchKnowledge, canAfford, type MilitaryResearchId, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
-import { claimableCells, claimedBy } from './gathering.ts';
+import { claimedBy, countClaimable } from './gathering.ts';
+import { groundOk } from './placement.ts';
 import { reachable } from './MapGen.ts';
 import { checkProduce } from './production.ts';
 import type { Command } from './commands.ts';
@@ -1902,6 +1903,7 @@ export class TacticalAI {
   /** Posição para um tanque de petróleo perto de um poço que ainda não tem tanque ao alcance. */
   private tankSpot(sim: Simulation, mine: Building[]): Cell | null {
     const cs = sim.map.cellSize;
+    if (!mine.some((b) => b.type === 'oil_well') || sim.buildBlocker(this.slot, 'oil_tank') !== null) return null;
     for (const w of mine) {
       if (w.type !== 'oil_well') continue;
       if (mine.some((t) => t.type === 'oil_tank' && dist(t.pos, w.pos) / cs <= OIL_TANK_RANGE)) continue;
@@ -1910,7 +1912,7 @@ export class TacticalAI {
           for (let dx = -r; dx <= r; dx++) {
             if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
             const cell = { cx: w.cell.cx + dx, cy: w.cell.cy + dy };
-            if (sim.placementError(this.slot, 'oil_tank', cell) === null && this.hasClearance(sim, cell, 1)) return cell;
+            if (this.hasClearance(sim, cell, 1) && sim.placementError(this.slot, 'oil_tank', cell) === null) return cell;
           }
     }
     return null;
@@ -1990,6 +1992,8 @@ export class TacticalAI {
   }
 
   private findBuildSpot(sim: Simulation, hq: Building, type: BuildingType, ignoreCost = false, mine?: Building[]): Cell | null {
+    // recusa que vale para o mapa inteiro (era, pesquisa, caixa): nem procura
+    if (sim.buildBlocker(this.slot, type) !== null) return null;
     const mid = { x: (sim.map.width * sim.map.cellSize) / 2, y: (sim.map.height * sim.map.cellSize) / 2 };
     const gather = BUILDINGS[type].gather;
     const claimed = gather ? claimedBy(sim.buildings, type) : null;
@@ -2003,6 +2007,30 @@ export class TacticalAI {
       const x = i % W;
       return sim.grid.occupant(x, (i - x) / W) === 0;
     };
+    const n = sizeIn(type, sim.greatWar);
+    // prefeitura em terra neutra (colônia) e obstáculo de engenheiro podem sair do território: quem decide é a regra completa
+    const inside = type !== 'city_hall' && !BUILDINGS[type].engineerOutside;
+    const groundFits = (cell: Cell): boolean => {
+      if (cell.cx < 0 || cell.cy < 0 || cell.cx + n > W || cell.cy + n > sim.map.height) return false;
+      for (let y = cell.cy; y < cell.cy + n; y++)
+        for (let x = cell.cx; x < cell.cx + n; x++) {
+          const i = y * W + x;
+          if ((inside && sim.territory[i] !== this.slot) || !groundOk(type, sim.map.terrain[i])) return false;
+        }
+      // deixa um corredor livre de 1 célula ao redor para as unidades circularem (o Porto já confere a própria saída, mas
+      // precisa do terreno livre e de água encostada)
+      if (type !== 'port') return this.hasClearance(sim, cell, n);
+      let water = 0;
+      for (let y = Math.max(0, cell.cy - 1); y <= Math.min(sim.map.height - 1, cell.cy + n); y++)
+        for (let x = Math.max(0, cell.cx - 1); x <= Math.min(W - 1, cell.cx + n); x++) {
+          const under = x >= cell.cx && x < cell.cx + n && y >= cell.cy && y < cell.cy + n;
+          if (under ? sim.grid.occupant(x, y) !== 0 : sim.map.terrain[y * W + x] === Terrain.Water) {
+            if (under) return false;
+            water++;
+          }
+        }
+      return water >= 2;
+    };
     const scan = (center: Cell, reach: number): Cell | null => {
       const candidates: { cell: Cell; score: number }[] = [];
       for (let dy = -reach; dy <= reach; dy++) {
@@ -2010,9 +2038,10 @@ export class TacticalAI {
           const r = Math.max(Math.abs(dx), Math.abs(dy));
           if (r < (gather ? 2 : 4)) continue;
           const cell = { cx: center.cx + dx, cy: center.cy + dy };
+          // lugar que seria recusado de qualquer jeito: descarta antes das contas caras (24/12)
+          if (!groundFits(cell)) continue;
           const c = sim.grid.cellCenter(cell);
           let score = r * 4 + dist(c, mid) * 0.2;
-          const n = sizeIn(type, sim.greatWar);
           // conta só o que a coleta vai explorar de fato: células livres, no próprio território (a coleta não usa as de
           // fora) e fora do próprio terreno do edifício
           const outside = (i: number) => {
@@ -2020,7 +2049,12 @@ export class TacticalAI {
             const y = (i - x) / W;
             return freeCell(i) && sim.territory[i] === this.slot && !(x >= cell.cx && x < cell.cx + n && y >= cell.cy && y < cell.cy + n);
           };
-          if (gather && claimed) score -= claimableCells(sim.map, type, cell, claimed, outside).length * 12;
+          if (gather && claimed) {
+            const cells = countClaimable(sim.map, type, cell, claimed, outside);
+            // nem contando as células ocupadas dá o mínimo da coleta: a regra recusaria
+            if (cells < gather.minCells && countClaimable(sim.map, type, cell, claimed, (i) => sim.territory[i] === this.slot) < gather.minCells) continue;
+            score -= cells * 12;
+          }
           let covers = 0;
           for (let y = cell.cy; y < cell.cy + n; y++) for (let x = cell.cx; x < cell.cx + n; x++) if (worked.has(y * W + x)) covers++;
           score += covers * 30;
@@ -2035,9 +2069,7 @@ export class TacticalAI {
         const err = sim.placementError(this.slot, type, cell);
         if (err !== null && !(ignoreCost && err === 'Recursos insuficientes')) continue;
         // o Porto precisa dar para o mar aberto, não para um lago
-        if (type === 'port' && !this.touchesSea(sim, cell, sizeIn(type, sim.greatWar))) continue;
-        // deixa um corredor livre de 1 célula ao redor para as unidades circularem (o Porto já confere a própria saída)
-        if (type !== 'port' && !this.hasClearance(sim, cell, sizeIn(type, sim.greatWar))) continue;
+        if (type === 'port' && !this.touchesSea(sim, cell, n)) continue;
         return cell;
       }
       return null;

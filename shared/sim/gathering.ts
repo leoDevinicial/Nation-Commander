@@ -33,6 +33,22 @@ export function claimableCells(world: GatherWorld, type: BuildingType, cell: Cel
   return out.map((o) => o.i);
 }
 
+/** Quantas células `claimableCells` devolveria (sem montar nem ordenar a lista: a IA compara centenas de lugares). */
+export function countClaimable(world: GatherWorld, type: BuildingType, cell: Cell, claimed: ReadonlySet<number>, allowed: (i: number) => boolean): number {
+  const def = BUILDINGS[type];
+  const g = def.gather;
+  if (!g || g.terrain === null) return 0;
+  let n = 0;
+  const x1 = Math.min(world.width, cell.cx + def.size + g.radius);
+  const y1 = Math.min(world.height, cell.cy + def.size + g.radius);
+  for (let y = Math.max(0, cell.cy - g.radius); y < y1; y++)
+    for (let x = Math.max(0, cell.cx - g.radius); x < x1; x++) {
+      const i = y * world.width + x;
+      if (world.terrain[i] === g.terrain && !claimed.has(i) && allowed(i)) n++;
+    }
+  return n;
+}
+
 /** Conjunto de células já reivindicadas por edifícios do mesmo tipo. */
 export function claimedBy(buildings: Iterable<{ type: BuildingType; claims?: number[] }>, type: BuildingType): Set<number> {
   const set = new Set<number>();
