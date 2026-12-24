@@ -102,7 +102,7 @@ function describeDiplomatic(
       const other = t.a === mySlot ? t.b : t.a;
       if (t.pact || t.team) {
         const what = t.type === 'alliance' ? 'Aliança' : 'Pacto de não agressão';
-        return involved ? { text: `${what} firmado com ${nameOf(other)}${t.type === 'alliance' ? ': visão compartilhada, envio de recursos e de tropas liberados' : ': nenhum dos dois pode atacar o outro'}`, tone: 'good' } : { text: `${nameOf(t.a)} e ${nameOf(t.b)} firmaram ${what.toLowerCase()}`, tone: 'warn' };
+        return involved ? { text: `Acordo firmado com ${nameOf(other)} (${what.toLowerCase()})${t.type === 'alliance' ? ': visão compartilhada, envio de recursos e de tropas liberados' : ': nenhum dos dois pode atacar o outro'}`, tone: 'good' } : { text: `${nameOf(t.a)} e ${nameOf(t.b)} firmaram ${what.toLowerCase()}`, tone: 'warn' };
       }
       return involved
         ? { text: `${TREATY_LABEL[t.type]} assinado com ${nameOf(other)} (até o dia ${t.endDay})`, tone: 'good' }
@@ -121,10 +121,10 @@ function describeDiplomatic(
       return { text: `${TREATY_LABEL[t.type]} com ${nameOf(other)} ${how}`, tone: e.reason === 'war' ? 'bad' : 'info' };
     }
     case 'money_sent':
-      if (e.from === mySlot) return { text: `${formatUsd(e.amountUsd)} enviados do caixa a ${nameOf(e.to)}`, tone: 'info' };
+      if (e.from === mySlot) return { text: `${formatUsd(e.amountUsd)} enviados do caixa para ${nameOf(e.to)}`, tone: 'info' };
       return e.to === mySlot ? { text: `${nameOf(e.from)} enviou ${formatUsd(e.amountUsd)} ao nosso caixa`, tone: 'good' } : null;
     case 'aid_sent':
-      return e.from === mySlot ? { text: `Ajuda de ${formatUsd(e.amountUsd)} enviada a ${nameOf(e.to)}`, tone: 'info' } : null;
+      return e.from === mySlot ? { text: `Ajuda de ${formatUsd(e.amountUsd)} enviada para ${nameOf(e.to)}`, tone: 'info' } : null;
     case 'contact_started':
       return e.from === mySlot
         ? { text: `Missão de contato a caminho de ${nameOf(e.to)} (${formatUsd(e.costUsd)}; conclusão no dia ${e.dueDay})`, tone: 'info' }
@@ -135,14 +135,14 @@ function describeDiplomatic(
     }
     case 'war_declared': {
       if (e.by === mySlot)
-        return { text: `Declaramos guerra a ${nameOf(e.target)}: mobilização de ${formatUsd(e.costs.usd)}, ${e.costs.supplies} suprimentos e ${e.costs.oil} de combustível`, tone: 'bad' };
+        return { text: `Declaramos guerra contra ${nameOf(e.target)}: mobilização de ${formatUsd(e.costs.usd)}, ${e.costs.supplies} suprimentos e ${e.costs.oil} de combustível`, tone: 'bad' };
       if (e.target === mySlot) return { text: `${nameOf(e.by)} declarou guerra ao nosso país — as forças do teatro já podem se enfrentar`, tone: 'bad' };
-      return { text: `${nameOf(e.by)} declarou guerra a ${nameOf(e.target)}`, tone: 'warn' };
+      return { text: `Guerra declarada: ${nameOf(e.by)} contra ${nameOf(e.target)}`, tone: 'warn' };
     }
     case 'pact_offered': {
       const o = e.offer;
       const what = PROPOSAL_LABEL[o.treaty];
-      if (o.from === mySlot) return { text: `Convite de ${what} enviado a ${nameOf(o.to)} (resposta até o dia ${o.expiresDay})`, tone: 'info' };
+      if (o.from === mySlot) return { text: `Convite de ${what} enviado para ${nameOf(o.to)} (resposta até o dia ${o.expiresDay})`, tone: 'info' };
       return { text: `${nameOf(o.from)} propõe ${what === 'acordo de defesa' ? 'uma aliança' : `um ${what}`} — responda na aba Diplomacia`, tone: 'warn' };
     }
     case 'pact_declined': {

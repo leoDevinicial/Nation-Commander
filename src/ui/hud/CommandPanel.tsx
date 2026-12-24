@@ -756,7 +756,7 @@ function WarStatus({ owner, mySlot }: { owner: number; mySlot: number }) {
     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-400">
       Sem guerra declarada: nenhum dos lados pode atacar.
       <button className="btn min-h-7 px-2 py-0.5 text-[11px]" onClick={() => useNationalStore.getState().openGlobe(country ?? null)}>
-        <Globe size={12} className="inline-block align-[-2px]" aria-hidden /> Abrir no Globo
+        <Globe size={12} className="inline-block align-[-2px]" aria-hidden /> {isGreatWarMatch() ? 'Abrir no mapa-múndi' : 'Abrir no Globo'}
       </button>
     </div>
   );

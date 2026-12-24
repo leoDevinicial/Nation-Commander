@@ -29,7 +29,7 @@ import { SnapshotDeltaEncoder, type DeferFn } from '../shared/net/delta.ts';
 import { encodeSnapshotFrame } from '../shared/net/wire.ts';
 import { REPORT_EVERY_TICKS, medalsFor, pushSample, reportSample, type MatchReport, type ReportSample } from '../shared/sim/report.ts';
 import { AI_THINK_TICKS, AI_HARASS_SECONDS, TacticalAI, type TacticalAISave } from '../shared/sim/TacticalAI.ts';
-import { DIFFICULTY, type Difficulty } from '../shared/sim/difficulty.ts';
+import { DIFFICULTY, type Difficulty, difficultyText } from '../shared/sim/difficulty.ts';
 import { policyEffects, type TheaterStats } from '../shared/strategic/policies.ts';
 import { SERVICE_BUILDINGS, TREASURY, type TreasuryInputs } from '../shared/strategic/treasury.ts';
 import type { BuildingSnapshot } from '../shared/sim/snapshot.ts';
@@ -478,7 +478,7 @@ export class Room {
   setDifficulty(conn: Connection, difficulty: Difficulty): void {
     if (!this.hostCan(conn) || (this.mode === 'pvp' && !this.players.some((p) => p.isAI))) return;
     this.difficulty = difficulty;
-    this.system(`Dificuldade da IA: ${DIFFICULTY[difficulty].label} — ${DIFFICULTY[difficulty].description}`);
+    this.system(`Dificuldade da IA: ${DIFFICULTY[difficulty].label} — ${difficultyText(difficulty, this.epoch)}`);
     this.broadcastRoom();
   }
 

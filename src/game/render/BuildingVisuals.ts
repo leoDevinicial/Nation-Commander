@@ -5,12 +5,13 @@ import { eucalyptusCell } from './models/production.ts';
 import * as THREE from 'three';
 import { BUILDINGS, type BuildingType } from '../../../shared/sim/config.ts';
 import { HealthBar, selectionRing } from './HealthBar.ts';
-import { eraLayerMaterial, groundMaterial, accentMaterial, buildingBodyMaterial, withFog, type BodyTone } from './materials.ts';
+import { eraLayerMaterial, groundMaterial, accentMaterial, buildingBodyMaterial, epochUniforms, withFog, type BodyTone } from './materials.ts';
 import type { EraAnchors } from './models/hq.ts';
 import { cinematicSmokeTexture, smokeTexture, volumetricSmokeTexture } from './textures.ts';
 import { animRestPivot, buildingModel, type BuildingModel, type LocalStyle, type ModelAnim } from './models/buildingModels.ts';
 import { PUMP, pumpPose } from './models/pumpjack.ts';
 import { cropCell } from './models/crops.ts';
+import { epochDerrick } from './models/epochWorks.ts';
 import { buildEraProps, roofSampler, type EraProps } from './models/eraProps.ts';
 import { SpaceLaunch } from './SpaceLaunch.ts';
 import type { SpecId } from '../../../shared/sim/upgrades.ts';
@@ -799,7 +800,8 @@ export class BuildingVisual {
       this.model.scale.x = this.model.scale.z = k;
     }
     // deterioração: só no prédio pronto (na obra, o andaime já diz o estado)
-    const stage = done ? damageStage(hpFraction, this.damageStage) : 0;
+    // arame não quebra em pedaços de parede
+    const stage = done && !BUILDINGS[this.type].wire ? damageStage(hpFraction, this.damageStage) : 0;
     // subir de estágio monta peças (um prédio e um estágio por quadro: um míssil que tira 75% de uma vez espalha as três
     // montagens em três quadros, em vez de travar um); descer só tira
     if (stage !== this.damageStage && (stage < this.damageStage || damageBudget.left-- > 0)) {
@@ -919,8 +921,13 @@ export function nameTag(text: string, color: THREE.ColorRepresentation, capital:
   return sprite;
 }
 
-/** Guindaste de obra (torre treliçada com lança giratória) para as melhorias. */
+/** Madeira das obras de 1914 (andaime e guindaste). */
+const timber = () => sharedMaterial('epoch-timber', () => withFog(new THREE.MeshStandardMaterial({ color: '#8a6a45', roughness: 0.95, metalness: 0 })));
+const atEpoch = () => epochUniforms.uEpoch.value > 0;
+
+/** Guindaste de obra (torre treliçada com lança giratória) para as melhorias; em 1914, o de madeira com estais. */
 function buildCrane(size: number, height: number): THREE.Group {
+  if (atEpoch()) return epochDerrick(size, height, timber(), mat.metal());
   const g = new THREE.Group();
   const material = sharedMaterial('crane', () => withFog(new THREE.MeshStandardMaterial({ color: '#d9a640', roughness: 0.6, metalness: 0.35 })));
   const h = Math.max(2.6, height + 1.2);
@@ -970,7 +977,7 @@ function buildClaimMarkers(type: BuildingType, opts: BuildingVisualOptions, orig
 
 function buildScaffold(size: number, height: number): THREE.Group {
   const g = new THREE.Group();
-  const material = sharedMaterial('scaffold', () => withFog(new THREE.MeshStandardMaterial({ color: '#d9a640', roughness: 0.7, metalness: 0.3 })));
+  const material = atEpoch() ? timber() : sharedMaterial('scaffold', () => withFog(new THREE.MeshStandardMaterial({ color: '#d9a640', roughness: 0.7, metalness: 0.3 })));
   const h = Math.min(2.6, height * 0.7);
   const half = size / 2.2;
   for (const x of [-1, 1]) for (const z of [-1, 1]) g.add(mesh(cyl(0.05, 0.05, h, 4), material, x * half, h / 2, z * half));

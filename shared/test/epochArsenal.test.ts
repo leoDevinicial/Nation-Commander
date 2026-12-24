@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIRCRAFT_TYPES, type AircraftType } from '../sim/air.ts';
-import { BUILDINGS, TICK_RATE, MILITARY_RESEARCH_IDS, UNITS, militaryResearchBlocker, type BuildingType, type UnitType } from '../sim/config.ts';
+import { BUILDINGS, MILITARY_RESEARCH, TICK_RATE, MILITARY_RESEARCH_IDS, UNITS, militaryResearchBlocker, researchLabelIn, unitLabelIn, type BuildingType, type UnitType } from '../sim/config.ts';
+import { DIFFICULTIES, difficultyText } from '../sim/difficulty.ts';
 import { NOT_1914 } from '../sim/epochArsenal.ts';
 import { BUILDING_ERA, NEVER, UNIT_ERA, aircraftEra, buildingEra, researchEra, unitEra } from '../sim/eras.ts';
 import { checkProduce } from '../sim/production.ts';
@@ -169,5 +170,18 @@ describe('arsenal da Primeira Grande Guerra', () => {
     expect(old.ok).toBeNull();
     expect(old.mods).toEqual(['composite_armor']);
     expect(old.gain).toBeCloseTo(run(false).gain, 5);
+  });
+});
+
+describe('Nomes de 1914 nas mensagens do servidor (24/12)', () => {
+  it('a recusa cita a tropa e a pesquisa pelo nome que a tela mostra', () => {
+    expect(unitLabelIn('frigate', true)).toBe('Contratorpedeiro');
+    expect(unitLabelIn('frigate')).toBe(UNITS.frigate.label);
+    expect(unitLabelIn('infantry', true)).toBe(UNITS.infantry.label);
+    expect(researchLabelIn('special_operations', true)).toBe('Atiradores e espionagem');
+    expect(researchLabelIn('special_operations')).toBe(MILITARY_RESEARCH.special_operations.label);
+  });
+  it('a dificuldade não fala em mísseis', () => {
+    for (const d of DIFFICULTIES) expect(difficultyText(d, true)).not.toMatch(/míss|nuclear/i);
   });
 });

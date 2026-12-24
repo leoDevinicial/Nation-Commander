@@ -20,6 +20,7 @@ import { RESOURCE_LABELS } from '../../../shared/sim/config.ts';
 import { formatUsd } from '../../lib/format.ts';
 import { gameClient } from '../../net/client.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
+import { isGreatWarMatch } from '../epoch/arsenal.ts';
 
 const send = (cmd: Command) => gameClient.send({ t: 'cmd', cmd });
 const RES = (r: TradeResource) => RESOURCE_LABELS[r] ?? r;
@@ -28,6 +29,8 @@ const MODE_ICON: Record<TransportMode, LucideIcon> = {
   sea: Ship,
   air: Plane,
 };
+/** Em 1914 ainda não havia avião de carga: o comércio vai por terra e por mar (24/12). */
+const modes = (): TransportMode[] => (isGreatWarMatch() ? TRANSPORT_MODES.filter((m) => m !== 'air') : TRANSPORT_MODES);
 /** Ícone do meio de transporte (Sala de Situação: sem emojis). */
 function ModeIcon({ mode }: { mode: TransportMode }) {
   const Icon = MODE_ICON[mode];
@@ -77,8 +80,8 @@ export function TradeTab({ nation, mySlot, partners }: { nation: NationView; myS
         <p className="mt-1 text-[11px] text-ink-400">
           Tudo passa pelo caixa do país. O dinheiro e a mercadoria só mudam de mão quando a carga chega; no caminho, quem está em guerra com uma das partes pode destruí-la.
         </p>
-        <div className="mt-1.5 grid grid-cols-3 gap-1" data-tour="trade-modes">
-          {TRANSPORT_MODES.map((m) => (
+        <div className={`mt-1.5 grid gap-1 ${modes().length < 3 ? 'grid-cols-2' : 'grid-cols-3'}`} data-tour="trade-modes">
+          {modes().map((m) => (
             <div
               key={m}
               className={`rounded border px-1.5 py-1 ${trade.modes[m].blocker ? 'border-ink-700 text-ink-400' : 'border-signal-green/40 text-ink-100'}`}
@@ -98,7 +101,7 @@ export function TradeTab({ nation, mySlot, partners }: { nation: NationView; myS
         {others.length === 0 && <p className="text-ink-400">Nenhum anúncio aberto agora. Nações em guerra com você não aparecem.</p>}
         {others.map((l) => (
           <ListingCard key={l.id} l={l} nameOf={nameOf} tick={tick}>
-            {TRANSPORT_MODES.map((m) => {
+            {modes().map((m) => {
               const why = l.blockers?.[m] ?? null;
               return (
                 <button
@@ -395,7 +398,7 @@ function WorldMarket({ trade, disabled }: { trade: TradeView; disabled: string |
           </button>
         ))}
         <span className="ml-2 text-ink-400">Por</span>
-        {TRANSPORT_MODES.map((m) => (
+        {modes().map((m) => (
           <button key={m} className={`btn px-2 py-0.5 text-[11px] ${mode === m ? 'btn-primary' : ''}`} onClick={() => setMode(m)} title={trade.modes[m].world ?? TRANSPORT[m].label}>
             <ModeIcon mode={m} />
           </button>

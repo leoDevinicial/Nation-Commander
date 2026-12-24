@@ -249,3 +249,20 @@ comuns da época; as buscas por fotos no acervo da Wikimedia não deram resultad
   segue os estágios da arquitetura evolutiva.
 - **Universidade** (`epochUniversity`, em `epochCivic.ts`): o prédio do jogo por `buildUniversity(look)`, com as cores trocadas, telhado de
   ardósia com águas-furtadas e chaminés, lampiões, flâmula e um óculo no lugar do brasão. Mudança no modelo do jogo normal vale nos dois.
+
+## Obras de 1914 (24/12, `render/models/epochWorks.ts`)
+
+Segunda busca de erros de época. Desenho genérico da época, sem foto de referência do responsável:
+- **Boca de túnel** em arco de pedra (aduelas, cunhais, cornija), no lugar do portal de concreto com faixa de aviso.
+- **Guindaste e andaime de obra** de madeira com cabos (`epochDerrick`, `timber`), no lugar da grua amarela.
+- **Arame farpado pisado** pelo tanque deita no chão e some depois de 45 s (`FlatWires`). Antes pegava fogo e explodia como
+  um prédio (`NO_FIRE` no `GameRuntime`); também não passa mais pelos estágios de dano.
+
+Textos do modo que ainda falavam do jogo de hoje: nomes de tropa e pesquisa nas recusas do servidor (`unitLabelIn`,
+`researchLabelIn`), descrição da dificuldade sem mísseis (`difficultyText`), frete aéreo escondido no Comércio e nos
+presentes, "Mapa-múndi" em vez de "Globo". Recusas e pedidos de facção foram reescritos sem erro de gênero ou número, e
+as listas com quantidade ("9 de suprimentos, 34 de pedra") agora saem traduzidas.
+
+A busca: cerca de 19 partidas simuladas com invariantes (nenhuma quebrada), 417 mensagens do servidor conferidas nas
+três línguas, todos os painéis lidos e fotos da cidade inimiga. Em aberto: a antena do Centro de Comando de 1914, o
+visual do Explorador e a guarnição do Krupp-Daimler.

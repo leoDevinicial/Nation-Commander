@@ -131,7 +131,7 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
     if (!seat) return `${def.label}: precisa de um Centro de Comando ou de uma prefeitura`;
     if (count >= def.perCity) {
       const name = w.cityName?.(seat);
-      return `${name ?? (seat.type === 'hq' ? 'A capital' : 'Esta cidade')} já tem ${def.perCity === 1 ? 'um(a)' : def.perCity} ${def.label} (máximo ${def.perCity} por cidade): funde outra cidade ou construa perto de outra prefeitura`;
+      return `${name ?? (seat.type === 'hq' ? 'A capital' : 'Esta cidade')} já tem ${def.perCity}× ${def.label} (máximo ${def.perCity} por cidade): funde outra cidade ou construa perto de outra prefeitura`;
     }
   }
   // junto de outra construção própria (o forno ao lado da floresta de eucalipto)
@@ -144,7 +144,7 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
       const gapY = Math.max(0, b.cell.cy - (cell.cy + size), cell.cy - (b.cell.cy + s));
       return Math.max(gapX, gapY) <= near.cells;
     });
-    if (!ok) return `${def.label}: fica a até ${near.cells} células de uma ${BUILDINGS[near.type].label} sua`;
+    if (!ok) return `${def.label}: fica a até ${near.cells} células desta construção sua: ${BUILDINGS[near.type].label}`;
   }
   const cs = w.cellSize;
   const minX = cell.cx * cs;

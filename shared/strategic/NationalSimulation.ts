@@ -1116,12 +1116,12 @@ export class NationalSimulation {
           f.satisfaction = clamp(f.satisfaction + FACTION.win, 0, 100);
           p.favor = Math.min(10, p.favor + FACTION.favor);
           this.theater?.grant?.(n.slot, FACTIONS[id].reward);
-          this.events.push({ type: 'policy', day, slot: n.slot, text: `${FACTIONS[id].label} satisfeitas: "${demandText(f.demand.demand)}" cumprido (+aprovação e recursos no teatro)`, tone: 'good' });
+          this.events.push({ type: 'policy', day, slot: n.slot, text: `Exigência cumprida (${FACTIONS[id].label}): ${demandText(f.demand.demand)} (+aprovação e recursos no teatro)`, tone: 'good' });
           f.demand = null;
           f.nextDay = day + FACTION.gapDays;
         } else if (st === 'failed' || due) {
           f.satisfaction = clamp(f.satisfaction - FACTION.loss, 0, 100);
-          this.events.push({ type: 'policy', day, slot: n.slot, text: `${FACTIONS[id].label} frustradas: "${demandText(f.demand.demand)}" não foi cumprido`, tone: 'bad' });
+          this.events.push({ type: 'policy', day, slot: n.slot, text: `Exigência não cumprida (${FACTIONS[id].label}): ${demandText(f.demand.demand)}`, tone: 'bad' });
           f.demand = null;
           f.nextDay = day + FACTION.gapDays;
         }
@@ -1135,7 +1135,7 @@ export class NationalSimulation {
         if (options.length) {
           const demand = options[Math.floor(this.rng.next() * options.length)]!;
           f.demand = { demand, startDay: day, dueDay: day + FACTION.deadlineDays };
-          this.events.push({ type: 'policy', day, slot: n.slot, text: `${FACTIONS[id].label} exigem: ${demandText(demand)} em ${FACTION.deadlineDays} dias`, tone: 'info' });
+          this.events.push({ type: 'policy', day, slot: n.slot, text: `Nova exigência (${FACTIONS[id].label}, prazo de ${FACTION.deadlineDays} dias): ${demandText(demand)}`, tone: 'info' });
         } else f.nextDay = day + FACTION.gapDays;
       }
     }
@@ -1147,12 +1147,12 @@ export class NationalSimulation {
         this.diplomacy.adjustRelation(n.slot, r.from, REQUEST.relationWin);
         const aid = CAIXA_DAYS.requestAid * n.dayUsd;
         n.works.fundUsd += aid;
-        this.events.push({ type: 'policy', day, slot: n.slot, text: `Pedido de ${countryOf(this, r.from)} cumprido: relação +${REQUEST.relationWin} e ajuda de US$ ${(aid / 1e6).toFixed(1).replace('.', ',')} mi no caixa`, tone: 'good' });
+        this.events.push({ type: 'policy', day, slot: n.slot, text: `Pedido cumprido (${countryOf(this, r.from)}): relação +${REQUEST.relationWin} e ajuda de US$ ${(aid / 1e6).toFixed(1).replace('.', ',')} mi no caixa`, tone: 'good' });
         p.request = null;
         p.nextRequestDay = day + REQUEST.gapDays;
       } else if (st === 'failed' || day >= r.dueDay) {
         this.diplomacy.adjustRelation(n.slot, r.from, REQUEST.relationLoss);
-        this.events.push({ type: 'policy', day, slot: n.slot, text: `Pedido de ${countryOf(this, r.from)} não cumprido: relação ${REQUEST.relationLoss}`, tone: 'bad' });
+        this.events.push({ type: 'policy', day, slot: n.slot, text: `Pedido não cumprido (${countryOf(this, r.from)}): relação ${REQUEST.relationLoss}`, tone: 'bad' });
         p.request = null;
         p.nextRequestDay = day + REQUEST.gapDays;
       }
@@ -1172,7 +1172,7 @@ export class NationalSimulation {
       ];
       const request = kinds[Math.floor(this.rng.next() * kinds.length)]!;
       p.request = { from, request, startDay: day, dueDay: day + REQUEST.deadlineDays };
-      this.events.push({ type: 'policy', day, slot: n.slot, text: `${countryOf(this, from)} pede: ${requestText(request, (id) => countryOf(this, id))} em ${REQUEST.deadlineDays} dias`, tone: 'info' });
+      this.events.push({ type: 'policy', day, slot: n.slot, text: `Novo pedido (${countryOf(this, from)}, prazo de ${REQUEST.deadlineDays} dias): ${requestText(request, (id) => countryOf(this, id))}`, tone: 'info' });
     }
   }
 

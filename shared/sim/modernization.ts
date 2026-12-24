@@ -1,4 +1,4 @@
-import { BUILDINGS, RESOURCE_TYPES, UNITS, canAfford, unitWeapon, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
+import { BUILDINGS, RESOURCE_TYPES, UNITS, canAfford, unitLabelIn, unitWeapon, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
 import { MOD_TEXT_1914 } from './epochArsenal.ts';
 import { formatUsd, missingText } from './upgrades.ts';
 import { techLabel, type TechId } from '../strategic/technologies.ts';
@@ -264,7 +264,7 @@ export type FacilityPick = { ok: true; id: number } | { ok: false; reason: strin
  * Instalação compatível mais próxima, ao alcance e com baia livre (`busy`: modernizações em
  * andamento em cada uma). Sem nenhuma, explica o porquê: não existe, está longe ou está lotada.
  */
-export function pickRefitFacility(u: { type: UnitType; owner: number; x: number; y: number }, facilities: Iterable<FacilityInfo>, busy: (id: number) => number): FacilityPick {
+export function pickRefitFacility(u: { type: UnitType; owner: number; x: number; y: number }, facilities: Iterable<FacilityInfo>, busy: (id: number) => number, epoch = false): FacilityPick {
   const type = modFacility(u.type);
   const label = BUILDINGS[type].label;
   let best: FacilityInfo | null = null;
@@ -289,8 +289,8 @@ export function pickRefitFacility(u: { type: UnitType; owner: number; x: number;
   }
   if (best) return { ok: true, id: best.id };
   if (full) return { ok: false, reason: `${label} sem vaga: todas as baias de modernização estão ocupadas`, short: 'sem vaga' };
-  if (!any) return { ok: false, reason: `Construa uma ${label} para modernizar ${UNITS[u.type].label}`, short: `sem ${label.split(' ')[0]!.toLowerCase()}` };
-  return { ok: false, reason: `Leve a unidade para perto de uma ${label} (até ${MOD_FACILITY_RANGE} de distância)`, short: 'longe' };
+  if (!any) return { ok: false, reason: `Para modernizar ${unitLabelIn(u.type, epoch)}, construa: ${label}`, short: `sem ${label.split(' ')[0]!.toLowerCase()}` };
+  return { ok: false, reason: `Leve a unidade para perto da instalação: ${label} (até ${MOD_FACILITY_RANGE} de distância)`, short: 'longe' };
 }
 
 export interface ModernizeContext {
@@ -322,8 +322,8 @@ export function checkModernize(mod: ModId, c: ModernizeContext): ModernizeCheck 
   const usd = c.fundsUsd === null ? 0 : def.retrofit.usd;
   const base = { cost: def.retrofit.cost, usd, seconds: def.retrofit.seconds };
   const no = (blocker: string, short: string): ModernizeCheck => ({ ...base, blocker, short });
-  if (!def.units.includes(c.unitType)) return no(`${label} não se aplica a ${UNITS[c.unitType].label}`, 'não se aplica');
-  if (c.mods.includes(mod)) return no(`${UNITS[c.unitType].label} já tem ${label}`, 'instalado');
+  if (!def.units.includes(c.unitType)) return no(`${label} não se aplica a ${unitLabelIn(c.unitType, c.epoch)}`, 'não se aplica');
+  if (c.mods.includes(mod)) return no(`Já instalado (${unitLabelIn(c.unitType, c.epoch)}): ${label}`, 'instalado');
   if (c.refitting) return no('A unidade já está em modernização', 'em obra');
   if (!c.techs || !c.techs.includes(def.tech)) return no(`Pesquisa necessária: ${techLabel(def.tech, c.epoch)}`, 'pesquisa');
   if (!c.facility.ok) return no(c.facility.reason, c.facility.short);

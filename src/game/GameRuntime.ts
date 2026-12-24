@@ -1,4 +1,4 @@
-import { unitName } from '../ui/epoch/arsenal.ts';
+import { isGreatWarMatch, unitName } from '../ui/epoch/arsenal.ts';
 import { APC_BURST, DEPTH_CHARGE, MG_BURST, SHOT_SPEED, TORPEDO_SECONDS } from '../../shared/sim/ballistics.ts';
 import { lotStrideOf } from './render/ZoneLayers.ts';
 import * as THREE from 'three';
@@ -74,7 +74,7 @@ import { DESERT_SKY } from './render/desertScape.ts';
 import { cloudShadowTexture, disposeTextures, grimeTexture, windowTexture } from './render/textures.ts';
 import { disposeEquipmentModels, UnitVisual } from './render/UnitVisuals.ts';
 import { NestCrews } from './render/NestCrews.ts';
-import { WireLayer, wireFacing } from './render/WireLayer.ts';
+import { FlatWires, WireLayer, wireFacing } from './render/WireLayer.ts';
 import { CoastGuns } from './render/CoastGuns.ts';
 import { SquadBatch } from './render/SquadBatch.ts';
 import { PostFx } from './render/PostFx.ts';
@@ -231,6 +231,8 @@ const EPOCH_ENGINES: Partial<Record<string, EngineClass>> = {
   'frigate~w1': 'destroyer',
   'submarine~w1': 'uboat',
 };
+/** Construções que não têm o que queimar: caem sem fogo nem explosão (24/12). */
+const NO_FIRE: ReadonlySet<BuildingType> = new Set<BuildingType>(['barbed_wire', 'tank_trap']);
 const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'towed_artillery', 'rocket_artillery', 'mobile_aa']);
 const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.3, mbt: 0.36, artillery: 0.46, towed_artillery: 0.42, rocket_artillery: 0.07, battleship: 0.5 };
 
@@ -411,6 +413,7 @@ export class GameRuntime {
   private nests: NestCrews | null = null;
   /** Fios de arame farpado entre células vizinhas (só na Grande Guerra). */
   private wires: WireLayer | null = null;
+  private readonly flatWires = new FlatWires();
   /** Peças dos Canhões de Costa (só na Grande Guerra). */
   private coast: CoastGuns | null = null;
   /** Linha de arame sendo arrastada: última célula pedida. */
@@ -881,8 +884,8 @@ export class GameRuntime {
 
   /**
    * Chão desenhado (16/12, 1.8.38): a altura exata da malha do terreno, com a costa e o leito das estradas
-   * (`render/roadBed.ts`). Estrada, trânsito e veículos na estrada assentam nela; no túnel (e na borda dele) segue a
-   * conta antiga, no nível da estrada por baixo da montanha.
+   * (`render/roadBed.ts`). Estrada, trânsito e veículos na estrada assentam nela; dentro do túnel segue a conta antiga,
+   * no nível da estrada por baixo da montanha (a borda é do chão desenhado: a pista chega inteira à boca, 24/12).
    */
   private surfaceHeight(x: number, z: number): number {
     if (!this.terrain) return this.groundHeight(x, z);
@@ -890,16 +893,12 @@ export class GameRuntime {
       const cs = this.map.cellSize;
       const W = this.map.width;
       const e = 1e-4;
-      for (const [px, pz] of [
-        [x - e, z - e],
-        [x + e, z - e],
-        [x - e, z + e],
-        [x + e, z + e],
-      ] as const) {
+      const inside = (px: number, pz: number): boolean => {
         const cx = Math.floor(px / cs);
         const cy = Math.floor(pz / cs);
-        if (cx >= 0 && cy >= 0 && cx < W && cy < this.map.height && this.tunnelCells.has(cy * W + cx)) return this.groundHeight(x, z);
-      }
+        return cx >= 0 && cy >= 0 && cx < W && cy < this.map.height && this.tunnelCells.has(cy * W + cx);
+      };
+      if (inside(x - e, z - e) && inside(x + e, z - e) && inside(x - e, z + e) && inside(x + e, z + e)) return this.groundHeight(x, z);
     }
     return this.terrain.heightAt(x, z);
   }
@@ -1334,7 +1333,11 @@ export class GameRuntime {
     for (const e of s.events) if (e.type === 'destroyed' && e.entity === 'building') fell.add(e.id);
     for (const [id, t] of this.buildings) {
       if (!seenB.has(id)) {
-        if (fell.has(id) && !t.visual.remembered && t.snap.progress >= 1 && this.opts.profile.destruction) this.collapseBuilding(t);
+        if (fell.has(id) && !t.visual.remembered && t.snap.progress >= 1) {
+          // arame não desaba: as estacas deitam e o resto fica no chão
+          if (BUILDINGS[t.snap.type].wire) this.flatWires.add(this.scene, t.visual.detachForCollapse().model, t.visual.group.position, t.visual.group.rotation.y);
+          else if (this.opts.profile.destruction) this.collapseBuilding(t);
+        }
         t.visual.dispose();
         this.buildings.delete(id);
         this.selection.delete(id);
@@ -1646,9 +1649,21 @@ export class GameRuntime {
       return { x0: b.cx * cs, z0: b.cy * cs, x1: (b.cx + size) * cs, z1: (b.cy + size) * cs };
     });
     for (const i of [...this.roadCells, ...this.lotCells, ...this.clearedCells]) {
-      if (this.tunnelCells.has(i)) continue; // as pedras da montanha ficam por cima do túnel
       const cx = i % this.map.width;
       const cy = Math.floor(i / this.map.width);
+      if (this.tunnelCells.has(i)) {
+        // as pedras da montanha ficam por cima do túnel; só as que cairiam dentro da boca saem (24/12)
+        const open = (dx: number, dy: number) => {
+          const j = i + dy * this.map.width + dx;
+          return this.roadCells.has(j) && !this.tunnelCells.has(j);
+        };
+        const near = cs * 0.55;
+        if (open(-1, 0)) rects.push({ x0: cx * cs, z0: cy * cs, x1: cx * cs + near, z1: (cy + 1) * cs });
+        if (open(1, 0)) rects.push({ x0: (cx + 1) * cs - near, z0: cy * cs, x1: (cx + 1) * cs, z1: (cy + 1) * cs });
+        if (open(0, -1)) rects.push({ x0: cx * cs, z0: cy * cs, x1: (cx + 1) * cs, z1: cy * cs + near });
+        if (open(0, 1)) rects.push({ x0: cx * cs, z0: (cy + 1) * cs - near, x1: (cx + 1) * cs, z1: (cy + 1) * cs });
+        continue;
+      }
       rects.push({ x0: cx * cs, z0: cy * cs, x1: (cx + 1) * cs, z1: (cy + 1) * cs });
     }
     if (this.terrain.clearUnder(rects)) this.shadowDirty = true;
@@ -2062,7 +2077,10 @@ export class GameRuntime {
       } else {
         // pacote de efeitos (13/12): prédio pelo tamanho, veículo pelo tipo; o preset já deixa o fogo do rescaldo
         const at = new THREE.Vector3(e.pos.x, 0, e.pos.y);
-        if (e.entity === 'building') {
+        if (e.entity === 'building' && NO_FIRE.has(e.entityType as BuildingType)) {
+          // arame e obstáculo de concreto não têm o que queimar: só a poeira
+          this.effects.dust(e.pos.x, e.pos.y, e.entityType === 'barbed_wire' ? 0.6 : 1.8, { strength: e.entityType === 'barbed_wire' ? 0.35 : 0.8 });
+        } else if (e.entity === 'building') {
           const def = (BUILDINGS as Record<string, { size?: number }>)[e.entityType];
           const size = this.buildings.get(e.id)?.visual.footprint ?? (def?.size ?? 2) * this.map.cellSize;
           this.effects.burst(at, buildingExplosion(size));
@@ -2571,7 +2589,7 @@ export class GameRuntime {
         this.dropChunks(t, breaks);
       }
       // prédio pronto e muito danificado pega fogo antes de cair (o lembrado na névoa, não: não se vê o agora)
-      const level = t.snap.progress >= 1 && !t.visual.remembered && !BUILDINGS[t.snap.type].wire ? fireLevel(frac) : 0;
+      const level = t.snap.progress >= 1 && !t.visual.remembered && !NO_FIRE.has(t.snap.type) ? fireLevel(frac) : 0;
       if (level > 0) {
         const ready = t.visual.hasFireAnchors;
         const anchors = t.visual.fireAnchors(anchorBudget > 0);
@@ -2630,6 +2648,7 @@ export class GameRuntime {
     this.effects.update(dt);
     this.surfaceBudget = 2;
     this.rubble.update(dt, this.rubbleGround);
+    this.flatWires.update(this.paused ? 0 : dt);
     if (this.collapses.length) this.collapses = this.collapses.filter((c) => c.update(dt) || (this.endCollapse(c), false));
     this.launchRumble(dt);
     for (let i = this.nukes.length - 1; i >= 0; i--)
@@ -3539,7 +3558,7 @@ export class GameRuntime {
     if (selectedUnits.length !== this.lastSelectionCount && selectedUnits.length > 0) {
       useHudStore.getState().pushEvent({
         tick: s.tick,
-        text: selectedUnits.length === 1 ? `${unitName(selectedUnits[0]!.type)} selecionada` : `${selectedUnits.length} unidades selecionadas`,
+        text: selectedUnits.length === 1 ? `Selecionado: ${unitName(selectedUnits[0]!.type)}` : `${selectedUnits.length} unidades selecionadas`,
         tone: 'info',
       });
     }
@@ -4522,7 +4541,7 @@ export class GameRuntime {
       const ready: number[] = [];
       let first: ModernizeCheck | null = null;
       for (const u of applicable) {
-        const facility = pickRefitFacility({ type: u.type, owner: u.owner, x: u.x, y: u.y }, facilities, (id) => busy.get(id) ?? 0);
+        const facility = pickRefitFacility({ type: u.type, owner: u.owner, x: u.x, y: u.y }, facilities, (id) => busy.get(id) ?? 0, isGreatWarMatch());
         const check = checkModernize(mod, { unitType: u.type, mods: u.mods ?? [], refitting: !!u.refit, techs, facility, resources, fundsUsd: funds, epoch: this.isEpoch });
         first ??= check;
         if (check.blocker || !facility.ok) continue;
@@ -4963,6 +4982,7 @@ export class GameRuntime {
         audio.playAt('explosion_big', e.pos.x, e.pos.y);
         break;
       case 'destroyed': {
+        if (e.entityType === 'barbed_wire') break; // esmagado pelo tanque ou pela granada: o som já é deles
         // veículos: explosão cinematográfica (os pesados com a munição cozinhando); prédios e soldados como antes
         const def = e.entity === 'unit' ? (UNITS as Record<string, { armor: string; naval?: boolean }>)[e.entityType] : undefined;
         const sound = def?.naval
@@ -5016,7 +5036,7 @@ export class GameRuntime {
       case 'demolished':
         // poeira da demolição e um estalo surdo
         this.effects.plume(new THREE.Vector3(e.pos.x, 0.3, e.pos.y), { count: e.buildingType ? 6 : 2, size: e.buildingType ? 1.4 : 0.7, rise: 1.6, life: 2.6, spread: 0.8, tone: 0.78 });
-        audio.playAt('explosion', e.pos.x, e.pos.y);
+        if (e.buildingType !== 'barbed_wire') audio.playAt('explosion', e.pos.x, e.pos.y);
         break;
       case 'under_attack':
         if (mine(e.owner)) {
@@ -6201,6 +6221,7 @@ export class GameRuntime {
     for (const fn of this.cleanup) fn();
     this.nests?.dispose();
     this.wires?.dispose();
+    this.flatWires.dispose();
     this.coast?.dispose();
     for (const t of this.units.values()) t.visual.dispose();
     for (const t of this.buildings.values()) t.visual.dispose();

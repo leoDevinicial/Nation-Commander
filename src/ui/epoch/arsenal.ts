@@ -1,6 +1,6 @@
 import { epochOf } from '../../../shared/data/greatWar.ts';
 import { AIRCRAFT, type AircraftType } from '../../../shared/sim/air.ts';
-import { BUILDINGS, MILITARY_RESEARCH, UNITS, type BuildingType, type MilitaryResearchId, type UnitType } from '../../../shared/sim/config.ts';
+import { BUILDINGS, MILITARY_RESEARCH, UNITS, researchLabelIn, unitLabelIn, type BuildingType, type MilitaryResearchId, type UnitType } from '../../../shared/sim/config.ts';
 import { TECH_LABEL_1914, inUnits1914 } from '../../../shared/sim/epochArsenal.ts';
 import type { SpecDef } from '../../../shared/sim/upgrades.ts';
 import { TECHNOLOGIES, type TechDef, type TechId } from '../../../shared/strategic/technologies.ts';
@@ -23,23 +23,19 @@ const UNIT_TEXT: Partial<Record<UnitType, Partial<Text>>> = {
   engineer: { description: 'Engenharia de combate: instala minas antitanque, detecta e remove as minas inimigas por perto e pavimenta estradas fora do território. Fraco em combate.' },
   mobile_aa: { description: 'Canhão antiaéreo sobre caminhão: acompanha as tropas e derruba aeronaves inimigas por perto.' },
   frigate: {
-    label: 'Contratorpedeiro',
     description:
       'Navio rápido de escolta: combate outros navios, bombardeia construções na costa e é o único navio de superfície que atinge submarinos, com cargas de profundidade lançadas de perto. Tem defesa antiaérea própria e leva até 15 soldados a pé. Não atira em tropas em terra.',
   },
   submarine: { description: 'Navega na superfície e mergulha para atacar navios com torpedos. Só outro submarino e as cargas de profundidade do contratorpedeiro o atingem; não ataca construções nem tropas em terra.' },
   transport_ship: {
-    label: 'Lanchão de Desembarque',
     description:
       'Barco baixo a motor, com prancha na proa para a praia: leva até 10 tropas a pé e 10 veículos pelo mar. Selecione as tropas e clique com o botão direito no lanchão para embarcar; com ele selecionado, botão direito na terra para desembarcar na costa. Sem arma: escolte-o. Afundado, a carga se perde.',
   },
   cargo_ship: {
-    label: 'Cargueiro a vapor',
     description:
       'Navio mercante movido a vapor: as vendas e compras por navio entre as nações só saem com cargueiros (cada cargueiro pronto leva uma remessa por vez, do Porto do vendedor ao do comprador). Sem arma.',
   },
   fishing_boat: {
-    label: 'Pesqueiro a vapor',
     description:
       'Barco de pesca civil: sai sozinho do Porto, pesca no mar perto da costa e volta para descarregar comida (precisa de silo com espaço). Até 3 por Porto; cada um novo custa 18% a mais. Sem arma: em guerra, o inimigo pode afundá-lo.',
   },
@@ -67,7 +63,7 @@ const BUILDING_TEXT: Partial<Record<BuildingType, Partial<Text>>> = {
 const RESEARCH_TEXT: Partial<Record<MilitaryResearchId, Partial<Text>>> = {
   antitank_weapons: { description: 'Fuzis de grosso calibre contra blindados: libera a Infantaria Antitanque.' },
   mobile_air_defense: { description: 'Canhão de tiro alto sobre caminhão: libera a Antiaérea Móvel.' },
-  special_operations: { label: 'Atiradores e espionagem', description: 'Seleção de atiradores e agentes infiltrados: libera o Franco Atirador e o Espião.' },
+  special_operations: { description: 'Seleção de atiradores e agentes infiltrados: libera o Franco Atirador e o Espião.' },
 };
 
 /** Nomes em `TECH_LABEL_1914` (o servidor também os usa); aqui, as descrições e o que cada uma libera. */
@@ -107,11 +103,11 @@ const TECH_TEXT: Partial<Record<TechId, Partial<TechDef>>> = {
 
 const text = (epoch: boolean, base: Text, over: Partial<Text> | undefined): Text => (epoch && over ? { label: over.label ?? base.label, description: over.description ?? base.description } : base);
 
-export const unitText = (u: UnitType, epoch: boolean): Text => text(epoch, UNITS[u], UNIT_TEXT[u]);
+export const unitText = (u: UnitType, epoch: boolean): Text => ({ ...text(epoch, UNITS[u], UNIT_TEXT[u]), label: unitLabelIn(u, epoch) });
 /** Nome da tropa na partida atual. */
 export const unitName = (u: UnitType): string => unitText(u, isGreatWarMatch()).label;
 export const buildingText = (b: BuildingType, epoch: boolean): Text => text(epoch, BUILDINGS[b], BUILDING_TEXT[b]);
-export const militaryResearchText = (id: MilitaryResearchId, epoch: boolean): Text => text(epoch, MILITARY_RESEARCH[id], RESEARCH_TEXT[id]);
+export const militaryResearchText = (id: MilitaryResearchId, epoch: boolean): Text => ({ ...text(epoch, MILITARY_RESEARCH[id], RESEARCH_TEXT[id]), label: researchLabelIn(id, epoch) });
 export const techText = (id: TechId, epoch: boolean): TechDef => (epoch ? { ...TECHNOLOGIES[id], ...TECH_TEXT[id], label: TECH_LABEL_1914[id] ?? TECHNOLOGIES[id].label } : TECHNOLOGIES[id]);
 
 /** Especializações citando máquinas de hoje: em 1914, o mesmo efeito com outra explicação. */

@@ -6,6 +6,7 @@ import { formatUsd } from '../../lib/format.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
 import { useNationalStore } from '../../state/useNationalStore.ts';
 import { MONEY_GIFT } from '../../../shared/strategic/Diplomacy.ts';
+import { isGreatWarMatch } from '../epoch/arsenal.ts';
 import { ResourceIcon } from '../components/Resources.tsx';
 
 const MODES: { mode: TransportMode; icon: typeof Truck; label: string; note: string }[] = [
@@ -117,7 +118,7 @@ export function GiftDialog({
         {over && <p className="mt-1.5 text-xs text-red-300">Você tem só {have(over.resource)} de {RESOURCE_LABELS[over.resource].toLowerCase()}.</p>}
         <div className="nc-kicker mt-3 mb-1.5">Transporte e frete</div>
         <div className="space-y-1.5">
-          {MODES.map(({ mode: m, icon: Icon, label, note }) => {
+          {MODES.filter((x) => x.mode !== 'air' || !isGreatWarMatch()).map(({ mode: m, icon: Icon, label, note }) => {
             const why = blocker(m);
             const freight = items.length ? giftFreightUsd(items, m) : null;
             const on = mode === m && !why;

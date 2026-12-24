@@ -66,8 +66,8 @@ export function PolicyTab({
                     {cur ? (left > 0 ? `Em vigor (revogar em ${left} d)` : 'Revogar') : 'Decretar'}
                   </button>
                 </div>
-                <div className="mt-0.5 text-signal-green">+ {d.gain}</div>
-                <div className="text-signal-red">− {d.cost}</div>
+                <div className="mt-0.5 text-signal-green">{d.gain.startsWith('+') ? '' : '+ '}{d.gain}</div>
+                <div className="text-signal-red">{d.cost.startsWith('−') ? '' : '− '}{d.cost}</div>
               </li>
             );
           })}
@@ -105,7 +105,7 @@ export function PolicyTab({
         {req ? (
           <div className="rounded border border-signal-blue/40 bg-signal-blue/10 p-2">
             <div className="text-ink-100">
-              <b>{nameOf(req.from)}</b> pede: {requestText(req.request, nameOf)}
+              <b>{nameOf(req.from)}</b>: {requestText(req.request, nameOf)}
             </div>
             <div className="mt-0.5 text-ink-400">
               Faltam {Math.max(0, req.dueDay - day)} dias. Cumprir: relação +{REQUEST.relationWin} e ajuda em US$. Falhar: relação {REQUEST.relationLoss}. Recusar agora: relação {REQUEST.relationDecline}.

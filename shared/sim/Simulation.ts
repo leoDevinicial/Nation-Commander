@@ -47,6 +47,8 @@ import {
   TICK_RATE,
   TICK_SECONDS,
   UNITS,
+  researchLabelIn,
+  unitLabelIn,
   RESOURCE_TYPES,
   POP_ABSOLUTE_CAP,
   STARTING_CITIZENS,
@@ -105,7 +107,7 @@ import { TradeSystem, type TradeLink, type TradeSave } from './trade.ts';
 import { DEPTH_CHARGE, shotImpacts } from './ballistics.ts';
 import { AIRLIFT, AirSystem, type AirSave } from './air.ts';
 import { isTechId, techLabel as nationalTechLabel } from '../strategic/technologies.ts';
-import { MOD_CANCEL_REFUND, MODS, checkModernize, combineMods, pickRefitFacility, type FacilityPick, type ModId, type ModernizeContext } from './modernization.ts';
+import { MOD_CANCEL_REFUND, MODS, checkModernize, combineMods, modText, pickRefitFacility, type FacilityPick, type ModId, type ModernizeContext } from './modernization.ts';
 import type { Building, BuildingStatus, Cell, Entity, EntityId, MapData, PlayerState, SimEvent, Slot, TacticalModifiers, Unit, Vec2 } from './types.ts';
 
 /** Como a partida foi vencida além da queda do QG (lote 2, item 15). */
@@ -1742,7 +1744,7 @@ export class Simulation {
         if (!target || target.owner === slot) return 'Alvo inválido';
         // unidades precisam estar à vista; edifícios inimigos já avistados podem ser alvo
         if (target.kind === 'unit' && !this.canSee(slot, target)) return 'Alvo fora de visão';
-        if (!this.hostile(slot, target.owner)) return 'Sem estado de guerra com este país: declare guerra no globo antes de atacar';
+        if (!this.hostile(slot, target.owner)) return 'Sem estado de guerra com este país: declare guerra na aba Diplomacia antes de atacar';
         for (const u of units) {
           u.order = { kind: 'attack', targetId: target.id };
           u.engageId = null;
@@ -1759,9 +1761,9 @@ export class Simulation {
         const ship = this.entities.get(cmd.shipId);
         if (!ship || ship.kind !== 'unit' || ship.owner !== slot || !UNITS[ship.type].naval || ship.hp <= 0) return 'Navio inválido';
         const sdef = UNITS[ship.type];
-        if (!sdef.cargo) return `${sdef.label} não leva tropas`;
+        if (!sdef.cargo) return `${unitLabelIn(ship.type, this.greatWar)} não leva tropas`;
         const units = this.ownUnits(slot, cmd.unitIds, true).filter((u) => !UNITS[u.type].naval && (sdef.cargo![NAVAL.slotOf(u.type)] ?? 0) > 0);
-        if (units.length === 0) return sdef.cargo.vehicles ? 'Nenhuma tropa válida para embarcar' : `${sdef.label} leva só soldados a pé`;
+        if (units.length === 0) return sdef.cargo.vehicles ? 'Nenhuma tropa válida para embarcar' : `${unitLabelIn(ship.type, this.greatWar)} leva só soldados a pé`;
         if (units.every((u) => this.cargoRoom(ship, u.type) < 1)) return 'Navio lotado';
         for (const u of units) {
           u.order = { kind: 'embark', shipId: ship.id };
@@ -1910,7 +1912,7 @@ export class Simulation {
         const kp = free ? 0 : militaryResearchKnowledge(cmd.researchId);
         if ((player.knowledge ?? 0) + 1e-9 < kp) return `Conhecimento insuficiente: ${Math.floor(player.knowledge ?? 0)} de ${kp} (forme mais em escolas e universidades)`;
         const usd = free ? 0 : this.militaryResearchUsd(slot, cmd.researchId);
-        if (usd > 0 && this.national && !this.national.chargeWorks(slot, usd, `Pesquisa: ${def.label}`)) return 'Caixa do país sem saldo para a pesquisa';
+        if (usd > 0 && this.national && !this.national.chargeWorks(slot, usd, `Pesquisa: ${researchLabelIn(cmd.researchId, this.greatWar)}`)) return 'Caixa do país sem saldo para a pesquisa';
         this.spend(player, def.cost);
         player.knowledge = (player.knowledge ?? 0) - kp;
         const ticks = this.duration(slot, def.seconds * TICK_RATE);
@@ -1924,7 +1926,7 @@ export class Simulation {
         for (const r of RESOURCE_TYPES) if (b.research.paid[r]) back[r] = Math.floor((b.research.paid[r] ?? 0) * RESEARCH_CANCEL_REFUND);
         this.refund(slot, back);
         player.knowledge = (player.knowledge ?? 0) + Math.floor((b.research.kp ?? 0) * RESEARCH_CANCEL_REFUND);
-        if (b.research.usd && this.national) this.national.refundWorks(slot, Math.round(b.research.usd * RESEARCH_CANCEL_REFUND), `Pesquisa cancelada: ${MILITARY_RESEARCH[b.research.id].label}`);
+        if (b.research.usd && this.national) this.national.refundWorks(slot, Math.round(b.research.usd * RESEARCH_CANCEL_REFUND), `Pesquisa cancelada: ${researchLabelIn(b.research.id, this.greatWar)}`);
         b.research = null;
         return null;
       }
@@ -2158,8 +2160,7 @@ export class Simulation {
             firstError ??= check.blocker ?? 'Sem instalação compatível';
             continue;
           }
-          const def = MODS[cmd.mod];
-          if (this.national && check.usd > 0 && !this.national.chargeWorks(slot, check.usd, `${UNITS[u.type].label}: ${def.label}`)) {
+          if (this.national && check.usd > 0 && !this.national.chargeWorks(slot, check.usd, `${unitLabelIn(u.type, this.greatWar)}: ${modText(cmd.mod, this.greatWar).label}`)) {
             firstError ??= 'Caixa do país sem saldo';
             continue;
           }
@@ -2289,7 +2290,7 @@ export class Simulation {
       y: b.pos.y,
       half: (sizeOf(b) * cs) / 2,
     }));
-    return pickRefitFacility({ type: u.type, owner: u.owner, x: u.pos.x, y: u.pos.y }, facilities, (id) => this.refitsAt(id));
+    return pickRefitFacility({ type: u.type, owner: u.owner, x: u.pos.x, y: u.pos.y }, facilities, (id) => this.refitsAt(id), this.greatWar);
   }
 
   /** Modernizações em andamento numa instalação. */
@@ -2321,7 +2322,7 @@ export class Simulation {
     const back: Cost = {};
     for (const res of RESOURCE_TYPES) if (r.paid[res]) back[res] = Math.floor(r.paid[res]! * MOD_CANCEL_REFUND);
     this.refund(u.owner, back);
-    if (this.national && r.usd > 0) this.national.refundWorks(u.owner, Math.floor(r.usd * MOD_CANCEL_REFUND), `${UNITS[u.type].label}: modernização cancelada`);
+    if (this.national && r.usd > 0) this.national.refundWorks(u.owner, Math.floor(r.usd * MOD_CANCEL_REFUND), `${unitLabelIn(u.type, this.greatWar)}: modernização cancelada`);
     this.emit({ type: 'modernize_cancelled', tick: this.tick, id: u.id, owner: u.owner, unitType: u.type, mod: r.mod, reason, pos: { ...u.pos } });
   }
 

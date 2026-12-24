@@ -3,7 +3,6 @@ import {
   FISHING,
   SNIPER,
   HONOR,
-  MILITARY_RESEARCH,
   CITIZEN,
   GOODS,
   GOODS_TYPES,
@@ -20,6 +19,8 @@ import {
   type ProducibleType,
   type Stockpile,
   recruitsFor,
+  researchLabelIn,
+  unitLabelIn,
 } from './config.ts';
 import { buildingEffects, missingText, scaledCost, type SpecId } from './upgrades.ts';
 import { addCost, productionStandard, type ModId } from './modernization.ts';
@@ -148,13 +149,13 @@ export function checkProduce(unit: ProducibleType, c: ProduceContext): ProduceCh
         : no(`Sem moradia: ${c.popTotal}/${c.popCap}. Construa casas ou prédios residenciais (ou perca unidades) para liberar espaço`, 'sem moradia');
   } else {
     const def = UNITS[unit];
-    if (def.producedBy !== c.buildingType) return no(`${BUILDINGS[c.buildingType].label} não produz ${def.label}`, 'outro edifício');
+    if (def.producedBy !== c.buildingType) return no(`${BUILDINGS[c.buildingType].label} não produz ${unitLabelIn(unit, c.epoch)}`, 'outro edifício');
     if (def.epochOnly && !c.epoch) return no(`${def.label} só existe na Grande Guerra`, 'só na Grande Guerra');
     const need = unitEra(unit, c.epoch);
     if (need >= NEVER) return no(NOT_1914, 'não existe em 1914');
     if (c.era !== undefined && need > c.era) return no(`Requer ${eraPhrase(need)} (avance de era no Centro de Comando)`, `era ${need}`);
     if (def.requires && !c.militaryResearch.includes(def.requires))
-      return no(`Requer a pesquisa "${MILITARY_RESEARCH[def.requires].label}" no Centro de Pesquisa Militar`, 'pesquisar');
+      return no(`Requer a pesquisa "${researchLabelIn(def.requires, c.epoch)}" no Centro de Pesquisa Militar`, 'pesquisar');
     // pesquisa nacional (03/11: navios); sem a camada nacional, não há o que exigir
     if (def.requiresTech && c.techs !== null && !c.techs.includes(def.requiresTech)) {
       const label = isTechId(def.requiresTech) ? techLabel(def.requiresTech, c.epoch) : def.requiresTech;

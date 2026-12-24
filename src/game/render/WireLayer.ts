@@ -64,6 +64,46 @@ export class WireLayer {
   }
 }
 
+/** Quanto tempo o arame pisado fica no chão (s) e quantos restos cabem no mapa. */
+const FLAT_LIFE = 45;
+const FLAT_MAX = 40;
+
+/**
+ * Arame esmagado ou derrubado (24/12, só visual): as estacas deitam e o resto fica no chão por um tempo. Antes ele caía
+ * como prédio, com explosão, tremor e fogo.
+ */
+export class FlatWires {
+  private items: { group: THREE.Group; y: number; t: number }[] = [];
+
+  add(scene: THREE.Object3D, model: THREE.Object3D, at: THREE.Vector3, rotation: number): void {
+    const group = new THREE.Group();
+    group.position.copy(at);
+    group.rotation.y = rotation;
+    group.add(model);
+    scene.add(group);
+    this.items.push({ group, y: at.y, t: 0 });
+    while (this.items.length > FLAT_MAX) this.items.shift()!.group.removeFromParent();
+  }
+
+  update(dt: number): void {
+    this.items = this.items.filter((f) => {
+      f.t += dt;
+      // deita rápido no começo e assenta; no fim, afunda e some
+      f.group.scale.y = 0.14 + 0.86 * Math.max(0, 1 - f.t / 0.45) ** 2;
+      const left = FLAT_LIFE - f.t;
+      f.group.position.y = f.y - (left < 4 ? (1 - left / 4) * 0.25 : 0);
+      if (left > 0) return true;
+      f.group.removeFromParent();
+      return false;
+    });
+  }
+
+  dispose(): void {
+    for (const f of this.items) f.group.removeFromParent();
+    this.items = [];
+  }
+}
+
 /** Liga duas células: das estacas do lado de cá às do lado de lá, com fios em três alturas e um rolo no vão. */
 function link(b: PartBuilder, c: WireCell, n: WireCell, dx: number, dy: number): void {
   const rnd = wireRng(c.cx * 73 + c.cy * 151 + dx * 3 + dy * 7 + 11);

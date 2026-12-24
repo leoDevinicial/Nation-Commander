@@ -136,7 +136,12 @@ export class Translator {
     // enumeração de nomes conhecidos ("Tanque, Artilharia, Infantaria Antitanque")
     if (s.includes(', ')) {
       const parts = s.split(', ');
-      const tr = parts.map((p) => this.exact.get(p));
+      // também com quantidade ("9 de suprimentos, 34 de pedra"; 24/12)
+      const tr = parts.map((p) => {
+        const q = /^([\d.,]+ )(.+)$/.exec(p);
+        const name = q ? this.exact.get(q[2]!) : undefined;
+        return this.exact.get(p) ?? (name !== undefined ? q![1] + name : undefined);
+      });
       // nome igual nos dois idiomas ("Base Aérea" em espanhol) não está no dicionário
       if (tr.filter((x) => x !== undefined).length * 2 >= parts.length && tr.every((x, i) => x !== undefined || /^[A-ZÀ-Ý]/.test(parts[i]!))) return parts.map((p, i) => tr[i] ?? p).join(', ');
     }

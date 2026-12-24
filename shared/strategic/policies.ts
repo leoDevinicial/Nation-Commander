@@ -312,7 +312,7 @@ export function policyEffects(p: PolicyState | undefined): PolicyEffects {
 export function demandText(d: Demand): string {
   switch (d.kind) {
     case 'buildings':
-      return `Ter ${d.count} ${BUILDING_PLURAL[d.building] ?? d.building} prontos no teatro`;
+      return `Ter ${d.count} ${BUILDING_PLURAL[d.building] ?? d.building} funcionando no teatro`;
     case 'army':
       return `Manter ${d.count} unidades militares no teatro`;
     case 'food':
@@ -347,7 +347,7 @@ export function requestText(r: PowerRequest, name: (id: number) => string): stri
     case 'export_usd':
       return `Exportar US$ ${Math.round(r.usd / 1e6)} mi em mercadorias (comércio internacional)`;
     case 'no_war':
-      return `Não declarar guerra a ${name(r.target)}`;
+      return `Manter a paz com esta nação: ${name(r.target)}`;
     case 'defense':
       return `Reforçar a Defesa do orçamento para pelo menos ${String(r.pct).replace('.', ',')}%`;
     case 'research':

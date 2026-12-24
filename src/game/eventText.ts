@@ -5,7 +5,7 @@ import { BUILDINGS, CARAVAN, RESOURCE_LABELS, SPY, TICK_RATE, VICTORY, type Buil
 import type { BuildingStatus } from '../../shared/sim/types.ts';
 
 const HALT_TEXT: Partial<Record<BuildingStatus, string>> = {
-  no_workers: 'parado sem trabalhadores',
+  no_workers: 'sem trabalhadores, produção parada',
   storage_full: 'armazenamento cheio, produção pausada',
   no_tank: 'sem tanque de petróleo ao alcance',
   outside_territory: 'recursos fora do território',
@@ -152,7 +152,7 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
     case 'modernize_started':
       return e.owner === mySlot ? { text: `Modernização iniciada: ${unitName(e.unitType)} recebendo ${modText(e.mod, isGreatWarMatch()).label}`, tone: 'info' } : null;
     case 'unit_modernized':
-      return e.owner === mySlot ? { text: `${unitName(e.unitType)} modernizado: ${modText(e.mod, isGreatWarMatch()).label}`, tone: 'good' } : null;
+      return e.owner === mySlot ? { text: `Modernização pronta: ${unitName(e.unitType)} com ${modText(e.mod, isGreatWarMatch()).label}`, tone: 'good' } : null;
     case 'modernize_cancelled':
       return e.owner === mySlot
         ? {
@@ -244,7 +244,7 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
           ? { text: 'Um veículo nosso passou sobre uma mina inimiga', tone: 'bad' }
           : null;
     case 'unit_promoted':
-      return e.owner === mySlot ? { text: `${unitName(e.unitType)} promovido a ${RANKS[e.rank]?.label ?? 'veterano'}: +${Math.round(RANK_DAMAGE * e.rank * 100)}% de dano e +${Math.round(RANK_HP * e.rank * 100)}% de vida`, tone: 'good' } : null;
+      return e.owner === mySlot ? { text: `Promoção (${unitName(e.unitType)} → ${RANKS[e.rank]?.label ?? 'veterano'}): +${Math.round(RANK_DAMAGE * e.rank * 100)}% de dano e +${Math.round(RANK_HP * e.rank * 100)}% de vida`, tone: 'good' } : null;
     case 'border_incident': {
       const secs = Math.round((e.untilTick - e.tick) / TICK_RATE);
       if (e.victim === mySlot) return { text: `Incidente de fronteira: tropas inimigas atacam a nossa borda. Podemos revidar por ${secs} s, sem guerra declarada.`, tone: 'bad' };

@@ -42,7 +42,7 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { countryName } from '../../../shared/data/countries.ts';
-import { DIFFICULTIES, DIFFICULTY } from '../../../shared/sim/difficulty.ts';
+import { DIFFICULTIES, DIFFICULTY, difficultyText } from '../../../shared/sim/difficulty.ts';
 import { VICTORY } from '../../../shared/sim/config.ts';
 import { greatWarOf } from '../../../shared/data/greatWar.ts';
 import { countryReference } from '../../../shared/strategic/reference.ts';
@@ -390,10 +390,10 @@ export function LobbyScreen() {
                 <Kicker>Dificuldade da IA</Kicker>
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                   {DIFFICULTIES.map((d) => (
-                    <Pick key={d} name="difficulty" on={(room.difficulty ?? 'normal') === d} disabled={!isHost} icon={DIFF_ICON[d] ?? Shield} label={DIFFICULTY[d].label} title={DIFFICULTY[d].description} onPick={() => gameClient.send({ t: 'set_difficulty', difficulty: d })} />
+                    <Pick key={d} name="difficulty" on={(room.difficulty ?? 'normal') === d} disabled={!isHost} icon={DIFF_ICON[d] ?? Shield} label={DIFFICULTY[d].label} title={difficultyText(d, room.epoch)} onPick={() => gameClient.send({ t: 'set_difficulty', difficulty: d })} />
                   ))}
                 </div>
-                <p className="text-xs text-ink-400">{DIFFICULTY[room.difficulty ?? 'normal'].description} Mesmas regras e mesma névoa de guerra que você; só o Brutal tem bônus.</p>
+                <p className="text-xs text-ink-400">{difficultyText(room.difficulty ?? 'normal', room.epoch)} Mesmas regras e mesma névoa de guerra que você; só o Brutal tem bônus.</p>
               </div>
             )}
             <p className="lb-hint mt-auto flex items-center gap-1.5 text-[11px] text-ink-400">

@@ -1,4 +1,4 @@
-import { NOT_1914 } from './epochArsenal.ts';
+import { NOT_1914, RESEARCH_LABEL_1914, UNIT_LABEL_1914 } from './epochArsenal.ts';
 import { ERAS, NEVER, eraPhrase, researchEra } from './eras.ts';
 /**
  * Tabelas de regras da operação tática. Todos os valores são parâmetros de jogo
@@ -1008,6 +1008,10 @@ export const MILITARY_RESEARCH_KNOWLEDGE = [15, 30, 50] as const;
 export const MILITARY_RESEARCH_USD_SHARE = [0.03, 0.06, 0.1] as const;
 export const militaryResearchKnowledge = (id: MilitaryResearchId): number => MILITARY_RESEARCH_KNOWLEDGE[MILITARY_RESEARCH[id].tier - 1]!;
 
+/** Nome da pesquisa militar e da tropa na partida (`epoch`: Grande Guerra). */
+export const researchLabelIn = (id: MilitaryResearchId, epoch = false): string => (epoch && RESEARCH_LABEL_1914[id]) || MILITARY_RESEARCH[id].label;
+export const unitLabelIn = (u: UnitType, epoch = false): string => (epoch && UNIT_LABEL_1914[u]) || UNITS[u].label;
+
 export function militaryResearchBlocker(id: MilitaryResearchId, done: readonly string[], centerLevel: number, era = 4, epoch = false): string | null {
   const def = MILITARY_RESEARCH[id];
   if (done.includes(id)) return 'Pesquisa já concluída';
@@ -1015,7 +1019,7 @@ export function militaryResearchBlocker(id: MilitaryResearchId, done: readonly s
   if (need >= NEVER) return NOT_1914;
   if (need > era) return `Requer ${eraPhrase(need)} (avance de era no Centro de Comando)`;
   const missing = def.prereqs.filter((p) => !done.includes(p));
-  if (missing.length) return `Requer: ${missing.map((m) => MILITARY_RESEARCH[m].label).join(', ')}`;
+  if (missing.length) return `Requer: ${missing.map((m) => researchLabelIn(m, epoch)).join(', ')}`;
   const level = def.tier === 3 ? 3 : def.tier === 2 ? 2 : 1;
   if (centerLevel < level) return `Requer o Centro de Pesquisa no nível ${level}`;
   return null;

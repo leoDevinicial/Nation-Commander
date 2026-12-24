@@ -1,6 +1,6 @@
 import type { TechId } from '../strategic/technologies.ts';
 import type { AircraftType } from './air.ts';
-import type { BuildingType, UnitType } from './config.ts';
+import type { BuildingType, MilitaryResearchId, UnitType } from './config.ts';
 import type { ModId } from './modernization.ts';
 
 /**
@@ -70,6 +70,15 @@ export const inUnits1914 = (u: UnitType): boolean => UNITS_1914.has(u);
 export const inAircraft1914 = (a: AircraftType): boolean => AIRCRAFT_1914.has(a);
 export const inBuildings1914 = (b: BuildingType): boolean => !BUILDINGS_OUT.has(b);
 export const inTechs1914 = (t: TechId): boolean => !TECHS_OUT.has(t);
+
+/** Nomes de 1914 onde o de hoje não serve; o servidor (recusas, extrato do caixa) e a tela usam os mesmos (24/12). */
+export const UNIT_LABEL_1914: Partial<Record<UnitType, string>> = {
+  frigate: 'Contratorpedeiro',
+  transport_ship: 'Lanchão de Desembarque',
+  cargo_ship: 'Cargueiro a vapor',
+  fishing_boat: 'Pesqueiro a vapor',
+};
+export const RESEARCH_LABEL_1914: Partial<Record<MilitaryResearchId, string>> = { special_operations: 'Atiradores e espionagem' };
 
 /**
  * Pesquisas com nome da época (23/12): o mesmo projeto do jogo, com o mesmo custo e efeito, mas o que existia em 1914–1918.

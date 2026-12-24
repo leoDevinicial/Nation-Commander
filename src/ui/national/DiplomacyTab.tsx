@@ -5,6 +5,7 @@ import type { DiplomaticAction, NationId, Treaty } from '../../../shared/strateg
 import { TREATY_LABEL } from '../../game/nationalText.ts';
 import { formatSigned } from '../../lib/format.ts';
 import { POLITICAL_COLORS, POLITICAL_LABELS, politicalState } from '../../globe/political.ts';
+import { useGreatWarMatch } from '../epoch/arsenal.ts';
 import { Chip, NationActions, pairInfo } from '../geo/NationActions.tsx';
 
 interface Props {
@@ -19,6 +20,7 @@ interface Props {
 
 /** Lista diplomática (mesmas ações do globo, em formato de lista). */
 export function DiplomacyTab({ me, diplomacy, day, nameOf, onAction, onDeclareWar, onShowOnGlobe }: Props) {
+  const epoch = useGreatWarMatch();
   const [open, setOpen] = useState<number | null>(null);
   const mine = me.slot;
   const others = [...diplomacy.nations].sort(
@@ -34,7 +36,7 @@ export function DiplomacyTab({ me, diplomacy, day, nameOf, onAction, onDeclareWa
         Relações começam neutras (não há base confiável de relações bilaterais na data de referência), exceto a rivalidade com quem tem forças neste teatro. Só há negociação com países com quem há
         contato. A visão completa — mapa político, rotas e conflitos — está no{' '}
         <button className="underline decoration-dotted hover:text-ink-100" onClick={() => onShowOnGlobe(me.countryId)}>
-          Globo Diplomático
+          {epoch ? 'Mapa-múndi' : 'Globo Diplomático'}
         </button>
         .
       </p>
@@ -104,7 +106,7 @@ export function DiplomacyTab({ me, diplomacy, day, nameOf, onAction, onDeclareWa
                     onOpenOperations={(id) => useOpsStore.getState().set({ opMap: id })}
                   />
                   <button className="mt-2 text-[11px] text-ink-400 underline decoration-dotted hover:text-ink-100" onClick={() => onShowOnGlobe(o.countryId)}>
-                    Ver no globo
+                    {epoch ? 'Ver no mapa-múndi' : 'Ver no globo'}
                   </button>
                 </div>
               )}

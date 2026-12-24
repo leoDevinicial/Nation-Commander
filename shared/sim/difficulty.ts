@@ -155,3 +155,11 @@ export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
 
 export const prepTicks = (d: Difficulty): number => Math.round(DIFFICULTY[d].prepMinutes * 60 * TICK_RATE);
 export const firstAttackTicks = (d: Difficulty): number => Math.round(DIFFICULTY[d].firstAttackMinutes * 60 * TICK_RATE);
+
+/** Texto da dificuldade na sala: em 1914 não há mísseis (24/12). */
+const DESCRIPTION_1914: Partial<Record<Difficulty, string>> = {
+  easy: '12 min de preparo, primeiro ataque perto dos 14 min, ondas pequenas e espaçadas, sem aviões.',
+  hard: '5 min de preparo, primeiro ataque perto dos 8 min, ondas grandes e frequentes; a IA usa aviões.',
+  brutal: '3 min de preparo, primeiro ataque perto dos 6 min, ondas enormes, aviões, e +15% de coleta para a IA.',
+};
+export const difficultyText = (d: Difficulty, epoch: number | boolean | null | undefined): string => (epoch ? DESCRIPTION_1914[d] : undefined) ?? DIFFICULTY[d].description;
