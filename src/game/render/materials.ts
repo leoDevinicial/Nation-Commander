@@ -166,7 +166,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
       shader.uniforms.uCloudStrength = cloudUniforms.uCloudStrength;
     }
     let vs = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vFogXZ;' + (weather || panes ? '\nvarying vec3 vObjPos;\nvarying vec3 vObjNormal;' : ''))
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFogXZ;' + (weather || panes ? '\nvarying vec3 vObjPos;\nvarying vec3 vObjNormal;\n#ifdef OBJ_WORLD\nattribute vec4 aPartX;\nattribute vec4 aPartY;\nattribute vec4 aPartZ;\n#endif' : ''))
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -182,7 +182,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
         '#include <begin_vertex>',
         // peça de um modelo desenhada em lote dentro dele (soldados articulados): a posição "do objeto" é a do
         // modelo inteiro, para a lama ficar nos pés e não na peça toda
-        '#include <begin_vertex>\nvObjPos = position;\nvObjNormal = normal;\n#if defined(OBJ_INSTANCED) && defined(USE_INSTANCING)\nvObjPos = (instanceMatrix * vec4(position, 1.0)).xyz;\nvObjNormal = mat3(instanceMatrix) * normal;\n#endif',
+        '#include <begin_vertex>\nvObjPos = position;\nvObjNormal = normal;\n#ifdef OBJ_WORLD\nvec4 oP = vec4(position, 1.0);\nvObjPos = vec3(dot(aPartX, oP), dot(aPartY, oP), dot(aPartZ, oP));\nvObjNormal = vec3(dot(aPartX.xyz, normal), dot(aPartY.xyz, normal), dot(aPartZ.xyz, normal));\n#elif defined(OBJ_INSTANCED) && defined(USE_INSTANCING)\nvObjPos = (instanceMatrix * vec4(position, 1.0)).xyz;\nvObjNormal = mat3(instanceMatrix) * normal;\n#endif',
       );
     if (sway)
       vs = vs.replace('#include <common>', '#include <common>\nuniform float uWindTime;').replace(
@@ -470,8 +470,9 @@ function withCamo<T extends THREE.Material>(m: T): T {
 /**
  * Corpo de uma peça desenhada em lote dentro de um modelo (soldados articulados, 06/12): o mesmo material da tropa
  * na era, mas o desgaste e a lama usam a posição da peça no modelo (a matriz da instância), não a da peça sozinha.
+ * `world`: lote da cena inteira (`SquadBatch`), com a matriz de mundo na instância e a da peça no modelo em `aPart*`.
  */
-export const unitPartMaterial = (era: number): THREE.Material => {
+export const unitPartMaterial = (era: number, world = false): THREE.Material => {
   // Futuro Próximo (13/12): o compósito dos veículos deixava os soldados quase pretos; no tecido, tom mais claro e
   // menos metal (os veículos seguem com UNIT_ERA_BODY[4])
   // 19/12 (tom mais sério, pedido do responsável pelo projeto): tecido fosco em todas as eras (antes, nas eras 2–4, o
@@ -479,12 +480,12 @@ export const unitPartMaterial = (era: number): THREE.Material => {
   // discreto e o tom sóbrio sem o escurecimento da base; o metal das armas e das ferragens segue pelo `aSurf`
   const d = era === 4 ? { color: '#aeb6c1', roughness: 0.8, metalness: 0.08 } : UNIT_ERA_BODY[era] ? { ...UNIT_ERA_BODY[era]!, roughness: 0.82, metalness: 0.08 } : undefined;
   const m = cached(
-    `unit-part-e${d ? era : 0}`,
+    `unit-part${world ? '-world' : ''}-e${d ? era : 0}`,
     () => {
       const m = d
         ? new THREE.MeshStandardMaterial({ vertexColors: true, color: d.color, roughness: d.roughness, metalness: d.metalness, envMapIntensity: 0.5 })
         : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.08, envMapIntensity: 0.5 });
-      m.defines = { OBJ_INSTANCED: '' };
+      m.defines = world ? { OBJ_WORLD: '' } : { OBJ_INSTANCED: '' };
       return m;
     },
     // com a posição da peça no modelo, a poeira do chão fica nas botas (14/12: só até o cano; antes subia até o quadril

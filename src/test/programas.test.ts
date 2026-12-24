@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ProgramKeeper } from '../game/perf/programKeeper.ts';
+import { frameDt } from '../lib/frameDt.ts';
 
 describe('programas de vídeo presos durante a partida', () => {
   it('cada programa ganha um uso a mais, uma vez só, e o descarte do material não o apaga', () => {
@@ -24,5 +25,13 @@ describe('programas de vídeo presos durante a partida', () => {
     expect(next[0]!.usedTimes).toBe(2);
     k.hold(null);
     expect(k.count).toBe(1);
+  });
+});
+
+describe('passo do quadro', () => {
+  it('nunca é negativo no primeiro quadro nem salta depois de perder o foco', () => {
+    expect(frameDt(1000, 5700)).toBe(0);
+    expect(frameDt(1016, 1000)).toBeCloseTo(0.016, 6);
+    expect(frameDt(90_000, 1000)).toBe(0.1);
   });
 });

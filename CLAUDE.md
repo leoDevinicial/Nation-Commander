@@ -359,6 +359,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `COUNTRY_BONUS`, `COUNTRY_REGION`, importação do Banco Mundial e do FMI (`--only=`), tradução e polígono no globo (país pequeno
   fora do 110 m vai em `SMALL_COUNTRIES`, `worldGeo.ts`). Nos países divididos, só o governo reconhecido pela ONU.
 - Versão de teste em .exe (23/12, `docs/VERSAO_EXE.md`): `bash scripts/desktop/montar.sh` empacota o jogo contra a IA para Windows; não publica nada.
+- Otimização de 24/12 (`docs/OTIMIZACAO_24_12.md`): esquadras em lote (`render/SquadBatch.ts`; as malhas da esquadra ficam fora da cena, use
+  `this.body.matrixWorld`, nunca o da malha), tropas fora do quadro sem desenho (`cullUnits`), programas de vídeo presos (`ProgramKeeper`),
+  minimapa em imagem e passo do quadro só por `frameDt` (nunca negativo).
 - Grande Guerra (1914–1945, `docs/GRANDE_GUERRA_INTERFACE.md`, 22/12): modo em construção; 23/12: opção **Época** na sala, com os 24 países
   de 1914 jogáveis (`Room.epoch`; código por etapa `W1-DEU`/`W2-SUN`, `greatWarId`; dados em `shared/data/greatWarPlay.ts`; sem avanço de era, `Simulation.maxEra`);
   tropas e prédios ainda são os de hoje. Interface em (`src/ui/epoch/`, pele em `epoch.css` sob `[data-epoch]`, mapa-múndi de 1914/1939, 24 países em `shared/data/greatWar.ts`, capitais em `CAPITALS`; ninguém começa anexado, `FREE_IN_GAME`). Nunca símbolo em tropa,

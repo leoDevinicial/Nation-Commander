@@ -73,6 +73,7 @@ import { applySkyTheme, createSky, environmentFromSky, EPOCH_SKY, SKY } from './
 import { DESERT_SKY } from './render/desertScape.ts';
 import { cloudShadowTexture, disposeTextures, grimeTexture, windowTexture } from './render/textures.ts';
 import { disposeEquipmentModels, UnitVisual } from './render/UnitVisuals.ts';
+import { SquadBatch } from './render/SquadBatch.ts';
 import { PostFx } from './render/PostFx.ts';
 import { CitizenLayer } from './render/CitizenLayer.ts';
 import { CargoLayer, disposeCargoModels } from './render/CargoLayer.ts';
@@ -105,6 +106,7 @@ import { KGPS_CONFIG, Kgps, localGainStore, localProfileStore } from './perf/kgp
 import { gainKey, profileKey, targetFor, type TargetPolicy } from './perf/device.ts';
 import { MemoryWatch } from './perf/memory.ts';
 import { ProgramKeeper } from './perf/programKeeper.ts';
+import { frameDt } from '../lib/frameDt.ts';
 import { buildReport } from './perf/report.ts';
 import { GpuTimer } from './perf/gpuTimer.ts';
 import { isPreset, localAdvisorStore, recordSession } from './perf/advisor.ts';
@@ -610,6 +612,7 @@ export class GameRuntime {
     }
     this.citizens = new CitizenLayer(this.map, this.mySlot, (x, z) => this.groundHeight(x, z), this.isEpoch ? 'epoch' : this.desertTradition(this.mySlot));
     this.scene.add(this.citizens.group);
+    this.scene.add(this.squads.group);
     this.scene.add(this.cargo.group);
     this.effects = new Effects(this.scene, opts.profile.maxEffects, opts.profile.dynamicLights, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic');
     this.effects.onExplosion = (at, big) => this.blastShake(at, big);
@@ -2357,9 +2360,9 @@ export class GameRuntime {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
     const workStart = performance.now();
-    const interval = now - this.lastFrame;
+    const interval = Math.max(0, now - this.lastFrame);
     this.renderer.info.reset();
-    const dt = Math.min(interval / 1000, 0.1); // limita delta após perder foco
+    const dt = frameDt(now, this.lastFrame); // nunca negativo; limitado após perder o foco
     this.lastFrame = now;
     // relógio da água: o mesmo para o shader e para os navios deste quadro
     waterField.time = now / 1000;
@@ -3005,6 +3008,8 @@ export class GameRuntime {
         const v = new UnitVisual(-1 - visuals.length, type, this.mySlot, true);
         visuals.push(v);
         models.add(v.group);
+        const sq = v.toBatch();
+        if (sq) this.squads.prepare(sq);
       } catch {
         // modelo indisponível: segue com os outros
       }
@@ -3452,6 +3457,8 @@ export class GameRuntime {
   /** Ataques recentes às nossas forças (03/11): o minimapa pulsa em vermelho no lugar por alguns segundos. */
   readonly attackPings: { x: number; y: number; at: number }[] = [];
 
+  /** Esquadras de toda a cena, em lote. */
+  private readonly squads = new SquadBatch();
   private readonly viewM = new THREE.Matrix4();
   private readonly viewFrustum = new THREE.Frustum();
   private readonly viewSphere = new THREE.Sphere();
@@ -3467,6 +3474,18 @@ export class GameRuntime {
       // selecionada: o anel e o leque de tiro podem alcançar o quadro; descendo de paraquedas: a cúpula fica bem acima
       v.setOffscreen(!this.selection.has(t.snap.id) && t.snap.descent === undefined && !this.viewFrustum.intersectsSphere(this.viewSphere));
     }
+    // soldados: peças iguais de todas as tropas numa chamada só (as que estão caindo também)
+    const batch = this.squads;
+    batch.begin();
+    for (const t of this.units.values()) {
+      const s = t.visual.offscreen ? null : t.visual.toBatch();
+      if (s) batch.add(s);
+    }
+    for (const v of this.dying) {
+      const s = v.toBatch();
+      if (s) batch.add(s);
+    }
+    batch.end();
   }
 
   minimapData() {
@@ -6037,6 +6056,7 @@ export class GameRuntime {
     this.tsunamis.length = 0;
     this.postFx?.dispose();
     this.citizens.dispose();
+    this.squads.dispose();
     this.exposure?.dispose();
     this.probe?.dispose();
     this.selectionBox.remove();

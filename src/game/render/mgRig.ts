@@ -245,6 +245,10 @@ export class MgRig {
     for (const list of [this.gun, this.post, this.legs, this.box, this.links]) for (const m of list) m.instanceMatrix.needsUpdate = true;
   }
 
+  get meshes(): THREE.InstancedMesh[] {
+    return [...this.gun, ...this.post, ...this.legs, ...this.box, ...this.links];
+  }
+
   dispose(): void {
     for (const list of [this.gun, this.post, this.legs, this.box, this.links]) for (const m of list) m.dispose();
   }
