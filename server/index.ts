@@ -9,7 +9,7 @@ import { config } from './config.ts';
 import { Connection } from './Connection.ts';
 import { handleClose, handleMessage, type HandlerDeps } from './handler.ts';
 import { log } from './logger.ts';
-import { parseClientMessage } from './messages.ts';
+import { MAX_CLIENT_MESSAGE, parseClientMessage } from './messages.ts';
 import { isOriginAllowed } from './origins.ts';
 import { FileMatchStore, SupabaseMatchStore, type MatchStore } from './matchStore.ts';
 import { RoomManager } from './RoomManager.ts';
@@ -28,7 +28,7 @@ const store: MatchStore | null = sb ? new SupabaseMatchStore(sb) : config.matchS
 // torneio diário (07/12): o fim de cada partida do torneio vai para o cartão do menu na hora (o banco demora um pouco)
 let tournament: TournamentDesk | null = null;
 const rooms = new RoomManager(
-  { reconnectGraceMs: config.reconnectGraceMs, reconnectGracePvpMs: config.reconnectGracePvpMs, record: recordMatch, onTournamentEnd: (day, winners) => tournament?.recordResult(day, winners) },
+  { reconnectGraceMs: config.reconnectGraceMs, reconnectGracePvpMs: config.reconnectGracePvpMs, lobbyGraceMs: config.lobbyGraceMs, record: recordMatch, onTournamentEnd: (day, winners) => tournament?.recordResult(day, winners) },
   config.maxRooms,
   store,
 );
@@ -78,6 +78,9 @@ if (config.statsToken && !statsGate.enabled) log.warn('STATS_TOKEN curto demais 
 // KNPS-08: região deste servidor (letra no início dos códigos de sala) e o agregado do ping de rede dos jogadores
 const region = regionFromEnv(process.env);
 rooms.codePrefix = region.letter;
+// 24/12: dono das partidas salvas (o principal no Railway e a reserva no Render usam o mesmo banco). É o serviço, não o
+// processo: o mesmo serviço reiniciado retoma as próprias partidas na hora
+rooms.serverId = process.env.RAILWAY_SERVICE_ID || process.env.RENDER_SERVICE_ID || '';
 const regionTelemetry = new RegionTelemetry();
 if (region.id) log.info('Região do servidor', { region: region.id, letter: region.letter || null });
 
@@ -199,11 +202,18 @@ const http = createServer((req, res) => {
   res.writeHead(404).end();
 });
 
+// 24/12: o proxy do provedor reaproveita as conexões por até 60 s; com os 5 s padrão do Node, ele mandava o pedido de
+// reconexão por uma que o servidor acabara de fechar e o navegador recebia 502
+http.keepAliveTimeout = 65_000;
+http.headersTimeout = 66_000;
+
 const wss = new WebSocketServer({
   server: http,
   // aceita /ws e também a raiz, para tolerar VITE_GAME_SERVER_URL sem o sufixo
   path: undefined,
-  maxPayload: 16 * 1024,
+  // 24/12: era 16 KB, menos do que o resultado de uma partida longa e a sinalização da voz podem ter; passar disso fecha a
+  // conexão (1009), e o resultado, reenviado a cada volta, derrubava o jogador de novo. O ritmo segue limitado
+  maxPayload: MAX_CLIENT_MESSAGE,
   // KNPS-01: snapshots comprimidos com contexto (~5% do tamanho); ver server/knps/transport.ts. KNPS_NO_DEFLATE=1 (só
   // para teste) desliga, como um proxy que tira a extensão: o navegador pede a compressão pelo servidor (`inflate`)
   perMessageDeflate: process.env.KNPS_NO_DEFLATE === '1' ? false : KNPS_DEFLATE,
@@ -253,7 +263,7 @@ wss.on('connection', (ws, req) => {
     conn.rtt.heard(Date.now());
     if (isBinary) return;
     if (!conn.allowMessage()) {
-      const v = ++conn.violations;
+      const v = conn.violate();
       noteRateLimited(v);
       // KAC: registra a 1ª, a 10ª e a 50ª violação (sem inundar o diário)
       if (v === 1 || v === 10 || v === 50) kacJournal.record({ category: 'protocol.rate_limited', severity: v >= 50 ? 'medium' : 'low', ...(conn.user ? { user: conn.user.id } : {}), detail: `${v} mensagens acima do limite` });

@@ -6,7 +6,7 @@ import { FR } from '../src/i18n/fr.ts';
 import { Translator } from '../src/i18n/translate.ts';
 import { execSync } from 'node:child_process';
 const R = process.cwd();
-const files = execSync(`cd ${R} && git ls-files 'src/**/*.ts' 'src/**/*.tsx' 'shared/**/*.ts' 'server/**/*.ts' 'src/*.tsx' 'src/*.ts'`).toString().split('\n').filter((f) => f && !/test|\.d\.ts|kac\/|knps\/|scripts\//.test(f));
+const files = execSync(`cd ${R} && git ls-files 'src/**/*.ts' 'src/**/*.tsx' 'shared/**/*.ts' 'server/**/*.ts' 'server/*.ts' 'shared/*.ts' 'src/*.tsx' 'src/*.ts'`).toString().split('\n').filter((f) => f && !/test|\.d\.ts|kac\/|knps\/|scripts\/|src\/i18n\//.test(f));
 const skipAttr = new Set(['className', 'key', 'id', 'type', 'href', 'src', 'role', 'name', 'htmlFor', 'value', 'style', 'd', 'fill', 'stroke', 'viewBox', 'mode', 'kind']);
 const out = new Map<string, Set<string>>();
 const PT = /[áéíóúãõçâêôàÁÉÍÓÚÃÕÇÂÊÔ]|\b(de|do|da|dos|das|para|com|sem|não|nao|seu|sua|por|uma|um|em|no|na|os|as|ou|que|mais|menos)\b/i;

@@ -10,6 +10,7 @@ import { countryCode, countryName } from '../../../shared/data/countries.ts';
 import { Brain, ChevronDown, ChevronUp, ChevronsUp, CloudLightning, CloudRain, Fuel, Globe, Landmark, Map, Menu as MenuIcon, Moon, Music, Pause, Play, Scale, ShieldCheck, Snowflake, Sun, TriangleAlert, Users, Video, VolumeX, Zap } from 'lucide-react';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
 import { factionColor } from '../../game/render/palette.ts';
+import { RESTART_DETAIL } from '../../net/GameClient.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
 import { useSettingsStore } from '../../state/useSettingsStore.ts';
@@ -315,7 +316,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
         {connStatus !== 'connected' && (
           <span className="flex items-center gap-1 text-xs text-brass-400" title={connDetail ?? 'Reconectando ao servidor'}>
             <TriangleAlert size={15} aria-hidden />
-            <span className="hidden sm:inline">{connDetail ? 'Servidor atualizando… a partida será retomada' : 'Reconectando…'}</span>
+            <span className="hidden sm:inline">{connStatus === 'failed' ? 'Sem conexão' : connDetail === RESTART_DETAIL ? 'Servidor atualizando… a partida será retomada' : 'Reconectando…'}</span>
           </span>
         )}
         <NetChip open={pop === 'net'} onToggle={() => toggle('net')} />

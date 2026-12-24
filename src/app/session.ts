@@ -5,6 +5,7 @@ import { currentMatch, gameClient, isSameMatch } from '../net/client.ts';
 import '../net/localMode.ts'; // partida contra a IA no aparelho: ouvintes prontos antes da primeira mensagem (22/11)
 import '../net/failover.ts'; // servidor principal (Railway) com o da Vercel de reserva (22/11)
 import { supabase, type Profile } from '../lib/supabase.ts';
+import { reloadForUpdate } from '../lib/freshPage.ts';
 import { useAppStore } from '../state/useAppStore.ts';
 import { screenAfterLogin } from '../ui/manual.ts';
 import { applyNationalMessage, useNationalStore } from '../state/useNationalStore.ts';
@@ -13,6 +14,14 @@ import { useTutorialStore } from '../state/useTutorialStore.ts';
 import { useSavedStore } from '../state/useSavedStore.ts';
 import { onTournamentInfo, serverKnowsTournament, useTournamentStore } from '../state/useTournamentStore.ts';
 import { refreshLocalSaved } from '../net/savedLocal.ts';
+
+/**
+ * Última sessão conhecida do Supabase (24/12). Reconectar usava a biblioteca a cada vez, e ela espera uma trava dividida
+ * entre as abas e renova o token pela rede: numa rede instável, a volta ao jogo ficava presa nisso.
+ */
+let session: { access_token: string; expires_at?: number | undefined } | null = null;
+/** A biblioteca do Supabase tem este tempo (ms) para responder; passou, o GameClient tenta de novo. */
+const TOKEN_TIMEOUT_MS = 6000;
 
 /** Liga mensagens do servidor de jogo ao estado da aplicação. Chamar uma vez. */
 export function wireGameClient(): void {
@@ -107,6 +116,12 @@ export function wireGameClient(): void {
         void onVoiceSignal(msg.from, msg.data);
         break;
       case 'error':
+        // página de antes da atualização: recarrega uma vez (a partida continua). Já recarregou: é o servidor que ainda
+        // está atualizando, e o GameClient segue tentando sozinho
+        if (msg.code === 'protocol') {
+          reloadForUpdate('protocolo');
+          break;
+        }
         app.pushToast('error', msg.message);
         if (msg.code === 'auth' && supabase) void signOut();
         break;
@@ -119,25 +134,43 @@ export function wireGameClient(): void {
  * (rede voltando, aba que ficou em segundo plano mais de 1 h), lança: o GameClient tenta de novo em vez de mandar o
  * `hello` sem token, que o servidor recusa com "auth" e tirava o jogador da conta no meio da partida (20/11).
  */
-async function currentToken(): Promise<string | null> {
+async function currentToken(renew = false): Promise<string | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.auth.getSession();
+  if (!renew && session?.expires_at && session.expires_at * 1000 - Date.now() > 60_000) return session.access_token;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('Sessão sem resposta')), TOKEN_TIMEOUT_MS)));
+  return Promise.race([freshToken(renew), late]).finally(() => clearTimeout(timer));
+}
+
+async function freshToken(renew: boolean): Promise<string | null> {
+  const { data, error } = await supabase!.auth.getSession();
   if (error) throw error;
-  const session = data.session;
-  if (!session) return null;
-  // expirado ou a menos de 30 s de expirar: renova agora (o relógio da aba em segundo plano atrasa a renovação automática)
-  if (session.expires_at && session.expires_at * 1000 - Date.now() < 30_000) {
-    const refreshed = await supabase.auth.refreshSession();
-    if (refreshed.error || !refreshed.data.session) throw refreshed.error ?? new Error('Sessão não renovada');
+  if (!data.session) return null;
+  // recusado pelo servidor, expirado ou a menos de 30 s de expirar: renova agora (o relógio da aba em segundo plano atrasa
+  // a renovação automática)
+  if (renew || (data.session.expires_at && data.session.expires_at * 1000 - Date.now() < 30_000)) {
+    const refreshed = await supabase!.auth.refreshSession();
+    if (refreshed.error || !refreshed.data.session) {
+      // 4xx: a sessão acabou de vez (senha trocada, saiu em todos os aparelhos); sem token, o servidor pede novo login.
+      // O resto é rede: lança e tenta de novo
+      const status = refreshed.error?.status ?? 0;
+      if (status >= 400 && status < 500 && status !== 408 && status !== 429) return null;
+      throw refreshed.error ?? new Error('Sessão não renovada');
+    }
+    session = refreshed.data.session;
     return refreshed.data.session.access_token;
   }
-  return session.access_token;
+  session = data.session;
+  return data.session.access_token;
 }
 
 export async function loadProfile(userId: string): Promise<Profile | null> {
   if (!supabase) return null;
   const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
   if (error) {
+    // voltou à aba com a rede caída: o perfil já carregado continua valendo (antes o nome e o país sumiam; 24/12)
+    const have = useAppStore.getState().profile;
+    if (have?.id === userId) return have;
     useAppStore.getState().pushToast('error', `Não foi possível carregar o perfil: ${error.message}`);
     return null;
   }
@@ -166,7 +199,9 @@ export function playAsGuest(name: string): void {
 
 export async function signOut(): Promise<void> {
   gameClient.disconnect();
-  if (supabase) await supabase.auth.signOut().catch(() => undefined);
+  session = null;
+  // só neste aparelho (24/12): o padrão da biblioteca encerra a conta em todos, e derrubava a partida aberta em outro
+  if (supabase) await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
   useAppStore.setState({
     authUserId: null,
     authEmail: null,
@@ -184,11 +219,12 @@ export async function signOut(): Promise<void> {
 /** Restaura a sessão salva e acompanha mudanças de autenticação. */
 export function initAuth(): void {
   if (!supabase) return;
-  supabase.auth.onAuthStateChange((event, session) => {
+  supabase.auth.onAuthStateChange((event, next) => {
+    session = next;
     if (event === 'SIGNED_OUT') return;
-    if (session?.user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) {
+    if (next?.user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) {
       // evita chamadas ao Supabase dentro do callback (recomendação da biblioteca)
-      setTimeout(() => void onSignedIn(session.user.id, session.user.email ?? null), 0);
+      setTimeout(() => void onSignedIn(next.user.id, next.user.email ?? null), 0);
     }
   });
 }

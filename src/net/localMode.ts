@@ -16,8 +16,12 @@ import { env } from '../lib/env.ts';
  * - o resultado de cada partida local fica guardado no aparelho até o servidor remoto confirmar o histórico.
  */
 const QUEUE_KEY = 'nc.localmatches.v1';
-/** O servidor remoto recusa mensagens acima de 16 KB: o resultado vai com as amostras enxugadas até caber. */
+/**
+ * O servidor recusa mensagens grandes fechando a conexão (16 KB até a 2.7.1, 64 KB depois): o resultado vai com as amostras
+ * enxugadas até caber. Em bytes (24/12): os acentos dos nomes contavam pela metade.
+ */
 const MAX_MSG = 14_000;
+const sizeOf = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
 
 let lastRemote = gameClient.serverUrl !== LOCAL_URL ? gameClient.serverUrl : (multiRegion ? REGIONS[0]?.url : SERVER_CANDIDATES[0]) ?? env.gameServerUrl;
 
@@ -79,7 +83,7 @@ function writeQueue(q: Pending[]): void {
 /** Corta as amostras do relatório (uma a cada duas) até a mensagem caber no limite do servidor. */
 export function fitRecord(rec: unknown): unknown {
   let out = rec as { report?: { samples?: unknown[] } };
-  for (let i = 0; i < 12 && JSON.stringify(out).length > MAX_MSG; i++) {
+  for (let i = 0; i < 12 && sizeOf(out) > MAX_MSG; i++) {
     const samples = out.report?.samples ?? [];
     out = { ...out, report: { ...out.report, samples: samples.length > 1 ? samples.filter((_, k) => k % 2 === 1) : [] } };
   }
@@ -88,7 +92,8 @@ export function fitRecord(rec: unknown): unknown {
 
 function flushResults(): void {
   if (isLocal() || gameClient.status !== 'connected') return;
-  for (const p of readQueue()) gameClient.send({ t: 'local_match', id: p.id, rec: p.rec } satisfies ClientMessage);
+  // enxuga de novo: resultados guardados por versões anteriores podiam passar do limite e derrubar a conexão a cada volta
+  for (const p of readQueue()) gameClient.send({ t: 'local_match', id: p.id, rec: fitRecord(p.rec) } satisfies ClientMessage);
 }
 
 onLocalRecord((rec) => {

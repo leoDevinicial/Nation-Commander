@@ -116,6 +116,11 @@ describe('quedas e reconexão no meio da partida', () => {
     const env = setup();
     const { a, b, room, loop } = await pvpMatch(env);
     handleClose(b.conn, env.deps);
+    // a queda curta não para ninguém (24/12); passada a tolerância, a partida pausa e avisa
+    loop();
+    expect(room.paused).toBe(false);
+    env.now.t += DISCONNECT_POLICY.quietMs;
+    loop();
     expect(room.paused).toBe(true);
     expect(a.sent.some((m) => m.t === 'chat' && /pausada/.test(m.text))).toBe(true);
 
@@ -145,7 +150,7 @@ describe('quedas e reconexão no meio da partida', () => {
       {
         slot: 1,
         drops: 1,
-        longestOfflineS: Math.round((DISCONNECT_POLICY.pauseMs + 10 + 60_000) / 1000),
+        longestOfflineS: Math.round((DISCONNECT_POLICY.quietMs + DISCONNECT_POLICY.pauseMs + 10 + 60_000) / 1000),
         causes: { 'codigo ?': 1 },
       },
     ]);
@@ -153,10 +158,12 @@ describe('quedas e reconexão no meio da partida', () => {
 
   it('a pausa por queda tem limite de vezes por jogador', async () => {
     const env = setup();
-    const { b, room } = await pvpMatch(env);
+    const { b, room, loop } = await pvpMatch(env);
     let conn = b;
     for (let i = 0; i < DISCONNECT_POLICY.pausesPerPlayer; i++) {
       handleClose(conn.conn, env.deps);
+      env.now.t += DISCONNECT_POLICY.quietMs;
+      loop();
       expect(room.paused).toBe(true);
       conn = fakeConn();
       await env.send(conn.conn, {
@@ -167,6 +174,8 @@ describe('quedas e reconexão no meio da partida', () => {
       expect(room.paused).toBe(false);
     }
     handleClose(conn.conn, env.deps);
+    env.now.t += DISCONNECT_POLICY.quietMs;
+    loop();
     expect(room.paused).toBe(false);
   });
 

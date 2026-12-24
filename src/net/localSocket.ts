@@ -120,7 +120,8 @@ export class LocalSocket {
     this.w.postMessage({ k: 'msg', cid: this.cid, data });
   }
 
-  close(code = 1000): void {
+  /** Sem código, 1005 (como o navegador): a conexão foi refeita, não é o jogador que saiu. */
+  close(code = 1005): void {
     if (this.readyState >= 2) return;
     this.w.postMessage({ k: 'close', cid: this.cid, code });
     this.finish(code, '');

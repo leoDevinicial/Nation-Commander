@@ -156,3 +156,68 @@ desligadas). Sem explicação ainda: o erro `promessa: Ma` de um iPhone.
 **Verificação.** Testes: `gameClient.test.ts`, `knps.test.ts`, `savedMatches.test.ts`, `paginaLenta.test.ts`. No navegador,
 o tradutor simulado foi reproduzido e corrigido. Com a CPU freada (2 FPS por 45 s) nem a versão antiga caiu: a queda por
 fila foi coberta só pelos testes, e o efeito real se confere nos dados depois de publicar.
+
+## 24/12 — Investigação completa das quedas (ainda não publicada)
+Leitura de todo o código de rede (navegador, servidor, salvamento) e reprodução com servidores de verdade e uma rede ruim
+simulada. Sem acesso ao Supabase nem ao Railway nesta rodada: os números de produção se conferem depois de publicar.
+
+### O que derrubava os jogadores
+1. **Partida duplicada nos dois servidores (a pior).** Com 20 s sem conexão, o navegador trocava do Railway para o Render
+   mesmo quando a internet do próprio jogador é que tinha caído. O Render abria uma cópia pelo salvamento (o banco é o
+   mesmo): ele jogava sozinho na cópia e os amigos o viam como caído até perder por abandono. *Reproduzido no navegador.*
+   Agora `failover.ts` (`pickServer`) sonda os dois e só troca se o atual não responde **e** o outro responde; e a partida
+   salva tem dono (`RoomSave.host`, `RoomManager.serverId`, prazo `HOST_LEASE_MS`): o outro servidor recusa com 4010 e o
+   navegador volta ao certo. No desligamento normal o dono libera (`released`) e a reserva assume na hora.
+2. **Cada piscada da rede parava a partida de todos.** Aviso no chat, pausa e uma das 3 pausas gastas; na 4ª queda, uma
+   queda longa já não tinha pausa. Agora quem volta em `DISCONNECT_POLICY.quietMs` (4 s) não é notado.
+3. **Queda na sala de espera desfazia a sala.** O anfitrião no celular trocava de aplicativo para mandar o código e a sala
+   sumia ("Sala não encontrada"). A vaga agora espera 90 s (5 min se não sobrou ninguém conectado; `Room.sweepLobby`).
+4. **Convite que não entrava.** Quem abria `/sala/CÓDIGO` mandava o `join_room` logo depois do `welcome` e o "sem sala" da
+   busca no banco chegava em seguida e o tirava do lobby. A busca agora vem antes do `welcome`.
+5. **Ser mandado ao menu ou deslogado na volta.** Banco sem responder virava "não há partida" (agora 1013 e nova
+   tentativa: `StoreUnavailable`); token recusado saía da conta na hora, e em todos os aparelhos (agora renova o token e
+   tenta de novo; `signOut` só neste aparelho); partida que acabou durante a queda jogava no menu sem dizer o resultado
+   (`takeMissedEnd`).
+6. **O navegador desistia** depois de 18 tentativas e só recarregar resolvia. Na partida não desiste mais; fora dela
+   continua a cada 30 s. Acorda também na troca Wi-Fi ↔ 4G e ao voltar do segundo plano (sonda de 1,5 s se estava mudo).
+7. **Partida contra a IA no aparelho** podia mostrar "reconectando" por o computador ser lento: não há rede ali, e os pings
+   não derrubam mais o `local:`.
+8. **Jogo congelado com a conexão aberta.** O celular mata o Web Worker da leitura sem avisar (agora 4,6 s sem resposta e a
+   leitura passa para a página); mensagem ilegível deixava a cena sobre uma base errada (agora retoma do último ponto).
+9. **Entrada lenta.** Três consultas ao Supabase em fila e sem prazo a cada volta: agora juntas, com 4 s de prazo, e o token
+   conferido há menos de 10 min não consulta o Supabase Auth de novo.
+10. **Limites do servidor.** Mensagem acima de 16 KB fechava a conexão, e o resultado de uma partida longa era reenviado a
+    cada volta (agora 64 KB); 50 excessos de ritmo somados na partida inteira fechavam (agora a conta zera em 10 s); o IP no
+    Railway vinha do último `X-Forwarded-For`, que pode ser o da borda e juntar todos no mesmo teto (agora `X-Real-IP`);
+    `keepAliveTimeout` de 5 s atrás de um proxy de 60 s dava 502 esporádico (agora 65 s).
+11. **Depois de um reinício**, a partida entre humanos andava com quem voltasse primeiro, e ordens já aplicadas podiam se
+    repetir (a numeração não ia no salvamento). As duas corrigidas.
+12. **Ninguém conectado**: a partida andava sozinha e os dois podiam perder. Agora espera e, vencido o prazo, vai para as
+    partidas salvas, também entre humanos.
+13. **Avisos.** `ConnectionAlert` na sala e na partida (sem internet, servidor atualizando, conta aberta em outra aba com
+    "Jogar aqui"). A barra dizia "Servidor atualizando" em qualquer queda. As mensagens do servidor não tinham tradução
+    ("Room não encontrada"): o `i18n-faltando.ts` nunca leu `server/*.ts`; corrigido e traduzido.
+14. **Versão nova publicada com o jogo aberto**: a página velha recarrega sozinha uma vez (`lib/freshPage.ts`).
+15. **Voz**: volta sozinha ao canal depois da queda e refaz a ligação que falhou (não testada com áudio de verdade).
+16. **Rede lenta**: com o ping sem resposta há 1,5 s, o servidor manda 1 snapshot por segundo em vez de 10
+    (`Connection.lagging`), e cada nova tentativa espera mais para abrir (9 a 18 s).
+
+### Antes e depois (servidor de verdade, rede simulada)
+| Situação | 2.7.1 | Agora |
+|---|---|---|
+| Um jogador cai 8 vezes em 42 s: avisos na tela do outro | 16 (e a partida pausa) | 0 (sem pausa) |
+| Os dois caem juntos 8 vezes | 10 avisos | 0 avisos |
+| Anfitrião 5 s fora na sala de espera | "Sala não encontrada" | amigo entra, anfitrião volta |
+| Internet de um jogador fora por 27 s | cópia da partida na reserva | mesma partida |
+| Servidor principal desligado | reserva assume | reserva assume em 22 s |
+| Volta depois do corte | ~0,5 s | ~0,5 s |
+
+Testes: `server/quedas.test.ts` e `src/test/quedasCliente.test.ts` (13 dos 16 primeiros testes do servidor falhavam na
+2.7.1).
+
+### O que não está no nosso código
+A borda do Railway corta às vezes todas as conexões ao mesmo tempo com o servidor saudável (relatos públicos da comunidade,
+inclusive no US East, sem causa confirmada por eles). Não dá para impedir: o que mudou é que o corte passa despercebido
+(~0,5 s). Falta uma configuração no painel, ver [`DEPLOY_RAILWAY.md`](DEPLOY_RAILWAY.md#tempo-para-salvar-ao-atualizar-2412).
+
+**Conferir depois de publicar:** `matches.report.connection` (motivos e segundos fora) e abandonos por semana.

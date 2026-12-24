@@ -34,6 +34,7 @@ export const DEAD_SILENCE_MS = 20_000;
 export class RttTracker {
   private samples: number[] = [];
   private sentAt: number | null = null;
+  private pendingSince = 0;
   /** Pings seguidos sem resposta. */
   missed = 0;
   private heardAt: number;
@@ -58,7 +59,13 @@ export class RttTracker {
 
   sent(now: number): void {
     if (this.sentAt !== null) this.missed++;
+    else this.pendingSince = now;
     this.sentAt = now;
+  }
+
+  /** Há quanto tempo (ms) o ping mais antigo está sem resposta; 0 sem nenhum pendente. */
+  waiting(now: number): number {
+    return this.sentAt === null ? 0 : now - this.pendingSince;
   }
 
   /** Resposta do navegador; devolve o RTT medido (ms) ou null se não havia ping pendente. */

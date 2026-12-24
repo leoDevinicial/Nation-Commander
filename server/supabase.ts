@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { BalanceMode, ClientDevice, ClientDiagKind, EndReason, FeedbackCategory, NationalSummary, RoomMode } from '../shared/protocol.ts';
 import type { PlayerStats } from '../shared/sim/types.ts';
@@ -26,13 +27,67 @@ export interface VerifiedUser {
   subscriber: boolean;
 }
 
-/** Valida o access token do Supabase Auth e carrega o username do perfil. */
-export async function verifyAccessToken(token: string): Promise<VerifiedUser | null | 'retry'> {
-  const sb = getSupabase();
+/** O Supabase tem este tempo (ms) para responder na entrada; passou, o navegador tenta de novo (ele espera 9 s ao todo). */
+const AUTH_TIMEOUT_MS = 4000;
+/** Um token já conferido vale sem nova consulta por este tempo (ms), nunca além da validade dele. */
+const AUTH_CACHE_MS = 10 * 60_000;
+
+/** Tokens conferidos há pouco (só o hash fica na memória) e o último nome conhecido da conta. */
+const verified = new Map<string, { user: VerifiedUser; until: number }>();
+
+const within = <T>(p: PromiseLike<T>, ms: number): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('sem resposta')), ms)));
+  return Promise.race([Promise.resolve(p), late]).finally(() => clearTimeout(timer));
+};
+
+/** Usuário e validade escritos no token, sem conferir a assinatura (só para adiantar a leitura do perfil). */
+export function peekToken(token: string): { sub: string; expMs: number } | null {
+  try {
+    const body = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as { sub?: unknown; exp?: unknown };
+    return typeof body.sub === 'string' && typeof body.exp === 'number' ? { sub: body.sub, expMs: body.exp * 1000 } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Nome e assinatura da conta; null quando o banco não respondeu (vale o último conhecido). */
+async function loadProfile(sb: SupabaseClient, id: string): Promise<Omit<VerifiedUser, 'id'> | null> {
+  try {
+    const [profile, sub] = await within(
+      Promise.all([
+        sb.from('profiles').select('username, display_name').eq('id', id).maybeSingle(),
+        // assinatura em tabela própria (só o servidor lê); sem linha ou com erro, versão grátis
+        sb.from('subscriptions').select('active').eq('user_id', id).maybeSingle(),
+      ]),
+      AUTH_TIMEOUT_MS,
+    );
+    if (profile.error) return null;
+    return { name: (profile.data?.display_name as string | null) ?? (profile.data?.username as string | null) ?? 'Jogador', subscriber: sub.data?.active === true };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Valida o access token do Supabase Auth e carrega o username do perfil. 24/12: eram três consultas em fila, sem prazo, a
+ * cada reconexão. Agora correm juntas, com prazo, e quem volta com um token conferido há pouco não depende do Supabase Auth.
+ */
+export async function verifyAccessToken(token: string, sb: SupabaseClient | null = getSupabase(), now: () => number = Date.now): Promise<VerifiedUser | null | 'retry'> {
   if (!sb) return null;
+  const key = createHash('sha256').update(token).digest('base64');
+  const known = verified.get(key);
+  const claims = peekToken(token);
+  if (known && known.until > now()) {
+    const fresh = await loadProfile(sb, known.user.id);
+    if (fresh) known.user = { id: known.user.id, ...fresh };
+    return known.user;
+  }
+  verified.delete(key);
+  const profile = claims ? loadProfile(sb, claims.sub) : null;
   let res: Awaited<ReturnType<typeof sb.auth.getUser>>;
   try {
-    res = await sb.auth.getUser(token);
+    res = await within(sb.auth.getUser(token), AUTH_TIMEOUT_MS);
   } catch {
     return 'retry';
   }
@@ -40,11 +95,15 @@ export async function verifyAccessToken(token: string): Promise<VerifiedUser | n
   // 4xx: token inválido ou expirado; sem status, 429 ou 5xx: o Supabase não respondeu direito (20/11)
   if (error) return isTransientAuthError(error.status) ? 'retry' : null;
   if (!data.user) return null;
-  const { data: profile } = await sb.from('profiles').select('username, display_name').eq('id', data.user.id).maybeSingle();
-  const name = (profile?.display_name as string | null) ?? (profile?.username as string | null) ?? 'Jogador';
-  // assinatura em tabela própria (só o servidor lê); sem linha ou com erro, versão grátis
-  const { data: sub } = await sb.from('subscriptions').select('active').eq('user_id', data.user.id).maybeSingle();
-  return { id: data.user.id, name, subscriber: sub?.active === true };
+  // o perfil adiantado só serve se for mesmo o da conta que o Supabase confirmou
+  const info = (profile && claims?.sub === data.user.id ? await profile : await loadProfile(sb, data.user.id)) ?? { name: 'Jogador', subscriber: false };
+  const user = { id: data.user.id, ...info };
+  if (claims && claims.sub === user.id) {
+    if (verified.size > 2000) for (const [k, v] of verified) if (v.until <= now()) verified.delete(k);
+    if (verified.size > 5000) verified.clear();
+    verified.set(key, { user, until: Math.min(claims.expMs, now() + AUTH_CACHE_MS) });
+  }
+  return user;
 }
 
 /** Erro de validação que não diz nada sobre o token: rede, limite de requisições ou Supabase fora do ar. */

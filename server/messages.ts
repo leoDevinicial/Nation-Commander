@@ -11,6 +11,9 @@ import { AREA_KEYS, type Areas } from '../shared/strategic/areas.ts';
 import { TECHNOLOGIES, type TechId } from '../shared/strategic/technologies.ts';
 import type { DiplomaticAction } from '../shared/strategic/Diplomacy.ts';
 
+/** Tamanho máximo de uma mensagem do navegador (bytes); acima disso o WebSocket fecha a conexão. */
+export const MAX_CLIENT_MESSAGE = 64 * 1024;
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const ROOM_CODE = /^[A-Z0-9]{5}$/;
 const GUEST_ID = /^[a-zA-Z0-9-]{8,64}$/;

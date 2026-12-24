@@ -67,6 +67,10 @@ const MAX_COMMANDS_PER_TICK = 20;
 const TUTORIAL_SEED = 2026;
 /** Partida retomada de um salvamento: tempo extra para os jogadores reconectarem antes do abandono. */
 export const RESTORE_GRACE_MS = 5 * 60_000;
+/** Lobby em que não sobrou ninguém conectado: espera por este tempo (ms) antes de sumir (24/12). */
+export const LOBBY_ALONE_MS = 5 * 60_000;
+/** Torneio: quem caiu há menos que isto (ms) quando a hora chega ainda começa a partida. */
+const START_ABSENT_MS = 60_000;
 
 /**
  * Estado completo de uma partida em andamento (JSON), para gravar e retomar depois de um
@@ -102,6 +106,14 @@ export interface RoomSave {
   suspendWait?: true;
   /** Partida do torneio diário (07/12): o dia ('AAAA-MM-DD' em Washington). */
   tournament?: string;
+  /** KNPS Fase 3: última ordem numerada recebida de cada jogador (24/12; sem ela, a volta reaplicava ordens já feitas). */
+  orderSeq?: [Slot, number][];
+  /**
+   * Servidor que tem a partida viva (24/12, `RoomManager.serverId`): o principal e a reserva usam o mesmo banco, e sem
+   * dono os dois abriam a mesma partida. `released`: ele a gravou ao desligar e não a tem mais.
+   */
+  host?: string;
+  released?: true;
 }
 
 interface RoomPlayer extends RoomPlayerInfo {
@@ -109,6 +121,10 @@ interface RoomPlayer extends RoomPlayerInfo {
   pickedColor?: NationColorId;
   conn: Connection | null;
   disconnectedAt: number | null;
+  /** Caiu há instantes e ninguém foi avisado ainda (`DISCONNECT_POLICY.quietMs`). */
+  quiet?: boolean;
+  /** Estava pronto quando caiu no lobby: volta pronto. */
+  wasReady?: boolean;
 }
 
 /** Quedas de um jogador numa partida (motivo: `Connection.closeCause` ou o código de fechamento). */
@@ -122,6 +138,13 @@ export interface RoomDeps {
   reconnectGraceMs: number;
   /** Prazo para voltar nas partidas com dois ou mais humanos (padrão: `reconnectGraceMs`). */
   reconnectGracePvpMs?: number;
+  /**
+   * Tempo que a vaga no lobby espera por quem caiu (24/12); sem ele, a queda no lobby tira o jogador na hora. Sozinho na
+   * sala, a espera é `LOBBY_ALONE_MS`.
+   */
+  lobbyGraceMs?: number;
+  /** Partida encerrada com um jogador fora: o resultado fica guardado para a volta dele. */
+  onMissedEnd?: (userId: string, seed: number, end: MatchEndInfo) => void;
   record: (rec: MatchRecord) => Promise<boolean>;
   onEmpty: (room: Room) => void;
   /** Partida encerrada (o salvamento em andamento deixa de valer). */
@@ -388,6 +411,11 @@ export class Room {
       this.forfeit(p.slot, 'forfeit');
       return;
     }
+    this.removeSeat(p);
+  }
+
+  /** Tira o jogador da sala fora da partida (saiu, ou não voltou a tempo) e passa a sala adiante. */
+  private removeSeat(p: RoomPlayer): void {
     const idx = this.players.indexOf(p);
     this.players.splice(idx, 1);
     if (this.humanCount === 0) {
@@ -396,12 +424,24 @@ export class Room {
       return;
     }
     if (this.hostUserId === p.userId) {
-      const next = this.players.find((x) => !x.isAI);
+      const next = this.players.find((x) => !x.isAI && x.connected) ?? this.players.find((x) => !x.isAI);
       if (next) this.hostUserId = next.userId!;
     }
     if (this.status === 'lobby') this.players.forEach((x) => !x.isAI && (x.ready = false));
     this.system(`${p.name} saiu da sala.`);
     this.broadcastRoom();
+  }
+
+  /**
+   * Lobby: libera a vaga de quem caiu e não voltou no prazo (24/12). Com alguém esperando, `lobbyGraceMs`; sem ninguém
+   * conectado (o anfitrião trocou de aplicativo para mandar o convite), `LOBBY_ALONE_MS`.
+   */
+  sweepLobby(): void {
+    if (this.status !== 'lobby') return;
+    const now = this.now();
+    const alone = !this.players.some((p) => !p.isAI && p.connected);
+    const wait = alone ? LOBBY_ALONE_MS : (this.deps.lobbyGraceMs ?? 0);
+    for (const p of this.players.filter((x) => !x.isAI && !x.connected && x.disconnectedAt !== null && now - x.disconnectedAt > wait)) this.removeSeat(p);
   }
 
   setCountry(conn: Connection, countryId: string): void {
@@ -592,7 +632,14 @@ export class Room {
    */
   beginTournament(minNations: number, difficulty: Difficulty = 'normal'): boolean {
     if (!this.tournament || this.status !== 'lobby') return false;
-    if (!this.players.some((p) => !p.isAI && p.connected)) return false;
+    // quem caiu há instantes começa a partida e volta direto para ela (24/12); quem sumiu há mais tempo libera a vaga
+    // (até 20h12 ainda dá para assumir um bot)
+    const now = this.now();
+    for (const p of this.players.filter((x) => !x.isAI && !x.connected)) {
+      if (p.disconnectedAt !== null && now - p.disconnectedAt < START_ABSENT_MS) p.quiet = true;
+      else this.removeSeat(p);
+    }
+    if (this.humanCount === 0) return false;
     while (this.players.length < minNations) {
       const used = new Set(this.players.map((p) => p.slot));
       let slot = 0;
@@ -675,6 +722,7 @@ export class Room {
     // pelo menos dois lados: times iguais para todos não fazem uma guerra
     const sides = new Set(this.players.map((p) => (p.team ? `t${p.team}` : `s${p.slot}`)));
     if (sides.size < 2) return 'Todos no mesmo time: deixe pelo menos dois lados';
+    if (this.players.some((p) => !p.isAI && !p.connected)) return 'Um jogador está reconectando: aguarde ele voltar ou a vaga ser liberada';
     if (!this.players.every((p) => p.ready || p.userId === this.hostUserId)) return 'Nem todos estão prontos';
     this.beginMatch();
     return null;
@@ -875,6 +923,7 @@ export class Room {
       ...(this.idKey ? { idKey: this.idKey } : {}),
       ...(this.awaitingAll ? { suspendWait: true as const } : {}),
       ...(this.tournament ? { tournament: this.tournament.day } : {}),
+      ...(this.orderSeq.size ? { orderSeq: [...this.orderSeq] } : {}),
     };
   }
 
@@ -930,6 +979,7 @@ export class Room {
     for (const [slot, usd] of save.gdpStart) room.gdpStart.set(slot, usd);
     room.reportSamples = save.report?.samples ?? [];
     for (const [slot, r] of save.report?.bestRank ?? []) room.bestRank.set(slot, r);
+    for (const [slot, seq] of save.orderSeq ?? []) room.orderSeq.set(slot, seq);
     for (const [slot, known] of save.fog) {
       const m = new FogMemory();
       for (const [id, b] of known) m.known.set(id, b);
@@ -948,6 +998,12 @@ export class Room {
     } else if (save.mode !== 'pvp') {
       room.paused = true;
       room.pausedBy = room.players.find((p) => !p.isAI)?.name ?? null;
+      room.pausedForDisconnect = true;
+    } else {
+      // entre humanos (24/12): antes a partida andava com quem voltasse primeiro. Espera todos; o teto da pausa
+      // (`DISCONNECT_POLICY.pauseMs`) conta a partir do primeiro que voltar
+      room.paused = true;
+      room.pausedBy = 'Aguardando os comandantes';
       room.pausedForDisconnect = true;
     }
     room.startLoop();
@@ -1001,6 +1057,7 @@ export class Room {
     const now = this.now();
     const elapsed = Math.min(now - this.lastLoopTime, 250); // limita saltos após travamentos
     this.lastLoopTime = now;
+    this.checkQuietDrops(now);
     this.checkDisconnects();
     this.checkSuspendTimers();
     // KAC-02: pausa de jogador nas partidas entre humanos volta sozinha depois do limite
@@ -1012,10 +1069,14 @@ export class Room {
       this.broadcastSnapshot();
     }
     if (this.paused && this.disconnectPausedAt !== null && now - this.disconnectPausedAt >= DISCONNECT_POLICY.pauseMs) {
-      this.endDisconnectPause();
-      this.system(`Pausa por queda encerrada (máximo de ${DISCONNECT_POLICY.pauseMs / 1000} s). A partida continua.`);
-      this.broadcastRoom();
-      this.broadcastSnapshot();
+      // ninguém conectado: não há por quem continuar; segue parada até alguém voltar ou o prazo da queda vencer
+      if (!this.activeHumans().some((p) => p.connected)) this.disconnectPausedAt = null;
+      else this.dropPauseOver();
+    }
+    // a pausa de alguém acabou (ou nem houve) e não há humano conectado: espera em vez de andar sozinha
+    if (this.status === 'playing' && !this.paused) {
+      const humans = this.activeHumans();
+      if (humans.length && !humans.some((p) => p.connected)) this.waitForHumans(humans[0]!.name);
     }
     if (this.status !== 'playing' || this.paused) {
       // KNPS Fase 1: ordem dada antes da pausa não conta o tempo parado como atraso (sai da medida)
@@ -1045,6 +1106,14 @@ export class Room {
       this.pausedBy = 'Servidor';
       this.system('Erro interno na simulação: partida pausada. Ela foi salva e pode ser retomada.');
     }
+  }
+
+  /** O teto da pausa por queda venceu com alguém ainda jogando: a partida continua sem quem caiu. */
+  private dropPauseOver(): void {
+    this.endDisconnectPause();
+    this.system(`Pausa por queda encerrada (máximo de ${DISCONNECT_POLICY.pauseMs / 1000} s). A partida continua.`);
+    this.broadcastRoom();
+    this.broadcastSnapshot();
   }
 
   /** Executa exatamente um tick da simulação (exposto para testes). */
@@ -1665,7 +1734,17 @@ export class Room {
     // partida parava de chegar na conexão nova e, passado o prazo, ele "abandonava" sem ter saído
     if (!p || (p.conn !== null && p.conn !== conn)) return;
     if (this.status === 'lobby') {
-      this.leave(conn);
+      // 24/12: antes a piscada da rede (ou trocar de aplicativo no celular para mandar o convite) tirava o jogador da
+      // sala, e a do anfitrião sozinho sumia. A vaga espera por ele (`sweepLobby`)
+      if (!this.deps.lobbyGraceMs) return this.leave(conn);
+      conn.roomCode = null;
+      p.conn = null;
+      p.connected = false;
+      p.disconnectedAt = this.now();
+      p.wasReady = p.ready;
+      p.ready = false;
+      if (this.voice.delete(p.slot)) this.broadcastVoice();
+      this.broadcastRoom();
       return;
     }
     p.conn = null;
@@ -1681,26 +1760,46 @@ export class Room {
       drop.causes[cause] = (drop.causes[cause] ?? 0) + 1;
       this.drops.set(p.slot, drop);
       log.info('Jogador caiu', { room: this.code, slot: p.slot, tick: this.sim?.tick, cause, code: conn.closeCode, connectedS: conn.ageSeconds(), rttMs: conn.rtt.median, missedPings: conn.rtt.missed, drops: drop.count });
-      if (this.competitive && !this.paused && (this.disconnectPauses.get(p.slot) ?? 0) < DISCONNECT_POLICY.pausesPerPlayer) {
+      // entre humanos, a queda curta passa sem aviso, e sem parar a partida se outro segue jogando (24/12; `checkQuietDrops`)
+      p.quiet = this.competitive;
+      if (!this.activeHumans(p.slot).some((x) => x.connected)) {
+        this.waitForHumans(p.name);
+        this.broadcastRoom();
+      }
+    }
+    if (this.humanCount === this.players.filter((x) => !x.isAI && !x.connected).length && this.status === 'ended') {
+      this.dispose();
+      this.deps.onEmpty(this);
+    }
+  }
+
+  /** Ninguém na disputa está conectado: a partida espera, sem teto (o prazo da queda continua valendo; 24/12). */
+  private waitForHumans(name: string): void {
+    if (!this.paused) {
+      this.paused = true;
+      this.pausedBy = name;
+      this.pausedForDisconnect = true;
+    }
+    if (this.pausedForDisconnect) this.disconnectPausedAt = null;
+  }
+
+  /** Quem caiu e não voltou em `quietMs`: agora sim os outros são avisados e a partida pausa. */
+  private checkQuietDrops(now: number): void {
+    if (this.status !== 'playing') return;
+    for (const p of this.players) {
+      if (!p.quiet || p.connected || p.disconnectedAt === null || now - p.disconnectedAt < DISCONNECT_POLICY.quietMs) continue;
+      p.quiet = false;
+      if (!this.paused && (this.disconnectPauses.get(p.slot) ?? 0) < DISCONNECT_POLICY.pausesPerPlayer) {
         // entre humanos: pausa curta enquanto ele volta (com teto de vezes e de duração; os outros podem retomar antes)
         this.disconnectPauses.set(p.slot, (this.disconnectPauses.get(p.slot) ?? 0) + 1);
         this.paused = true;
         this.pausedBy = p.name;
         this.pausedForDisconnect = true;
-        this.disconnectPausedAt = this.now();
+        this.disconnectPausedAt = now;
         this.system(`${p.name} perdeu a conexão. Partida pausada por até ${DISCONNECT_POLICY.pauseMs / 1000} s, aguardando a reconexão.`);
         this.broadcastSnapshot();
       } else this.system(`${p.name} perdeu a conexão. Aguardando reconexão...`);
-      if (this.mode !== 'pvp' && !this.paused) {
-        this.paused = true;
-        this.pausedBy = p.name;
-        this.pausedForDisconnect = true;
-      }
       this.broadcastRoom();
-    }
-    if (this.humanCount === this.players.filter((x) => !x.isAI && !x.connected).length && this.status === 'ended') {
-      this.dispose();
-      this.deps.onEmpty(this);
     }
   }
 
@@ -1715,16 +1814,27 @@ export class Room {
       drop.longestOfflineS = Math.max(drop.longestOfflineS, offlineS);
       log.info('Jogador reconectou', { room: this.code, slot: p.slot, offlineS });
     }
+    // quem voltou em instantes não foi anunciado como caído: a volta também não é
+    const unseen = p.quiet === true || p.connected;
+    p.quiet = false;
     p.conn = conn;
     p.connected = true;
     p.disconnectedAt = null;
     conn.roomCode = this.code;
-    conn.send({ t: 'room', room: this.info() });
+    if (this.status === 'lobby') {
+      p.ready ||= p.wasReady === true;
+      p.wasReady = false;
+      this.broadcastRoom();
+    } else conn.send({ t: 'room', room: this.info() });
     if (this.status === 'playing' && this.sim) {
       // a pausa automática da queda termina quando todos os humanos estão de volta
-      if (!this.awaitingAll && this.pausedForDisconnect && this.players.every((x) => x.isAI || x.connected)) this.endDisconnectPause();
+      if (!this.awaitingAll && this.pausedForDisconnect) {
+        if (this.activeHumans().every((x) => x.connected)) this.endDisconnectPause();
+        // o primeiro a voltar espera os outros, com o teto contando daqui
+        else this.disconnectPausedAt ??= this.now();
+      }
       this.sendMatchStart(p);
-      this.system(`${p.name} reconectou.`);
+      if (!unseen) this.system(`${p.name} reconectou.`);
       this.checkAllBack();
       if (this.suspendVote) this.broadcastSuspendVote();
       this.broadcastRoom();
@@ -1732,6 +1842,8 @@ export class Room {
     }
     // KNPS Fase 3: a última ordem numerada que chegou dele (0 fora da partida); o navegador reenvia só as seguintes
     conn.send({ t: 'orders_seen', seq: this.status === 'playing' ? (this.orderSeq.get(p.slot) ?? 0) : 0 });
+    // voz: quem caiu saiu do canal aqui; a lista diz ao navegador se ele precisa entrar de novo (24/12)
+    this.broadcastVoice();
     return true;
   }
 
@@ -1784,7 +1896,8 @@ export class Room {
    */
   private autoSave(p: RoomPlayer, now: number, dueAt: number): boolean {
     const save = this.deps.onAutoSuspend;
-    if (!save || this.competitive || this.mode === 'tutorial' || this.tournament || this.sim?.players[p.slot]?.defeated) return false;
+    // entre humanos: só quando não sobrou ninguém conectado (24/12, queda do lado do servidor ou da borda da rede)
+    if (!save || (this.competitive && this.activeHumans().some((x) => x.connected)) || this.mode === 'tutorial' || this.tournament || this.sim?.players[p.slot]?.defeated) return false;
     if (this.suspending || now < this.autoSaveRetryAt) return true;
     if (now - dueAt > SAVED_MATCHES.autoGiveUpMs) return false;
     this.suspending = true;
@@ -1955,6 +2068,7 @@ export class Room {
       })),
     };
     this.broadcast({ t: 'match_end', end });
+    for (const p of this.players) if (!p.isAI && p.userId && !p.conn) this.deps.onMissedEnd?.(p.userId, this.seed, end);
     this.broadcastRoom();
     log.info('Partida encerrada', { room: this.code, reason, winnerSlot, recorded, durationSeconds });
   }
@@ -2062,7 +2176,8 @@ export class Room {
       const mine = carried ? carried.concat(events) : events;
       // KNPS-02: conexão com a fila de saída cheia: este snapshot não entra na fila (o próximo traz o estado inteiro);
       // os eventos dele ficam guardados para o próximo e o território é mandado de novo
-      const congested = !!p.conn && !this.sim.ended && p.conn.congested();
+      // 24/12: também com o ping sem resposta (a fila está na borda da rede ou no navegador), aí sai 1 por segundo
+      const congested = !!p.conn && !this.sim.ended && (p.conn.congested() || p.conn.lagging(Date.now()));
       const msg = this.snapshotMsg(mine, p.slot, !!p.conn && !congested, true);
       if (congested) {
         this.carryEvents.set(p.slot, mine.length > 4000 ? mine.slice(-4000) : mine);
@@ -2072,6 +2187,7 @@ export class Room {
       }
       this.carryEvents.delete(p.slot);
       if (p.conn) {
+        p.conn.snapshotAt = Date.now();
         this.knps.queueBytes.push(p.conn.queuedBytes());
         this.knps.sent(this.deliver(p.conn, msg));
         this.orderDelivered(p.slot);

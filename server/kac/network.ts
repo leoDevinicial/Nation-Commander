@@ -20,7 +20,11 @@ export const NETWORK_POLICY = {
  * IP do cliente. Atrás do proxy do Render, o IP real é o último de `X-Forwarded-For` (o proxy acrescenta o
  * endereço que viu; os anteriores podem ter sido escritos pelo próprio cliente). Sem o cabeçalho, o endereço do socket.
  */
-export function clientIp(req: Pick<IncomingMessage, 'headers' | 'socket'>): string {
+export function clientIp(req: Pick<IncomingMessage, 'headers' | 'socket'>, railway = !!process.env.RAILWAY_SERVICE_ID): string {
+  // 24/12: no Railway a borda da rede escreve o IP do jogador em `X-Real-IP`; o último de `X-Forwarded-For` pode ser o da
+  // própria borda, e aí jogadores diferentes dividiriam o mesmo teto de conexões e de salas
+  const real = req.headers['x-real-ip'];
+  if (railway && typeof real === 'string' && real.trim()) return real.trim();
   const fwd = req.headers['x-forwarded-for'];
   const raw = Array.isArray(fwd) ? fwd.join(',') : fwd;
   const last = raw

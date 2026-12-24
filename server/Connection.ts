@@ -27,6 +27,17 @@ class RateLimiter {
   }
 }
 
+/** Depois de pedir o fechamento, espera o navegador responder por este tempo (ms); sem resposta, corta. */
+const CLOSE_WAIT_MS = 3000;
+/**
+ * Ping do protocolo sem resposta há mais que isto (ms): o que mandamos está parado no caminho (rede do jogador lenta,
+ * página travada). Enquanto isso, só um snapshot a cada `LAG_SNAPSHOT_MS`, em vez de empilhar 10 por segundo (24/12).
+ */
+export const LAG_PONG_MS = 1500;
+export const LAG_SNAPSHOT_MS = 1000;
+/** Mensagens acima do limite param de contar depois deste tempo (ms) sem nenhuma. */
+const VIOLATION_DECAY_MS = 10_000;
+
 export class Connection {
   user: PublicUser | null = null;
   authenticating = false;
@@ -35,6 +46,9 @@ export class Connection {
   ip = 'desconhecido';
   private readonly limiter = new RateLimiter(30, 60);
   violations = 0;
+  private violatedAt = 0;
+  /** Último snapshot mandado (ms), para o ritmo reduzido de `lagging`. */
+  snapshotAt = 0;
   /** KNPS: ping de rede medido pelo servidor (ping de protocolo do WebSocket). */
   readonly rtt = new RttTracker();
   /**
@@ -99,8 +113,23 @@ export class Connection {
     return this.queuedBytes() > KNPS_SEND_QUEUE_LIMIT;
   }
 
+  /** O navegador não respondeu ao último ping há um tempo: a fila está no caminho, fora do alcance de `bufferedAmount`. */
+  lagging(now: number): boolean {
+    return this.rtt.waiting(now) > LAG_PONG_MS && now - this.snapshotAt < LAG_SNAPSHOT_MS;
+  }
+
   allowMessage(): boolean {
     return this.limiter.take();
+  }
+
+  /**
+   * Mensagem acima do limite de ritmo: devolve quantas seguidas. A conta zera depois de um tempo sem nenhuma (24/12): antes
+   * somava a partida inteira e 50 excessos espalhados em horas fechavam a conexão.
+   */
+  violate(now = Date.now()): number {
+    if (now - this.violatedAt > VIOLATION_DECAY_MS) this.violations = 0;
+    this.violatedAt = now;
+    return ++this.violations;
   }
 
   /** Há quantos segundos a conexão está aberta. */
@@ -115,5 +144,10 @@ export class Connection {
     } catch {
       // conexão já encerrada
     }
+    // conexão morta não responde ao fechamento e ficaria contando no limite por IP por até 30 s (24/12)
+    const cut = setTimeout(() => {
+      if (this.ws.readyState !== this.ws.CLOSED) this.ws.terminate?.();
+    }, CLOSE_WAIT_MS);
+    (cut as { unref?: () => void }).unref?.();
   }
 }
