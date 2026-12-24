@@ -8,7 +8,7 @@ import { cart, roofX } from './epochTrade.ts';
 import { layers, type ModelLayers, type PartBuilder } from './kit.ts';
 
 /**
- * Siderúrgica, Silo, Tanque de petróleo, Serraria, Pedreira, Mina e Mina de diamante da Grande Guerra (24/12,
+ * Fazenda, Poço de petróleo, Siderúrgica, Silo, Tanque de petróleo, Serraria, Pedreira, Mina e Mina de diamante da Grande Guerra (24/12,
  * `docs/ARQUITETURA_EPOCA.md`): iguais para todos os países, no terreno do jogo normal (3,86 × 3,86). As máquinas são as
  * comuns da época (alto-forno, castelete, guindaste de mastro, locomóvel); o desenho é do jogo, sem um lugar real de modelo.
  */
@@ -610,6 +610,185 @@ export function epochDiamondMine(level: number): BuildingModel {
   if (level >= 6) heap(b, 1.6, -1.5, 0.28, 0.32, '#7a6e57');
   if (level >= 9) pennant(b, a, sx + 0.24, G + 1.7, z0, 0.8);
   return finish(l, small, 2.6, [mouth], anims);
+}
+
+/** Poço de petróleo: torre de madeira treliçada, balancim tocado por correia pela locomóvel, dornas de madeira e a carroça dos barris. */
+export function epochOilWell(level: number): BuildingModel {
+  const l = layers();
+  const small = layers();
+  const { body: b, accent: a } = l;
+  const d = small.body;
+  ground(b, '#7b6d56');
+  const [hx, hz, hh] = [0.85, -0.3, 3.0];
+  // torre: quatro pernas que fecham para cima, com travessas e escoras em cada lance
+  const leg = (sx: number, sz: number, y: number): V3 => {
+    const k = 0.68 - 0.5 * (y / hh);
+    return [hx + sx * k, G + y, hz + sz * k];
+  };
+  b.box(1.62, 0.07, 1.62, WOOD_DARK, [hx, G + 0.035, hz]);
+  for (const s of [-1, 1]) for (const t of [-1, 1]) bar(b, leg(s, t, 0), leg(s, t, hh), 0.085, WOOD);
+  const lv = [0.72, 1.35, 1.9, 2.38, 2.78];
+  for (const [i, y] of lv.entries())
+    for (const t of [-1, 1]) {
+      bar(b, leg(-1, t, y), leg(1, t, y), 0.05, WOOD_DARK);
+      bar(b, leg(t, -1, y), leg(t, 1, y), 0.05, WOOD_DARK);
+      if (!i) continue;
+      const p = lv[i - 1]!;
+      bar(d, leg(-1, t, p), leg(1, t, y), 0.034, WOOD_LIGHT);
+      bar(d, leg(1, t, p), leg(-1, t, y), 0.034, WOOD_LIGHT);
+      bar(d, leg(t, -1, p), leg(t, 1, y), 0.034, WOOD_LIGHT);
+      bar(d, leg(t, 1, p), leg(t, -1, y), 0.034, WOOD_LIGHT);
+    }
+  b.box(0.52, 0.06, 0.52, WOOD_DARK, [hx, G + hh, hz]);
+  a.box(0.54, 0.09, 0.54, WHITE, [hx, G + hh - 0.09, hz]);
+  for (const s of [-1, 1]) b.box(0.06, 0.22, 0.05, WOOD_DARK, [hx, G + hh + 0.13, hz + s * 0.09]);
+  b.cyl(0.13, 0.13, 0.06, IRON, [hx, G + hh + 0.2, hz], [Math.PI / 2, 0, 0], 10);
+  for (let i = 0; i < 11; i++) d.box(0.2, 0.02, 0.025, WOOD_LIGHT, [leg(1, 0, 0.2 + i * 0.25)[0] + 0.03, G + 0.2 + i * 0.25, hz], [0, Math.PI / 2, 0]);
+  // boca do poço e o cabo da coroa
+  b.cyl(0.09, 0.11, 0.34, IRON, [hx, G + 0.24, hz], undefined, 8);
+  b.cyl(0.14, 0.14, 0.05, IRON, [hx, G + 0.36, hz], undefined, 8);
+  bar(b, [hx, G + 0.4, hz + 0.11], [hx, G + hh + 0.1, hz + 0.11], 0.014, IRON);
+  // esteio do balancim, balancim e a roda da correia
+  const [bx, by] = [0.02, G + 1.02];
+  for (const s of [-1, 1]) bar(b, [bx - s * 0.02 + s * 0.24, G, hz], [bx, by - 0.03, hz], 0.09, WOOD_DARK);
+  for (const s of [-1, 1]) bar(b, [bx, G, hz + s * 0.22], [bx, by - 0.05, hz + s * 0.07], 0.06, WOOD_DARK);
+  const beam = layers();
+  beam.body.box(1.72, 0.14, 0.12, WOOD, [0.01, 0.04, 0]);
+  for (const k of [-0.72, 0, 0.76]) beam.body.box(0.06, 0.17, 0.14, IRON, [k, 0.04, 0]);
+  bar(beam.body, [0.83, 0, 0], [0.83, -0.64, 0], 0.03, IRON);
+  bar(beam.body, [-0.78, 0, 0.09], [-0.78, -0.62, 0.09], 0.05, WOOD_LIGHT);
+  const wheel = layers();
+  spoked(wheel.body, 0.32, WOOD_LIGHT);
+  b.box(0.12, 0.42, 0.06, WOOD_DARK, [-0.76, G + 0.21, hz - 0.14]);
+  const eng = portableEngine(b, -1.42, hz - 0.2);
+  bar(b, [eng.flywheel[0], G + 0.8, hz], [-0.76, G + 0.74, hz], 0.034, '#4b382b');
+  bar(b, [eng.flywheel[0], G + 0.4, hz], [-0.76, G + 0.12, hz], 0.034, '#4b382b');
+  // dornas de aduelas com a bica que vem do poço
+  const vat = (x: number, z: number, r: number, h: number) => {
+    b.cyl(r * 1.1, r * 1.1, 0.08, BASE, [x, G + 0.04, z], undefined, 12);
+    b.cyl(r, r * 1.06, h, WOOD_LIGHT, [x, G + 0.08 + h / 2, z], undefined, 12);
+    for (const t of [0.12, 0.5, 0.88]) b.cyl(r * (1.075 - 0.06 * t), r * (1.08 - 0.06 * t), 0.035, IRON, [x, G + 0.08 + h * t, z], undefined, 12);
+    b.cyl(r * 0.92, r * 0.92, 0.02, '#1d1a18', [x, G + 0.085 + h, z], undefined, 12);
+  };
+  vat(-1.25, 1.1, 0.44, 0.72);
+  vat(-0.25, 1.15, 0.38, 0.55);
+  a.cyl(0.452, 0.455, 0.07, WHITE, [-1.25, G + 0.62, 1.1], undefined, 12);
+  bar(b, [hx - 0.08, G + 0.42, hz], [-0.08, G + 0.68, 0.98], 0.07, WOOD);
+  bar(b, [-0.55, G + 0.56, 1.14], [-0.9, G + 0.74, 1.12], 0.06, IRON);
+  // casa das ferramentas, de tábuas
+  hallZ(b, -0.75, -1.4, G, 0.95, 0.8, 0.6, 0.24, { wall: WOOD, roof: ZINC, seam: ZINC_DARK });
+  put(b, wall(-0.75, -1.0, '+z'), -0.18, G + 0.24, 0.02, 0.24, 0.48, 0.03, WOOD_DARK);
+  opening(l, wall(-0.75, -1.0, '+z'), 0.22, G + 0.36, 0.17, 0.2, 'flat', WOOD_LIGHT, WOOD, true);
+  // hastes de perfuração apoiadas, barris e a carroça que os leva
+  for (let i = 0; i < 4; i++) bar(d, [0.0 + i * 0.07, G, -1.35], [0.12 + i * 0.05, G + 1.5, -1.05], 0.03, IRON);
+  bar(d, [-0.1, G + 1.2, -1.08], [0.45, G + 1.2, -1.08], 0.05, WOOD_DARK);
+  for (const x of [-0.1, 0.45]) bar(d, [x, G, -1.08], [x, G + 1.2, -1.08], 0.05, WOOD_DARK);
+  for (const [x, z] of [[-1.72, 1.7], [-1.5, 1.74], [-0.68, 1.72], [-0.46, 1.7]] as const) keg(d, x, z, G);
+  cart(d, 0.8, 1.45, G, 'kegs');
+  // terra encharcada em volta da boca
+  b.cyl(0.5, 0.56, 0.012, '#3a3129', [1.35, G + 0.006, 0.85], undefined, 9);
+  if (level >= 3) lamp(d, small.glass, 1.78, 0.75, G);
+  if (level >= 6) vat(1.45, -1.55, 0.3, 0.5);
+  if (level >= 9) pennant(b, a, -0.75, G + 0.84, -1.05, 0.7);
+  return finish(l, small, 3.45, [eng.mouth], [
+    { layers: beam.build(), pivot: [bx, by, hz], motion: { kind: 'swing', axis: 'z', amp: 0.15, speed: 1.7 } },
+    { layers: wheel.build(), pivot: [-0.76, G + 0.43, hz], motion: { kind: 'spin', axis: 'z', speed: 1.7 } },
+    { layers: flywheel(0.2), pivot: eng.flywheel, motion: { kind: 'spin', axis: 'z', speed: 2.7 } },
+  ]);
+}
+
+/** Fazenda: celeiro de tábuas, casa caiada, cata-vento da água, medas de feno, horta e o cercado das ovelhas. */
+export function epochFarm(level: number): BuildingModel {
+  const l = layers();
+  const small = layers();
+  const { body: b, accent: a, glass: g } = l;
+  const d = small.body;
+  ground(b, '#6d7350');
+  b.box(1.5, 0.012, 2.1, EARTH, [0.05, G + 0.006, 0.85]);
+  // celeiro: embasamento de pedra, tábuas em pé, portão de duas folhas e a porta do feno na empena
+  const [x, z, w, dp, h] = [-0.85, -0.95, 1.5, 1.6, 0.95];
+  b.box(w + 0.08, 0.16, dp + 0.08, BASE, [x, G + 0.08, z]);
+  hallZ(b, x, z, G + 0.08, w, dp, h, 0.68, { wall: '#7a5847', roof: '#6f6250', seam: '#574c3e' }, 0.14);
+  const F = wall(x, z + dp / 2, '+z');
+  for (let i = 0; i < 8; i++) put(d, F, -0.66 + i * 0.19, G + 0.62, 0.005, 0.016, 0.8, 0.02, '#604436');
+  put(b, F, 0, G + 0.45, 0.02, 0.72, 0.72, 0.03, WOOD_LIGHT);
+  put(b, F, 0, G + 0.43, 0.035, 0.62, 0.66, 0.03, WOOD);
+  put(b, F, 0, G + 0.43, 0.055, 0.02, 0.66, 0.02, DARK);
+  put(b, F, 0, G + 1.2, 0.02, 0.32, 0.32, 0.03, '#2a221c');
+  put(b, F, 0, G + 1.1, 0.04, 0.26, 0.1, 0.04, '#b39a58');
+  put(a, F, 0, G + 0.86, 0.03, 0.86, 0.06, 0.02, WHITE);
+  bar(b, [x, G + 1.52, z + dp / 2], [x, G + 1.52, z + dp / 2 + 0.3], 0.05, WOOD_DARK);
+  for (const s of [-1, 1]) g.box(0.02, 0.18, 0.24, WHITE, [x - w / 2 - 0.005, G + 0.66, z + s * 0.4]);
+  // casa caiada, com a chaminé
+  const [cx, cz] = [1.12, -1.15];
+  b.box(1.16, 0.1, 0.86, BASE, [cx, G + 0.05, cz]);
+  b.box(1.1, 0.62, 0.8, '#c3b89c', [cx, G + 0.31, cz]);
+  b.gable(1.1, 0.8, 0.42, '#c3b89c', [cx, G + 0.62, cz]);
+  roofX(b, cx, G + 0.62, cz, 1.1, 0.8, 0.42, '#7d5847', '#694a3d');
+  const H = wall(cx, cz + 0.4, '+z');
+  put(b, H, 0, G + 0.24, 0.02, 0.2, 0.46, 0.03, '#4f5a4f');
+  for (const s of [-1, 1]) opening(l, H, s * 0.32, G + 0.36, 0.17, 0.22, 'flat', WOOD_LIGHT, WOOD);
+  b.box(0.17, 0.46, 0.17, BRICK, [cx + 0.36, G + 1.05, cz - 0.1]);
+  b.box(0.21, 0.05, 0.21, BRICK_DARK, [cx + 0.36, G + 1.28, cz - 0.1]);
+  // cata-vento da bomba d'água: torre de madeira, roda de muitas pás e o cocho
+  const [vx, vz, vh] = [0.15, -0.1, 2.1];
+  const leg = (s: number, t: number, y: number): V3 => [vx + s * (0.3 - 0.24 * (y / vh)), G + y, vz + t * (0.3 - 0.24 * (y / vh))];
+  for (const s of [-1, 1]) for (const t of [-1, 1]) bar(b, leg(s, t, 0), leg(s, t, vh), 0.055, WOOD);
+  for (const y of [0.6, 1.2, 1.7]) for (const t of [-1, 1]) {
+    bar(d, leg(-1, t, y), leg(1, t, y), 0.038, WOOD_DARK);
+    bar(d, leg(t, -1, y), leg(t, 1, y), 0.038, WOOD_DARK);
+  }
+  b.box(0.13, 0.13, 0.3, IRON, [vx, G + vh + 0.06, vz + 0.02]);
+  bar(b, [vx, G + vh + 0.06, vz - 0.1], [vx, G + vh + 0.06, vz - 0.5], 0.035, IRON);
+  a.box(0.02, 0.24, 0.3, WHITE, [vx, G + vh + 0.08, vz - 0.6]);
+  const vane = layers();
+  for (let i = 0; i < 12; i++) {
+    const t = (i * Math.PI) / 6;
+    vane.body.box(0.27, 0.13, 0.012, i % 2 ? '#a7a294' : '#96917f', [Math.cos(t) * 0.31, Math.sin(t) * 0.31, 0], [0.45, 0, t]);
+  }
+  vane.body.add(new THREE.TorusGeometry(0.31, 0.012, 3, 16), IRON);
+  vane.body.cyl(0.06, 0.06, 0.09, IRON, [0, 0, 0], [Math.PI / 2, 0, 0], 8);
+  b.cyl(0.05, 0.05, 0.6, IRON, [vx, G + 0.3, vz], undefined, 6);
+  b.box(0.56, 0.17, 0.24, WOOD_DARK, [vx + 0.55, G + 0.085, vz]);
+  b.box(0.48, 0.02, 0.17, '#66787a', [vx + 0.55, G + 0.165, vz]);
+  bar(b, [vx, G + 0.42, vz], [vx + 0.36, G + 0.28, vz], 0.045, IRON);
+  // medas de feno com a vara no meio
+  const hay = (px: number, pz: number, r: number) => {
+    b.cyl(r * 0.86, r, r * 0.95, '#b0975a', [px, G + r * 0.475, pz], undefined, 9);
+    b.cyl(0.03, r * 0.95, r * 1.05, '#9c8550', [px, G + r * 1.47, pz], undefined, 9);
+    bar(b, [px, G + r * 1.9, pz], [px, G + r * 2.3, pz], 0.036, WOOD_DARK);
+  };
+  hay(-1.52, 0.42, 0.3);
+  // horta em leiras
+  b.box(1.05, 0.03, 1.15, '#5f4d39', [-1.28, G + 0.015, 1.3]);
+  for (let i = 0; i < 5; i++) {
+    b.box(0.12, 0.05, 1.08, '#6d5842', [-1.7 + i * 0.21, G + 0.05, 1.3]);
+    for (let k = 0; k < 5; k++) d.add(new THREE.IcosahedronGeometry(0.055, 0), i % 2 ? '#66753f' : '#7b7f4a', { pos: [-1.7 + i * 0.21, G + 0.1, 0.88 + k * 0.21] });
+  }
+  // cercado com as ovelhas
+  const [p0, p1, q0, q1] = [0.98, 1.84, -0.32, 0.72];
+  for (const [ax, az, ex, ez] of [[p0, q0, p1, q0], [p1, q0, p1, q1], [p0, q1, p1, q1], [p0, q0, p0, 0.2]] as const) for (const y of [0.13, 0.25]) bar(b, [ax, G + y, az], [ex, G + y, ez], 0.036, WOOD_LIGHT);
+  for (const [px, pz] of [[p0, q0], [1.41, q0], [p1, q0], [p1, 0.2], [p1, q1], [1.41, q1], [p0, q1], [p0, 0.2]] as const) b.box(0.05, 0.32, 0.05, WOOD_DARK, [px, G + 0.16, pz]);
+  for (const [px, pz, t] of [[1.3, 0.0, 0.4], [1.58, 0.36, 2.2], [1.24, 0.45, -0.6]] as const) {
+    const [c, s] = [Math.cos(t), Math.sin(t)];
+    d.add(new THREE.IcosahedronGeometry(0.1, 0), '#c9bfa8', { pos: [px, G + 0.16, pz], rot: [0, -t, 0], scale: [1.35, 0.9, 0.95] });
+    d.box(0.085, 0.07, 0.06, '#4a4038', [px + c * 0.15, G + 0.2, pz + s * 0.15], [0, -t, 0]);
+    for (const k of [-1, 1]) for (const m of [-1, 1]) d.box(0.022, 0.1, 0.022, '#4a4038', [px + c * k * 0.07 - s * m * 0.04, G + 0.05, pz + s * k * 0.07 + c * m * 0.04]);
+  }
+  // a carroça da colheita
+  cart(d, 0.55, 1.5, G, 'sacks');
+  if (level >= 3) {
+    hay(-0.62, 0.42, 0.24);
+    lamp(d, small.glass, 0.62, 0.95, G);
+  }
+  if (level >= 6) {
+    // paiol de milho, de ripas, sobre estacas
+    for (const s of [-1, 1]) for (const t of [-1, 1]) b.box(0.06, 0.18, 0.06, WOOD_DARK, [0.3 + s * 0.16, G + 0.09, -1.35 + t * 0.32]);
+    hallZ(b, 0.3, -1.35, G + 0.18, 0.42, 0.8, 0.42, 0.18, { wall: '#a88d50', roof: '#6f6250', seam: '#574c3e' }, 0.06);
+    for (let i = 0; i < 4; i++) d.box(0.44, 0.03, 0.82, WOOD_DARK, [0.3, G + 0.24 + i * 0.1, -1.35]);
+  }
+  if (level >= 9) pennant(b, a, x, G + 1.78, z + 0.5, 0.6);
+  return finish(l, small, 2.75, [], [{ layers: vane.build(), pivot: [vx, G + vh + 0.06, vz + 0.2], motion: { kind: 'spin', axis: 'z', speed: 1.1, gust: 0.5, gustSpeed: 0.3 } }]);
 }
 
 /** Vaga de carga das caravanas em 1914: chão de pedra com guia de madeira, frades e a carga ao lado, sem pintura nem placa. */

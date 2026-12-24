@@ -42,7 +42,7 @@ export function roofX(b: PartBuilder, x: number, y: number, z: number, w: number
 }
 
 /** Cavalo de tração atrelado a uma carroça de carga, de frente para +x. */
-export function cart(b: PartBuilder, x: number, z: number, y: number, load: 'sacks' | 'crates'): void {
+export function cart(b: PartBuilder, x: number, z: number, y: number, load: 'sacks' | 'crates' | 'kegs'): void {
   const H = '#6a4a35';
   b.box(0.42, 0.18, 0.15, H, [x + 0.62, y + 0.4, z]);
   b.box(0.13, 0.25, 0.1, H, [x + 0.87, y + 0.54, z], [0, 0, -0.55]);
@@ -59,7 +59,8 @@ export function cart(b: PartBuilder, x: number, z: number, y: number, load: 'sac
     b.cyl(0.13, 0.13, 0.042, '#8f7a5c', [x - 0.16, y + 0.18, z + s * 0.22], [Math.PI / 2, 0, 0], 10);
     b.cyl(0.035, 0.035, 0.06, IRON, [x - 0.16, y + 0.18, z + s * 0.22], [Math.PI / 2, 0, 0], 6);
   }
-  if (load === 'crates') {
+  if (load === 'kegs') for (const k of [-0.33, -0.12, 0.09]) keg(b, x + k, z, y + 0.33);
+  else if (load === 'crates') {
     crate(b, x - 0.27, z - 0.04, 0.22, y + 0.33, 0.1);
     crate(b, x + 0.02, z + 0.02, 0.24, y + 0.33, -0.08);
   } else for (const [i, k] of [-0.33, -0.12, 0.09].entries()) b.box(0.2, 0.13, 0.27, i % 2 ? '#a59572' : '#968663', [x + k, y + 0.4, z], [0, i * 0.12, 0]);

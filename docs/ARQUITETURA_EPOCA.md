@@ -222,9 +222,8 @@ Teste: `src/test/arquiteturaEpoca.test.ts`.
   guard-rail e placa.
 - **Termelétrica** (`epochCoalPlant` em `epochTrade.ts`): tijolo, duas chaminés e pátio de carvão; igual para todos.
 - Comércio por avião bloqueado em 1914 (`modeBlocker`).
-- Ainda com o modelo de hoje, entre os que dá para construir em 1914 (conferido em 24/12): **poço de petróleo** (cavalo mecânico
-  amarelo e preto, mastro de aço) e **fazenda** (silo de concreto, cores vivas) destoam; **universidade** só pelas cores e peças do
-  telhado; pedreira de jade e estátuas dos fundadores servem. A estação ferroviária não conta: saiu do jogo em 02/11
+- Ainda com o modelo de hoje, entre os que dá para construir em 1914: **universidade** (só as cores e as peças do telhado
+  destoam), pedreira de jade e estátuas dos fundadores (servem). A estação ferroviária não conta: saiu do jogo em 02/11
   (`buildable: false`) e nunca aparece no modo.
 
 ## Indústria e extração de 1914 (24/12, `render/models/epochIndustry.ts`)
@@ -238,3 +237,7 @@ comuns da época; as buscas por fotos no acervo da Wikimedia não deram resultad
 - **Mina:** castelete com as duas polias girando, casa do guincho, via com vagonete e caixa de minério.
 - **Mina de diamante:** cava em bancadas, andaime com cabos e caçambas, bacia de lavagem que gira.
 - **Vaga de carga** (`epochLoadingBay`): chão de pedra, guia de madeira e frades, sem pintura nem placa.
+- **Poço de petróleo** (`epochOilWell`): torre de madeira treliçada, balancim tocado por correia pela locomóvel, dornas de aduelas e
+  carroça de barris.
+- **Fazenda** (`epochFarm`): celeiro de tábuas, casa caiada, cata-vento da água girando, medas de feno, horta e cercado de ovelhas; não
+  segue os estágios da arquitetura evolutiva.

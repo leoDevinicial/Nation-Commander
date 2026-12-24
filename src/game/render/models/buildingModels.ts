@@ -1,4 +1,4 @@
-import { epochDiamondMine, epochMine, epochOilTank, epochQuarry, epochSawmill, epochSilo, epochSteelMill } from './epochIndustry.ts';
+import { epochDiamondMine, epochFarm, epochMine, epochOilTank, epochOilWell, epochQuarry, epochSawmill, epochSilo, epochSteelMill } from './epochIndustry.ts';
 import { epochAirfield } from './epochAirfield.ts';
 import { epochAirshipHangar } from './epochAirshipHangar.ts';
 import { epochBarracks } from './epochBarracks.ts';
@@ -195,6 +195,8 @@ const EPOCH_CIVIC: Partial<Record<BuildingType, (level: number) => BuildingModel
   refinery: epochRefinery,
   coal_plant: epochCoalPlant,
   steel_mill: epochSteelMill,
+  oil_well: epochOilWell,
+  farm: epochFarm,
   silo: epochSilo,
   oil_tank: epochOilTank,
   sawmill: epochSawmill,
