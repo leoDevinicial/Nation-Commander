@@ -473,6 +473,20 @@ export class Effects {
     this.smokeField.emit({ x, y, z, vx: (Math.random() - 0.5) * 0.12, vy: 0.55 + 0.35 * k, vz: (Math.random() - 0.5) * 0.12, life: 2.6 + 2 * k + Math.random(), s0: 0.26, s1: 0.8 + 1.1 * k, grow: 0.55, drag: 0.7, windK: 0.55, r: t, g: t, b: t * 1.03, r1: 0.13, g1: 0.13, b1: 0.135, alpha: 0.35 + 0.45 * k });
   }
 
+  /** Escapamento de motor de 1914: sopro azulado que some logo; `strength` 0..1 (parado, um fio; na arrancada, escuro). */
+  exhaust(x: number, y: number, z: number, vx: number, vz: number, strength: number): void {
+    if (Math.random() > 0.3 + this.density * 0.7) return;
+    const k = 0.35 + 0.65 * strength;
+    const t = 0.34 - 0.2 * strength;
+    this.smokeField.emit({ x, y, z, vx: vx + (Math.random() - 0.5) * 0.1, vy: 0.14 + 0.12 * k, vz: vz + (Math.random() - 0.5) * 0.1, life: 0.9 + 0.9 * k + Math.random() * 0.3, s0: 0.055, s1: 0.2 + 0.3 * k, grow: 0.6, drag: 2, windK: 0.6, r: t, g: t, b: t * 1.06, r1: 0.5, g1: 0.5, b1: 0.52, alpha: 0.1 + 0.3 * k });
+  }
+
+  /** Vapor de água fervendo (camisa da metralhadora de 1914): fio branco que sobe e some. */
+  vapor(x: number, y: number, z: number, strength: number): void {
+    if (Math.random() > 0.3 + this.density * 0.7) return;
+    this.smokeField.emit({ x, y, z, vx: (Math.random() - 0.5) * 0.08, vy: 0.3 + 0.15 * strength, vz: (Math.random() - 0.5) * 0.08, life: 0.9 + 0.7 * strength, s0: 0.03, s1: 0.16 + 0.2 * strength, grow: 0.6, drag: 1.2, windK: 0.7, r: 0.86, g: 0.88, b: 0.9, r1: 0.92, g1: 0.93, b1: 0.94, alpha: 0.12 + 0.2 * strength });
+  }
+
   /**
    * Areia atrás das rodas e esteiras (Deserto, 1.8.43): o rabo de galo (areia jogada para trás e para cima pela roda,
    * que cai em arco), grãos soltos que caem logo e uma nuvem farta, baixa e lenta, que o vento leva e demora a

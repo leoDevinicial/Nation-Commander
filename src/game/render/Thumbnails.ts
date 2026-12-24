@@ -241,7 +241,7 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
     ]);
   }
   for (const [key, make] of [
-    ['citizen', citizenModel],
+    ['citizen', () => citizenModel(epoch !== null)],
     ['recruit', () => recruitModel(slot)],
   ] as const) {
     shots.push([

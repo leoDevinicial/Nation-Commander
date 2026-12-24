@@ -376,6 +376,7 @@ export function delaunayBelleville(): PilotVehicle {
     guns: [{ layers: buildGun(), pivot: [...GUN_PIVOT], elev: 0, muzzle: [GUN_LEN + 0.01, 0, 0], recoil: 0.04 }],
     turretSlew: 2.6,
     shot: 'autocannon',
+    exhaust: [-1.12, 0.34, 0.24],
     gear: {
       motion: {
         treads: null,

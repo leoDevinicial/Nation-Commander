@@ -9,6 +9,7 @@ import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts'
 import type { MainBattery } from './models/epochBattleship.ts';
 import { LEG, LEG_SIDE, NECK, WEAPON_PROFILES, type SoldierMotion, type SoldierPose, type WeaponProfile } from './models/soldiers.ts';
 import { poseArm } from './armRig.ts';
+import { BOLT_DELAY, boltGrip, boltHand, boltOpen } from './boltCycle.ts';
 import { footAt, gaitFor, hipReach, smoothstep, solveLeg, spring, type FootPose, type Gait, type LegAngles } from './squadGait.ts';
 import type { ModId } from '../../../shared/sim/modernization.ts';
 import { factionColor, sharedGeometry, sharedMaterial } from './palette.ts';
@@ -21,6 +22,8 @@ import { CargoChutes, SquadChutes } from './parachute.ts';
 import { MgRig } from './mgRig.ts';
 import { TowedRig, type TowedFrame } from './towedRig.ts';
 
+/** Corpo e arma durante o ferrolho: a arma tomba para o lado da mão, o cano cede e a cabeça levanta um pouco. */
+const BOLT_WORK = { cant: 0.13, dip: 0.05, pull: 0.012, nod: 0.05 };
 /**
  * Balanço lateral da arma na marcha (19/12): amplitudes no pico do apoio (rad e u), corte na corrida e mirando, e a
  * frequência da mola em relação à da arma (`WEAPON_PROFILES.freq`). A maleta do espião pende do braço esticado e balança
@@ -75,6 +78,7 @@ const pelvisM = new THREE.Matrix4();
 const legM = new THREE.Matrix4();
 const upperM = new THREE.Matrix4();
 const foreM = new THREE.Matrix4();
+const handM = new THREE.Matrix4();
 const clav = { x: 0, y: 0, z: 0 };
 
 /**
@@ -435,6 +439,12 @@ export class UnitVisual {
   dust: ((x: number, y: number, z: number, strength: number, mud: boolean, back?: { x: number; z: number }) => void) | null = null;
   /** Fumaça das chaminés (navio a vapor): boca no mundo e a força (0 parado, 1 a toda). */
   smoke: ((x: number, y: number, z: number, strength: number) => void) | null = null;
+  /** Escapamento dos motores de 1914 (x, y, z, sopro para trás, força 0..1). */
+  fumes: ((x: number, y: number, z: number, vx: number, vz: number, strength: number) => void) | null = null;
+  /** Vapor da camisa de água da metralhadora (x, y, z, força 0..1). */
+  vapor: ((x: number, y: number, z: number, strength: number) => void) | null = null;
+  private fumesDue = Math.random();
+  private load = 0;
   private smokeDue = 0;
   private smokeNext = 0;
   /** Torres do encouraçado. */
@@ -487,6 +497,9 @@ export class UnitVisual {
        */
       flip: { x: number; v: number };
       recoil: { x: number; v: number };
+      /** Fuzil de ferrolho: fração do ciclo do ferrolho (1 = a mão está no punho) e a espera depois do tiro (s). */
+      bolt: number;
+      chamber: number;
       /**
        * Balanço lateral da arma (19/12): segue a troca de apoio das pernas (o peso vai de um pé para o outro) com o
        * atraso da massa da arma; o cano varre para os lados, a arma inclina e desliza de leve (`SWAY`).
@@ -1002,6 +1015,8 @@ export class UnitVisual {
         lean: { x: 0, v: 0 },
         flip: { x: 0, v: 0 },
         recoil: { x: 0, v: 0 },
+        bolt: 1,
+        chamber: 0,
         sway: { x: 0, v: 0 },
         stance: 0,
         kneel: 0,
@@ -1217,12 +1232,24 @@ export class UnitVisual {
       }
       if (kick) {
         if (mg && i === 0) mg.shot();
+        if (d.bolt) man.chamber = BOLT_DELAY;
         man.flip.v += w.kick * 0.9 * kick;
         man.arm.v += w.kick * 0.55 * kick;
         man.back.v -= w.back * 28 * kick;
         man.recoil.v += w.shove * 26 * kick;
       }
       const releasing = man.fire && man.shot >= 0;
+      // fuzil de ferrolho: assentado o coice, a mão direita maneja o ferrolho; um tiro novo no meio apressa o que falta
+      const bolt = d.bolt;
+      if (bolt) {
+        if (man.bolt < 1) man.bolt = Math.min(1, man.bolt + ((dt * (0.75 + pr.tempo * 0.25)) / bolt.secs) * (man.chamber > 0 ? 1.8 : 1));
+        if (man.chamber > 0 && (man.chamber -= dt) <= 0) {
+          if (man.bolt >= 1) man.bolt = 0;
+          else man.chamber = 1e-3;
+        }
+      }
+      const work = bolt && man.bolt < 1 ? boltGrip(man.bolt) : 0;
+      const drawn = work ? boltOpen(man.bolt) : 0;
       spring(man.flip, 0, 30, 0.5, dt);
       spring(man.recoil, 0, 15, 0.62, dt);
       // o tronco balança para trás com o coice (~1,4° no fuzil), menos ajoelhado (o corpo apoiado segura mais)
@@ -1238,7 +1265,7 @@ export class UnitVisual {
       const headWant = THREE.MathUtils.clamp((aimRel === null ? look * 0.7 : man.aim.x - man.pelvis.x - torsoRel) + man.twist.x * 0.5, -0.95, 0.95);
       spring(man.headYaw, headWant, 7, 0.85, dt);
       // no coice a cabeça desfaz metade do balanço do tronco (o rosto fica na coronha, o olhar no alvo)
-      const nodWant = man.lean.x * 0.6 - 0.07 * aiming * (1 - gw * 0.5) + Math.cos(mid) * 0.02 * gw * g.run - pr.slump * 0.5 - rock * 0.5 - 0.07 * sit;
+      const nodWant = man.lean.x * 0.6 - 0.07 * aiming * (1 - gw * 0.5) + Math.cos(mid) * 0.02 * gw * g.run - pr.slump * 0.5 - rock * 0.5 - 0.07 * sit + BOLT_WORK.nod * work;
       spring(man.nod, nodWant, 9, 0.8, dt, -hyAcc * 0.04);
       tmpE.set(pr.tilt * (1 - aiming), man.headYaw.x, man.nod.x + breath * 0.5, 'YZX');
       headM.makeTranslation(NECK[0], NECK[1], NECK[2]).multiply(tmpM.makeRotationFromEuler(tmpE)).premultiply(torsoM);
@@ -1264,10 +1291,10 @@ export class UnitVisual {
       // a arma fica mais firme que o tronco: desfaz parte do giro dos ombros (estabiliza a mira na marcha); o cano
       // varre para o lado do apoio
       armsM.multiply(tmpM.makeRotationY(man.twist.x * 0.45 - sw * SWAY.yaw));
-      armsM.multiply(tmpM.makeRotationZ(man.arm.x + man.flip.x + man.lean.x * 0.35));
+      armsM.multiply(tmpM.makeRotationZ(man.arm.x + man.flip.x + man.lean.x * 0.35 - BOLT_WORK.dip * work));
       // inclinação em torno do próprio cano (depois do giro para baixo: não desvia para onde ele aponta)
-      armsM.multiply(tmpM.makeRotationX(sw * SWAY.cant));
-      armsM.multiply(tmpM.makeTranslation(man.back.x, 0, 0));
+      armsM.multiply(tmpM.makeRotationX(sw * SWAY.cant - BOLT_WORK.cant * work));
+      armsM.multiply(tmpM.makeTranslation(man.back.x - BOLT_WORK.pull * drawn, 0, 0));
       armsM.premultiply(shoulderM);
       let place: THREE.Matrix4 | null = null;
       const air = jump?.matrixOf(i);
@@ -1289,7 +1316,12 @@ export class UnitVisual {
         clav.x = (j === 0 ? 0.008 : 0.004) * shouldered + man.back.x * (j === 0 ? 0.85 : 0.25) * shouldered;
         clav.y = (j === 0 ? 0.008 : 0.004) * shouldered + breath * 0.4 + pr.shrug + Math.sin((phase + j * 0.5) * Math.PI * 2) * 0.005 * gw;
         clav.z = 0;
-        poseArm(d.bones[j]!, shoulderM, armsM, clav, upperM, foreM, undefined, Math.min(1, low));
+        let hold = armsM;
+        if (work && j === 0) {
+          boltHand(bolt!, man.bolt, tmpV);
+          hold = handM.makeTranslation(tmpV.x, tmpV.y, tmpV.z).premultiply(armsM);
+        }
+        poseArm(d.bones[j]!, shoulderM, hold, clav, upperM, foreM, undefined, Math.min(1, low));
         for (const mesh of sq.parts[d.upper[j]!]!) mesh.setMatrixAt(man.upperSlot[j]!, upperM);
         for (const mesh of sq.parts[d.fore[j]!]!) mesh.setMatrixAt(man.foreSlot[j]!, foreM);
       }
@@ -1313,6 +1345,15 @@ export class UnitVisual {
       }
     }
     mg?.write();
+    if (mg && this.vapor && dt > 0) {
+      const k = mg.steam(dt);
+      if (k > 0) {
+        this.body.updateWorldMatrix(true, false);
+        // ponta da camisa, logo atrás da boca
+        tmpV.set(mg.model.muzzle[0] - 0.1, mg.model.muzzle[1] + 0.04, mg.model.muzzle[2]).applyMatrix4(mg.gunM).applyMatrix4(this.body.matrixWorld);
+        this.vapor(tmpV.x, tmpV.y, tmpV.z, k);
+      }
+    }
     for (const list of sq.parts) for (const mesh of list) mesh.instanceMatrix.needsUpdate = true;
     for (const mesh of sq.thighs) mesh.instanceMatrix.needsUpdate = true;
     for (const mesh of sq.shins) mesh.instanceMatrix.needsUpdate = true;
@@ -1349,17 +1390,19 @@ export class UnitVisual {
 
   /**
    * Disparo da esquadra: igual a `onFire` (cada soldado dá o coice no seu tempo), e `cb` recebe a boca e a direção da
-   * arma de cada soldado armado no quadro em que ele atira. Devolve falso quando a unidade não é uma esquadra.
+   * arma de cada soldado armado no quadro em que ele atira. `who` diz quem atira desta vez (quem fica de fora não dá
+   * coice). Devolve falso quando a unidade não é uma esquadra.
    */
-  fireSquad(cb: SquadShot, rate = 1): boolean {
+  fireSquad(cb: SquadShot, rate = 1, who?: (w: WeaponProfile, i: number) => boolean): boolean {
     if (!this.squad) return false;
     this.onFire();
+    if (who) this.squad.men.forEach((man, i) => void (who(man.def.weapon, i) || (man.shot = 1)));
     // partida acelerada: os coices também se apertam (o dano chega no relógio da simulação)
-    if (rate !== 1) for (const man of this.squad.men) man.shot /= rate;
+    if (rate !== 1) for (const man of this.squad.men) if (man.shot < 0) man.shot /= rate;
     // um tiro ainda pendente sai agora, do jeito que der (nova rajada antes da anterior terminar)
     this.flushVolley();
     let any = false;
-    for (const man of this.squad.men) if ((man.fire = man.def.weapon.kick > 0)) any = true;
+    for (const man of this.squad.men) if ((man.fire = man.shot <= 0 && man.def.weapon.kick > 0)) any = true;
     this.volley = any ? { cb, age: 0 } : null;
     return true;
   }
@@ -1505,6 +1548,22 @@ export class UnitVisual {
       tmpDir.set(...F[this.smokeNext++ % F.length]!).applyMatrix4(this.body.matrixWorld);
       this.smoke(tmpDir.x, tmpDir.y, tmpDir.z, this.model.oilFired ? k * 0.4 : k);
     }
+  }
+
+  /** Escapamento do motor de 1914: um fio parado, mais andando e um sopro escuro quando arranca. */
+  private exhaust(dt: number, speed: number): void {
+    const E = this.model.exhaust;
+    if (!E || !this.fumes || this.death !== null) return;
+    const v = Math.min(1, Math.abs(speed) / UNITS[this.type].speed);
+    // esforço do motor: sobe com a aceleração e cai devagar
+    this.load = Math.max(this.load * Math.exp(-dt * 1.6), Math.min(1, Math.max(0, (this.vm?.effort ?? 0) / 2.2)));
+    this.fumesDue = Math.min(3, this.fumesDue + dt * (1.1 + 3 * v + 9 * this.load));
+    if (this.fumesDue < 1) return;
+    this.fumesDue--;
+    this.body.updateWorldMatrix(true, false);
+    tmpDir.set(...E).applyMatrix4(this.body.matrixWorld);
+    const a = this.drawnFacing;
+    this.fumes(tmpDir.x, tmpDir.y, tmpDir.z, -Math.cos(a) * 0.5, -Math.sin(a) * 0.5, Math.min(1, 0.12 + 0.28 * v + 0.6 * this.load));
   }
 
   /** Recarga visual do casulo: um tubo a cada 0,3 s, depois da pausa da salva. */
@@ -1776,6 +1835,7 @@ export class UnitVisual {
     }
     this.lastPos.copy(this.renderPos);
     if (this.model.funnels && dt > 0) this.steam(dt, step / dt);
+    if (this.model.exhaust && dt > 0) this.exhaust(dt, step / dt);
     const treads = this.model.motion.treads;
     if (vp) step = vp.speed * dt;
     if (treads && this.treadMarks && step !== 0) {

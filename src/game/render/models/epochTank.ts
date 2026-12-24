@@ -537,6 +537,7 @@ export function renaultFt17(): PilotVehicle {
     muzzle: v([GUN_PIVOT[0] + GUN_LEN + 0.01, GUN_PIVOT[1], 0]),
     guns: [{ layers: sized(buildGun()), pivot: v(GUN_PIVOT), elev: 0, muzzle: v([GUN_LEN + 0.01, 0, 0]), recoil: 0.1 }],
     shot: 'light_gun',
+    exhaust: v([-0.99, 0.87, 0.315]),
     gear: {
       motion: {
         treads: { links: [], loop: { path: loop, plate: plate(loop.pitch / K).scale(K, K, K), z: TZ * K }, pitch: loop.pitch, gauge: TZ * K, width: TW * K, length: 2 },

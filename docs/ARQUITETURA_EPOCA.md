@@ -226,6 +226,12 @@ Teste: `src/test/arquiteturaEpoca.test.ts`.
   dos fundadores (servem). A estação ferroviária não conta: saiu do jogo em 02/11
   (`buildable: false`) e nunca aparece no modo.
 
+### Cavalos e rodas em movimento (24/12)
+
+As carroças são puxadas a trote (`render/horseGait.ts`): pernas em diagonal, com a pata plantada parada no chão enquanto o
+corpo passa por cima, e pelagens variadas. As rodas de carroças e automóveis giram na medida do caminho andado. Tudo em
+lote (`CityTraffic`, cinco malhas a mais, só neste modo). Teste em `src/test/animacoesEpoca.test.ts`.
+
 ## Indústria e extração de 1914 (24/12, `render/models/epochIndustry.ts`)
 Iguais para todos os países, até ~3 mil triângulos, com peças novas nos níveis 3, 6 e 9. Desenho do jogo a partir das máquinas
 comuns da época; as buscas por fotos no acervo da Wikimedia não deram resultado, então nenhum copia um lugar real.

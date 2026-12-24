@@ -1,6 +1,7 @@
 import { GRIP_HANDS } from './gripHands.ts';
 import * as THREE from 'three';
 import { poseArm, type ArmBones } from '../armRig.ts';
+import type { BoltAction } from '../boltCycle.ts';
 import { HEAD_COLORS, type HeadLook } from './headgear.ts';
 import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, ring, slab, tube, type V3 } from './soldierPrims.ts';
@@ -207,6 +208,8 @@ export interface SoldierPose {
   kneel: boolean;
   /** Boca da arma no referencial da peça dos braços (o ombro): de onde sai o tiro deste soldado (19/12). */
   muzzle: V3;
+  /** Fuzil de ferrolho (Grande Guerra): a mão direita maneja o ferrolho depois de cada tiro. */
+  bolt?: BoltAction;
 }
 
 /**
@@ -584,6 +587,7 @@ interface KitDef {
   buildTorso: () => ModelLayers;
   buildArms: () => { arms: ArmBuild; muzzle: V3 };
   head: HeadLook;
+  bolt?: BoltAction;
 }
 
 /**
@@ -804,15 +808,24 @@ function binocularArms(): { arms: ArmBuild; muzzle: V3 } {
   });
 }
 
+/** Do punho à bola do ferrolho de cada arma da época (as medidas saem dos modelos em `epochSoldier.ts`). */
+const BOLT = {
+  rifle: { reach: [0.028, 0.03, 0.05], throw: 0.075, lift: 0.034, secs: 0.74 },
+  scoped: { reach: [0.028, 0.03, 0.05], throw: 0.075, lift: 0.03, secs: 1 },
+  // Mannlicher M1895: ferrolho reto, só puxa e empurra
+  straight: { reach: [0.048, 0.05, 0.042], throw: 0.08, lift: 0, secs: 0.95 },
+  at: { reach: [0.082, 0.048, 0.05], throw: 0.1, lift: 0.045, secs: 1.2 },
+} satisfies Record<string, BoltAction>;
+
 /**
  * As mesmas funções com a farda, o equipamento e as armas da Grande Guerra (23/12, `epochSoldier.ts`): fuzil de ferrolho
  * para quase todos, o de luneta para o atirador e o fuzil antitanque; nada de colete, rádio de mochila ou detector.
  */
 function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
   const load: EpochLoad = kit === 'rifle' || kit === 'sf' ? (slot === 1 ? 'roll' : slot === 2 ? 'light' : 'pack') : kit === 'loader' ? 'pack' : kit === 'gunner' || kit === 'mg_gunner' || kit === 'mg_loader' ? 'none' : 'light';
-  const arms = (hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => V3): { arms: ArmBuild; muzzle: V3 } => {
+  const arms = (hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => V3, loose = false): { arms: ArmBuild; muzzle: V3 } => {
     let muzzle: V3 = [0.5, 0, 0];
-    const built = epochArms(u, SHOULDER_JOINT, hands, (b) => void (muzzle = held(b)));
+    const built = epochArms(u, SHOULDER_JOINT, hands, (b) => void (muzzle = held(b)), loose);
     return { arms: built, muzzle };
   };
   const slung = (b: PartBuilder) => slungRifle(b, u.webDark, (g) => void boltRifle(g, [-0.1, 0, 0], u.war));
@@ -823,8 +836,9 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
     carry,
     buildTorso: () => epochTorso(u, load, extras),
     buildArms,
+    bolt: a === 'rifle' ? BOLT.rifle : a === 'at' ? BOLT.at : a === 'marksman' ? (u.war === 1 ? BOLT.straight : BOLT.scoped) : undefined,
   });
-  const rifle = () => arms(MARKSMAN_HANDS, (b) => boltRifle(b, RIFLE_BUTT, u.war));
+  const rifle = () => arms(MARKSMAN_HANDS, (b) => boltRifle(b, RIFLE_BUTT, u.war), true);
   const glasses = () =>
     arms({ r: [0.1, 0.105, 0.05], l: [0.1, 0.105, -0.05], er: [0.03, -0.15, 0.17], el: [0.03, -0.15, -0.17] }, (b) => {
       for (const dz of [-0.03, 0.03]) cyl(b, 0.022, 0.028, 0.09, '#2c2723', [0.14, 0.115, dz], [0, 0, Math.PI / 2], 7);
@@ -833,9 +847,9 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
     });
   switch (kit) {
     case 'at':
-      return def('at', -0.2, () => arms({ r: [0.24, -0.022, 0.07], l: [0.375, 0.006, 0.062], er: [0.06, -0.14, 0.2], el: [0.2, -0.11, -0.05] }, (b) => antiTankRifle(b, RIFLE_BUTT)));
+      return def('at', -0.2, () => arms({ r: [0.24, -0.022, 0.07], l: [0.375, 0.006, 0.062], er: [0.06, -0.14, 0.2], el: [0.2, -0.11, -0.05] }, (b) => antiTankRifle(b, RIFLE_BUTT), true));
     case 'sniper':
-      return def('marksman', -0.5, () => arms(MARKSMAN_HANDS, (b) => (u.war === 1 ? mannlicherRifle(b, RIFLE_BUTT) : boltRifle(b, RIFLE_BUTT, 2, true))));
+      return def('marksman', -0.5, () => arms(MARKSMAN_HANDS, (b) => (u.war === 1 ? mannlicherRifle(b, RIFLE_BUTT) : boltRifle(b, RIFLE_BUTT, 2, true)), true));
     case 'scout':
     case 'spotter':
       return def('binoculars', -1.15, glasses, slung);
@@ -1174,6 +1188,7 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
     stealth: kit === 'spy' ? 1 : 0,
     kneel: kit === 'sniper' || kit === 'spotter',
     muzzle: c.muzzles!.get(arms)!,
+    bolt: def.bolt,
   });
   return muzzleOf(hip, c.muzzles!.get(arms)!);
 }
@@ -1252,8 +1267,10 @@ const CIVIL_BELT = paint('#3a2f25', 'leather');
  *   capacete sobre a nuca e botina de camurça areia (os tons do gesso e do coral das casas do Golfo).
  * - Tajique: jaqueta de trabalho anil (o azul das janelas e da madeira pintada), calça escura e o belbog, a faixa de
  *   pano dobrada e amarrada na cintura, em vermelho de garança.
+ * - Grande Guerra (24/12, igual em todos os países): camisa crua de manga arregaçada, colete de lã na cor da nação, lenço
+ *   no pescoço, calça de lã escura, boina chata e botina. Nada de colete refletivo nem capacete de obra em 1914.
  */
-export type CivilDress = 'gulf' | 'tajik';
+export type CivilDress = 'gulf' | 'tajik' | 'epoch';
 interface CivilOutfit {
   u: Uniform;
   trousers: string;
@@ -1286,7 +1303,22 @@ const CIVIL_OUTFIT: Record<CivilDress, CivilOutfit> = {
     trousers: paint('#4a463f', 'fabric'),
     sleeve: 0.7,
   },
+  epoch: {
+    u: {
+      ...CIVIL,
+      cloth: paint('#c9bda0', 'fabric'),
+      clothDark: paint('#b3a688', 'fabric'),
+      vest: paint('#c9bda0', 'fabric'),
+      boot: paint('#41301f', 'leather'),
+      glove: CIVIL_SKIN,
+    },
+    trousers: paint('#55493c', 'fabric'),
+    sleeve: 0.34,
+  },
 };
+const TWEED = paint('#6d6150', 'fabric');
+const TWEED_DK = paint('#4f4639', 'fabric');
+const HAIR = paint('#4a3a2c', 'fabric');
 /** Pano de sol do Golfo e faixa (belbog) tajique. */
 const GULF_SHADE = paint('#e6dcc4', 'fabric');
 const TAJIK_SASH = paint('#a9523b', 'fabric');
@@ -1317,7 +1349,7 @@ export function civilianMotion(dress: CivilDress | null = null): SoldierMotion {
   const u = fit?.u ?? CIVIL;
   const torso = layers();
   const t = torso.body;
-  egg(t, [0, 0.02, 0], [0.078, 0.075, 0.112], u.cloth, 7);
+  egg(t, [0, 0.02, 0], [0.078, 0.075, 0.112], dress === 'epoch' ? fit!.trousers : u.cloth, 7);
   egg(t, [0.004, 0.17, 0], [0.084, 0.16, 0.128], u.cloth, 8);
   if (dress === 'gulf') {
     // camisa solta por fora da calça: a barra abre um pouco sobre o alto da coxa (sem cinto à mostra)
@@ -1330,13 +1362,24 @@ export function civilianMotion(dress: CivilDress | null = null): SoldierMotion {
     slab(t, 0.026, 0.07, 0.008, TAJIK_SASH, [0.034, 0.025, 0.124], [0.12, 0, 0.08], 0.2);
   } else band(t, 0.08, 0.03, 0.115, 0.055, CIVIL_BELT);
   egg(t, [0.004, 0.305, 0], [0.034, 0.03, 0.034], CIVIL_SKIN, 6);
-  // colete refletivo (cor da nação) com uma faixa clara
-  egg(torso.accent, [0.006, 0.2, 0], [0.091, 0.115, 0.135], '#ffffff', 8);
+  // colete (cor da nação): refletivo hoje, de lã em 1914 com a frente aberta na camisa
+  if (dress === 'epoch') egg(torso.accent, [0.004, 0.166, 0], [0.0925, 0.15, 0.1385], '#ffffff', 8);
+  else egg(torso.accent, [0.006, 0.2, 0], [0.091, 0.115, 0.135], '#ffffff', 8);
   const head = layers();
   egg(head.body, [0.008, 0.072, 0], [0.066, 0.078, 0.06], CIVIL_SKIN, 7);
-  // capacete de obra (cor da nação) com a aba
-  egg(head.accent, [0.004, 0.112, 0], [0.078, 0.052, 0.072], '#ffffff', 8);
-  head.accent.add(new THREE.CylinderGeometry(0.088, 0.09, 0.012, 12), '#ffffff', { pos: [0.012, 0.098, 0] });
+  if (dress === 'epoch') {
+    slab(t, 0.046, 0.11, 0.016, u.cloth, [0.083, 0.24, 0], [0, 0, 0.32]);
+    // lenço no pescoço (cor da nação), cabelo na nuca e a boina chata com a pala curta
+    band(torso.accent, 0.05, 0.026, 0.055, 0.312, '#ffffff');
+    egg(head.body, [-0.012, 0.085, 0], [0.06, 0.066, 0.063], HAIR, 6);
+    egg(head.body, [-0.004, 0.13, 0], [0.09, 0.03, 0.084], TWEED, 8);
+    band(head.body, 0.071, 0.02, 0.069, 0.108, TWEED_DK);
+    slab(head.body, 0.085, 0.01, 0.05, TWEED_DK, [0.086, 0.106, 0], [0, 0, -0.22]);
+  } else {
+    // capacete de obra (cor da nação) com a aba
+    egg(head.accent, [0.004, 0.112, 0], [0.078, 0.052, 0.072], '#ffffff', 8);
+    head.accent.add(new THREE.CylinderGeometry(0.088, 0.09, 0.012, 12), '#ffffff', { pos: [0.012, 0.098, 0] });
+  }
   if (dress === 'gulf') {
     // pano de sol preso sob a aba do capacete, caindo sobre a nuca e um pouco dos lados
     // casca aberta na frente (de lado a lado pela nuca), um pouco mais larga embaixo

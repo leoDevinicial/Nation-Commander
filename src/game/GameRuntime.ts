@@ -601,7 +601,7 @@ export class GameRuntime {
       this.springLayer = new SpringLayer(this.map.spring, this.map.cellSize, (x, z) => this.groundHeight(x, z));
       this.scene.add(this.springLayer.group);
     }
-    this.citizens = new CitizenLayer(this.map, this.mySlot, (x, z) => this.groundHeight(x, z), this.desertTradition(this.mySlot));
+    this.citizens = new CitizenLayer(this.map, this.mySlot, (x, z) => this.groundHeight(x, z), this.isEpoch ? 'epoch' : this.desertTradition(this.mySlot));
     this.scene.add(this.citizens.group);
     this.scene.add(this.cargo.group);
     this.effects = new Effects(this.scene, opts.profile.maxEffects, opts.profile.dynamicLights, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic');
@@ -919,6 +919,8 @@ export class GameRuntime {
     visual.ground = this.vehicleGround;
     visual.dust = (x, y, z, strength, mud, back) => this.effects.vehicleDust(x, y, z, strength, mud, back);
     visual.smoke = (x, y, z, strength) => this.effects.funnelSmoke(x, y, z, strength);
+    visual.vapor = (x, y, z, strength) => this.effects.vapor(x, y, z, strength);
+    visual.fumes = (x, y, z, vx, vz, strength) => this.effects.exhaust(x, y, z, vx, vz, strength);
     // areia do Deserto (1.8.43): sulcos, pisadas e a areia levantada pelos passos
     const sand = this.terrain?.sand ?? null;
     visual.sand = sand;
@@ -1875,15 +1877,13 @@ export class GameRuntime {
       // esquadra (19/12): cada soldado armado atira no instante do próprio coice, da boca da própria arma
       const type = attacker?.visual.type;
       const atPick = Math.random() < 0.5 ? 0 : 1;
-      const squad = attacker?.visual.fireSquad((from, dir, w, i) => {
+      const squad = attacker?.visual.fireSquad((from, dir, w) => {
         const aim = () => to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.5));
         if (type === 'at_infantry') {
           // um foguete por tiro, de um dos dois atiradores (alternado ao acaso); o municiador não atira
-          if (w === WEAPON_PROFILES.at && i === atPick) {
-            // Grande Guerra: fuzil antitanque, uma bala pesada na velocidade do fuzil
-            if (this.isEpoch) this.effects.bullet(from, to, { heavy: true, speed: SHOT_SPEED.rifle, dir });
-            else this.effects.rocketShot(from, to, 0);
-          }
+          // Grande Guerra: fuzil antitanque, uma bala pesada na velocidade do fuzil
+          if (this.isEpoch) this.effects.bullet(from, to, { heavy: true, speed: SHOT_SPEED.rifle, dir });
+          else this.effects.rocketShot(from, to, 0);
         } else if (w === WEAPON_PROFILES.vickers) {
           // Equipe de Metralhadora: a rajada inteira, na cadência da gravação
           for (let k = 0; k < MG_BURST.rounds; k++) this.effects.bullet(from, aim(), { delay: (k * MG_BURST.gap) / this.speed, dir });
@@ -1897,7 +1897,7 @@ export class GameRuntime {
           for (let k = 0; k < n; k++) this.effects.bullet(from, aim(), { delay: k * gap, dir });
           return { rounds: n, gap: gap / this.speed };
         }
-      }, this.speed);
+      }, this.speed, type === 'at_infantry' ? (w, i) => w === WEAPON_PROFILES.at && i === atPick : undefined);
       if (!squad) {
         attacker?.visual.onFire();
         const from = attacker ? attacker.visual.muzzleWorld() : new THREE.Vector3(e.from.x, 2, e.from.y);

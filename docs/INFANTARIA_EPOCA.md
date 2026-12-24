@@ -62,3 +62,17 @@ Orçamento: até 6.300 triângulos por esquadra. Teste em `src/test/soldadosEpoc
 - **Inventado** (as fotos não mostram): o municiador e sua pose, o jeito de carregar, a faixa da nação na caixa. Todos os países
   usam a mesma arma; só a farda muda.
 - Teste do desenho: `src/test/metralhadora.test.ts`.
+
+## 5. Animações (24/12)
+
+- **Ferrolho** (`render/boltCycle.ts`, tabela `BOLT` em `models/soldiers.ts`): depois de cada tiro a mão direita larga o
+  punho, vai ao manejo, abre, puxa, empurra e volta. O Mannlicher M1895 é de puxar reto (sem levantar o manejo) e o Godsal
+  tem curso próprio. O ciclo não muda a cadência nem o dano: é só desenho.
+- **Coice só de quem atira**: `UnitVisual.fireSquad(cb, ritmo, quem?)`. Antes os dois homens da equipe antitanque davam o
+  coice quando só um atirava (acontecia também no jogo normal).
+- **Vapor da Vickers** (`MgRig.steam`, `Effects.vapor`): a camisa de água esquenta a cada tiro e esfria devagar; depois de
+  umas três rajadas seguidas ela ferve e solta um fio de vapor perto da boca. Não afeta a regra (não há superaquecimento).
+- **Cidadãos de 1914** (`civilianMotion('epoch')`): camisa crua de manga arregaçada, colete de lã e lenço na cor da nação,
+  calça escura e boina, no lugar do colete refletivo e do capacete de obra. Iguais em todos os países; a miniatura do
+  painel acompanha (`citizenModel(true)`).
+- Teste em `src/test/animacoesEpoca.test.ts`.

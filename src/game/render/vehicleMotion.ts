@@ -294,6 +294,11 @@ export class VehicleMotion {
   }
 
   /** Rodas que encostam no chão, na ordem de `pose.wheelY`. */
+  /** Aceleração para a frente (u/s²), suavizada: o esforço do motor. */
+  get effort(): number {
+    return this.accel;
+  }
+
   get contactList(): readonly Contact[] {
     return this.contacts;
   }

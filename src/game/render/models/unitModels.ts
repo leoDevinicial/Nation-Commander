@@ -62,6 +62,8 @@ export interface UnitModel {
   battery?: MainBattery;
   /** Bocas das chaminés (navio a vapor): soltam fumaça de carvão, mais andando. */
   funnels?: V3[];
+  /** Saída do escapamento no casco (motores de 1914): sopro de fumaça, forte na arrancada. */
+  exhaust?: V3;
   /** Medidas do casco na água, quando o modelo tem peça que passa dele (a prancha do lanchão de desembarque). */
   waterline?: { length: number; beam: number };
   /** Caldeiras a óleo: fumaça rala. */
@@ -399,15 +401,18 @@ function buildMbt(): BuiltUnit {
 // ------------------------------------------------------------------ cidadãos
 
 let citizenCache: ModelLayers | null = null;
+let citizenEpoch = false;
 
 /**
  * Civil trabalhador (frente = +x, pés em y = 0): macacão, botas e capacete na cor da facção.
  * Um único boneco por instância — desenhado em lote (InstancedMesh) pela camada de cidadãos.
  */
-export function citizenModel(): ModelLayers {
-  if (citizenCache) return citizenCache;
+export function citizenModel(epoch = false): ModelLayers {
+  if (citizenCache && citizenEpoch === epoch) return citizenCache;
+  if (citizenCache) for (const g of [citizenCache.body, citizenCache.accent, citizenCache.glass]) g.dispose();
+  citizenEpoch = epoch;
   // 13/12: o mesmo civil articulado da camada de cidadãos, parado (para a miniatura)
-  const motion = civilianMotion();
+  const motion = civilianMotion(epoch ? 'epoch' : null);
   const l = layers();
   for (const p of stillSoldiers(motion)) {
     l.body.merge(p.layers.body, p.matrix);

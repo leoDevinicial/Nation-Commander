@@ -137,6 +137,9 @@ function lamp(b: PartBuilder, glass: PartBuilder, x: number, y: number, z: numbe
   if (foot > 0) box(b, 0.022, foot, 0.022, GREY_DK, [x - 0.005, y - 0.06 * k - foot / 2, z]);
 }
 
+/** Ponta do cano de escape, embaixo do chassi. */
+const EXHAUST: V3 = [0.03, 0.36, -0.3];
+
 /** Frente comum aos caminhões Daimler: chassi, capô, cabine aberta e a plataforma de tábuas. */
 function frontAndBed(hull: ReturnType<typeof layers>): void {
   const b = hull.body;
@@ -404,6 +407,7 @@ export function kruppDaimler(): PilotVehicle {
     guns: [{ layers: buildGun(), pivot: [...GUN_PIVOT], elev, level: 0.02, muzzle: [GUN_LEN + 0.01, 0, 0], recoil: 0.11 }],
     turretSlew: 2.6,
     shot: 'aa_shell',
+    exhaust: EXHAUST,
     gear: {
       motion: {
         treads: null,
@@ -473,6 +477,7 @@ export function daimlerLorry(): TowedTruck {
     turret: null,
     turretPivot: [0, 0, 0],
     muzzle: [0, 0.6, 0],
+    exhaust: EXHAUST,
     gear: { motion: { treads: null, wheels: roadWheels() } },
     pintle: [-1.31, 0.475, 0],
     tailgate: [-1.32, 0, 0],

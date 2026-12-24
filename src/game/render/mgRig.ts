@@ -62,6 +62,9 @@ export class MgRig {
   private rel = 0;
   private belt = 0;
   private beltTo = 0;
+  /** Calor da camisa de água (0–1): sobe a cada tiro e cai devagar; quente, a água ferve e solta vapor. */
+  private heat = 0;
+  private steamDue = 0;
   private readonly back = { x: 0, v: 0 };
   private readonly climb = { x: 0, v: 0 };
 
@@ -95,6 +98,18 @@ export class MgRig {
     this.back.v -= 0.75;
     this.climb.v += (Math.random() - 0.3) * 0.5;
     this.beltTo++;
+    this.heat = Math.min(1, this.heat + 0.022);
+  }
+
+  /** Sopros de vapor da camisa de água neste quadro (0 a 1 cada): só depois de umas três rajadas seguidas. */
+  steam(dt: number): number {
+    this.heat = Math.max(0, this.heat - dt * 0.035);
+    const k = smoothstep(0.42, 0.9, this.heat);
+    if (k <= 0 || this.d < 0.8) return 0;
+    this.steamDue += dt * (1.5 + 4 * k);
+    if (this.steamDue < 1) return 0;
+    this.steamDue -= 1;
+    return 0.35 + 0.65 * k;
   }
 
   step(dt: number, aim: number | null): void {

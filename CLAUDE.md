@@ -371,6 +371,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Rua de 1914 (24/12): carroças e automóveis em `epochStreet.ts`, estrada de macadame (`RoadLayer`, `EPOCH`), termelétrica `epochCoalPlant`. Fazenda, poço, siderúrgica, silo, tanque, serraria, pedreira, minas e vaga de carga em `epochIndustry.ts`. Simular o modo com `EPOCH=1 MAP_TYPE=europe`.
 - Infantaria da Grande Guerra (`docs/INFANTARIA_EPOCA.md`, 23/12): `render/models/epochSoldier.ts`, capacete e farda por país (`EPOCH_UNIFORMS`), escolhidos pelo dono da tropa
   (`setEpochArmies`; passe sempre o `owner` a `unitModel`/`unitModelKey`); fuzil de ferrolho dá um tiro só e o antitanque atira bala. Nunca símbolo nem rosto; o jogo normal não muda.
+  Animações da época (24/12): ferrolho (`render/boltCycle.ts`), cavalos (`render/horseGait.ts`), escapamento, vapor da Vickers e roupa civil de 1914 (`civilianMotion('epoch')`); só visual, teste em `animacoesEpoca.test.ts`.
   Equipe de Metralhadora (`UNITS.machine_gun`, só no modo; `MACHINE_GUN`): monta como o obuseiro (`deploys`, `layTicks`; nunca comparar só com `towed_artillery`), cobre ±40° e perde pelo lado; arma em `epochMachineGun.ts`, montagem em `render/mgRig.ts`.
 - Veículos da Grande Guerra (`docs/VEICULOS_EPOCA.md`, 23/12): um por tipo e por guerra, igual para todos os países (`EPOCH_VEHICLES` em `unitModels.ts`, chave `~w1`); tanque Renault FT-17 em
   `render/models/epochTank.ts`, com esteira que circula placa por placa (`trackLoop.ts`) e pintura de 1917 (`aCamo` ≥ 1,5 em `withCamo`).

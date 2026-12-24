@@ -488,5 +488,7 @@ export interface PilotVehicle {
   shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun' | 'aa_shell';
   glow?: { at: V3; normal: V3; r: number; color: string }[];
   launchers?: V3[];
+  /** Saída do escapamento no casco (motores de 1914): sopro de fumaça, forte na arrancada. */
+  exhaust?: V3;
   gear: PilotGear;
 }

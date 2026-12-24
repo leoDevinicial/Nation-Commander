@@ -284,5 +284,11 @@ Base histórica (lida nos resumos da busca, sem abrir as páginas; vale revisar 
 Liberdades do jogo: a partida começa em 1914 e as peças são de 1915 a 1918; os valores são de equilíbrio; e o lugar das peças em cada veículo é
 invenção (não há registro destes modelos com o conjunto inteiro).
 
+### Fumaça de escapamento (24/12)
+
+Tanque, blindado, antiaérea e caminhão do obuseiro soltam fumaça pelo escapamento (`exhaust` do modelo,
+`UnitVisual.fumes`, `Effects.exhaust`): fio ralo em marcha, baforada escura na arrancada e quando o motor faz força
+(`VehicleMotion.effort`). O blindado não tem cano modelado porque as fotos não mostram; a saída fica sob a traseira.
+
 ## 15. Falta
 As versões de 1939.

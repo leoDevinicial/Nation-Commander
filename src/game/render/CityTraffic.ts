@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Random } from '../../../shared/sim/Random.ts';
 import { bodyMaterial, unitGlassMaterial } from './materials.ts';
-import { EPOCH_PAINT, epochCarModels } from './models/epochStreet.ts';
+import { HORSE, hoofAt, horseBob, horseLeg, horseStride } from './horseGait.ts';
+import { EPOCH_PAINT, epochCarModels, HORSE_COATS, horseParts, streetWheel, WHEEL_R } from './models/epochStreet.ts';
 import { PartBuilder } from './models/kit.ts';
 
 /**
@@ -28,6 +29,17 @@ export interface CarModel {
   paint: THREE.BufferGeometry;
   trim: THREE.BufferGeometry;
   glass: THREE.BufferGeometry;
+  /** Peças que se movem (Grande Guerra): rodas de raios e o cavalo. */
+  rig?: StreetRig;
+}
+
+export interface StreetRig {
+  /** Rodas: x, z e raio. */
+  wheels: [number, number, number][];
+  /** Aro de ferro (carroça) ou de borracha. */
+  iron: boolean;
+  /** Puxado por um cavalo, com o meio do corpo em x. */
+  horse?: number;
 }
 
 interface Car {
@@ -40,6 +52,10 @@ interface Car {
   speed: number;
   heading: number;
   color: THREE.Color;
+  /** Distância andada (gira as rodas), fase do trote e a cor do cavalo. */
+  run: number;
+  gait: number;
+  coat: THREE.Color;
 }
 
 const TIRE = '#1b1c1e';
@@ -222,6 +238,9 @@ export class CityTraffic {
   private readonly s = new THREE.Vector3(1, 1, 1);
   private readonly p = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
+  /** Rodas (borracha e ferro) e cavalos da Grande Guerra, em lote; null no jogo normal. */
+  private readonly street: { wheels: [THREE.InstancedMesh, THREE.InstancedMesh]; body: THREE.InstancedMesh; upper: THREE.InstancedMesh; lower: THREE.InstancedMesh } | null = null;
+  private readonly scale: number;
 
   constructor(
     private readonly cellSize: number,
@@ -238,7 +257,7 @@ export class CityTraffic {
     const trimMat = bodyMaterial();
     const glassMat = unitGlassMaterial();
     // um pouco maiores que os carros estacionados nos lotes: leem melhor andando, na câmera do RTS
-    const k = (cellSize / 2) * 1.15;
+    const k = (this.scale = (cellSize / 2) * 1.15);
     for (const model of this.models) {
       for (const g of [model.paint, model.trim, model.glass]) g.scale(k, k, k);
       const mk = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
@@ -250,6 +269,18 @@ export class CityTraffic {
         return im;
       };
       this.meshes.push({ paint: mk(model.paint, paintMat), trim: mk(model.trim, trimMat), glass: mk(model.glass, glassMat) });
+    }
+    if (epoch) {
+      const h = horseParts();
+      const mk = (geo: THREE.BufferGeometry, per: number) => {
+        const im = new THREE.InstancedMesh(geo, trimMat, max * per);
+        im.count = 0;
+        im.castShadow = true;
+        im.frustumCulled = false;
+        this.group.add(im);
+        return im;
+      };
+      this.street = { wheels: [mk(streetWheel(false), 4), mk(streetWheel(true), 4)], body: mk(h.body, 1), upper: mk(h.upper, 4), lower: mk(h.lower, 4) };
     }
   }
 
@@ -301,6 +332,51 @@ export class CityTraffic {
       speed: (0.8 + this.rng.next() * 0.4) * (this.epoch ? 0.6 : 1),
       heading: 0,
       color: new THREE.Color(paints[Math.floor(this.rng.next() * paints.length)]!),
+      run: this.rng.next() * 5,
+      gait: this.rng.next(),
+      coat: new THREE.Color(HORSE_COATS[Math.floor(this.rng.next() * HORSE_COATS.length)]!),
+    });
+  }
+
+  private readonly root = new THREE.Matrix4();
+  private readonly part = new THREE.Matrix4();
+  private readonly hoof = { x: 0, y: 0, planted: false };
+  private readonly leg = { upper: 0, lower: 0 };
+  private readonly k = new THREE.Vector3();
+  private wheelsN = [0, 0];
+  private horsesN = 0;
+
+  /** Rodas girando com o caminho andado e o cavalo a trote (`horseGait.ts`), a partir da matriz do carro no chão. */
+  private drawRig(c: Car, rig: StreetRig, dist: number, v: number): void {
+    const st = this.street!;
+    const K = this.scale;
+    const kind = rig.iron ? 1 : 0;
+    c.run += dist / K;
+    this.root.compose(this.p, this.q, this.k.set(K, K, K));
+    for (const [x, z, r] of rig.wheels) {
+      this.part.makeRotationZ(-c.run / r).scale(this.k.setScalar(r / WHEEL_R));
+      this.part.setPosition(x, r, z).premultiply(this.root);
+      st.wheels[kind]!.setMatrixAt(this.wheelsN[kind]!++, this.part);
+    }
+    if (rig.horse === undefined) return;
+    const stride = horseStride(v / K);
+    c.gait = (c.gait + dist / K / stride) % 1;
+    const bob = horseBob(c.gait);
+    const n = this.horsesN++;
+    this.part.makeRotationZ(0.012 * Math.sin(c.gait * Math.PI * 4)).setPosition(rig.horse, bob, 0);
+    st.body.setMatrixAt(n, this.part.premultiply(this.root));
+    st.body.setColorAt(n, c.coat);
+    HORSE.legs.forEach((l, i) => {
+      hoofAt(c.gait + l.at, stride, this.hoof);
+      const hip = HORSE.hip + bob;
+      horseLeg(hip, this.hoof.x, this.hoof.y, l.front, this.leg);
+      const x = rig.horse! + l.x;
+      this.part.makeRotationZ(this.leg.upper).setPosition(x, hip, l.z).premultiply(this.root);
+      st.upper.setMatrixAt(n * 4 + i, this.part);
+      st.upper.setColorAt(n * 4 + i, c.coat);
+      this.part.makeRotationZ(this.leg.lower).setPosition(x + Math.sin(this.leg.upper) * HORSE.upper, hip - Math.cos(this.leg.upper) * HORSE.upper, l.z).premultiply(this.root);
+      st.lower.setMatrixAt(n * 4 + i, this.part);
+      st.lower.setColorAt(n * 4 + i, c.coat);
     });
   }
 
@@ -314,7 +390,8 @@ export class CityTraffic {
     const counts = [0, 0, 0, 0];
     for (const c of this.cars) {
       const hw = this.highways.has(c.from) && this.highways.has(c.to);
-      c.t += (dt * c.speed * (hw ? SPEED_HIGHWAY : SPEED_ROAD)) / c.len;
+      const v = c.speed * (hw ? SPEED_HIGHWAY : SPEED_ROAD);
+      c.t += (dt * v) / c.len;
       while (c.t >= 1) {
         c.t -= 1;
         // próxima célula: uma saída ao acaso, sem voltar (no fim da linha, retorno)
@@ -349,6 +426,21 @@ export class CityTraffic {
       mesh.trim.setMatrixAt(n, this.m);
       mesh.glass.setMatrixAt(n, this.m);
       mesh.paint.setColorAt(n, c.color);
+      const rig = this.models[k]!.rig;
+      if (rig && this.street) this.drawRig(c, rig, dt * v, v);
+    }
+    if (this.street) {
+      const st = this.street;
+      const flush = (im: THREE.InstancedMesh, count: number) => {
+        im.count = count;
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      };
+      st.wheels.forEach((im, i) => flush(im, this.wheelsN[i]!));
+      flush(st.body, this.horsesN);
+      flush(st.upper, this.horsesN * 4);
+      flush(st.lower, this.horsesN * 4);
+      this.wheelsN[0] = this.wheelsN[1] = this.horsesN = 0;
     }
     this.meshes.forEach((mesh, k) => {
       for (const im of [mesh.paint, mesh.trim, mesh.glass]) {
@@ -362,6 +454,11 @@ export class CityTraffic {
   dispose(): void {
     for (const m of this.meshes) for (const im of [m.paint, m.trim, m.glass]) im.dispose();
     for (const model of this.models) for (const g of [model.paint, model.trim, model.glass]) g.dispose();
+    if (this.street)
+      for (const im of [...this.street.wheels, this.street.body, this.street.upper, this.street.lower]) {
+        im.geometry.dispose();
+        im.dispose();
+      }
     this.group.removeFromParent();
   }
 }

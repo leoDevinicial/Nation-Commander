@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { greatWarOf } from '../../../../shared/data/greatWar.ts';
-import type { ArmBones } from '../armRig.ts';
+import { boneMatrix, type ArmBones } from '../armRig.ts';
 import { layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import type { PilotArms } from './pilotSoldier.ts';
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, tube, type V3 } from './soldierPrims.ts';
@@ -392,7 +392,7 @@ function blanketRoll(b: PartBuilder, a: PartBuilder, u: EpochArmy): void {
 }
 
 /** Braços: manga cheia com vinco no cotovelo, punho virado e a braçadeira lisa da nação. Mesmos ossos do padrão. */
-export function epochArms(u: EpochArmy, joints: [V3, V3], hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => void): PilotArms {
+export function epochArms(u: EpochArmy, joints: [V3, V3], hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => void, loose = false): PilotArms {
   const gun = layers();
   const g = gun.body;
   const upper: ModelLayers[] = [];
@@ -409,7 +409,9 @@ export function epochArms(u: EpochArmy, joints: [V3, V3], hands: { r: V3; l: V3;
     const rot = eulerAlongX([d.x, d.y, d.z]);
     const L1 = Math.hypot(el[0] - sh[0], el[1] - sh[1], el[2] - sh[2]);
     const L2 = len * 0.8;
-    bones.push({ shoulder: sh, elbow: el, wrist: at(0.8), upper: L1, fore: L2 });
+    // fuzil de ferrolho (`loose`): a mão direita vai com o antebraço, para poder sair do punho e manejar o ferrolho
+    const free = loose && s === 1;
+    bones.push({ shoulder: sh, elbow: el, wrist: at(free ? 1 : 0.8), upper: L1, fore: free ? len : L2 });
     const o = { caps: false, ref: [0, 1, 0] as V3, ell: [1, 0.94] as [number, number] };
     const ua = layers();
     egg(ua.body, [L1 * 0.1, 0.006, s * 0.004], [0.066, 0.052, 0.052], u.cloth, 5);
@@ -469,9 +471,6 @@ export function epochArms(u: EpochArmy, joints: [V3, V3], hands: { r: V3; l: V3;
       1,
       { ...o, caps: true },
     );
-    const fo = fa.build();
-    finishSoldierPart(fo.body, FACET);
-    fore.push(fo);
     // mão: palma e dedos fechados
     const palm = new PartBuilder().convex(
       [
@@ -486,8 +485,17 @@ export function epochArms(u: EpochArmy, joints: [V3, V3], hands: { r: V3; l: V3;
       ],
       GLOVE,
     );
-    g.merge(palm.build(), new THREE.Matrix4().compose(new THREE.Vector3(...at(0.9)), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(1, 1, 1)));
-    egg(g, [hand[0] + d.x * 0.02, hand[1] + d.y * 0.02 - 0.01, hand[2] + d.z * 0.02], [0.022, 0.022, 0.026], GLOVE, 5, rot);
+    const mitt = free ? new PartBuilder() : g;
+    mitt.merge(palm.build(), new THREE.Matrix4().compose(new THREE.Vector3(...at(0.9)), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(1, 1, 1)));
+    egg(mitt, [hand[0] + d.x * 0.02, hand[1] + d.y * 0.02 - 0.01, hand[2] + d.z * 0.02], [0.022, 0.022, 0.026], GLOVE, 5, rot);
+    if (free) {
+      // da peça da arma para o osso do antebraço, na mesma pose de repouso
+      const bone = boneMatrix(new THREE.Vector3(...el), new THREE.Vector3(...hand), new THREE.Vector3(0, 0, 1), 1, new THREE.Matrix4());
+      fa.body.merge(mitt.build(), bone.invert());
+    }
+    const fo = fa.build();
+    finishSoldierPart(fo.body, FACET);
+    fore.push(fo);
   }
   held(g);
   const out = gun.build();
