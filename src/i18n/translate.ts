@@ -15,6 +15,9 @@ export type Dict = Record<string, string>;
 
 interface Mold {
   re: RegExp;
+  /** O mesmo molde para texto de várias linhas: uma lacuna nunca engole a quebra de linha. */
+  lines?: RegExp;
+  src: string;
   out: string;
   holes: number;
   /** Letras fixas do molde: os mais específicos são testados primeiro. */
@@ -66,7 +69,7 @@ export class Translator {
     // a saída usa os índices originais; a captura n corresponde a order[n]
     let o = out;
     order.forEach((idx, n) => (o = o.split(`{${idx}}`).join(`\u0000${n}\u0000`)));
-    const mold: Mold = { re: new RegExp(src), out: o, holes, weight };
+    const mold: Mold = { re: new RegExp(src), src, out: o, holes, weight };
     const first = firstWord(parts[0] ?? '');
     if (first) (this.molds.get(first) ?? this.molds.set(first, []).get(first)!).push(mold);
     else this.loose.push(mold);
@@ -80,32 +83,62 @@ export class Translator {
     const lead = /^\s*/.exec(text)![0];
     const tail = /\s*$/.exec(text)![0];
     const core = norm(text);
-    const out = lead + (this.core(core, 0) ?? core) + tail;
+    const out = lead + (text.trim().includes('\n') ? this.multi(text, core) : (this.core(core, 0) ?? core)) + tail;
     if (this.cache.size > 20000) this.cache.clear();
     this.cache.set(text, out);
     return out;
   }
 
+  /**
+   * Dica de várias linhas (24/12): vale a frase inteira quando ela está no dicionário; senão, cada linha é uma frase.
+   * Antes o texto era sempre uma frase só, e a primeira linha conhecida deixava o resto em português.
+   */
+  private multi(text: string, core: string): string {
+    const ex = this.exact.get(core);
+    if (ex !== undefined) return ex;
+    const rows = text.split('\n').map(norm).filter(Boolean);
+    const whole = rows.join('\n');
+    for (const m of [...(this.molds.get(firstWord(core)) ?? []), ...this.loose]) {
+      m.lines ??= new RegExp(m.src.replaceAll(' ', '\\s').replaceAll('[\\s\\S]', '[^\\n]'));
+      const r = m.lines.exec(whole);
+      if (r) return this.fill(m, r, 0);
+    }
+    return rows.map((l) => this.core(l, 0) ?? l).join('\n');
+  }
+
+  private fill(m: Mold, r: RegExpExecArray, depth: number): string {
+    let o = m.out;
+    for (let n = 0; n < m.holes; n++) {
+      const g = r[n + 1] ?? '';
+      const tr = this.core(g.trim(), depth + 1);
+      o = o.split(`\u0000${n}\u0000`).join(tr !== null ? spaced(g, tr) : g);
+    }
+    return o;
+  }
+
   private core(s: string, depth: number): string | null {
     const ex = this.exact.get(s);
     if (ex !== undefined) return ex;
-    if (depth > 3) return null;
+    if (depth > 4) return null;
     const list = [...(this.molds.get(firstWord(s)) ?? []), ...this.loose];
     for (const m of list) {
       const r = m.re.exec(s);
       if (!r) continue;
-      let o = m.out;
-      for (let n = 0; n < m.holes; n++) {
-        const g = r[n + 1] ?? '';
-        o = o.split(`\u0000${n}\u0000`).join(this.core(g.trim(), depth + 1) !== null ? spaced(g, this.core(g.trim(), depth + 1)!) : g);
-      }
-      return o;
+      return this.fill(m, r, depth);
     }
-    // lista separada por " · " (custos, resumos): traduz cada parte
-    if (s.includes(' · ')) {
-      const parts = s.split(' · ');
+    // lista separada por " · " (custos, resumos) " + " (recursos mais US$) ou " — " (nome e descrição): traduz cada parte
+    for (const sep of [' · ', ' + ', ' — ']) {
+      if (!s.includes(sep)) continue;
+      const parts = s.split(sep);
       const tr = parts.map((p) => this.core(p, depth + 1));
-      if (tr.some((x) => x !== null)) return parts.map((p, i) => tr[i] ?? p).join(' · ');
+      if (tr.some((x) => x !== null)) return parts.map((p, i) => tr[i] ?? p).join(sep);
+    }
+    // enumeração de nomes conhecidos ("Tanque, Artilharia, Infantaria Antitanque")
+    if (s.includes(', ')) {
+      const parts = s.split(', ');
+      const tr = parts.map((p) => this.exact.get(p));
+      // nome igual nos dois idiomas ("Base Aérea" em espanhol) não está no dicionário
+      if (tr.filter((x) => x !== undefined).length * 2 >= parts.length && tr.every((x, i) => x !== undefined || /^[A-ZÀ-Ý]/.test(parts[i]!))) return parts.map((p, i) => tr[i] ?? p).join(', ');
     }
     // número seguido de nome ("300 comida", "+2 suprimentos/s")
     const num = /^([+\-−]?[\d.,]+%?\s+)(.+)$/.exec(s);

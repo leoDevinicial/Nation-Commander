@@ -48,4 +48,18 @@ describe('tradução da interface (04/11)', () => {
     expect(langForCountry('FR')).toBe('fr');
     expect(langForCountry('SN')).toBe('fr');
   });
+
+  it('dica de várias linhas: cada linha é traduzida, sem deixar o resto em português', () => {
+    const t = new Translator({ Casa: 'House', 'Mais moradia.': 'More housing.', 'Tempo:': 'Time:', 'Vida:': 'Health:', 'Fronteira: {0} células': 'Border: {0} cells', 'Libera: {0}.': 'Unlocks: {0}.', Tanque: 'Tank', 'Infantaria Antitanque': 'Anti-Tank Infantry', madeira: 'wood', 'US$ {0} mi': 'US$ {0} M' });
+    expect(t.t('Casa — Mais moradia.\nTempo: 16s · Vida: 250 · Fronteira: 3 células')).toBe('House — More housing.\nTime: 16s · Health: 250 · Border: 3 cells');
+    expect(t.t('Libera: Tanque, Infantaria Antitanque.')).toBe('Unlocks: Tank, Anti-Tank Infantry.');
+    expect(t.t('30 madeira + US$ 1 mi')).toBe('30 wood + US$ 1 M');
+    expect(t.t('Silo — Mais moradia.')).toBe('Silo — More housing.');
+  });
+
+  it('molde de várias linhas segue valendo inteiro, e a lacuna não engole a linha seguinte', () => {
+    const t = new Translator({ 'Mina: detona em {0} s. Limite: {1} por nação.': 'Mine: goes off in {0} s. Limit: {1} per nation.', 'Mina: {0}': 'Mine: {0}', 'Um aviso': 'A warning' });
+    expect(t.t('Mina: detona em 3 s.\nLimite: 5 por nação.')).toBe('Mine: goes off in 3 s. Limit: 5 per nation.');
+    expect(t.t('Mina: pronta\nUm aviso')).toBe('Mine: pronta\nA warning');
+  });
 });

@@ -43,7 +43,9 @@ Os marcados com ★ existem também na versão publicada (2.7.1).
 - ★ Partida reaberta: jazidas renumeradas depois de um túnel, fronteira pendente perdida, lotes e indústrias sem luz, times
   perdidos, estradas inimigas já vistas e a opção de eventos globais esquecidas.
 - ★ Destino impossível travava o servidor por ~100 ms a cada ordem.
-- ★ Textos sem tradução em inglês, espanhol e francês.
+- ★ Textos sem tradução em inglês, espanhol e francês. O maior: as **dicas dos prédios e das eras** (várias linhas) eram tratadas
+  como uma frase só, e saíam metade traduzidas. Agora cada linha é uma frase (`Translator.multi`), listas de nomes e de custos
+  também (", ", " + ", " — "), e os rótulos do minimapa entram na tradução. Varrendo os painéis em inglês: 48 → 0.
 - Só o atirador antitanque que dispara sofre o coice (antes, os dois).
 
 ## 4. Em aberto
