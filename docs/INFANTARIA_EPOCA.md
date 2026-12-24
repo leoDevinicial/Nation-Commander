@@ -76,3 +76,15 @@ Orçamento: até 6.300 triângulos por esquadra. Teste em `src/test/soldadosEpoc
   calça escura e boina, no lugar do colete refletivo e do capacete de obra. Iguais em todos os países; a miniatura do
   painel acompanha (`citizenModel(true)`).
 - Teste em `src/test/animacoesEpoca.test.ts`.
+
+## Ninho de Metralhadora (24/12, pedido do responsável: "a móvel e a torreta", mesma arma e mesmo som)
+
+Construção só do modo (`BUILDINGS.mg_nest`, 1 célula, aba Militares, `epochMgNest.ts`): anel de sacos de areia, estrado, caixas
+e a lata de água. A arma **é a da Equipe de Metralhadora** (`UNITS.machine_gun.weapon`: mesmo dano, alcance, rajada e som), e a
+dupla que se vê é a mesma, animada pelo `MgRig` (`render/NestCrews.ts`, uma `UnitVisual` por ninho).
+
+- Diferenças: não anda, já nasce montada, atira para todos os lados (a equipe móvel cobre ±40°) e tem 380 de vida (90 a móvel).
+- O dano das construções armadas passou a respeitar o tipo do alvo (`targetMultiplier`): 12% contra veículo. Torre e Centro de
+  Comando não têm esses números na arma, então nada mudou neles.
+- O rumo da dupla vem dos tiros que o jogador vê; o snapshot não ganhou campo. O ninho lembrado na névoa aparece vazio.
+- A IA constrói até 3 quando está em guerra. Inventado por nós: vida, custo e o desenho do anel (não há foto de referência).

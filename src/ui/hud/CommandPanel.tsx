@@ -85,7 +85,7 @@ const BUILD_TABS: { id: BuildTab; label: string; icon: LucideIcon; types: Buildi
   // rede elétrica: as usinas (a nuclear e a hidrelétrica continuam nos Grandes Projetos)
   { id: 'energy', label: 'Energia', icon: Zap, types: ['coal_plant', 'wind_farm', 'solar_farm'] },
   { id: 'civic', label: 'Cívicas', icon: Landmark, types: ['house', 'residential', 'city_hall', 'school', 'university', 'hospital', 'police_station', 'market', 'port', 'honor_commander', 'honor_knight', 'honor_seaman'] },
-  { id: 'military', label: 'Militares', icon: Swords, types: ['barracks', 'factory', 'research_center', 'tower', 'tank_trap', 'aa_battery', 'airbase', 'missile_silo', 'iron_dome'] },
+  { id: 'military', label: 'Militares', icon: Swords, types: ['barracks', 'factory', 'research_center', 'tower', 'mg_nest', 'tank_trap', 'aa_battery', 'airbase', 'missile_silo', 'iron_dome'] },
   // Grandes Projetos Nacionais (Futuro Próximo)
   { id: 'projects', label: 'Projetos', icon: Star, types: ['nuclear_plant', 'network_5g', 'hydro_dam', 'financial_center', 'space_center', 'airship_hangar'] },
 ];

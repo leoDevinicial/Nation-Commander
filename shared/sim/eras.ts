@@ -91,7 +91,7 @@ export const UNIT_ERA: Record<UnitType, Era> = {
   machine_gun: 1,
 };
 
-/** Era das construções (as ausentes existem desde a Guerra Fria). O hangar de zepelins só existe na Grande Guerra (9 = `NEVER`). */
+/** Era das construções (as ausentes existem desde a Guerra Fria). O hangar de zepelins e o ninho de metralhadora só existem na Grande Guerra (9 = `NEVER`). */
 export const BUILDING_ERA: Partial<Record<BuildingType, number>> = {
   research_center: 2,
   residential: 2,
@@ -107,6 +107,7 @@ export const BUILDING_ERA: Partial<Record<BuildingType, number>> = {
   financial_center: 4,
   space_center: 4,
   airship_hangar: 9,
+  mg_nest: 9,
   tank_trap: 2,
   refinery: 2,
   steel_mill: 2,

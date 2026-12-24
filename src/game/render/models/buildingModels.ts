@@ -5,6 +5,7 @@ import { epochBarracks } from './epochBarracks.ts';
 import { epochCityHall, epochHospital, epochResearch, epochTower, epochUniversity } from './epochCivic.ts';
 import { epochHq } from './epochHq.ts';
 import { epochMarket, epochPolice, epochCoalPlant, epochRefinery, epochSchool, epochWarehouse } from './epochTrade.ts';
+import { epochMgNest } from './epochMgNest.ts';
 import { epochPort } from './epochPort.ts';
 import { epochFactory } from './epochFactory.ts';
 import { epochHome, isEpochStyle, type EpochStyle } from './europeHomes.ts';
@@ -187,6 +188,7 @@ function mergeLayer(base: THREE.BufferGeometry, extra: THREE.BufferGeometry): TH
 
 const EPOCH_CIVIC: Partial<Record<BuildingType, (level: number) => BuildingModel>> = {
   tower: epochTower,
+  mg_nest: epochMgNest,
   research_center: epochResearch,
   city_hall: epochCityHall,
   hospital: epochHospital,
@@ -439,6 +441,7 @@ const BUILDERS: Record<BuildingType, () => Omit<BuildingModel, 'detail'>> = {
   financial_center: buildFinancialCenter,
   space_center: buildSpaceCenter,
   airship_hangar: epochAirshipHangar,
+  mg_nest: () => epochMgNest(),
   tank_trap: buildTankTrap,
   refinery: buildRefinery,
   steel_mill: buildSteelMill,

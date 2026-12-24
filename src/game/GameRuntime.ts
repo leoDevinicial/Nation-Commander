@@ -73,6 +73,7 @@ import { applySkyTheme, createSky, environmentFromSky, EPOCH_SKY, SKY } from './
 import { DESERT_SKY } from './render/desertScape.ts';
 import { cloudShadowTexture, disposeTextures, grimeTexture, windowTexture } from './render/textures.ts';
 import { disposeEquipmentModels, UnitVisual } from './render/UnitVisuals.ts';
+import { NestCrews } from './render/NestCrews.ts';
 import { SquadBatch } from './render/SquadBatch.ts';
 import { PostFx } from './render/PostFx.ts';
 import { CitizenLayer } from './render/CitizenLayer.ts';
@@ -404,6 +405,8 @@ export class GameRuntime {
   private readonly trackMarks: TrackMarks;
   /** Guarnição dos Obuseiros Rebocados, em lote (todas as peças). */
   private readonly towedCrew = new TowedCrewLayer();
+  /** Guarnição dos Ninhos de Metralhadora (Grande Guerra). */
+  private nests: NestCrews | null = null;
   private readonly projectiles: Projectiles;
   /** Visão aproximada: entidade acompanhada pela câmera e o zoom de antes (para voltar). */
   private follow: number | null = null;
@@ -924,6 +927,23 @@ export class GameRuntime {
   private factorySlabs: { x: number; y: number }[] = [];
 
   /** Liga um visual de tropa ao chão e aos efeitos (veículos: suspensão, poeira; ver `UnitVisual.ground`). */
+  /** Ninhos prontos e à vista: a dupla entra em posição, de costas para o próprio Centro de Comando. */
+  private syncNests(buildings: readonly BuildingSnapshot[]): void {
+    if (!this.nests && !buildings.some((b) => b.type === 'mg_nest')) return;
+    this.nests ??= new NestCrews(this.scene, (v) => this.wireUnit(v));
+    this.nests.begin();
+    for (const b of buildings) {
+      if (b.type !== 'mg_nest' || b.progress < 1 || b.remembered) continue;
+      const cs = this.map.cellSize;
+      const [x, y] = [(b.cx + 0.5) * cs, (b.cy + 0.5) * cs];
+      const hq = buildings.find((h) => h.type === 'hq' && h.owner === b.owner);
+      // sem o Centro de Comando à vista, olha para o meio do mapa
+      const rest = hq ? Math.atan2(b.cy - hq.cy - 1, b.cx - hq.cx - 1) : Math.atan2(this.map.height / 2 - b.cy, this.map.width / 2 - b.cx);
+      this.nests.keep(b.id, b.owner, b.owner === this.mySlot, x, y, rest);
+    }
+    this.nests.end();
+  }
+
   private wireUnit(visual: UnitVisual): void {
     visual.treadMarks = this.trackMarks;
     visual.ground = this.vehicleGround;
@@ -1237,6 +1257,7 @@ export class GameRuntime {
       this.ambient.setBuildings(s.buildings.map((b) => ({ cx: b.cx, cy: b.cy, size: sizeOf(b) })));
     }
     this.updateSiloHatches(s);
+    this.syncNests(s.buildings);
 
     this.updateFog();
     if (this.powerGrid.visible) this.refreshPowerGrid();
@@ -1885,9 +1906,11 @@ export class GameRuntime {
       const tp = target ? target.visual.drawnXY.clone() : new THREE.Vector2(e.to.x, e.to.y);
       const to = new THREE.Vector3(tp.x, target ? 0.7 : 1.4, tp.y);
       // esquadra (19/12): cada soldado armado atira no instante do próprio coice, da boca da própria arma
-      const type = attacker?.visual.type;
+      // Ninho de Metralhadora: quem atira é a dupla dentro dele
+      const shooter = attacker?.visual ?? this.nests?.fire(e.attackerId, e.targetId) ?? null;
+      const type = shooter?.type;
       const atPick = Math.random() < 0.5 ? 0 : 1;
-      const squad = attacker?.visual.fireSquad((from, dir, w) => {
+      const squad = shooter?.fireSquad((from, dir, w) => {
         const aim = () => to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.5));
         if (type === 'at_infantry') {
           // um foguete por tiro, de um dos dois atiradores (alternado ao acaso); o municiador não atira
@@ -2420,6 +2443,7 @@ export class GameRuntime {
       v.setCamo(t.snap.camo === true);
     }
     this.towedCrew.end();
+    this.nests?.update(dt, this.camera, (id) => this.positionOf(id), (x, y) => this.surfaceHeight(x, y));
     this.updatePlates(dt, now);
     const sites = this.fireSites;
     sites.length = 0;
@@ -3479,6 +3503,13 @@ export class GameRuntime {
     batch.begin();
     for (const t of this.units.values()) {
       const s = t.visual.offscreen ? null : t.visual.toBatch();
+      if (s) batch.add(s);
+    }
+    for (const v of this.nests?.visuals ?? []) {
+      this.viewSphere.center.copy(v.group.position);
+      this.viewSphere.radius = CULL_RADIUS.land;
+      v.setOffscreen(!this.viewFrustum.intersectsSphere(this.viewSphere));
+      const s = v.offscreen ? null : v.toBatch();
       if (s) batch.add(s);
     }
     for (const v of this.dying) {
@@ -4803,7 +4834,9 @@ export class GameRuntime {
                                   ? 'heavy_rifle'
                                   : 'bolt_rifle'
                                 : 'rifle'
-          : 'tower';
+          : this.buildings.get(e.attackerId)?.snap.type === 'mg_nest'
+            ? 'vickers_mg'
+            : 'tower';
         if (e.depth) {
           // carga de profundidade: o disparo do lançador e, no alvo, a explosão submersa (a gravação espera 1 s por conta própria)
           audio.playAt('depth_launcher', e.from.x, e.from.y);
@@ -6042,6 +6075,7 @@ export class GameRuntime {
     this.kaics?.dispose();
     this.unsubscribe();
     for (const fn of this.cleanup) fn();
+    this.nests?.dispose();
     for (const t of this.units.values()) t.visual.dispose();
     for (const t of this.buildings.values()) t.visual.dispose();
     this.effects.dispose();

@@ -4452,6 +4452,8 @@ export const ES: Dict = {
   "Magrebe": "Magreb",
   // Zepelim (23/12, Grande Guerra)
   "Zepelim": "Zepelín",
+  "Ninho de Metralhadora": "Nido de Ametralladora",
+  "Metralhadora pesada fixa atrás de sacos de areia, com dois soldados. É a mesma arma da Equipe de Metralhadora, mas atira para todos os lados, já nasce montada e aguenta bem mais. Segura a infantaria que se aproxima; quase não fere veículos, e a artilharia a derruba de longe.": "Ametralladora pesada fija tras sacos de arena, con dos soldados. Es la misma arma del Equipo de Ametralladora, pero dispara en todas direcciones, ya nace montada y aguanta mucho más. Frena a la infantería que se acerca; casi no daña a los vehículos, y la artillería la derriba de lejos.",
   "Hangar de Zepelins": "Hangar de Zepelines",
   "Constrói e guarda até 2 zepelins": "Construye y guarda hasta 2 zepelines",
   "Grande Projeto Nacional: o galpão gigante dos dirigíveis. Constrói e guarda até 2 zepelins, que bombardeiam em várias passagens ou patrulham revelando o mapa. Se o hangar cair, os zepelins que estiverem nele se perdem. Um por nação.": "Gran Proyecto Nacional: el galpón gigante de los dirigibles. Construye y guarda hasta 2 zepelines, que bombardean en varias pasadas o patrullan revelando el mapa. Si el hangar cae, se pierden los zepelines que estén en él. Uno por nación.",

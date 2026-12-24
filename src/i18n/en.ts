@@ -4699,6 +4699,8 @@ export const EN: Dict = {
   "Magrebe": "Maghreb",
   // Zepelim (23/12, Grande Guerra)
   "Zepelim": "Zeppelin",
+  "Ninho de Metralhadora": "Machine Gun Nest",
+  "Metralhadora pesada fixa atrás de sacos de areia, com dois soldados. É a mesma arma da Equipe de Metralhadora, mas atira para todos os lados, já nasce montada e aguenta bem mais. Segura a infantaria que se aproxima; quase não fere veículos, e a artilharia a derruba de longe.": "Fixed heavy machine gun behind sandbags, crewed by two soldiers. It is the same weapon as the Machine Gun Team, but it fires in every direction, is already set up when built and takes far more damage. It holds back approaching infantry; it barely hurts vehicles, and artillery can destroy it from afar.",
   "Hangar de Zepelins": "Zeppelin Hangar",
   "Constrói e guarda até 2 zepelins": "Builds and houses up to 2 zeppelins",
   "Grande Projeto Nacional: o galpão gigante dos dirigíveis. Constrói e guarda até 2 zepelins, que bombardeiam em várias passagens ou patrulham revelando o mapa. Se o hangar cair, os zepelins que estiverem nele se perdem. Um por nação.": "Great National Project: the giant airship shed. Builds and houses up to 2 zeppelins, which bomb in several passes or patrol revealing the map. If the hangar falls, the zeppelins inside are lost. One per nation.",

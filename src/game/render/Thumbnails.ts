@@ -223,6 +223,15 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
           add(g, m.pump.crank, m.pump.crankPivot);
           add(g, m.pump.rod, m.pump.rodPivot);
         }
+        // ninho de metralhadora: a arma montada lá dentro (na partida, vem com a dupla)
+        const mg = type === 'mg_nest' ? unitModel('machine_gun', 1, slot).mg : undefined;
+        for (const p of mg ? stillMachineGun(mg) : []) {
+          const sub = new THREE.Group();
+          add(sub, p.layers);
+          sub.applyMatrix4(p.matrix);
+          sub.position.y += 0.1;
+          g.add(sub);
+        }
         return g;
       },
     ]);

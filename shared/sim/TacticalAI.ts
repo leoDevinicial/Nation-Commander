@@ -628,6 +628,8 @@ export class TacticalAI {
       // fábrica depois da era 2 e do Centro de Pesquisa (ou sem eras)
       ['factory', count('factory') === 0 && done('barracks') && !savingCore],
       ['tower', count('tower') < 1 && done('factory') && !saving],
+      // Grande Guerra: ninhos de metralhadora no lado da base voltado para o mapa
+      ['mg_nest', sim.greatWar && atWar && count('mg_nest') < 3 && done('factory') && !saving && !savingCore && budget.iron > 150],
       ['aa_battery', airThreat && count('aa_battery') < 3 && done('factory')],
       ['residential', pop.cap >= 60 && pop.total >= pop.cap - 4 && !housingInProgress && count('residential') < 4],
       ['factory', count('factory') < 2 && !saving && budget.supplies > 350 && budget.oil > 150],

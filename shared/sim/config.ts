@@ -288,6 +288,7 @@ export type BuildingType =
   | 'space_center'
   // Grande Projeto da Grande Guerra (23/12): só existe em 1914
   | 'airship_hangar'
+  | 'mg_nest'
   // engenharia de combate
   | 'tank_trap'
   // cadeias produtivas e serviços com cobertura (lote 1, §4)
@@ -1898,6 +1899,22 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     description:
       'Grande Projeto Nacional: o galpão gigante dos dirigíveis. Constrói e guarda até 2 zepelins, que bombardeiam em várias passagens ou patrulham revelando o mapa. Se o hangar cair, os zepelins que estiverem nele se perdem. Um por nação.',
   },
+  mg_nest: {
+    ...NONE,
+    label: 'Ninho de Metralhadora',
+    cost: { wood: 40, stone: 30, iron: 45, supplies: 30 },
+    buildSeconds: 10,
+    maxHp: 380,
+    size: 1,
+    income: {},
+    sight: 11,
+    // a mesma arma da Equipe de Metralhadora
+    weapon: UNITS.machine_gun.weapon,
+    territoryRadius: 2,
+    buildable: true,
+    description:
+      'Metralhadora pesada fixa atrás de sacos de areia, com dois soldados. É a mesma arma da Equipe de Metralhadora, mas atira para todos os lados, já nasce montada e aguenta bem mais. Segura a infantaria que se aproxima; quase não fere veículos, e a artilharia a derruba de longe.',
+  },
   space_center: {
     ...NONE,
     label: 'Programa Espacial',
@@ -2102,7 +2119,7 @@ export const sizeIn = (type: BuildingType, epoch?: boolean): number => (epoch ? 
 /** Lado (células) de um prédio que já existe. */
 export const sizeOf = (b: { type: BuildingType; size?: number }): number => b.size ?? BUILDINGS[b.type].size;
 
-const MILITARY_BUILDINGS: readonly BuildingType[] = ['barracks', 'factory', 'tower', 'research_center', 'tank_trap', 'aa_battery', 'airbase', 'missile_silo', 'iron_dome'];
+const MILITARY_BUILDINGS: readonly BuildingType[] = ['barracks', 'factory', 'tower', 'mg_nest', 'research_center', 'tank_trap', 'aa_battery', 'airbase', 'missile_silo', 'iron_dome'];
 for (const u of Object.values(UNITS)) u.cost = scaleCostBy(u.cost, ECONOMY.units);
 RECRUIT.cost = scaleCostBy(RECRUIT.cost, ECONOMY.recruit);
 CITIZEN.cost = scaleCostBy(CITIZEN.cost, ECONOMY.citizen);
@@ -2140,6 +2157,7 @@ export const ESCALATING_BUILDINGS: ReadonlySet<BuildingType> = new Set<BuildingT
   'barracks',
   'factory',
   'tower',
+  'mg_nest',
   'market',
   'aa_battery',
   'port',
