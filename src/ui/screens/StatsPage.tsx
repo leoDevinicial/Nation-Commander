@@ -1,5 +1,5 @@
 import { Activity, AlertTriangle, Bot, Gauge, LayoutDashboard, MessageSquare, RefreshCw, Server, Star, Stethoscope, Swords, TrendingUp, Trophy, UserRound, Users, Wifi, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { countryName } from '../../../shared/data/countries.ts';
 import { REGIONS } from '../../net/regionState.ts';
 import { SERVER_CANDIDATES } from '../../net/servers.ts';
@@ -179,8 +179,53 @@ const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
 ];
 const PERIODS = [7, 14, 30] as const;
 
+/** A chave vem depois do `#` do endereço (o navegador não a envia ao site). */
+function readKey(): string {
+  const raw = location.hash.replace(/^#/, '');
+  try {
+    return decodeURIComponent(raw).trim();
+  } catch {
+    return raw.trim();
+  }
+}
+
+/** Entrada da chave (24/12): sem dizer o que existe aqui, explica por que não abriu. */
+function KeyGate({ message, busy, onKey }: { message: string; busy: boolean; onKey: (key: string) => void }) {
+  const [value, setValue] = useState('');
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-ink-950 px-4 text-sm text-ink-300">
+      <form
+        className="flex w-full max-w-sm flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (value.trim()) onKey(value.trim());
+        }}
+      >
+        <label htmlFor="panel-key" className="font-semibold text-ink-100">
+          Chave de acesso
+        </label>
+        <input
+          id="panel-key"
+          type="password"
+          autoComplete="current-password"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="h-11 w-full rounded-sm border border-white/15 bg-ink-900 px-3 text-ink-100"
+        />
+        <button type="submit" disabled={busy || !value.trim()} className="h-11 rounded-sm bg-white/[0.1] font-semibold text-ink-100 hover:bg-white/[0.16] disabled:opacity-50">
+          {busy ? 'Conferindo…' : 'Entrar'}
+        </button>
+        <p role="status" className="min-h-5 text-ink-400">
+          {message}
+        </p>
+      </form>
+    </div>
+  );
+}
+
 export function StatsPage() {
-  const [token] = useState(() => decodeURIComponent(location.hash.replace(/^#/, '')));
+  const [token, setToken] = useState(readKey);
+  const basicKey = useRef<string | null>(null);
   const [results, setResults] = useState<Result[] | null>(null);
   const [updated, setUpdated] = useState<Date | null>(null);
   const [loading, setLoading] = useState(false);
@@ -201,6 +246,8 @@ export function StatsPage() {
   const load = useCallback(async () => {
     if (!token) return;
     setLoading(true);
+    // resposta de uma chave trocada no meio do caminho não vale
+    const stale = () => readKey() !== token;
     const auth = { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' as const };
     const health = (base: string) =>
       fetch(`${base}/health`, { cache: 'no-store' })
@@ -221,10 +268,20 @@ export function StatsPage() {
         }
       }),
     );
+    if (stale()) return;
+    // recusada em todos: não insiste (10 erros em 10 min bloqueiam até a chave certa)
+    if (!out.some((r) => r.ok)) {
+      setResults(out);
+      setLoading(false);
+      return;
+    }
+    // chave só dos números: pede os detalhes uma vez e não insiste (cada recusa conta para o bloqueio)
+    const basic = basicKey.current === token;
     const det = await Promise.all(
-      SERVERS.map(async (r): Promise<Details | null> => {
+      (basic ? [] : SERVERS).map(async (r): Promise<Details | null> => {
         try {
           const res = await fetch(`${httpBase(r.url)}/stats/details`, auth);
+          if (res.status === 401) basicKey.current = token;
           return res.ok ? { label: r.label, data: (await res.json()) as RegionDetails } : null;
         } catch {
           return null;
@@ -233,7 +290,7 @@ export function StatsPage() {
     );
     // os indicadores vêm do banco, igual para todos: o primeiro servidor que responder
     let ins: Insights | null = null;
-    for (const r of SERVERS) {
+    for (const r of basicKey.current === token ? [] : SERVERS) {
       try {
         const res = await fetch(`${httpBase(r.url)}/stats/insights`, auth);
         if (res.ok) {
@@ -244,6 +301,7 @@ export function StatsPage() {
         // tenta o próximo
       }
     }
+    if (stale()) return;
     setInsights(ins);
     setDetails(det.filter((d): d is Details => !!d));
     setResults(out);
@@ -252,6 +310,20 @@ export function StatsPage() {
   }, [token]);
 
   useEffect(() => {
+    const onHash = () => {
+      setResults(null);
+      setDetails([]);
+      setInsights(null);
+      setLoading(false);
+      setToken(readKey());
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const refused = !!results && results.length > 0 && !results.some((r) => r.ok) && results.some((r) => !r.ok && r.status !== null);
+  useEffect(() => {
+    if (refused) return;
     // primeira leitura logo depois de montar (fora do corpo do efeito) e depois a cada REFRESH_MS
     const first = setTimeout(() => void load(), 0);
     const id = setInterval(() => void load(), REFRESH_MS);
@@ -259,17 +331,20 @@ export function StatsPage() {
       clearTimeout(first);
       clearInterval(id);
     };
-  }, [load]);
+  }, [load, refused]);
 
   const ok = (results ?? []).filter((r): r is Extract<Result, { ok: true }> => r.ok);
   const denied = !!results && results.length > 0 && ok.length === 0;
   // sem chave ou sem acesso, a página não diz nada sobre o que existe aqui
-  if (!token || denied)
-    return (
-      <div className="flex h-full w-full items-center justify-center bg-ink-950 text-sm text-ink-400">
-        <span>Página não encontrada.</span>
-      </div>
-    );
+  if (!token || !results || denied) {
+    const status = (results ?? []).map((r) => (r.ok ? 200 : r.status));
+    const message = !token || !results ? '' : status.includes(429) ? 'Muitas tentativas erradas. Espere 10 minutos e tente de novo.' : status.some((s) => s !== null) ? 'Chave incorreta. Confira se copiou inteira, sem espaços.' : 'Sem resposta do servidor. Tentando de novo…';
+    const enter = (key: string) => {
+      if (key !== readKey()) location.hash = encodeURIComponent(key);
+      else void load();
+    };
+    return <KeyGate message={message} busy={!!token && !results} onKey={enter} />;
+  }
 
   const full = details.length > 0 || !!insights;
   const tabs = full ? TABS : TABS.filter((t) => t.id === 'overview');
