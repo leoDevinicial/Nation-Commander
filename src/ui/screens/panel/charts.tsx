@@ -110,7 +110,7 @@ export function LineChart({ labels, series, height = 190, area = series.length =
           </g>
         ))}
         {labels.map((l, i) =>
-          i % every === 0 || i === n - 1 ? (
+          i === n - 1 || (i % every === 0 && n - 1 - i >= every * 0.7) ? (
             <text key={i} x={x(i)} y={height - 6} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} fontSize={10.5} fill={INK2}>
               {l}
             </text>
@@ -232,19 +232,22 @@ export function BarList({
   color = SERIES[0],
   format = fmt,
   empty = 'Sem dados no período.',
+  wide = false,
 }: {
   rows: { label: ReactNode; value: number; note?: string; color?: string }[];
   color?: string;
   format?: (v: number) => string;
   empty?: string;
+  /** Rótulos longos: o nome ocupa mais espaço e quebra a linha em vez de cortar. */
+  wide?: boolean;
 }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   if (!rows.length) return <p className="text-xs text-ink-400">{empty}</p>;
   return (
-    <ul className="flex flex-col gap-1.5">
+    <ul className={`grid gap-x-3 gap-y-1.5 ${wide ? 'grid-cols-[minmax(0,15rem)_minmax(3rem,1fr)_auto]' : 'grid-cols-[minmax(0,10rem)_1fr_auto]'}`}>
       {rows.map((r, i) => (
-        <li key={i} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 text-xs">
-          <span className="truncate text-ink-200" title={typeof r.label === 'string' ? r.label : undefined}>
+        <li key={i} className="col-span-3 grid grid-cols-subgrid items-center text-xs">
+          <span className={`text-ink-200 ${wide ? 'break-words' : 'truncate'}`} title={typeof r.label === 'string' ? r.label : undefined}>
             {r.label}
           </span>
           <span className="h-2 overflow-hidden rounded-full bg-ink-800">

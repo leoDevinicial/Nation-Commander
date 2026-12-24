@@ -61,7 +61,7 @@ function impersonates(guestId: string, sessions: Map<string, Connection>): boole
 /** Intervalo mínimo entre dois feedbacks do mesmo jogador. */
 export const FEEDBACK_COOLDOWN_MS = 60_000;
 /** Diagnósticos do navegador aceitos por conexão (21/11). */
-export const CLIENT_DIAG_PER_CONNECTION = 20;
+export const CLIENT_DIAG_PER_CONNECTION = 40;
 
 /** Processa uma mensagem já validada de uma conexão. */
 export async function handleMessage(conn: Connection, msg: ClientMessage, deps: HandlerDeps): Promise<void> {

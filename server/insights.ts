@@ -1,4 +1,7 @@
+import { log } from './logger.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { KapPeriods } from '../shared/kap/report.ts';
+import { analyze, type KacRow } from './kap/analyze.ts';
 import { dayKey, dayStartIso, STATS_POLICY } from './stats.ts';
 
 /**
@@ -30,12 +33,24 @@ export interface MatchRow {
   end_reason: string;
   game_version: string;
   /** `report->connection`: quedas por jogador. */
-  conn?: { slot: number; drops: number; longestOfflineS: number; causes: Record<string, number> }[] | null;
+  conn?:
+    | {
+        slot: number;
+        drops: number;
+        longestOfflineS: number;
+        causes: Record<string, number>;
+        /** Cada queda com o que o servidor sabia na hora (KAP, 24/12). */
+        events?: { at: string; s: number; cause: string; code: number | null; age: number; rtt: number | null; missed: number; lag: number; off: number | null }[];
+      }[]
+    | null;
+  /** `report->tech`: mapa e saúde do servidor na partida (KAP, 24/12). */
+  tech?: { map?: string; tick95?: number; lag95?: number; lagMax?: number; order95?: number | null; queueMax?: number; skipped?: number; snapshots?: number } | null;
   /** `report->>tournament`: dia do torneio, quando foi do torneio. */
   tour?: string | null;
 }
 export interface PlayerRow {
   match_id: string;
+  slot?: number;
   player_id: string | null;
   is_ai: boolean;
   country_id: string;
@@ -54,6 +69,9 @@ export interface DiagRow {
   created_at: string;
   user_id: string | null;
   guest: boolean;
+  /** Só para separar convidados na conta de pessoas; nunca sai na resposta. */
+  display_name?: string;
+  in_match?: boolean;
 }
 export interface FeedbackLite {
   created_at: string;
@@ -116,10 +134,13 @@ export interface Insights {
     recentErrors: { at: string; version: string; detail: string }[];
   };
   feedback: { count: number; avgRating: number | null; categories: Record<string, number> };
+  /** Kaiser Analysis Panel (24/12): causas, prioridades e comparações, por período. */
+  kap?: KapPeriods;
   error?: string;
 }
 
 export interface InsightsInput {
+  kac?: KacRow[];
   profiles: ProfileRow[];
   matches: MatchRow[];
   players: PlayerRow[];
@@ -286,6 +307,8 @@ export function buildInsights(input: InsightsInput, nowMs: number, days = INSIGH
   for (const d of sortedDiags) {
     const t = Date.parse(d.created_at);
     if (!(t >= since)) continue;
+    // quedas e jornada (KAP) viajam como `perf` com o campo `ev`: não são relatórios de FPS
+    if (d.kind === 'perf' && d.detail?.startsWith('{"ev":')) continue;
     inc(diag, d.kind);
     inc(vDiags, d.game_version);
     const i = idx.get(dayKey(t));
@@ -386,6 +409,22 @@ export function buildInsights(input: InsightsInput, nowMs: number, days = INSIGH
   };
 }
 
+const PAGE = 1000;
+/**
+ * Lê uma consulta inteira, página por página: o Supabase devolve no máximo 1000 linhas por pedido, sem avisar, e uma
+ * análise sobre um pedaço dos dados diria coisas erradas (24/12).
+ */
+export async function allRows(query: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>, max = 200_000): Promise<{ data: unknown[] | null; error: unknown }> {
+  const data: unknown[] = [];
+  for (let from = 0; from < max; from += PAGE) {
+    const r = await query(from, from + PAGE - 1);
+    if (r.error) return { data: data.length ? data : null, error: r.error };
+    data.push(...(r.data ?? []));
+    if ((r.data?.length ?? 0) < PAGE) break;
+  }
+  return { data, error: null };
+}
+
 /** Lê o banco (só leitura) e devolve os indicadores, com cache. */
 export class DbInsightsCache {
   private cached: { at: number; value: Insights } | null = null;
@@ -406,22 +445,24 @@ export class DbInsightsCache {
     if (!sb) return empty('Sem Supabase neste servidor');
     const since = dayStartIso(now, INSIGHTS_POLICY.days - 1);
     try {
-      const [profiles, matches, players, plays, diags, feedback, signups] = await Promise.all([
-        sb.from('profiles').select('id, username, created_at').limit(50_000),
-        sb.from('matches').select('id, started_at, ended_at, duration_seconds, mode, end_reason, game_version, conn:report->connection, tour:report->>tournament').gte('ended_at', since).limit(50_000),
-        sb.from('match_players').select('match_id, player_id, is_ai, country_id, result, matches!inner(ended_at)').gte('matches.ended_at', since).limit(200_000),
-        sb.from('match_players').select('player_id, matches!inner(ended_at)').not('player_id', 'is', null).limit(200_000),
-        sb.from('client_diagnostics').select('kind, detail, device, game_version, created_at, user_id, guest').gte('created_at', since).limit(50_000),
-        sb.from('feedback').select('created_at, rating, category').gte('created_at', since).limit(10_000),
-        sb.from('tournament_signups').select('day').gte('created_at', since).limit(50_000),
+      const [profiles, matches, players, plays, diags, feedback, signups, kac] = await Promise.all([
+        allRows((a, b) => sb.from('profiles').select('id, username, created_at').order('id').range(a, b)),
+        allRows((a, b) =>
+          sb.from('matches').select('id, started_at, ended_at, duration_seconds, mode, end_reason, game_version, conn:report->connection, tech:report->tech, tour:report->>tournament').gte('ended_at', since).order('id').range(a, b),
+        ),
+        allRows((a, b) => sb.from('match_players').select('match_id, slot, player_id, is_ai, country_id, result, matches!inner(ended_at)').gte('matches.ended_at', since).order('match_id').order('slot').range(a, b)),
+        allRows((a, b) => sb.from('match_players').select('player_id, matches!inner(ended_at)').not('player_id', 'is', null).order('match_id').order('slot').range(a, b)),
+        allRows((a, b) => sb.from('client_diagnostics').select('kind, detail, device, game_version, created_at, user_id, guest, display_name, in_match').gte('created_at', since).order('id', { ascending: false }).range(a, b), 20_000),
+        allRows((a, b) => sb.from('feedback').select('created_at, rating, category').gte('created_at', since).order('id').range(a, b)),
+        allRows((a, b) => sb.from('tournament_signups').select('day').gte('created_at', since).order('day').order('user_id').range(a, b)),
+        allRows((a, b) => sb.from('kac_events').select('category, severity, occurred_at').gte('occurred_at', since).order('id').range(a, b), 10_000),
       ]);
       const flat = (rows: unknown) =>
         ((rows ?? []) as ({ player_id: string; matches: { ended_at: string } | { ended_at: string }[] } & Record<string, unknown>)[]).map((r) => ({
           ...r,
           ended_at: Array.isArray(r.matches) ? r.matches[0]?.ended_at : r.matches?.ended_at,
         }));
-      const value = buildInsights(
-        {
+      const input: InsightsInput = {
           profiles: (profiles.data ?? []) as ProfileRow[],
           matches: (matches.data ?? []) as unknown as MatchRow[],
           players: (players.data ?? []) as unknown as PlayerRow[],
@@ -429,10 +470,17 @@ export class DbInsightsCache {
           diags: (diags.data ?? []) as DiagRow[],
           feedback: (feedback.data ?? []) as FeedbackLite[],
           signups: (signups.data ?? []) as SignupRow[],
-        },
-        now,
-      );
-      const failed = [profiles, matches, players, plays, diags, feedback, signups].some((r) => r.error);
+          kac: (kac.data ?? []) as KacRow[],
+      };
+      const value = buildInsights(input, now);
+      try {
+        value.kap = analyze(input, now);
+      } catch (err) {
+        // um relatório estranho não pode apagar o resto do painel
+        log.error('KAP: análise falhou', { err: String(err) });
+        value.error = 'A análise de causas falhou (ver o registro do servidor)';
+      }
+      const failed = [profiles, matches, players, plays, diags, feedback, signups, kac].some((r) => r.error);
       if (failed) value.error = 'Falha parcial na consulta ao banco';
       this.cached = { at: now, value };
       return value;

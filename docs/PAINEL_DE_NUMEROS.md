@@ -1,5 +1,8 @@
 # Painel de números (06/11)
 
+> **24/12:** o painel virou o **Kaiser Analysis Panel**; abas, coleta e motor de análise em
+> [`KAISER_ANALYSIS_PANEL.md`](KAISER_ANALYSIS_PANEL.md). Esta página segue valendo para acesso, chaves e privacidade.
+
 Página só por link direto com contas registradas, jogadores online, partidas do dia e duração média.
 
 ## Como acessar

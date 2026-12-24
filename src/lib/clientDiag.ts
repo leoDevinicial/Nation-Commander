@@ -3,7 +3,11 @@ import type { ClientDevice, ClientDiagKind } from '../../shared/protocol.ts';
 import { gameClient } from '../net/client.ts';
 import { useAppStore } from '../state/useAppStore.ts';
 import { useSettingsStore } from '../state/useSettingsStore.ts';
+import { GAME_VERSION } from '../../shared/version.ts';
+import type { DiagContext, PlayDetail } from '../../shared/kap/telemetry.ts';
 import { FrameMeter } from './frameMeter.ts';
+import { Journey, stepOf, Trail } from './kapTrail.ts';
+import { perfProbe, watchLongFrames } from './perfProbe.ts';
 import { PROFILES, type GraphicsPreset } from './graphics.ts';
 import { VerySlowWatch } from './slowGpu.ts';
 
@@ -50,8 +54,67 @@ export const useGfxHealth = create<{ failed: boolean }>(() => ({ failed: false }
 let gl: WebGLRenderingContext | WebGL2RenderingContext | null = null;
 let gpuName: string | undefined;
 let inMatch = false;
-const queue: { kind: ClientDiagKind; detail?: string; device: ClientDevice; inMatch: boolean }[] = [];
+/** Relatórios à espera de conexão: guardados no aparelho, porque muita vez o jogador fecha a página logo depois do problema. */
+const QUEUE_KEY = 'nc.diagqueue.v1';
+interface Item {
+  kind: ClientDiagKind;
+  detail?: string;
+  device: ClientDevice;
+  inMatch: boolean;
+  at: number;
+}
+const queue: Item[] = [];
 let installed = false;
+
+// ---- contexto do Kaiser Analysis Panel (24/12)
+const pageAt = Date.now();
+const session = Math.random().toString(36).slice(2, 10);
+const trail = new Trail();
+const COUNT_KEY = 'nc.kapcount.v1';
+let journey: Journey | null = null;
+/** Quando a tela da partida foi pedida (0: não foi). */
+let gameAskedAt = 0;
+let outcome: PlayDetail['end'] | null = null;
+/** Página fechando: a conexão já não entrega; vai pelo último aviso. */
+let closing = false;
+/** Endereço http do servidor remoto, para o último aviso ao fechar a página (`main.tsx` informa). */
+let beaconBase: (() => string | null) | null = null;
+export function setDiagBeacon(base: () => string | null): void {
+  beaconBase = base;
+}
+
+const srvTag = (url: string | undefined): string | undefined => (!url ? undefined : url === 'local:' ? 'local' : /railway/i.test(url) ? 'railway' : /onrender/i.test(url) ? 'render' : 'outro');
+
+function context(at: number): DiagContext {
+  const app = useAppStore.getState();
+  const room = app.room;
+  const now = Date.now();
+  const c: DiagContext = { v: GAME_VERSION, ses: session, up: Math.round((at - pageAt) / 1000), scr: app.screen, trail: trail.list(at) };
+  if (now - at > 1500) c.ago = Math.round((now - at) / 1000);
+  const srv = srvTag(gameClient.serverUrl);
+  if (srv) c.srv = srv;
+  if (srv === 'local') c.local = true;
+  if (inMatch && room) {
+    c.mode = room.mode;
+    if (room.mapType) c.map = room.mapType;
+    if (journey) c.min = Math.floor(journey.secs(at) / 60);
+  }
+  if (typeof document !== 'undefined' && document.documentElement) {
+    if (document.documentElement.lang) c.lang = document.documentElement.lang;
+    if (/translated-(ltr|rtl)/.test(document.documentElement.className ?? '')) c.tr = true;
+  }
+  const heap = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
+  if (heap) c.heap = Math.round(heap / 1048576);
+  const net = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection?.effectiveType;
+  if (net) c.net = net;
+  return c;
+}
+
+/** O relatório como vai na mensagem (com o atraso, se ficou guardado). */
+function wireOf({ at, ...item }: Item) {
+  const ago = Math.round((Date.now() - at) / 1000);
+  return { t: 'client_diag' as const, ...item, device: { ...item.device, ctx: { ...item.device.ctx, ...(ago > 1 ? { ago } : {}) } } };
+}
 
 function read<T>(key: string): T | null {
   try {
@@ -114,15 +177,51 @@ export function deviceInfo(): ClientDevice {
 
 /** Manda um diagnóstico ao servidor (ou guarda até a conexão voltar, que é justamente quando ele mais importa). */
 export function reportDiag(kind: ClientDiagKind, detail?: string): void {
-  const item = { kind, ...(detail ? { detail: detail.slice(0, 600) } : {}), device: deviceInfo(), inMatch };
-  if (gameClient.status === 'connected' && gameClient.send({ t: 'client_diag', ...item })) return;
+  const at = Date.now();
+  const item: Item = { kind, ...(detail ? { detail: detail.slice(0, 600) } : {}), device: { ...deviceInfo(), ctx: context(at) }, inMatch, at };
+  if (!closing && gameClient.status === 'connected' && gameClient.send(wireOf(item))) return;
   if (queue.length < MAX_QUEUE) queue.push(item);
+  write(QUEUE_KEY, queue);
 }
 
 function flush(): void {
+  if (!queue.length) return;
   while (queue.length && gameClient.status === 'connected') {
-    if (!gameClient.send({ t: 'client_diag', ...queue[0]! })) return;
+    if (!gameClient.send(wireOf(queue[0]!))) break;
     queue.shift();
+  }
+  write(QUEUE_KEY, queue.length ? queue : null);
+}
+
+/** Fechando a página: manda o que falta por um aviso que o navegador entrega mesmo depois de fechar. */
+function lastWords(): void {
+  closing = true;
+  if (inMatch) {
+    sendPerf(true);
+    endJourney('closed');
+  }
+  const base = beaconBase?.();
+  if (!queue.length || !base || typeof navigator.sendBeacon !== 'function') return;
+  try {
+    if (navigator.sendBeacon(`${base}/diag`, JSON.stringify({ items: queue.slice(0, 6).map(wireOf) }))) {
+      queue.splice(0, 6);
+      write(QUEUE_KEY, queue.length ? queue : null);
+    }
+  } catch {
+    // fica guardado para a próxima visita
+  }
+}
+
+function endJourney(end: PlayDetail['end']): void {
+  if (!journey) return;
+  // partida aberta e fechada na hora não diz nada
+  const rep = journey.report(Date.now(), perfProbe.firstFrameAt ? performance.timeOrigin + perfProbe.firstFrameAt : 0, outcome ?? end);
+  journey = null;
+  if (rep.secs >= 5) reportDiag('perf', JSON.stringify(rep));
+  else {
+    // partida aberta e fechada na hora não vale como partida do jogador
+    const n = read<{ visits: number; matches: number }>(COUNT_KEY);
+    if (n) write(COUNT_KEY, { ...n, matches: Math.max(0, n.matches - 1) });
   }
 }
 
@@ -203,10 +302,14 @@ function sendPerf(final: boolean): void {
   perfSent = Date.now();
   const rep = meter.report();
   meter.reset();
+  const why = perfProbe.report(performance.now());
   if (!rep) return;
   const net = gameClient.stats.summary();
   const s = useSettingsStore.getState();
-  reportDiag('perf', JSON.stringify({ ...rep, final, quality: s.quality, shadows: s.shadows && PROFILES[s.quality].shadows, pingP50: net.rttP50, pingP95: net.rttP95, unsent: net.unsentOrders }));
+  const body = { ...rep, final, quality: s.quality, shadows: s.shadows && PROFILES[s.quality].shadows, pingP50: net.rttP50, pingP95: net.rttP95, unsent: net.unsentOrders, ...why };
+  // o relatório tem teto de 600 letras: os trechos de código saem primeiro
+  while (JSON.stringify(body).length > 600 && body.top?.length) body.top = body.top.slice(0, -1);
+  reportDiag('perf', JSON.stringify(body));
 }
 
 /** A partida começou ou terminou nesta página (a tela de jogo avisa). */
@@ -215,6 +318,7 @@ export function setInMatch(v: boolean): void {
   if (was && !v) {
     // o relatório final ainda conta como da partida
     sendPerf(true);
+    endJourney('left');
     cancelAnimationFrame(perfRaf);
   }
   inMatch = v;
@@ -224,6 +328,15 @@ export function setInMatch(v: boolean): void {
     verySlow = new VerySlowWatch();
     perfLast = 0;
     perfSent = Date.now();
+    perfProbe.begin(performance.now());
+    const n = read<{ visits: number; matches: number }>(COUNT_KEY) ?? { visits: 1, matches: 0 };
+    write(COUNT_KEY, { ...n, matches: n.matches + 1 });
+    outcome = null;
+    // conta desde que a tela da partida foi pedida: baixar e montar a cena faz parte do carregamento
+    const now = Date.now();
+    journey = new Journey(gameAskedAt && now - gameAskedAt < 180_000 ? gameAskedAt : now, n.visits, n.matches + 1);
+    gameAskedAt = 0;
+    trail.add('entra na partida', Date.now());
     perfRaf = requestAnimationFrame(perfFrame);
   }
   mark();
@@ -265,7 +378,11 @@ export const gfxEvents = {
  * erro é um `DOMException` relançado pelo React: o relatório de 20/12 dizia só "Uncaught" (22/12).
  */
 export function errorText(err: unknown): string {
-  if (!(err instanceof Error) && !(typeof DOMException !== 'undefined' && err instanceof DOMException)) return String(err);
+  if (!(err instanceof Error) && !(typeof DOMException !== 'undefined' && err instanceof DOMException)) {
+    // o que não é erro de verdade ("[object Object]") ganha o tipo e os campos (24/12)
+    if (!err || typeof err !== 'object') return `${typeof err}: ${String(err).slice(0, 200)}`;
+    return `${(err as object).constructor?.name ?? 'objeto'} {${Object.keys(err).slice(0, 8).join(', ')}} ${String((err as { message?: unknown }).message ?? '').slice(0, 200)}`.trim();
+  }
   const head = `${err.name}: ${err.message}`;
   const at = (err.stack ?? '')
     .split('\n')
@@ -290,6 +407,31 @@ export function noteDomRepair(what: string): void {
 export function installClientDiag(): void {
   if (installed || typeof window === 'undefined') return;
   installed = true;
+  const waiting = read<Item[]>(QUEUE_KEY);
+  if (Array.isArray(waiting)) queue.push(...waiting.slice(-MAX_QUEUE));
+  const n = read<{ visits: number; matches: number }>(COUNT_KEY);
+  write(COUNT_KEY, { visits: (n?.visits ?? 0) + 1, matches: n?.matches ?? 0 });
+  watchLongFrames();
+  gameClient.onDrop((d) => {
+    trail.add('volta da queda', Date.now());
+    reportDiag('perf', JSON.stringify(d));
+  });
+  gameClient.onSend((m) => {
+    const step = stepOf(m);
+    if (step) trail.add(step, Date.now());
+    journey?.note(m, Date.now());
+  });
+  gameClient.on((m) => {
+    if (m.t !== 'match_end') return;
+    const me = useAppStore.getState().match?.yourSlot;
+    const mine = m.end.players.find((p) => p.slot === me)?.result;
+    if (mine === 'win' || mine === 'loss' || mine === 'draw') outcome = mine;
+  });
+  useAppStore.subscribe((s, p) => {
+    if (s.screen === p.screen) return;
+    if (s.screen === 'game') gameAskedAt = Date.now();
+    trail.add(`tela ${s.screen}`, Date.now());
+  });
   const prev = read<SessionMark>(SESSION_KEY);
   write(SESSION_KEY, null);
   if (wasAbruptEnd(prev, Date.now())) {
@@ -298,9 +440,17 @@ export function installClientDiag(): void {
   }
   gameClient.onStatus((st) => st === 'connected' && flush());
   setInterval(mark, BEAT_MS);
-  document.addEventListener('visibilitychange', mark);
+  document.addEventListener('visibilitychange', () => {
+    perfProbe.pause();
+    trail.add(document.hidden ? 'esconde a aba' : 'volta para a aba', Date.now());
+    mark();
+  });
+  window.addEventListener('pageshow', () => (closing = false));
   // saída limpa (fechar a aba, recarregar, trocar de página): não é queda
-  window.addEventListener('pagehide', () => write(SESSION_KEY, null));
+  window.addEventListener('pagehide', () => {
+    lastWords();
+    write(SESSION_KEY, null);
+  });
   const seen = new Set<string>();
   const onError = (text: string) => {
     if (seen.size >= MAX_ERRORS || seen.has(text)) return;

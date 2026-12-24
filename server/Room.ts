@@ -132,6 +132,23 @@ interface DropStats {
   count: number;
   longestOfflineS: number;
   causes: Record<string, number>;
+  /** Cada queda com o que se sabia na hora (KAP, 24/12; as primeiras `DROP_EVENTS_MAX`). */
+  events: DropEvent[];
+}
+const DROP_EVENTS_MAX = 12;
+interface DropEvent {
+  /** Hora, segundos de partida e de conexão. */
+  at: string;
+  s: number;
+  cause: string;
+  code: number | null;
+  age: number;
+  rtt: number | null;
+  missed: number;
+  /** Maior atraso recente do laço do servidor (ms): separa a culpa do servidor da culpa da rede. */
+  lag: number;
+  /** Segundos fora (null: não voltou). */
+  off: number | null;
 }
 
 export interface RoomDeps {
@@ -1754,11 +1771,23 @@ export class Room {
     this.orderApplied.delete(p.slot);
     if (this.voice.delete(p.slot)) this.broadcastVoice();
     if (this.status === 'playing') {
-      const drop = this.drops.get(p.slot) ?? { count: 0, longestOfflineS: 0, causes: {} };
+      const drop = this.drops.get(p.slot) ?? { count: 0, longestOfflineS: 0, causes: {}, events: [] };
       const cause = conn.closeCause ?? `codigo ${conn.closeCode ?? '?'}`;
       drop.count++;
       drop.causes[cause] = (drop.causes[cause] ?? 0) + 1;
       this.drops.set(p.slot, drop);
+      if (drop.events.length < DROP_EVENTS_MAX)
+        drop.events.push({
+          at: new Date(this.now()).toISOString(),
+          s: Math.round((this.now() - this.startedAt) / 1000),
+          cause,
+          code: conn.closeCode,
+          age: conn.ageSeconds(),
+          rtt: conn.rtt.median === null ? null : Math.round(conn.rtt.median),
+          missed: conn.rtt.missed,
+          lag: Math.round(this.knps.loopLag.max()),
+          off: null,
+        });
       log.info('Jogador caiu', { room: this.code, slot: p.slot, tick: this.sim?.tick, cause, code: conn.closeCode, connectedS: conn.ageSeconds(), rttMs: conn.rtt.median, missedPings: conn.rtt.missed, drops: drop.count });
       // entre humanos, a queda curta passa sem aviso, e sem parar a partida se outro segue jogando (24/12; `checkQuietDrops`)
       p.quiet = this.competitive;
@@ -1812,6 +1841,8 @@ export class Room {
     const drop = this.drops.get(p.slot);
     if (drop && offlineS !== null) {
       drop.longestOfflineS = Math.max(drop.longestOfflineS, offlineS);
+      const ev = drop.events.at(-1);
+      if (ev && ev.off === null) ev.off = offlineS;
       log.info('Jogador reconectou', { room: this.code, slot: p.slot, offlineS });
     }
     // quem voltou em instantes não foi anunciado como caído: a volta também não é
@@ -1925,9 +1956,15 @@ export class Room {
     this.disconnectPausedAt = null;
   }
 
+  /** Números técnicos da partida para o Kaiser Analysis Panel (24/12): mapa e saúde do servidor. */
+  private techReport() {
+    const k = this.knps.summary();
+    return { map: this.mapType, tick95: k.tickMs.p95, lag95: k.loopLagMs, lagMax: k.loopLagMaxMs, order95: k.orderMs?.p95 ?? null, queueMax: k.queueBytes.max, skipped: k.skipped, snapshots: k.snapshots };
+  }
+
   /** Quedas por jogador para o histórico (só quem caiu; não vai para a tela dos jogadores). */
-  private connectionReport(): { slot: Slot; drops: number; longestOfflineS: number; causes: Record<string, number> }[] {
-    return [...this.drops].map(([slot, d]) => ({ slot, drops: d.count, longestOfflineS: d.longestOfflineS, causes: { ...d.causes } }));
+  private connectionReport(): { slot: Slot; drops: number; longestOfflineS: number; causes: Record<string, number>; events: DropEvent[] }[] {
+    return [...this.drops].map(([slot, d]) => ({ slot, drops: d.count, longestOfflineS: d.longestOfflineS, causes: { ...d.causes }, events: d.events.map((e) => ({ ...e })) }));
   }
 
   // ------------------------------------------------------------ fim
@@ -2042,7 +2079,7 @@ export class Room {
             })),
             balance_mode: this.balanceMode,
             // KAC: integridade da partida vai junto no histórico (não vai para a tela dos jogadores)
-            report: { ...report, integrity: this.integrityReport(sim), connection: this.connectionReport(), ...(this.tournament ? { tournament: this.tournament.day } : {}) },
+            report: { ...report, integrity: this.integrityReport(sim), connection: this.connectionReport(), tech: this.techReport(), ...(this.tournament ? { tournament: this.tournament.day } : {}) },
           }),
           RECORD_TIMEOUT_MS,
           false,

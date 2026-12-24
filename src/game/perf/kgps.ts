@@ -364,6 +364,11 @@ export class Kgps {
     if (now >= this.settleUntil && this.win.count > 0) this.win.addGpu(ms);
   }
 
+  /** O navegador segura os quadros em 30 por fora (economia de energia). */
+  get capped(): boolean {
+    return this.externalCap !== null;
+  }
+
   /**
    * Evento extraordinário (R-EVD-05): marcado no registro para explicar medidas estranhas
    * (congelamento, aba oculta, troca de cena, contexto perdido, pré-aquecimento). No máximo um

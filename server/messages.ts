@@ -1,3 +1,4 @@
+import { parseDiagContext } from '../shared/kap/telemetry.ts';
 import { TUTORIAL_FACTS, type TutorialFact } from '../shared/tutorial/script.ts';
 import { isDecreeId } from '../shared/strategic/policies.ts';
 import { isMapType } from '../shared/sim/matchMap.ts';
@@ -287,6 +288,8 @@ function parseDevice(v: unknown): ClientDevice | undefined {
   if (quality) out.quality = quality;
   const userAgent = diagText(d.userAgent, 300);
   if (userAgent) out.userAgent = userAgent;
+  const ctx = parseDiagContext(d.ctx);
+  if (ctx) out.ctx = ctx;
   return Object.keys(out).length ? out : undefined;
 }
 

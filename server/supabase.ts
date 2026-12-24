@@ -214,7 +214,9 @@ export interface MatchRecord {
   report: MatchReport & {
     integrity?: MatchIntegrity;
     /** Quedas de conexão por jogador (20/11): quantas, a mais longa e o motivo de cada uma. */
-    connection?: { slot: Slot; drops: number; longestOfflineS: number; causes: Record<string, number> }[];
+    connection?: { slot: Slot; drops: number; longestOfflineS: number; causes: Record<string, number>; events?: unknown[] }[];
+    /** Números técnicos da partida (KAP, 24/12): mapa e saúde do servidor. */
+    tech?: Record<string, string | number | null>;
     /** Partida do torneio diário (07/12): o dia em Washington ('AAAA-MM-DD'). */
     tournament?: string;
   };

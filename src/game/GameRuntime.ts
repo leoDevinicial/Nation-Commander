@@ -19,6 +19,7 @@ import { citySeat } from '../../shared/sim/cities.ts';
 import type { Cell, MapData, SimEvent } from '../../shared/sim/types.ts';
 import type { GameClient } from '../net/GameClient.ts';
 import { useHudStore, type PointerMode, type SelectedBuildingInfo } from '../state/useHudStore.ts';
+import { perfProbe } from '../lib/perfProbe.ts';
 import { gfxEvents } from '../lib/clientDiag.ts';
 import { layerMeshes, BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
 import { releaseThumbnails, renderThumbnails, unitIcon } from './render/Thumbnails.ts';
@@ -728,7 +729,11 @@ export class GameRuntime {
 
     this.unsubscribe = client.on((msg) => {
       if (msg.t === 'snapshot') {
-        if (this.battleOp === null ? !msg.scope : msg.scope === 'battle' && msg.opId === this.battleOp) this.onSnapshot(msg);
+        if (this.battleOp === null ? !msg.scope : msg.scope === 'battle' && msg.opId === this.battleOp) {
+          const t0 = performance.now();
+          this.onSnapshot(msg);
+          perfProbe.state(performance.now() - t0);
+        }
       } else if (msg.t === 'cmd_rejected' && this.hudActive) {
         useHudStore.getState().pushEvent({ tick: this.snapshot?.tick ?? 0, text: msg.reason, tone: 'warn' });
         audio.ui('error');
@@ -2745,7 +2750,11 @@ export class GameRuntime {
       if (this.exposureLive && !this.fpv.active) this.exposure?.update(this.scene, this.camera, now, dt, [this.terrain.water]);
       this.gpuTimer?.end();
     }
-    if (this.gpuTimer) for (const gpuMs of this.gpuTimer.poll()) this.kgps.gpuSample(now, gpuMs);
+    if (this.gpuTimer)
+      for (const gpuMs of this.gpuTimer.poll()) {
+        this.kgps.gpuSample(now, gpuMs);
+        if (this.hudActive) perfProbe.gpuSample(gpuMs);
+      }
     this.trackFirstMinute(now, interval);
     this.perfFrame(now, interval, performance.now() - workStart);
 
@@ -3270,6 +3279,11 @@ export class GameRuntime {
     // carga da cena (chamadas de desenho do quadro) acompanha cada amostra: separa cena mais
     // pesada de aparelho mais lento
     if (gate === null) this.kgps.sample(now, interval, cpu, this.renderer.info.render.calls);
+    // KAP (24/12): a causa de cada engasgo, para o relatório de FPS
+    if (this.hudActive && this.snapshot) {
+      if (this.suspended) perfProbe.pause();
+      else perfProbe.frame(now, interval, cpu, this.renderer.info.render.calls, this.renderer.info.programs?.length ?? 0, this.units.size, this.kgps.capped);
+    }
     this.watchMemory(now);
     this.tickFieldTest(now);
   }

@@ -1,3 +1,4 @@
+import type { DiagContext } from './kap/telemetry.ts';
 import type { RoomEpoch } from './data/countries.ts';
 import type { NationColorId } from './colors.ts';
 import type { GemNode } from './sim/types.ts';
@@ -57,6 +58,8 @@ export interface ClientDevice {
   /** Qualidade gráfica em uso (preset). */
   quality?: string;
   userAgent?: string;
+  /** Contexto do Kaiser Analysis Panel (24/12): versão do site, tela, últimas ações. */
+  ctx?: DiagContext;
 }
 
 /** Tipo de feedback enviado na área Comunidade e Feedback do menu. */

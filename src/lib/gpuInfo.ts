@@ -7,29 +7,7 @@
  * as Configurações mostram a placa em uso e como trocar.
  */
 
-export type GpuKind = 'dedicated' | 'integrated' | 'software' | 'mobile' | 'unknown';
-
-/** O que o WebGL informa da placa (ex.: "ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)"). */
-export function classifyGpu(renderer: string | null | undefined): GpuKind {
-  if (!renderer) return 'unknown';
-  const r = renderer.toLowerCase();
-  // desenho por software: sem aceleração de hardware (ou driver bloqueado)
-  if (/swiftshader|llvmpipe|softpipe|microsoft basic render|software adapter|lavapipe/.test(r)) return 'software';
-  if (/adreno|mali|powervr|apple gpu|immortalis|xclipse|videocore/.test(r)) return 'mobile';
-  if (/nvidia|geforce|quadro|rtx|gtx|radeon rx|radeon pro|radeon\(tm\) r[579] |radeon r[579] |arc\(tm\) a|intel\(r\) arc|\barc a\d/.test(r)) return 'dedicated';
-  // Intel HD/UHD/Iris e os Radeon das APUs Ryzen ("AMD Radeon(TM) Graphics", "Vega 8 Graphics", "780M")
-  if (/intel|iris|uhd graphics|hd graphics|radeon\(tm\) graphics|radeon graphics|vega \d+ graphics|radeon\(tm\) \d{3}m|radeon \d{3}m/.test(r)) return 'integrated';
-  if (/apple m\d/.test(r)) return 'dedicated';
-  return 'unknown';
-}
-
-/** Nome curto para a tela: tira o "ANGLE (...)" e os detalhes do Direct3D. */
-export function gpuLabel(renderer: string | null | undefined): string {
-  if (!renderer) return 'desconhecida';
-  const m = /^ANGLE \((?:[^,]+),\s*(.+?)(?:\s+Direct3D.*|\s+\(0x[0-9a-f]+\).*|,\s*[^,]*)?\)$/i.exec(renderer.trim());
-  const name = (m?.[1] ?? renderer).replace(/\(R\)|\(TM\)/gi, '').replace(/\s+/g, ' ').trim();
-  return name.slice(0, 80);
-}
+export { classifyGpu, gpuLabel, type GpuKind } from '../../shared/gpu.ts';
 
 let cached: string | null | undefined;
 
