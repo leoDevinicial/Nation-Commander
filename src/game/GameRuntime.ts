@@ -212,7 +212,7 @@ const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
   cargo_ship: 'naval',
   fishing_boat: 'naval',
 };
-/** Veículos a motor de 1914 (a esteira do FT-17 segue com o som de lagarta). */
+/** Veículos a motor de 1914 (o FT-17 tem o som próprio, `epoch_tracked`). */
 const EPOCH_ENGINES: ReadonlySet<string> = new Set(['mobile_aa~w1', 'apc~w1', 'towed_artillery~w1']);
 const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'towed_artillery', 'rocket_artillery', 'mobile_aa']);
 const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.3, mbt: 0.36, artillery: 0.46, towed_artillery: 0.42, rocket_artillery: 0.07, battleship: 0.5 };
@@ -1954,7 +1954,7 @@ export class GameRuntime {
         const big = e.destroyed || e.oilLost > 0;
         this.airLayer.strikeRun(e.pos, e.owner, {
           gun: (x, z) => {
-            if (this.airLayer.vintage(e.owner)) return audio.playAt('belleville_mg', x, z);
+            if (this.airLayer.vintage(e.owner)) return audio.playAt('biplane_mg', x, z);
             audio.playAt('jet_cannon', x, z);
             audio.playAt('air_mg', x, z);
           },
@@ -4788,7 +4788,7 @@ export class GameRuntime {
         break;
       case 'dogfight':
         if (this.airLayer.vintageFlight(e.missionId)) {
-          audio.playAt('belleville_mg', e.from.x, e.from.y);
+          audio.playAt('biplane_mg', e.from.x, e.from.y);
           break;
         }
         audio.playAt('jet_cannon', e.from.x, e.from.y);

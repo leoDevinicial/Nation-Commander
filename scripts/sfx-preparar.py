@@ -238,6 +238,10 @@ BURSTS = [
     ('epoca-vickers-1', 'grande-guerra/vickers-rajada', 4.72, None, None, 6.2, 0.5, -21),
     ('epoca-vickers-2', 'grande-guerra/vickers-rajada', 0.105, 0.665, 5.34, 6.2, 0.5, -21),
     ('epoca-vickers-3', 'grande-guerra/vickers-rajada', 2.265, 2.855, 5.34, 6.2, 0.5, -21),
+    # metralhadora dos aviões (24/12): 14 tiros a ~860 por minuto, ~1 s como os traçantes (`AIR_MG`, `AirLayer.ts`)
+    ('epoca-aviao-mg-1', 'grande-guerra/aviao-metralhadora', 0.05, 0.952, 1.592, 2.18, 0.4, -21),
+    ('epoca-aviao-mg-2', 'grande-guerra/aviao-metralhadora', 2.2, 3.093, 3.603, 4.7, 0.6, -22),
+    ('epoca-aviao-mg-3', 'grande-guerra/aviao-metralhadora', 0.672, None, None, 2.18, 0.4, -21),
 ]
 
 # loops sem emenda: (saída, original, início s, fim s, cruz s, média alvo dB, estéreo, intro[, nivelar])

@@ -237,6 +237,9 @@ interface Flare {
 }
 
 /** Rajada de canhão em andamento no combate aéreo: um traçante a cada intervalo, do nariz do atirador. */
+/** Metralhadora dos aviões de 1914: tiros e intervalo (s) da gravação `epoca-aviao-mg-*`. */
+const AIR_MG = { rounds: 14, gap: 0.069 } as const;
+
 interface GunBurst {
   shooter: THREE.Object3D | null;
   from: THREE.Vector3;
@@ -245,6 +248,8 @@ interface GunBurst {
   next: number;
   left: number;
   kill: boolean;
+  /** Biplano ou zepelim: a rajada no ritmo da metralhadora gravada (`AIR_MG`). */
+  old: boolean;
   /** Rajada contra o chão (rasante): a linha de impactos corre de `start` por `len` no rumo `dir`. */
   ground?: { start: THREE.Vector3; dir: THREE.Vector3; len: number; dust: (p: THREE.Vector3) => void };
 }
@@ -1885,21 +1890,23 @@ export class AirLayer {
     const victims = this.planesOf(e.targetMissionId);
     const shooter = shooters.length ? shooters[Math.floor(Math.random() * shooters.length)]! : null;
     const victim = victims.length ? victims[Math.floor(Math.random() * victims.length)]! : null;
+    const old = this.vintageFlight(e.missionId);
     // rajada do canhão: ~16 traçantes em ~1 s saindo do nariz do atirador, que acompanham os dois aviões em movimento
-    this.bursts.push({ shooter, from: new THREE.Vector3(e.from.x, ALTITUDE, e.from.y), victim, to: new THREE.Vector3(e.to.x, ALTITUDE, e.to.y), next: this.time, left: 16, kill: e.kill });
+    this.bursts.push({ shooter, from: new THREE.Vector3(e.from.x, ALTITUDE, e.from.y), victim, to: new THREE.Vector3(e.to.x, ALTITUDE, e.to.y), next: this.time, left: old ? AIR_MG.rounds : 16, kill: e.kill, old });
   }
 
   private frameBursts(): void {
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const b = this.bursts[i]!;
       if (this.time < b.next) continue;
-      b.next = this.time + 0.06;
+      // no ritmo da gravação, sem acumular o atraso do quadro
+      b.next = b.old ? Math.max(b.next + AIR_MG.gap, this.time) : this.time + 0.06;
       b.left--;
       const from = b.shooter?.parent ? b.shooter.position : b.from;
       if (b.ground) {
         // rasante: cada tiro cai um pouco mais à frente na linha, levantando terra
         const g = b.ground;
-        const k = 1 - b.left / 18;
+        const k = 1 - b.left / (b.old ? AIR_MG.rounds : 18);
         const hitAt = g.start.clone().addScaledVector(g.dir, g.len * k).add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.05, (Math.random() - 0.5) * 0.5));
         const gdir = tmpB.copy(hitAt).sub(from).normalize();
         const muzzle = from.clone().addScaledVector(gdir, 0.9);
@@ -2169,8 +2176,9 @@ export class AirLayer {
         victim: null,
         to: lineStart,
         next: this.time + k * 0.18,
-        left: 18,
+        left: old ? AIR_MG.rounds : 18,
         kill: false,
+        old,
         ground: { start: lineStart, dir: flat, len: 6, dust: fx.dust },
       });
       fx.gun(from.x, from.z);

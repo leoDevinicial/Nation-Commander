@@ -41,6 +41,7 @@ Feito pelas duas vistas (lateral e frente) do responsável pelo projeto.
 - Classe `armored_car`: chassi de automóvel, mola mole, rola na curva; só o eixo da frente esterça.
 - Arma: metralhadora pesada com camisa de água, em rajada. As três rajadas, o dano e a velocidade do blindado são os mesmos.
 - Som `belleville_mg`: rajada gravada pelo responsável, ~0,6 s como a da simulação. Motor da época (`epoch_wheeled`).
+- A metralhadora dos aviões tem som próprio desde 24/12 (`biplane_mg`, 14 tiros em ~1 s; traçantes no mesmo ritmo, `AIR_MG` na `AirLayer`).
 - Teste em `src/test/blindadoEpoca.test.ts` (limite de 6,5 mil triângulos).
 
 Paleta, rebites e pintura comuns aos veículos de 1914 em `render/models/epochVehicleKit.ts`: o próximo veículo parte dali.
