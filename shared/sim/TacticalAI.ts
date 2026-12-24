@@ -433,6 +433,14 @@ export class TacticalAI {
         if (capped) cmds.push({ type: 'set_workers', buildingId: capped.id, count: sim.fx(capped).workers });
       }
     }
+    // Grande Guerra (24/12): gente parada reabre os postos cortados pelas trocas acima, a fazenda primeiro e depois a coleta
+    // mais atrasada. Sem isso, com a comida rendendo pouco, as coletas ficavam em 2 trabalhadores e a população estacionava
+    if (sim.greatWar && pop.idle > 0 && vacancies === 0) {
+      const cut = gatherers
+        .filter((b) => b.workerTarget < sim.fx(b).workers)
+        .sort((a, b) => Number(b === openFarm) - Number(a === openFarm) || (waits.get(resourceOf(b)) ?? 0) - (waits.get(resourceOf(a)) ?? 0) || a.id - b.id)[0];
+      if (cut) cmds.push({ type: 'set_workers', buildingId: cut.id, count: Math.min(sim.fx(cut).workers, cut.workerTarget + pop.idle) });
+    }
     // centro de pesquisa, quartel e fábrica sem gente: recebem um cidadão da maior coleta (parados, não
     // pesquisam nem produzem)
     const idleCore = mine.find(
@@ -504,7 +512,10 @@ export class TacticalAI {
     // guardando para o QG da próxima era: sem outras melhorias (a fábrica, as prefeituras, as estradas e as tropas
     // seguem: as cidades e as caravanas rendem os suprimentos da era)
     const savingCore = savingForEra || savingForResearch || needHq;
-    const saving = savingCore || pushEra;
+    // Grande Guerra (24/12): sem avanço de era, nada pedia o QG e a IA passava a partida no nível 1, com o armazém cheio;
+    // aqui ele sobe pelo relógio (nível 2 aos 8 min, 5 aos 20), sem parar o resto
+    const pushHq = sim.greatWar && done('barracks') && sim.hqLevel(this.slot) < Math.min(5, Math.floor(sim.tick / TICK_RATE / 60 / 4));
+    const saving = savingCore || pushEra || pushHq;
     // próxima coleta: a do recurso mais atrasado
     let bottleneck: BuildingType | null = null;
     let worst = 0;
@@ -670,7 +681,7 @@ export class TacticalAI {
     // --- melhorias (Fase 4): uma obra por vez, só com folga de recursos e de manutenção
     // (guardando material enquanto junta para a próxima prefeitura). Com os custos altos, só depois do
     // quartel e sem obra do plano esperando recursos: senão as melhorias consomem a base militar.
-    if (needHq || pushEra) this.planUpgrade(sim, mine, budget, take, cmds, true);
+    if (needHq || pushEra || pushHq) this.planUpgrade(sim, mine, budget, take, cmds, true);
     else if ((!cityWanted || built === 'city_hall') && !saving && !waitingFor && !researchWait && done('barracks')) this.planUpgrade(sim, mine, budget, take, cmds);
 
 

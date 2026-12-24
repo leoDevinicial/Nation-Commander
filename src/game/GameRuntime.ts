@@ -587,10 +587,11 @@ export class GameRuntime {
     this.scene.add(this.claimPreview.mesh);
     // a estrada deita sobre a mesma malha do chão (subdivisões por célula da qualidade do terreno, ver buildTerrain)
     const terrainSub = this.opts.profile.cinematic ? 4 : this.opts.profile.terrain === 'high' ? 2 : 1;
-    this.roadLayer = new RoadLayer(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.surfaceHeight(x, z), terrainSub);
+    this.roadLayer = new RoadLayer(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.surfaceHeight(x, z), terrainSub, this.isEpoch);
     this.scene.add(this.roadLayer.mesh);
     this.scene.add(this.roadLayer.lights);
-    this.traffic = new CityTraffic(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.surfaceHeight(x, z), opts.profile.terrain === 'low' ? 30 : 70);
+    this.traffic = new CityTraffic(this.map.cellSize, this.map.width, this.map.height, (x, z) => this.surfaceHeight(x, z), opts.profile.terrain === 'low' ? 30 : 70, this.isEpoch);
+    this.cargo.epoch = this.isEpoch;
     this.scene.add(this.traffic.group);
     this.zoneOverlay = new ZoneOverlay(this.map.cellSize, this.map.width, (x, z) => this.groundHeight(x, z));
     this.scene.add(this.zoneOverlay.mesh);

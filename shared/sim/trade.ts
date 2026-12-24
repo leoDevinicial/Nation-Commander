@@ -1,4 +1,5 @@
 import { sizeOf, HIGHWAY, ROAD, ROAD_STEPS, TICK_RATE, Terrain, UNITS, type BuildingType } from './config.ts';
+import { NOT_1914 } from './epochArsenal.ts';
 import { TICKS_PER_DAY } from '../strategic/params.ts';
 import { findPath } from './pathfinding/AStar.ts';
 import type { Simulation } from './Simulation.ts';
@@ -343,6 +344,8 @@ export class TradeSystem {
   /** O jogador pode negociar por este modal? (motivo, ou null). O Terminal Comercial é a bolsa: sem ele, nada. */
   modeBlocker(slot: Slot, mode: TransportMode, ships = true): string | null {
     if (this.facilities(slot, 'market').length === 0) return 'Construa um Terminal Comercial para negociar';
+    // não havia carga aérea em 1914
+    if (mode === 'air' && this.sim.greatWar) return `Avião: ${NOT_1914.charAt(0).toLowerCase()}${NOT_1914.slice(1)}`;
     if (mode === 'air' && !this.airports(slot).length) return `Avião: construa uma Base Aérea ou melhore o Centro de Comando até o nível ${AIR_HQ_LEVEL} (heliponto de carga)`;
     if (mode === 'sea' && !this.facilities(slot, 'port').length) return 'Navio: construa um Porto na margem da água';
     // o navio é de quem despacha: quem compra só precisa do Porto para receber (03/11)

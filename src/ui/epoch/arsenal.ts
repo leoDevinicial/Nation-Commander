@@ -20,6 +20,7 @@ interface Text {
 
 const UNIT_TEXT: Partial<Record<UnitType, Partial<Text>>> = {
   at_infantry: { description: 'Fuzil antitanque de grosso calibre: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.' },
+  engineer: { description: 'Engenharia de combate: instala minas antitanque, detecta e remove as minas inimigas por perto e pavimenta estradas fora do território. Fraco em combate.' },
   mobile_aa: { description: 'Canhão antiaéreo sobre caminhão: acompanha as tropas e derruba aeronaves inimigas por perto.' },
   frigate: {
     label: 'Contratorpedeiro',
@@ -59,6 +60,7 @@ const BUILDING_TEXT: Partial<Record<BuildingType, Partial<Text>>> = {
   },
   // o mesmo texto de hoje, com a ronda no lugar da viatura (o raio vem da regra)
   police_station: { description: BUILDINGS.police_station.description.replace('a viatura vigia', 'a ronda a pé e de bicicleta vigia') },
+  port: { description: 'Construído na margem da água. Despacha e recebe as cargas do comércio por navio (600 por viagem) e produz os navios: lanchão de desembarque, cargueiro, pesqueiro, contratorpedeiro, submarino e encouraçado.' },
   airbase: { description: 'Campo de grama e hangares de lona para 4 aeronaves. Produz caças, aviões de reconhecimento e bombardeiros; com um zepelim inimigo à vista, os caças prontos decolam sozinhos. Cada aeronave exige um piloto (recruta) e consome petróleo por missão e manutenção.' },
 };
 
@@ -99,7 +101,7 @@ const TECH_TEXT: Partial<Record<TechId, Partial<TechDef>>> = {
   steelmaking: { description: 'Altos-fornos, aciaria e laminação.' },
   oil_refining: { description: 'Destilação e tanques de gasolina e óleo combustível.' },
   military_aviation: { description: 'Biplanos de combate, pilotos e campos de pouso.', unlocks: ['Base Aérea: caças, reconhecimento e bombardeiros', 'Hangar de Zepelins (Grande Projeto)'] },
-  submarine_warfare: { description: 'Casco duplo, tanques de lastro, periscópio e torpedos.' },
+  submarine_warfare: { description: 'Casco duplo, tanques de lastro, periscópio e torpedos.', unlocks: ['Submarino de Ataque: afunda navios; só outro submarino e as cargas de profundidade do contratorpedeiro o atingem'] },
   naval_warfare: { unlocks: ['Contratorpedeiro: combate navios e submarinos, bombardeia a costa, tem antiaérea e leva 15 soldados', 'Encouraçado: o navio mais forte contra a costa e contra outros navios'] },
 };
 

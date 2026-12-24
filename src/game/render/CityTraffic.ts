@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Random } from '../../../shared/sim/Random.ts';
 import { bodyMaterial, unitGlassMaterial } from './materials.ts';
+import { EPOCH_PAINT, epochCarModels } from './models/epochStreet.ts';
 import { PartBuilder } from './models/kit.ts';
 
 /**
@@ -208,7 +209,7 @@ export const carModels = (): CarModel[] => [hatch(), sedan(), pickup(), van()];
 
 export class CityTraffic {
   readonly group = new THREE.Group();
-  private readonly models: CarModel[] = [hatch(), sedan(), pickup(), van()];
+  private readonly models: CarModel[];
   private readonly meshes: { paint: THREE.InstancedMesh; trim: THREE.InstancedMesh; glass: THREE.InstancedMesh }[] = [];
   private readonly rng = new Random(0xca75);
   private cars: Car[] = [];
@@ -228,7 +229,10 @@ export class CityTraffic {
     private readonly height: number,
     private readonly heightAt: (x: number, z: number) => number,
     private readonly max: number,
+    /** Grande Guerra: carroças e automóveis de 1914, mais devagar. */
+    private readonly epoch = false,
   ) {
+    this.models = epoch ? epochCarModels() : carModels();
     this.group.name = 'city-traffic';
     const paintMat = bodyMaterial();
     const trimMat = bodyMaterial();
@@ -286,6 +290,7 @@ export class CityTraffic {
     const ex = this.exits(from);
     const to = ex[Math.floor(this.rng.next() * ex.length)]!;
     const r = this.rng.next();
+    const paints = this.epoch ? EPOCH_PAINT : PAINT;
     this.cars.push({
       model: r < 0.35 ? 0 : r < 0.7 ? 1 : r < 0.85 ? 2 : 3,
       from,
@@ -293,9 +298,9 @@ export class CityTraffic {
       prev: -1,
       t: this.rng.next(),
       len: this.cellSize,
-      speed: 0.8 + this.rng.next() * 0.4,
+      speed: (0.8 + this.rng.next() * 0.4) * (this.epoch ? 0.6 : 1),
       heading: 0,
-      color: new THREE.Color(PAINT[Math.floor(this.rng.next() * PAINT.length)]!),
+      color: new THREE.Color(paints[Math.floor(this.rng.next() * paints.length)]!),
     });
   }
 

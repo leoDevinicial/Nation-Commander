@@ -423,6 +423,96 @@ export function epochRefinery(level: number): BuildingModel {
   return { base: l.build(), detail: small.build(), moving: null, height: 3.3, smoke, tone: 'epoch' };
 }
 
+/**
+ * Termelétrica a carvão de 1914 (24/12): casa de caldeiras e sala de máquinas de tijolo, lado a lado, duas chaminés altas
+ * e o pátio de carvão com a carroça e a rampa até a boca das fornalhas. Desenho do jogo, sem uma usina real de modelo.
+ */
+export function epochCoalPlant(level: number): BuildingModel {
+  const l = layers();
+  const small = layers();
+  const { body: b, accent: a, glass: g } = l;
+  const d = small.body;
+  const G = 0.08;
+  b.box(3.86, G, 3.86, '#857b69', [0, G / 2, 0]);
+  // sala de máquinas (frente) e casa de caldeiras (mais alta, atrás), telhado de duas águas ao longo de x
+  const [mx, mz, mw, md, mh] = [-0.55, 0.95, 2.5, 1.1, 0.95];
+  const [cx, cz, cw, cd, ch] = [-0.55, -0.12, 2.5, 1.04, 1.35];
+  b.box(mw, mh, md, BRICK, [mx, G + mh / 2, mz]);
+  b.gable(mw, md, 0.36, BRICK, [mx, G + mh, mz]);
+  roofX(b, mx, G + mh, mz, mw, md, 0.36, SLATE, SLATE_DARK);
+  b.box(cw, ch, cd, BRICK_DARK, [cx, G + ch / 2, cz]);
+  b.gable(cw, cd, 0.36, BRICK_DARK, [cx, G + ch, cz]);
+  roofX(b, cx, G + ch, cz, cw, cd, 0.36, ZINC, '#5f6463');
+  // lanternim de ventilação na cumeeira das caldeiras
+  b.box(1.5, 0.16, 0.26, WOOD_DARK, [cx, G + ch + 0.42, cz]);
+  roofX(b, cx, G + ch + 0.5, cz, 1.5, 0.3, 0.1, ZINC, '#5f6463', 0.05);
+  // embasamento, cornija e pilastras da fachada, com janelões entre elas
+  const F = mz + md / 2;
+  b.box(mw + 0.06, 0.14, md + 0.06, BASE, [mx, G + 0.07, mz]);
+  b.box(mw + 0.04, 0.06, 0.05, STONE, [mx, G + mh - 0.06, F + 0.01]);
+  a.box(mw - 0.1, 0.06, 0.02, '#ffffff', [mx, G + mh - 0.14, F + 0.02]);
+  for (let i = 0; i <= 5; i++) b.box(0.1, mh - 0.1, 0.06, BRICK_DARK, [mx - mw / 2 + 0.05 + i * ((mw - 0.1) / 5), G + (mh - 0.1) / 2, F + 0.015]);
+  const front = wall(mx, F, '+z');
+  for (let i = 0; i < 5; i++) {
+    const u = -mw / 2 + 0.05 + (i + 0.5) * ((mw - 0.1) / 5);
+    if (i === 2) {
+      put(b, front, u, G + 0.31, 0.02, 0.36, 0.6, 0.04, STONE);
+      put(b, front, u, G + 0.29, 0.03, 0.28, 0.54, 0.04, '#4f5a4f');
+      put(b, front, u, G + 0.29, 0.055, 0.014, 0.54, 0.01, DARK);
+    } else opening(l, front, u, G + 0.48, 0.24, 0.44, 'flat', STONE, BRICK);
+  }
+  const side = wall(mx - mw / 2, mz, '-x');
+  for (const u of [-0.27, 0.27]) opening(l, side, u, G + 0.48, 0.22, 0.42, 'flat', STONE, BRICK, true);
+  // janelas altas das caldeiras, por cima do telhado da sala de máquinas
+  for (let i = 0; i < 4; i++) g.box(0.26, 0.16, 0.02, '#ffffff', [cx - 0.9 + i * 0.6, G + 0.75, cz - cd / 2 - 0.005]);
+  // bocas de carvão nos fundos, sob o alpendre de zinco
+  const B = cz - cd / 2;
+  for (let i = 0; i < 4; i++) {
+    b.box(0.32, 0.34, 0.05, IRON, [cx - 0.9 + i * 0.6, G + 0.24, B - 0.01]);
+    b.box(0.2, 0.15, 0.05, '#a8602f', [cx - 0.9 + i * 0.6, G + 0.25, B - 0.03]);
+  }
+  b.box(2.4, 0.035, 0.34, ZINC, [cx, G + 0.58, B - 0.16], [-0.18, 0, 0]);
+  for (const k of [-1.1, 0, 1.1]) bar(b, [cx + k, G, B - 0.3], [cx + k, G + 0.56, B - 0.3], 0.04, WOOD_DARK);
+  // duas chaminés de tijolo e o canal de fumaça que as liga às caldeiras
+  const smoke: [number, number, number][] = [];
+  b.box(0.7, 0.4, 0.34, BRICK_DARK, [1.0, G + 0.2, -0.1]);
+  for (const [z, h] of [[-0.62, 3.5], [0.42, 3.2]] as const) {
+    const x = 1.38;
+    b.box(0.34, 0.3, 0.6, BRICK_DARK, [x, G + 0.15, z + (z < 0 ? 0.35 : -0.35)]);
+    b.box(0.6, 0.62, 0.6, BRICK, [x, G + 0.31, z]);
+    b.box(0.67, 0.07, 0.67, STONE, [x, G + 0.65, z]);
+    b.cyl(0.15, 0.255, h - 0.68, BRICK, [x, G + 0.68 + (h - 0.68) / 2, z], undefined, 10);
+    for (const t of [0.35, 0.7]) b.cyl(0.262 - 0.105 * t, 0.268 - 0.105 * t, 0.045, IRON, [x, G + 0.68 + (h - 0.68) * t, z], undefined, 10);
+    a.cyl(0.176, 0.182, 0.12, '#ffffff', [x, G + h - 0.34, z], undefined, 10);
+    b.cyl(0.215, 0.165, 0.14, BRICK_DARK, [x, G + h, z], undefined, 10);
+    b.cyl(0.12, 0.12, 0.02, DARK, [x, G + h + 0.075, z], undefined, 10);
+    smoke.push([x, G + h + 0.12, z]);
+  }
+  // pátio de carvão: montes entre pranchas, carrinho e pá
+  b.box(3.3, 0.012, 1.0, '#4b4640', [-0.15, G + 0.006, -1.42]);
+  for (const [x, z, r, h] of [[-1.25, -1.5, 0.44, 0.44], [-0.55, -1.52, 0.5, 0.52], [0.2, -1.48, 0.42, 0.4]] as const) b.cyl(0.05, r, h, '#2a2826', [x, G + h / 2, z], [0, x, 0], 7);
+  for (const x of [-1.76, 0.72]) b.box(0.05, 0.24, 0.9, WOOD_DARK, [x, G + 0.12, -1.42]);
+  b.box(2.5, 0.24, 0.05, WOOD_DARK, [-0.52, G + 0.12, -1.86]);
+  cart(d, 1.0, -1.5, G, 'sacks');
+  // torre de água de madeira sobre cavalete, para as caldeiras
+  for (const [x, z] of [[1.2, 1.2], [1.6, 1.2], [1.2, 1.6], [1.6, 1.6]] as const) bar(b, [x, G, z], [1.4 + (x - 1.4) * 0.8, G + 0.85, 1.4 + (z - 1.4) * 0.8], 0.05, WOOD_DARK);
+  b.box(0.52, 0.05, 0.52, WOOD_DARK, [1.4, G + 0.87, 1.4]);
+  b.cyl(0.27, 0.29, 0.48, WOOD, [1.4, G + 1.13, 1.4], undefined, 10);
+  for (const y of [0.98, 1.26]) b.cyl(0.293, 0.297, 0.03, IRON, [1.4, G + y, 1.4], undefined, 10);
+  b.cyl(0.02, 0.33, 0.2, SLATE, [1.4, G + 1.47, 1.4], undefined, 10);
+  bar(d, [1.18, G + 0.95, 1.4], [0.72, G + 0.75, 1.3], 0.04, IRON);
+  // isoladores e postes da saída de energia
+  for (const x of [-1.6, -1.45, -1.3]) d.cyl(0.02, 0.026, 0.08, '#d6cfbd', [x, G + mh + 0.12, F - 0.03], undefined, 6);
+  // melhorias: 3 lampiões e sacos, 6 outro monte de carvão, 9 flâmula
+  if (level >= 3) {
+    lamp(d, small.glass, 0.95, 1.72, G);
+    for (const [i, x] of [-1.75, -1.6].entries()) keg(d, x, 1.72 - i * 0.02, G);
+  }
+  if (level >= 6) b.cyl(0.04, 0.3, 0.34, '#2f2c29', [1.62, G + 0.17, -1.12], undefined, 7);
+  if (level >= 9) pennant(b, a, mx - mw / 2 + 0.1, G + mh + 0.1, F - 0.1, 0.8);
+  return { base: l.build(), detail: small.build(), moving: null, height: 3.8, smoke, tone: 'epoch' };
+}
+
 /** Bicicleta encostada, de lado (ao longo de x). */
 function bicycle(b: PartBuilder, x: number, z: number, y: number): void {
   for (const s of [-1, 1]) {

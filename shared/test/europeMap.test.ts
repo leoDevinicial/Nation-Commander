@@ -40,6 +40,17 @@ describe('mapa Europa (Grande Guerra)', () => {
     expect(MAP_TYPES).not.toContain('europe');
   });
 
+  it('todo país tem terra fértil para umas seis fazendas perto da base', () => {
+    for (const c of ['OTT', 'AUS', 'ITA', 'FRA', 'CAN', 'GRC'])
+      for (const seed of [4, 9]) {
+        const m = make(seed, W1(c, 'DEU'));
+        const s = m.spawns[0]!;
+        let n = 0;
+        for (let dy = -15; dy <= 15; dy++) for (let dx = -15; dx <= 15; dx++) if (Math.hypot(dx, dy) <= 15 && m.terrain[(s.cy + dy) * m.width + s.cx + dx] === Terrain.Fertile) n++;
+        expect(n, `${c} semente ${seed}`).toBeGreaterThanOrEqual(45);
+      }
+  });
+
   it('cada país começa na sua região; vizinhos apertados cedem com folga entre as bases', () => {
     expect(europeStarts(W1('GBR', 'DEU'))).toEqual(['britain', 'germany']);
     expect(europeStarts(W1('DEU', 'FRA', 'GBR', 'RUS'))).toEqual(['germany', 'france', 'britain', 'petersburg']);

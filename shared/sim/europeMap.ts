@@ -14,6 +14,10 @@ import type { Cell, GemNode, MapData } from './types.ts';
  */
 
 /** Lado do mapa: maior que qualquer outro com o mesmo número de nações. */
+/** Terra fértil garantida a cada país: células até esta distância da base (cerca de seis fazendas). */
+const FIELD_REACH = 15;
+const FIELD_MIN = 56;
+
 export const europeSize = (nations: number): number => (nations <= 2 ? 240 : nations <= 4 ? 264 : 288);
 
 export type EuropeSite = keyof typeof EUROPE_SITES;
@@ -378,6 +382,21 @@ export function generateEuropeMap(seed: number, n: number, countries: readonly s
     }
   }
   paintKit(() => true);
+  // terra fértil mínima (24/12): o clima deixava o Império Otomano e a Austrália com uma fazenda só, e a França com dez.
+  // Quem tem menos que o mínimo ganha campos em volta da base, só sobre a planície livre
+  const FIELDS = [[-9, 0], [0, 12], [1, -9], [12, -1], [-11, 7], [-10, -11], [8, 12], [-14, -3]] as const;
+  for (let s = 0; s < n; s++) {
+    const count = () => {
+      let c = 0;
+      around(spawns[s]!.cx, spawns[s]!.cy, FIELD_REACH, (x, y) => get(x, y) === Terrain.Fertile && c++);
+      return c;
+    };
+    for (const [al, ac] of FIELDS) {
+      if (count() >= FIELD_MIN) break;
+      const p = at(s, al, ac);
+      around(Math.round(p.x), Math.round(p.y), 2.6, (x, y) => inside(x, y) && get(x, y) === Terrain.Plains && Math.hypot(x - spawns[s]!.cx, y - spawns[s]!.cy) > 6 && set(x, y, Terrain.Fertile));
+    }
+  }
 
   // --- jazidas: as de casa e, em terra neutra, uma de petróleo e uma de diamante por nação (a mais próxima livre)
   const resourceNodes: Cell[] = [];

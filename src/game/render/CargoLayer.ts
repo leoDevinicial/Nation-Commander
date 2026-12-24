@@ -3,6 +3,7 @@ import type { ShipmentView } from '../../../shared/sim/snapshot.ts';
 import { accentMaterial, aircraftBodyMaterial, aircraftGlassMaterial, bodyMaterial, unitGlassMaterial } from './materials.ts';
 import { lerpAngle } from '../net/interp.ts';
 import type { ModelLayers } from './models/kit.ts';
+import { epochCargoShip, epochCargoTruck } from './models/epochStreet.ts';
 import { cargoVehicle, loadingBay } from './models/logistics.ts';
 import { dockPose, TRUCK_HALF, type Dock, type DockMem } from './caravanDock.ts';
 import { aircraftModel } from './models/military.ts';
@@ -36,11 +37,11 @@ const dockKey = (d: Dock): string => `${d.x.toFixed(2)},${d.y.toFixed(2)}`;
 
 const modelCache = new Map<string, ModelLayers>();
 /** Comércio aéreo: o cargueiro da era de quem despacha (turboélice nas eras 1 e 2, o pesado depois). */
-function model(mode: Mode, era: number): ModelLayers {
-  const key = mode === 'air' ? `air${era >= 3 ? 2 : 1}` : mode;
+function model(mode: Mode, era: number, epoch: boolean): ModelLayers {
+  const key = mode === 'air' ? `air${era >= 3 ? 2 : 1}` : epoch ? `1914|${mode}` : mode;
   let m = modelCache.get(key);
   if (!m) {
-    m = mode === 'air' ? aircraftModel(era >= 3 ? 'transport2' : 'transport') : cargoVehicle(mode);
+    m = mode === 'air' ? aircraftModel(era >= 3 ? 'transport2' : 'transport') : epoch ? (mode === 'sea' ? epochCargoShip() : epochCargoTruck()) : cargoVehicle(mode);
     modelCache.set(key, m);
   }
   return m;
@@ -54,6 +55,8 @@ function model(mode: Mode, era: number): ModelLayers {
  */
 export class CargoLayer {
   readonly group = new THREE.Group();
+  /** Grande Guerra: caminhão e navio de 1914 (posto pelo `GameRuntime`). */
+  epoch = false;
   private readonly tracked = new Map<number, Tracked>();
   private routeLine: THREE.Line | null = null;
   private routeFor: number | null = null;
@@ -74,7 +77,7 @@ export class CargoLayer {
       const p = new THREE.Vector2(s.x, s.y);
       if (!t) {
         const group = new THREE.Group();
-        const l = model(s.mode, eraOf(s.seller < 100 ? s.seller : s.buyer));
+        const l = model(s.mode, eraOf(s.seller < 100 ? s.seller : s.buyer), this.epoch);
         for (const [geo, mat] of [
           [l.body, s.mode === 'air' ? aircraftBodyMaterial() : bodyMaterial()],
           [l.accent, accentMaterial(s.seller < 100 ? s.seller : s.buyer)],

@@ -1,0 +1,145 @@
+import * as THREE from 'three';
+import type { CarModel } from '../CityTraffic.ts';
+import { bar, truck } from './epochBarracks.ts';
+import { riverClyde } from './epochMerchant.ts';
+import { layers, PartBuilder, type ModelLayers } from './kit.ts';
+
+/**
+ * Rua da Grande Guerra (24/12, `docs/ARQUITETURA_EPOCA.md`): o que anda pelas estradas de 1914 no lugar dos carros e do
+ * caminhão de hoje. Iguais para todos os países, sem placa, letra ou símbolo. Frente para +x.
+ */
+const IRON = '#37322d';
+const TYRE = '#4a453e';
+const WOOD = '#8a7152';
+const LEATHER = '#4b382b';
+const CANVAS = '#a3946f';
+const BRASS = '#a98d4e';
+
+/** Roda de raios: aro fino, raios cruzados e cubo. */
+function wheel(t: PartBuilder, x: number, z: number, r: number, rim = TYRE): void {
+  t.add(new THREE.TorusGeometry(r - 0.01, 0.013, 4, 12), rim, { pos: [x, r, z] });
+  for (const a of [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4]) t.box(2 * r - 0.03, 0.013, 0.012, WOOD, [x, r, z], [0, 0, a]);
+  t.cyl(0.02, 0.02, 0.03, IRON, [x, r, z], [Math.PI / 2, 0, 0], 6);
+}
+
+/** Automóvel de turismo: carroceria aberta, capota de lona, radiador de latão e estribo. */
+function tourer(): CarModel {
+  const p = new PartBuilder();
+  const t = new PartBuilder();
+  const g = new PartBuilder();
+  for (const s of [-1, 1]) {
+    for (const x of [0.21, -0.2]) wheel(t, x, s * 0.14, 0.078);
+    // para-lamas e estribo
+    p.box(0.15, 0.014, 0.05, '#8c8c8c', [0.22, 0.17, s * 0.14], [0, 0, -0.12]);
+    p.box(0.16, 0.014, 0.05, '#8c8c8c', [-0.21, 0.17, s * 0.14], [0, 0, 0.12]);
+    t.box(0.24, 0.012, 0.05, IRON, [0.01, 0.09, s * 0.135]);
+    t.cyl(0.02, 0.02, 0.025, BRASS, [0.31, 0.19, s * 0.075], [0, 0, Math.PI / 2], 7);
+    // esteios da capota
+    t.box(0.01, 0.16, 0.01, IRON, [0.07, 0.31, s * 0.105]);
+    t.box(0.01, 0.16, 0.01, IRON, [-0.25, 0.31, s * 0.105]);
+    // portas e lateral
+    p.box(0.36, 0.1, 0.014, '#ffffff', [-0.1, 0.2, s * 0.108]);
+  }
+  t.box(0.58, 0.025, 0.14, IRON, [0, 0.1, 0]);
+  p.box(0.2, 0.1, 0.15, '#ffffff', [0.19, 0.175, 0]);
+  t.box(0.016, 0.115, 0.14, BRASS, [0.297, 0.175, 0]);
+  t.box(0.01, 0.09, 0.115, '#2f2c29', [0.303, 0.175, 0]);
+  p.box(0.39, 0.03, 0.22, '#ffffff', [-0.1, 0.135, 0]);
+  p.box(0.02, 0.13, 0.22, '#ffffff', [-0.285, 0.205, 0]);
+  for (const x of [0.0, -0.18]) {
+    t.box(0.09, 0.05, 0.19, LEATHER, [x, 0.18, 0]);
+    t.box(0.03, 0.1, 0.19, LEATHER, [x - 0.05, 0.23, 0]);
+  }
+  g.box(0.008, 0.085, 0.19, '#ffffff', [0.085, 0.275, 0], [0, 0, 0.12]);
+  t.box(0.38, 0.018, 0.25, CANVAS, [-0.09, 0.395, 0]);
+  t.box(0.02, 0.12, 0.23, CANVAS, [-0.275, 0.335, 0]);
+  return { paint: p.build(), trim: t.build(), glass: g.build() };
+}
+
+/** Furgão de entregas: caixa fechada pintada, cabine aberta com teto. */
+function deliveryVan(): CarModel {
+  const p = new PartBuilder();
+  const t = new PartBuilder();
+  const g = new PartBuilder();
+  for (const s of [-1, 1]) {
+    for (const x of [0.22, -0.2]) wheel(t, x, s * 0.14, 0.078);
+    p.box(0.15, 0.014, 0.05, '#8c8c8c', [0.23, 0.17, s * 0.14], [0, 0, -0.12]);
+    t.cyl(0.02, 0.02, 0.025, BRASS, [0.32, 0.19, s * 0.075], [0, 0, Math.PI / 2], 7);
+    t.box(0.01, 0.17, 0.01, IRON, [0.12, 0.3, s * 0.11]);
+    t.box(0.35, 0.012, 0.012, '#d2c6a6', [-0.15, 0.27, s * 0.128]);
+  }
+  t.box(0.6, 0.025, 0.14, IRON, [0, 0.1, 0]);
+  p.box(0.18, 0.1, 0.15, '#ffffff', [0.21, 0.175, 0]);
+  t.box(0.016, 0.115, 0.14, BRASS, [0.307, 0.175, 0]);
+  t.box(0.09, 0.05, 0.2, LEATHER, [0.06, 0.18, 0]);
+  p.box(0.36, 0.26, 0.25, '#ffffff', [-0.15, 0.255, 0]);
+  t.box(0.52, 0.018, 0.27, '#544d43', [-0.07, 0.395, 0]);
+  g.box(0.008, 0.08, 0.2, '#ffffff', [0.125, 0.29, 0]);
+  return { paint: p.build(), trim: t.build(), glass: g.build() };
+}
+
+/** Cavalo de tração, com os varais até a carroça. */
+function horse(t: PartBuilder, x: number, coat: string, dark: string): void {
+  t.box(0.24, 0.1, 0.085, coat, [x, 0.235, 0]);
+  t.box(0.075, 0.15, 0.055, coat, [x + 0.14, 0.31, 0], [0, 0, -0.55]);
+  t.box(0.115, 0.055, 0.047, coat, [x + 0.205, 0.36, 0], [0, 0, -0.45]);
+  t.box(0.028, 0.12, 0.016, dark, [x + 0.11, 0.335, 0], [0, 0, -0.55]);
+  t.box(0.022, 0.12, 0.022, dark, [x - 0.13, 0.21, 0], [0, 0, -0.2]);
+  for (const s of [-1, 1]) for (const k of [0.095, -0.095]) t.box(0.028, 0.19, 0.028, k > 0 ? coat : dark, [x + k, 0.095, s * 0.028]);
+  t.box(0.034, 0.14, 0.1, LEATHER, [x + 0.085, 0.24, 0]);
+  for (const s of [-1, 1]) bar(t, [x - 0.24, 0.16, s * 0.07], [x + 0.1, 0.22, s * 0.065], 0.014, WOOD);
+}
+
+/** Carroça de carga puxada por um cavalo: sacos sob a lona. */
+function wagon(): CarModel {
+  const p = new PartBuilder();
+  const t = new PartBuilder();
+  const g = new PartBuilder();
+  horse(t, 0.2, '#6d4d37', '#33271f');
+  p.box(0.36, 0.03, 0.2, '#d9d2c4', [-0.18, 0.19, 0]);
+  for (const s of [-1, 1]) {
+    p.box(0.36, 0.06, 0.014, '#d9d2c4', [-0.18, 0.23, s * 0.1]);
+    wheel(t, -0.07, s * 0.125, 0.075, IRON);
+    wheel(t, -0.27, s * 0.125, 0.09, IRON);
+  }
+  for (const [i, x] of [-0.29, -0.18, -0.07].entries()) t.box(0.105, 0.075, 0.17, i % 2 ? '#a59572' : '#94855f', [x, 0.245, 0], [0, i * 0.1, 0]);
+  t.box(0.02, 0.1, 0.18, WOOD, [0.0, 0.25, 0]);
+  g.box(0.012, 0.035, 0.012, '#ffffff', [0.0, 0.32, 0.08]);
+  return { paint: p.build(), trim: t.build(), glass: g.build() };
+}
+
+/** Charrete de duas rodas, com a capota de couro. */
+function gig(): CarModel {
+  const p = new PartBuilder();
+  const t = new PartBuilder();
+  const g = new PartBuilder();
+  horse(t, 0.14, '#4c3a2f', '#241d19');
+  p.box(0.17, 0.09, 0.18, '#ffffff', [-0.19, 0.24, 0]);
+  t.box(0.11, 0.035, 0.17, LEATHER, [-0.18, 0.3, 0]);
+  p.box(0.015, 0.1, 0.18, '#ffffff', [-0.095, 0.22, 0], [0, 0, -0.35]);
+  for (const s of [-1, 1]) wheel(t, -0.19, s * 0.125, 0.115, IRON);
+  t.box(0.2, 0.016, 0.2, '#37302a', [-0.2, 0.45, 0], [0, 0, 0.12]);
+  t.box(0.016, 0.16, 0.2, '#37302a', [-0.29, 0.37, 0], [0, 0, 0.12]);
+  for (const s of [-1, 1]) g.box(0.02, 0.035, 0.02, '#ffffff', [-0.1, 0.3, s * 0.105]);
+  return { paint: p.build(), trim: t.build(), glass: g.build() };
+}
+
+/** Na ordem do sorteio do `CityTraffic`: os dois primeiros são os mais comuns (em 1914, os de cavalo). */
+export const epochCarModels = (): CarModel[] => [wagon(), gig(), tourer(), deliveryVan()];
+
+/** Tintas escuras de 1914: preto, verde, vinho, azul, marrom e madeira. */
+export const EPOCH_PAINT = ['#2f2d2b', '#3a4538', '#573430', '#38434f', '#65503a', '#7d6a4b', '#4a4640'];
+
+/** Caminhão de carga das caravanas e dos comboios: o de 1914 da Base Militar, no tamanho do que ele substitui. */
+export function epochCargoTruck(): ModelLayers {
+  const l = layers();
+  truck(l.body, l.glass, l.accent, 0, 0, 1, 0);
+  const m = l.build();
+  for (const g of [m.body, m.accent, m.glass]) if (g.getAttribute('position')) g.scale(2.2, 2.2, 2.2);
+  return m;
+}
+
+/** Navio dos comboios marítimos: o mesmo cargueiro a vapor da tropa. */
+export function epochCargoShip(): ModelLayers {
+  return riverClyde().hull;
+}

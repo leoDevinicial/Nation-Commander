@@ -213,3 +213,13 @@ só com fontes de texto, lidas no resumo da busca; nenhuma foto vista.
 - Até 6,3 mil triângulos por quarteirão e 2,9 mil por lote com fundos. Relevos de parede não têm verso (`put`, `disc`).
 
 Teste: `src/test/arquiteturaEpoca.test.ts`.
+
+## Rua e termelétrica de 1914 (24/12)
+- **Rua** (`render/models/epochStreet.ts`): carroça, charrete, automóvel aberto e furgão no lugar dos carros de hoje
+  (`CityTraffic`, mais devagar); caminhão de 1914 e cargueiro a vapor nas caravanas e no comércio (`CargoLayer.epoch`).
+  Desenhos do jogo, sem um veículo real de modelo.
+- **Estrada** (`RoadLayer`, `EPOCH`): macadame com guia de pedra, sem faixa, sem faixa de pedestre; a rodovia perde canteiro,
+  guard-rail e placa.
+- **Termelétrica** (`epochCoalPlant` em `epochTrade.ts`): tijolo, duas chaminés e pátio de carvão; igual para todos.
+- Comércio por avião bloqueado em 1914 (`modeBlocker`).
+- Ainda destoam: siderúrgica, silo, tanque de petróleo, serraria, pedreira, mina, mina de diamante e a vaga de carga da caravana.

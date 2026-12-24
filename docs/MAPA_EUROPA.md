@@ -37,3 +37,15 @@ Testes: `shared/test/europeMap.test.ts` e `server/room.test.ts`. Partida IA × I
 `EPOCH=1 MAP_TYPE=europe WAR=GBR,DEU NAVAL_LOG=1 npx tsx scripts/sim-economia.ts 3 30`.
 
 Imagens: `grande_guerra/15_sala_europa.webp`, `16_mapa_italia.webp` (névoa aberta só para a foto) e `17_base_roma.webp`.
+
+## Revisão de 24/12
+- **Terra fértil mínima** (`FIELD_MIN`): o clima deixava o Império Otomano com 9 a 16 células férteis perto da base e a Austrália
+  com 10, contra 60 a 89 da França. Quem tem menos que o mínimo ganha campos em volta da base; os outros não mudam. Teste em
+  `shared/test/europeMap.test.ts`.
+- **IA congelada** (`TacticalAI`, só na Grande Guerra): as trocas de trabalhadores fechavam postos que nunca reabriam (2 de 6 em
+  cada coleta, com gente parada); a população estacionava em ~33. Agora quem está parado reabre os postos: 94 a 127 habitantes
+  aos 20 min no mapa Europa. O QG passou a subir pelo relógio (`pushHq`), porque sem avanço de era nada o pedia.
+- O mesmo impasse de trabalhadores existe no código do jogo normal, que não foi mexido.
+- Em aberto: entre países distantes (Otomano × França, Austrália × Alemanha) a guerra não começou em 20 min de simulação. No mapa
+  continental sorteado, a Itália ficou com 11 células férteis e uma fazenda só (semente 4).
+- `EPOCH=1` sozinho sorteia o tipo de mapa: para medir o modo, usar também `MAP_TYPE=europe`.

@@ -4,12 +4,19 @@ import { withFog } from './materials.ts';
 import { layers, type PartBuilder } from './models/kit.ts';
 import { strut } from './models/rigging.ts';
 
-const ASPHALT = '#1f2227';
-const SIDEWALK = '#8e8b84';
-const CURB = '#c3bfb5';
+interface RoadPaint {
+  asphalt: string;
+  sidewalk: string;
+  curb: string;
+  /** Faixas pintadas (rua e rodovia), canteiro de concreto, guard-rail e placa: só no jogo normal. */
+  marks: boolean;
+  /** Rodovia (02/11): asfalto mais escuro. */
+  highway: string;
+}
+const MODERN: RoadPaint = { asphalt: '#1f2227', sidewalk: '#8e8b84', curb: '#c3bfb5', marks: true, highway: '#18191c' };
+/** Grande Guerra (24/12): macadame de pedra britada, passeio de terra batida e guia de pedra, sem pintura nenhuma. */
+const EPOCH: RoadPaint = { asphalt: '#6b5f4b', sidewalk: '#7b6c4d', curb: '#9a9384', marks: false, highway: '#766952' };
 const PAINT = '#efeee8';
-/** Rodovia (02/11): asfalto mais escuro, canteiro de concreto, guard-rail e placas verdes. */
-const HW_ASPHALT = '#18191c';
 const HW_BARRIER = '#b8b4aa';
 const HW_RAIL = '#9aa2a8';
 const HW_SIGN = '#2f7a46';
@@ -98,6 +105,7 @@ export function diagonalExits(c: { n: boolean; s: boolean; w: boolean; e: boolea
 const MAX_LAMPS = 600;
 
 export class RoadLayer {
+  private readonly look: RoadPaint;
   readonly mesh: THREE.Mesh;
   /**
    * Iluminação pública (05/11): cada poste da rua tem uma luminária sobre a pista; à noite a lâmpada brilha e deixa uma
@@ -116,7 +124,9 @@ export class RoadLayer {
     private readonly heightAt: (x: number, z: number) => number,
     /** Subdivisões por célula da malha do terreno (1, 2 ou 4, conforme a qualidade). */
     private readonly sub = 1,
+    epoch = false,
   ) {
+    this.look = epoch ? EPOCH : MODERN;
     // material próprio: asfalto fosco com pouco desgaste (o dos edifícios suja demais e puxa para o marrom)
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), withFog(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0, envMapIntensity: 0.4 }), { weather: 0.25 }));
     this.mesh.receiveShadow = true;
@@ -347,14 +357,14 @@ export class RoadLayer {
       const next = exits[(k + 1) % n]!;
       pave.push(end(e, a, -1), end(e, a, 1), at(miter(e, next, a)));
     }
-    b.add(flat(pave, 0, edge), ASPHALT, { pos: [0, 0.002, 0] });
+    b.add(flat(pave, 0, edge), this.look.asphalt, { pos: [0, 0.002, 0] });
     // calçada e meio-fio entre cada par de saídas vizinhas
     const band = (e: RibbonExit, next: RibbonExit, r1: number, r2: number): [number, number][] => [end(e, r1, 1), at(miter(e, next, r1)), end(next, r1, -1), end(next, r2, -1), at(miter(e, next, r2)), end(e, r2, 1)];
     for (let k = 0; k < n; k++) {
       const e = exits[k]!;
       const next = exits[(k + 1) % n]!;
-      b.add(flat(band(e, next, a, a + sw), WALK_H, edge), SIDEWALK);
-      b.add(flat(band(e, next, a, a + CURB_W), CURB_H, edge), CURB);
+      b.add(flat(band(e, next, a, a + sw), WALK_H, edge), this.look.sidewalk);
+      b.add(flat(band(e, next, a, a + CURB_W), CURB_H, edge), this.look.curb);
     }
     if (dead) {
       // toco: calçada de ponta a ponta atrás do centro
@@ -363,9 +373,10 @@ export class RoadLayer {
       const pz = o.ux;
       const R = a + sw;
       const q = (r: number, t: number): [number, number] => [x + px * r + o.ux * t, z + pz * r + o.uz * t];
-      b.add(flat([q(-R, 0), q(R, 0), q(R, sw), q(-R, sw)], WALK_H, edge), SIDEWALK);
-      b.add(flat([q(-a, 0), q(a, 0), q(a, CURB_W), q(-a, CURB_W)], CURB_H, edge), CURB);
+      b.add(flat([q(-R, 0), q(R, 0), q(R, sw), q(-R, sw)], WALK_H, edge), this.look.sidewalk);
+      b.add(flat([q(-a, 0), q(a, 0), q(a, CURB_W), q(-a, CURB_W)], CURB_H, edge), this.look.curb);
     }
+    if (!this.look.marks) return;
     // faixa central tracejada em cada saída (nas retas, no mesmo lugar das peças retas)
     for (const e of exits) {
       if (!e.len) continue;
@@ -410,11 +421,12 @@ export class RoadLayer {
     // ponto do eixo deslocado `r` para o lado (normal +90° da tangente)
     const off = (p: (typeof axis)[number], r: number): [number, number] => [p.x - p.tz * r, p.z + p.tx * r];
     const strip = (r1: number, r2: number): [number, number][] => [...axis.map((p) => off(p, r1)), ...axis.map((p) => off(p, r2)).reverse()];
-    b.add(flat(strip(-a, a), 0, edge), ASPHALT, { pos: [0, 0.002, 0] });
+    b.add(flat(strip(-a, a), 0, edge), this.look.asphalt, { pos: [0, 0.002, 0] });
     for (const side of [-1, 1]) {
-      b.add(flat(strip(side * a, side * (a + sw)), WALK_H, edge), SIDEWALK);
-      b.add(flat(strip(side * a, side * (a + CURB_W)), CURB_H, edge), CURB);
+      b.add(flat(strip(side * a, side * (a + sw)), WALK_H, edge), this.look.sidewalk);
+      b.add(flat(strip(side * a, side * (a + CURB_W)), CURB_H, edge), this.look.curb);
     }
+    if (!this.look.marks) return;
     // faixa central: traços no passo das retas (dois por célula reta), centrados no comprimento do eixo
     const L = s;
     const n = Math.max(1, Math.round(L / (cs / 2)));
@@ -472,29 +484,29 @@ export class RoadLayer {
     const z = (cy + 0.5) * cs;
     // placa de asfalto subdividida, montada no chão (y = 0); o `drape` a deita sobre o relevo
     const h = 0;
-    b.add(new THREE.PlaneGeometry(cs, cs, PLATE_SEG, PLATE_SEG).rotateX(-Math.PI / 2), ASPHALT, { pos: [x, 0, z] });
+    b.add(new THREE.PlaneGeometry(cs, cs, PLATE_SEG, PLATE_SEG).rotateX(-Math.PI / 2), this.look.asphalt, { pos: [x, 0, z] });
 
     const sw = cs * SIDEWALK_FRAC;
     const top = h + 0.012;
     const walk = (w: number, dz: number, px: number, pz: number) => {
-      b.box(w, 0.06, dz, SIDEWALK, [px, h + 0.03, pz]);
+      b.box(w, 0.06, dz, this.look.sidewalk, [px, h + 0.03, pz]);
     };
     // calçadas e meio-fio nas bordas sem vizinha (comprimento total da borda)
     if (!c.n) {
       walk(cs, sw, x, z - half + sw / 2);
-      b.box(cs, 0.07, 0.05, CURB, [x, h + 0.035, z - half + sw]);
+      b.box(cs, 0.07, 0.05, this.look.curb, [x, h + 0.035, z - half + sw]);
     }
     if (!c.s) {
       walk(cs, sw, x, z + half - sw / 2);
-      b.box(cs, 0.07, 0.05, CURB, [x, h + 0.035, z + half - sw]);
+      b.box(cs, 0.07, 0.05, this.look.curb, [x, h + 0.035, z + half - sw]);
     }
     if (!c.w) {
       walk(sw, cs, x - half + sw / 2, z);
-      b.box(0.05, 0.07, cs, CURB, [x - half + sw, h + 0.035, z]);
+      b.box(0.05, 0.07, cs, this.look.curb, [x - half + sw, h + 0.035, z]);
     }
     if (!c.e) {
       walk(sw, cs, x + half - sw / 2, z);
-      b.box(0.05, 0.07, cs, CURB, [x + half - sw, h + 0.035, z]);
+      b.box(0.05, 0.07, cs, this.look.curb, [x + half - sw, h + 0.035, z]);
     }
     // cantos de calçada onde duas saídas vizinhas se encontram (curva, T e cruz)
     const corner = (sx: number, sz: number) => walk(sw, sw, x + sx * (half - sw / 2), z + sz * (half - sw / 2));
@@ -504,6 +516,7 @@ export class RoadLayer {
     if (c.s && c.e && !d.se) corner(1, 1);
 
     // pintura
+    if (!this.look.marks) return;
     const exits = [c.n, c.s, c.w, c.e].filter(Boolean).length;
     const dashL = cs * 0.2;
     const dashW = 0.07;
@@ -554,13 +567,22 @@ export class RoadLayer {
     const x = (cx + 0.5) * cs;
     const z = (cy + 0.5) * cs;
     const top = 0.014;
-    b.add(new THREE.PlaneGeometry(cs, cs, PLATE_SEG, PLATE_SEG).rotateX(-Math.PI / 2), HW_ASPHALT, { pos: [x, 0, z] });
+    b.add(new THREE.PlaneGeometry(cs, cs, PLATE_SEG, PLATE_SEG).rotateX(-Math.PI / 2), this.look.highway, { pos: [x, 0, z] });
     const straightNS = c.n && c.s && !c.w && !c.e;
     const straightWE = c.w && c.e && !c.n && !c.s;
     const endNS = !c.w && !c.e && (c.n || c.s);
     const endWE = !c.n && !c.s && (c.w || c.e);
     const ns = straightNS || endNS;
     const we = straightWE || endWE;
+    // estrada principal de 1914: só a guia de pedra nas bordas
+    if (!this.look.marks) {
+      const e = half - 0.05;
+      if (!c.n) b.box(cs, 0.05, 0.08, this.look.curb, [x, 0.025, z - e]);
+      if (!c.s) b.box(cs, 0.05, 0.08, this.look.curb, [x, 0.025, z + e]);
+      if (!c.w) b.box(0.08, 0.05, cs, this.look.curb, [x - e, 0.025, z]);
+      if (!c.e) b.box(0.08, 0.05, cs, this.look.curb, [x + e, 0.025, z]);
+      return;
+    }
     // guard-rail e linha de borda nas bordas sem vizinha
     const rail = (horizontal: boolean, off: number) => {
       const len = cs;

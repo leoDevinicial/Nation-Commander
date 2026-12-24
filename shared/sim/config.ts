@@ -769,7 +769,7 @@ export const UNITS: Record<UnitType, UnitDef> = {
     weapon: { damage: 0, range: 0, cooldown: 99 },
     producedBy: 'barracks',
     description:
-      'Agente infiltrado (23/11): o inimigo só o vê bem de perto (a 2 células de uma tropa ou construção dele, ou a 8 de uma torre ou delegacia). Parado perto de construções inimigas, mostra a fila de produção delas. Em guerra, sabota uma usina inimiga: depois de alguns segundos ao lado dela, a usina para por um minuto e o espião é consumido. Sem arma.',
+      'Agente infiltrado: o inimigo só o vê bem de perto (a 2 células de uma tropa ou construção dele, ou a 8 de uma torre ou delegacia). Parado perto de construções inimigas, mostra a fila de produção delas. Em guerra, sabota uma usina inimiga: depois de alguns segundos ao lado dela, a usina para por um minuto e o espião é consumido. Sem arma.',
     hotkey: 'Y',
     armor: 'infantry',
     requires: 'special_operations',
@@ -786,7 +786,7 @@ export const UNITS: Record<UnitType, UnitDef> = {
     weapon: { damage: 60, range: 13, cooldown: 4.5, vsVehicle: 0.1, vsBuilding: 0.2 },
     producedBy: 'barracks',
     description:
-      'Dupla de atirador e observador (17/12): fuzil de precisão de longo alcance, dois tiros derrubam um soldado. Parado e sem atirar, se camufla: o inimigo só o vê de perto (2 células de uma tropa ou construção, 5 de um explorador, 8 de uma torre ou delegacia). O tiro o revela por alguns segundos. Prefere alvos valiosos (franco atiradores, espiões, engenheiros, antitanque e forças especiais) e quase não fere veículos. Com metade da vida perde o observador e enxerga menos. Até 3 por nação; no Futuro Próximo, o fuzil antimaterial fere mais os veículos.',
+      'Dupla de atirador e observador: fuzil de precisão de longo alcance, dois tiros derrubam um soldado. Parado e sem atirar, se camufla: o inimigo só o vê de perto (2 células de uma tropa ou construção, 5 de um explorador, 8 de uma torre ou delegacia). O tiro o revela por alguns segundos. Prefere alvos valiosos (franco atiradores, espiões, engenheiros, antitanque e forças especiais) e quase não fere veículos. Com metade da vida perde o observador e enxerga menos. Até 3 por nação; no Futuro Próximo, o fuzil antimaterial fere mais os veículos.',
     hotkey: 'T',
     armor: 'infantry',
     requires: 'special_operations',
