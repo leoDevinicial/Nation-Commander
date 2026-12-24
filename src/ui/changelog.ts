@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '2.7.2',
+    date: '24/12/2026',
+    items: [
+      "Bem menos quedas de partida: se a conexão pisca por poucos segundos, o jogo volta sozinho sem pausar a partida de ninguém. Quem fica sem internet por mais tempo volta para a mesma partida, em vez de cair numa cópia dela em outro servidor.",
+      "A sala de espera não some mais quando o anfitrião troca de aplicativo para mandar o código, o convite por link entra direto e o jogo não desiste de reconectar. Avisos novos dizem o que está acontecendo com a conexão.",
+      "Jogo mais leve em batalhas grandes: as esquadras são desenhadas juntas, tropas fora da tela não pesam mais, o minimapa e a IA gastam bem menos processador e as explosões não causam mais engasgos.",
+      "Tropas e navios não ficam mais parados quando o destino é muito longe nos mapas grandes. Partidas salvas voltam com os times, as minas, a fronteira e a energia dos lotes no lugar.",
+      "Corrigidos: imagem lavada no começo da partida, estrada que sumia antes da boca do túnel, painel do Centro de Comando sem nome nem vida em telas estreitas e muitos textos que apareciam em português nos outros idiomas.",
+    ],
+  },
+  {
     version: '2.7.1',
     date: '22/12/2026',
     items: [

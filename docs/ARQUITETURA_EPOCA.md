@@ -264,5 +264,5 @@ presentes, "Mapa-múndi" em vez de "Globo". Recusas e pedidos de facção foram 
 as listas com quantidade ("9 de suprimentos, 34 de pedra") agora saem traduzidas.
 
 A busca: cerca de 19 partidas simuladas com invariantes (nenhuma quebrada), 417 mensagens do servidor conferidas nas
-três línguas, todos os painéis lidos e fotos da cidade inimiga. Em aberto: a antena do Centro de Comando de 1914, o
-visual do Explorador e a guarnição do Krupp-Daimler.
+três línguas, todos os painéis lidos e fotos da cidade inimiga. Em aberto: o visual do
+Explorador e a guarnição do Krupp-Daimler. A antena do Centro de Comando de 1914 fica (decisão do responsável, 24/12).

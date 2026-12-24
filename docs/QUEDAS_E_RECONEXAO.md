@@ -157,7 +157,7 @@ desligadas). Sem explicação ainda: o erro `promessa: Ma` de um iPhone.
 o tradutor simulado foi reproduzido e corrigido. Com a CPU freada (2 FPS por 45 s) nem a versão antiga caiu: a queda por
 fila foi coberta só pelos testes, e o efeito real se confere nos dados depois de publicar.
 
-## 24/12 — Investigação completa das quedas (ainda não publicada)
+## 24/12 — Investigação completa das quedas (publicada na 2.7.2)
 Leitura de todo o código de rede (navegador, servidor, salvamento) e reprodução com servidores de verdade e uma rede ruim
 simulada. Sem acesso ao Supabase nem ao Railway nesta rodada: os números de produção se conferem depois de publicar.
 
