@@ -55,7 +55,7 @@ Entre países distantes a guerra nunca vinha, por dois motivos:
   Guerra: depois da primeira volta, uma perna sim, outra não, ele vai até a fronteira do adversário (`TacticalAI.borderOf`); além-mar, um
   navio parado procura a costa dele e volta para casa depois do encontro (`planSeaScout`). Nada entra em território fechado.
 - **A ordem de viagem longa era recusada em silêncio, também para o jogador.** A busca de caminho parava em 6.000 células, e este mapa tem
-  até 83 mil: 63 de 120 viagens de navio sorteadas (52%) falhavam no mapa de 2 nações. `Simulation.longPath` faz uma segunda busca até o fim, só neste mapa,
+  até 83 mil: 63 de 120 viagens de navio sorteadas (52%) falhavam no mapa de 2 nações. `Simulation.longPath` faz uma segunda busca até o fim,
   dividida pelo grupo no mesmo tick. Pior tick medido: 45 ms (era 317 ms antes de dividir a recusa).
 
 | IA × IA, Normal | Guerra antes | Guerra agora |
@@ -64,5 +64,11 @@ Entre países distantes a guerra nunca vinha, por dois motivos:
 | Austrália × Alemanha (9) | nunca, em 30 min | 16 min |
 | Reino Unido × Alemanha (3) | 27 min | 16 min |
 
-O mesmo limite de 6.000 vale nos mapas grandes do jogo normal, que não foi mexido: 6 nações no Oceano Central, 59 de 120 viagens por
-terra; no Arquipélago, 17 de 120 por mar; no Continental, 31 de 120 por terra. Teste: `shared/test/viagemLonga.test.ts`.
+### Também no jogo normal (24/12, ainda não publicado)
+O mesmo limite recusava viagens nos mapas de 6 nações: em 120 sorteadas, 59 por terra no Oceano Central, 31 por terra no
+Continental e 17 por mar no Arquipélago. `longPath` passou a valer em todos os mapas, e o grupo aproveita direto a primeira rota achada:
+40 tropas para o outro lado do mapa saíam 0 de 40, em ~400 ms; agora saem as 40, em ~95 ms.
+- IA × IA de 2 nações (sementes 1–7, 25 min): resultado idêntico ao de antes.
+- `sim-escala.ts hash`: só muda "batalha 300" (`6f27f86907804ad1`), em que uma tropa tinha a ordem recusada e agora parte.
+
+Teste: `shared/test/viagemLonga.test.ts`.

@@ -5014,7 +5014,7 @@ export class Simulation {
       goal = g.nearestPassable(g.worldToCell(this.clampToMap(target)), 10);
     }
     if (!goal) return false;
-    const cells = this.map.kind === 'europe' ? this.longPath(u.owner, start, goal) : findPath(g, start, goal, { maxExpanded: PATH_BUDGET });
+    const cells = this.longPath(u.owner, start, goal);
     if (!cells) return false;
     const pts = cells.map((c) => g.cellCenter(c));
     const goalCell = g.worldToCell(target);
@@ -5031,9 +5031,9 @@ export class Simulation {
   private longPathTick = -1;
 
   /**
-   * Viagem longa no mapa Europa (24/12): com até 83 mil células, a volta por mar ou por terra passa do orçamento da busca comum e a
+   * Viagem longa (24/12): nos mapas grandes (até 83 mil células), a volta por mar ou por terra passa do orçamento da busca comum e a
    * ordem era recusada em silêncio. Depois da busca comum, a segunda vai até o fim; quem parte e chega ao lado, no mesmo tick,
-   * aproveita o miolo dela, e um destino sem caminho não é procurado de novo pelo resto do grupo.
+   * aproveita direto o miolo dela (40 tropas custam quase uma busca só), e um destino sem caminho não é procurado de novo pelo resto do grupo.
    */
   private longPath(slot: Slot, start: Cell, goal: Cell): Cell[] | null {
     const g = this.grid;
@@ -5045,8 +5045,6 @@ export class Simulation {
     const free = g.blocker === null;
     const group = this.longPaths.filter((p) => p.slot === slot && p.naval === g.naval && p.free === free && near(p.start, start));
     if (group.some((p) => !p.cells && p.goal.cx === goal.cx && p.goal.cy === goal.cy)) return null;
-    const short = findPath(g, start, goal, { maxExpanded: PATH_BUDGET });
-    if (short) return short;
     const trip = group.find((p) => p.cells && near(p.goal, goal))?.cells;
     if (trip) {
       const from = Math.min(PATH_SHARE_CELLS, trip.length >> 1);
@@ -5055,6 +5053,8 @@ export class Simulation {
       const tail = to > from ? findPath(g, trip[to]!, goal, { maxExpanded: PATH_BUDGET }) : null;
       if (head && tail) return [...head, ...trip.slice(from + 1, to), ...tail];
     }
+    const short = findPath(g, start, goal, { maxExpanded: PATH_BUDGET });
+    if (short) return short;
     const cells = findPath(g, start, goal, { weight: 1.45 });
     this.longPaths.push({ slot, naval: g.naval, free, start, goal, cells });
     return cells;
