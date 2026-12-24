@@ -204,7 +204,7 @@ só com fontes de texto, lidas no resumo da busca; nenhuma foto vista.
 - Texto da Delegacia no modo: ronda a pé e de bicicleta (`arsenal.ts`), nas quatro línguas.
 
 ## Prédios que ainda usam o modelo de hoje
-- **Destoa um pouco:** Estação (os outros oito foram refeitos em 24/12, ver o fim do doc).
+- **Refeitos em 24/12:** usina a carvão e os sete de `epochIndustry.ts` (fim do doc).
 - **Quase servem:** Universidade, Fazenda, Poço de petróleo, Pedreira de jade.
 
 ## Regras de arte
@@ -222,7 +222,10 @@ Teste: `src/test/arquiteturaEpoca.test.ts`.
   guard-rail e placa.
 - **Termelétrica** (`epochCoalPlant` em `epochTrade.ts`): tijolo, duas chaminés e pátio de carvão; igual para todos.
 - Comércio por avião bloqueado em 1914 (`modeBlocker`).
-- Ainda destoa: estação ferroviária.
+- Ainda com o modelo de hoje, entre os que dá para construir em 1914 (conferido em 24/12): **poço de petróleo** (cavalo mecânico
+  amarelo e preto, mastro de aço) e **fazenda** (silo de concreto, cores vivas) destoam; **universidade** só pelas cores e peças do
+  telhado; pedreira de jade e estátuas dos fundadores servem. A estação ferroviária não conta: saiu do jogo em 02/11
+  (`buildable: false`) e nunca aparece no modo.
 
 ## Indústria e extração de 1914 (24/12, `render/models/epochIndustry.ts`)
 Iguais para todos os países, até ~3 mil triângulos, com peças novas nos níveis 3, 6 e 9. Desenho do jogo a partir das máquinas
