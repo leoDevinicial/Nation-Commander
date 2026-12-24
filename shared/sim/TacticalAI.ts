@@ -867,6 +867,7 @@ export class TacticalAI {
 
     // --- explorador: percorre a vizinhança e o centro do mapa (acha depósitos e o inimigo); fora da onda
     this.planScout(sim, hq, army, committed, cmds);
+    if (sim.greatWar && overseas && !this.amphib) this.planSeaScout(sim, hq, own, cmds);
 
     // --- domínio terrestre (05/12): a infantaria ocupa QG e prefeituras inimigas em 1 de vida e fica até caírem
     this.planHold(sim, army, committed, cmds);
@@ -1834,12 +1835,62 @@ export class TacticalAI {
     const mid = { x: (sim.map.width * cs) / 2, y: (sim.map.height * cs) / 2 };
     const k = this.scoutLeg++ % (AI_SCOUT_POINTS + 1);
     let to: Vec2 = mid;
-    if (k < AI_SCOUT_POINTS) {
+    // Grande Guerra (24/12): o mapa é grande demais para um avistar o outro da ronda; depois da primeira volta, uma perna sim,
+    // outra não, vai até a fronteira do adversário (sem o encontro não há como declarar guerra)
+    const unmet = sim.greatWar && this.scoutLeg > AI_SCOUT_POINTS && this.scoutLeg % 2 === 0 ? this.unmetObjective(sim) : null;
+    const spawn = sim.map.spawns[this.slot];
+    const border = unmet && spawn ? this.borderOf(sim, unmet, (this.landReach ??= reachable(sim.map, spawn))) : null;
+    if (border) to = border;
+    else if (k < AI_SCOUT_POINTS) {
       const a = (k / AI_SCOUT_POINTS) * Math.PI * 2;
       to = { x: hq.pos.x + Math.cos(a) * 18 * cs, y: hq.pos.y + Math.sin(a) * 18 * cs };
     }
     const max = { x: sim.map.width * cs - cs, y: sim.map.height * cs - cs };
     cmds.push({ type: 'move', unitIds: [scout.id], x: Math.max(cs, Math.min(max.x, to.x)), y: Math.max(cs, Math.min(max.y, to.y)) });
+  }
+
+  /** O adversário escolhido, se ainda não houve encontro com ele. */
+  private unmetObjective(sim: Simulation): { pos: Vec2; slot: Slot } | null {
+    const o = this.enemyObjective(sim);
+    return o && !sim.hasMet(this.slot, o.slot) ? o : null;
+  }
+
+  /** Ponto de `cells` mais perto da base do adversário onde dá para entrar em paz (de lá se avista a fronteira). */
+  private borderOf(sim: Simulation, target: { pos: Vec2; slot: Slot }, cells: Set<number>): Vec2 | null {
+    const W = sim.map.width;
+    const t = sim.grid.worldToCell(target.pos);
+    let best = -1;
+    let bestD = Infinity;
+    for (const i of cells) {
+      const cx = i % W;
+      const cy = (i - cx) / W;
+      const d = (cx - t.cx) ** 2 + (cy - t.cy) ** 2;
+      if (d >= bestD || !sim.canEnter(this.slot, cx, cy)) continue;
+      bestD = d;
+      best = i;
+    }
+    return best < 0 ? null : sim.grid.cellCenter({ cx: best % W, cy: Math.floor(best / W) });
+  }
+
+  /**
+   * Além-mar, na Grande Guerra (24/12): um navio parado e vazio procura a costa do adversário que ainda não foi encontrado;
+   * depois do encontro, os transportes que ficaram longe voltam para embarcar a onda.
+   */
+  private planSeaScout(sim: Simulation, hq: Building, own: Unit[], cmds: Command[]): void {
+    const free = own.filter((u) => (u.type === 'transport_ship' || u.type === 'frigate') && u.order.kind === 'idle' && u.engageId === null && !(u.cargo?.length ?? 0));
+    if (!free.length) return;
+    const cs = sim.map.cellSize;
+    const unmet = this.unmetObjective(sim);
+    if (unmet) {
+      if (own.some((u) => (u.type === 'transport_ship' || u.type === 'frigate') && u.order.kind === 'move')) return;
+      const to = this.borderOf(sim, unmet, this.seaCells(sim));
+      const ship = free[0]!;
+      if (to && dist(ship.pos, to) > 3 * cs) cmds.push({ type: 'move', unitIds: [ship.id], x: to.x, y: to.y });
+      return;
+    }
+    const home = sim.coastNear(this.rallyPoint(sim, hq));
+    const away = home ? free.filter((u) => u.type === 'transport_ship' && dist(u.pos, home) > 20 * cs) : [];
+    if (home && away.length) cmds.push({ type: 'move', unitIds: away.map((u) => u.id), x: home.x, y: home.y });
   }
 
   private rallyPoint(sim: Simulation, hq: Building): Vec2 {

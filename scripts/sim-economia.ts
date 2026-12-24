@@ -219,7 +219,7 @@ function run(seed: number, difficulty: Difficulty): Result {
     }
     const events = sim.drainEvents();
     // encontro no mapa (06/11), como no servidor: só depois dele há diplomacia (e guerra) entre as nações
-    for (const e of events) if (e.type === 'nations_met') national.meetInTheater(e.a, e.b);
+    for (const e of events) if (e.type === 'nations_met') { national.meetInTheater(e.a, e.b); if (process.env.NAVAL_LOG) console.log(`  ${fmt(t)} encontro ${e.a} x ${e.b}`); }
     // SPRING_LOG=1 (MAP_TYPE=desert): Fonte Central (tomadas, manutenção e a cada 5 min o dono e a comida entregue)
     if (process.env.SPRING_LOG) {
       for (const e of events) if (e.type === 'spring' && e.phase !== 'threatened') console.log(`  ${fmt(t)} fonte ${e.phase} dono P${e.owner}${e.prev !== undefined ? ` (era P${e.prev})` : ''}${e.cause ? ` ${e.cause}` : ''}`);

@@ -428,6 +428,11 @@ export const SPATIAL = { enabled: true };
 /** Hostilidade guardada por tick para os primeiros slots (`hostile` é chamada milhões de vezes nas batalhas grandes). */
 const HOSTILE_SLOTS = 32;
 
+/** Células que a busca de caminho comum pode abrir. */
+const PATH_BUDGET = 6000;
+/** Distância (células) em que duas tropas dividem a mesma viagem longa. */
+const PATH_SHARE_CELLS = 14;
+
 export class Simulation {
   readonly map: MapData;
   readonly grid: Grid;
@@ -5009,7 +5014,7 @@ export class Simulation {
       goal = g.nearestPassable(g.worldToCell(this.clampToMap(target)), 10);
     }
     if (!goal) return false;
-    const cells = findPath(g, start, goal, { maxExpanded: 6000 });
+    const cells = this.map.kind === 'europe' ? this.longPath(u.owner, start, goal) : findPath(g, start, goal, { maxExpanded: PATH_BUDGET });
     if (!cells) return false;
     const pts = cells.map((c) => g.cellCenter(c));
     const goalCell = g.worldToCell(target);
@@ -5019,6 +5024,40 @@ export class Simulation {
     u.stuckTicks = 0;
     u.lastProgressDist = Infinity;
     return true;
+  }
+
+  /** Viagens longas achadas neste tick (`longPath`). */
+  private longPaths: { slot: Slot; naval: boolean; free: boolean; start: Cell; goal: Cell; cells: Cell[] | null }[] = [];
+  private longPathTick = -1;
+
+  /**
+   * Viagem longa no mapa Europa (24/12): com até 83 mil células, a volta por mar ou por terra passa do orçamento da busca comum e a
+   * ordem era recusada em silêncio. Depois da busca comum, a segunda vai até o fim; quem parte e chega ao lado, no mesmo tick,
+   * aproveita o miolo dela, e um destino sem caminho não é procurado de novo pelo resto do grupo.
+   */
+  private longPath(slot: Slot, start: Cell, goal: Cell): Cell[] | null {
+    const g = this.grid;
+    if (this.longPathTick !== this.tick) {
+      this.longPathTick = this.tick;
+      this.longPaths = [];
+    }
+    const near = (a: Cell, b: Cell) => Math.max(Math.abs(a.cx - b.cx), Math.abs(a.cy - b.cy)) <= PATH_SHARE_CELLS;
+    const free = g.blocker === null;
+    const group = this.longPaths.filter((p) => p.slot === slot && p.naval === g.naval && p.free === free && near(p.start, start));
+    if (group.some((p) => !p.cells && p.goal.cx === goal.cx && p.goal.cy === goal.cy)) return null;
+    const short = findPath(g, start, goal, { maxExpanded: PATH_BUDGET });
+    if (short) return short;
+    const trip = group.find((p) => p.cells && near(p.goal, goal))?.cells;
+    if (trip) {
+      const from = Math.min(PATH_SHARE_CELLS, trip.length >> 1);
+      const to = trip.length - 1 - from;
+      const head = findPath(g, start, trip[from]!, { maxExpanded: PATH_BUDGET });
+      const tail = to > from ? findPath(g, trip[to]!, goal, { maxExpanded: PATH_BUDGET }) : null;
+      if (head && tail) return [...head, ...trip.slice(from + 1, to), ...tail];
+    }
+    const cells = findPath(g, start, goal, { weight: 1.45 });
+    this.longPaths.push({ slot, naval: g.naval, free, start, goal, cells });
+    return cells;
   }
 
   private nearestCellAround(b: Building, from: Vec2): Cell | null {

@@ -58,6 +58,8 @@ class MinHeap {
 export interface PathOptions {
   /** Limite de nós expandidos para proteger o orçamento de CPU. */
   maxExpanded?: number;
+  /** Peso da estimativa: acima de 1, chega ao destino abrindo bem menos células, por um caminho pouco mais longo. */
+  weight?: number;
 }
 
 /**
@@ -67,6 +69,7 @@ export interface PathOptions {
 export function findPath(grid: Grid, start: Cell, goal: Cell, opts: PathOptions = {}): Cell[] | null {
   if (!grid.inBounds(start.cx, start.cy) || !grid.isPassable(goal.cx, goal.cy)) return null;
   const maxExpanded = opts.maxExpanded ?? grid.width * grid.height;
+  const w = 0.7 * (opts.weight ?? 1);
   const n = grid.width * grid.height;
   const g = new Float64Array(n).fill(Infinity);
   const f = new Float64Array(n).fill(Infinity);
@@ -80,7 +83,7 @@ export function findPath(grid: Grid, start: Cell, goal: Cell, opts: PathOptions 
     const dx = Math.abs(cx - goal.cx);
     const dy = Math.abs(cy - goal.cy);
     // heurística octil com custo mínimo de terreno (estrada) para manter admissibilidade
-    return 0.7 * (dx + dy + (Math.SQRT2 - 2) * Math.min(dx, dy));
+    return w * (dx + dy + (Math.SQRT2 - 2) * Math.min(dx, dy));
   };
 
   g[startI] = 0;

@@ -46,6 +46,23 @@ Imagens: `grande_guerra/15_sala_europa.webp`, `16_mapa_italia.webp` (névoa aber
   cada coleta, com gente parada); a população estacionava em ~33. Agora quem está parado reabre os postos: 94 a 127 habitantes
   aos 20 min no mapa Europa. O QG passou a subir pelo relógio (`pushHq`), porque sem avanço de era nada o pedia.
 - O mesmo impasse de trabalhadores existe no código do jogo normal, que não foi mexido.
-- Em aberto: entre países distantes (Otomano × França, Austrália × Alemanha) a guerra não começou em 20 min de simulação. No mapa
-  continental sorteado, a Itália ficou com 11 células férteis e uma fazenda só (semente 4).
+- No mapa continental sorteado, a Itália ficou com 11 células férteis e uma fazenda só (semente 4), em aberto.
 - `EPOCH=1` sozinho sorteia o tipo de mapa: para medir o modo, usar também `MAP_TYPE=europe`.
+
+## Guerra que não começava e viagens longas (24/12)
+Entre países distantes a guerra nunca vinha, por dois motivos:
+- **Ninguém se encontrava.** Sem encontro não há declaração, e o explorador da IA só rondava a própria base. Agora, só na Grande
+  Guerra: depois da primeira volta, uma perna sim, outra não, ele vai até a fronteira do adversário (`TacticalAI.borderOf`); além-mar, um
+  navio parado procura a costa dele e volta para casa depois do encontro (`planSeaScout`). Nada entra em território fechado.
+- **A ordem de viagem longa era recusada em silêncio, também para o jogador.** A busca de caminho parava em 6.000 células, e este mapa tem
+  até 83 mil: 63 de 120 viagens de navio sorteadas (52%) falhavam no mapa de 2 nações. `Simulation.longPath` faz uma segunda busca até o fim, só neste mapa,
+  dividida pelo grupo no mesmo tick. Pior tick medido: 45 ms (era 317 ms antes de dividir a recusa).
+
+| IA × IA, Normal | Guerra antes | Guerra agora |
+|---|---|---|
+| Otomano × França (semente 5) | nunca, em 30 min | 13 min |
+| Austrália × Alemanha (9) | nunca, em 30 min | 16 min |
+| Reino Unido × Alemanha (3) | 27 min | 16 min |
+
+O mesmo limite de 6.000 vale nos mapas grandes do jogo normal, que não foi mexido: 6 nações no Oceano Central, 59 de 120 viagens por
+terra; no Arquipélago, 17 de 120 por mar; no Continental, 31 de 120 por terra. Teste: `shared/test/viagemLonga.test.ts`.
