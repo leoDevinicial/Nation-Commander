@@ -28,7 +28,8 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 limpa.
 
 **25/12 (Segunda Guerra: Humber, leFH 18M e Tipo XXI):** blindado, obuseiro (com caminhão próprio) e submarino de 1939 (`docs/VEICULOS_EPOCA.md`, seção 18). Sons
-provisórios. **Não publicar** (surpresa). Faltam de 1939: caça, reconhecimento, antiaérea e os outros navios.
+provisórios. **Não publicar** (surpresa). Depois: caça Zero e reconhecimento P-38 (seção 19), também com som
+provisório. Faltam de 1939: antiaérea e os outros navios. O M1 dos engenheiros é mesmo o Garand (confirmado).
 
 **25/12 (Segunda Guerra: T26 Pershing, B-17 e STG44):** tanque e bombardeiro de 1939, com os sons (`docs/VEICULOS_EPOCA.md`, seções 15 e 16), e as armas da infantaria (STG44) e do atirador (Mosin-Nagant 91/30) (`docs/INFANTARIA_EPOCA.md`, seção 3; sons provisórios). O responsável manda os
 próximos modelos aos poucos. **Não publicar** (atualização surpresa).

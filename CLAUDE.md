@@ -398,6 +398,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `render/models/epochTank.ts`, com esteira que circula placa por placa (`trackLoop.ts`) e pintura de 1917 (`aCamo` ≥ 1,5 em `withCamo`).
   Segunda Guerra (25/12): T26 Pershing em `epochPershing.ts` (`tank~w2`; sons `pershing*`) e bombardeiro B-17 em `epochFortress.ts` (`airframe('b17')`, `AirLayer.bomberKind`; trem que recolhe, trilhas brancas).
   Humber (`apc~w2`, `epochHumber.ts`), 10,5 cm leFH 18M (`epochFieldHowitzer.ts`; além do setor a guarnição gira a carreta, `TowedGun.shift`) e U-boat Tipo XXI (`epochSubmarineXXI.ts`); sons provisórios (seção 18).
+  Caça Zero e reconhecimento P-38 em `epochWarbirds.ts` (`airframe('zero')`, `airframe('p38')`; tabela `PROPELLED` na `AirLayer`; sons provisórios, seção 19).
   Blindado Delaunay-Belleville em `epochArmoredCar.ts`; paleta, rebites e pintura comuns em `epochVehicleKit.ts`.
   Caça Sopwith Snipe em `epochAircraft.ts` (`airframe('snipe')`, `AirLayer.vintage(dono)`): sem jato, míssil nem luzes; patim da cauda em `AirAnchors.tail`, arame só de perto (`wire`).
   Bombardeiro Handley Page V/1500 no mesmo arquivo (`airframe('handley')`): na pista encolhe para a vaga (`HANDLEY_PAD`) e cresce na corrida.

@@ -201,3 +201,62 @@ describe('Bombardeiro da Segunda Guerra (B-17, 25/12)', () => {
     layer.eras = [];
   });
 });
+
+describe('Caça e reconhecimento da Segunda Guerra (Zero e P-38, 25/12)', () => {
+  setModelDetail('standard');
+  const zero = airframe('zero');
+  const p38 = airframe('p38');
+  const count = (af: typeof zero) => [af.fixed, ...af.parts.map((p) => p.layers), ...af.legs.map((p) => p.layers)].reduce((n, l) => n + tris(l.body) + tris(l.accent) + tris(l.glass), 0);
+
+  it('cabem no orçamento de triângulos e levam a cor da nação', () => {
+    for (const af of [zero, p38]) {
+      expect(count(af)).toBeGreaterThan(3000);
+      expect(count(af)).toBeLessThan(6500);
+      expect(tris(af.layers.accent)).toBeGreaterThan(0);
+    }
+  });
+
+  it('nas proporções reais, um em relação ao outro', () => {
+    const size = (af: typeof zero) => box(af.layers.body).getSize(new THREE.Vector3());
+    expect(size(zero).z / size(zero).x).toBeCloseTo(12 / 9.06, 1);
+    expect(size(p38).z / size(p38).x).toBeCloseTo(15.85 / 11.53, 1);
+    expect(size(p38).z / size(zero).z).toBeCloseTo(15.85 / 12, 1);
+  });
+
+  it('o P-38 tem duas hélices em sentidos contrários que não raspam na gôndola nem no chão', () => {
+    const props = p38.parts.filter((p) => p.role === 'prop');
+    expect(props).toHaveLength(2);
+    expect(props[0]!.axis[0] * props[1]!.axis[0]).toBe(-1);
+    for (const p of props) {
+      expect(Math.abs(p.pivot[2]) - 0.4375 * p38.scale).toBeGreaterThan(0.12 * p38.scale);
+      expect(p.pivot[1] - 0.4375 * p38.scale + p38.anchors.gearDrop).toBeGreaterThan(0.05);
+    }
+    expect(p38.anchors.tail).toBeUndefined();
+    expect(p38.parts.filter((p) => p.role === 'rudder')).toHaveLength(2);
+  });
+
+  it('o trem recolhe; no Zero as rodas e a bequilha ficam no mesmo chão, no P-38 as três rodas', () => {
+    for (const af of [zero, p38]) {
+      expect(af.legs).toHaveLength(3);
+      for (const l of af.legs) expect(Math.abs(l.travel)).toBeGreaterThan(1);
+    }
+    const t = zero.anchors.tail!;
+    const h = t.r - t.axle[0] * Math.sin(t.pitch) - t.axle[1] * Math.cos(t.pitch);
+    const low = (g: THREE.BufferGeometry) => box(g.clone().rotateZ(t.pitch).translate(0, h, 0)).min.y;
+    expect(Math.abs(low(zero.gear.body))).toBeLessThan(0.03);
+    expect(low(zero.fixed.body)).toBeGreaterThan(0);
+    expect(low(zero.parts.find((q) => q.role === 'prop')!.layers.body)).toBeGreaterThan(0.05);
+    for (const l of p38.legs) expect(box(l.layers.body).min.y + l.pivot[1] + p38.anchors.gearDrop).toBeCloseTo(0, 1);
+  });
+
+  it('são os de 1939; 1914 e o jogo normal seguem com os seus', () => {
+    const layer = Object.create(AirLayer.prototype) as AirLayer;
+    layer.eras = [];
+    setEpochArmies(['W1-GBR', 'W2-GBR', null]);
+    expect([0, 1, 2].map((o) => layer.fighterKind(o, 1))).toEqual(['snipe', 'zero', 'fighter']);
+    expect([0, 1, 2].map((o) => layer.reconKind(o))).toEqual(['re8', 'p38', 'recon']);
+    layer.eras = [2];
+    expect(layer.fighterKind(0, 2)).toBe('zero');
+    setEpochArmies([]);
+  });
+});

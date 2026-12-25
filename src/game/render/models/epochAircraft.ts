@@ -130,7 +130,7 @@ function noseGun(b: PartBuilder, z: number): void {
 }
 
 /** Piloto sem rosto: casaco e capacete de couro, óculos escuros. `dir` = -1 olha para trás. */
-function airman(b: PartBuilder, x: number, y: number, z = 0, k = 1, dir = 1): void {
+export function airman(b: PartBuilder, x: number, y: number, z = 0, k = 1, dir = 1): void {
   const coat = paint('#4a3a2b', 'leather');
   // o do bombardeiro é miúdo na tela: menos faces
   const n = k < 1 ? 6 : 8;

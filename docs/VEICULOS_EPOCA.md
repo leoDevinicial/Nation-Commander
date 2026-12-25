@@ -343,5 +343,19 @@ Testes em `src/test/veiculos39Epoca.test.ts`. Tintas lisas e a roda de campanha 
 - **Sons provisórios** até chegarem gravações: motor dos veículos de 1914, tiro do blindado do jogo (`apc_gun`), tiro do obuseiro
   clássico (`towed_d30`), motor e torpedo do U-35.
 
-## 19. Falta
+## 19. Caça e reconhecimento de 1939: Zero e P-38 (`render/models/epochWarbirds.ts`, 25/12)
+Pelas fotos enviadas pelo responsável (uma das do P-38 chegou toda preta; valeram as de lado e de cima). Um de cada para todos os países, nos
+países em 1939 ou de era 2 (`AirLayer.fighterKind`, `reconKind`); a sala ainda só abre em 1914. Regras iguais às do jogo. Os dois na mesma
+escala (1 m = 0,25), então o P-38 fica maior que o Zero na medida real. Círculos, estrelas, números e letreiros **não entraram**.
+- **Mitsubishi A6M Zero** (`airframe('zero')`): verde bem escuro com a barriga cinza, capô preto redondo, cone de metal, asa baixa de ponta
+  redonda, faixa amarela no bordo de ataque (pintura de serviço), cabine comprida envidraçada e mastro inclinado. O trem recolhe para dentro.
+  Cor da nação: leme, cinta na fuselagem e faixa nas asas. Voo `warbird`.
+- **Lockheed P-38 Lightning** (`airframe('p38')`): gôndola no meio, duas vigas com motor, turbocompressor e radiadores, derivas ovais, hélices em
+  sentidos contrários e trem triciclo que recolhe para trás. Como é o avião de reconhecimento, o nariz leva janelas de câmera no lugar das armas,
+  como nas versões de foto do avião real. Cor da nação: cones das hélices, pontas das derivas, cintas e faixa nas asas. Voo `lightning`.
+- Os números de cada avião a hélice (raio do disco, tamanho na pista, distância na fila) ficam numa tabela só, `PROPELLED`, no `AirLayer`.
+- Textos em 1939: "Caça" (não "Caça biplano") e a Aviação Militar fala em asa única.
+- **Sons provisórios**: os do Snipe e do R.E.8. ~4 a 5 mil triângulos; testes em `src/test/aviaoEpoca.test.ts`.
+
+## 20. Falta
 As outras versões de 1939 e as peças das melhorias dessa época.

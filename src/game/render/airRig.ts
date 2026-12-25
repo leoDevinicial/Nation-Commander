@@ -34,7 +34,7 @@ export interface FlightProfile {
   sway: number;
 }
 
-export type AirClass = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'airlifter' | 'drone' | 'biplane' | 'giant' | 'fortress' | 'spotter';
+export type AirClass = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'airlifter' | 'drone' | 'biplane' | 'giant' | 'fortress' | 'spotter' | 'warbird' | 'lightning';
 
 export const FLIGHT_PROFILE: Record<AirClass, FlightProfile> = {
   fighter: { turnK: 0.75, turnMin: 1.4, maxBank: 1.22, rollF: 5.2, pitchF: 5, pitchGain: 1, aoa: 0.03, station: 3.2, sway: 0.7 },
@@ -46,6 +46,10 @@ export const FLIGHT_PROFILE: Record<AirClass, FlightProfile> = {
   biplane: { turnK: 0.62, turnMin: 1.7, maxBank: 1.2, rollF: 4.2, pitchF: 4, pitchGain: 1, aoa: 0.035, station: 2.4, sway: 1.5 },
   // reconhecimento de 1917: estável e pesado de comando, curva larga e calma
   spotter: { turnK: 0.85, turnMin: 1.25, maxBank: 0.72, rollF: 3, pitchF: 3.1, pitchGain: 0.9, aoa: 0.03, station: 2, sway: 1.4 },
+  // caça de 1940: leve, vira muito fechado e rola depressa
+  warbird: { turnK: 0.64, turnMin: 1.6, maxBank: 1.28, rollF: 4.9, pitchF: 4.6, pitchGain: 1, aoa: 0.03, station: 2.9, sway: 0.9 },
+  // bimotor de reconhecimento de 1943: rápido e firme, demora um pouco mais a entrar na curva
+  lightning: { turnK: 0.85, turnMin: 1.3, maxBank: 0.95, rollF: 3.5, pitchF: 3.6, pitchGain: 0.95, aoa: 0.025, station: 2.4, sway: 0.7 },
   // quadrimotor de 1918: pesado e lento de comando, curva aberta e pouca inclinação
   giant: { turnK: 1.2, turnMin: 0.75, maxBank: 0.42, rollF: 1.9, pitchF: 2.3, pitchGain: 0.55, aoa: 0.03, station: 1.4, sway: 0.8 },
   // quadrimotor de 1943: firme e pesado, com mais motor que o de 1918

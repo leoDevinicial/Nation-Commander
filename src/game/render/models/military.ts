@@ -4,6 +4,7 @@ import { railing, strut } from './rigging.ts';
 import { ATTACK_DRONE_PROP_X, buildAttackDrone, buildBomber, buildBomberStores, buildDeltaFighter, buildHeavyCargo, buildLightFighter, buildReconUav, buildStrategicAirlifter, buildTurbopropCargo, scaled, type AircraftBuild } from './aircraft.ts';
 import { buildHandleyPage, buildRe8, buildSnipe } from './epochAircraft.ts';
 import { buildFortress } from './epochFortress.ts';
+import { buildLightning, buildZero } from './epochWarbirds.ts';
 import { fuse, type AirPart } from './airKit.ts';
 import type { BuildingModel, ModelAnim } from './buildingModels.ts';
 
@@ -339,7 +340,7 @@ export function buildMissileSiloModel(): Built {
 /** Aumento dos caças em voo em relação ao tamanho original (no pátio, a camada aérea desfaz para caber na vaga). */
 export const FIGHTER_SCALE = 1.45;
 
-export type AirKind = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'drone' | 'snipe' | 'handley' | 're8' | 'b17';
+export type AirKind = 'fighter' | 'gripen' | 'bomber' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'drone' | 'snipe' | 'handley' | 're8' | 'b17' | 'zero' | 'p38';
 
 /** Modelo completo de uma aeronave: camadas, trem de pouso, âncoras e a escala de voo. */
 export interface Airframe extends Omit<AircraftBuild, 'layers'> {
@@ -375,6 +376,9 @@ const AIRFRAMES: Record<AirKind, { build: () => AircraftBuild; scale: number }> 
   b17: { build: buildFortress, scale: 1.6 },
   // reconhecimento da Primeira Guerra, na mesma escala do Snipe
   re8: { build: buildRe8, scale: 0.66 * FIGHTER_SCALE },
+  // caça e reconhecimento da Segunda Guerra (só na Grande Guerra)
+  zero: { build: buildZero, scale: 0.66 * FIGHTER_SCALE },
+  p38: { build: buildLightning, scale: 0.66 * FIGHTER_SCALE },
 };
 
 /** Aeronave completa, em cache (a mesma geometria para todas as instâncias). */

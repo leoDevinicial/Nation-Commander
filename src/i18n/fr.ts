@@ -1265,6 +1265,7 @@ export const FR: Dict = {
   "Construído na margem da água. Despacha e recebe as cargas do comércio por navio (600 por viagem) e produz os navios: lanchão de desembarque, cargueiro, pesqueiro, contratorpedeiro, submarino e encouraçado.": "Construit au bord de l’eau. Expédie et reçoit les cargaisons du commerce par navire (600 par voyage) et produit les navires : chaland de débarquement, cargo, chalutier, contre-torpilleur, sous-marin et cuirassé.",
   "Avião: não existe na Primeira Grande Guerra": "Avion : n’existe pas pendant la Première Grande Guerre",
   "Biplanos de combate, pilotos e campos de pouso.": "Biplans de combat, pilotes et terrains d’aviation.",
+  "Caças de asa única, pilotos e campos de pouso.": "Chasseurs monoplans, pilotes et terrains d’aviation.",
   "Base Aérea: caças e bombardeiros": "Base aérienne : chasseurs et bombardiers",
   "Encouraçado: o navio mais forte contra a costa e contra outros navios": "Cuirassé : le navire le plus puissant contre la côte et les autres navires",
   "Caça biplano": "Chasseur biplan",

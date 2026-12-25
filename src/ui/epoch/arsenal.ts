@@ -110,6 +110,10 @@ const TECH_TEXT: Partial<Record<TechId, Partial<TechDef>>> = {
   submarine_warfare: { description: 'Casco duplo, tanques de lastro, periscópio e torpedos.', unlocks: ['Submarino de Ataque: afunda navios; só outro submarino e as cargas de profundidade do contratorpedeiro o atingem'] },
   naval_warfare: { unlocks: ['Contratorpedeiro: combate navios e submarinos, bombardeia a costa, tem antiaérea e leva 15 soldados', 'Encouraçado: o navio mais forte contra a costa e contra outros navios'] },
 };
+/** O que muda no texto das pesquisas em 1939. */
+const TECH_TEXT_1939: Partial<Record<TechId, Partial<TechDef>>> = {
+  military_aviation: { description: 'Caças de asa única, pilotos e campos de pouso.' },
+};
 
 const text = (epoch: boolean, base: Text, over: Partial<Text> | undefined): Text => (epoch && over ? { label: over.label ?? base.label, description: over.description ?? base.description } : base);
 
@@ -118,7 +122,7 @@ export const unitText = (u: UnitType, epoch: boolean): Text => ({ ...text(epoch,
 export const unitName = (u: UnitType): string => unitText(u, isGreatWarMatch()).label;
 export const buildingText = (b: BuildingType, epoch: boolean): Text => text(epoch, BUILDINGS[b], BUILDING_TEXT[b]);
 export const militaryResearchText = (id: MilitaryResearchId, epoch: boolean): Text => ({ ...text(epoch, MILITARY_RESEARCH[id], RESEARCH_TEXT[id]), label: researchLabelIn(id, epoch) });
-export const techText = (id: TechId, epoch: boolean): TechDef => (epoch ? { ...TECHNOLOGIES[id], ...TECH_TEXT[id], label: TECH_LABEL_1914[id] ?? TECHNOLOGIES[id].label } : TECHNOLOGIES[id]);
+export const techText = (id: TechId, epoch: boolean): TechDef => (epoch ? { ...TECHNOLOGIES[id], ...TECH_TEXT[id], ...(isSecondWar() ? TECH_TEXT_1939[id] : {}), label: TECH_LABEL_1914[id] ?? TECHNOLOGIES[id].label } : TECHNOLOGIES[id]);
 
 /** Especializações citando máquinas de hoje: em 1914, o mesmo efeito com outra explicação. */
 const SPEC_TEXT: Record<string, Partial<Pick<SpecDef, 'label' | 'summary'>>> = {
@@ -132,7 +136,7 @@ const SPEC_TEXT: Record<string, Partial<Pick<SpecDef, 'label' | 'summary'>>> = {
 export function specText(type: BuildingType, spec: SpecDef, epoch: boolean): SpecDef {
   return epoch ? { ...spec, ...SPEC_TEXT[`${type}:${spec.id}`] } : spec;
 }
-export const aircraftLabel = (a: AircraftType, epoch: boolean): string => (epoch && a === 'fighter' ? 'Caça biplano' : AIRCRAFT[a].label);
+export const aircraftLabel = (a: AircraftType, epoch: boolean): string => (epoch && a === 'fighter' ? (isSecondWar() ? 'Caça' : 'Caça biplano') : AIRCRAFT[a].label);
 
 /** Tropas que uma pesquisa militar libera nesta partida (em 1914, só as da época). */
 export const unlockedBy = (id: MilitaryResearchId, epoch: boolean): UnitType[] => (Object.keys(UNITS) as UnitType[]).filter((u) => UNITS[u].requires === id && (!epoch || inUnits1914(u)));
