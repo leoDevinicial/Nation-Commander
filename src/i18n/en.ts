@@ -5000,6 +5000,8 @@ export const EN: Dict = {
   "Mapa-múndi": "World map",
   "Ver no mapa-múndi": "View on the world map",
   "Abrir no mapa-múndi": "Open on the world map",
+  "Celular deitado: o botão da mão (controles de toque) não fica mais escondido atrás da barra de cima e agora encosta na borda da tela.":
+    "Phones in landscape: the hand button (touch controls) is no longer hidden behind the top bar and now sits at the edge of the screen.",
   "Cidades grandes mais leves, com a mesma imagem: prédios iguais e andaimes são desenhados juntos, a fumaça das chaminés gasta bem menos e as ruas vazias não pesam mais.":
     "Big cities run lighter, with the same picture: matching buildings and scaffolding are drawn together, chimney smoke costs much less and empty streets no longer add any load.",
   "Jogo mais leve em placa integrada, Chromebook e celular, com a mesma imagem: veículos e navios são desenhados juntos, e o chão, as sombras e o reflexo da água só gastam a placa de vídeo quando aparecem na tela.":

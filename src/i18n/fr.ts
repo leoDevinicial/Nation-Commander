@@ -5019,6 +5019,8 @@ export const FR: Dict = {
   "Mapa-múndi": "Planisphère",
   "Ver no mapa-múndi": "Voir sur le planisphère",
   "Abrir no mapa-múndi": "Ouvrir sur le planisphère",
+  "Celular deitado: o botão da mão (controles de toque) não fica mais escondido atrás da barra de cima e agora encosta na borda da tela.":
+    "Téléphone à l’horizontale : le bouton de la main (commandes tactiles) n’est plus caché derrière la barre du haut et se place maintenant au bord de l’écran.",
   "Cidades grandes mais leves, com a mesma imagem: prédios iguais e andaimes são desenhados juntos, a fumaça das chaminés gasta bem menos e as ruas vazias não pesam mais.":
     "Les grandes villes sont plus légères, avec la même image : les bâtiments identiques et les échafaudages sont dessinés ensemble, la fumée des cheminées coûte bien moins et les rues vides ne pèsent plus.",
   "Jogo mais leve em placa integrada, Chromebook e celular, com a mesma imagem: veículos e navios são desenhados juntos, e o chão, as sombras e o reflexo da água só gastam a placa de vídeo quando aparecem na tela.":

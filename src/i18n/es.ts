@@ -4755,6 +4755,8 @@ export const ES: Dict = {
   "Mapa-múndi": "Mapamundi",
   "Ver no mapa-múndi": "Ver en el mapamundi",
   "Abrir no mapa-múndi": "Abrir en el mapamundi",
+  "Celular deitado: o botão da mão (controles de toque) não fica mais escondido atrás da barra de cima e agora encosta na borda da tela.":
+    "Móvil en horizontal: el botón de la mano (controles táctiles) ya no queda oculto detrás de la barra superior y ahora está junto al borde de la pantalla.",
   "Cidades grandes mais leves, com a mesma imagem: prédios iguais e andaimes são desenhados juntos, a fumaça das chaminés gasta bem menos e as ruas vazias não pesam mais.":
     "Las ciudades grandes son más ligeras, con la misma imagen: los edificios iguales y los andamios se dibujan juntos, el humo de las chimeneas gasta mucho menos y las calles vacías ya no pesan.",
   "Jogo mais leve em placa integrada, Chromebook e celular, com a mesma imagem: veículos e navios são desenhados juntos, e o chão, as sombras e o reflexo da água só gastam a placa de vídeo quando aparecem na tela.":
