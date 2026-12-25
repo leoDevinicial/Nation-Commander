@@ -137,8 +137,11 @@ function groundMaterial(
         ${sand ? SAND_COLOR_GLSL : ''}
         // areia da praia (03/11): tom claro e chapado com o grão da textura de terra; não cobre estrada nem ponte
         float sandK = vSand * (1.0 - sw.b / sum);
-        float ragged = texture2D(uGrass, vFogXZ * 0.031).g + texture2D(uDirt, vFogXZ * 0.07).r - macro - 0.35;
-        sandK = mix(sandK, smoothstep(0.3, 0.8, sandK + clamp(ragged, -0.5, 0.5) * 2.0 * sandK * (1.0 - sandK)), uShore.w);
+        // só onde a beira é irregular (ramo uniforme: nos outros mapas o peso é 0 e as duas leituras não mudavam nada)
+        if (uShore.w > 0.0) {
+          float ragged = texture2D(uGrass, vFogXZ * 0.031).g + texture2D(uDirt, vFogXZ * 0.07).r - macro - 0.35;
+          sandK = mix(sandK, smoothstep(0.3, 0.8, sandK + clamp(ragged, -0.5, 0.5) * 2.0 * sandK * (1.0 - sandK)), uShore.w);
+        }
         vec3 sandCol = uShore.rgb * (0.86 + 0.2 * texture2D(uDirt, tuv * 1.9).r) * (0.94 + 0.12 * macro);
         diffuseColor.rgb = mix(diffuseColor.rgb, sandCol * uTint, sandK);`,
       );
@@ -153,7 +156,7 @@ function groundMaterial(
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSand = aSand;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSand;');
   };
-  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v7-desert' : 'nc-ground-v4');
+  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v8-desert' : 'nc-ground-v5');
   // células que mudaram de terreno durante a partida (estradas construídas pelos jogadores)
   const repaint = (cells: readonly number[], look?: (i: number) => Terrain | undefined) => {
     for (const i of cells) paint(i, look?.(i));

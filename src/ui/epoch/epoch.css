@@ -97,6 +97,7 @@
   box-shadow: 0 7px 16px -3px rgb(0 0 0 / 0.55);
 }
 :root[data-epoch] .nc-frame { padding: 0; }
+:root[data-epoch] .nc-frame::before { content: none; }
 :root[data-epoch] .nc-frame-in {
   background: none;
   clip-path: none;
