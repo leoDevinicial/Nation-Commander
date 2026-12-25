@@ -400,6 +400,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Humber (`apc~w2`, `epochHumber.ts`), 10,5 cm leFH 18M (`epochFieldHowitzer.ts`; além do setor a guarnição gira a carreta, `TowedGun.shift`) e U-boat Tipo XXI (`epochSubmarineXXI.ts`); sons provisórios (seção 18).
   Caça Zero e reconhecimento P-38 em `epochWarbirds.ts` (`airframe('zero')`, `airframe('p38')`; tabela `PROPELLED` na `AirLayer`; sons provisórios, seção 19).
   Antiaérea Flakpanzer IV Wirbelwind em `epochWirbelwind.ts` (`mobile_aa~w2`; quatro canos, disparo `quad`, `aimHigh` contra o zepelim; sons provisórios, seção 20).
+  Contratorpedeiro Yukikaze em `epochYukikaze.ts` (`frigate~w2`; castelo de proa com degrau por cima do `shipHull`; sons provisórios, seção 22).
   Lança-foguetes T40 Whizbang em `epochWhizbang.ts` (`rocket_artillery~w2`; só entra com o arsenal de 1939; seção 21); rodagem comum em `epochTracks39.ts`.
   Blindado Delaunay-Belleville em `epochArmoredCar.ts`; paleta, rebites e pintura comuns em `epochVehicleKit.ts`.
   Caça Sopwith Snipe em `epochAircraft.ts` (`airframe('snipe')`, `AirLayer.vintage(dono)`): sem jato, míssil nem luzes; patim da cauda em `AirAnchors.tail`, arame só de perto (`wire`).

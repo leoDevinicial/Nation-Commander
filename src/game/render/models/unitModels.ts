@@ -2,6 +2,7 @@ import { u35 } from './epochSubmarine.ts';
 import { typeXXI } from './epochSubmarineXXI.ts';
 import { disposeMachineGun, vickers, type MachineGunModel } from './epochMachineGun.ts';
 import { wickes } from './epochDestroyer.ts';
+import { yukikaze } from './epochYukikaze.ts';
 import { castleTrawler, riverClyde, xLighter } from './epochMerchant.ts';
 import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../../shared/sim/config.ts';
@@ -203,7 +204,7 @@ const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => Built
   rocket_artillery: { 2: () => pilotUnit(whizbang()) },
   towed_artillery: { 1: siegeUnit, 2: fieldUnit },
   submarine: { 1: u35, 2: typeXXI },
-  frigate: { 1: wickes },
+  frigate: { 1: wickes, 2: yukikaze },
   cargo_ship: { 1: riverClyde },
   fishing_boat: { 1: castleTrawler },
   transport_ship: { 1: xLighter },

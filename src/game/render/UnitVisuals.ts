@@ -2172,7 +2172,7 @@ export class UnitVisual {
       // medidas do casco pelo modelo (sem rumo), antes de qualquer giro
       const box = new THREE.Box3().setFromObject(this.body);
       const size = box.getSize(new THREE.Vector3());
-      this.float = new ShipFloat(this.model.waterline ?? { length: Math.max(0.6, size.x), beam: Math.max(0.3, size.z) }, !!UNITS[this.type].submarine, waterField, this.modelKey === 'frigate~w1' ? 'destroyer' : shipClass(this.type));
+      this.float = new ShipFloat(this.model.waterline ?? { length: Math.max(0.6, size.x), beam: Math.max(0.3, size.z) }, !!UNITS[this.type].submarine, waterField, this.modelKey.startsWith('frigate~w') ? 'destroyer' : shipClass(this.type));
       this.float.cruises = this.type === 'submarine' && this.modelKey.includes('~w');
       // guinada por fora, depois jogo no eixo do casco e caturro: o navio não "roda" em torno do x do mundo
       this.body.rotation.order = 'YXZ';

@@ -242,10 +242,11 @@ const EPOCH_ENGINES: Partial<Record<string, EngineClass>> = {
   'towed_artillery~w1': 'epoch_wheeled',
   'frigate~w1': 'destroyer',
   'submarine~w1': 'uboat',
-  // blindado, caminhão, submarino, antiaérea e lança-foguetes de 1939: som provisório, até chegarem as gravações
+  // blindado, caminhão, submarino, contratorpedeiro, antiaérea e lança-foguetes de 1939: som provisório, até chegarem as gravações
   'apc~w2': 'epoch_wheeled',
   'towed_artillery~w2': 'epoch_wheeled',
   'submarine~w2': 'uboat',
+  'frigate~w2': 'destroyer',
   'mobile_aa~w2': 'tracked',
   'rocket_artillery~w2': 'tracked',
 };

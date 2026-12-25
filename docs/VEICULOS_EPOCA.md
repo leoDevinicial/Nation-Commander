@@ -382,5 +382,18 @@ primeiras, o T34 Calliope (tubos finos à vista). Vale o nome pedido: Whizbang. 
 - **Só entra na partida com o arsenal de 1939** (em 1914 o lança-foguetes não existe, `epochArsenal.ts`), como as Forças Especiais.
 - Movimento `tank`. **Sons provisórios**: motor de lagartas e a salva do jogo. Testes em `src/test/lancaFoguetesEpoca.test.ts`.
 
-## 22. Falta
+## 22. Contratorpedeiro de 1939: Yukikaze (`render/models/epochYukikaze.ts`, 25/12)
+Pelas seis imagens enviadas pelo responsável (classe Kagero). Igual para todos os países, nos países em 1939 ou de era 2 (`frigate~w2`); regras
+iguais às do Wickes, inclusive as cargas de profundidade. Letreiro do costado, sol nascente e brasão da proa **não entraram**.
+- **Castelo de proa** (`forecastle`, `FORE`): o costado desce em curva logo atrás da ponte. O `shipHull` só faz convés corrido, então o castelo é uma
+  peça assentada na borda do casco, que devolve um `HullShape` com o convés novo (vigias, âncora e bordas falsas leem dele).
+- **Três torres duplas de 127 mm** (`battery`): uma na proa e duas na popa, a de cima sobre a casa e atirando por cima da de baixo. É o navio como em
+  1940 (a foto em preto e branco); no fim da guerra a segunda torre deu lugar a metralhadoras. Pelo través atiram as três.
+- Ponte em três andares com diretor de tiro e telêmetro, mastros em tripé, chaminés ovais inclinadas (`rakedFunnel`), dois reparos quádruplos de
+  torpedo com escudo, holofote, duas antiaéreas duplas, baleeiras, cargas de profundidade na popa, eixos, hélices e leme. Só dois cabos.
+- Cor da nação: teto das torres, faixa das chaminés, lona da ponte e filete do costado.
+- **Só visual:** torpedos e antiaéreas. **Sons provisórios**: máquinas e lançador do Wickes e o canhão naval do jogo.
+- Balanço `destroyer` (`ShipFloat`). ~6,3 mil triângulos; testes em `src/test/yukikazeEpoca.test.ts`.
+
+## 23. Falta
 As outras versões de 1939 e as peças das melhorias dessa época.
