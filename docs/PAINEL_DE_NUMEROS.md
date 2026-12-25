@@ -54,7 +54,7 @@ de verdade, quando ele existir no Render):
     motivo do fim.
 
 A rota é `GET /stats/details` (`DbDetailsCache`, cache de 30 s). Nomes e mensagens são dados de jogadores, então a chave
-de detalhes não é a pública `HkL665Bn&8D` e não fica no código: só o SHA-256 dela (`PROVISIONAL_DETAILS_KEY_SHA256`); a
+de detalhes não é a pública `HkL665Bn&8D` e não fica no código: só o SHA-256 dela (`DETAILS_KEY_SHA256`); a
 chave foi passada ao responsável em conversa. Ela também abre os números. Com `STATS_TOKEN` definido, só ele abre os
 detalhes. A chave pública continua mostrando só os números.
 

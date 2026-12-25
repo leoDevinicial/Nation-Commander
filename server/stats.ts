@@ -318,10 +318,9 @@ async function listAllUsers(sb: SupabaseClient): Promise<AuthUser[] | null> {
  * Chave de detalhes provisória (07/11): feedbacks e nomes dos comandantes não são públicos como os agregados, então a
  * chave não fica no código, só o SHA-256 dela (o responsável recebeu a chave em conversa). Abre o painel inteiro
  * enquanto `STATS_TOKEN` não existe; com a variável definida, só ela abre os detalhes.
+ * Trocada em 25/12: as duas anteriores se perderam e não valem mais.
  */
-export const PROVISIONAL_DETAILS_KEY_SHA256 = 'c55e945b74b2d06b4d7bc765a9963a4a8dd24276d21176b576f6f3fe8ec92f35';
-/** Segunda chave de detalhes (19/12): a primeira se perdeu; também só pelo SHA-256, passada ao responsável em conversa. */
-export const DETAILS_KEY_SHA256_2 = 'fa99c0d374aa0262407a87fd822e496db59b14e2a6cc9855e6b89e987920a0d7';
+export const DETAILS_KEY_SHA256 = 'dc7d273678e967fdf3eda764365e649d05e748021ea2d0435ee690ce71c55731';
 
 /**
  * Chave provisória (06/11, pedido do responsável enquanto não dá para criar `STATS_TOKEN` no Render): vale só quando a

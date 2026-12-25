@@ -21,7 +21,7 @@ import { RegionTelemetry, regionFromEnv } from './knps/region.ts';
 import { getSupabase, kacSupabaseBackend, recordMatch, verifyAccessToken } from './supabase.ts';
 import { LeaderboardCache } from './leaderboard.ts';
 import { supabaseTournamentBackend, TournamentDesk } from './tournament.ts';
-import { DbDetailsCache, DbStatsCache, DETAILS_KEY_SHA256_2, PROVISIONAL_DETAILS_KEY_SHA256, PROVISIONAL_STATS_TOKEN, StatsGate, matchTally, recentMatches } from './stats.ts';
+import { DbDetailsCache, DbStatsCache, DETAILS_KEY_SHA256, PROVISIONAL_STATS_TOKEN, StatsGate, matchTally, recentMatches } from './stats.ts';
 import { DbInsightsCache } from './insights.ts';
 
 // partidas em andamento sobrevivem a reinícios: Supabase em produção, arquivos no desenvolvimento
@@ -67,7 +67,7 @@ if (config.kacAdminToken && !kacAdmin.enabled) log.warn('KAC_ADMIN_TOKEN curto d
 // sem STATS_TOKEN no Render, vale a chave provisória (stats.ts)
 // detalhes (07/11: feedbacks e últimas partidas com o nome dos comandantes): só o STATS_TOKEN de verdade ou, sem ele, a
 // chave de detalhes provisória (no código fica só o hash). A chave de detalhes também abre os números.
-const detailsHashes = [PROVISIONAL_DETAILS_KEY_SHA256, DETAILS_KEY_SHA256_2].map((h) => Buffer.from(h, 'hex'));
+const detailsHashes = [Buffer.from(DETAILS_KEY_SHA256, 'hex')];
 const beaconGate = new BeaconGate();
 const statsGate = new StatsGate(config.statsToken || PROVISIONAL_STATS_TOKEN, Date.now, config.statsToken ? [] : detailsHashes);
 const detailsGate = config.statsToken ? new StatsGate(config.statsToken) : new StatsGate(undefined, Date.now, detailsHashes);

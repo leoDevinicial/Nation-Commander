@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { DbDetailsCache, DbStatsCache, MatchTally, PROVISIONAL_DETAILS_KEY_SHA256, PROVISIONAL_STATS_TOKEN, RecentMatches, STATS_POLICY, StatsGate, dayKey, dayStartIso } from './stats.ts';
+import { DbDetailsCache, DbStatsCache, MatchTally, DETAILS_KEY_SHA256, PROVISIONAL_STATS_TOKEN, RecentMatches, STATS_POLICY, StatsGate, dayKey, dayStartIso } from './stats.ts';
 
 /** Painel de números (06/11): token, bloqueio por tentativas, dia no horário de Brasília e contagem em memória. */
 describe('Painel /stats', () => {
@@ -54,7 +54,7 @@ describe('Painel /stats', () => {
     const basic = new StatsGate(PROVISIONAL_STATS_TOKEN, Date.now, [hash]);
     expect(basic.check(`Bearer ${key}`, '5.5.5.5')).toBe(200);
     expect(basic.check(`Bearer ${PROVISIONAL_STATS_TOKEN}`, '5.5.5.5')).toBe(200);
-    expect(PROVISIONAL_DETAILS_KEY_SHA256).toMatch(/^[0-9a-f]{64}$/);
+    expect(DETAILS_KEY_SHA256).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('últimas partidas: mais recente primeiro, com limite', () => {
