@@ -36,8 +36,24 @@ export interface EpochArmy {
   puttee: string;
   /** Capote comprido. */
   coat: boolean;
-  /** Traje camuflado do atirador de 1914 (`epochSniper.ts`) no lugar da farda. */
-  suit?: boolean;
+  /** Traje camuflado do atirador no lugar da farda (`epochSniper.ts` em 1914, `epochSmock.ts` em 1939). */
+  suit?: SniperSuit;
+}
+
+export interface LegSizes {
+  thigh: number;
+  ankle: number;
+  sole: number;
+  heel: number;
+  toe: number;
+}
+
+/** As peças de um traje, nos mesmos pivôs da farda (`slot`: qual soldado da dupla). */
+export interface SniperSuit {
+  torso(slot: number): ModelLayers;
+  head(slot: number): ModelLayers;
+  sleeves: ArmDress;
+  legs(u: EpochArmy, leg: LegSizes): { thigh: THREE.BufferGeometry; shin: THREE.BufferGeometry; foot: THREE.BufferGeometry };
 }
 
 /** Mangas próprias nos mesmos ossos (`epochArms`): recebem o comprimento do osso e o lado (1 = direito). */
@@ -562,7 +578,7 @@ function skirt(b: PartBuilder, color: string, inset: number): void {
 /** Pernas: calça bufante, perneira enrolada ou bota de cano alto; com capote, a aba de cada lado vai presa à coxa. */
 export function epochLegs(
   u: EpochArmy,
-  leg: { thigh: number; ankle: number; sole: number; heel: number; toe: number },
+  leg: LegSizes,
 ): { thigh: THREE.BufferGeometry; shin: THREE.BufferGeometry; foot: THREE.BufferGeometry } {
   const o = { ref: [1, 0, 0] as V3, ell: [1, 0.92] as [number, number] };
   const t = new PartBuilder();

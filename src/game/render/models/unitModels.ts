@@ -203,8 +203,8 @@ function eraVariant(type: UnitType, era: number): { from: number; build: () => B
 /** Farda da Grande Guerra do dono (só tropa a pé; o espião segue de sobretudo). */
 const armyFor = (type: UnitType, era: number, owner?: number): EpochArmy | null => {
   const a = UNITS[type].armor === 'infantry' && type !== 'spy' ? epochArmyOf(owner, era) : null;
-  // atirador de 1914: o traje camuflado francês, igual para todos os países
-  return a && type === 'sniper' && a.war === 1 ? sniperArmy(a) : a;
+  // o atirador troca a farda pelo traje camuflado da sua guerra
+  return a && type === 'sniper' ? sniperArmy(a) : a;
 };
 
 /** Veículos próprios da Grande Guerra, por guerra (1 = 1914, 2 = 1939): os mesmos para todos os países. */

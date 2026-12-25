@@ -76,7 +76,23 @@ chave `w1-traje`); 1939 e o jogo normal não mudam. Era peça experimental de at
 - **Tecido:** o pano é uma superfície calculada (`Cloth`): dobras na forma, com costuras e bolsos que acompanham o corpo. A lona sai do
   material, sem textura: `aCamo = PAINTED` (−1) liga em `withCamo` as demãos de tinta, os salpicos, a trama e o relevo das ondas
   (`clothH`), que somem com a distância. Nenhuma outra tropa entra nesse ramo.
-- 6.226 triângulos na dupla (teto de 6.300). Teste em `src/test/atiradorEpoca.test.ts`.
+- 6.226 triângulos na dupla (teto de 6.300). Teste em `src/test/atiradorEpoca.test.ts` (os dois trajes).
+
+### Tarnhemd do atirador de 1939 (25/12, pelas duas fotos e a descrição do responsável)
+
+`render/models/epochSmock.ts`. Atirador e observador da Segunda Guerra vestem a túnica com capuz e véu em Sumpfmuster 43, a mesma
+para todos os países, por cima da **calça e das botas da farda de cada um**. O Mosin-Nagant segue.
+
+- **Das fotos e da descrição:** túnica larga de vestir pela cabeça, V do peito fechado por cordão em X, pontas do cordão do capuz,
+  aberturas verticais no peito com o avesso claro, cintura franzida com o cadarço verde caído, mangas largas com a faixa do punho,
+  forro claro no capuz. Fosca e rústica; **nada de ghillie** (folhas, franjas, fios) nem correias por cima: a estampa é a protagonista.
+- **Estampa** (`SWAMP`, −2, em `withCamo`): fundo bege, verde de borda esfumada, marrom de quina viva e o chuvisco de riscos em pé. Os
+  centésimos abaixo de −2 deslocam o desenho, para as peças e os dois soldados não se repetirem. A de 1944 tem bordas mais difusas:
+  não é esta. As fontes abertas divergem no detalhe; o estudo de Daniel Peterson citado pelo responsável não foi consultado.
+- **Decisão nossa:** o véu escuro fecha o capuz (sem rosto); cor da nação no lenço da gola, atrás do cordão, e nas braçadeiras; a aba
+  da túnica vai presa à coxa, para acompanhar o passo e o joelho no chão.
+- Corte e costura comuns aos dois trajes em `epochCloth.ts`; peças ligadas por `EpochArmy.suit` (`SniperSuit`). Cerca de 5 mil
+  triângulos na dupla.
 
 ## 4. Equipe de Metralhadora (23/12)
 `UNITS.machine_gun` (`epochOnly`), Base Militar, sem pesquisa. Vickers pelas três fotos do responsável.

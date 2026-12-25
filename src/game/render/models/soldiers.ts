@@ -6,7 +6,6 @@ import { HEAD_COLORS, type HeadLook } from './headgear.ts';
 import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, ring, slab, tube, type V3 } from './soldierPrims.ts';
 import { pilotArms, pilotHead, pilotLegs, pilotTorso, type VestKind } from './pilotSoldier.ts';
-import { SNIPER_SLEEVES, sniperHead, sniperLegs, sniperTorso } from './epochSniper.ts';
 import { antiTankRifle, barRifle, boltRifle, currentArmy, epochArms, epochHead, epochLegs, epochTorso, garandRifle, mannlicherRifle, mosinRifle, panzerschreck, SCHRECK_TUBE, schreckRocket, stg44, type EpochArmy, type EpochLoad } from './epochSoldier.ts';
 import { bren2, GUN_METAL, hk416, launcher, LENS, marksmanRifle, POLYMER, rocketCase, RPG_Y, RPG_Z } from './weapons.ts';
 
@@ -772,7 +771,7 @@ export const NECK: V3 = [0, 0.33, 0];
 const HEAD_LIFT = 0.012;
 
 /** Cabeça da Grande Guerra no mesmo pivô. */
-const epochHeadPart = (u: EpochArmy, slot = 0): ModelLayers => onNeck(u.suit ? sniperHead(slot) : epochHead(u));
+const epochHeadPart = (u: EpochArmy, slot = 0): ModelLayers => onNeck(u.suit ? u.suit.head(slot) : epochHead(u));
 // padrão novo (19/12, `pilotSoldier.ts`): cabeça facetada, cobertura camuflada (menos o chapéu do espião)
 const headPart = (look: HeadLook): ModelLayers => onNeck(pilotHead(look));
 
@@ -841,7 +840,7 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
   const load: EpochLoad = kit === 'rifle' || kit === 'sf' ? (slot === 1 ? 'roll' : slot === 2 ? 'light' : 'pack') : kit === 'loader' ? (u.war === 2 ? 'none' : 'pack') : kit === 'gunner' || kit === 'mg_gunner' || kit === 'mg_loader' ? 'none' : 'light';
   const arms = (hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => V3, loose = false): { arms: ArmBuild; muzzle: V3 } => {
     let muzzle: V3 = [0.5, 0, 0];
-    const built = epochArms(u, SHOULDER_JOINT, hands, (b) => void (muzzle = held(b)), loose, u.suit ? SNIPER_SLEEVES : undefined);
+    const built = epochArms(u, SHOULDER_JOINT, hands, (b) => void (muzzle = held(b)), loose, u.suit?.sleeves);
     return { arms: built, muzzle };
   };
   const slung = (b: PartBuilder) => slungRifle(b, u.webDark, (g) => void (u.war === 2 ? garandRifle(g, [-0.1, 0, 0]) : boltRifle(g, [-0.1, 0, 0], u.war)));
@@ -850,7 +849,7 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
     torso: `${kit}:${slot}`,
     arms: a,
     carry,
-    buildTorso: () => (u.suit ? sniperTorso(slot) : epochTorso(u, load, extras)),
+    buildTorso: () => (u.suit ? u.suit.torso(slot) : epochTorso(u, load, extras)),
     buildArms,
     bolt: a === 'rifle' ? BOLT.rifle : a === 'at' ? BOLT.at : a === 'marksman' ? (u.war === 1 ? BOLT.straight : BOLT.scoped) : undefined,
   });
@@ -1138,7 +1137,7 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
   const def = kitDef(kit, slot);
   // pernas do padrão novo (19/12) nos militares; o espião segue com calça social e sapato, só facetados
   const army = kit === 'spy' ? null : currentArmy();
-  const legsOf = () => (army ? (army.suit ? sniperLegs(LEG) : epochLegs(army, LEG)) : def.uniform === 'spy' ? buildLegs(uniformOf('spy'), false) : pilotLegs(uniformOf(def.uniform), LEG));
+  const legsOf = () => (army ? (army.suit ? army.suit.legs(army, LEG) : epochLegs(army, LEG)) : def.uniform === 'spy' ? buildLegs(uniformOf('spy'), false) : pilotLegs(uniformOf(def.uniform), LEG));
   const hip: V3 = [x, HIP_Y, z];
   if (!collect) {
     // parado: arma baixa, pernas retas (cada peça na sua pose de repouso, fundidas)

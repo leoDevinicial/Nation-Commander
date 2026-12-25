@@ -68,8 +68,8 @@ describe('infantaria da Grande Guerra', () => {
           const box = new THREE.Box3();
           for (const p of stillSoldiers(unitModel(t, era, o).motion.soldiers!)) {
             const camo = p.layers.body.getAttribute('aCamo');
-            // só o traje pintado do atirador de 1914 (atiradorEpoca.test.ts)
-            if (camo && !(t === 'sniper' && era === 1)) for (let i = 0; i < camo.count; i++) expect(camo.getX(i)).toBe(0);
+            // só os trajes camuflados do atirador (atiradorEpoca.test.ts)
+            if (camo && t !== 'sniper') for (let i = 0; i < camo.count; i++) expect(camo.getX(i)).toBe(0);
             const g = p.layers.body.clone().applyMatrix4(p.matrix);
             g.computeBoundingBox();
             box.union(g.boundingBox!);
