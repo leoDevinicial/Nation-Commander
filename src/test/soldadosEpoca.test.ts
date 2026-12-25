@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { SHOT_SPEED, shotImpacts } from '../../shared/sim/ballistics.ts';
 import { TICK_RATE, UNITS, type UnitType } from '../../shared/sim/config.ts';
 import { GREAT_WAR_NATIONS, greatWarId, secondWarPaths } from '../../shared/data/greatWar.ts';
-import { EPOCH_UNIFORMS, epochArmy, mosinRifle, setEpochArmies, stg44, type EpochHelmet } from '../game/render/models/epochSoldier.ts';
+import { barRifle, EPOCH_UNIFORMS, epochArmy, mosinRifle, setEpochArmies, stg44, type EpochHelmet } from '../game/render/models/epochSoldier.ts';
 import { PartBuilder } from '../game/render/models/kit.ts';
 import { LEG, recruitMotion, stillSoldiers, WEAPON_PROFILES } from '../game/render/models/soldiers.ts';
 import { disposeUnitModels, recruitModel, unitModel, unitModelKey } from '../game/render/models/unitModels.ts';
@@ -83,7 +83,7 @@ describe('infantaria da Grande Guerra', () => {
 
   it('a boca do fuzil fica na ponta do cano', () => {
     setEpochArmies(['W1-GBR']);
-    for (const t of ['infantry', 'at_infantry', 'sniper'] as UnitType[])
+    for (const t of ['infantry', 'at_infantry', 'sniper', 'special_forces'] as UnitType[])
       for (const era of [1, 2]) {
         const m = unitModel(t, era, 0).motion.soldiers!;
         const def = m.soldiers.find((s) => s.weapon.kick > 0)!;
@@ -116,6 +116,26 @@ describe('infantaria da Grande Guerra', () => {
     expect(max.x - min.x).toBeGreaterThan(0.57);
     expect(max.x - min.x).toBeLessThan(0.62);
     expect(min.y).toBeLessThan(-0.16);
+    expect(tris(g)).toBeLessThan(560);
+  });
+
+  it('as Forças Especiais de 1939 levam a BAR: automática, comprida, com o carregador reto', () => {
+    setEpochArmies(['W2-GBR', 'W1-GBR']);
+    for (const s of unitModel('special_forces', 1, 0).motion.soldiers!.soldiers) {
+      expect(s.weapon).toBe(WEAPON_PROFILES.bar);
+      expect(s.bolt).toBeUndefined();
+    }
+    expect(unitModel('special_forces', 1, 1).motion.soldiers!.soldiers[0]!.weapon).toBe(WEAPON_PROFILES.rifle);
+    const b = new PartBuilder();
+    const muzzle = barRifle(b, [0, 0, 0]);
+    const g = b.build();
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox!;
+    // 1.194 mm na escala do soldado; o carregador desce menos que o da STG44
+    expect(max.x - min.x).toBeCloseTo(0.728, 1);
+    expect(max.x).toBeCloseTo(muzzle[0], 2);
+    expect(min.y).toBeLessThan(-0.09);
+    expect(min.y).toBeGreaterThan(-0.13);
     expect(tris(g)).toBeLessThan(560);
   });
 

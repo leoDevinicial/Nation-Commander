@@ -1299,6 +1299,67 @@ export function stg44(b: PartBuilder, o: V3): V3 {
 }
 
 /**
+ * BAR das Forças Especiais de 1939, pelas três fotos enviadas pelo responsável (1 px da primeira = 0,000755, os 1.194 mm
+ * da arma na escala do soldado): coronha de nogueira, caixa alta de aço usinado com o degrau da alça de mira, janela de
+ * ejeção clara, carregador reto de 20 tiros, telha grossa de madeira com o quadriculado e o tubo do gás embaixo do cano.
+ * Sem o bipé (o da segunda foto era tirado para andar leve) e sem as marcações da arma real.
+ */
+const BAR = {
+  wood: paint('#74412a', 'polymer'),
+  check: paint('#452619', 'polymer'),
+  steel: paint('#565a5e', 'gunmetal'),
+  light: paint('#8d8f8e', 'metal'),
+  dark: paint('#33363a', 'gunmetal'),
+  mag: paint('#27303a', 'gunmetal'),
+  rib: paint('#3b4650', 'gunmetal'),
+};
+export function barRifle(b: PartBuilder, o: V3): V3 {
+  const K = 0.000755;
+  // da foto (pixels; a linha do cano em y = 209) para a arma
+  const p = (x: number, y: number): [number, number] => [(x - 13) * K, (209 - y) * K * 1.1];
+  const at = (x: number, y: number, z = 0): V3 => [o[0] + (x - 13) * K, o[1] + (209 - y) * K * 1.1, o[2] + z];
+  const side = (pts: [number, number][], depth: number, color: string): void => void b.side(pts.map(([x, y]) => p(x, y)).reverse(), depth, color, o);
+  const X: V3 = [0, 0, Math.PI / 2];
+  const { wood, check, steel, light, dark, mag, rib } = BAR;
+  const F = fine();
+  // coronha caída, com a soleira de aço e a barriga atrás do gatilho
+  side(F ? [[15, 231], [150, 224], [204, 222], [242, 258], [214, 282], [188, 279], [110, 300], [34, 324], [28, 322]] : [[15, 231], [204, 222], [242, 258], [208, 282], [186, 279], [30, 324]], 0.03, wood);
+  box(b, 0.005, 0.077, 0.031, dark, at(20, 277), [0, 0, 0.14]);
+  // caixa: pescoço inclinado, corpo alto e o degrau antes da janela de ejeção
+  side([[192, 225], [240, 199], [306, 199], [322, 186], [356, 186], [366, 194], [434, 194], [434, 254], [262, 254], [234, 260]], 0.035, steel);
+  box(b, 70 * K, 13 * K, 0.0365, light, at(385, 206));
+  // alça de mira
+  side([[242, 200], [246, 181], [292, 184], [292, 200]], 0.02, dark);
+  // guarda-mato e a base do gatilho
+  side([[300, 252], [344, 252], [344, 279], [300, 279]], 0.027, dark);
+  box(b, 48 * K, 0.005, 0.014, dark, at(282, 278));
+  box(b, 0.005, 0.02, 0.014, dark, at(260, 266), [0, 0, -0.25]);
+  // carregador reto, com o fundo inclinado e a estria mais clara
+  side([[344, 250], [413, 250], [413, 317], [344, 332]], 0.024, mag);
+  side([[384, 254], [398, 254], [398, 317], [384, 320]], 0.0265, rib);
+  // telha grossa de madeira com o painel quadriculado
+  side([[432, 203], [616, 203], [633, 213], [633, 243], [624, 255], [432, 251]], 0.041, wood);
+  side([[474, 209], [571, 209], [571, 247], [474, 247]], 0.0425, check);
+  // cano, tubo do gás e a braçadeira que os une
+  cyl(b, 0.0088, 0.0098, 270 * K, dark, at(760, 209), X, F ? 7 : 5);
+  cyl(b, 0.0076, 0.0076, 178 * K, steel, at(718, 231), X, F ? 6 : 5);
+  box(b, 19 * K, 0.032, 0.021, steel, at(784, 219));
+  // massa de mira e o quebra-chamas
+  side([[879, 202], [899, 202], [894, 181], [884, 181]], 0.01, dark);
+  cyl(b, 0.0108, 0.0108, 22 * K, steel, at(888, 209), X, F ? 7 : 5);
+  cyl(b, 0.0098, 0.0104, 82 * K, dark, at(937, 209), X, F ? 8 : 6);
+  if (F) {
+    // gatilho, tambor da alça, pinos da caixa, fundo do carregador e a argola da bandoleira
+    box(b, 0.004, 0.015, 0.005, light, at(288, 265), [0, 0, 0.2]);
+    cyl(b, 0.0062, 0.0062, 0.026, steel, at(253, 188), [Math.PI / 2, 0, 0], 7);
+    for (const [x, y] of [[322, 234], [424, 243], [336, 268]] as const) cyl(b, 0.004, 0.004, 0.0365, light, at(x, y), [Math.PI / 2, 0, 0], 6);
+    box(b, 70 * K, 0.005, 0.027, dark, at(379, 324), [0, 0, 0.2]);
+    box(b, 0.009, 0.013, 0.006, light, at(622, 260));
+  }
+  return at(978, 209);
+}
+
+/**
  * Fuzil antitanque Godsal, pela foto de referência do responsável (1 px da foto = 0,000824): cano comprido e nu, culatra
  * recuada sobre a coronha de madeira escura, punho reto de madeira, alça na base do cano e a boca em corneta com dois
  * discos. Não tem bipé nem carregador à mostra.

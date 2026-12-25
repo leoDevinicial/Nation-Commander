@@ -69,7 +69,7 @@ export type Volumes = Record<Channel | 'master', number>;
 export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.35, ui: 0.7, ambient: 0.5, combat: 0.8, production: 0.6 };
 
 export type UiSound = 'click' | 'confirm' | 'error' | 'alert' | 'success' | 'hold' | 'herald' | 'warning' | 'attack' | 'era';
-export type CombatSound = 'rifle' | 'bolt_rifle' | 'stg44' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'pershing_gun' | 'pershing_go' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'biplane' | 'biplane_takeoff' | 'epoch_bomber' | 'epoch_bomber_takeoff' | 'b17' | 'b17_takeoff' | 'zeppelin_pass' | 'epoch_recon' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'belleville_mg' | 'biplane_mg' | 'depth_launcher' | 'u35_hit' | 'vickers_mg' | 'krupp_m1914' | 'mannlicher' | 'naval_gun' | 'coast_gun' | 'siege_howitzer' | 'battleship_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
+export type CombatSound = 'rifle' | 'bolt_rifle' | 'stg44' | 'bar' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'pershing_gun' | 'pershing_go' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'biplane' | 'biplane_takeoff' | 'epoch_bomber' | 'epoch_bomber_takeoff' | 'b17' | 'b17_takeoff' | 'zeppelin_pass' | 'epoch_recon' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'belleville_mg' | 'biplane_mg' | 'depth_launcher' | 'u35_hit' | 'vickers_mg' | 'krupp_m1914' | 'mannlicher' | 'naval_gun' | 'coast_gun' | 'siege_howitzer' | 'battleship_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
 /**
  * Só os sons grandes abaixam a música, e pouco (fração do volume dela). Tiro de fuzil, metralhadora e canhão leve não
  * mexem nela. A música não passa por filtro nem compressor (2.0.2): o som dela é o da faixa, só o volume muda.
@@ -152,6 +152,7 @@ const PRIORITY: Record<CombatSound, number> = {
   rifle: 1,
   bolt_rifle: 1,
   stg44: 1,
+  bar: 1,
   heavy_rifle: 2,
   sniper: 2,
   tower: 1,
@@ -391,6 +392,8 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
   bolt_rifle: { files: SFX.mg, gain: 0.5, rate: 0.82, rounds: [2, 3], interval: 0.13 },
   // STG44 (infantaria de 1939): provisório, até a gravação própria; rajada mais lenta e grave que a do fuzil de hoje
   stg44: { files: SFX.mg, gain: 0.44, rate: 0.9, rounds: [3, 4], interval: 0.11 },
+  // BAR (Forças Especiais de 1939): provisório, até a gravação própria; mais lenta e grave que a STG44
+  bar: { files: SFX.mg, gain: 0.5, rate: 0.8, rounds: [2, 3], interval: 0.133 },
   heavy_rifle: { files: SFX.godsal, gain: 1.25 },
   // sniper: um disparo só, bem mais pesado que o tiro do fuzil (a cauda de campo aberto já vem gravada)
   sniper: { files: SFX.sniper, gain: 1.75 },
@@ -617,6 +620,7 @@ const POST: Partial<Record<CombatSound, PostClass>> = {
   rifle: GUN,
   bolt_rifle: GUN,
   stg44: GUN,
+  bar: GUN,
   heavy_rifle: GUN,
   // sniper (17/12): um tiro só, que rola longe pelo terreno
   sniper: { ...GUN, wet: 0.12, echo: 0.28, sub: 0.1 },
@@ -1415,6 +1419,7 @@ export class AudioService {
       // as armas de 1914 caem aqui quando a gravação não carregou
       case 'bolt_rifle':
       case 'stg44':
+      case 'bar':
       case 'belleville_mg':
       case 'biplane_mg':
       case 'vickers_mg':

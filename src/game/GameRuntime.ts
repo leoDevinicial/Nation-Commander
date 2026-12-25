@@ -2082,9 +2082,11 @@ export class GameRuntime {
           // fuzil: um ou dois tiros; metralhadora: rajada curta de três
           // fuzil de ferrolho da Grande Guerra: um tiro só por soldado
           // STG44 da infantaria de 1939: rajada curta, a ~550 tiros por minuto
+          // BAR das Forças Especiais de 1939: rajada de dois ou três, a ~450 tiros por minuto
           const stg = w === WEAPON_PROFILES.assault;
-          const n = stg ? (Math.random() < 0.35 ? 4 : 3) : w === WEAPON_PROFILES.mg ? 3 : this.isEpoch ? 1 : Math.random() < 0.4 ? 2 : 1;
-          const gap = stg ? 0.11 : w === WEAPON_PROFILES.mg ? 0.07 : 0.1 + Math.random() * 0.04;
+          const bar = w === WEAPON_PROFILES.bar;
+          const n = stg ? (Math.random() < 0.35 ? 4 : 3) : bar ? (Math.random() < 0.5 ? 3 : 2) : w === WEAPON_PROFILES.mg ? 3 : this.isEpoch ? 1 : Math.random() < 0.4 ? 2 : 1;
+          const gap = stg ? 0.11 : bar ? 0.133 : w === WEAPON_PROFILES.mg ? 0.07 : 0.1 + Math.random() * 0.04;
           for (let k = 0; k < n; k++) this.effects.bullet(from, aim(), { delay: k * gap, dir });
           return { rounds: n, gap: gap / this.speed };
         }
@@ -5068,7 +5070,9 @@ export class GameRuntime {
                                   ? 'heavy_rifle'
                                   : attacker.visual.model.motion.soldiers?.soldiers[0]?.weapon === WEAPON_PROFILES.assault
                                     ? 'stg44'
-                                    : 'bolt_rifle'
+                                    : attacker.visual.model.motion.soldiers?.soldiers[0]?.weapon === WEAPON_PROFILES.bar
+                                      ? 'bar'
+                                      : 'bolt_rifle'
                                 : 'rifle'
           : this.buildings.get(e.attackerId)?.snap.type === 'mg_nest'
             ? 'vickers_mg'

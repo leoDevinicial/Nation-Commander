@@ -6,7 +6,7 @@ import { HEAD_COLORS, type HeadLook } from './headgear.ts';
 import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, ring, slab, tube, type V3 } from './soldierPrims.ts';
 import { pilotArms, pilotHead, pilotLegs, pilotTorso, type VestKind } from './pilotSoldier.ts';
-import { antiTankRifle, boltRifle, currentArmy, epochArms, epochHead, epochLegs, epochTorso, mannlicherRifle, mosinRifle, stg44, type EpochArmy, type EpochLoad } from './epochSoldier.ts';
+import { antiTankRifle, barRifle, boltRifle, currentArmy, epochArms, epochHead, epochLegs, epochTorso, mannlicherRifle, mosinRifle, stg44, type EpochArmy, type EpochLoad } from './epochSoldier.ts';
 import { bren2, GUN_METAL, hk416, launcher, LENS, marksmanRifle, POLYMER, rocketCase, RPG_Y, RPG_Z } from './weapons.ts';
 
 /**
@@ -237,6 +237,8 @@ export const WEAPON_PROFILES = {
   rifle: { freq: 13, damp: 0.72, heave: 0.9, kick: 5.4, back: 0.06, rest: 0.6, shove: 2.4 },
   // STG44 (infantaria de 1939): pesada, com o cartucho curto; coice brando, em rajada
   assault: { freq: 11, damp: 0.74, heave: 1, kick: 4.2, back: 0.05, rest: 0.6, shove: 1.9 },
+  // BAR (Forças Especiais de 1939): quase 9 kg e cartucho inteiro de fuzil; anda pesada e cada tiro empurra
+  bar: { freq: 9.5, damp: 0.72, heave: 1.15, kick: 4.8, back: 0.058, rest: 0.66, shove: 2.2 },
   carbine: { freq: 15, damp: 0.78, heave: 0.75, kick: 4.8, back: 0.055, rest: 0.55, shove: 2.1 },
   mg: { freq: 8.5, damp: 0.68, heave: 1.3, kick: 4.6, back: 0.06, rest: 0.75, shove: 2 },
   at: { freq: 7.5, damp: 0.85, heave: 0.6, kick: 8, back: 0.085, rest: 0.85, shove: 1.7 },
@@ -573,6 +575,8 @@ const MARKSMAN_HANDS = { r: [0.205, 0.004, 0.07] as V3, l: [0.42, 0.016, 0.062] 
 const GRIPS_POSE = { r: [GRIP_HANDS.x, GRIP_HANDS.y, GRIP_HANDS.half] as V3, l: [GRIP_HANDS.x, GRIP_HANDS.y, -GRIP_HANDS.half] as V3, er: [0.03, -0.14, 0.19] as V3, el: [0.03, -0.14, -0.19] as V3 };
 /** STG44: a mão direita no punho inclinado e a esquerda na telha, à frente do carregador comprido. */
 const STG_HANDS = { r: [0.216, -0.002, 0.07] as V3, l: [0.418, 0.028, 0.062] as V3, er: [0.05, -0.125, 0.2] as V3, el: [0.22, -0.095, -0.05] as V3 };
+/** BAR: a mão direita no pescoço da coronha e a esquerda embaixo da telha grossa. */
+const BAR_HANDS = { r: [0.196, 0.008, 0.07] as V3, l: [0.42, 0.016, 0.064] as V3, er: [0.05, -0.125, 0.2] as V3, el: [0.22, -0.1, -0.05] as V3 };
 const BREN_BUTT: V3 = [0.035, 0.062, 0.068];
 const BREN_HANDS = { r: [0.18, 0.012, 0.068] as V3, l: [0.33, 0.034, 0.064] as V3, er: [0.05, -0.12, 0.2] as V3, el: [0.19, -0.09, -0.05] as V3 };
 /** Metralhadora: mais pesada, a mão esquerda segura por baixo, perto da caixa. */
@@ -824,7 +828,7 @@ const BOLT = {
 
 /**
  * As mesmas funções com a farda, o equipamento e as armas da Grande Guerra (23/12, `epochSoldier.ts`): fuzil de ferrolho
- * para quase todos, a STG44 da Infantaria de 1939, o de luneta para o atirador e o fuzil antitanque; nada de colete, rádio de mochila ou detector.
+ * para quase todos, a STG44 da Infantaria e a BAR das Forças Especiais de 1939, o de luneta para o atirador e o fuzil antitanque; nada de colete, rádio de mochila ou detector.
  */
 function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
   const load: EpochLoad = kit === 'rifle' || kit === 'sf' ? (slot === 1 ? 'roll' : slot === 2 ? 'light' : 'pack') : kit === 'loader' ? 'pack' : kit === 'gunner' || kit === 'mg_gunner' || kit === 'mg_loader' ? 'none' : 'light';
@@ -898,6 +902,8 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
     case 'rifle':
       if (u.war === 2) return def('assault', -0.42, () => arms(STG_HANDS, (b) => stg44(b, RIFLE_BUTT)));
       return def('rifle', -0.42, rifle);
+    case 'sf':
+      return u.war === 2 ? def('bar', -0.44, () => arms(BAR_HANDS, (b) => barRifle(b, RIFLE_BUTT))) : def('rifle', -0.42, rifle);
     default:
       return def('rifle', -0.42, rifle);
   }
