@@ -2132,13 +2132,15 @@ export interface ProjectDef {
   effect: string;
   growth: number;
   buildSeconds?: number;
+  /** Nome na partida, quando não é o do prédio comum. */
+  label?: string;
 }
 /**
  * Construções que só na Segunda Grande Guerra são Grande Projeto (25/12, pedido do responsável): o míssil balístico era
  * novidade. No jogo normal seguem comuns. O silo só entra na partida quando o arsenal de 1939 abrir (`epochArsenal.ts`).
  */
 const PROJECTS_1939: Partial<Record<BuildingType, ProjectDef>> = {
-  missile_silo: { usdShare: 0.3, effect: 'Constrói e guarda até 2 mísseis balísticos', growth: 0, buildSeconds: 150 },
+  missile_silo: { usdShare: 0.3, effect: 'Constrói e guarda até 2 foguetes V-2', growth: 0, buildSeconds: 150, label: 'Base de Foguetes V-2' },
 };
 /** O Grande Projeto deste tipo para uma nação na guerra `war` (`Simulation.warOf`; 0 = jogo normal). */
 export const projectOf = (type: BuildingType, war: 0 | 1 | 2 = 0): ProjectDef | undefined => BUILDINGS[type].project ?? (war === 2 ? PROJECTS_1939[type] : undefined);
@@ -2181,7 +2183,7 @@ export function scaleCostBy(c: Cost, mul: number): Cost {
  * Prédios que ocupam mais terreno na Grande Guerra (23/12, pedido do responsável): o mapa Europa é bem maior. O tamanho
  * fica no próprio prédio (`Building.size`, só quando difere), então a partida salva de antes segue com o dela.
  */
-const EPOCH_SIZE: Partial<Record<BuildingType, number>> = { port: 4, barracks: 3 };
+const EPOCH_SIZE: Partial<Record<BuildingType, number>> = { port: 4, barracks: 3, missile_silo: 4 };
 /** Lado (células) de um prédio novo deste tipo na partida. */
 export const sizeIn = (type: BuildingType, epoch?: boolean): number => (epoch ? EPOCH_SIZE[type] : undefined) ?? BUILDINGS[type].size;
 /** Lado (células) de um prédio que já existe. */

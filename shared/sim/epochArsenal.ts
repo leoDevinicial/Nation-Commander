@@ -93,6 +93,7 @@ export const TECH_LABEL_1914: Partial<Record<TechId, string>> = {
   automation: 'Produção em série',
   advanced_drilling: 'Perfuração rotativa',
   modular_construction: 'Peças pré-montadas',
+  ballistic_missiles: 'Foguetes de longo alcance',
 };
 
 /** Pré-requisitos de 1914 onde os de hoje não fazem sentido (a bala de aço pede siderurgia, não rádio). */

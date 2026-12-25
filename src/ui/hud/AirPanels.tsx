@@ -14,7 +14,7 @@ import { CardButton } from './CardButton.tsx';
 import { audio } from '../../game/audio/AudioService.ts';
 import { effectiveEra, effectiveFund, effectiveTechs, timeText } from '../../state/sandbox.ts';
 import { NEVER, aircraftEra } from '../../../shared/sim/eras.ts';
-import { aircraftLabel, isGreatWarMatch, useGreatWarMatch } from '../epoch/arsenal.ts';
+import { aircraftLabel, isGreatWarMatch, isV2, useGreatWarMatch } from '../epoch/arsenal.ts';
 
 const ICON: Record<AircraftType, LucideIcon> = { fighter: Plane, bomber: Bomb, recon: Telescope, transport: Package, drone: Send, airlifter: PersonStanding, zeppelin: Cloudy };
 
@@ -288,7 +288,7 @@ export function SiloInfo({ b }: { b: SelectedBuildingInfo }) {
   return (
     <div className="mt-1.5 text-xs">
       <div className="text-ink-400">
-        Mísseis no silo: <span className="font-mono text-ink-100">{silo?.missiles ?? 0}</span>/{MISSILE.capacityPerSilo}
+        {isV2() ? 'Foguetes prontos' : 'Mísseis no silo'}: <span className="font-mono text-ink-100">{silo?.missiles ?? 0}</span>/{MISSILE.capacityPerSilo}
         {(silo?.nuclear ?? 0) > 0 && <span className="text-red-300"> (☢ {silo!.nuclear} nuclear)</span>}
         {silo && silo.building > 0 && (
           <span>
@@ -308,7 +308,7 @@ export function SiloInfo({ b }: { b: SelectedBuildingInfo }) {
               <Bar value={active.progress} tone={active.state === 'flight' ? 'bg-red-400' : 'bg-brass-400'} /> {Math.round(active.progress * 100)}%
             </div>
           )}
-          {active.state === 'armed' && <div className="mt-0.5 text-[11px]">Segure o botão vermelho para autorizar, ou aborte para devolver o míssil ao silo.</div>}
+          {active.state === 'armed' && <div className="mt-0.5 text-[11px]">Segure o botão vermelho para autorizar, ou aborte para devolver o {isV2() ? 'foguete à base' : 'míssil ao silo'}.</div>}
         </div>
       )}
       {last && (last.state === 'impact' || last.state === 'intercepted' || last.state === 'aborted') && (
@@ -349,20 +349,21 @@ export function SiloButtons({ b, runtime }: { b: SelectedBuildingInfo; runtime: 
   const silo = air?.silos.find((x) => x.id === b.id);
   const active = (air?.launches ?? []).find((l) => l.siloId === b.id && l.owner === mySlot && (l.state === 'preparing' || l.state === 'armed' || l.state === 'launching'));
   const missiles = silo?.missiles ?? 0;
+  const v2 = isV2();
   const full = missiles + (active ? 1 : 0) >= MISSILE.capacityPerSilo;
   const buildBlock = !(ctx.techs as readonly string[]).includes(MISSILE.tech)
     ? 'exige pesquisa'
     : silo && silo.building > 0
       ? 'em produção'
       : full
-        ? 'silo cheio'
+        ? v2 ? 'base cheia' : 'silo cheio'
         : !canAfford(ctx.resources, MISSILE.cost)
           ? 'recursos insuficientes'
           : ctx.fund !== null && ctx.fund < MISSILE.usd
             ? 'verba insuficiente'
             : null;
   const nukes = silo?.nuclear ?? 0;
-  const prepBlock = missiles - nukes < 1 ? 'sem míssil' : active ? 'em andamento' : null;
+  const prepBlock = missiles - nukes < 1 ? (v2 ? 'sem foguete' : 'sem míssil') : active ? 'em andamento' : null;
   const gen = buildingEffects('missile_silo', b.level).missileGen;
   const spec = missileSpec(gen);
   const hasNukeTech = (ctx.techs as readonly string[]).includes(NUCLEAR.tech);
@@ -382,11 +383,11 @@ export function SiloButtons({ b, runtime }: { b: SelectedBuildingInfo; runtime: 
     <>
       <CardButton
         icon={<Rocket size={20} />}
-        label="Produzir míssil"
+        label={v2 ? 'Produzir V-2' : 'Produzir míssil'}
         blocked={buildBlock !== null}
         short={buildBlock}
         onClick={() => (buildBlock ? warn(`Míssil: ${buildBlock}`) : runtime.send({ type: 'build_missile', buildingId: b.id }))}
-        title={`${gen >= 2 ? 'Míssil pesado de nova geração' : 'Míssil balístico'}: ${formatUsd(MISSILE.usd)} + materiais · ${timeText(MISSILE.buildSeconds)} · dano ${spec.damage} em área (raio ${String(spec.radius).replace('.', ',')}), interceptável pela antiaérea do alvo${gen >= 2 ? ' (mais difícil de interceptar)' : ''}.`}
+        title={`${v2 ? (gen >= 2 ? 'Foguete V-2 aperfeiçoado' : 'Foguete V-2') : gen >= 2 ? 'Míssil pesado de nova geração' : 'Míssil balístico'}: ${formatUsd(MISSILE.usd)} + materiais · ${timeText(MISSILE.buildSeconds)} · dano ${spec.damage} em área (raio ${String(spec.radius).replace('.', ',')}), interceptável pela antiaérea do alvo${gen >= 2 ? ' (mais difícil de interceptar)' : ''}.`}
       >
         <CostLabel cost={MISSILE.cost} have={ctx.resources} compact />
       </CardButton>
@@ -423,7 +424,7 @@ export function SiloButtons({ b, runtime }: { b: SelectedBuildingInfo; runtime: 
         />
       )}
       {active && (active.state === 'preparing' || active.state === 'armed') && (
-        <CardButton icon={<OctagonX size={20} />} label="Abortar" onClick={() => runtime.send({ type: 'missile_abort', launchId: active.id })} title="Aborta o lançamento: o míssil volta ao silo." />
+        <CardButton icon={<OctagonX size={20} />} label="Abortar" onClick={() => runtime.send({ type: 'missile_abort', launchId: active.id })} title={v2 ? 'Aborta o lançamento: o foguete volta à base.' : 'Aborta o lançamento: o míssil volta ao silo.'} />
       )}
       {active?.state === 'armed' && <HoldToConfirm label="Autorizar lançamento" onConfirm={() => runtime.send({ type: 'missile_authorize', launchId: active.id })} />}
     </>

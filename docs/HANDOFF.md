@@ -27,6 +27,9 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**25/12 (Segunda Guerra: Base de Foguetes V-2):** o silo vira Grande Projeto só em 1939, com o V-2, a carreta que o ergue e a decolagem (`docs/VEICULOS_EPOCA.md`,
+seções 27 e 28; sons provisórios). Fechado até o arsenal de 1939 abrir. Em aberto: interceptação do V-2 e o que entra no lugar do zepelim.
+
 **25/12 (Segunda Guerra: Humber, leFH 18M e Tipo XXI):** blindado, obuseiro (com caminhão próprio) e submarino de 1939 (`docs/VEICULOS_EPOCA.md`, seção 18). Sons
 provisórios. **Não publicar** (surpresa). Depois: caça Zero e reconhecimento P-38 (seção 19), também com som
 provisório, e a antiaérea Wirbelwind (seção 20, idem). Lança-foguetes T40 Whizbang (seção 21), que só entra com o arsenal de 1939. Contratorpedeiro Yukikaze (seção 22), pesqueiro Changri-lá (seção 23, com as datas certas; também no jornal do modo), cargueiro Thistlegorm (seção 24), encouraçado King George V (seção 25) e lancha de desembarque Higgins com rampa que baixa (seção 26). Os modelos escolhidos para 1939 estão feitos; faltam gravações, peças das melhorias e a abertura do arsenal de 1939. O M1 dos engenheiros é mesmo o Garand (confirmado). Atirador com traje próprio nas duas guerras: camuflado francês em 1914 e Tarnhemd Sumpfmuster 43 em 1939 (`docs/INFANTARIA_EPOCA.md`, seção 3), com o pano que se move por molas e, em 1939, rosto facetado sem feições (`docs/TECIDO_DOS_TRAJES.md`; a expansão proposta na seção 6 espera a escolha do responsável)

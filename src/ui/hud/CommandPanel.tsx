@@ -64,7 +64,7 @@ import { countryName } from '../../../shared/data/countries.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { buildingEffects, formatUsd as usdShort, maxLevelOf, specDef, upgradeTrack } from '../../../shared/sim/upgrades.ts';
 import { effectiveEra, effectiveMilitaryResearch, effectivePopCap, effectiveTechs, isSandboxMatch, timeText } from '../../state/sandbox.ts';
-import { buildingText, isGreatWarMatch, militaryResearchText, specText, unitText, unlockedBy, useGreatWarMatch, useMatchWar, unitName } from '../epoch/arsenal.ts';
+import { buildingName, buildingText, isGreatWarMatch, militaryResearchText, specText, unitText, unlockedBy, useGreatWarMatch, useMatchWar, unitName } from '../epoch/arsenal.ts';
 import { isAirfield } from '../../../shared/sim/air.ts';
 import { BUILDING_ERA, ERAS, NEVER, UNIT_ERA, buildingEra, unitEra, eraPhrase, eraTitle, type Era } from '../../../shared/sim/eras.ts';
 import { POWER_GEN, POWER_USE, powerUse } from '../../../shared/sim/power.ts';
@@ -203,7 +203,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
           {mode.kind === 'place' && (
             <div>
               <ModeHint
-                title={`Posicionar ${BUILDINGS[mode.buildingType].label}`}
+                title={`Posicionar ${buildingName(mode.buildingType)}`}
                 text={
                   !mode.valid
                     ? `Posição inválida: ${mode.reason ?? '—'}`
@@ -280,7 +280,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
             <div>
               <div className="flex items-center gap-2 text-sm font-semibold">
                 <span className="inline-block h-3 w-3 rounded-sm" style={{ background: factionColor(inspected.owner) }} aria-hidden />
-                {inspected.kind === 'unit' ? unitName(inspected.type as UnitType) : BUILDINGS[inspected.type as BuildingType].label}
+                {inspected.kind === 'unit' ? unitName(inspected.type as UnitType) : buildingName(inspected.type as BuildingType)}
                 <span className="text-xs text-red-300">(rival)</span>
               </div>
               <HpLine hp={inspected.hp} max={inspected.maxHp} />
@@ -465,7 +465,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
                 key={type}
                 thumb={thumbs[type]}
                 hotkey={def.hotkey}
-                label={def.label}
+                label={words.label}
                 blocked={!ok}
                 locked={locked}
                 net={day?.net ?? null}
@@ -481,7 +481,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
                     ? runtime.startPlacement(type)
                     : useHudStore.getState().pushEvent({
                         tick: useHudStore.getState().tick,
-                        text: `${def.label}: ${eraMissing ? `requer ${eraPhrase(eraMissing)} (avance de era no Centro de Comando)` : techMissing ? `exige a pesquisa ${isTechId(techMissing) ? techLabel(techMissing, isGreatWarMatch()) : techMissing}` : hqMissing ? `requer o Centro de Comando no nível ${hqMissing}` : hasOne ? (def.honor ? 'estátua dos fundadores: só uma de cada por nação' : 'Grande Projeto: só um por nação') : fundShort ? `caixa do país sem saldo (${usdShort(projectUsd)})` : feeShort ? `caixa do país sem saldo para a taxa de obra (${usdShort(feeUsd)})` : 'recursos insuficientes'}`,
+                        text: `${words.label}: ${eraMissing ? `requer ${eraPhrase(eraMissing)} (avance de era no Centro de Comando)` : techMissing ? `exige a pesquisa ${isTechId(techMissing) ? techLabel(techMissing, isGreatWarMatch()) : techMissing}` : hqMissing ? `requer o Centro de Comando no nível ${hqMissing}` : hasOne ? (def.honor ? 'estátua dos fundadores: só uma de cada por nação' : 'Grande Projeto: só um por nação') : fundShort ? `caixa do país sem saldo (${usdShort(projectUsd)})` : feeShort ? `caixa do país sem saldo para a taxa de obra (${usdShort(feeUsd)})` : 'recursos insuficientes'}`,
                         tone: 'warn',
                       })
                 }
@@ -1692,7 +1692,7 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <span className={`nc-title min-w-0 break-words leading-[1.08] ${def.label.length > 14 ? 'text-[14px]' : 'text-[17px]'}`}>{def.label}</span>
+            <span className={`nc-title min-w-0 break-words leading-[1.08] ${buildingName(b.type).length > 14 ? 'text-[14px]' : 'text-[17px]'}`}>{buildingName(b.type)}</span>
             {done && b.status !== 'ok' && (
               <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-brass-400">
                 <TriangleAlert size={12} aria-hidden />

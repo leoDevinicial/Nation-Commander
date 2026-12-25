@@ -1,4 +1,4 @@
-import { isGreatWarMatch, unitName } from '../ui/epoch/arsenal.ts';
+import { buildingName, isGreatWarMatch, unitName } from '../ui/epoch/arsenal.ts';
 import { APC_BURST, BAR_FIRE, DEPTH_CHARGE, MG_BURST, SHOT_SPEED, TORPEDO_SECONDS } from '../../shared/sim/ballistics.ts';
 import { lotStrideOf } from './render/ZoneLayers.ts';
 import * as THREE from 'three';
@@ -45,7 +45,7 @@ import type { Dock } from './render/caravanDock.ts';
 import { climateUniforms, cloudUniforms, disposeMaterials, epochUniforms, eraUnitBodyMaterial, fogUniforms, setCloudShadows, weatherUniforms, windUniforms } from './render/materials.ts';
 import { disposeBuildingModels, type LocalStyle } from './render/models/buildingModels.ts';
 import { disposeCitizenModel, disposeUnitModels, unitModelKey } from './render/models/unitModels.ts';
-import { setEpochArmies } from './render/models/epochSoldier.ts';
+import { epochArmyOf, setEpochArmies } from './render/models/epochSoldier.ts';
 import { setSoldierTheater, WEAPON_PROFILES, type WeaponProfile } from './render/models/soldiers.ts';
 import { NuclearBlast } from './render/NuclearBlast.ts';
 import { TsunamiWave } from './render/TsunamiWave.ts';
@@ -77,6 +77,7 @@ import { disposeEquipmentModels, UnitVisual } from './render/UnitVisuals.ts';
 import { NestCrews } from './render/NestCrews.ts';
 import { FlatWires, WireLayer, wireFacing } from './render/WireLayer.ts';
 import { CoastGuns } from './render/CoastGuns.ts';
+import { RocketPads } from './render/RocketPads.ts';
 import { SquadBatch } from './render/SquadBatch.ts';
 import { SolidBatch } from './render/SolidBatch.ts';
 import { PostFx } from './render/PostFx.ts';
@@ -449,6 +450,9 @@ export class GameRuntime {
   private readonly flatWires = new FlatWires();
   /** Peças dos Canhões de Costa (só na Grande Guerra). */
   private coast: CoastGuns | null = null;
+  private rocketPads: RocketPads | null = null;
+  /** Foguetes prontos nas próprias bases (id → quantos). */
+  private rocketStock = new Map<number, number>();
   /** Linha de arame sendo arrastada: última célula pedida. */
   private wireStroke: Cell | null = null;
   private readonly projectiles: Projectiles;
@@ -1059,6 +1063,21 @@ export class GameRuntime {
     this.coast.end();
   }
 
+  /** Bases de foguetes de 1939 prontas e à vista: a carreta e o V-2 que espera nela. */
+  private syncRockets(s: Snapshot): void {
+    const war2 = (owner: number) => epochArmyOf(owner, this.airLayer.eras[owner] ?? 1)?.war === 2;
+    const sites = s.buildings.filter((b) => b.type === 'missile_silo' && b.progress >= 1 && !b.remembered && war2(b.owner));
+    if (!this.rocketPads && !sites.length) return;
+    this.rocketPads ??= new RocketPads(this.scene);
+    this.rocketStock = new Map((s.air?.silos ?? []).map((x) => [x.id, x.missiles]));
+    this.rocketPads.begin();
+    for (const b of sites) {
+      const at = this.buildings.get(b.id)?.visual.group.position;
+      if (at) this.rocketPads.keep(b.id, b.owner, at);
+    }
+    this.rocketPads.end();
+  }
+
   /** Arame farpado pronto e à vista: liga as células vizinhas. */
   private syncWire(buildings: readonly BuildingSnapshot[]): void {
     const own = buildings.filter((b) => b.type === 'barbed_wire' && b.progress >= 1);
@@ -1411,6 +1430,7 @@ export class GameRuntime {
     this.syncNests(s.buildings);
     this.syncWire(s.buildings);
     this.syncCoast(s.buildings);
+    this.syncRockets(s);
 
     this.updateFog();
     if (this.powerGrid.visible) this.refreshPowerGrid();
@@ -2689,6 +2709,7 @@ export class GameRuntime {
     this.cargo.frame(alpha, dt);
     this.airLayer.airships.setFocus(this.camera.position, this.airshipFocus());
     this.airLayer.frame(alpha, dt, this.paused);
+    this.rocketPads?.update((id) => this.airLayer.padPhase(id), (id) => this.rocketStock.get(id) ?? null);
     this.frameFpv(dt);
     this.ambient.update(this.paused ? 0 : dt);
     this.traffic.update(this.paused ? 0 : dt);
@@ -4470,7 +4491,7 @@ export class GameRuntime {
         const size = sizeOf(t.snap) * this.map.cellSize;
         const x = t.snap.cx * this.map.cellSize + size / 2;
         const z = t.snap.cy * this.map.cellSize + size / 2;
-        if (near(x, z)) targets.push({ pos: new THREE.Vector3(x, 0.8, z), label: BUILDINGS[t.snap.type].label.toUpperCase(), kind: 'building' });
+        if (near(x, z)) targets.push({ pos: new THREE.Vector3(x, 0.8, z), label: buildingName(t.snap.type).toUpperCase(), kind: 'building' });
       }
       targets.sort((a, b) => a.pos.distanceTo(view.pos) - b.pos.distanceTo(view.pos));
       targets.length = Math.min(targets.length, 14);
@@ -4837,7 +4858,7 @@ export class GameRuntime {
       const now = performance.now();
       if (risk && (this.demolishConfirm?.id !== b.snap.id || now > this.demolishConfirm.until)) {
         this.demolishConfirm = { id: b.snap.id, until: now + 4000 };
-        return warn(`Demolir ${BUILDINGS[b.snap.type].label}: ${risk}. Clique de novo para confirmar`);
+        return warn(`Demolir ${buildingName(b.snap.type)}: ${risk}. Clique de novo para confirmar`);
       }
       this.demolishConfirm = null;
       this.send({ type: 'demolish', buildingId: b.snap.id });
@@ -5866,7 +5887,7 @@ export class GameRuntime {
     if (b && b.snap.owner === this.mySlot && b.snap.progress >= 1 && b.snap.hp < b.snap.maxHp) {
       // reparo (05/12): até 4 civis por edifício; os outros selecionados ficam onde estão
       const room = REPAIR.max - (b.snap.repairTarget ?? 0);
-      const label = BUILDINGS[b.snap.type].label;
+      const label = buildingName(b.snap.type);
       if (room <= 0) {
         warn(`${label}: já há ${REPAIR.max} cidadãos no reparo`);
         return true;
@@ -5885,8 +5906,8 @@ export class GameRuntime {
     if (b && b.snap.owner === this.mySlot) {
       const need = buildingEffects(b.snap.type, b.snap.level, b.snap.spec).workers;
       if (b.snap.progress < 1) warn('O edifício ainda está em obra');
-      else if (need === 0) warn(`${BUILDINGS[b.snap.type].label} não emprega trabalhadores`);
-      else if ((b.snap.workers ?? 0) >= need) warn(`${BUILDINGS[b.snap.type].label}: sem vagas (${need} de ${need} trabalhadores)`);
+      else if (need === 0) warn(`${buildingName(b.snap.type)} não emprega trabalhadores`);
+      else if ((b.snap.workers ?? 0) >= need) warn(`${buildingName(b.snap.type)}: sem vagas (${need} de ${need} trabalhadores)`);
       else {
         const sources = this.citizens.orderWork(b.snap.id);
         if (!sources.length) return true;
@@ -6365,6 +6386,7 @@ export class GameRuntime {
     this.wires?.dispose();
     this.flatWires.dispose();
     this.coast?.dispose();
+    this.rocketPads?.dispose();
     for (const t of this.units.values()) t.visual.dispose();
     for (const t of this.buildings.values()) t.visual.dispose();
     this.effects.dispose();

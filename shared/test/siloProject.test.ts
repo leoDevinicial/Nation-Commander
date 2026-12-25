@@ -37,10 +37,11 @@ describe('silo de mísseis como Grande Projeto em 1939', () => {
     expect(build(10)).toBeNull();
     expect(paid).toEqual([0.3e9]);
     expect(announced(sim.drainEvents())).toHaveLength(1);
+    expect(sim.buildings.at(-1)!.size).toBe(4);
     const silo = sim.buildings.find((b) => b.type === 'missile_silo')!;
     const common = match(['BRA', 'ARG']).sim.addBuilding('missile_silo', 0, { cx: 10, cy: 15 }, 0);
     expect(silo.buildTicks).toBeGreaterThan(common.buildTicks * 2);
-    expect(build(14)).toMatch(/só um por nação/);
+    expect(build(14)).toMatch(/Base de Foguetes V-2: só um por nação/);
     expect(match(['W2-GBR', 'W2-DEU'], 1e6).build(10)).toMatch(/Caixa do país sem saldo para o Grande Projeto/);
   });
 

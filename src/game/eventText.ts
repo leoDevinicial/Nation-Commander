@@ -1,7 +1,7 @@
 import type { WorldAlert } from '../state/useHudStore.ts';
 import { modText } from '../../shared/sim/modernization.ts';
 import { AIRCRAFT, type AircraftType } from '../../shared/sim/air.ts';
-import { BUILDINGS, CARAVAN, RESOURCE_LABELS, SPY, TICK_RATE, VICTORY, type BuildingType, type UnitType } from '../../shared/sim/config.ts';
+import { CARAVAN, RESOURCE_LABELS, SPY, TICK_RATE, VICTORY, type BuildingType, type UnitType } from '../../shared/sim/config.ts';
 import type { BuildingStatus } from '../../shared/sim/types.ts';
 
 const HALT_TEXT: Partial<Record<BuildingStatus, string>> = {
@@ -17,7 +17,7 @@ import { SPRING } from '../../shared/sim/spring.ts';
 import { specDef, type SpecId } from '../../shared/sim/upgrades.ts';
 import { RANK_DAMAGE, RANK_HP, RANKS } from '../../shared/sim/veterancy.ts';
 import { ERAS } from '../../shared/sim/eras.ts';
-import { isGreatWarMatch, militaryResearchText, specText, unlockedBy, unitName } from '../ui/epoch/arsenal.ts';
+import { buildingName, isGreatWarMatch, militaryResearchText, specText, unlockedBy, unitName } from '../ui/epoch/arsenal.ts';
 
 function specLabel(type: BuildingType, spec: SpecId): string {
   const def = specDef(type, spec);
@@ -39,24 +39,24 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
         : { text: `Um aliado enviou ${what} por ${how}: chega ao nosso terminal em breve`, tone: 'good' };
     }
     case 'construction_started':
-      return e.owner === mySlot ? { text: `Construção iniciada: ${BUILDINGS[e.buildingType].label}`, tone: 'info' } : null;
+      return e.owner === mySlot ? { text: `Construção iniciada: ${buildingName(e.buildingType)}`, tone: 'info' } : null;
     case 'construction_completed':
-      return e.owner === mySlot ? { text: `Construção concluída: ${BUILDINGS[e.buildingType].label}`, tone: 'good' } : null;
+      return e.owner === mySlot ? { text: `Construção concluída: ${buildingName(e.buildingType)}`, tone: 'good' } : null;
     case 'repaired':
-      return e.owner === mySlot ? { text: `Reparo concluído: ${BUILDINGS[e.buildingType].label}`, tone: 'good' } : null;
+      return e.owner === mySlot ? { text: `Reparo concluído: ${buildingName(e.buildingType)}`, tone: 'good' } : null;
     case 'unit_produced':
       return e.owner === mySlot ? { text: `Pronta para o combate: ${unitName(e.unitType)}`, tone: 'good' } : null;
     case 'demolished':
       if (e.owner !== mySlot) return null;
       return e.buildingType
-        ? { text: `Demolido: ${BUILDINGS[e.buildingType].label}`, tone: 'info' }
+        ? { text: `Demolido: ${buildingName(e.buildingType)}`, tone: 'info' }
         : { text: `${e.roads ?? 1} célula(s) de estrada demolida(s)`, tone: 'info' };
     case 'world':
       return null; // alerta mundial: faixa própria no topo (GameRuntime)
     case 'under_attack':
       return e.owner === mySlot ? { text: 'Nossas forças estão sob ataque!', tone: 'bad' } : null;
     case 'destroyed': {
-      const label = e.entity === 'unit' ? unitName(e.entityType as UnitType) : BUILDINGS[e.entityType as BuildingType].label;
+      const label = e.entity === 'unit' ? unitName(e.entityType as UnitType) : buildingName(e.entityType as BuildingType);
       if (e.owner === mySlot) return { text: e.entity === 'unit' ? `Unidade perdida: ${label}` : `Estrutura destruída: ${label}`, tone: 'bad' };
       if (e.killerOwner === mySlot && e.entity === 'building') return { text: `Estrutura inimiga destruída: ${label}`, tone: 'good' };
       return null;
@@ -66,9 +66,9 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
     case 'recruit_trained':
       return e.owner === mySlot ? { text: 'Novo recruta na reserva militar', tone: 'good' } : null;
     case 'production_halted':
-      return e.owner === mySlot ? { text: `${BUILDINGS[e.buildingType].label}: ${HALT_TEXT[e.reason] ?? 'produção parada'}`, tone: 'warn' } : null;
+      return e.owner === mySlot ? { text: `${buildingName(e.buildingType)}: ${HALT_TEXT[e.reason] ?? 'produção parada'}`, tone: 'warn' } : null;
     case 'deposit_depleted':
-      return e.owner === mySlot ? { text: `${BUILDINGS[e.buildingType].label}: depósito esgotado`, tone: 'warn' } : null;
+      return e.owner === mySlot ? { text: `${buildingName(e.buildingType)}: depósito esgotado`, tone: 'warn' } : null;
     case 'storage_lost':
       return e.owner === mySlot
         ? { text: `Perda de ${e.amount} de ${RESOURCE_LABELS[e.resource].toLowerCase()} (${e.reason === 'destroyed' ? 'depósito destruído' : e.reason === 'attack' ? 'depósito atingido por ataque' : 'sem espaço de armazenamento'})`, tone: 'bad' }
@@ -102,10 +102,10 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
           }
         : null;
     case 'upgrade_started':
-      return e.owner === mySlot ? { text: `Obra de melhoria iniciada: ${BUILDINGS[e.buildingType].label} → nível ${e.toLevel}${e.spec ? ` (${specLabel(e.buildingType, e.spec)})` : ''}`, tone: 'info' } : null;
+      return e.owner === mySlot ? { text: `Obra de melhoria iniciada: ${buildingName(e.buildingType)} → nível ${e.toLevel}${e.spec ? ` (${specLabel(e.buildingType, e.spec)})` : ''}`, tone: 'info' } : null;
     case 'upgrade_completed':
       return e.owner === mySlot
-        ? { text: `Melhoria concluída: ${BUILDINGS[e.buildingType].label} agora no nível ${e.level}${e.spec ? ` · ${specLabel(e.buildingType, e.spec)}` : ''}`, tone: 'good' }
+        ? { text: `Melhoria concluída: ${buildingName(e.buildingType)} agora no nível ${e.level}${e.spec ? ` · ${specLabel(e.buildingType, e.spec)}` : ''}`, tone: 'good' }
         : null;
     case 'military_research_completed': {
       if (e.owner !== mySlot) return null;
@@ -114,7 +114,7 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
       return { text: `Pesquisa militar concluída: ${militaryResearchText(e.researchId, epoch).label}${unit ? ` — ${unitName(unit)} liberado` : ''}`, tone: 'good' };
     }
     case 'upgrade_cancelled':
-      return e.owner === mySlot ? { text: `Obra de melhoria cancelada: ${BUILDINGS[e.buildingType].label} (devolução parcial)`, tone: 'warn' } : null;
+      return e.owner === mySlot ? { text: `Obra de melhoria cancelada: ${buildingName(e.buildingType)} (devolução parcial)`, tone: 'warn' } : null;
     case 'attrition':
       return e.owner === mySlot ? { text: 'Tropas sofrendo atrito em território inimigo: leve um blindado de transporte para manter o suprimento', tone: 'warn' } : null;
     case 'trade_listed':
@@ -167,9 +167,9 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
       return e.owner === mySlot ? { text: e.phase === 'launched' ? e.text : `Missão aérea: ${e.text}`, tone: e.phase === 'launched' ? 'info' : 'good' } : null;
     case 'sabotage':
       return e.owner === mySlot
-        ? { text: `Sabotagem concluída: ${BUILDINGS[e.buildingType].label} inimiga parada por ${SPY.outageSeconds} s`, tone: 'good' }
+        ? { text: `Sabotagem concluída: ${buildingName(e.buildingType)} inimiga parada por ${SPY.outageSeconds} s`, tone: 'good' }
         : e.victim === mySlot
-          ? { text: `Sabotagem! Nossa ${BUILDINGS[e.buildingType].label} parou por ${SPY.outageSeconds} s`, tone: 'bad' }
+          ? { text: `Sabotagem! Nossa ${buildingName(e.buildingType)} parou por ${SPY.outageSeconds} s`, tone: 'bad' }
           : null;
     case 'drone': {
       if (e.owner !== mySlot) return e.phase === 'impact' || e.phase === 'detonated' ? { text: 'Drone inimigo explodiu perto das nossas posições', tone: 'warn' } : null;
@@ -193,7 +193,7 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
       return null;
     case 'air_strike':
       if (e.victim === mySlot)
-        return { text: `Ataque aéreo inimigo: ${BUILDINGS[e.buildingType].label} atingido (${e.damage} de dano${e.oilLost ? `, ${e.oilLost} de petróleo perdidos` : ''}${e.destroyed ? ', destruído' : ''})`, tone: 'bad' };
+        return { text: `Ataque aéreo inimigo: ${buildingName(e.buildingType)} atingido (${e.damage} de dano${e.oilLost ? `, ${e.oilLost} de petróleo perdidos` : ''}${e.destroyed ? ', destruído' : ''})`, tone: 'bad' };
       return null;
     case 'missile':
       if (e.owner === mySlot) return { text: e.text, tone: e.state === 'impact' ? 'good' : e.state === 'intercepted' || e.state === 'aborted' ? 'warn' : 'info' };
@@ -302,7 +302,7 @@ export function worldAlertText(
           ? { icon: 'nuclear', title: 'Potência nuclear', text: 'Armas nucleares prontas', tone: 'info', big: true, sub: 'O lançamento abala a economia de todos os países, inclusive a nossa.' }
           : { icon: 'nuclear', title: 'Potência nuclear', text: `${who} agora tem armas nucleares`, tone: 'bad' };
     case 'project': {
-      const label = e.buildingType ? BUILDINGS[e.buildingType].label : 'Grande Projeto';
+      const label = e.buildingType ? buildingName(e.buildingType) : 'Grande Projeto';
       return e.phase === 'started'
         ? { icon: 'project', title: 'Grande Projeto', text: `${who} começou a construir: ${label}`, tone: mine ? 'info' : 'warn' }
         : mine

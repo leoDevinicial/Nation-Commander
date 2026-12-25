@@ -1,7 +1,7 @@
-import { unitName } from '../epoch/arsenal.ts';
+import { buildingName, unitName } from '../epoch/arsenal.ts';
 import { useState } from 'react';
 import { ArrowBigUp, ChevronDown, ChevronRight, FlaskConical, Star, X } from 'lucide-react';
-import { BUILDINGS, UNITS, type UnitType } from '../../../shared/sim/config.ts';
+import { UNITS, type UnitType } from '../../../shared/sim/config.ts';
 import { SANDBOX_MAX_SPAWN, type SandboxToggle } from '../../../shared/sim/commands.ts';
 import { upgradeTrack, type SpecId } from '../../../shared/sim/upgrades.ts';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
@@ -140,7 +140,7 @@ export function SandboxPanel({ runtime, onClose }: { runtime: GameRuntime; onClo
         {building && track ? (
           <div>
             <div className="text-ink-400">
-              {BUILDINGS[building.type].label} · nível {building.level} de {track.maxLevel}
+              {buildingName(building.type)} · nível {building.level} de {track.maxLevel}
             </div>
             <div className="mt-1 flex flex-wrap gap-1">
               {Array.from({ length: track.maxLevel }, (_, i) => i + 1).map((lv) => (
@@ -166,7 +166,7 @@ export function SandboxPanel({ runtime, onClose }: { runtime: GameRuntime; onClo
             </button>
           </div>
         ) : building ? (
-          <div className="text-ink-400">{BUILDINGS[building.type].label} não tem melhorias.</div>
+          <div className="text-ink-400">{buildingName(building.type)} não tem melhorias.</div>
         ) : null}
         {units.length > 0 && (
           <button className="btn mt-2 w-full" onClick={() => runtime.sandboxMaxout()}>

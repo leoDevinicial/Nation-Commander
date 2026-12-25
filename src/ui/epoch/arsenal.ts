@@ -1,6 +1,6 @@
 import { epochOf } from '../../../shared/data/greatWar.ts';
 import { AIRCRAFT, type AircraftType } from '../../../shared/sim/air.ts';
-import { BUILDINGS, MILITARY_RESEARCH, UNITS, researchLabelIn, unitLabelIn, type BuildingType, type MilitaryResearchId, type UnitType } from '../../../shared/sim/config.ts';
+import { BUILDINGS, MILITARY_RESEARCH, UNITS, projectOf, researchLabelIn, unitLabelIn, type BuildingType, type MilitaryResearchId, type UnitType } from '../../../shared/sim/config.ts';
 import { TECH_LABEL_1914, inUnits1914 } from '../../../shared/sim/epochArsenal.ts';
 import type { SpecDef } from '../../../shared/sim/upgrades.ts';
 import { TECHNOLOGIES, type TechDef, type TechId } from '../../../shared/strategic/technologies.ts';
@@ -98,8 +98,9 @@ const BUILDING_TEXT: Partial<Record<BuildingType, Partial<Text>>> = {
 /** O que muda nas construções em 1939. */
 const BUILDING_TEXT_1939: Partial<Record<BuildingType, Partial<Text>>> = {
   missile_silo: {
+    label: projectOf('missile_silo', 2)!.label!,
     description:
-      'Grande Projeto Nacional: o míssil balístico é uma arma nova, ainda em testes. Constrói e guarda até 2 mísseis (produção cara e lenta). Lançar exige pesquisa, guerra com o dono do alvo e uma sequência com confirmação: preparar → autorizar → lançar. Um por nação.',
+      'Grande Projeto Nacional: o V-2 foi o primeiro míssil balístico de longo alcance. Constrói e guarda até 2 foguetes (produção cara e lenta). A carreta ergue o foguete na mesa de lançamento; lançar exige pesquisa, guerra com o dono do alvo e confirmação: preparar → autorizar → lançar. Um por nação. Na história, estima-se que os ataques com o V-2 mataram cerca de 9 mil pessoas, e outras 12 mil morreram no trabalho forçado de fabricá-lo.',
   },
 };
 
@@ -145,6 +146,10 @@ const TECH_TEXT: Partial<Record<TechId, Partial<TechDef>>> = {
 };
 /** O que muda no texto das pesquisas em 1939. */
 const TECH_TEXT_1939: Partial<Record<TechId, Partial<TechDef>>> = {
+  ballistic_missiles: {
+    description: 'Motor de álcool e oxigênio líquido, giroscópios e lemes no jato.',
+    unlocks: ['Base de Foguetes V-2 (Grande Projeto): até 2 foguetes', 'Lançamento com preparação, autorização e interceptação pela antiaérea'],
+  },
   military_aviation: { description: 'Caças de asa única, pilotos e campos de pouso.' },
 };
 
@@ -154,6 +159,10 @@ export const unitText = (u: UnitType, epoch: boolean): Text => ({ ...text(epoch,
 /** Nome da tropa na partida atual. */
 export const unitName = (u: UnitType): string => unitText(u, isGreatWarMatch()).label;
 export const buildingText = (b: BuildingType, epoch: boolean): Text => text(epoch, BUILDINGS[b], (isSecondWar() && BUILDING_TEXT_1939[b]) || BUILDING_TEXT[b]);
+/** Nome da construção na partida atual. */
+export const buildingName = (b: BuildingType): string => buildingText(b, isGreatWarMatch()).label;
+/** O míssil da partida: o V-2 em 1939, o balístico de hoje no resto. */
+export const isV2 = (): boolean => isGreatWarMatch() && isSecondWar();
 export const militaryResearchText = (id: MilitaryResearchId, epoch: boolean): Text => ({ ...text(epoch, MILITARY_RESEARCH[id], RESEARCH_TEXT[id]), label: researchLabelIn(id, epoch) });
 export const techText = (id: TechId, epoch: boolean): TechDef => (epoch ? { ...TECHNOLOGIES[id], ...TECH_TEXT[id], ...(isSecondWar() ? TECH_TEXT_1939[id] : {}), label: TECH_LABEL_1914[id] ?? TECHNOLOGIES[id].label } : TECHNOLOGIES[id]);
 

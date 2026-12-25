@@ -456,5 +456,21 @@ Pedido do responsável: o míssil balístico era novidade, então só na Segunda
 um por nação, 30% da verba anual de obras além dos materiais (os mesmos), 150 s de obra (60 s no jogo normal) e anúncio a todos ao
 começar e ao concluir. No jogo normal nada muda.
 - Regra única em `projectOf(type, war)` (`PROJECTS_1939`, `shared/sim/config.ts`), lida pelo servidor, pela IA e pelo painel.
-- **Ainda não aparece na partida:** o silo e a pesquisa Mísseis balísticos entram com o arsenal de 1939. Modelo, míssil e nomes seguem os de hoje.
+- **Ainda não aparece na partida:** o silo e a pesquisa Mísseis balísticos entram com o arsenal de 1939. Modelo e nomes na seção 28.
 - Teste: `shared/test/siloProject.test.ts`.
+
+## 28. Foguete V-2 e a Base de Foguetes (25/12)
+Pelas sete imagens do responsável (dois cortes cotados, carreta, lançamentos de ensaio e o exemplar de museu). Igual para todos os países, só em 1939.
+- **Foguete** (`v2Model`, `render/models/epochRocket.ts`, ~970 triângulos): 14 m de comprimento e 1,65 m de diâmetro no perfil do corte, quatro empenas
+  de 3,56 m, lemes, palhetas de jato e o xadrez preto e branco dos ensaios (servia para ver o giro). Sem símbolo, letra ou número; só a faixa da nação sob a ogiva.
+- **Base** (`epochRocketSite`): terreno de **4×4 células** (`EPOCH_SIZE`; no jogo normal o silo segue 1×1), mesa de lançamento no centro, carreta na diagonal, torre de
+  serviço, casamata, reboques de álcool e de oxigênio, barracão e mastro. Nível 2: segunda torre e um foguete de reserva nos cavaletes.
+- **Lançamento:** no preparo, o braço da carreta ergue o foguete, solta e volta a deitar (`armAngle`, `rocketPose`); de pé, o oxigênio evapora; na contagem, primeiro
+  a chama curta e depois o empuxo cheio, com a fumaça rolando em roda; sai devagar da mesa, sem salto de giro (`rocketHeading`).
+  A carreta e o foguete que espera são da `RocketPads`; o que está em lançamento, da `AirLayer` (`frameV2Standing`, `frameV2Ignition`). A base de outro país mostra
+  sempre um foguete na carreta: o estoque dele não vai no snapshot.
+- **Regras:** as do silo (alcance, dano, preparo, interceptação). O V-2 real não podia ser interceptado; no jogo a antiaérea ainda pode, por equilíbrio, até o responsável decidir.
+- **Nomes:** `buildingName`, `isV2` (`src/ui/epoch/arsenal.ts`) e `ProjectDef.label`; a pesquisa vira "Foguetes de longo alcance".
+- **História:** o texto da base diz que os ataques mataram cerca de 9 mil pessoas e que 12 mil morreram no trabalho forçado da fabricação
+  ([V-2 rocket, Wikipedia](https://en.wikipedia.org/wiki/V-2_rocket)). Manter o tom neutro e nunca tirar esse registro.
+- Sons provisórios (os do míssil de hoje). Teste: `src/test/foguete.test.ts`.

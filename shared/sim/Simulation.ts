@@ -1835,7 +1835,7 @@ export class Simulation {
         if (reason) return reason;
         const def = BUILDINGS[cmd.buildingType];
         const project = projectOf(cmd.buildingType, this.warOf(slot));
-        if (project && !this.isSandbox(slot) && this.national && !this.national.chargeWorks(slot, this.projectUsd(slot, cmd.buildingType), def.label))
+        if (project && !this.isSandbox(slot) && this.national && !this.national.chargeWorks(slot, this.projectUsd(slot, cmd.buildingType), project.label ?? def.label))
           return 'Caixa do país sem saldo para o Grande Projeto';
         // taxa de obra crescente (05/11): do segundo edifício do tipo em diante
         const feeUsd = this.buildingUsdFor(slot, cmd.buildingType);
@@ -2943,7 +2943,7 @@ export class Simulation {
     if (era > this.eraOf(slot)) return `Requer ${eraPhrase(era)} (avance de era no Centro de Comando)`;
     const bdef = BUILDINGS[type];
     const project = projectOf(type, this.warOf(slot));
-    if (project && this.buildings.some((b) => b.owner === slot && b.type === type)) return `${bdef.label}: só um por nação`;
+    if (project && this.buildings.some((b) => b.owner === slot && b.type === type)) return `${project.label ?? bdef.label}: só um por nação`;
     if (bdef.honor && this.buildings.some((b) => b.owner === slot && b.type === type)) return `${bdef.label}: só uma por nação`;
     if (!this.isSandbox(slot)) {
       if (bdef.minHqLevel && this.hqLevel(slot) < bdef.minHqLevel) return `Requer o Centro de Comando no nível ${bdef.minHqLevel}`;

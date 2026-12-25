@@ -1,5 +1,6 @@
 import { epochDiamondMine, epochFarm, epochMine, epochOilTank, epochOilWell, epochQuarry, epochSawmill, epochSilo, epochSteelMill } from './epochIndustry.ts';
 import { epochAirfield } from './epochAirfield.ts';
+import { epochRocketSite } from './epochRocket.ts';
 import { epochAirshipHangar } from './epochAirshipHangar.ts';
 import { epochBarracks } from './epochBarracks.ts';
 import { epochCityHall, epochHospital, epochResearch, epochTower, epochUniversity } from './epochCivic.ts';
@@ -264,6 +265,13 @@ export function buildingModel(
       const key = `epoch|airbase|1|${tier}`;
       let m = variants.get(key);
       if (!m) variants.set(key, (m = epochAirfield(tier)));
+      return m;
+    }
+    // base de foguetes V-2 (Grande Projeto só de 1939, `epochRocket.ts`)
+    if (type === 'missile_silo') {
+      const key = `epoch|missile_silo|${level >= 2 ? 2 : 1}`;
+      let m = variants.get(key);
+      if (!m) variants.set(key, (m = epochRocketSite(level)));
       return m;
     }
     if (type !== 'house' && type !== 'residential') return buildingModel(type, level, spec, null, arch, era);

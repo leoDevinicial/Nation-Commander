@@ -1,5 +1,5 @@
 import { inTechs1914 } from '../../../shared/sim/epochArsenal.ts';
-import { specText, useGreatWarMatch } from '../epoch/arsenal.ts';
+import { buildingName, isV2, specText, useGreatWarMatch } from '../epoch/arsenal.ts';
 import { ArrowBigUp, Check, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BUILDINGS, RESOURCE_LABELS, RESOURCE_TYPES, emptyStockpile, type Cost } from '../../../shared/sim/config.ts';
@@ -85,7 +85,6 @@ export function UpgradePanel({ runtime }: { runtime: GameRuntime }) {
     queueMicrotask(close);
     return null;
   }
-  const def = BUILDINGS[b.type];
   const track = upgradeTrack(b.type);
   const plan = runtime.upgradePlan(b.id, spec);
   if (!track || !plan) return null;
@@ -104,7 +103,7 @@ export function UpgradePanel({ runtime }: { runtime: GameRuntime }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <div id="upgrade-title" className="text-base font-semibold">
-              {def.label} · Nível {b.level} de {plan.maxLevel}
+              {buildingName(b.type)} · Nível {b.level} de {plan.maxLevel}
             </div>
             {currentSpec && (
               <div className="mt-0.5 text-ink-400">
@@ -215,7 +214,7 @@ export function UpgradePanel({ runtime }: { runtime: GameRuntime }) {
                         const good = (g.after > g.before) === g.higherIsBetter;
                         return (
                           <tr key={g.key}>
-                            <td className="py-0.5 pr-2 text-ink-400">{g.label}</td>
+                            <td className="py-0.5 pr-2 text-ink-400">{g.key === 'missileGen' && isV2() ? 'Foguete (2: V-2 aperfeiçoado, mais rápido e destrutivo)' : g.label}</td>
                             <td className="py-0.5 text-right font-mono text-ink-200">{gainValue(g, g.before)}</td>
                             <td className="px-1 text-ink-400">→</td>
                             <td className={`py-0.5 font-mono ${good ? 'text-signal-green' : 'text-red-300'}`}>{gainValue(g, g.after)}</td>

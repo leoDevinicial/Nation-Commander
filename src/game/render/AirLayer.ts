@@ -6,6 +6,8 @@ import type { Effects } from './Effects.ts';
 import { factionColor } from './palette.ts';
 import { factionColorId } from '../factions.ts';
 import type { ModelLayers } from './models/kit.ts';
+import { rocketAngle, rocketHeading, rocketPose, TABLE, V2_BASE, V2_SCALE, v2Model } from './models/epochRocket.ts';
+import type { PadPhase } from './RocketPads.ts';
 import { AIRBASE_RUNWAY, AIRBASE_SLOTS, FIGHTER_SCALE, airframe, bomberStoresModel, type AirKind, type Airframe, cruiseMissileModel, missileModel } from './models/military.ts';
 import { aircraftBodyMaterial, aircraftGlassMaterial } from './materials.ts';
 import { epochArmyOf } from './models/epochSoldier.ts';
@@ -16,7 +18,7 @@ import { glowTexture, softShadowTexture, volumetricSmokeTexture } from './textur
 
 type Flight = AirView['flights'][number];
 type Launch = AirView['launches'][number];
-type Kind = 'fighter' | 'gripen' | 'snipe' | 'zero' | 'bomber' | 'handley' | 'b17' | 're8' | 'p38' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'missile' | 'missile2' | 'stores' | 'drone' | 'cruise' | 'cruiseBooster';
+type Kind = 'fighter' | 'gripen' | 'snipe' | 'zero' | 'bomber' | 'handley' | 'b17' | 're8' | 'p38' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'missile' | 'missile2' | 'stores' | 'drone' | 'cruise' | 'cruiseBooster' | 'v2';
 type DroneView = AirView['drones'][number];
 
 /** Altitude de cruzeiro (03/11: subiu de 7 para 10; o C-5 voa ainda mais alto, ver `TRANSPORT_EXTRA`). */
@@ -526,6 +528,9 @@ interface TrackedMissile {
   /** Míssil de cruzeiro (03/11): propulsor de saída (some ao soltar) e se já rompeu a superfície da água. */
   booster?: THREE.Group;
   surfaced?: boolean;
+  /** V-2 de 1939: o preparo mostrado, para a carreta da base andar junto (`RocketPads`). */
+  v2?: boolean;
+  k: number;
 }
 
 /** Partícula do rastro (fumaça do motor e vapor do silo), de um conjunto fixo e reaproveitado. */
@@ -592,7 +597,7 @@ const models = new Map<Kind, ModelLayers>();
 function model(kind: Kind): ModelLayers {
   let m = models.get(kind);
   if (!m) {
-    m = kind === 'cruise' ? cruiseMissileModel(false) : kind === 'cruiseBooster' ? cruiseMissileModel(true) : kind === 'missile' ? missileModel(1) : kind === 'missile2' ? missileModel(2) : kind === 'stores' ? bomberStoresModel() : airframe(kind as AirKind).layers;
+    m = kind === 'v2' ? v2Model() : kind === 'cruise' ? cruiseMissileModel(false) : kind === 'cruiseBooster' ? cruiseMissileModel(true) : kind === 'missile' ? missileModel(1) : kind === 'missile2' ? missileModel(2) : kind === 'stores' ? bomberStoresModel() : airframe(kind as AirKind).layers;
     models.set(kind, m);
   }
   return m;
@@ -612,7 +617,7 @@ function mat(key: string, make: () => THREE.Material): THREE.Material {
   return m;
 }
 
-function meshes(l: ModelLayers, owner: number, shadow: boolean): THREE.Group {
+export function meshes(l: ModelLayers, owner: number, shadow: boolean): THREE.Group {
   const g = new THREE.Group();
   for (const [geo, m] of [
     [l.body, aircraftBodyMaterial()],
@@ -902,16 +907,18 @@ export class AirLayer {
     const live = new Set<number>();
     for (const l of air.launches) {
       // o míssil pesado (2ª geração) aparece já no abastecimento: sobe do silo e fica de pé na torre
-      const standing = l.gen >= 2 && (l.state === 'preparing' || l.state === 'armed');
+      // e o V-2 de 1939, deitado na carreta que o ergue
+      const v2 = !l.cruise && this.war(l.owner) === 2;
+      const standing = (v2 || l.gen >= 2) && (l.state === 'preparing' || l.state === 'armed');
       if (l.state !== 'flight' && l.state !== 'launching' && !standing) continue;
       live.add(l.id);
       let m = this.missiles.get(l.id);
       if (!m) {
-        const group = meshes(model(l.cruise ? 'cruise' : l.gen >= 2 ? 'missile2' : 'missile'), l.owner, l.gen >= 2);
+        const group = meshes(model(l.cruise ? 'cruise' : v2 ? 'v2' : l.gen >= 2 ? 'missile2' : 'missile'), l.owner, v2 || l.gen >= 2);
         const booster = l.cruise ? meshes(model('cruiseBooster'), l.owner, false) : undefined;
         if (booster) group.add(booster);
         // um pouco maior que a escala real: precisa ser legível com a câmera afastada
-        group.scale.setScalar(l.gen >= 2 ? MISSILE2_SCALE : 2.4);
+        group.scale.setScalar(v2 ? V2_SCALE : l.gen >= 2 ? MISSILE2_SCALE : 2.4);
         const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffb36b', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
         glow.scale.setScalar(1.4);
         glow.position.set(-0.55, 0, 0);
@@ -920,7 +927,7 @@ export class AirLayer {
         flame.visible = false;
         group.add(flame);
         this.group.add(group);
-        m = { group, glow, flame, prev: l.progress, curr: l.progress, snap: l, trailAcc: 0, lightAcc: 0, last: null, ...(booster ? { booster } : {}) };
+        m = { group, glow, flame, prev: l.progress, curr: l.progress, snap: l, trailAcc: 0, lightAcc: 0, last: null, k: 0, ...(v2 ? { v2 } : {}), ...(booster ? { booster } : {}) };
         this.missiles.set(l.id, m);
       } else {
         m.prev = m.snap.state === l.state ? Math.min(1, m.prev + (m.curr - m.prev) * a0) : 0;
@@ -1645,6 +1652,7 @@ export class AirLayer {
       // 22/11: com o início e a duração da fase, o progresso sai do relógio estimado do servidor (contínuo); sem eles
       // (servidor antigo), a interpolação do progress arredondado de cada snapshot
       const k = l.at !== undefined && l.dur ? Math.max(0, Math.min(1, (T * TICK_RATE - l.at) / l.dur)) : Math.min(1, m.prev + (m.curr - m.prev) * alpha);
+      m.k = k;
       if (l.state === 'preparing' || l.state === 'armed') this.frameStanding(m, l, l.state === 'armed' ? 1 : k, dt);
       else if (l.state === 'launching') this.frameLaunching(m, l, k, dt);
       else this.frameFlight(m, l, k, dt);
@@ -1699,6 +1707,10 @@ export class AirLayer {
    * escorre e se espalha. Armado, o vapor continua em lufadas mais espaçadas.
    */
   private frameStanding(m: TrackedMissile, l: Launch, k: number, dt: number): void {
+    if (m.v2) {
+      this.frameV2Standing(m, l, k, dt);
+      return;
+    }
     const len = (MISSILE2_BASE + 0.83) * MISSILE2_SCALE;
     // a tampa do silo abre primeiro; o elevador só sobe depois
     const rise = smooth(0.16, 0.55, k);
@@ -1727,6 +1739,79 @@ export class AirLayer {
     }
   }
 
+  /** Fase do lançamento da base `siloId`, para a carreta dela; só a do V-2. */
+  padPhase(siloId: number): PadPhase {
+    for (const m of this.missiles.values()) {
+      if (!m.v2 || m.snap.siloId !== siloId) continue;
+      const st = m.snap.state;
+      if (st === 'preparing') return { stage: 'preparing', k: m.k };
+      if (st === 'armed') return { stage: 'standing', k: 1 };
+      // o próximo só ocupa a carreta quando este já vai longe
+      if (st === 'launching' || m.k < 0.3) return { stage: 'gone', k: 1 };
+    }
+    return null;
+  }
+
+  /** Altura do centro do V-2 de pé na mesa. */
+  private v2Rest(l: Launch): number {
+    return this.ground(l.fx, l.fy) + TABLE + V2_BASE * V2_SCALE;
+  }
+
+  /** V-2 no preparo: sobe com o braço da carreta e, já de pé, solta o oxigênio frio que evapora pelo meio do corpo. */
+  private frameV2Standing(m: TrackedMissile, l: Launch, k: number, dt: number): void {
+    const angle = rocketAngle(k);
+    rocketPose(angle, m.group.position, m.group.quaternion);
+    m.group.position.add(tmpA.set(l.fx, this.ground(l.fx, l.fy), l.fy));
+    m.flame.visible = false;
+    m.glow.visible = false;
+    if (angle < Math.PI / 2 - 1e-3) return;
+    m.trailAcc += dt;
+    if (m.trailAcc < (k >= 1 ? 0.24 : 0.14)) return;
+    m.trailAcc = 0;
+    const side = Math.random() * Math.PI * 2;
+    const [c, s] = [Math.cos(side), Math.sin(side)];
+    this.emit(tmpA.set(l.fx + c * 0.2, m.group.position.y - 0.2 + Math.random() * 0.35, l.fy + s * 0.2), {
+      life: 1.8 + Math.random(),
+      size0: 0.2,
+      size1: 0.9 + Math.random() * 0.6,
+      peak: 0.5,
+      tone: 1.05,
+      vx: c * 0.35 + 0.2,
+      vy: -0.4,
+      vz: s * 0.35,
+    });
+  }
+
+  /** V-2 na contagem: primeiro uma chama curta, ainda presa ao chão; depois o empuxo cheio, com a fumaça rolando em roda. */
+  private frameV2Ignition(m: TrackedMissile, l: Launch, k: number, dt: number): void {
+    const base = this.ground(l.fx, l.fy);
+    const pre = smooth(0.22, 0.4, k) * 0.4 + smooth(0.68, 1, k) * 0.6;
+    rocketPose(Math.PI / 2, m.group.position, m.group.quaternion);
+    const shake = pre * pre * 0.03;
+    m.group.position.add(tmpA.set(l.fx + (Math.random() - 0.5) * shake, base, l.fy + (Math.random() - 0.5) * shake));
+    m.flame.visible = pre > 0;
+    m.flame.scale.set(0.25 + pre * 0.75 * (0.8 + Math.random() * 0.4), 0.26 + pre * 0.16, 0.26 + pre * 0.16);
+    m.glow.visible = pre > 0;
+    m.glow.scale.setScalar(0.5 + pre * 1.6);
+    (m.glow.material as THREE.SpriteMaterial).opacity = pre;
+    if (pre <= 0) return;
+    m.trailAcc += dt;
+    if (m.trailAcc > 0.04) {
+      m.trailAcc = 0;
+      for (let i = 0; i < 2; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = 1.2 + pre * 4.2 + Math.random() * 1.4;
+        this.emit(tmpA.set(l.fx + Math.cos(a) * 0.4, base + 0.25, l.fy + Math.sin(a) * 0.4), { life: 1.6 + pre * 2.2, size0: 0.7, size1: 2.2 + pre * 3.4, peak: 0.45 + pre * 0.35, tone: 0.98, vx: Math.cos(a) * v, vy: 0.25 + pre * 0.9, vz: Math.sin(a) * v });
+      }
+    }
+    this.effects.flares.feed(`silo:${l.id}`, 'silo', tmpA.set(l.fx, base + 0.5, l.fy), Math.min(1, pre * 1.2));
+    m.lightAcc += dt;
+    if (m.lightAcc > 0.12) {
+      m.lightAcc = 0;
+      this.effects.light(tmpA.set(l.fx, base + 0.8, l.fy), '#ffc27a', 40 + pre * 220, 20, 0.18);
+    }
+  }
+
   /**
    * Contagem final (3 s): o míssil sobe devagar na boca do silo, de pé; vapor escapa rente ao
    * chão e, no último segundo, a base acende (pré-ignição). O pesado já está de pé na torre: a
@@ -1735,6 +1820,10 @@ export class AirLayer {
   private frameLaunching(m: TrackedMissile, l: Launch, k: number, dt: number): void {
     if (l.cruise) {
       this.frameCruiseLaunch(m, l, k, dt);
+      return;
+    }
+    if (m.v2) {
+      this.frameV2Ignition(m, l, k, dt);
       return;
     }
     if (l.gen >= 2) {
@@ -1877,18 +1966,29 @@ export class AirLayer {
     const pos = missilePoint(l, k, tmpA);
     const ahead = missilePoint(l, Math.min(1, k + 0.004), tmpB);
     // o pesado sai de pé da torre (centro mais alto): a diferença some no começo da subida
-    if (l.gen >= 2) {
+    if (m.v2) {
+      // da mesa de lançamento: os primeiros metros são devagar e na vertical
+      const lift = this.v2Rest(l) - 0.6;
+      pos.y += lift * Math.pow(1 - Math.min(1, k * 8), 2);
+      ahead.y += lift * Math.pow(1 - Math.min(1, (k + 0.004) * 8), 2) + 0.02 * (1 - Math.min(1, k * 8));
+    } else if (l.gen >= 2) {
       const lift = 1.7 * Math.pow(1 - Math.min(1, k * 8), 2);
       pos.y += lift;
       ahead.y += 1.7 * Math.pow(1 - Math.min(1, (k + 0.004) * 8), 2);
     }
     const dir = ahead.sub(pos);
-    if (dir.lengthSq() > 1e-8) m.group.quaternion.setFromUnitVectors(AXIS, dir.normalize());
+    if (dir.lengthSq() > 1e-8) {
+      dir.normalize();
+      if (m.v2) rocketHeading(dir, m.group.quaternion);
+      else m.group.quaternion.setFromUnitVectors(AXIS, dir);
+    }
     m.group.position.copy(pos);
     const reentry = Math.max(0, (k - 0.8) / 0.2);
     const flicker = 0.8 + Math.random() * 0.45;
     m.flame.visible = true;
-    m.flame.scale.set((1.3 - reentry * 0.6) * flicker, 1.15, 1.15);
+    // a chama do V-2 sai de uma tubeira só, da largura da cauda
+    if (m.v2) m.flame.scale.set((1.2 - reentry * 0.6) * flicker, 0.42, 0.42);
+    else m.flame.scale.set((1.3 - reentry * 0.6) * flicker, 1.15, 1.15);
     m.glow.visible = true;
     m.glow.scale.setScalar(1.6 + reentry * 1.8 + Math.random() * 0.3);
     const gm = m.glow.material as THREE.SpriteMaterial;
