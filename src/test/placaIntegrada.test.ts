@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { WetBlocks, chunkedMesh, disposeChunks } from '../game/render/chunkedMesh.ts';
 import { SolidBatch, batchable } from '../game/render/SolidBatch.ts';
 import { DecorClass, DecorView } from '../game/render/decorView.ts';
 import { UnitVisual } from '../game/render/UnitVisuals.ts';
+import { BuildingVisual } from '../game/render/BuildingVisuals.ts';
+import { ChimneySmoke, PUFFS_PER_CHIMNEY } from '../game/render/ChimneySmoke.ts';
+
+// sem canvas no teste: a textura da fumaça não importa aqui
+vi.mock('../game/render/textures.ts', async (orig) => ({ ...(await orig<object>()), smokeTexture: () => new THREE.Texture() }));
 
 const camera = (x: number, z: number, h = 30, tx = x, tz = z - 12) => {
   const c = new THREE.PerspectiveCamera(40, 16 / 9, 0.5, 600);
@@ -191,5 +196,87 @@ describe('sombra só do que cai em algo visível', () => {
           p.set(x - (sun.x * y) / sun.y, 0, z - (sun.z * y) / sun.y);
           if (f.containsPoint(p)) expect(after[view.chunkOf(x, z)]).not.toBe(DecorClass.None);
         }
+  });
+});
+
+describe('prédios em lote', () => {
+  const make = (id: number, x: number, effects = false) => new BuildingVisual(id, 'warehouse', 0, true, { center: new THREE.Vector2(x, 0), cellSize: 2, mapWidth: 96, effects });
+  const shown = (v: BuildingVisual) => {
+    const out: number[] = [];
+    v.bodyParts.traverse((o) => (o as THREE.Mesh).isMesh && out.push(o.layers.mask));
+    return out;
+  };
+
+  it('dez prédios iguais custam o mesmo que um, cada um no seu lugar', () => {
+    const batch = new SolidBatch();
+    const all = Array.from({ length: 10 }, (_, i) => make(i + 1, i * 6));
+    const run = (list: BuildingVisual[]) => {
+      batch.begin();
+      for (const v of list) {
+        v.group.updateMatrixWorld(true);
+        v.toBatch(batch);
+      }
+      batch.end();
+      return batch.draws;
+    };
+    const one = run(all.slice(0, 1));
+    expect(one).toBeGreaterThan(0);
+    expect(run(all)).toBe(one);
+    const xs = new Set<number>();
+    const m = new THREE.Matrix4();
+    for (const c of batch.group.children as THREE.InstancedMesh[]) for (let i = 0; i < c.count; i++) xs.add(Math.round((c.getMatrixAt(i, m), m).elements[12]! / 6));
+    for (let i = 0; i < 10; i++) expect(xs.has(i)).toBe(true);
+    expect(shown(all[0]!).every((k) => k === 0)).toBe(true);
+  });
+
+  it('fora do quadro ou desabando, o prédio volta a ser desenhado sozinho', () => {
+    const batch = new SolidBatch();
+    const v = make(1, 0);
+    const go = () => {
+      v.group.updateMatrixWorld(true);
+      batch.begin();
+      v.toBatch(batch);
+      batch.end();
+    };
+    go();
+    expect(shown(v)).toContain(0);
+    v.toBatch(null);
+    expect(shown(v)).not.toContain(0);
+    go();
+    const { model } = v.detachForCollapse();
+    model.traverse((o) => expect(o.layers.mask).toBe(1));
+  });
+});
+
+describe('fumaça das chaminés num desenho só', () => {
+  it('cada baforada fica onde o sprite antigo ficava, com o mesmo tamanho e opacidade', () => {
+    const tops: [number, number, number][] = [
+      [1, 4, -1],
+      [-2, 5, 0.5],
+    ];
+    const s = new ChimneySmoke(tops);
+    const phase = Array.from({ length: PUFFS_PER_CHIMNEY }, (_, i) => i / PUFFS_PER_CHIMNEY);
+    for (let f = 0; f < 200; f++) {
+      s.update(0.05);
+      for (let i = 0; i < phase.length; i++) phase[i] = (phase[i]! + 0.05 * 0.16) % 1;
+    }
+    const g = s.mesh.geometry;
+    const p = g.getAttribute('aPuff');
+    const a = g.getAttribute('aAlpha');
+    const at = new THREE.Vector3();
+    let k = 0;
+    for (const [x, y, z] of tops)
+      for (const t of phase) {
+        at.fromBufferAttribute(p, k).add(s.mesh.position);
+        expect(at.x).toBeCloseTo(x + t * 2.2, 4);
+        expect(at.y).toBeCloseTo(y + t * 3.2, 4);
+        expect(at.z).toBeCloseTo(z + t * 0.8, 4);
+        expect(p.getW(k)).toBeCloseTo(0.5 + t * 2.4, 4);
+        expect(a.getX(k)).toBeCloseTo(Math.sin(t * Math.PI) * 0.55, 4);
+        // e a esfera do recorte cobre a baforada inteira
+        expect(g.boundingSphere!.center.distanceTo(at.sub(s.mesh.position)) + p.getW(k) * Math.SQRT1_2).toBeLessThanOrEqual(g.boundingSphere!.radius + 1e-6);
+        k++;
+      }
+    s.dispose();
   });
 });

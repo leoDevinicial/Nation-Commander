@@ -348,6 +348,8 @@ export class CityTraffic {
     this.meshes.forEach((mesh, k) => {
       for (const im of [mesh.paint, mesh.trim, mesh.glass]) {
         im.count = counts[k]!;
+        // rua vazia não gasta desenho
+        im.visible = im.count > 0;
         im.instanceMatrix.needsUpdate = true;
       }
       if (mesh.paint.instanceColor) mesh.paint.instanceColor.needsUpdate = true;

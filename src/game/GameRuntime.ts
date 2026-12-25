@@ -2940,6 +2940,7 @@ export class GameRuntime {
         // modelo indisponível: segue com os outros
       }
     }
+    for (const t of this.buildings.values()) this.solids.prepare(t.visual.bodyParts);
     this.scene.add(models);
     const materials = new Set<THREE.Material>();
     this.scene.traverse((o) => {
@@ -3390,7 +3391,7 @@ export class GameRuntime {
 
   /** Esquadras de toda a cena, em lote. */
   private readonly squads = new SquadBatch();
-  /** Veículos e navios de toda a cena, em lote (25/12). */
+  /** Veículos, navios e prédios de toda a cena, em lote (25/12). */
   private readonly solids = new SolidBatch();
   private readonly sunVec = new THREE.Vector3();
   private readonly viewM = new THREE.Matrix4();
@@ -3426,6 +3427,13 @@ export class GameRuntime {
       this.viewSphere.center.copy(v.group.position);
       this.viewSphere.radius = CULL_RADIUS.naval;
       if (this.viewFrustum.intersectsSphere(this.viewSphere)) solids.add(v.group);
+    }
+    // prédios: só os que o quadro alcança; os de fora seguem com o desenho próprio, porque a sombra ou o reflexo deles
+    // ainda pode aparecer e cada passe recorta os seus
+    for (const { visual: v } of this.buildings.values()) {
+      this.viewSphere.center.copy(v.group.position);
+      this.viewSphere.radius = Math.max(v.footprint, v.roofHeight);
+      v.toBatch(this.viewFrustum.intersectsSphere(this.viewSphere) ? solids : null);
     }
     batch.end();
     solids.end();

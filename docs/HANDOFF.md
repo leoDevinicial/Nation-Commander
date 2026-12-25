@@ -19,6 +19,8 @@ abas novas e decodificador de pilha.
 
 **25/12 (2.8.1, placa integrada e Chromebook):** desenho mais leve com a mesma imagem (`docs/OTIMIZACAO_PLACA_INTEGRADA.md`). Só cliente.
 
+**25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). Só cliente.
+
 **22/12 (2.7.1, refino dos aviões):** **publicada em 22/12** (`7b80f90`), com o bombardeiro 25% mais rápido; `docs/AIR_UPDATE.md`, "Refino de perto".
 
 **22/12 (2.7.0, Air Update):** **publicada em 22/12** (`8e12c9b`): `docs/AIR_UPDATE.md`.

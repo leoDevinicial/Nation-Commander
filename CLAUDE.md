@@ -366,7 +366,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Turcomenistão, Kuwait, Iêmen, Síria e Iraque. País novo precisa de `countries`, `geography`, `cities`, `sectors`, `leaders`,
   `COUNTRY_BONUS`, `COUNTRY_REGION`, importação do Banco Mundial e do FMI (`--only=`), tradução e polígono no globo (país pequeno
   fora do 110 m vai em `SMALL_COUNTRIES`, `worldGeo.ts`). Nos países divididos, só o governo reconhecido pela ONU.
-- Placa integrada e Chromebook (25/12, `docs/OTIMIZACAO_PLACA_INTEGRADA.md`): veículos e navios em lote (`render/SolidBatch.ts`; as malhas ficam na árvore com
+- Placa integrada e Chromebook (25/12, `docs/OTIMIZACAO_PLACA_INTEGRADA.md`): veículos, navios e prédios à vista em lote (`render/SolidBatch.ts`; as malhas ficam na árvore com
   `layers.mask = 0`), chão em blocos e água só quando há água no quadro (`render/chunkedMesh.ts`), chão e céu por último (`BACKDROP_ORDER`) e matrizes de mundo uma
   vez por quadro (`scene.matrixWorldAutoUpdate = false`, em `cullUnits`). A imagem é a mesma; nunca `backdrop-filter` dentro da `.nc-frame` (não aparece e custa).
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886

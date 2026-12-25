@@ -131,6 +131,12 @@ export class SolidBatch {
     for (let i = 0; i < c.length; i++) this.add(c[i]!);
   }
 
+  /** Devolve as peças de `o` ao desenho próprio (prédio que saiu do quadro ou que vai desabar). */
+  static release(o: THREE.Object3D): void {
+    if ((o as THREE.Mesh).isMesh && o.layers.mask === 0) o.layers.mask = 1;
+    for (const c of o.children) SolidBatch.release(c);
+  }
+
   private put(m: THREE.Mesh): void {
     const w = m.matrixWorld.elements;
     const inst = m as THREE.InstancedMesh;
