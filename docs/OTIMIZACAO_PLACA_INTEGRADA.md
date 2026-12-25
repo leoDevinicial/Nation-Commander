@@ -43,9 +43,27 @@ menos de 0,02% dos pixels, em bordas de triângulo (arredondamento da matriz). N
 Fixar `performance.now` e `requestAnimationFrame`; no sorteio, deixar `generateUUID` de fora (cada malha nova consome
 `Math.random` e muda as animações); desligar `exposureLive` (a exposição lê a placa em tempo real e varia entre execuções).
 
+## Prédios (25/12, segunda parte)
+
+- **Prédios à vista em lote** (`BuildingVisual.toBatch`, mesmo `SolidBatch`): modelo, peças de era, animações, andaime e guindaste. O prédio
+  fora do quadro volta ao desenho próprio (`SolidBatch.release`), porque a sombra ou o reflexo dele ainda pode aparecer; o que desaba também
+  (`detachForCollapse`). Lavoura e dano ficam de fora: são únicos de cada prédio.
+- **Fumaça simples num desenho por prédio** (`render/ChimneySmoke.ts`): eram 7 sprites por chaminé, cada um com material próprio. Mesma cor
+  e textura em todas, então a ordem entre as baforadas não muda a transparência. Ultra e Ultra+ seguem com sprites (cores diferentes).
+- **Rua vazia** (`CityTraffic`): 12 malhas sem nenhum carro ainda gastavam uma chamada cada, em cada passe.
+
+Chamadas por quadro com a base inteira à vista (960×540):
+
+| Cena | Mobile/Baixo | Equilibrado |
+|---|---|---|
+| 33 prédios | 438 → 356 | 875 → 667 |
+| 93 prédios | 530 → 377 | 1.078 → 720 |
+
+De perto, com poucos prédios no quadro, quase não muda (243 → 246 no pior caso). Processador com 93 prédios: 4,2 → 3,7 ms por quadro (mediana, sem
+contar o driver). Imagem: menos de 0,02% dos pixels diferem. Casa e residencial repetem pouco, porque cada uma sorteia fachada, telhado e paleta.
+
 ## O que ainda pesa
 
-- Prédios: ~2–3 chamadas cada por passe; o mesmo lote serviria para tipos repetidos (muitas casas).
 - Esquadras: metade dos triângulos do Mobile/Baixo.
 
 Testes: `src/test/placaIntegrada.test.ts`.

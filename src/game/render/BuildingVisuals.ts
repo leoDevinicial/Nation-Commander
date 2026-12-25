@@ -7,7 +7,7 @@ import { BUILDINGS, type BuildingType } from '../../../shared/sim/config.ts';
 import { HealthBar, selectionRing } from './HealthBar.ts';
 import { eraLayerMaterial, groundMaterial, accentMaterial, buildingBodyMaterial, epochUniforms, withFog, type BodyTone } from './materials.ts';
 import type { EraAnchors } from './models/hq.ts';
-import { cinematicSmokeTexture, smokeTexture, volumetricSmokeTexture } from './textures.ts';
+import { cinematicSmokeTexture, volumetricSmokeTexture } from './textures.ts';
 import { animRestPivot, buildingModel, type BuildingModel, type LocalStyle, type ModelAnim } from './models/buildingModels.ts';
 import { PUMP, pumpPose } from './models/pumpjack.ts';
 import { cropCell } from './models/crops.ts';
@@ -19,6 +19,8 @@ import { C, PartBuilder, type ModelLayers } from './models/kit.ts';
 import { box, cyl, factionColor, mat, mesh, sharedMaterial } from './palette.ts';
 import { findFireAnchors, type FireAnchor } from './vfx/fireAnchors.ts';
 import { SurfaceField } from './vfx/surfaceField.ts';
+import { ChimneySmoke } from './ChimneySmoke.ts';
+import { SolidBatch } from './SolidBatch.ts';
 
 export function layerMeshes(l: ModelLayers, owner: number, era = 1, tone: BodyTone | null = null): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
@@ -112,12 +114,20 @@ class Smoke {
   readonly group = new THREE.Group();
   private readonly puffs: { s: THREE.Sprite; phase: number; m: THREE.SpriteMaterial; spin: number; seed: number; side: number; lift: number }[] = [];
 
+  /** Fumaça simples: todas as baforadas num desenho só. */
+  private readonly simple: ChimneySmoke | null = null;
+
   constructor(
     tops: [number, number, number][],
     private readonly mode: SmokeMode = 'basic',
   ) {
-    const count = mode === 'cinematic' ? 30 : mode === 'volumetric' ? 16 : 7;
-    const map = mode === 'cinematic' ? cinematicSmokeTexture() : mode === 'volumetric' ? volumetricSmokeTexture() : smokeTexture();
+    if (mode === 'basic') {
+      this.simple = new ChimneySmoke(tops);
+      this.group.add(this.simple.mesh);
+      return;
+    }
+    const count = mode === 'cinematic' ? 30 : 16;
+    const map = mode === 'cinematic' ? cinematicSmokeTexture() : volumetricSmokeTexture();
     for (const [x, y, z] of tops) {
       for (let i = 0; i < count; i++) {
         const m = new THREE.SpriteMaterial({ map, color: '#8d8f90', transparent: true, depthWrite: false, opacity: 0 });
@@ -140,6 +150,7 @@ class Smoke {
   }
 
   update(dt: number): void {
+    this.simple?.update(dt);
     for (const p of this.puffs) {
       const [x, y, z] = p.s.userData.origin as [number, number, number];
       if (this.mode === 'cinematic') {
@@ -163,7 +174,7 @@ class Smoke {
         p.m.color.setRGB(c, c * 0.995, c * (0.97 + t * 0.05));
         // muitas partículas finas e sobrepostas: transições suaves, sem "bolhas" visíveis
         p.m.opacity = Math.min(1, t * 6) * Math.pow(1 - t, 1.6) * 0.52;
-      } else if (this.mode === 'volumetric') {
+      } else {
         p.phase = (p.phase + dt * 0.11) % 1;
         const t = p.phase;
         // pluma: sobe rápido na saída e é dobrada pelo vento (deriva cresce com t^1,6), com turbulência
@@ -177,19 +188,12 @@ class Smoke {
         const c = 0.38 + t * 0.32;
         p.m.color.setRGB(c, c * 0.99, c * 0.97);
         p.m.opacity = Math.min(1, t * 8) * Math.pow(1 - t, 1.3) * 0.85;
-      } else {
-        p.phase = (p.phase + dt * 0.16) % 1;
-        const t = p.phase;
-        // sobe e é levada pelo vento, abrindo-se
-        p.s.position.set(x + t * 2.2, y + t * 3.2, z + t * 0.8);
-        const sc = 0.5 + t * 2.4;
-        p.s.scale.set(sc, sc, sc);
-        p.m.opacity = Math.sin(t * Math.PI) * 0.55;
       }
     }
   }
 
   dispose(): void {
+    this.simple?.dispose();
     for (const p of this.puffs) p.m.dispose();
   }
 }
@@ -270,6 +274,21 @@ export class BuildingVisual {
     });
   }
 
+  private batched = false;
+
+  /**
+   * Prédios iguais desenhados juntos (25/12): com `batch`, as peças do modelo entram no lote deste quadro; sem ele, voltam
+   * a ser desenhadas por conta própria. O andaime e o guindaste também; a lavoura e o dano são únicos de cada prédio.
+   */
+  toBatch(batch: SolidBatch | null): void {
+    for (const o of [this.model, this.scaffold, this.crane]) {
+      if (!o) continue;
+      if (batch) batch.add(o);
+      else if (this.batched) SolidBatch.release(o);
+    }
+    this.batched = batch !== null;
+  }
+
   /** Peças do corpo do modelo (cores do prédio para o entulho). */
   get bodyParts(): THREE.Object3D {
     return this.parts;
@@ -285,6 +304,7 @@ export class BuildingVisual {
    * geometrias do modelo são compartilhadas; as do dano passam a ser do desabamento).
    */
   detachForCollapse(): { model: THREE.Group; extras: THREE.Mesh[]; dir: number | null; height: number } {
+    this.toBatch(null);
     this.model.removeFromParent();
     const extras = this.damage?.detachMeshes() ?? [];
     for (const e of extras) e.removeFromParent();
