@@ -4,6 +4,7 @@ import { typeXXI } from './epochSubmarineXXI.ts';
 import { disposeMachineGun, vickers, type MachineGunModel } from './epochMachineGun.ts';
 import { wickes } from './epochDestroyer.ts';
 import { higgins, type BowRamp } from './epochHiggins.ts';
+import { sniperArmy } from './epochSniper.ts';
 import { kingGeorgeV } from './epochKingGeorgeV.ts';
 import { thistlegorm } from './epochThistlegorm.ts';
 import { yukikaze } from './epochYukikaze.ts';
@@ -200,7 +201,11 @@ function eraVariant(type: UnitType, era: number): { from: number; build: () => B
 }
 
 /** Farda da Grande Guerra do dono (só tropa a pé; o espião segue de sobretudo). */
-const armyFor = (type: UnitType, era: number, owner?: number): EpochArmy | null => (UNITS[type].armor === 'infantry' && type !== 'spy' ? epochArmyOf(owner, era) : null);
+const armyFor = (type: UnitType, era: number, owner?: number): EpochArmy | null => {
+  const a = UNITS[type].armor === 'infantry' && type !== 'spy' ? epochArmyOf(owner, era) : null;
+  // atirador de 1914: o traje camuflado francês, igual para todos os países
+  return a && type === 'sniper' && a.war === 1 ? sniperArmy(a) : a;
+};
 
 /** Veículos próprios da Grande Guerra, por guerra (1 = 1914, 2 = 1939): os mesmos para todos os países. */
 const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => BuiltUnit>>>> = {

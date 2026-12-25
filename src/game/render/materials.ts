@@ -402,6 +402,7 @@ export function withSurf<T extends THREE.Material>(m: T): T {
  * pesa `vehicleLight` nas manchas grandes.
  * Grande Guerra (23/12, FT-17): `aCamo` ≥ 1,5 troca a estampa pela pintura à mão de 1917: ondas largas em pé, areia e
  * verde-acinzentado, com um pouco de marrom, de borda seca.
+ * Traje do atirador de 1914 (25/12): `aCamo` = -1 (`PAINTED`, `epochSniper.ts`) é lona pintada, com trama e vincos em relevo.
  */
 const CAMO = { scale: 30, brown: [0.66, 0.58, 0.47] as const, deep: 0.46, light: [1.24, 1.2, 1.06] as const, vehicleLight: 0.5 };
 function withCamo<T extends THREE.Material>(m: T): T {
@@ -426,12 +427,49 @@ function withCamo<T extends THREE.Material>(m: T): T {
           vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(mix(camoH(i), camoH(i + vec3(1, 0, 0)), f.x), mix(camoH(i + vec3(0, 1, 0)), camoH(i + vec3(1, 1, 0)), f.x), f.y),
                      mix(mix(camoH(i + vec3(0, 0, 1)), camoH(i + vec3(1, 0, 1)), f.x), mix(camoH(i + vec3(0, 1, 1)), camoH(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }
+        // altura do pano: dobras compridas e macias, com uma vinca mais marcada aqui e ali
+        float clothH(vec3 p) {
+          vec3 q = vec3(p.x * 0.8 + p.z * 0.6, p.y, p.z * 0.8 - p.x * 0.6);
+          q.y += (camoN(q * 14.0 + 3.0) - 0.5) * 0.05;
+          float a = camoN(q * vec3(27.0, 11.0, 27.0));
+          float b = camoN(q * vec3(21.0, 46.0, 21.0) + 17.0);
+          float c = 1.0 - abs(2.0 * a - 1.0);
+          return a * 0.5 + b * 0.38 + (1.0 - c * c * c) * 0.12;
         }`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        if (vCamo > 1.5) {
+        vec3 clothG = vec3(0.0);
+        if (vCamo < -0.5) {
+          // lona pintada à mão (traje do atirador de 1914): demãos largas de borda macia, tinta salpicada, a trama do
+          // pano e as ondas do tecido; o detalhe fino some com a distância (derivada), sem cintilar
+          vec3 tr = vec3(vCamoP.x * 0.8 + vCamoP.z * 0.6, vCamoP.y + vCamoP.x * 0.35, vCamoP.z * 0.8 - vCamoP.x * 0.6);
+          vec3 tq = tr * vec3(13.0, 8.0, 13.0);
+          tq += (vec3(camoN(tr * 24.0 + 5.0), camoN(tr * 24.0 + 19.0), camoN(tr * 24.0 + 37.0)) - 0.5) * 1.1;
+          float ta = camoN(tq) * 0.7 + camoN(tq * 2.7 + 3.0) * 0.3;
+          float tb = camoN(tq * 1.4 + 31.0) * 0.65 + camoN(tq * 3.1 + 7.0) * 0.35;
+          vec3 tc = diffuseColor.rgb;
+          tc *= mix(vec3(1.0), vec3(0.66, 0.76, 0.66), smoothstep(0.42, 0.72, ta));
+          tc *= mix(vec3(1.0), vec3(0.86, 0.7, 0.54), smoothstep(0.5, 0.76, tb) * 0.8);
+          tc *= mix(vec3(1.0), vec3(1.16, 1.12, 1.03), smoothstep(0.42, 0.2, ta));
+          // salpicos: gotas miúdas e desiguais, mais juntas onde a demão é escura
+          vec3 sq = tr * 330.0;
+          float sf = 1.0 - smoothstep(0.5, 1.7, length(fwidth(sq)));
+          float sp = camoN(sq) * 0.55 + camoN(tr * 140.0 + 9.0) * 0.45;
+          tc *= 1.0 - 0.34 * sf * smoothstep(0.56, 0.8, sp + 0.14 * ta);
+          // ondas do pano: a altura e a inclinação dela (três amostras a mais), usadas também no relevo
+          float ck = 1.0 - smoothstep(0.02, 0.07, length(fwidth(vCamoP)));
+          float ch = clothH(vCamoP);
+          clothG = (vec3(clothH(vCamoP + vec3(0.004, 0.0, 0.0)), clothH(vCamoP + vec3(0.0, 0.004, 0.0)), clothH(vCamoP + vec3(0.0, 0.0, 0.004))) - ch) * (0.0125 * ck / 0.004);
+          tc *= mix(1.0, 0.78 + 0.4 * ch, ck);
+          // trama: fios cruzados
+          vec3 wq = vCamoP * 620.0;
+          float wf = 1.0 - smoothstep(0.6, 2.0, length(fwidth(wq)));
+          tc *= 1.0 + 0.16 * wf * (sin(wq.x) + sin(wq.y) + sin(wq.z)) * 0.3333;
+          diffuseColor.rgb = tc;
+        } else if (vCamo > 1.5) {
           vec3 hp = vCamoP * vec3(4.3, 1.7, 4.3);
           hp += (vec3(camoN(vCamoP * 5.0 + 7.0), 0.5, camoN(vCamoP * 5.0 + 41.0)) - 0.5) * 1.1;
           float ha = camoN(hp + 2.0);
@@ -461,9 +499,23 @@ function withCamo<T extends THREE.Material>(m: T): T {
           cc = mix(cc, cc * ${v3(CAMO.light)}, cLight * cLk);
           diffuseColor.rgb = cc;
         }`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        if (vCamo < -0.5) {
+          // relevo da lona: inclina a normal pela inclinação das ondas (as derivadas da posição são lisas no triângulo)
+          vec3 bx = dFdx(-vViewPosition);
+          vec3 by = dFdy(-vViewPosition);
+          vec3 b1 = cross(by, normal);
+          vec3 b2 = cross(normal, bx);
+          float bd = dot(bx, b1);
+          vec3 bg = sign(bd) * (dot(clothG, dFdx(vCamoP)) * b1 + dot(clothG, dFdy(vCamoP)) * b2);
+          normal = normalize(abs(bd) * normal - bg);
+        }`,
       );
   };
-  m.customProgramCacheKey = () => prevKey() + '-camo4';
+  m.customProgramCacheKey = () => prevKey() + '-camo5';
   return m;
 }
 

@@ -62,6 +62,22 @@ A farda segue o **dono** da tropa: `setEpochArmies` recebe os países por vaga n
 
 Orçamento: até 6.300 triângulos por esquadra. Teste em `src/test/soldadosEpoca.test.ts`.
 
+### Traje camuflado do atirador de 1914 (25/12, pelas fotos do traje do Musée de l'Armée enviadas pelo responsável)
+
+`render/models/epochSniper.ts`. O atirador e o observador da Primeira Guerra trocam a farda do país pelo macacão camuflado francês
+de 1914–1915. É o mesmo para todos os países (decisão nossa, como nos veículos) e fica um modelo só na memória (`sniperArmy`,
+chave `w1-traje`); 1939 e o jogo normal não mudam. Era peça experimental de atirador, não farda de regulamento.
+
+- **Das fotos:** macacão largo com capuz, três aberturas debruadas, frente do capuz solta sobre o peito, carreira de botões, bolso no
+  peito, faixa do mesmo pano amarrada na cintura, corpo cinza-esverdeado salpicado, mangas mais pardas, pernas franzidas no
+  tornozelo e sapato escuro. Sem folhas, galhos nem fios. A jaqueta de Guingot ficou de fora: é outra peça.
+- **Decisão nossa:** cor da nação no lenço (atrás e dos lados) e nas braçadeiras; cartucheiras e bornal; remendo e joelhos gastos.
+  As aberturas são fundos escuros: nem olho, nem boca, nem pele. O observador não leva mais o fuzil nas costas, que escondia o traje.
+- **Tecido:** o pano é uma superfície calculada (`Cloth`): dobras na forma, com costuras e bolsos que acompanham o corpo. A lona sai do
+  material, sem textura: `aCamo = PAINTED` (−1) liga em `withCamo` as demãos de tinta, os salpicos, a trama e o relevo das ondas
+  (`clothH`), que somem com a distância. Nenhuma outra tropa entra nesse ramo.
+- 6.226 triângulos na dupla (teto de 6.300). Teste em `src/test/atiradorEpoca.test.ts`.
+
 ## 4. Equipe de Metralhadora (23/12)
 `UNITS.machine_gun` (`epochOnly`), Base Militar, sem pesquisa. Vickers pelas três fotos do responsável.
 - **Regra** (`MACHINE_GUN`, a montagem do obuseiro: `Unit.lay`/`aim`, `deploys`, `layTicks`): monta em 3 s e só então atira;

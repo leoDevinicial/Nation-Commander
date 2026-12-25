@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { greatWarOf } from '../../../../shared/data/greatWar.ts';
 import { boneMatrix, type ArmBones } from '../armRig.ts';
 import { layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
@@ -35,6 +36,15 @@ export interface EpochArmy {
   puttee: string;
   /** Capote comprido. */
   coat: boolean;
+  /** Traje camuflado do atirador de 1914 (`epochSniper.ts`) no lugar da farda. */
+  suit?: boolean;
+}
+
+/** Mangas próprias nos mesmos ossos (`epochArms`): recebem o comprimento do osso e o lado (1 = direito). */
+export interface ArmDress {
+  glove: string;
+  upper(length: number, side: number): ModelLayers;
+  fore(length: number, side: number): ModelLayers;
 }
 
 /** Capacete, cor da farda, cor do capacete (null = a da farda, mais escura), capote ou bota. */
@@ -393,7 +403,8 @@ function blanketRoll(b: PartBuilder, a: PartBuilder, u: EpochArmy): void {
 }
 
 /** Braços: manga cheia com vinco no cotovelo, punho virado e a braçadeira lisa da nação. Mesmos ossos do padrão. */
-export function epochArms(u: EpochArmy, joints: [V3, V3], hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => void, loose = false): PilotArms {
+export function epochArms(u: EpochArmy, joints: [V3, V3], hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => void, loose = false, dress?: ArmDress): PilotArms {
+  const glove = dress?.glove ?? GLOVE;
   const gun = layers();
   const g = gun.body;
   const upper: ModelLayers[] = [];
@@ -441,9 +452,12 @@ export function epochArms(u: EpochArmy, joints: [V3, V3], hands: { r: V3; l: V3;
       1,
       o,
     );
-    const up = ua.build();
-    finishSoldierPart(up.body, FACET);
-    upper.push(up);
+    if (dress) upper.push(dress.upper(L1, s));
+    else {
+      const up = ua.build();
+      finishSoldierPart(up.body, FACET);
+      upper.push(up);
+    }
     const fa = layers();
     egg(fa.body, [0, 0, 0], [0.041, 0.038, 0.04], u.cloth, 5);
     tube(
@@ -484,19 +498,32 @@ export function epochArms(u: EpochArmy, joints: [V3, V3], hands: { r: V3; l: V3;
         [0.032, 0.02, -0.024],
         [0.032, 0.02, 0.024],
       ],
-      GLOVE,
+      glove,
     );
     const mitt = free ? new PartBuilder() : g;
+    let handOn: THREE.BufferGeometry | null = null;
     mitt.merge(palm.build(), new THREE.Matrix4().compose(new THREE.Vector3(...at(0.9)), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(1, 1, 1)));
-    egg(mitt, [hand[0] + d.x * 0.02, hand[1] + d.y * 0.02 - 0.01, hand[2] + d.z * 0.02], [0.022, 0.022, 0.026], GLOVE, 5, rot);
+    egg(mitt, [hand[0] + d.x * 0.02, hand[1] + d.y * 0.02 - 0.01, hand[2] + d.z * 0.02], [0.022, 0.022, 0.026], glove, 5, rot);
     if (free) {
       // da peça da arma para o osso do antebraço, na mesma pose de repouso
       const bone = boneMatrix(new THREE.Vector3(...el), new THREE.Vector3(...hand), new THREE.Vector3(0, 0, 1), 1, new THREE.Matrix4());
-      fa.body.merge(mitt.build(), bone.invert());
+      if (dress) handOn = mitt.build().applyMatrix4(bone.invert());
+      else fa.body.merge(mitt.build(), bone.invert());
     }
-    const fo = fa.build();
-    finishSoldierPart(fo.body, FACET);
-    fore.push(fo);
+    if (dress) {
+      const fo = dress.fore(L2, s);
+      if (handOn) {
+        // a mão solta entra na mesma peça da manga
+        finishSoldierPart(handOn, { facet: true, camo: new Set() });
+        fo.body = mergeGeometries([fo.body, handOn], false) ?? fo.body;
+        fo.body.computeBoundingSphere();
+      }
+      fore.push(fo);
+    } else {
+      const fo = fa.build();
+      finishSoldierPart(fo.body, FACET);
+      fore.push(fo);
+    }
   }
   held(g);
   const out = gun.build();
