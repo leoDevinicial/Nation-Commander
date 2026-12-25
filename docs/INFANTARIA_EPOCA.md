@@ -35,6 +35,10 @@ A farda segue o **dono** da tropa: `setEpochArmies` recebe os países por vaga n
 ## 3. Armas e tiro
 - `boltRifle`: em 1914 o fuzil curto britânico escolhido; em 1939 uma versão provisória com a ponta do cano à mostra. Com
   luneta, é a arma provisória do atirador em 1939.
+- `stg44` (25/12): a arma da **Infantaria de 1939**, igual para todos os países, pelas duas fotos enviadas pelo responsável
+  (medidas em pixels da foto, `STG`). Sem as marcações da arma real. Automática: sem ciclo de ferrolho, perfil `assault`, rajada
+  de 3 ou 4 tiros a cada 0,11 s (`GameRuntime`). Dano, alcance e cadência da regra não mudam. O som (`stg44`) é provisório, feito
+  com tiros que o jogo já tinha. Recrutas de 1939 também. Forças Especiais e engenheiros seguem com o fuzil provisório.
 - `mannlicherRifle`: Mannlicher M1895 com luneta do atirador de 1914, pelas duas fotos enviadas pelo responsável.
 - `antiTankRifle`: fuzil antitanque Godsal pela foto enviada pelo responsável (cano comprido e nu, punho reto de madeira, boca em
   corneta com dois discos, sem bipé), no lugar do foguete. Em 1939 ainda é o mesmo, até a escolha da arma da Segunda. O dano chega na velocidade da bala

@@ -1167,6 +1167,79 @@ export function mannlicherRifle(b: PartBuilder, o: V3): V3 {
 }
 
 /**
+ * STG44, a arma da Infantaria de 1939, pelas duas fotos de referência do responsável (1 px da foto = 0,000321; alturas 10%
+ * maiores, para a leitura de longe): coronha de madeira, caixa de chapa estampada, punho avermelhado, carregador comprido e
+ * curvo, tubo do gás por cima do cano e a massa de mira alta com o protetor. Sem as marcações da arma real.
+ */
+const STG = {
+  wood: paint('#4d3226', 'polymer'),
+  grip: paint('#6e3d25', 'polymer'),
+  steel: paint('#4f4e49', 'gunmetal'),
+  light: paint('#77746a', 'metal'),
+  dark: paint('#33363a', 'gunmetal'),
+  mag: paint('#27313a', 'gunmetal'),
+  rib: paint('#3c4954', 'gunmetal'),
+};
+export function stg44(b: PartBuilder, o: V3): V3 {
+  const K = 0.000321;
+  // da foto (pixels; a linha do cano em y = 177) para a arma
+  const p = (x: number, y: number): [number, number] => [(x - 68) * K, (177 - y) * K * 1.1];
+  const at = (x: number, y: number, z = 0): V3 => [o[0] + (x - 68) * K, o[1] + (177 - y) * K * 1.1, o[2] + z];
+  const side = (pts: [number, number][], depth: number, color: string): void => void b.side(pts.map(([x, y]) => p(x, y)).reverse(), depth, color, o);
+  const X: V3 = [0, 0, Math.PI / 2];
+  const { wood, grip, steel, light, dark, mag, rib } = STG;
+  // o padrão só leva o que aparece na câmera do jogo; o detalhe miúdo fica para o Ultra
+  const F = fine();
+  // coronha com o alto rebaixado e a soleira de aço
+  side(F ? [[74, 147], [245, 144], [300, 153], [400, 150], [485, 112], [522, 110], [522, 246], [470, 256], [160, 396], [98, 404], [72, 400]] : [[74, 147], [400, 150], [485, 111], [522, 110], [522, 246], [470, 256], [120, 402], [74, 402]], 0.03, wood);
+  box(b, 0.004, 0.088, 0.032, dark, at(72, 274));
+  // caixa: anel claro de trás, tubo de cima, bloco do carregador e a caixa escura do gatilho
+  side([[518, 108], [642, 108], [642, 244], [518, 244]], 0.031, light);
+  side([[640, 112], [908, 108], [908, 190], [640, 190]], 0.027, steel);
+  side([[640, 188], [908, 188], [935, 302], [870, 306], [652, 272]], 0.024, dark);
+  side([[904, 106], [1197, 108], [1197, 212], [1122, 216], [1096, 238], [1096, 292], [922, 292], [904, 262]], 0.032, steel);
+  box(b, 110 * K, 0.011, 0.003, dark, at(1040, 152, 0.0155));
+  // punho inclinado e guarda-mato
+  side(F ? [[662, 274], [752, 284], [652, 452], [626, 462], [564, 424], [566, 402]] : [[662, 274], [752, 284], [640, 460], [562, 416]], 0.027, grip);
+  box(b, 150 * K, 0.005, 0.013, dark, at(790, 362));
+  box(b, 0.005, 0.024, 0.013, dark, at(868, 334), [0, 0, -0.2]);
+  // carregador comprido e curvo, com a chapa mais clara das estrias
+  side([[978, 288], [1092, 288], [1106, 400], [1140, 520], [1194, 640], [1090, 690], [1030, 560], [992, 430]], 0.021, mag);
+  side(F ? [[1008, 318], [1062, 316], [1078, 410], [1110, 520], [1150, 616], [1108, 636], [1062, 530], [1024, 420]] : [[1008, 318], [1062, 316], [1092, 465], [1150, 616], [1108, 636], [1042, 475]], 0.0235, rib);
+  // alça de mira sobre a caixa
+  side([[956, 110], [956, F ? 82 : 66], [1112, F ? 80 : 62], [1142, 110]], 0.018, dark);
+  // telha de chapa, braçadeira clara e o tubo do gás
+  side([[1195, 112], [1565, 112], [1565, 197], [1500, 197], [1240, 220], [1195, 200]], 0.03, steel);
+  side([[1560, 108], [1640, 108], [1640, 200], [1560, 200]], 0.032, light);
+  box(b, 104 * K, 0.0065, 0.0065, steel, at(1690, 127));
+  // cano à mostra, a massa de mira alta com o protetor e a porca da boca
+  cyl(b, 0.0068, 0.0075, 220 * K, dark, at(1745, 177), [0, 0, -Math.PI / 2], 5);
+  side([[1846, 194], [1908, 194], [1897, 82], [1862, 82]], 0.013, steel);
+  box(b, 46 * K, 0.0125, 0.017, dark, at(1877, 62));
+  cyl(b, 0.0088, 0.0088, 40 * K, dark, at(1923, 177), X, F ? 7 : 5);
+  if (F) {
+    // furos da telha, gatilho, folha da alça, fundo do carregador, ponta do tubo do gás
+    for (const x of [1290, 1340, 1390, 1440, 1490]) box(b, 0.006, 0.0045, 0.0306, dark, at(x, 184));
+    box(b, 0.004, 0.017, 0.005, light, at(795, 318), [0, 0, 0.15]);
+    box(b, 118 * K, 0.006, 0.012, steel, at(1068, 66), [0, 0, 0.06]);
+    box(b, 128 * K, 0.005, 0.025, dark, at(1143, 670), [0, 0, 0.46]);
+    box(b, 0.006, 0.009, 0.009, light, at(1738, 127));
+    // pinos da caixa, vincos da estampa e o anel da bandoleira
+    for (const [x, y] of [
+      [598, 208],
+      [708, 222],
+      [826, 226],
+      [938, 288],
+    ] as const)
+      cyl(b, 0.0038, 0.0038, 0.0345, light, at(x, y), [Math.PI / 2, 0, 0], 6);
+    box(b, 220 * K, 0.0035, 0.0285, light, at(770, 128));
+    box(b, 150 * K, 0.0035, 0.0335, light, at(1010, 206));
+    box(b, 0.008, 0.02, 0.036, dark, at(1588, 146));
+  }
+  return at(1943, 177);
+}
+
+/**
  * Fuzil antitanque Godsal, pela foto de referência do responsável (1 px da foto = 0,000824): cano comprido e nu, culatra
  * recuada sobre a coronha de madeira escura, punho reto de madeira, alça na base do cano e a boca em corneta com dois
  * discos. Não tem bipé nem carregador à mostra.

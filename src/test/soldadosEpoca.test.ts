@@ -3,8 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { SHOT_SPEED, shotImpacts } from '../../shared/sim/ballistics.ts';
 import { TICK_RATE, UNITS, type UnitType } from '../../shared/sim/config.ts';
 import { GREAT_WAR_NATIONS, greatWarId, secondWarPaths } from '../../shared/data/greatWar.ts';
-import { EPOCH_UNIFORMS, epochArmy, setEpochArmies, type EpochHelmet } from '../game/render/models/epochSoldier.ts';
-import { LEG, recruitMotion, stillSoldiers } from '../game/render/models/soldiers.ts';
+import { EPOCH_UNIFORMS, epochArmy, setEpochArmies, stg44, type EpochHelmet } from '../game/render/models/epochSoldier.ts';
+import { PartBuilder } from '../game/render/models/kit.ts';
+import { LEG, recruitMotion, stillSoldiers, WEAPON_PROFILES } from '../game/render/models/soldiers.ts';
 import { disposeUnitModels, recruitModel, unitModel, unitModelKey } from '../game/render/models/unitModels.ts';
 
 const FOOT = (Object.keys(UNITS) as UnitType[]).filter((t) => UNITS[t].armor === 'infantry');
@@ -90,6 +91,32 @@ describe('infantaria da Grande Guerra', () => {
         g.computeBoundingBox();
         expect(Math.abs(g.boundingBox!.max.x - def.muzzle[0]), `${t} ${era}`).toBeLessThan(0.03);
       }
+  });
+
+  it('a Infantaria de 1939 leva a STG44: automática, sem ferrolho, com o carregador comprido; em 1914, o ferrolho', () => {
+    setEpochArmies(['W2-GBR', 'W1-GBR']);
+    const armed = (t: UnitType, o: number) => unitModel(t, 1, o).motion.soldiers!;
+    for (const s of armed('infantry', 0).soldiers) {
+      expect(s.weapon).toBe(WEAPON_PROFILES.assault);
+      expect(s.bolt).toBeUndefined();
+    }
+    for (const s of armed('infantry', 1).soldiers) {
+      expect(s.weapon).toBe(WEAPON_PROFILES.rifle);
+      expect(s.bolt).toBeDefined();
+    }
+    // o país de 1914 que avança de era troca de arma
+    expect(unitModel('infantry', 2, 1).motion.soldiers!.soldiers[0]!.weapon).toBe(WEAPON_PROFILES.assault);
+    const b = new PartBuilder();
+    const muzzle = stg44(b, [0, 0, 0]);
+    const g = b.build();
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox!;
+    expect(max.x).toBeCloseTo(muzzle[0], 2);
+    // 0,94 m de comprimento; o carregador desce bem abaixo do punho
+    expect(max.x - min.x).toBeGreaterThan(0.57);
+    expect(max.x - min.x).toBeLessThan(0.62);
+    expect(min.y).toBeLessThan(-0.16);
+    expect(tris(g)).toBeLessThan(560);
   });
 
   it('o antitanque atira bala: o dano chega na velocidade do fuzil', () => {
