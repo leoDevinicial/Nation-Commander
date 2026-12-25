@@ -4755,6 +4755,8 @@ export const ES: Dict = {
   "Mapa-múndi": "Mapamundi",
   "Ver no mapa-múndi": "Ver en el mapamundi",
   "Abrir no mapa-múndi": "Abrir en el mapamundi",
+  "Cidades grandes mais leves, com a mesma imagem: prédios iguais e andaimes são desenhados juntos, a fumaça das chaminés gasta bem menos e as ruas vazias não pesam mais.":
+    "Las ciudades grandes son más ligeras, con la misma imagen: los edificios iguales y los andamios se dibujan juntos, el humo de las chimeneas gasta mucho menos y las calles vacías ya no pesan.",
   "Jogo mais leve em placa integrada, Chromebook e celular, com a mesma imagem: veículos e navios são desenhados juntos, e o chão, as sombras e o reflexo da água só gastam a placa de vídeo quando aparecem na tela.":
     "Más ligero en gráficos integrados, Chromebooks y móviles, con la misma imagen: los vehículos y los barcos se dibujan juntos, y el suelo, las sombras y el reflejo del agua solo usan la tarjeta gráfica cuando aparecen en pantalla.",
   "Diagnóstico melhor por dentro: quando o jogo trava, perde a conexão ou dá erro, o relatório técnico enviado agora diz a causa provável, para os consertos saírem mais rápido e mais certeiros. Ele não leva o texto do chat nem posições do mapa.":

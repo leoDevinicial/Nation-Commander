@@ -5019,6 +5019,8 @@ export const FR: Dict = {
   "Mapa-múndi": "Planisphère",
   "Ver no mapa-múndi": "Voir sur le planisphère",
   "Abrir no mapa-múndi": "Ouvrir sur le planisphère",
+  "Cidades grandes mais leves, com a mesma imagem: prédios iguais e andaimes são desenhados juntos, a fumaça das chaminés gasta bem menos e as ruas vazias não pesam mais.":
+    "Les grandes villes sont plus légères, avec la même image : les bâtiments identiques et les échafaudages sont dessinés ensemble, la fumée des cheminées coûte bien moins et les rues vides ne pèsent plus.",
   "Jogo mais leve em placa integrada, Chromebook e celular, com a mesma imagem: veículos e navios são desenhados juntos, e o chão, as sombras e o reflexo da água só gastam a placa de vídeo quando aparecem na tela.":
     "Plus léger sur les puces graphiques intégrées, les Chromebooks et les téléphones, avec la même image : véhicules et navires sont dessinés ensemble, et le sol, les ombres et les reflets de l’eau ne sollicitent la carte graphique que lorsqu’ils sont à l’écran.",
   "Diagnóstico melhor por dentro: quando o jogo trava, perde a conexão ou dá erro, o relatório técnico enviado agora diz a causa provável, para os consertos saírem mais rápido e mais certeiros. Ele não leva o texto do chat nem posições do mapa.":
