@@ -19,7 +19,7 @@ worktree, leve só o que é do jogo normal e procure `epoch|grande guerra|great 
 
 **24/12 (Kaiser Analysis Panel):** o `/painel` virou o KAP (`docs/KAISER_ANALYSIS_PANEL.md`): coleta nova no navegador e no servidor, motor de
 causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/12 como 2.8.0**
-(`6006fba`), só o painel, por uma branch limpa a partir da `69ec5dc`.
+(`6006fba`), só o painel, por uma branch limpa a partir da `69ec5dc`. **25/12:** chave de detalhes nova e campo para digitá-la, publicados (`cc47535`).
 
 **22/12 (2.7.1, refino dos aviões):** **publicada em 22/12** (`7b80f90`), com o bombardeiro 25% mais rápido; `docs/AIR_UPDATE.md`, "Refino de perto".
 
