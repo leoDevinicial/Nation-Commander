@@ -204,8 +204,12 @@ const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => Built
 };
 const epochVehicle = (type: UnitType, era: number, owner?: number): { war: 1 | 2; build: () => BuiltUnit } | null => {
   const war = epochArmyOf(owner, era)?.war;
-  const build = war && EPOCH_VEHICLES[type]?.[war];
-  return build ? { war, build } : null;
+  const made = EPOCH_VEHICLES[type];
+  if (!war || !made) return null;
+  // sem modelo de 1939 ainda, fica o de 1914: nunca o veículo de hoje no meio da época
+  const own: 1 | 2 = made[war] ? war : 1;
+  const build = made[own];
+  return build ? { war: own, build } : null;
 };
 
 /** Chave do modelo da unidade na era dada (muda quando a era troca o veículo, e com o país na Grande Guerra). */

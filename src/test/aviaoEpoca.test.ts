@@ -57,15 +57,15 @@ describe('Caça da Primeira Guerra (Sopwith Snipe, 23/12)', () => {
     expect(Math.abs(low(af.fixed.body))).toBeLessThan(0.03);
   });
 
-  it('só entra na Primeira Guerra: no jogo normal e em 1939 o caça segue o jato', () => {
+  it('só voa na Grande Guerra (em 1939 também, até ter o próprio): no jogo normal o caça segue o jato', () => {
     const layer = Object.create(AirLayer.prototype) as AirLayer;
     layer.eras = [];
     setEpochArmies(['W1-GBR', 'W2-GBR', null]);
     expect(layer.vintage(0)).toBe(true);
-    expect(layer.vintage(1)).toBe(false);
+    expect(layer.vintage(1)).toBe(true);
     expect(layer.vintage(2)).toBe(false);
     layer.eras = [2];
-    expect(layer.vintage(0)).toBe(false);
+    expect(layer.vintage(0)).toBe(true);
     setEpochArmies([]);
     layer.eras = [];
     expect(layer.vintage(0)).toBe(false);

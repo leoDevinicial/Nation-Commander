@@ -1,10 +1,11 @@
 import type { GreatWarNation, GreatWarStage } from '../../../shared/data/greatWar.ts';
 import { FREE_IN_GAME, greatWarOf } from '../../../shared/data/greatWar.ts';
 import { countryBonus } from '../../../shared/sim/countryBonus.ts';
-import { useLangStore } from '../../i18n/index.ts';
+import { t, useLangStore } from '../../i18n/index.ts';
 import { localDate } from './epoch.ts';
-import { EpochFlag } from './EpochFlag.tsx';
+import { EpochFlag, flagChanged } from './EpochFlag.tsx';
 import { EpochIcon, type EpochIconName } from './EpochIcon.tsx';
+import { TURN_LABELS } from './turnScript.ts';
 import { FIGURES, FIGURE_YEAR, LABELS, STUDY, gdpText, peopleText, say } from './historia.ts';
 
 /** `raw`: texto já na língua da tela (fora do tradutor do DOM). */
@@ -26,12 +27,25 @@ export function EpochFacts({ epoch, nation, stage, className = 'space-y-3' }: { 
   return (
     <dl className={className}>
       <Fact icon="flag" label="Capital" value={stage.capital} />
+      {epoch === 2 && nation.stages[0].capital !== stage.capital && <Fact raw icon="era" label={say(TURN_LABELS.wasCapital, lang)} value={t(nation.stages[0].capital)} />}
       <Fact icon="nation" label="Governo" value={stage.government} />
       {figures && <Fact raw icon="people" label={`${say(LABELS.people, lang)} (${FIGURE_YEAR[epoch].people})`} value={peopleText(figures[0], lang)} />}
       {figures?.[1] && <Fact raw icon="money" label={`${say(LABELS.gdp, lang)} (${FIGURE_YEAR[epoch].gdp})`} value={gdpText(figures[1], lang)} />}
       <Fact icon="helmet" label="Entrada na guerra" value={localDate(stage.entry, lang)} />
       {other.name !== stage.name && <Fact icon="era" label={epoch === 1 ? 'Na Segunda Guerra' : 'Na Primeira Guerra'} value={epoch === 1 && nation.choice ? 'Áustria ou Hungria, à sua escolha' : other.name} />}
     </dl>
+  );
+}
+
+/** Bandeira que o país usava em 1914, quando ela mudou (fichas da Segunda). */
+export function FlagBefore({ nation, stage }: { nation: GreatWarNation; stage: GreatWarStage }) {
+  const lang = useLangStore((s) => s.lang);
+  if (!flagChanged(nation.id, stage.key)) return null;
+  return (
+    <div className="ep-was" translate="no">
+      <EpochFlag id={nation.id} epoch={1} width={58} />
+      {say(TURN_LABELS.wasFlag, lang)}
+    </div>
   );
 }
 

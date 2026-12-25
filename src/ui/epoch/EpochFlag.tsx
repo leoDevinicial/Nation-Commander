@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { greatWarByKey } from '../../../shared/data/greatWar.ts';
 
 /**
  * Bandeiras da época (só na ficha do país; tropas e prédios nunca levam símbolo). As que o
@@ -74,6 +75,15 @@ export function EpochFlag({ id, epoch, width = 96, className = '' }: { id: strin
     </span>
   );
 }
+
+/** Desenho da bandeira de uma peça do mapa de 1939: a Hungria usa a da vaga da Áustria-Hungria; a Áustria tem a própria. */
+export const flagIdOf = (key: string): string => (PHOTO[key] ? key : (greatWarByKey(2, key)?.id ?? key));
+
+/** A bandeira do país mudou entre as duas guerras? */
+export const flagChanged = (nationId: string, key: string): boolean => {
+  const id = flagIdOf(key);
+  return PHOTO[id]?.[1][0] !== PHOTO[nationId]?.[0]?.[0] || (!PHOTO[id] && FLAGS[id]?.[0] !== FLAGS[id]?.[1]);
+};
 
 export const flagIds = [...new Set([...Object.keys(FLAGS), ...Object.keys(PHOTO)])];
 export const flagFiles = Object.values(PHOTO).flatMap((p) => p.flatMap((x) => (x ? [x[0]] : [])));

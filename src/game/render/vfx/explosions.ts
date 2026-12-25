@@ -107,6 +107,9 @@ interface FountainC {
   size: Range;
   life: Range;
   tint: RGB;
+  /** Quão clara é a terra (padrão 0,32) e quão densa. */
+  tone?: number;
+  alpha?: number;
 }
 interface CookoffC {
   /** Estalos menores depois do principal. */
@@ -143,6 +146,8 @@ export interface ExplosionPreset {
 const SMOKE_DARK: RGB = [0.95, 0.93, 0.9];
 const OIL: RGB = [0.86, 0.86, 0.9];
 const EARTH: RGB = [1, 0.86, 0.66];
+/** Terra molhada, mais escura que a poeira comum. */
+const SOIL: RGB = [0.8, 0.68, 0.54];
 const CONCRETE: RGB = [1, 0.95, 0.86];
 
 export const EXPLOSIONS: Record<string, ExplosionPreset> = {
@@ -278,6 +283,43 @@ export const EXPLOSIONS: Record<string, ExplosionPreset> = {
     debris: { n: 6, speed: [2, 4], up: [4, 7], size: [0.08, 0.14], life: [1, 1.5], tone: 0.3, tint: EARTH },
     light: { color: '#ffb060', peak: 70, range: 9, life: 0.3, y: 0.6 },
     lens: { width: 5, life: 0.25, strength: 0.35 },
+    scorch: 0.9,
+    big: false,
+  },
+
+  // ------------------------------------------------------------ Grande Guerra (25/12): granada de alto-explosivo
+  // quase sem fogo: o clarão some num instante e o que se vê é a terra, numa coluna alta e escura que cai de volta
+  shell: {
+    flash: { size: 1.5, life: 0.06, y: 0.3, tint: [1, 0.9, 0.76] },
+    fireball: { n: 2, spread: 0.2, size: [0.4, 0.6], grow: 1.5, life: [0.1, 0.17], up: [0.3, 0.6], out: 1, heat: [0.8, 0.2], stagger: 0.02, stretch: 0.6, y: 0.2 },
+    fountain: { n: 26, up: [1.2, 9], spread: 0.16, size: [0.42, 0.75], life: [1.2, 1.9], tint: SOIL, tone: 0.17, alpha: 0.95 },
+    smoke: [{ n: 5, spread: 0.35, size: [0.8, 1.15], grow: 2.7, life: [3.2, 5], up: [1.1, 2.1], out: 0.4, tone: [0.2, 0.4], tint: SOIL, alpha: 0.72, delay: [0.08, 0.35], windK: 0.8 }],
+    dust: { n: 7, reach: 2.4, size: [0.6, 0.95], life: [2, 3.2], tint: SOIL, alpha: 0.5 },
+    debris: { n: 9, speed: [1.5, 3.6], up: [5, 9], size: [0.07, 0.15], life: [1.2, 1.9], tone: 0.2, tint: SOIL },
+    light: { color: '#ffb060', peak: 42, range: 8, life: 0.14, y: 0.5 },
+    scorch: 0.65,
+    big: false,
+  },
+  shell_big: {
+    flash: { size: 2.7, life: 0.08, y: 0.45, tint: [1, 0.9, 0.76] },
+    fireball: { n: 4, spread: 0.45, size: [0.6, 0.95], grow: 1.7, life: [0.14, 0.26], up: [0.4, 0.9], out: 1.4, heat: [0.85, 0.2], stagger: 0.04, stretch: 0.6, y: 0.3 },
+    fountain: { n: 46, up: [1.5, 13], spread: 0.26, size: [0.65, 1.2], life: [1.6, 2.5], tint: SOIL, tone: 0.15, alpha: 0.95 },
+    smoke: [{ n: 9, spread: 0.7, size: [1.2, 1.8], grow: 2.8, life: [4.5, 7], up: [1.4, 2.8], out: 0.7, tone: [0.16, 0.38], tint: SOIL, alpha: 0.78, delay: [0.08, 0.5], windK: 0.8 }],
+    dust: { n: 12, reach: 4, size: [0.9, 1.4], life: [2.6, 4.2], tint: SOIL, alpha: 0.55 },
+    debris: { n: 16, speed: [2, 5], up: [6, 12], size: [0.09, 0.22], life: [1.5, 2.4], tone: 0.2, tint: SOIL },
+    light: { color: '#ffb060', peak: 85, range: 13, life: 0.2, y: 0.7 },
+    scorch: 1.15,
+    big: true,
+  },
+  // veículo da época destruído: estouro seco dentro do casco, fumaça preta de óleo e o fogo que fica na carcaça
+  wreck: {
+    flash: { size: 2, life: 0.08, y: 0.6 },
+    fireball: { n: 5, spread: 0.35, size: [0.55, 0.85], grow: 1.6, life: [0.22, 0.42], up: [0.7, 1.4], out: 0.8, heat: [0.9, 0.2], stagger: 0.16, y: 0.5 },
+    smoke: [{ n: 16, spread: 0.4, size: [0.8, 1.2], grow: 3, life: [4.5, 7.5], up: [1.3, 2.3], out: 0.35, tone: [0.05, 0.26], tint: OIL, alpha: 0.85, delay: [0.02, 1.1], glow: 0.35, windK: 0.9, y: 0.6 }],
+    dust: { n: 7, reach: 2.2, size: [0.6, 0.9], life: [1.6, 2.6], tint: SOIL, alpha: 0.45 },
+    debris: { n: 9, speed: [1.5, 3.8], up: [3, 6], size: [0.07, 0.16], life: [1, 1.6], tone: 0.18 },
+    light: { color: '#ffa552', peak: 65, range: 9, life: 0.35, y: 0.8 },
+    residual: { fire: 'vehicle', life: 26, size: 0.9, height: 0.5 },
     scorch: 0.9,
     big: false,
   },
@@ -570,13 +612,14 @@ export function spawnExplosion(f: BurstFields, x: number, y: number, z: number, 
       const a = Math.random() * Math.PI * 2;
       const sp = fo.spread * Math.random() * 3 * s;
       const size = rnd(fo.size) * s;
-      const tone = 0.32 + Math.random() * 0.12;
+      const tone = (fo.tone ?? 0.32) + Math.random() * 0.12;
       f.smoke.emit({
         x,
         y: y + 0.2,
         z,
         vx: Math.cos(a) * sp,
-        vy: rnd(fo.up) * s,
+        // coluna fechada: cada punhado de terra fica numa faixa da altura, sem vão no meio
+        vy: (fo.tone === undefined ? rnd(fo.up) : fo.up[0] + ((i + Math.random()) / m) * (fo.up[1] - fo.up[0])) * s,
         vz: Math.sin(a) * sp,
         life: rnd(fo.life),
         delay: Math.random() * 0.05,
@@ -592,7 +635,7 @@ export function spawnExplosion(f: BurstFields, x: number, y: number, z: number, 
         r1: fo.tint[0] * (tone + 0.15),
         g1: fo.tint[1] * (tone + 0.15),
         b1: fo.tint[2] * (tone + 0.15),
-        alpha: 0.75,
+        alpha: fo.alpha ?? 0.75,
         fadeIn: 0.03,
         fadeOut: 1.8,
       });

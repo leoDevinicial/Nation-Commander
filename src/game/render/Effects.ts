@@ -330,9 +330,12 @@ export class Effects {
     return q * (0.4 + 0.6 * this.budgetFrac);
   }
 
+  /** Grande Guerra: bombas e granadas levantam terra em vez de bola de fogo. */
+  epoch = false;
+
   /** Explosão genérica (bomba, mina, granada, carga): `big` escolhe entre os presets `big` e `small`. */
   explosion(at: THREE.Vector3, big: boolean): void {
-    this.burst(at, big ? 'big' : 'small');
+    this.burst(at, this.epoch ? (big ? 'shell_big' : 'shell') : big ? 'big' : 'small');
   }
 
   /**

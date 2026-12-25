@@ -151,6 +151,12 @@ export interface DrawOptions {
   colors?: Record<string, string> | null;
   grain?: CanvasPattern | null;
   clouds?: CanvasImageSource | null;
+  /** Países pintados como o resto do mundo (os impérios que acabaram, na passagem de 1914 a 1939). */
+  mute?: ReadonlySet<string>;
+  /** Sem os pontos das capitais (a cena de 1914 a 1939 desenha os dela). */
+  noCapitals?: boolean;
+  /** Tinta de outra época (o mapa de 1939 em bronze, enquanto a cena não chega nele). */
+  paint?: 1 | 2;
   /** Miniatura: só terra e cores. */
   plain?: boolean;
   /** Escala dos nomes (a carta ampliada é pequena e precisa de letra maior). */
@@ -165,7 +171,8 @@ const mix = (hex: string, to: string, t: number): string => {
 
 export function drawMap(ctx: CanvasRenderingContext2D, map: WorldMap, view: View, o: DrawOptions): void {
   const { width: W, height: H, dpr } = o;
-  const P = EPOCH_PAINT[map.epoch];
+  const ink = o.paint ?? map.epoch;
+  const P = EPOCH_PAINT[ink];
   const { k } = view;
   const base = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const world = () => ctx.setTransform(k * dpr, 0, 0, k * dpr, (W / 2 - view.x * k) * dpr, (H / 2 - view.y * k) * dpr);
@@ -213,8 +220,8 @@ export function drawMap(ctx: CanvasRenderingContext2D, map: WorldMap, view: View
   const visible = map.features.filter((f) => f.box[0] < x1 && f.box[2] > x0 && f.box[1] < y1 && f.box[3] > y0);
   for (const f of visible) {
     const own = f.owner ?? f.key;
-    const color = o.colors ? (o.colors[own] ?? '#4c4a45') : (TINT[own] ?? OTHER);
-    ctx.fillStyle = f.owner || (!TINT[own] && !o.colors) ? mix(color, map.epoch === 1 ? '#4d463b' : '#40454a', f.owner ? 0.42 : 0.12) : color;
+    const color = o.mute?.has(own) ? OTHER : o.colors ? (o.colors[own] ?? '#4c4a45') : (TINT[own] ?? OTHER);
+    ctx.fillStyle = f.owner || (!TINT[own] && !o.colors) ? mix(color, ink === 1 ? '#4d463b' : '#40454a', f.owner ? 0.42 : 0.12) : color;
     ctx.fill(f.path);
   }
   ctx.strokeStyle = P.ink;
@@ -239,7 +246,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, map: WorldMap, view: View
     ctx.fillRect(0, 0, W, H);
     // tinta velha: o conjunto perde saturação e luz
     ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = map.epoch === 1 ? 'rgb(196 180 156)' : 'rgb(184 184 184)';
+    ctx.fillStyle = ink === 1 ? 'rgb(196 180 156)' : 'rgb(184 184 184)';
     ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'source-over';
   }
@@ -258,7 +265,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, map: WorldMap, view: View
   }
   if (!o.plain && o.clouds) {
     const [ax, ay] = at(-2.7, -1.35);
-    ctx.globalAlpha = map.epoch === 1 ? 0.3 : 0.5;
+    ctx.globalAlpha = ink === 1 ? 0.3 : 0.5;
     base();
     ctx.drawImage(o.clouds, ax, ay, 5.4 * k, 2.7 * k);
     ctx.globalAlpha = 1;
@@ -267,19 +274,19 @@ export function drawMap(ctx: CanvasRenderingContext2D, map: WorldMap, view: View
     // a borda do mundo escurece para dentro (curva do globo)
     world();
     for (const [w, a] of [[0.34, 0.1], [0.2, 0.13], [0.1, 0.17]] as const) {
-      ctx.strokeStyle = `rgb(0 0 0 / ${a * (map.epoch === 1 ? 0.8 : 1.15)})`;
+      ctx.strokeStyle = `rgb(0 0 0 / ${a * (ink === 1 ? 0.8 : 1.15)})`;
       ctx.lineWidth = w;
       ctx.stroke(map.outline);
     }
   }
   ctx.restore();
   world();
-  ctx.strokeStyle = map.epoch === 1 ? 'rgb(196 160 104 / 0.6)' : 'rgb(206 220 232 / 0.55)';
+  ctx.strokeStyle = ink === 1 ? 'rgb(196 160 104 / 0.6)' : 'rgb(206 220 232 / 0.55)';
   ctx.lineWidth = (o.plain ? 0.6 : 1.4) * px;
   ctx.stroke(map.outline);
   base();
   const taken = o.labels ? drawLabels(ctx, map.epoch, at, k, o, P.label) : [];
-  if (!o.plain) drawCapitals(ctx, map.epoch, at, o, taken);
+  if (!o.plain && !o.noCapitals) drawCapitals(ctx, map.epoch, at, o, taken);
 }
 
 /** Quebra em duas linhas no espaço que mais equilibra as duas. */
@@ -294,13 +301,20 @@ function halves(text: string): string[] | null {
   return best;
 }
 
-function drawLabels(ctx: CanvasRenderingContext2D, epoch: 1 | 2, at: (x: number, y: number) => [number, number], k: number, o: DrawOptions, color: string): Rect[] {
+/** Só os nomes dos países que passam no filtro, por cima de um mapa já desenhado (na mesma vista). */
+export function drawNames(ctx: CanvasRenderingContext2D, epoch: 1 | 2, view: View, o: DrawOptions, only: (key: string) => boolean): void {
+  ctx.setTransform(o.dpr, 0, 0, o.dpr, 0, 0);
+  drawLabels(ctx, epoch, (x, y) => [o.width / 2 + (x - view.x) * view.k, o.height / 2 + (y - view.y) * view.k], view.k, o, EPOCH_PAINT[o.paint ?? epoch].label, only);
+}
+
+function drawLabels(ctx: CanvasRenderingContext2D, epoch: 1 | 2, at: (x: number, y: number) => [number, number], k: number, o: DrawOptions, color: string, only?: (key: string) => boolean): Rect[] {
   const taken: Rect[] = [];
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   const spaced = 'letterSpacing' in ctx;
   const fit = o.text ?? Math.max(0.7, Math.min(1.15, o.width / 1600));
   for (const l of LABELS[epoch]) {
+    if (only && !only(l.key)) continue;
     const caps = l.rank < 2;
     const track = caps ? 0.13 : 0.04;
     const lead = caps ? 1.12 : 1.06;

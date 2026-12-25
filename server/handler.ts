@@ -359,6 +359,12 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
       }
       room?.suspendAction(conn, msg.action);
       return;
+    case 'epoch_path':
+      room?.epochPath(conn, msg.key);
+      return;
+    case 'epoch_ready':
+      room?.epochReady(conn);
+      return;
     case 'saved_list':
       conn.send({ t: 'saved_list', items: await deps.rooms.listSaved(conn.user.id) });
       return;

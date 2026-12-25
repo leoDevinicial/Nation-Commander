@@ -101,6 +101,7 @@ import { placementError } from './placement.ts';
 import { nextCityName } from '../data/cities.ts';
 import { geoOf } from '../data/geography.ts';
 import { epochOf } from '../data/greatWar.ts';
+import { citiesAfterTurn } from '../data/greatWarPlay.ts';
 import { Grid } from './pathfinding/Grid.ts';
 import { checkProduce } from './production.ts';
 import { TradeSystem, type TradeLink, type TradeSave } from './trade.ts';
@@ -5797,6 +5798,18 @@ export class Simulation {
     if (b.city) return b.city;
     if (b.type === 'hq') return geoOf(this.countries[b.owner] ?? '')?.capital.name;
     return undefined;
+  }
+
+  /**
+   * Virada de era da Grande Guerra: a nação passa a outro país (Império Otomano → Turquia). Só mudam a identidade e os
+   * nomes das cidades; exército, território, prédios e pesquisas ficam como estão.
+   */
+  changeCountry(slot: Slot, to: string): void {
+    const from = this.countries[slot];
+    this.countries[slot] = to;
+    if (!from) return;
+    const halls = this.buildings.filter((b) => b.owner === slot && b.city);
+    citiesAfterTurn(from, to, halls.map((b) => b.city!)).forEach((n, i) => (halls[i]!.city = n));
   }
 
   /** Próximo nome real de cidade do país do jogador (sem repetir nomes já usados na partida). */

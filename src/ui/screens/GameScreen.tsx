@@ -20,6 +20,7 @@ import { UpgradePanel } from '../hud/UpgradePanel.tsx';
 import { TutorialOverlay } from '../hud/TutorialOverlay.tsx';
 import { GlobePanel } from '../geo/GlobePanel.tsx';
 import { useEpoch } from '../epoch/epoch.ts';
+import { useTurnStore } from '../epoch/turnStore.ts';
 import { GiftDialog } from '../geo/GiftDialog.tsx';
 import { WarDialog } from '../geo/WarDialog.tsx';
 import { ChatBox } from '../components/ChatBox.tsx';
@@ -45,6 +46,8 @@ import { BattleBar, BattleLoading, BattlePrompt, OperationChip, OutcomeDialog } 
 /** Mapa-múndi da Grande Guerra (só baixado por quem usa a interface de época). */
 const EpochMap = lazy(() => import('../epoch/EpochMap.tsx'));
 const EpochPaper = lazy(() => import('../epoch/EpochPaper.tsx'));
+const EpochOpening = lazy(() => import('../epoch/EpochOpening.tsx'));
+const EpochTurn = lazy(() => import('../epoch/EpochTurn.tsx'));
 
 export function GameScreen() {
   const match = useAppStore((s) => s.match);
@@ -61,6 +64,7 @@ export function GameScreen() {
   const touchUi = useHudStore((s) => s.touchUi);
   const globeOpen = useNationalStore((s) => s.globeOpen);
   const epoch = useEpoch();
+  const turning = useTurnStore((s) => s.phase !== null);
   const warTarget = useNationalStore((s) => s.warTarget);
   const giftTarget = useNationalStore((s) => s.giftTarget);
   // partida encerrada no meio da pilotagem do drone: volta para a câmera do mapa (e solta o cursor)
@@ -243,7 +247,13 @@ export function GameScreen() {
       rt?.dispose();
       setRuntime(null);
     };
-  }, [match]);
+    // a virada de era troca os países da mesma partida: a cena continua, só as fardas e os veículos mudam
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [match?.spawns]);
+  const players = match?.players;
+  useEffect(() => {
+    if (runtime && players) runtime.setCountries(players);
+  }, [runtime, players]);
 
   // atalhos da tela: F10 menu, M liga/desliga a música, Enter chat, G painel nacional, Tab globo (Esc fica com a cena: cancela o modo ou a seleção)
   useEffect(() => {
@@ -343,13 +353,18 @@ export function GameScreen() {
       )}
       {runtime && active && !fpv && (
         <>
+          {epoch > 0 && !globeOpen && !turning && !battleActive && (
+            <Suspense fallback={null}>
+              <EpochOpening runtime={runtime} epoch={epoch as 1 | 2} seed={match.seed} countryId={match.players.find((p) => p.slot === match.yourSlot)?.countryId ?? ''} />
+            </Suspense>
+          )}
           {battleActive && !globeOpen ? <BattleBar runtime={active} /> : <TopBar runtime={runtime} onMenu={() => setMenuOpen(true)} canControlSpeed={match.canControlSpeed} />}
           {!battleActive && !globeOpen && !nationalOpen && <OperationChip />}
           {!battleActive && !opMap && <BattlePrompt />}
           {epoch ? (
             globeOpen && (
               <Suspense fallback={null}>
-                <EpochMap epoch={epoch} onClose={() => useNationalStore.getState().closeGlobe()} />
+                <EpochMap key={epoch} epoch={epoch} onClose={() => useNationalStore.getState().closeGlobe()} />
               </Suspense>
             )
           ) : (
@@ -358,6 +373,11 @@ export function GameScreen() {
           {epoch > 0 && (
             <Suspense fallback={null}>
               <EpochPaper epoch={epoch as 1 | 2} quiet={globeOpen || nationalOpen || battleActive} />
+            </Suspense>
+          )}
+          {turning && (
+            <Suspense fallback={null}>
+              <EpochTurn />
             </Suspense>
           )}
           <EventLog />

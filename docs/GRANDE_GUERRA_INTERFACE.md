@@ -111,12 +111,35 @@ aparece ao aproximar. Rússia e URSS vão em uma linha só, inclinadas 8° no ei
 ## Mapa da partida
 Mapa Europa, só desta época: `docs/MAPA_EUROPA.md`.
 
+## Virada de era (25/12): de 1914 a 1939
+Pedido do responsável: transição de capitais e bandeiras, escolha entre Áustria e Hungria e tom de cinema, no mapa de diplomacia.
+
+**Fechada nas partidas de verdade** até ele dizer "faz a virada" e escolher o que a dispara. Para ver em desenvolvimento, numa partida
+local do modo: `window.__epochTurn()` no console (`server/local/worker.ts`). Quem for abrir chama `Room.startEpochTurn()`.
+
+1. **Escolha.** A partida para e a Áustria-Hungria escolhe Áustria ou Hungria (`epoch_choice`/`epoch_path`, 45 s; sem resposta, a
+   primeira). O servidor só aceita as opções do país da própria conexão (KAC). Os bots escolhem na hora.
+2. **Troca.** `Room.applyEpochTurn`: país, capital e cidades (`citiesAfterTurn`: cidade que virou capital de outro perde o nome), nome
+   do bônus e a diplomacia. Exército, território, recursos e prédios continuam. O calendário recomeça em 1º/9/1939 (`epochSince`, salvo
+   com a partida). Pausar é recusado enquanto a virada corre; quem reconecta recebe a escolha de novo.
+3. **Filme** (`EpochTurn.tsx`, `turnFilm.ts`, roteiro em `turnScript.ts`, quatro línguas): 1914, 1918, 1922, 1923, 1929, 1937, junho de 1939
+   e 1º/9/1939, com a câmera andando pelo mapa, fronteira que se redesenha, capital que muda de cidade e as duas bandeiras. Só fatos, sem
+   líder. "Pular", Esc ou Espaço; com movimento reduzido, os planos trocam sem câmera. A partida volta quando todos terminam ou em 75 s.
+4. **Sua nação em 1939**: bandeira e capital de antes e de agora, e "Ver o mundo de 1939" abre o mapa. Na ficha ficam a capital e a
+   bandeira de 1914, e no próprio país o botão "Rever de 1914 a 1939".
+
+Tropa ou avião sem modelo de 1939 usa o de 1914 (`epochVehicle`, `AirLayer.vintage`), nunca o de hoje.
+
+### Abertura de cada guerra (`EpochOpening.tsx`)
+Faixas de cinema, a data e a capital do jogador, com a câmera descendo devagar do alto (`GameRuntime.openingShot`). Entra no começo da
+partida e de novo em 1939. Qualquer toque ou tecla encerra; quem volta no meio da partida não vê, e com movimento reduzido a câmera não anda.
+
 ## Limites conhecidos
 - O protetorado espanhol no norte do Marrocos não está separado no mapa-múndi (aparece com o Marrocos francês).
 - As fronteiras são aproximadas: juntam países e províncias atuais, com alguns recortes à mão (Corredor Polonês, Carélia, Petsamo).
 - Só os países que existem no jogo de hoje têm diplomacia na ficha; os outros dizem "Fora desta partida".
 - O nome da capital sobre o mapa 3D, os nomes das eras nos botões, os prédios e as tropas ainda são os do jogo normal.
 - O aviso de repúdio da primeira abertura ainda não foi feito.
-- A virada da Primeira para a Segunda ainda não existe na partida: `setEpoch(2, dia)` já troca tudo, falta quem o chame.
+- A virada está pronta, mas nada a dispara numa partida de verdade (seção "Virada de era").
 
 Moradias por região e tom acinzentado do mapa (23/12): `docs/ARQUITETURA_EPOCA.md`.

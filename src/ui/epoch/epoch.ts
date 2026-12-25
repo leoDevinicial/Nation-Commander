@@ -46,11 +46,15 @@ export function followEpoch(): void {
   const { screen, room, match } = useAppStore.getState();
   const here = screen === 'game' ? epochOf(match?.players[0]?.countryId) : screen === 'lobby' ? (room?.epoch ?? 0) : 0;
   const want = here || requested();
-  if (want === wanted) return;
+  // na Segunda, o calendário conta do dia em que a partida virou
+  const since = here === 2 ? (match?.epochSince ?? 0) : 0;
+  if (want === wanted && since === wantedSince) return;
   wanted = want;
-  void setEpoch(want);
+  wantedSince = since;
+  void setEpoch(want, since);
 }
 let wanted: Epoch = 0;
+let wantedSince = 0;
 
 export function initEpoch(): void {
   followEpoch();
@@ -70,6 +74,9 @@ export function epochDate(epoch: 1 | 2, day: number, since = useEpochStore.getSt
   const d = new Date(START[epoch] + Math.max(0, Math.floor(day - since)) * DAY_MS);
   return { day: d.getUTCDate(), month: MONTHS[d.getUTCMonth()]!, year: d.getUTCFullYear() };
 }
+
+/** O primeiro dia da época por extenso, na língua da tela ("28 de julho de 1914"; o dia 1 em ordinal, em português e francês). */
+export const openingDate = (epoch: 1 | 2, lang: Lang): string => new Intl.DateTimeFormat(lang === 'pt' ? 'pt-BR' : lang, { dateStyle: 'long', timeZone: 'UTC' }).format(START[epoch]).replace(/^1 /, lang === 'pt' ? '1º ' : lang === 'fr' ? '1er ' : '1 ');
 
 export const EPOCH_LABEL: Record<1 | 2, string> = { 1: 'Primeira Grande Guerra', 2: 'Segunda Grande Guerra' };
 

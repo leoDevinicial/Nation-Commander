@@ -141,6 +141,11 @@ export class LocalServer {
     return this.rooms.persistAll(force);
   }
 
+  /** Desenvolvimento: leva a partida local de 1914 a 1939 (`Room.startEpochTurn`). */
+  epochTurn(): void {
+    for (const c of this.conns.values()) if (c.conn.roomCode) this.rooms.get(c.conn.roomCode)?.startEpochTurn();
+  }
+
   /** Limpeza periódica: salas encerradas sem ninguém. */
   sweep(): void {
     this.rooms.sweep();

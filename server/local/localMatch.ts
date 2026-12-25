@@ -1,4 +1,5 @@
 import { isCountryId } from '../../shared/data/countries.ts';
+import { greatWarOf } from '../../shared/data/greatWar.ts';
 import type { EndReason, PublicUser } from '../../shared/protocol.ts';
 import { MEDALS, type MedalId } from '../../shared/sim/report.ts';
 import type { MatchRecord } from '../supabase.ts';
@@ -46,7 +47,8 @@ export function validateLocalMatch(raw: unknown, user: PublicUser, now = Date.no
     // o único humano é quem mandou o resultado; os outros são bots
     const playerId = isAi ? null : user.id;
     if (!isAi && p.player_id !== user.id) return 'o humano da partida não é esta conta';
-    if (!isCountryId(p.country_id)) return 'país inválido';
+    // na Grande Guerra a partida pode acabar já na Segunda (`W2-`), que a sala não oferece
+    if (!isCountryId(p.country_id) && !(typeof p.country_id === 'string' && greatWarOf(p.country_id))) return 'país inválido';
     if (p.result !== 'win' && p.result !== 'loss' && p.result !== 'draw') return 'resultado inválido';
     if (!isObj(p.stats)) return 'estatísticas inválidas';
     const stats = {} as MatchRecord['players'][number]['stats'];

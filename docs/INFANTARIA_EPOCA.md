@@ -84,6 +84,12 @@ Orçamento: até 6.300 triângulos por esquadra. Teste em `src/test/soldadosEpoc
   painel acompanha (`citizenModel(true)`).
 - Teste em `src/test/animacoesEpoca.test.ts`.
 
+### Quem cai em combate (25/12, "tom mais sério e cinematográfico")
+Cada soldado cai no seu tempo (`soldierFall`, `kneesGive`, `layDown` no `UnitVisuals.ts`): os joelhos cedem, o corpo gira em torno deles
+para a frente ou de lado (nunca de costas: o fuzil ficava apontado para o céu) e assenta. Antes a esquadra inteira girava em bloco. Quem leva a metralhadora cai de lado, para a arma
+deitar com ele. Ficam 7 s no campo e somem na terra. Nada explode onde só caiu um soldado, e não há sangue. Só no modo; teste em
+`animacoesEpoca.test.ts`.
+
 ## Ninho de Metralhadora (24/12, pedido do responsável: "a móvel e a torreta", mesma arma e mesmo som)
 
 Construção só do modo (`BUILDINGS.mg_nest`, 1 célula, aba Militares, `epochMgNest.ts`): anel de sacos de areia, estrado, caixas

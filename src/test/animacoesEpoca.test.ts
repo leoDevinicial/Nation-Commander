@@ -102,3 +102,55 @@ describe('cavalos e rodas da rua de 1914', () => {
     old.dispose();
   });
 });
+
+describe('quem cai em combate (25/12)', () => {
+  type Inner = { body: THREE.Group; turret: THREE.Group | null };
+  const cam = new THREE.PerspectiveCamera();
+  const fallen = (type: 'infantry' | 'tank', owner = 0) => {
+    const u = new UnitVisual(5, type, owner, true);
+    for (let i = 0; i < 20; i++) u.update(1 / 60, false, 0, 1, false, cam);
+    u.beginDeath();
+    return u;
+  };
+
+  it('os soldados caem cada um no seu tempo e ficam deitados, sem o corpo inteiro girar em bloco', () => {
+    setEpochArmies(['W1-GBR']);
+    const u = fallen('infantry');
+    const inner = u as unknown as Inner;
+    let alive = true;
+    for (let i = 0; i < 150; i++) alive = u.updateDeath(1 / 60);
+    expect(alive).toBe(true);
+    expect(inner.body.rotation.z).toBe(0);
+    for (const f of (u as unknown as { falls: { t: number; delay: number }[] }).falls) expect(f.t).toBeGreaterThan(f.delay + 1);
+    const delays = (u as unknown as { falls: { delay: number }[] }).falls.map((f) => f.delay);
+    expect(new Set(delays).size).toBe(delays.length);
+    for (let i = 0; i < 60 * 9; i++) alive = u.updateDeath(1 / 60);
+    expect(alive).toBe(false);
+    u.dispose();
+  });
+
+  it('o tanque cede no lugar, com a torre fora do eixo, e não tomba', () => {
+    for (const country of ['W1-FRA', 'W2-FRA']) {
+      setEpochArmies([country]);
+      const u = fallen('tank');
+      const inner = u as unknown as Inner;
+      const before = inner.turret!.rotation.y;
+      for (let i = 0; i < 240; i++) {
+        u.updateDeath(1 / 60);
+        expect(Math.abs(inner.body.rotation.x), country).toBeLessThan(0.3);
+      }
+      expect(Math.abs(inner.turret!.rotation.y - before), country).toBeGreaterThan(0.3);
+      u.dispose();
+      setEpochArmies([]);
+      disposeUnitModels();
+    }
+  });
+
+  it('no jogo normal nada muda', () => {
+    const u = fallen('infantry');
+    expect((u as unknown as { falls: unknown }).falls).toBeNull();
+    for (let i = 0; i < 60; i++) u.updateDeath(1 / 60);
+    expect(Math.abs((u as unknown as Inner).body.rotation.z)).toBeGreaterThan(1.2);
+    u.dispose();
+  });
+});

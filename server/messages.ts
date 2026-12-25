@@ -174,6 +174,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return { t: 'surrender' };
     case 'suspend':
       return data.action === 'request' || data.action === 'accept' || data.action === 'decline' ? { t: 'suspend', action: data.action } : null;
+    case 'epoch_path':
+      // só as peças que a virada oferece passam; quem pode escolher é conferido na sala
+      return data.key === 'AUT' || data.key === 'HUN' ? { t: 'epoch_path', key: data.key } : null;
+    case 'epoch_ready':
+      return { t: 'epoch_ready' };
     case 'saved_list':
       return { t: 'saved_list' };
     case 'tournament':

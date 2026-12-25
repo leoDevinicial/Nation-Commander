@@ -696,6 +696,81 @@ describe('salas públicas', () => {
     expect(back.sim!.maxEra).toBe(1);
   });
 
+  it('Grande Guerra (25/12): a virada para 1939 pergunta Áustria ou Hungria, troca todos os países e só depois a partida segue', async () => {
+    const { send, rooms } = setup();
+    const host = fakeConn();
+    const guest = fakeConn();
+    for (const [c, n] of [[host, 'ana'], [guest, 'beto']] as const) await send(c.conn, { t: 'hello', protocol: PROTOCOL_VERSION, token: `ok-${n}` });
+    await send(host.conn, { t: 'create_room', mode: 'pvp', countryId: 'BRA' });
+    const code = host.last('room')!.room!.code;
+    await send(host.conn, { t: 'set_room', maxPlayers: 3 });
+    await send(guest.conn, { t: 'join_room', code, countryId: 'RUS' });
+    await send(host.conn, { t: 'add_bot' });
+    await send(host.conn, { t: 'set_room', epoch: 1 });
+    await send(host.conn, { t: 'set_country', countryId: 'W1-AUH' });
+    await send(guest.conn, { t: 'set_country', countryId: 'W1-RUS' });
+    await send(guest.conn, { t: 'set_ready', ready: true });
+    const room = rooms.get(code)!;
+    expect(room.startEpochTurn()).toBe('Fora da partida');
+    await send(host.conn, { t: 'start' });
+    const sim = room.sim!;
+    const [ana, beto] = [0, 1];
+    expect(room.players[ana]!.countryId).toBe('W1-AUH');
+    const hall = sim.addBuilding('city_hall', beto, { cx: sim.map.spawns[beto]!.cx + 6, cy: sim.map.spawns[beto]!.cy + 6 }, 1);
+    hall.city = 'Moscou';
+    const before = { gdp: room.national!.nation(ana)!.gdpUsd, bonus: sim.bonusOf(ana), units: sim.units.length };
+
+    // fora da virada, nada disso faz efeito
+    await send(host.conn, { t: 'epoch_path', key: 'AUT' });
+    await send(host.conn, { t: 'epoch_ready' });
+    expect(room.players[ana]!.countryId).toBe('W1-AUH');
+
+    expect(room.startEpochTurn()).toBeNull();
+    expect(room.startEpochTurn()).toMatch(/já começou/);
+    expect(host.last('epoch_choice')!.options).toEqual(['AUT', 'HUN']);
+    expect(guest.last('epoch_choice')!.options).toEqual([]);
+    expect(host.last('snapshot')!.paused).toBe(true);
+    const tick = sim.tick;
+    room.advance();
+    expect(sim.tick).toBe(tick);
+    // KAC: quem não tem escolha não escolhe por ninguém, e só as duas peças passam
+    await send(guest.conn, { t: 'epoch_path', key: 'AUT' });
+    expect(parseClientMessage(JSON.stringify({ t: 'epoch_path', key: 'SUN' }))).toBeNull();
+    expect(guest.last('epoch_turn')).toBeUndefined();
+
+    await send(host.conn, { t: 'epoch_path', key: 'AUT' });
+    const turn = guest.last('epoch_turn')!;
+    expect(turn.players.slice(0, 2)).toEqual([{ slot: 0, countryId: 'W2-AUT' }, { slot: 1, countryId: 'W2-SUN' }]);
+    expect(turn.players.every((p) => greatWarOf(p.countryId)?.epoch === 2)).toBe(true);
+    expect(room.national!.nations.map((n) => n.countryId)).toEqual(turn.players.map((p) => p.countryId));
+    expect(room.national!.npcs.every((n) => greatWarOf(n.countryId)?.epoch === 2)).toBe(true);
+    // a capital e as cidades acompanham; economia, bônus e tropas não mudam
+    expect(sim.cityName(sim.hqOf(ana)!)).toBe('Viena');
+    expect(sim.cityName(sim.hqOf(beto)!)).toBe('Moscou');
+    expect(hall.city).toBe('Leningrado');
+    expect(room.national!.nation(ana)!.gdpUsd).toBe(before.gdp);
+    expect({ ...sim.bonusOf(ana), title: '' }).toEqual({ ...before.bonus, title: '' });
+    expect(sim.units.length).toBe(before.units);
+    expect(sim.greatWar && sim.maxEra).toBe(1);
+
+    // a partida só anda quando os dois terminam a cena
+    await send(host.conn, { t: 'epoch_ready' });
+    room.advance();
+    expect(sim.tick).toBe(tick);
+    await send(guest.conn, { t: 'epoch_ready' });
+    room.advance();
+    expect(sim.tick).toBe(tick + 1);
+    expect(guest.last('snapshot')!.paused).toBe(false);
+    expect(room.startEpochTurn()).toMatch(/Primeira/);
+
+    // salvar e retomar guarda os países novos e o dia em que a Segunda começou
+    const back = Room.restore(room.toSave()!, { reconnectGraceMs: 1000, record: async () => true, autoLoop: false, onEmpty: () => undefined } as never);
+    expect(back.epoch).toBe(1);
+    expect(back.epochSince).toBe(turn.day);
+    expect(back.sim!.cityName(back.sim!.hqOf(ana)!)).toBe('Viena');
+    expect(back.national!.npcs.map((n) => n.countryId)).toEqual(room.national!.npcs.map((n) => n.countryId));
+  });
+
   it('Grande Guerra: voltar para hoje devolve o país de hoje', async () => {
     const { send } = setup();
     const host = fakeConn();

@@ -378,6 +378,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   tropas e prédios ainda são os de hoje. Interface em (`src/ui/epoch/`, pele em `epoch.css` sob `[data-epoch]`, mapa-múndi de 1914/1939, 24 países em `shared/data/greatWar.ts`, capitais em `CAPITALS`; ninguém começa anexado, `FREE_IN_GAME`). Nunca símbolo em tropa,
   veículo ou prédio; bandeira só na ficha do país. Ícone novo na HUD: passar por `EpochOr`.
   Dados por época, texto de estudo e jornal em `src/ui/epoch/historia.ts` (quatro línguas ali mesmo, com fonte): líder nunca em destaque, só fato neutro no texto. Não muda o jogo normal.
+  Virada 1914 → 1939 (25/12, seção "Virada de era" do mesmo doc): `Room.startEpochTurn` (escolha Áustria/Hungria, `citiesAfterTurn`, `epochSince`), filme em `turnFilm.ts`/`turnScript.ts`
+  e abertura em `EpochOpening.tsx`. **Nada a dispara em partida de verdade** até o responsável dizer "faz a virada"; em desenvolvimento, `window.__epochTurn()`.
 - Moradias da Grande Guerra (`docs/ARQUITETURA_EPOCA.md`, 23/12): casa, residencial e lotes seguem a região do país (`epochStyleOf`, seis famílias em
   `render/models/europeHomes.ts`; Japão, China, Sião, Otomano e Brasil em `worldHomes.ts`: casas comuns, nada religioso, sem escrita nem clichê; `GameRuntime.localStyle`), 1914 nos estágios 1–2 e 1939 do 3 em diante; o jogo normal e o Deserto não mudam.
   Paleta vintage (reboco amarelado, tijolo gasto; nem colorida nem cinza) e mapa acinzentado só na época (`epochUniforms.uEpoch`, `gradeGlsl`, `EPOCH_SKY`); cor da nação segue legível.
@@ -387,6 +389,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Infantaria da Grande Guerra (`docs/INFANTARIA_EPOCA.md`, 23/12): `render/models/epochSoldier.ts`, capacete e farda por país (`EPOCH_UNIFORMS`), escolhidos pelo dono da tropa
   (`setEpochArmies`; passe sempre o `owner` a `unitModel`/`unitModelKey`); fuzil de ferrolho dá um tiro só e o antitanque atira bala; a Infantaria de 1939 leva a STG44 (`stg44`, perfil `assault`, em rajada) e o atirador, o Mosin-Nagant 91/30 (`mosinRifle`). Nunca símbolo nem rosto; o jogo normal não muda.
   Animações da época (24/12): ferrolho (`render/boltCycle.ts`), cavalos (`render/horseGait.ts`), escapamento, vapor da Vickers e roupa civil de 1914 (`civilianMotion('epoch')`); só visual, teste em `animacoesEpoca.test.ts`.
+  Quedas e destruição da época (25/12): cada soldado cai no seu tempo (`soldierFall`), a carcaça cede no lugar (`slump`, `charredMaterial`) e as explosões são de terra (`shell`, `shell_big`, `wreck`; `Effects.epoch`).
   Equipe de Metralhadora (`UNITS.machine_gun`, só no modo; `MACHINE_GUN`): monta como o obuseiro (`deploys`, `layTicks`; nunca comparar só com `towed_artillery`), cobre ±40° e perde pelo lado; arma em `epochMachineGun.ts`, montagem em `render/mgRig.ts`.
   Ninho de Metralhadora (`BUILDINGS.mg_nest`, 24/12, só no modo): construção com a mesma arma, som e dupla (`render/NestCrews.ts`), atira para todos os lados.
   Arame Farpado (`barbed_wire`, 24/12, só no modo): ocupa a célula mas deixa passar devagar (`Grid.wire`, `WIRE`; tanque esmaga); `epochWire.ts` e `WireLayer.ts`.

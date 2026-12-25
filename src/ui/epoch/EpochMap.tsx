@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { geoOf } from '../../../shared/data/geography.ts';
-import { GREAT_WAR_NATIONS, greatWarByKey, greatWarNation } from '../../../shared/data/greatWar.ts';
+import { greatWarByKey, greatWarId, greatWarOf, keyInEpoch } from '../../../shared/data/greatWar.ts';
 import type { DiplomaticAction } from '../../../shared/strategic/Diplomacy.ts';
 import { makeNameOf } from '../../game/nationalText.ts';
 import { POLITICAL_COLORS, POLITICAL_LABELS, politicalState, type PoliticalState } from '../../globe/political.ts';
@@ -12,10 +12,12 @@ import { useNationalStore } from '../../state/useNationalStore.ts';
 import { useOpsStore } from '../../state/useOpsStore.ts';
 import { Frame } from '../components/Frame.tsx';
 import { NationActions } from '../geo/NationActions.tsx';
-import { EpochFacts, EpochStudy } from './EpochFacts.tsx';
+import { EpochFacts, EpochStudy, FlagBefore } from './EpochFacts.tsx';
 import { EpochFlag } from './EpochFlag.tsx';
 import { EpochIcon, type EpochIconName } from './EpochIcon.tsx';
 import { LABELS, say } from './historia.ts';
+import { TURN_LABELS } from './turnScript.ts';
+import { useTurnStore } from './turnStore.ts';
 import { usePaperStore } from './paperStore.ts';
 import { GLOBE, drawMap, loadWorldMap, pick, pickCapital, project, type View, type WorldMap } from './worldMap.ts';
 
@@ -66,20 +68,21 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
   const day = useNationalStore((s) => s.day);
   const focus = useNationalStore((s) => s.globeFocus);
   const nameOf = useMemo(() => makeNameOf(match?.players ?? [], diplomacy?.nations ?? []), [match, diplomacy]);
-  const keyOf = useCallback((id: string) => greatWarNation(id)?.stages[epoch - 1]!.key ?? null, [epoch]);
+  const keyOf = useCallback((id: string) => keyInEpoch(id, epoch) ?? null, [epoch]);
   const [selected, setSelected] = useState<string | null>(() => keyOf(focus ?? myCountry));
 
   // relações com cada país, só do que o servidor deixa ver
   const states = useMemo(() => {
     const out: Record<string, PoliticalState> = {};
     if (diplomacy)
-      for (const n of GREAT_WAR_NATIONS) {
-        const f = diplomacy.nations.find((x) => greatWarNation(x.countryId) === n);
-        if (greatWarNation(myCountry) === n) out[n.stages[epoch - 1]!.key] = 'self';
-        else if (f) out[n.stages[epoch - 1]!.key] = politicalState(diplomacy, mySlot, f.id);
+      for (const f of diplomacy.nations) {
+        const key = keyOf(f.countryId);
+        if (key) out[key] = politicalState(diplomacy, mySlot, f.id);
       }
+    const own = keyOf(myCountry);
+    if (own && diplomacy) out[own] = 'self';
     return out;
-  }, [diplomacy, epoch, mySlot, myCountry]);
+  }, [diplomacy, keyOf, mySlot, myCountry]);
   const colors = useMemo(() => (relations ? Object.fromEntries(Object.entries(states).map(([k, s]) => [k, POLITICAL_COLORS[s]])) : null), [relations, states]);
 
   useEffect(() => {
@@ -216,8 +219,13 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
   const nation = selected ? greatWarByKey(epoch, selected) : undefined;
   const alt = epoch === 2 && nation?.choice?.key === selected ? nation?.choice : undefined;
   const stage = alt ?? nation?.stages[epoch - 1];
-  const foreign = nation && diplomacy?.nations.find((n) => greatWarNation(n.countryId) === nation);
   const state = selected ? states[selected] : undefined;
+  const foreign = selected && state !== 'self' ? diplomacy?.nations.find((n) => keyOf(n.countryId) === selected) : undefined;
+  /** Revê a cena da virada, com o país de antes e o de agora. */
+  const replay = () => {
+    const g = greatWarOf(myCountry);
+    if (g) useTurnStore.setState({ phase: 'replay', options: [], until: 0, from: greatWarId(1, g.nation.id), to: myCountry });
+  };
   const act = (action: DiplomaticAction) => gameClient.send({ t: 'national', cmd: { type: 'diplomacy', action } });
 
   return (
@@ -349,6 +357,13 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
             </div>
             <div className="ep-rule mt-2.5 mb-4" />
             <EpochFlag id={alt?.key ?? nation.id} epoch={epoch} width={138} />
+            {epoch === 2 && <FlagBefore nation={nation} stage={stage} />}
+            {epoch === 2 && state === 'self' && match?.epochSince !== undefined && (
+              <button className="btn mt-3 flex w-full items-center justify-center gap-2" onClick={replay} translate="no">
+                <EpochIcon name="era" size={19} />
+                {say(TURN_LABELS.replay, lang)}
+              </button>
+            )}
             <p className="my-3.5 text-[15px] leading-snug text-ink-200 empty:hidden">{stage.official !== stage.name && stage.official}</p>
             <div className="ep-rule my-3.5" />
             <EpochFacts epoch={epoch} nation={nation} stage={stage} />

@@ -719,9 +719,12 @@ export class AirLayer {
   private war(owner: number): 1 | 2 | null {
     return epochArmyOf(owner, this.eras[owner] ?? 1)?.war ?? null;
   }
-  /** Aviação da Primeira Guerra: o dono está na Grande Guerra e ainda em 1914. */
+  /**
+   * Caça e reconhecimento a hélice: o dono está na Grande Guerra. Em 1939 ainda voam os de 1914, até os da Segunda
+   * serem escolhidos (nunca o jato de hoje no meio da época); o bombardeiro já tem o dele.
+   */
   vintage(owner: number): boolean {
-    return this.war(owner) === 1;
+    return this.war(owner) !== null;
   }
   /** Som do bombardeiro do dono: o jato, o Handley Page de 1914 ou o B-17 de 1939 (`off` = saindo da pista). */
   bomberSound(owner: number, off: boolean): 'bomber' | 'epoch_bomber' | 'epoch_bomber_takeoff' | 'b17' | 'b17_takeoff' {

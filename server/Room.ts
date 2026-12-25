@@ -1,5 +1,5 @@
 import { countriesOf, countryInEpoch, countryName, type RoomEpoch } from '../shared/data/countries.ts';
-import { epochOf } from '../shared/data/greatWar.ts';
+import { afterTurn, epochOf, turnOptions } from '../shared/data/greatWar.ts';
 import type {
   BalanceMode,
   EndReason,
@@ -17,7 +17,7 @@ import type {
   VictoryMode,
 } from '../shared/protocol.ts';
 import { isNationColorId, resolveColors, type NationColorId } from '../shared/colors.ts';
-import { SAVED_MATCHES, type ChatChannel, type VoiceMember, type VoiceSignal } from '../shared/protocol.ts';
+import { EPOCH_TURN, SAVED_MATCHES, type ChatChannel, type VoiceMember, type VoiceSignal } from '../shared/protocol.ts';
 import { GAME_VERSION } from '../shared/version.ts';
 import type { Command } from '../shared/sim/commands.ts';
 import { BUILDINGS, TICK_RATE, Terrain, UNITS, isTunnel, type BuildingType } from '../shared/sim/config.ts';
@@ -106,6 +106,8 @@ export interface RoomSave {
   suspendWait?: true;
   /** Partida do torneio diário (07/12): o dia ('AAAA-MM-DD' em Washington). */
   tournament?: string;
+  /** Grande Guerra: dia de jogo da virada para a Segunda (25/12). */
+  epochSince?: number;
   /** KNPS Fase 3: última ordem numerada recebida de cada jogador (24/12; sem ela, a volta reaplicava ordens já feitas). */
   orderSeq?: [Slot, number][];
   /**
@@ -186,6 +188,9 @@ export interface RoomDeps {
   /** Torneio diário (07/12): fim de uma partida do torneio, com os nomes dos vencedores ("IA" para bot). */
   onTournamentEnd?: (day: string, winners: string[]) => void;
 }
+
+/** Quem aparece como autor da pausa enquanto a virada de era está na tela. */
+const EPOCH_TURN_LABEL = 'Virada de era';
 
 /**
  * Sala de partida: lobby → partida → fim. O servidor é a autoridade: clientes enviam
@@ -940,6 +945,7 @@ export class Room {
       ...(this.idKey ? { idKey: this.idKey } : {}),
       ...(this.awaitingAll ? { suspendWait: true as const } : {}),
       ...(this.tournament ? { tournament: this.tournament.day } : {}),
+      ...(this.epochSince !== null ? { epochSince: this.epochSince } : {}),
       ...(this.orderSeq.size ? { orderSeq: [...this.orderSeq] } : {}),
     };
   }
@@ -962,6 +968,7 @@ export class Room {
     for (const { color, ...p } of save.players) room.players.push({ ...p, ...(isNationColorId(color) ? { pickedColor: color } : {}), ready: true, connected: p.isAI, conn: null, disconnectedAt: p.isAI ? null : now });
     room.players.sort((a, b) => a.slot - b.slot);
     room.epoch = epochOf(room.players[0]?.countryId) ? 1 : 0;
+    room.epochSince = save.epochSince ?? null;
     room.sim = Simulation.deserialize(save.sim);
     // KAC-06: a mesma chave, para os ids seguintes continuarem únicos e iguais aos da partida original
     if (save.idKey) {
@@ -1057,6 +1064,7 @@ export class Room {
       spawns: sim.map.spawns,
       ...(sim.map.kind ? { mapKind: sim.map.kind } : {}),
       ...(sim.map.spring ? { spring: sim.map.spring } : {}),
+      ...(this.epochSince !== null ? { epochSince: this.epochSince } : {}),
       tickRate: TICK_RATE,
       snapshotEvery: SNAPSHOT_EVERY,
       canControlSpeed: this.mode !== 'pvp',
@@ -1077,6 +1085,7 @@ export class Room {
     this.checkQuietDrops(now);
     this.checkDisconnects();
     this.checkSuspendTimers();
+    this.checkEpochTurn();
     // KAC-02: pausa de jogador nas partidas entre humanos volta sozinha depois do limite
     if (this.paused && this.pausedSlot !== null && now - this.pausedAt >= PAUSE_POLICY.maxMs) {
       this.paused = false;
@@ -1095,9 +1104,9 @@ export class Room {
       const humans = this.activeHumans();
       if (humans.length && !humans.some((p) => p.connected)) this.waitForHumans(humans[0]!.name);
     }
-    if (this.status !== 'playing' || this.paused) {
+    if (this.status !== 'playing' || this.paused || this.turn) {
       // KNPS Fase 1: ordem dada antes da pausa não conta o tempo parado como atraso (sai da medida)
-      if (this.paused && (this.orderQueued.size || this.orderApplied.size)) {
+      if ((this.paused || this.turn) && (this.orderQueued.size || this.orderApplied.size)) {
         this.orderQueued.clear();
         this.orderApplied.clear();
       }
@@ -1136,7 +1145,7 @@ export class Room {
   /** Executa exatamente um tick da simulação (exposto para testes). */
   advance(): void {
     const sim = this.sim;
-    if (!sim || this.status !== 'playing') return;
+    if (!sim || this.status !== 'playing' || this.turn) return;
     // voz: as alianças mudam na partida (pacto, rompimento); a lista de quem se ouve é refeita a cada 5 s
     if (this.voice.size && sim.tick % (TICK_RATE * 5) === 0) this.broadcastVoice();
     // Sandbox: a IA inimiga só age quando o jogador liga (senão a base fica parada como alvo)
@@ -1309,9 +1318,9 @@ export class Room {
       JSON.stringify({
         t: 'snapshot',
         s: makeSnapshot(battle, events, { slot: 0, memory }, true),
-        paused: this.paused,
+        paused: this.paused || this.turn !== null,
         speed: this.speed,
-        pausedBy: this.pausedBy,
+        pausedBy: this.turn ? EPOCH_TURN_LABEL : this.pausedBy,
         scope: 'battle',
         opId,
       } satisfies ServerMessage),
@@ -1652,9 +1661,112 @@ export class Room {
     this.broadcastSnapshot();
   }
 
+  // ------------------------------------------------------------ virada de era da Grande Guerra (25/12)
+
+  /** Dia de jogo em que a partida passou para a Segunda (null = ainda na Primeira ou no jogo normal). */
+  epochSince: number | null = null;
+  /**
+   * Virada em curso, com a partida parada: primeiro quem tem dois caminhos escolhe (`choice`), depois todos veem a cena
+   * no mapa-múndi (`show`). `waiting`: quem ainda falta responder; o prazo impede que alguém segure a partida.
+   */
+  private turn: { phase: 'choice' | 'show'; until: number; waiting: Set<Slot>; picks: Map<Slot, string> } | null = null;
+
+  /**
+   * Leva a partida de 1914 a 1939. Devolve o motivo da recusa, ou null. Ninguém chama isto na partida ainda: o que
+   * dispara a virada é decisão do responsável (`docs/GRANDE_GUERRA_INTERFACE.md`, "Virada de era").
+   */
+  startEpochTurn(): string | null {
+    if (this.status !== 'playing' || !this.sim || !this.national) return 'Fora da partida';
+    if (epochOf(this.players[0]?.countryId) !== 1) return 'Só numa partida da Primeira Guerra';
+    if (this.turn) return 'A virada já começou';
+    const choosing = this.activeHumans().filter((p) => turnOptions(p.countryId).length > 1);
+    this.turn = { phase: 'choice', until: this.now() + EPOCH_TURN.choiceMs, waiting: new Set(choosing.map((p) => p.slot)), picks: new Map() };
+    if (choosing.length) {
+      for (const p of this.players) this.sendEpochChoice(p);
+      this.broadcastSnapshot();
+    } else this.applyEpochTurn();
+    return null;
+  }
+
+  private sendEpochChoice(p: RoomPlayer): void {
+    const t = this.turn!;
+    p.conn?.send({ t: 'epoch_choice', options: t.waiting.has(p.slot) ? turnOptions(p.countryId) : [], secondsLeft: Math.max(0, Math.ceil((t.until - this.now()) / 1000)) });
+  }
+
+  /** O jogador escolheu o país da Segunda (dono pela conexão; só vale o que a virada ofereceu a ele). */
+  epochPath(conn: Connection, key: string): void {
+    const p = this.playerOf(conn);
+    const t = this.turn;
+    if (!p || t?.phase !== 'choice' || !t.waiting.has(p.slot) || !turnOptions(p.countryId).includes(key)) return;
+    t.picks.set(p.slot, key);
+    t.waiting.delete(p.slot);
+    if (t.waiting.size) this.sendEpochChoice(p);
+    else this.applyEpochTurn();
+  }
+
+  /** A cena terminou (ou foi pulada) para este jogador. */
+  epochReady(conn: Connection): void {
+    const p = this.playerOf(conn);
+    if (!p || this.turn?.phase !== 'show') return;
+    this.turn.waiting.delete(p.slot);
+    this.checkEpochTurn();
+  }
+
+  /** Prazos da virada (no laço da sala): sem resposta, vale o primeiro caminho; quem caiu não segura a cena. */
+  private checkEpochTurn(): void {
+    const t = this.turn;
+    if (!t) return;
+    const late = this.now() >= t.until;
+    if (t.phase === 'choice') {
+      if (late) this.applyEpochTurn();
+      return;
+    }
+    if (!late && [...t.waiting].some((s) => this.playerBySlot(s)?.connected)) return;
+    this.turn = null;
+    this.broadcastSnapshot();
+  }
+
+  /** Troca o país de todas as nações de uma vez, na partida e fora dela, e avisa quem está jogando. */
+  private applyEpochTurn(): void {
+    const { sim, national, turn } = this;
+    if (!sim || !national || !turn) return;
+    // o bot fica com o caminho que nenhum humano pegou
+    const taken = new Set(turn.picks.values());
+    const pickOf = (id: string, slot?: Slot): string | undefined => {
+      const own = slot !== undefined ? turn.picks.get(slot) : undefined;
+      if (own || !this.players.find((p) => p.slot === slot)?.isAI) return own;
+      const free = turnOptions(id).filter((k) => !taken.has(k));
+      const pick = free[this.seed % Math.max(1, free.length)];
+      if (pick) taken.add(pick);
+      return pick;
+    };
+    for (const p of this.players) {
+      const to = afterTurn(p.countryId, pickOf(p.countryId, p.slot));
+      this.ops?.renameCountry(p.slot, p.countryId, to);
+      sim.changeCountry(p.slot, to);
+      const n = national.nation(p.slot);
+      if (n) n.countryId = to;
+      p.countryId = to;
+    }
+    for (const n of national.npcs) {
+      // de fora da partida: a Hungria, a não ser que um jogador já seja ela
+      const free = turnOptions(n.countryId).filter((k) => !taken.has(k));
+      const to = afterTurn(n.countryId, free.at(-1));
+      this.ops?.renameCountry(n.slot, n.countryId, to);
+      n.countryId = to;
+    }
+    this.epochSince = national.day;
+    this.turn = { phase: 'show', until: this.now() + EPOCH_TURN.showMs, waiting: new Set(this.players.filter((p) => !p.isAI && p.connected).map((p) => p.slot)), picks: new Map() };
+    this.broadcast({ t: 'epoch_turn', players: this.players.map((p) => ({ slot: p.slot, countryId: p.countryId })), day: national.day });
+    this.broadcastRoom();
+    this.broadcastNational(true);
+    this.broadcastSnapshot();
+  }
+
   setPaused(conn: Connection, paused: boolean): void {
     const p = this.playerOf(conn);
     if (!p || this.status !== 'playing') return;
+    if (this.turn) return conn.send({ t: 'cmd_rejected', reason: 'A partida continua quando a virada de era terminar.' });
     if (this.awaitingAll || this.suspendVote) {
       conn.send({ t: 'cmd_rejected', reason: this.awaitingAll ? 'Aguardando todos os comandantes voltarem.' : 'Votação para salvar a partida em andamento.' });
       return;
@@ -1868,6 +1980,7 @@ export class Room {
       if (!unseen) this.system(`${p.name} reconectou.`);
       this.checkAllBack();
       if (this.suspendVote) this.broadcastSuspendVote();
+      if (this.turn?.phase === 'choice') this.sendEpochChoice(p);
       this.broadcastRoom();
       this.resync(p, conn);
     }
@@ -2165,9 +2278,9 @@ export class Room {
       t: 'snapshot',
       // o cliente (GameClient) remonta o snapshot completo antes de entregar ao jogo
       s: (sim.ended ? full : enc.encode(full, defer)) as Snapshot,
-      paused: this.paused,
+      paused: this.paused || this.turn !== null,
       speed: this.speed,
-      pausedBy: this.pausedBy,
+      pausedBy: this.turn ? EPOCH_TURN_LABEL : this.pausedBy,
     } satisfies ServerMessage;
   }
 

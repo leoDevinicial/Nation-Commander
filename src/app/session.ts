@@ -14,6 +14,7 @@ import { useTutorialStore } from '../state/useTutorialStore.ts';
 import { useSavedStore } from '../state/useSavedStore.ts';
 import { onTournamentInfo, serverKnowsTournament, useTournamentStore } from '../state/useTournamentStore.ts';
 import { refreshLocalSaved } from '../net/savedLocal.ts';
+import { endTurn, epochChoice, epochTurn, withCountries } from '../ui/epoch/turnStore.ts';
 
 /**
  * Última sessão conhecida do Supabase (24/12). Reconectar usava a biblioteca a cada vez, e ela espera uma trava dividida
@@ -50,6 +51,13 @@ export function wireGameClient(): void {
         break;
       case 'suspend_vote':
         useSavedStore.getState().set({ vote: { by: msg.by, waiting: msg.waiting, until: Date.now() + msg.secondsLeft * 1000 } });
+        break;
+      // virada de era da Grande Guerra (25/12)
+      case 'epoch_choice':
+        epochChoice(msg.options, msg.secondsLeft);
+        break;
+      case 'epoch_turn':
+        epochTurn(msg.players, msg.day);
         break;
       case 'suspend_vote_end':
         useSavedStore.getState().set({ vote: null });
@@ -93,7 +101,10 @@ export function wireGameClient(): void {
         const same = isSameMatch(currentMatch(), msg.match);
         // cores das nações (2.4.0): antes de a cena montar os materiais
         setFactionColors(msg.match.players);
-        useAppStore.setState({ match: same ? app.match : msg.match, matchEnd: null, screen: 'game' });
+        // a virada de era pode ter acontecido enquanto a conexão estava fora: mesma cena, países novos
+        const turned = same && msg.match.epochSince !== app.match?.epochSince;
+        if (turned || !same) endTurn();
+        useAppStore.setState({ match: turned ? withCountries(app.match!, msg.match.players, msg.match.epochSince) : same ? app.match : msg.match, matchEnd: null, screen: 'game' });
         break;
       }
       case 'tutorial':

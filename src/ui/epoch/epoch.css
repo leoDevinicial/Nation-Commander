@@ -348,3 +348,80 @@
 @media (max-width: 639px) {
   :root[data-epoch] .lobby .lb-name { display: none; }
 }
+
+/* ------------------------------------------------------------ virada de 1914 para 1939: escolha do país e cena no mapa */
+.ep-turn-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 14px; background: rgb(6 5 4 / 0.78); pointer-events: auto; animation: ep-in 0.6s ease-out; }
+.ep-choice { width: min(880px, 100%); max-height: 100%; overflow-y: auto; padding: 4px; }
+.ep-choice h2 { font: 700 30px/1.12 Besley, Georgia, serif; color: var(--color-ink-100); text-wrap: balance; }
+.ep-choice-why { margin: 10px 0 20px; max-width: 64ch; font: 400 15.5px/1.5 var(--font-sans); color: var(--color-ink-300); }
+.ep-choice-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ep-choice-left { margin-top: 14px; font-size: 13.5px; color: var(--color-ink-400); }
+
+.ep-film { position: fixed; inset: 0; z-index: 60; background: #050504; color: #efe6d0; overflow: hidden; pointer-events: auto; user-select: none; animation: ep-in 0.6s ease-out; }
+.ep-film canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ep-film-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, transparent 46%, rgb(4 3 2 / 0.62) 100%), radial-gradient(ellipse 62% 62% at 0% 100%, rgb(5 4 3 / 0.94) 38%, transparent), linear-gradient(transparent 52%, rgb(5 4 3 / 0.72) 74%, rgb(5 4 3 / 0.96)); }
+.ep-film-shade::before, .ep-film-shade::after { content: ""; position: absolute; left: 0; right: 0; height: 6.5vh; background: #050504; }
+.ep-film-shade::before { top: 0; }
+.ep-film-shade::after { bottom: 0; }
+.ep-film-text { position: absolute; left: clamp(18px, 5vw, 84px); right: clamp(18px, 36vw, 560px); bottom: calc(6.5vh + clamp(10px, 3.4vh, 34px)); }
+.ep-film-year { font: 700 clamp(46px, min(10vh, 17vw), 104px)/0.95 Besley, Georgia, serif; font-variant-numeric: tabular-nums; color: #f3e6c4; }
+.ep-film-say { margin-top: 1.2vh; min-height: 7.4em; animation: ep-rise 0.9s 0.35s ease-out backwards; }
+.ep-film-say h2 { font: 700 clamp(18px, min(3.3vh, 5.6vw), 31px)/1.18 Besley, Georgia, serif; text-wrap: balance; }
+.ep-film-say p { margin-top: 8px; max-width: 58ch; font: 400 clamp(14px, min(2.05vh, 3.9vw), 18px)/1.46 var(--font-sans); color: #cfc5ad; }
+.ep-film-flags { position: absolute; right: clamp(18px, 5vw, 84px); bottom: calc(6.5vh + clamp(14px, 5vh, 52px)); display: flex; align-items: flex-end; gap: 30px; }
+.ep-film-flags .is-new { display: flex; gap: 18px; animation: ep-rise 0.9s 2.1s ease-out backwards; }
+.ep-film-flags .is-old { animation: ep-fade-old 4s ease-in-out both; }
+.ep-film figcaption { margin-top: 9px; font: 500 14px/1.25 var(--font-sans); color: #cfc5ad; max-width: 150px; }
+.ep-film-skip { position: absolute; top: calc(6.5vh + 10px); right: clamp(14px, 3vw, 40px); min-height: 40px; padding: 0 16px; font: 500 15px/1 var(--font-sans); color: #cfc5ad; background: rgb(8 7 5 / 0.55); border-radius: 3px; cursor: pointer; }
+.ep-film-skip:hover { color: #fff6df; background: rgb(8 7 5 / 0.8); }
+.ep-film-skip:focus-visible { outline: 2px solid #f0c878; outline-offset: 2px; }
+.ep-own { position: absolute; isolation: isolate; left: clamp(18px, 5vw, 84px); right: clamp(18px, 5vw, 84px); bottom: calc(6.5vh + clamp(12px, 4vh, 44px)); display: grid; justify-items: start; gap: clamp(10px, 2.4vh, 24px); animation: ep-rise 1s 0.5s ease-out backwards; }
+.ep-own::before { content: ""; position: absolute; inset: -34px -100vw -30vh; z-index: -1; background: linear-gradient(transparent, rgb(5 4 3 / 0.86) 70px); }
+.ep-own h2 { font: 700 clamp(20px, min(3.8vh, 6vw), 36px)/1.1 Besley, Georgia, serif; }
+.ep-own-two { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 44px; }
+.ep-own figure { display: flex; align-items: flex-end; gap: 16px; }
+.ep-own figure:not(.is-now) { opacity: 0.72; }
+.ep-own figcaption { margin: 0; max-width: 230px; }
+.ep-own figcaption span { display: block; font-size: 14px; }
+.ep-own figcaption b { display: block; font: 700 21px/1.15 Besley, Georgia, serif; color: #f3e6c4; }
+.ep-own figcaption i { display: block; margin-top: 3px; font: 400 15px/1.3 var(--font-sans); }
+.ep-was { display: flex; align-items: center; gap: 11px; margin-top: 12px; font-size: 12.5px; line-height: 1.25; color: var(--color-ink-400); }
+.ep-opening { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
+.ep-opening::before, .ep-opening::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #050504; transition: transform 1.1s cubic-bezier(0.6, 0, 0.3, 1); }
+.ep-opening::before { top: 0; transform: translateY(-101%); }
+.ep-opening::after { bottom: 0; transform: translateY(101%); }
+.ep-opening.is-on::before, .ep-opening.is-on::after { transform: none; }
+.ep-opening ~ * { transition: opacity 0.9s; }
+.ep-opening.is-on ~ * { opacity: 0; pointer-events: none; transition-duration: 0.25s; }
+.ep-opening-text { position: absolute; left: clamp(18px, 6vw, 96px); bottom: calc(9vh + clamp(16px, 6vh, 64px)); color: #f3e6c4; text-shadow: 0 1px 2px rgb(0 0 0 / 0.8), 0 2px 26px rgb(0 0 0 / 0.75); animation: ep-in 1.6s 0.7s ease-out backwards; }
+.ep-opening-text p { font: 700 clamp(28px, min(6.4vh, 7vw), 58px)/1.08 Besley, Georgia, serif; }
+.ep-opening-text span { display: block; margin-top: 8px; font: 500 clamp(16px, 2.6vh, 22px)/1.3 var(--font-sans); color: #ddd2b8; }
+@keyframes ep-in { from { opacity: 0; } }
+@keyframes ep-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes ep-fade-old { 0%, 8% { opacity: 0; } 24%, 58% { opacity: 1; filter: none; } 100% { opacity: 0.5; filter: saturate(0.35); } }
+
+@media (max-width: 767px) {
+  .ep-choice h2 { font-size: 24px; }
+  .ep-choice-two { grid-template-columns: 1fr; }
+  .ep-choice .ep-fact:nth-child(n + 4) { display: none; }
+  .ep-film-text { right: 18px; }
+  .ep-film-flags { bottom: auto; top: calc(6.5vh + 58px); right: 18px; gap: 14px; }
+  .ep-film-flags .is-new { gap: 12px; }
+  .ep-film-flags .ep-flag { zoom: 0.72; }
+  .ep-film-flags figcaption { max-width: 88px; font-size: 13px; }
+}
+@media (max-width: 767px), (max-height: 520px) {
+  .ep-choice-facts { order: 2; margin-top: 14px; }
+  .ep-choice .ep-rule { display: none; }
+}
+@media (max-height: 520px) {
+  .ep-choice h2 { font-size: 22px; }
+  .ep-choice-why { margin: 6px 0 10px; font-size: 14px; }
+  .ep-film-year { font-size: 40px; }
+  .ep-film-say { min-height: 5.6em; }
+  .ep-film-flags .ep-flag { zoom: 0.72; }
+  .ep-own .ep-flag { zoom: 0.62; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ep-film, .ep-turn-veil, .ep-film-say, .ep-own, .ep-film-flags .is-new, .ep-film-flags .is-old, .ep-opening-text { animation: none; }
+}

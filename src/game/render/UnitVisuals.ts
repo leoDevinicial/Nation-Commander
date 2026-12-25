@@ -1,8 +1,9 @@
+import { epochArmyOf } from './models/epochSoldier.ts';
 import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../shared/sim/config.ts';
 import { HealthBar, selectionRing } from './HealthBar.ts';
 import type { SquadSource } from './SquadBatch.ts';
-import { accentMaterial, bodyMaterial, climateUniforms, eraUnitBodyMaterial, eraUnitCamoMaterial, unitGlassMaterial, unitPartMaterial } from './materials.ts';
+import { accentMaterial, bodyMaterial, charredMaterial, climateUniforms, eraUnitBodyMaterial, eraUnitCamoMaterial, unitGlassMaterial, unitPartMaterial } from './materials.ts';
 import { layers, type ModelLayers } from './models/kit.ts';
 import { platePose, type TrackLoop } from './models/trackLoop.ts';
 import { epochEquipment, hasEpochEquipment } from './models/epochEquipment.ts';
@@ -68,6 +69,44 @@ const splayM = new THREE.Matrix4();
 const placeM = new THREE.Matrix4();
 /** Municiador da metralhadora: joelho no chão e sentado no calcanhar, mais baixo que o `KNEEL` (a arma aparece por cima dele). */
 const HEEL: typeof KNEEL = { front: 0.19, back: -0.12, toeY: 0.072, toePitch: -1.2, hip: 0.27 };
+
+/** Segundos em que os caídos ficam no campo antes de sumir na terra (Grande Guerra). */
+const BODY_REST = 7;
+/** Queda de um soldado (25/12): espera, para onde ele cai (rad, no rumo dele), quanto dura e o que já passou. */
+interface SoldierFall {
+  t: number;
+  delay: number;
+  dir: number;
+  secs: number;
+}
+const soldierFall = (heavy = false): SoldierFall => {
+  // cede para a frente ou de lado (de costas, o fuzil ficava apontado para o céu). Nunca dois no mesmo instante. Quem leva a metralhadora
+  // no ombro (`heavy`) cai de lado, para a arma deitar no chão com ele
+  const r = Math.random();
+  const side = Math.random() < 0.5 ? -1 : 1;
+  return { t: 0, delay: Math.random() * 0.55, dir: heavy ? side * (1.4 + Math.random() * 0.3) : r < 0.5 ? side * Math.random() * 0.6 : side * (1.1 + Math.random() * 0.7), secs: 0.75 + Math.random() * 0.3 };
+};
+/** Primeiro os joelhos dobram; já no chão, as pernas se estendem quase todas. */
+const kneesGive = (f: SoldierFall): number => {
+  const u = (f.t - f.delay) / f.secs;
+  return 0.85 * smoothstep(0, 0.45, u) * (1 - 0.72 * smoothstep(0.6, 1.25, u));
+};
+const fallM = new THREE.Matrix4();
+const fallQ = new THREE.Quaternion();
+const fallAxis = new THREE.Vector3();
+/** O corpo gira em torno dos joelhos, devagar no começo e depressa no fim, e assenta com um tremor pequeno. */
+function layDown(f: SoldierFall, x: number, z: number): THREE.Matrix4 {
+  const u = Math.max(0, (f.t - f.delay) / f.secs - 0.18) / 0.82;
+  const down = u < 1 ? u ** 2.3 : 1 - 0.045 * Math.exp(-(u - 1) * 7) * Math.sin((u - 1) * 16);
+  // eixo deitado no chão, perpendicular à direção da queda (cair para +x é girar em −z)
+  fallAxis.set(Math.sin(f.dir), 0, -Math.cos(f.dir));
+  fallQ.setFromAxisAngle(fallAxis, down * 1.5);
+  return fallM
+    .makeTranslation(x, 0.075 * Math.min(1, down), z)
+    .multiply(tmpM.makeRotationFromQuaternion(fallQ))
+    .multiply(legM.makeTranslation(-x, 0, -z));
+}
+
 const feet: [FootPose, FootPose] = [{ x: 0, y: 0, pitch: 0, planted: true }, { x: 0, y: 0, pitch: 0, planted: true }];
 const leg: LegAngles = { thigh: 0, shin: 0 };
 const tmpE = new THREE.Euler();
@@ -1128,6 +1167,11 @@ export class UnitVisual {
       const wantKneel = d.kneel && (aimRel !== null || this.camoHold) && gwSquad < 0.5 ? 1 : 0;
       man.kneel += (wantKneel - man.kneel) * (1 - Math.exp(-dt * (wantKneel ? 4 : 6)));
       if (mg && i === 1) man.kneel = mg.low(1);
+      const fall = this.falls?.[i];
+      if (fall) {
+        fall.t += dt;
+        man.kneel = kneesGive(fall);
+      }
       const kn = smoothstep(0, 1, man.kneel);
       const knee = mg ? HEEL : KNEEL;
       // quadril e pernas (13/12): parado com alvo, a base vira para ele (o tronco só completa); andando, as pernas
@@ -1307,10 +1351,12 @@ export class UnitVisual {
       armsM.multiply(tmpM.makeRotationX(sw * SWAY.cant - BOLT_WORK.cant * work));
       armsM.multiply(tmpM.makeTranslation(man.back.x - BOLT_WORK.pull * drawn, 0, 0));
       armsM.premultiply(shoulderM);
-      let place: THREE.Matrix4 | null = null;
+      let place: THREE.Matrix4 | null = fall ? layDown(fall, d.hip[0], d.hip[2]) : null;
       const air = jump?.matrixOf(i);
       if (mg) {
-        place = mg.place(i, d.hip, placeM);
+        const post = mg.place(i, d.hip, placeM);
+        if (place) post.premultiply(place);
+        place = post;
         if (air) place.premultiply(air);
         mg.hold(i, armsM, torsoM, place);
       } else if (air) place = air;
@@ -1719,6 +1765,11 @@ export class UnitVisual {
   beginDeath(): void {
     if (this.death) return;
     this.setOffscreen(false);
+    // Grande Guerra (25/12): tom mais sério. Cada soldado cai no seu tempo e a carcaça do veículo cede no lugar
+    if (epochArmyOf(this.owner, this.era)) {
+      if (this.squad) this.falls = this.squad.men.map(() => soldierFall(this.type === 'machine_gun'));
+      this.wreck = { lift: { x: 0, v: 0.9 }, roll: { x: 0, v: 0 }, sag: 0.05 + Math.random() * 0.05, yaw: 0.35 + Math.random() * 0.5, charred: false };
+    }
     this.death = { t: 0, tilt: 0.25 + Math.random() * 0.25, side: Math.random() < 0.5 ? -1 : 1 };
     this.ring.visible = false;
     this.refitRing.visible = false;
@@ -1729,6 +1780,46 @@ export class UnitVisual {
 
   get dying(): boolean {
     return this.death !== null;
+  }
+
+  /** Queda de cada soldado (só na Grande Guerra; ver `soldierFall`). */
+  private falls: SoldierFall[] | null = null;
+  /** Carcaça do veículo da Grande Guerra: salto curto, balanço da suspensão, o canto que cedeu e a torre fora do lugar. */
+  private wreck: { lift: { x: number; v: number }; roll: { x: number; v: number }; sag: number; yaw: number; charred: boolean } | null = null;
+
+  /**
+   * Veículo destruído na Grande Guerra: a explosão o levanta um palmo e o joga de volta, a suspensão balança e cede de um
+   * lado, a torre sai do eixo, o cano pende e a pintura queima. Nada de tombar: máquina de várias toneladas fica onde está.
+   */
+  private slump(dt: number, t: number, side: number): void {
+    const w = this.wreck!;
+    w.lift.v -= 9 * dt;
+    w.lift.x += w.lift.v * dt;
+    if (w.lift.x < 0) {
+      w.lift.x = 0;
+      if (w.lift.v < -0.3) w.roll.v += side * -w.lift.v * 0.9;
+      w.lift.v *= -0.18;
+    }
+    const sag = smoothstep(0.1, 0.9, t);
+    spring(w.roll, side * w.sag * sag, 11, 0.32, dt);
+    this.body.rotation.x = w.roll.x;
+    this.body.rotation.z = -w.sag * 0.7 * sag;
+    this.body.position.y = w.lift.x - 0.045 * sag - Math.max(0, t - WRECK_SINK) * 0.35;
+    if (this.turret) {
+      const off = 1 - (1 - Math.min(1, t / 0.5)) ** 3;
+      this.turret.rotation.y = this.turretAngle + side * w.yaw * off;
+      this.turret.rotation.x = side * 0.07 * off;
+      this.turret.rotation.z = -0.05 * off;
+    }
+    for (const g of this.guns) g.barrel.rotation.z = -0.16 * smoothstep(0.15, 0.7, t);
+    if (!w.charred && t > 0.12) {
+      // a troca acontece dentro do clarão: ninguém vê a pintura virar fuligem de um quadro para o outro
+      w.charred = true;
+      this.body.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && m.geometry.getAttribute('color')) m.material = charredMaterial();
+      });
+    }
   }
 
   /** Anima a queda; devolve false quando terminou (o chamador descarta a unidade). */
@@ -1759,6 +1850,10 @@ export class UnitVisual {
       }
       return d.t < 9;
     }
+    if (vehicle && this.wreck) {
+      this.slump(Math.min(dt, 0.05), d.t, d.side);
+      return d.t < WRECK_SINK + 2.5;
+    }
     if (vehicle) {
       // tomba de lado, a torre fica torta e os destroços afundam no fim
       const k = Math.min(1, d.t / 0.6);
@@ -1768,6 +1863,12 @@ export class UnitVisual {
       // 16/12: a carcaça fica enquanto queima (o fogo dela dura 16–28 s); antes sumia em 6 s e o fogo ficava no ar
       this.body.position.y = -Math.max(0, d.t - WRECK_SINK) * 0.35;
       return d.t < WRECK_SINK + 2.5;
+    }
+    if (this.falls) {
+      // depois que todos assentaram, ninguém mais se mexe: a pose não é refeita
+      if (d.t < 2.6) this.poseSquad(dt, 0, null, false);
+      this.body.position.y = -Math.max(0, d.t - BODY_REST) * 0.12;
+      return d.t < BODY_REST + 2.5;
     }
     // soldados caem para trás e somem na grama
     const k = Math.min(1, d.t / 0.45);

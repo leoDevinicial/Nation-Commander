@@ -241,6 +241,16 @@ const NO_FIRE: ReadonlySet<BuildingType> = new Set<BuildingType>(['barbed_wire',
 const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'towed_artillery', 'rocket_artillery', 'mobile_aa']);
 const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.3, mbt: 0.36, artillery: 0.46, towed_artillery: 0.42, rocket_artillery: 0.07, battleship: 0.5 };
 
+
+/** Giro da câmera na abertura da Grande Guerra (rad). */
+const OPENING_YAW = 0.5;
+
+/** País de cada vaga da partida, na ordem das vagas. */
+function countriesBySlot(players: readonly { slot: number; countryId: string }[]): (string | null)[] {
+  const out: (string | null)[] = [];
+  for (const p of players) out[p.slot] = p.countryId;
+  return Array.from(out, (c) => c ?? null);
+}
 export class GameRuntime {
   readonly map: MapData;
   readonly mySlot: number;
@@ -515,9 +525,8 @@ export class GameRuntime {
     setSoldierTheater(this.map.kind === 'desert' ? 'desert' : 'default');
     this.mySlot = match.yourSlot;
     // farda e capacete por país na Grande Guerra (23/12): antes de montar qualquer tropa
-    const countries: (string | null)[] = [];
-    for (const p of match.players) countries[p.slot] = p.countryId ?? null;
-    setEpochArmies(Array.from(countries, (c) => c ?? null));
+    this.countries = countriesBySlot(match.players).join();
+    setEpochArmies(countriesBySlot(match.players));
     for (const p of match.players) this.epochStyles[p.slot] = epochStyleOf(p.countryId);
     // trilha própria da Grande Guerra (24/12) e do mapa Deserto (1.8.48); `isEpoch` lê os estilos da linha de cima
     audio.setMusicTheater(this.isEpoch ? 'epoch' : this.map.kind === 'desert' ? 'desert' : 'default');
@@ -639,6 +648,7 @@ export class GameRuntime {
     this.scene.matrixWorldAutoUpdate = false;
     this.scene.add(this.cargo.group);
     this.effects = new Effects(this.scene, opts.profile.maxEffects, opts.profile.dynamicLights, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic');
+    this.effects.epoch = this.isEpoch;
     this.effects.onExplosion = (at, big) => this.blastShake(at, big);
     // areia do Deserto (1.8.43): crateras e areia jogada nas explosões no chão
     this.effects.sand = this.terrain.sand;
@@ -755,14 +765,31 @@ export class GameRuntime {
     window.setTimeout(() => {
       if (this.disposed || this.battleOp !== null) return;
       // poucas por quadro e sem esperar a placa de vídeo (19/12): a entrada na partida não trava
-      renderThumbnails(this.renderer, this.mySlot, () => !this.disposed, this.epochStyles[this.mySlot] ?? null)
-        .then((thumbs) => {
-          if (this.disposed) return;
-          useHudStore.getState().set({ thumbs });
-          releaseThumbnails(thumbs);
-        })
-        .catch((err: unknown) => console.warn('Miniaturas indisponíveis', err));
+      this.makeThumbs();
     }, 50);
+  }
+
+  private makeThumbs(): void {
+    renderThumbnails(this.renderer, this.mySlot, () => !this.disposed, this.epochStyles[this.mySlot] ?? null)
+      .then((thumbs) => {
+        if (this.disposed) return;
+        useHudStore.getState().set({ thumbs });
+        releaseThumbnails(thumbs);
+      })
+      .catch((err: unknown) => console.warn('Miniaturas indisponíveis', err));
+  }
+
+  private countries: string;
+  /**
+   * Virada de era da Grande Guerra: as mesmas vagas com os países de 1939. Fardas, veículos e aviões trocam no próximo
+   * snapshot (a chave do modelo muda com o país) e as miniaturas são refeitas; terreno, prédios e casas ficam.
+   */
+  setCountries(players: readonly { slot: number; countryId: string }[]): void {
+    const list = countriesBySlot(players);
+    if (list.join() === this.countries) return;
+    this.countries = list.join();
+    setEpochArmies(list);
+    this.makeThumbs();
   }
 
   // ------------------------------------------------------------ cena
@@ -2100,7 +2127,8 @@ export class GameRuntime {
           const def = (BUILDINGS as Record<string, { size?: number }>)[e.entityType];
           const size = this.buildings.get(e.id)?.visual.footprint ?? (def?.size ?? 2) * this.map.cellSize;
           this.effects.burst(at, buildingExplosion(size));
-        } else if ((UNITS as Record<string, { armor: string }>)[e.entityType]?.armor === 'vehicle') this.effects.burst(at, vehicleExplosion(e.entityType));
+        } else if ((UNITS as Record<string, { armor: string }>)[e.entityType]?.armor === 'vehicle') this.effects.burst(at, this.isEpoch ? 'wreck' : vehicleExplosion(e.entityType));
+        else if (this.isEpoch && e.entity === 'unit') this.effects.dust(e.pos.x, e.pos.y, 0.7, { strength: 0.4 }); // quem cai é o soldado: nada explode
         else this.effects.explosion(at, heavy);
       }
     } else if (e.type === 'air_strike') {
@@ -2528,8 +2556,12 @@ export class GameRuntime {
     if (!this.fpv.active) this.updateCameraFromKeys(dt);
     if (this.intro && !this.suspended) {
       // o zoom do jogador interrompe a aproximação (ver zoomBy)
-      this.intro.t = Math.min(1, this.intro.t + dt / 0.9);
-      const e = 1 - (1 - this.intro.t) ** 3;
+      const t0 = this.intro.t;
+      this.intro.t = Math.min(1, t0 + dt / (this.intro.secs ?? 0.9));
+      // batalha: chega depressa e assenta; abertura da Grande Guerra: parte e para devagar
+      const slow = (t: number) => t * t * t * (t * (6 * t - 15) + 10);
+      const e = this.intro.secs ? slow(this.intro.t) : 1 - (1 - this.intro.t) ** 3;
+      if (this.intro.yaw) this.cameraCtl.rotate(-this.intro.yaw * (slow(this.intro.t) - slow(t0)));
       this.cameraCtl.distance = this.intro.from + (this.intro.to - this.intro.from) * e;
       if (this.intro.t >= 1) this.intro = null;
     }
@@ -3832,7 +3864,24 @@ export class GameRuntime {
   /** Operação cuja batalha local esta cena mostra (null = teatro). */
   readonly battleOp: number | null;
   /** Aproximação inicial da câmera na batalha local. */
-  private intro: { from: number; to: number; t: number } | null = null;
+  private intro: { from: number; to: number; t: number; secs?: number; yaw?: number } | null = null;
+
+  /** Abertura da Grande Guerra: a câmera desce devagar do alto, girando de leve, até a capital. Falso se não houve. */
+  openingShot(secs: number): boolean {
+    if (this.intro || this.battleOp !== null || this.cameraCtl.closeUp || useSettingsStore.getState().reducedMotion || prefersReducedMotion()) return false;
+    const to = this.cameraCtl.distance;
+    this.cameraCtl.distance = Math.min(this.cameraCtl.maxDistance, to * 1.9);
+    this.cameraCtl.rotate(OPENING_YAW);
+    this.intro = { from: this.cameraCtl.distance, to, t: 0, secs, yaw: OPENING_YAW };
+    return true;
+  }
+
+  /** O jogador assumiu: a câmera chega sozinha ao zoom normal, sem o resto da abertura. */
+  endOpening(): void {
+    if (!this.intro?.secs) return;
+    this.cameraCtl.zoomTo(this.intro.to);
+    this.intro = null;
+  }
 
   /** Só a cena ativa escreve no HUD, ouve o teclado e posiciona o áudio. */
   private hudActive = true;

@@ -121,6 +121,29 @@ export function greatWarOf(countryId: string): { epoch: 1 | 2; nation: GreatWarN
   return { epoch, nation, stage: epoch === 2 && nation.choice && nation.choice.key === m[2] ? nation.choice : nation.stages[epoch - 1]! };
 }
 
+/**
+ * Virada de era: o código do país na Segunda. Só a Áustria-Hungria tem dois caminhos: `pick` é a peça escolhida (`AUT` ou
+ * `HUN`); sem escolha, ou com uma que não é dela, vale o primeiro da ficha (Hungria).
+ */
+export function afterTurn(countryId: string, pick?: string): string {
+  const g = greatWarOf(countryId);
+  if (!g || g.epoch === 2) return countryId;
+  const stage = secondWarPaths(g.nation).find((s) => s.key === pick) ?? g.nation.stages[1];
+  return greatWarId(2, stage.key);
+}
+
+/** Peças entre as quais o jogador escolhe na virada de era (vazia para quem tem um caminho só). */
+export function turnOptions(countryId: string): string[] {
+  const g = greatWarOf(countryId);
+  return g?.epoch === 1 && g.nation.choice ? secondWarPaths(g.nation).map((s) => s.key) : [];
+}
+
+/** Peça do mapa em que um país aparece na época pedida; na dela, vale a escolha do jogador (a Áustria, não a Hungria). */
+export function keyInEpoch(countryId: string, epoch: 1 | 2): string | undefined {
+  const g = greatWarOf(countryId);
+  return g?.epoch === epoch ? g.stage.key : greatWarNation(countryId)?.stages[epoch - 1]?.key;
+}
+
 /** Época de um código de país: 0 = o jogo de hoje. */
 export const epochOf = (countryId: string | undefined): 0 | 1 | 2 => (countryId && greatWarOf(countryId)?.epoch) || 0;
 

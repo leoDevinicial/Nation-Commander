@@ -206,6 +206,8 @@ export interface MatchStartInfo {
   mapKind?: MapType;
   /** Fonte Central (2.1.0, só no Deserto): onde fica o bloco no centro do mapa. */
   spring?: SpringSite;
+  /** Grande Guerra (25/12): dia de jogo em que a partida virou para a Segunda; o calendário recomeça nele. */
+  epochSince?: number;
 }
 
 export interface BattleInfo {
@@ -302,6 +304,9 @@ export type ClientMessage =
    * aceitam), listar, retomar e apagar.
    */
   | { t: 'suspend'; action: 'request' | 'accept' | 'decline' }
+  /** Virada de era da Grande Guerra (25/12): o caminho escolhido (`AUT` ou `HUN`) e o aviso de que a cena acabou. */
+  | { t: 'epoch_path'; key: string }
+  | { t: 'epoch_ready' }
   | { t: 'saved_list' }
   | { t: 'saved_resume'; code: string }
   | { t: 'saved_delete'; code: string }
@@ -342,6 +347,9 @@ export const SAVED_MATCHES = {
   autoGiveUpMs: 10 * 60_000,
 } as const;
 
+/** Virada de era: prazo da escolha do país e teto da cena (quem não responde não segura a partida). */
+export const EPOCH_TURN = { choiceMs: 45_000, showMs: 75_000 } as const;
+
 export type ServerMessage =
   /** `orderSeq`: o servidor numera as ordens e reenviadas não se repetem (KNPS Fase 3); ausente nos servidores antigos. */
   | { t: 'welcome'; user: PublicUser; serverVersion: string; orderSeq?: true }
@@ -358,6 +366,10 @@ export type ServerMessage =
   | { t: 'suspend_vote'; by: string; waiting: string[]; secondsLeft: number }
   /** Votação encerrada sem salvar (recusa ou prazo). */
   | { t: 'suspend_vote_end'; reason: string }
+  /** Virada de era: este jogador escolhe o país da Segunda (`options`); sem opções, só espera quem está escolhendo. */
+  | { t: 'epoch_choice'; options: string[]; secondsLeft: number }
+  /** Virada de era feita: o país de cada vaga na Segunda e o dia em que ela começou. */
+  | { t: 'epoch_turn'; players: { slot: Slot; countryId: string }[]; day: number }
   /** A partida foi salva e a sala fechada: volta ao menu. */
   /** `auto`: a partida contra a IA foi salva sozinha porque o jogador caiu e não voltou no prazo (22/12). */
   | { t: 'suspended'; code: string; auto?: true }

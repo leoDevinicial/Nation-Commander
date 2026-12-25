@@ -635,6 +635,24 @@ export const eraUnitCamoMaterial = (era: number, raised: boolean | 'gear' = fals
 };
 
 /**
+ * Lataria queimada dos veículos destruídos da Grande Guerra (25/12): as cores do modelo quase apagadas, sem brilho. As
+ * mesmas opções da torre no `eraUnitCamoMaterial`, então usa um programa que já existe e nada compila na explosão.
+ */
+export const charredMaterial = (): THREE.Material =>
+  withCamo(
+    withSurf(
+      cached('unit-charred', () => new THREE.MeshStandardMaterial({ vertexColors: true, color: '#857769', roughness: 0.96, metalness: 0.05, envMapIntensity: 0.4 }), {
+        weather: 0.9,
+        seams: true,
+        grade: true,
+        gradeBase: false,
+        rim: 0.06,
+        mud: false,
+      }),
+    ),
+  );
+
+/**
  * Tom do corpo de um modelo que não segue o tom geral da era. `desert` (19/12): o Centro de Comando do Deserto no Futuro
  * Próximo tem as cores de terra, gesso e taipa desenhadas no próprio modelo; o compósito cinza-azulado da era 4 as
  * apagava. Ele fica com o brilho e o metal da era, num branco quente que quase não tinge.

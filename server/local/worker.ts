@@ -16,7 +16,8 @@ type In =
   | { k: 'msg'; cid: number; data: string }
   | { k: 'close'; cid: number; code?: number }
   | { k: 'identity'; me: LocalIdentity | null }
-  | { k: 'flush' };
+  | { k: 'flush' }
+  | { k: 'epoch_turn' };
 
 const ctx = globalThis as unknown as {
   onmessage: ((e: { data: In }) => void) | null;
@@ -52,5 +53,7 @@ ctx.onmessage = (e) => {
   else if (m.k === 'msg') server.message(m.cid, m.data);
   else if (m.k === 'close') server.close(m.cid, m.code);
   else if (m.k === 'identity') me = m.me;
+  // só no desenvolvimento: a virada de era ainda não tem gatilho na partida
+  else if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV && m.k === 'epoch_turn') server.epochTurn();
   else if (m.k === 'flush') void server.persist(true).catch(() => undefined);
 };

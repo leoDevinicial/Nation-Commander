@@ -320,5 +320,12 @@ Pela foto e pelo desenho técnico enviados pelo responsável (versão G, com a t
 - Som: a gravação é uma passagem inteira. O fim dela é o sobrevoo (`b17`) e o começo, a decolagem (`b17_takeoff`).
 - Regras iguais às do bombardeiro do jogo normal. ~5,3 mil triângulos; teste em `src/test/aviaoEpoca.test.ts`.
 
-## 17. Falta
+## 17. Destruição e explosões das duas guerras (25/12)
+- **Carcaça** (`UnitVisual.slump`): o estouro levanta o veículo um palmo, a suspensão balança e cede de um lado, a torre sai do eixo, o cano
+  pende e a pintura queima (`charredMaterial`, com as opções de um material que já existe, para não compilar nada na hora). Não tomba mais.
+- **Explosões** (`vfx/explosions.ts`): `shell` e `shell_big` são colunas altas de terra escura com pouco fogo, usadas por bombas e granadas
+  (`Effects.epoch`); `wreck` é o estouro do veículo, com fumaça preta de óleo e o fogo que fica.
+- Só no modo e só visual; navios e prédios seguem como estavam.
+
+## 18. Falta
 As outras versões de 1939 e as peças das melhorias dessa época.

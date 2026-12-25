@@ -464,6 +464,14 @@ export class OperationsSystem {
     }
   }
 
+  /** Virada de era: o país `from` passou a `to`; o que já foi ocupado e as operações em curso seguem no mesmo lugar. */
+  renameCountry(target: NationId, from: string, to: string): void {
+    const [olds, news] = [sectorsOf(from), sectorsOf(to)];
+    const move = (id: string) => news[olds.findIndex((s) => s.id === id)]?.id ?? id;
+    for (const s of this.sectors) if (s.target === target) s.id = move(s.id);
+    for (const o of this.ops) if (o.target === target) o.sectorId = move(o.sectorId);
+  }
+
   // ------------------------------------------------------------------ salvar/carregar
 
   toSave(): OperationsSave {
