@@ -9,7 +9,7 @@ import { layers, type ModelLayers, type PartBuilder } from './kit.ts';
  * Foguete V-2 e a base de lançamento de 1939 (25/12, pelas sete imagens do responsável; `docs/VEICULOS_EPOCA.md`, seção 28).
  * A mesma para todos os países, em terreno de 4×4 células: a mesa de lançamento no centro (de onde o míssil sai na regra), a
  * carreta que traz o foguete deitado e o ergue, a torre de serviço, a casamata e os carros de abastecimento.
- * A pintura em xadrez é a dos voos de ensaio (servia para ver o giro do foguete); nenhum símbolo, letra ou número.
+ * A pintura é cinza gasto; do xadrez dos voos de ensaio (servia para ver o giro) sobra só a sombra; nenhum símbolo, letra ou número.
  */
 type V3 = [number, number, number];
 
@@ -40,9 +40,16 @@ const PROFILE: readonly [number, number][] = [
 ];
 /** Emendas do xadrez: cauda, tanque de trás, tanque da frente e instrumentos; dali em diante, a ogiva escura. */
 const SEAMS = [3.8, 7.7, 10.2, 11.7];
-const WHITE = '#dedacd';
-const BLACK = '#25272a';
-const WARHEAD = '#33372f';
+/** Cinza gasto: os dois tons do antigo xadrez ficam quase iguais, só uma lembrança do modelo real. */
+const PALE = '#6e7270';
+const WORN = '#5b5f5d';
+const RUDDER = '#4f5352';
+const WARHEAD = '#3b3f3a';
+/** Desgaste: cada chapa clareia ou escurece um pouco (até 7%), sempre igual, e a cauda guarda fuligem. */
+function weathered(hex: string, i: number, q: number, tail = 0): string {
+  const n = Math.sin(i * 12.9898 + q * 78.233) * 43758.5453;
+  return `#${new THREE.Color(hex).multiplyScalar(1 + (n - Math.floor(n) - 0.5) * 0.14 - tail).getHexString()}`;
+}
 const DARK = '#1b1c1d';
 
 /** Faixa do corpo entre dois pontos do perfil, um quarto de volta, com normal lisa. */
@@ -86,7 +93,7 @@ export function v2Model(): ModelLayers {
   for (let i = 0; i + 1 < PROFILE.length; i++) {
     const mid = (PROFILE[i]![0] + PROFILE[i + 1]![0]) / 2;
     const part = SEAMS.filter((s) => s < mid).length;
-    for (let q = 0; q < 4; q++) b.add(quarter(i, q), part === SEAMS.length ? WARHEAD : (part + q) % 2 ? BLACK : WHITE);
+    for (let q = 0; q < 4; q++) b.add(quarter(i, q), weathered(part === SEAMS.length ? WARHEAD : (part + q) % 2 ? WORN : PALE, i, q, mid < 1.6 ? 0.14 : 0));
   }
   // cintas das emendas e a faixa da nação, na base da ogiva
   for (const [m, r] of [
@@ -94,7 +101,7 @@ export function v2Model(): ModelLayers {
     [7.7, 0.82],
     [10.2, 0.67],
   ] as const)
-    b.cyl(r * M + 0.0015, r * M + 0.0015, 0.006, '#8d8b83', [at(m), 0, 0], X, 20);
+    b.cyl(r * M + 0.0015, r * M + 0.0015, 0.006, '#525654', [at(m), 0, 0], X, 20);
   a.cyl(0.47 * M + 0.0025, 0.546 * M + 0.0025, 0.52 * M, '#ffffff', [at(11.42), 0, 0], [0, 0, -Math.PI / 2], 20);
   // espoleta na ponta
   b.cyl(0.002, 0.005, 0.026, '#8d8b83', [at(13.95), 0, 0], [0, 0, -Math.PI / 2], 6);
@@ -123,9 +130,9 @@ export function v2Model(): ModelLayers {
     const fin = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false });
     fin.translate(0, 0, -t / 2);
     fin.rotateX(ang);
-    b.add(fin, i % 2 ? BLACK : WHITE);
+    b.add(fin, weathered(i % 2 ? WORN : PALE, 40, i, 0.04));
     // leme na ponta e a haste da antena
-    b.box(0.62 * M, 0.42 * M, 0.17 * M, i % 2 ? '#3a3c3e' : BLACK, [at(0.3), cy * 1.58 * M, cz * 1.58 * M], [ang, 0, 0]);
+    b.box(0.62 * M, 0.42 * M, 0.17 * M, RUDDER, [at(0.3), cy * 1.58 * M, cz * 1.58 * M], [ang, 0, 0]);
     b.box(0.5 * M, 0.05 * M, 0.05 * M, '#7a4a36', [at(-0.1), cy * 1.36 * M, cz * 1.36 * M], [ang, 0, 0]);
   }
   return l.build();

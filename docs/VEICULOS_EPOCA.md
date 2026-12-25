@@ -462,7 +462,8 @@ começar e ao concluir. No jogo normal nada muda.
 ## 28. Foguete V-2 e a Base de Foguetes (25/12)
 Pelas sete imagens do responsável (dois cortes cotados, carreta, lançamentos de ensaio e o exemplar de museu). Igual para todos os países, só em 1939.
 - **Foguete** (`v2Model`, `render/models/epochRocket.ts`, ~970 triângulos): 14 m de comprimento e 1,65 m de diâmetro no perfil do corte, quatro empenas
-  de 3,56 m, lemes, palhetas de jato e o xadrez preto e branco dos ensaios (servia para ver o giro). Sem símbolo, letra ou número; só a faixa da nação sob a ogiva.
+  de 3,56 m, lemes, palhetas de jato e pintura cinza gasta, com o xadrez dos ensaios quase apagado, só como lembrança do real
+  (pedido do responsável, 25/12; `PALE`, `WORN`, `weathered`). Sem símbolo, letra ou número; só a faixa da nação sob a ogiva.
 - **Base** (`epochRocketSite`): terreno de **4×4 células** (`EPOCH_SIZE`; no jogo normal o silo segue 1×1), mesa de lançamento no centro, carreta na diagonal, torre de
   serviço, casamata, reboques de álcool e de oxigênio, barracão e mastro. Nível 2: segunda torre e um foguete de reserva nos cavaletes.
 - **Lançamento:** no preparo, o braço da carreta ergue o foguete, solta e volta a deitar (`armAngle`, `rocketPose`); de pé, o oxigênio evapora; na contagem, primeiro
