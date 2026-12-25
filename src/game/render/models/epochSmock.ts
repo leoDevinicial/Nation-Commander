@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { alongX, bell, Cloth, down, PAINTED, round, sewn, SWAMP, table, type Surf } from './epochCloth.ts';
+import { FABRICS } from '../drape.ts';
+import { alongX, bell, Cloth, foreSlack, PAINTED, round, sewn, SWAMP, table, upperSlack, type Slack, type Surf } from './epochCloth.ts';
 import { epochLegs, type ArmDress, type SniperSuit } from './epochSoldier.ts';
-import { layers, type ModelLayers } from './kit.ts';
+import { layers, type ModelLayers, type PartBuilder } from './kit.ts';
 import { egg, paint, tube, type V3 } from './soldierPrims.ts';
 
 /**
@@ -11,8 +11,10 @@ import { egg, paint, tube, type V3 } from './soldierPrims.ts';
  * alcançar o equipamento, cintura franzida por outro cordão, mangas largas com a faixa do punho. A estampa
  * Sumpfmuster 43 é a protagonista: nada de folhas, franjas, correias ou bolsas por cima.
  *
- * O véu escuro fecha a abertura do capuz: nem olho, nem boca, nem pele. A cor da nação vai no lenço da gola, atrás do
- * cordão, e nas braçadeiras. Calça e botas são as da farda de cada país.
+ * Rosto facetado sem feições dentro do capuz (nem olho, nem boca), com o véu abaixado sob o queixo. A cor da nação vai no
+ * lenço da gola, atrás do cordão, e nas braçadeiras. Calça e botas são as da farda de cada país.
+ *
+ * O pano cai e se move por conta própria (`drape.ts`): cada retalho diz a sua folga em `slack`.
  */
 
 const TAN = '#b08f6a';
@@ -48,10 +50,25 @@ const smockOf =
     const [rx, rz, cx] = BODY(y) as [number, number, number];
     // franzido do cordão, pregas que abrem até a barra e o pano que sobra no peito
     const gather = 0.055 * Math.cos(a * 9 + phase) * (bell(y, WAIST + 0.045, 0.03) + bell(y, WAIST - 0.045, 0.035));
-    const pleat = 0.05 * Math.cos(a * 6 + phase * 1.3) * THREE.MathUtils.smoothstep(-y, 0.02, 0.18);
+    // pregas desiguais: umas fundas, outras quase nada
+    const pleat = 0.075 * Math.cos(a * 6 + phase * 1.3) * (0.62 + 0.38 * Math.sin(a * 2 + phase * 2)) * THREE.MathUtils.smoothstep(-y, 0.02, 0.18);
     const drape = 0.03 * Math.sin(a * 3 + y * 24 + phase) * bell(y, 0.18, 0.07);
     const k = 1 + gather + pleat + drape;
-    return [cx + Math.cos(a) * rx * k, y, Math.sin(a) * rz * k];
+    // barra que não cai toda na mesma altura
+    const drop = (0.008 * Math.sin(a * 2 + phase) + 0.005 * Math.cos(a * 5 - phase)) * THREE.MathUtils.smoothstep(-y, 0.06, 0.2);
+    return [cx + Math.cos(a) * rx * k, y + drop, Math.sin(a) * rz * k];
+  };
+
+/** Presa na cintura pelo cordão: acima, o peito folgado que faz papo e enruga; abaixo, a saia solta sobre as coxas. */
+const smockSlack =
+  (phase: number): Slack =>
+  ([x, y, z]) => {
+    const skirt = THREE.MathUtils.smoothstep(-y, -0.034, 0.02);
+    return [
+      Math.max(0.6 * bell(y, 0.15, 0.06), skirt * (0.2 + 0.7 * THREE.MathUtils.smoothstep(-y, 0, 0.2))),
+      0.01 * Math.cos(Math.atan2(z, x) * 6 + phase) * bell(y, 0.1, 0.035),
+      skirt,
+    ];
   };
 
 /** Meia abertura do V do peito (em ângulo) na altura `y`. */
@@ -63,21 +80,23 @@ function torso(slot: number): ModelLayers {
   const b = l.body;
   const S = smockOf(slot * 2.3);
   const cloth = new Cloth(SWAMP - slot * 0.2);
+  const slack = smockSlack(slot * 2.3);
+  cloth.slack = slack;
   // sombra dentro das pregas e barra suja
   const wear = (y: number, a: number) =>
     0.93 +
     0.1 * THREE.MathUtils.smoothstep(y, 0, 0.28) -
     0.1 * THREE.MathUtils.smoothstep(-y, 0.08, 0.19) +
     0.05 * Math.cos(a * 6 + slot * 3) * THREE.MathUtils.smoothstep(-y, 0, 0.12);
-  cloth.sheet(S, [HEM, -0.1, -0.03, 0.022, WAIST, 0.066, 0.105, 0.17, 0.225, 0.265, 0.3, 0.335], round(14), TAN, 0, wear);
+  cloth.sheet(S, [HEM, -0.1, -0.03, 0.022, WAIST, 0.066, 0.105, 0.17, 0.225, 0.265, 0.3, 0.335], round(18), TAN, 0, wear);
   // forro escuro por baixo da barra, para a saia não ficar oca
   const under: Surf = (u, a) => {
     const p = S(HEM, a);
     const k = 1 - 0.75 * u;
-    return [p[0] * k, HEM + 0.05 * u, p[2] * k];
+    return [p[0] * k, p[1] + 0.05 * u, p[2] * k];
   };
   cloth.camo = PAINTED;
-  cloth.sheet((u, a) => under(u, -a), [0, 1], round(10), DARK);
+  cloth.sheet((u, a) => under(u, -a), [0, 1], round(18), DARK);
   // aberturas verticais do peito: a fenda escura e a vista clara do avesso, meio virada
   for (const s of [-1, 1]) {
     const flap: Surf = (y, k) => {
@@ -89,12 +108,13 @@ function torso(slot: number): ModelLayers {
     cloth.sheet(flap, [0.088, 0.125, 0.16, 0.192], s > 0 ? [0.3, 1.1] : [-1.1, -0.3], LINING, 0, (y) => 0.82 + 0.8 * (y - 0.09));
   }
   // casa do cordão na cintura e a barra pespontada
-  cloth.sheet(S, [WAIST - 0.004, WAIST + 0.004], round(14), '#8f7c5a', 0.0016);
+  cloth.sheet(S, [WAIST - 0.004, WAIST + 0.004], round(18), '#8f7c5a', 0.0016);
   cloth.camo = SWAMP - slot * 0.2;
-  cloth.sheet(S, [HEM, HEM + 0.02], round(14), TAN, 0.0025, () => 0.74);
+  cloth.sheet(S, [HEM, HEM + 0.02], round(18), TAN, 0.0025, () => 0.74);
 
   // V do peito: o lenço da nação atrás do cordão e as duas vistas da abertura
   const scarf = new Cloth(PAINTED);
+  scarf.slack = slack;
   const gap: Surf = (y, k) => S(y, k * vee(y));
   scarf.sheet(gap, [OPEN.bottom + 0.008, 0.25, 0.29, 0.335], [-1, -0.4, 0.4, 1], '#ffffff', 0.002, (y, k) => 0.72 + 0.28 * Math.abs(k) + 0.6 * (y - 0.25));
   for (const s of [-1, 1]) {
@@ -125,10 +145,10 @@ function torso(slot: number): ModelLayers {
   };
   tie(-0.08, 0.15, -0.6);
   tie(0.16, 0.125, 0.9);
-  return { body: sewn(cloth, b), accent: scarf.plain(), glass: l.glass.build() };
+  return { body: sewn(cloth, b, slack), accent: scarf.plain(), glass: l.glass.build() };
 }
 
-// ------------------------------------------------------------------ capuz e véu
+// ------------------------------------------------------------------ capuz, rosto e véu
 
 // seções de trás para a frente: [x, altura do centro, meia altura, meia largura]
 const HOOD = table([
@@ -148,10 +168,55 @@ const COLLAR = table([
   [0.385, 0.076, 0.078, -0.018],
 ]);
 
+/**
+ * Rosto facetado, pelo volume da imagem do responsável (25/12): duas faces na testa, a quina do nariz no meio, a barba
+ * por fazer em tom mais escuro e o queixo largo. Sem olho, sobrancelha nem boca: é a única tropa com o rosto à mostra.
+ */
+const SKIN = '#b28c62';
+const STUBBLE = '#7a583d';
+// planos largos, de cima para baixo: [altura no meio, altura do lado, x do meio, z e x da quina da frente, z e x da têmpora ou do queixo]
+const FACE: [mid: number, side: number, x0: number, z1: number, x1: number, z2: number, x2: number][] = [
+  [0.518, 0.512, 0.05, 0.046, 0.03, 0.06, 0.002],
+  [0.407, 0.424, 0.066, 0.05, 0.044, 0.065, 0.014],
+  [0.385, 0.388, 0.065, 0.047, 0.044, 0.061, 0.016],
+  [0.351, 0.355, 0.055, 0.03, 0.043, 0.044, 0.016],
+  [0.345, 0.345, 0.02, 0.02, 0.012, 0.032, -0.01],
+];
+function face(b: PartBuilder): void {
+  for (const [rows, color] of [
+    [FACE.slice(0, 2), SKIN],
+    [FACE.slice(1), STUBBLE],
+  ] as const) {
+    const v: number[] = [];
+    for (let i = 0; i < rows.length - 1; i++) {
+      const ring = ([mid, side, x0, z1, x1, z2, x2]: (typeof FACE)[number]): V3[] => [
+        [x2, side, -z2],
+        [x1, side, -z1],
+        [x0, mid, 0],
+        [x1, side, z1],
+        [x2, side, z2],
+      ];
+      const [up, lo] = [ring(rows[i]!), ring(rows[i + 1]!)];
+      for (let j = 0; j < 4; j++) v.push(...up[j]!, ...up[j + 1]!, ...lo[j + 1]!, ...up[j]!, ...lo[j + 1]!, ...lo[j]!);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    g.computeVertexNormals();
+    b.add(g, paint(color, 'fabric'));
+  }
+}
+
 function head(slot: number): ModelLayers {
   const l = layers();
   const ph = slot * 1.9;
   const cloth = new Cloth(SWAMP - 0.1 - slot * 0.2);
+  // franzido em volta do rosto pelo cordão, preso; o fundo do capuz pende para trás e a gola torce ao virar a cabeça
+  const slack: Slack = ([x, y, z]) => [
+    1.1 * THREE.MathUtils.smoothstep(-x, -0.03, 0.09) * THREE.MathUtils.smoothstep(y, 0.34, 0.44) + 0.2 * bell(y, 0.3, 0.02),
+    0.007 * Math.cos(Math.atan2(z, x) * 7 + ph) * bell(y, 0.34, 0.03),
+    0,
+  ];
+  cloth.slack = slack;
   const hood: Surf = (x, a) => {
     const [cy, h, w] = HOOD(x) as [number, number, number];
     const up = Math.max(0, Math.sin(a));
@@ -159,46 +224,22 @@ function head(slot: number): ModelLayers {
     const k = 1 + 0.035 * Math.cos(a * 8 + ph) * bell(x, 0.05, 0.04) + 0.03 * Math.sin(a * 3 + x * 40 + ph) * bell(x, -0.04, 0.05);
     return [
       x + 0.012 * up * bell(x, 0.078, 0.05) - 0.006 * (1 - up) * bell(x, 0.078, 0.04),
-      cy + Math.sin(a) * h * k + 0.018 * up ** 6 * bell(x, -0.03, 0.055),
+      cy + Math.sin(a) * h * k + 0.018 * up ** 3 * bell(x, -0.03, 0.055),
       Math.cos(a) * w * k,
     ];
   };
   cloth.sheet(hood, [-0.118, -0.108, -0.076, -0.028, 0.025, 0.06, 0.078], round(14), TAN, 0, (x, a) => 0.94 + 0.08 * Math.sin(a) - 0.1 * bell(x, 0.066, 0.012));
   // costura do alto do capuz
   cloth.camo = PAINTED;
-  cloth.sheet(hood, [-0.108, -0.076, -0.028, 0.025, 0.06, 0.078], [Math.PI / 2 - 0.035, Math.PI / 2 + 0.035], SEAM, 0.0014, () => 1.1);
-  // avesso claro da beirada, virado para dentro
+  cloth.sheet(hood, [-0.1, -0.076, -0.028, 0.025, 0.06, 0.072], [Math.PI / 2 - 0.035, Math.PI / 2 + 0.035], SEAM, -0.0006, () => 1.1);
+  // avesso claro da beirada, que escurece para dentro até encostar no rosto
   const inside: Surf = (u, a) => {
     const p = hood(0.078, a);
     const cy = 0.434;
-    const k = 1 - 0.2 * u;
-    return [p[0] - 0.052 * u * u, cy + (p[1] - cy) * k, p[2] * k];
+    const k = 1 - 0.12 * u;
+    return [p[0] - 0.075 * u, cy + (p[1] - cy) * k, p[2] * k];
   };
-  cloth.sheet(
-    (u, a) => inside(u, a),
-    [0, 0.35, 1],
-    round(14),
-    LINING,
-    0,
-    (u) => 0.86 - 0.62 * u,
-  );
-  // véu: fecha a abertura, da testa ao queixo, em pregas, sem deixar ver nada
-  const veil: Surf = (y, a) => {
-    const nose = 0.01 * bell(y, 0.415, 0.03) * bell(a, 0, 0.45);
-    const fold = 1 + 0.035 * Math.cos(a * 7 + ph) * THREE.MathUtils.smoothstep(0.46 - y, 0, 0.09);
-    const chin = THREE.MathUtils.smoothstep(0.375 - y, 0, 0.06);
-    // no alto acompanha a curva da abertura; no queixo cai solto para a frente
-    const w = 0.068 * Math.sqrt(Math.max(0.02, 1 - Math.max(0, (y - 0.42) / 0.092) ** 2)) - 0.016 * chin;
-    return [0.012 + (0.046 + 0.024 * chin) * Math.cos(a) * fold + nose, y, Math.sin(a) * w * fold];
-  };
-  cloth.sheet(
-    veil,
-    [0.35, 0.372, 0.41, 0.45, 0.485, 0.508],
-    [-1.35, -0.85, -0.42, 0, 0.42, 0.85, 1.35],
-    VEIL,
-    0,
-    (y, a) => 0.6 + 0.55 * bell(y, 0.385, 0.07) + 0.12 * Math.cos(a * 7 + ph),
-  );
+  cloth.sheet(inside, [0, 0.22, 1], round(14), LINING, 0, (u) => 0.86 - 0.66 * Math.sqrt(u));
 
   cloth.camo = SWAMP - 0.1 - slot * 0.2;
   const collar: Surf = (y, a) => {
@@ -207,8 +248,23 @@ function head(slot: number): ModelLayers {
     return [cx + Math.cos(a) * rx * k, y, Math.sin(a) * rz * k];
   };
   cloth.sheet(collar, [0.288, 0.322, 0.35, 0.385], round(12), TAN, 0, (y) => 1 - 2.2 * Math.max(0, y - 0.32));
+  // véu abaixado: a tela escura frouxa por baixo do queixo, que balança solta
+  const veil: Surf = (y, a) => {
+    const p = collar(Math.min(y, 0.36), a);
+    const fall = 0.36 - y;
+    // junta em dobras no meio, cai em bico na frente e some debaixo da gola dos lados
+    const edge = 1 - THREE.MathUtils.smoothstep(Math.abs(a), 0.5, 1);
+    const low = THREE.MathUtils.smoothstep(fall, 0, 0.045);
+    const out = 0.98 + (0.12 + 0.1 * bell(y, 0.338, 0.014) + 0.045 * (1 + Math.cos(a * 6.5 + ph)) * low) * edge;
+    return [p[0] * out + 0.004, 0.36 - fall * (0.3 + 0.7 * edge) - (0.022 * edge + 0.005 * Math.sin(a * 6 + ph)) * low, p[2] * out];
+  };
+  cloth.camo = PAINTED;
+  cloth.slack = ([, y]) => [0.9 * THREE.MathUtils.clamp((0.355 - y) / 0.045, 0, 1), 0, 0];
+  cloth.sheet(veil, [0.315, 0.328, 0.342, 0.36], [-1, -0.7, -0.4, -0.13, 0.13, 0.4, 0.7, 1], VEIL, 0, (y, a) => 0.8 + 6 * (y - 0.33) + 0.12 * Math.cos(a * 7 + ph));
+  face(l.body);
   // lenço da nação na garganta, por baixo do véu
   const scarf = new Cloth(PAINTED);
+  scarf.slack = slack;
   scarf.sheet(collar, [0.289, 0.31, 0.33, 0.35], [-0.5, -0.25, 0, 0.25, 0.5], '#ffffff', 0.004, (y, a) => 0.8 + 0.12 * Math.sin(a * 9 + y * 120));
   return { body: sewn(cloth, l.body), accent: scarf.plain(), glass: l.glass.build() };
 }
@@ -233,8 +289,12 @@ const sleeves: ArmDress = {
       (u) => r(u)[0]!,
       (u, a) => 0.05 * Math.sin(u * 66 + a * 2 + side) * bell(u, L * 0.95, 0.06) + 0.035 * Math.sin(a * 4 + u * 22 + side),
     );
-    const c = new Cloth(SWAMP - 0.15 - side * 0.12).sheet(S, [-0.05, -0.032, 0, L * 0.35, L * 0.7, L * 0.92, L + 0.022, L + 0.044], round(8), TAN, 0, (u) => 1.03 - 0.08 * (u / L));
-    const band = new Cloth(PAINTED).sheet(S, [L * 0.33, L * 0.5, L * 0.67], round(8), '#ffffff', 0.0035, (u) => 0.93 + 0.07 * Math.sin(u * 90));
+    const c = new Cloth(SWAMP - 0.15 - side * 0.12);
+    c.slack = upperSlack(L);
+    c.sheet(S, [-0.05, -0.032, 0, L * 0.35, L * 0.7, L * 0.92, L + 0.022, L + 0.044], round(8), TAN, 0, (u) => 1.03 - 0.08 * (u / L));
+    const band = new Cloth(PAINTED);
+    band.slack = upperSlack(L);
+    band.sheet(S, [L * 0.33, L * 0.5, L * 0.67], round(8), '#ffffff', 0.0035, (u) => 0.93 + 0.07 * Math.sin(u * 90));
     // costura do ombro caído
     c.camo = PAINTED;
     c.sheet(S, [L * 0.86, L * 0.86 + 0.006], round(8), SEAM, 0.0016);
@@ -253,7 +313,9 @@ const sleeves: ArmDress = {
       (u) => r(u)[0]!,
       (u, a) => 0.05 * Math.sin(u * 60 - a * 2 + side) * bell(u, 0.045, 0.03) + 0.045 * Math.sin(a * 4 + side) * bell(u, L * 0.9, 0.07),
     );
-    const c = new Cloth(SWAMP - 0.28 - side * 0.12).sheet(S, [-0.046, -0.024, 0, 0.032, 0.065, L * 0.55, L * 0.78, L * 1.02], round(8), TAN, 0, (u) => 0.99 - 0.1 * (u / L));
+    const c = new Cloth(SWAMP - 0.28 - side * 0.12);
+    c.slack = foreSlack(L);
+    c.sheet(S, [-0.046, -0.024, 0, 0.032, 0.065, L * 0.55, L * 0.78, L * 1.02], round(8), TAN, 0, (u) => 0.99 - 0.1 * (u / L));
     // faixa do punho: retalho de outro corte da estampa, com a costura
     c.camo = SWAMP - 0.02;
     c.sheet(S, [L * 0.79, L * 1.02], round(8), TAN, 0.003, () => 0.92);
@@ -268,25 +330,16 @@ const sleeves: ArmDress = {
   },
 };
 
-/** Calça e bota da farda do país; a aba da túnica sobre cada coxa vai presa à perna, para acompanhar o passo e o joelho. */
+/** Calça e bota da farda do país: a túnica cai por cima, empurrada pelas coxas (`drape.ts`). */
 const legs: SniperSuit['legs'] = (u, leg) => {
-  const base = epochLegs({ ...u, coat: false }, leg);
-  const aba = down(
-    table([
-      [-0.232, 0.095, 0.006],
-      [-0.1, 0.09, 0.002],
-      [-0.02, 0.082, 0],
-      [0.02, 0.078, 0],
-    ]),
-    (y, a) => 0.05 * Math.cos(a * 5 + 1) * THREE.MathUtils.smoothstep(-y, 0, 0.15),
-  );
-  const cloth = new Cloth(SWAMP - 0.33).sheet(aba, [-0.232, -0.215, -0.15, -0.07, 0.02], round(9), TAN, 0, (y) => (y < -0.22 ? 0.7 : 0.95 + 0.4 * Math.min(0, y + 0.05))).build();
-  const n = base.thigh.getAttribute('position').count;
-  if (!base.thigh.getAttribute('aCamo')) base.thigh.setAttribute('aCamo', new THREE.BufferAttribute(new Float32Array(n), 1));
-  const thigh = mergeGeometries([base.thigh, cloth], false);
-  if (!thigh) throw new Error('Falha ao costurar a aba do Tarnhemd');
-  thigh.computeBoundingSphere();
-  return { ...base, thigh };
+  const l = epochLegs({ ...u, coat: false }, leg);
+  // a calça fica apertada debaixo da túnica: a parte coberta da coxa afina para não furar o pano
+  const at = l.thigh.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    const k = 1 - 0.34 * THREE.MathUtils.smoothstep(at.getY(i), -0.24, -0.1);
+    at.setXYZ(i, at.getX(i) * k, Math.min(at.getY(i), 0.02), at.getZ(i) * k);
+  }
+  return l;
 };
 
-export const SMOCK: SniperSuit = { torso, head, sleeves, legs };
+export const SMOCK: SniperSuit = { fabric: FABRICS.cotton, torso, head, sleeves, legs };

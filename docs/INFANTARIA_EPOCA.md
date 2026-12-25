@@ -89,8 +89,11 @@ para todos os países, por cima da **calça e das botas da farda de cada um**. O
 - **Estampa** (`SWAMP`, −2, em `withCamo`): fundo bege, verde de borda esfumada, marrom de quina viva e o chuvisco de riscos em pé. Os
   centésimos abaixo de −2 deslocam o desenho, para as peças e os dois soldados não se repetirem. A de 1944 tem bordas mais difusas:
   não é esta. As fontes abertas divergem no detalhe; o estudo de Daniel Peterson citado pelo responsável não foi consultado.
-- **Decisão nossa:** o véu escuro fecha o capuz (sem rosto); cor da nação no lenço da gola, atrás do cordão, e nas braçadeiras; a aba
-  da túnica vai presa à coxa, para acompanhar o passo e o joelho no chão.
+- **Rosto facetado sem feições** (25/12, pela imagem do responsável): testa em dois planos, quina do nariz no meio, barba por fazer mais
+  escura e queixo largo (`FACE`, `epochSmock.ts`). Sem olho, sobrancelha nem boca. É a **única tropa** com rosto à mostra; o véu escuro
+  desceu e pende solto debaixo do queixo.
+- Cor da nação no lenço da gola, atrás do cordão, e nas braçadeiras.
+- **O pano se move por conta própria** nos dois trajes (saia empurrada pelas coxas, mangas, capuz e véu): `docs/TECIDO_DOS_TRAJES.md`.
 - Corte e costura comuns aos dois trajes em `epochCloth.ts`; peças ligadas por `EpochArmy.suit` (`SniperSuit`). Cerca de 5 mil
   triângulos na dupla.
 

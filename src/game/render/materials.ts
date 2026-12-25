@@ -527,6 +527,8 @@ function withCamo<T extends THREE.Material>(m: T): T {
           diffuseColor.rgb = cc;
         }`,
       )
+      // pano molhado escurece, mas não brilha como telhado (vem depois da chuva de `withFog`)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vCamo < -0.5) roughnessFactor = max(roughnessFactor, 0.74);')
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
@@ -542,16 +544,82 @@ function withCamo<T extends THREE.Material>(m: T): T {
         }`,
       );
   };
-  m.customProgramCacheKey = () => prevKey() + '-camo6';
+  m.customProgramCacheKey = () => prevKey() + '-camo7';
   return m;
+}
+
+/**
+ * Caimento do pano (25/12, `drape.ts`): `aCloth` é a costura de cada vértice (x: folga; y: altura do vinco; z: quanto é
+ * saia) e a instância traz o movimento do momento (`aLag`: deslocamento do pano solto, em w a dobra da junta; `aSway`: os
+ * quatro panos da saia). A estampa e a trama seguem presas ao pano (posição de repouso), a normal acompanha a saia.
+ */
+const DRAPE_GLSL = `
+attribute vec3 aCloth;
+attribute vec4 aLag;
+attribute vec4 aSway;
+void drapeCloth(inout vec3 p, inout vec3 n) {
+  vec3 rest = p;
+  // pano solto: sai para o lado que puxa; do outro lado o corpo segura
+  float pull = length(aLag.xyz);
+  if (pull > 1e-5) p += aLag.xyz * aCloth.x * (0.2 + 0.8 * smoothstep(-0.6, 0.8, dot(n, aLag.xyz) / pull));
+  p += n * aCloth.y * aLag.w;
+  if (aCloth.z > 0.0) {
+    // saia: gira em volta da dobra do quadril, com a frente e as costas de cada lado no seu ângulo
+    // (o lado da coxa erguida vai inteiro com ela; o pano só começa a descer depois da parte de dentro da perna)
+    float sr = smoothstep(0.0, 0.13, rest.z), sl = smoothstep(-0.13, 0.0, rest.z);
+    float front = max(mix(aSway.x, aSway.y, sr), mix(aSway.x, aSway.y, sl));
+    float back = min(mix(aSway.z, aSway.w, sr), mix(aSway.z, aSway.w, sl));
+    // coxa bem erguida: o lado de fora também sobe com ela
+    float fwd = smoothstep(-0.085, 0.085, rest.x + 0.07 * smoothstep(0.5, 1.2, front));
+    float a = mix(back, front, fwd) * aCloth.z;
+    vec2 o = vec2(0.06 * (2.0 * fwd - 1.0), 0.03);
+    float c = cos(a), s = sin(a);
+    p.xy = o + mat2(c, s, -s, c) * (p.xy - o);
+    n.xy = mat2(c, s, -s, c) * n.xy;
+  }
+}`;
+function withDrape<T extends THREE.Material>(m: T): T {
+  if (m.userData.drape) return m;
+  m.userData.drape = true;
+  const prev = m.onBeforeCompile.bind(m);
+  const prevKey = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (shader, renderer) => {
+    prev(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying float vFold;${DRAPE_GLSL}`)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 drapeP = position;\ndrapeCloth(drapeP, objectNormal);\nvFold = aCloth.y * aLag.w;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = drapeP;');
+    // fundo do vinco mais escuro, crista mais clara
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vFold;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= clamp(1.0 + vFold * 24.0, 0.7, 1.12);');
+  };
+  m.customProgramCacheKey = () => prevKey() + '-drape3';
+  return m;
+}
+
+let drapeDepth: THREE.MeshDepthMaterial | null = null;
+/** Sombra das peças de pano: o mesmo movimento do desenho. */
+export function drapeDepthMaterial(): THREE.MeshDepthMaterial {
+  if (!drapeDepth) {
+    drapeDepth = new THREE.MeshDepthMaterial();
+    drapeDepth.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>${DRAPE_GLSL}`)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 drapeN = normal;\ndrapeCloth(transformed, drapeN);');
+    };
+    drapeDepth.customProgramCacheKey = () => 'drape-depth3';
+  }
+  return drapeDepth;
 }
 
 /**
  * Corpo de uma peça desenhada em lote dentro de um modelo (soldados articulados, 06/12): o mesmo material da tropa
  * na era, mas o desgaste e a lama usam a posição da peça no modelo (a matriz da instância), não a da peça sozinha.
  * `world`: lote da cena inteira (`SquadBatch`), com a matriz de mundo na instância e a da peça no modelo em `aPart*`.
+ * `drape`: peça de pano solto (trajes dos atiradores da Grande Guerra), só no lote.
  */
-export const unitPartMaterial = (era: number, world = false): THREE.Material => {
+export const unitPartMaterial = (era: number, world = false, drape = false): THREE.Material => {
   // Futuro Próximo (13/12): o compósito dos veículos deixava os soldados quase pretos; no tecido, tom mais claro e
   // menos metal (os veículos seguem com UNIT_ERA_BODY[4])
   // 19/12 (tom mais sério, pedido do responsável pelo projeto): tecido fosco em todas as eras (antes, nas eras 2–4, o
@@ -559,7 +627,7 @@ export const unitPartMaterial = (era: number, world = false): THREE.Material => 
   // discreto e o tom sóbrio sem o escurecimento da base; o metal das armas e das ferragens segue pelo `aSurf`
   const d = era === 4 ? { color: '#aeb6c1', roughness: 0.8, metalness: 0.08 } : UNIT_ERA_BODY[era] ? { ...UNIT_ERA_BODY[era]!, roughness: 0.82, metalness: 0.08 } : undefined;
   const m = cached(
-    `unit-part${world ? '-world' : ''}-e${d ? era : 0}`,
+    `unit-part${world ? '-world' : ''}${drape ? '-drape' : ''}-e${d ? era : 0}`,
     () => {
       const m = d
         ? new THREE.MeshStandardMaterial({ vertexColors: true, color: d.color, roughness: d.roughness, metalness: d.metalness, envMapIntensity: 0.5 })
@@ -571,7 +639,8 @@ export const unitPartMaterial = (era: number, world = false): THREE.Material => 
     // e deixava a calça toda bege); desgaste em manchas leves (sem os escorridos das chapas): tecido sujo, não metal
     { weather: d ? 0.45 : 0.55, mudHeight: 0.1, mudAmount: 0.12, grade: true, gradeBase: false, rim: 0.06 },
   );
-  return withCamo(withSurf(m));
+  withCamo(withSurf(m));
+  return drape ? withDrape(m) : m;
 };
 
 /**
@@ -598,8 +667,14 @@ export const unitGlassMaterial = () =>
   });
 
 /** Detalhes na cor da facção (faixas, bandeiras, insígnias), com pintura gasta. */
-export const accentMaterial = (slot: number) =>
-  cached(`accent-${factionColorId(slot)}`, () => new THREE.MeshStandardMaterial({ color: factionColor(slot), roughness: 0.6, metalness: 0.1, envMapIntensity: 0.6 }), { weather: 0.5, epoch: 0.3 });
+export const accentMaterial = (slot: number, drape = false) => {
+  const m = cached(
+    `accent-${factionColorId(slot)}${drape ? '-drape' : ''}`,
+    () => new THREE.MeshStandardMaterial({ color: factionColor(slot), roughness: 0.6, metalness: 0.1, envMapIntensity: 0.6 }),
+    { weather: 0.5, epoch: 0.3 },
+  );
+  return drape ? withDrape(m) : m;
+};
 
 /**
  * Aparência por era (docs/BALANCEAMENTO_E_PROGRESSAO.md, lote 1, §3.1). O corpo dos modelos usa

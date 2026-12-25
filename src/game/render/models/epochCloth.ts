@@ -18,6 +18,12 @@ export const FACET = { facet: true, camo: new Set<string>() };
 
 /** Superfície: `u` ao longo da peça (sentido do eixo), `a` em volta. */
 export type Surf = (u: number, a: number) => V3;
+/**
+ * Costura de um ponto do pano para o caimento (`drape.ts`, `aCloth`): folga (0 preso, 1 solto), altura do vinco que se
+ * forma quando a junta dobra (com sinal: crista ou fundo) e quanto é saia (gira com as coxas).
+ */
+export type Slack = (p: V3) => V3;
+export const PINNED: Slack = () => [0, 0, 0];
 export const TAU = Math.PI * 2;
 export const bell = (x: number, c: number, w: number): number => Math.exp(-(((x - c) / w) ** 2));
 
@@ -38,7 +44,10 @@ export class Cloth {
   private readonly nor: number[] = [];
   private readonly col: number[] = [];
   private readonly fin: number[] = [];
+  private readonly hang: number[] = [];
   private readonly c = new THREE.Color();
+  /** Folga dos próximos retalhos. */
+  slack: Slack = PINNED;
 
   /** `camo`: acabamento do material (`PAINTED`, `SWAMP`) dos próximos retalhos. */
   constructor(public camo: number) {}
@@ -75,6 +84,7 @@ export class Cloth {
           this.nor.push(...v.n);
           this.col.push(...v.c);
           this.fin.push(this.camo);
+          this.hang.push(...this.slack(v.p));
         }
       }
     return this;
@@ -98,6 +108,7 @@ export class Cloth {
     for (let i = 0; i < n; i++) surf.set(SURFACE.fabric, i * 2);
     g.setAttribute('aSurf', new THREE.BufferAttribute(surf, 2));
     g.setAttribute('aCamo', new THREE.Float32BufferAttribute(this.fin, 1));
+    g.setAttribute('aCloth', new THREE.Float32BufferAttribute(this.hang, 3));
     return g;
   }
 }
@@ -107,12 +118,16 @@ export const more = (n: number): number => (modelDetail() === 'standard' ? n : m
 /** Volta inteira, com a emenda atrás. */
 export const round = (n: number): number[] => steps(-Math.PI, Math.PI, more(n));
 
-/** Junta o pano (liso) e as ferragens (facetadas) numa peça só. */
-export function sewn(cloth: Cloth, gear?: PartBuilder): THREE.BufferGeometry {
+/** Junta o pano (liso) e as ferragens (facetadas) numa peça só; `slack`: a folga do pano debaixo delas. */
+export function sewn(cloth: Cloth, gear?: PartBuilder, slack: Slack = PINNED): THREE.BufferGeometry {
   const c = cloth.build();
   if (!gear || gear.isEmpty) return c;
   const g = gear.build();
   finishSoldierPart(g, FACET);
+  const at = g.getAttribute('position');
+  const hang = new Float32Array(at.count * 3);
+  for (let i = 0; i < at.count; i++) hang.set(slack([at.getX(i), at.getY(i), at.getZ(i)]), i * 3);
+  g.setAttribute('aCloth', new THREE.BufferAttribute(hang, 3));
   const out = mergeGeometries([c, g], false);
   if (!out) throw new Error('Falha ao costurar o traje do atirador');
   c.dispose();
@@ -137,3 +152,19 @@ export const down =
     const f = k * (1 + fold(y, a));
     return [cx + Math.cos(a) * f, y, Math.sin(a) * f * 0.93];
   };
+
+/** Folga das mangas ao longo do osso: presa no ombro e no punho, solta no meio, com os vincos junto do cotovelo. */
+export const upperSlack =
+  (L: number): Slack =>
+  ([x, y, z]) => [
+    0.85 * bell(x, L * 0.72, L * 0.42),
+    0.0085 * Math.sin(x * 105 + Math.atan2(y, z)) * bell(x, L * 0.86, L * 0.24) * (1 - THREE.MathUtils.smoothstep(x, L, L + 0.03)),
+    0,
+  ];
+export const foreSlack =
+  (L: number): Slack =>
+  ([x, y, z]) => [
+    0.25 + 0.65 * bell(x, L * 0.4, L * 0.4),
+    0.0085 * Math.sin(x * 105 - Math.atan2(y, z)) * bell(x, L * 0.12, L * 0.26) * THREE.MathUtils.smoothstep(x, -0.035, 0),
+    0,
+  ];

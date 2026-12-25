@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { greatWarOf } from '../../../../shared/data/greatWar.ts';
 import { boneMatrix, type ArmBones } from '../armRig.ts';
+import type { Fabric } from '../drape.ts';
 import { layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import type { PilotArms } from './pilotSoldier.ts';
 import { LENS } from './weapons.ts';
@@ -50,6 +51,8 @@ export interface LegSizes {
 
 /** As peças de um traje, nos mesmos pivôs da farda (`slot`: qual soldado da dupla). */
 export interface SniperSuit {
+  /** Peso e movimento do pano (`drape.ts`). */
+  fabric: Fabric;
   torso(slot: number): ModelLayers;
   head(slot: number): ModelLayers;
   sleeves: ArmDress;
@@ -531,6 +534,8 @@ export function epochArms(u: EpochArmy, joints: [V3, V3], hands: { r: V3; l: V3;
       if (handOn) {
         // a mão solta entra na mesma peça da manga
         finishSoldierPart(handOn, { facet: true, camo: new Set() });
+        // a mão não é pano: entra presa
+        if (fo.body.getAttribute('aCloth')) handOn.setAttribute('aCloth', new THREE.BufferAttribute(new Float32Array(handOn.getAttribute('position').count * 3), 3));
         fo.body = mergeGeometries([fo.body, handOn], false) ?? fo.body;
         fo.body.computeBoundingSphere();
       }

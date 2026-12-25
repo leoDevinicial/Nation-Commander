@@ -2,6 +2,7 @@ import { GRIP_HANDS } from './gripHands.ts';
 import * as THREE from 'three';
 import { poseArm, type ArmBones } from '../armRig.ts';
 import type { BoltAction } from '../boltCycle.ts';
+import type { Fabric } from '../drape.ts';
 import { HEAD_COLORS, type HeadLook } from './headgear.ts';
 import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, ring, slab, tube, type V3 } from './soldierPrims.ts';
@@ -208,6 +209,8 @@ export interface SoldierPose {
   kneel: boolean;
   /** Boca da arma no referencial da peça dos braços (o ombro): de onde sai o tiro deste soldado (19/12). */
   muzzle: V3;
+  /** Traje de pano solto (atiradores da Grande Guerra): como o tecido pesa e se move (`drape.ts`). */
+  fabric?: Fabric;
   /** Fuzil de ferrolho (Grande Guerra): a mão direita maneja o ferrolho depois de cada tiro. */
   bolt?: BoltAction;
 }
@@ -1220,6 +1223,7 @@ export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: Part
     kneel: kit === 'sniper' || kit === 'spotter',
     muzzle: c.muzzles!.get(arms)!,
     bolt: def.bolt,
+    fabric: army?.suit?.fabric,
   });
   return muzzleOf(hip, c.muzzles!.get(arms)!);
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { unitPartMaterial } from './materials.ts';
+import type { DrapeData } from './drape.ts';
+import { drapeDepthMaterial, unitPartMaterial } from './materials.ts';
 
 /**
  * Esquadras em lote (24/12). Cada esquadra tem ~20 malhas (tronco, cabeça, braços, pernas, arma) e cada malha era uma
@@ -25,6 +26,9 @@ class Lane {
   private cap = START;
   private readonly geo = new THREE.BufferGeometry();
   private rows: THREE.InstancedBufferAttribute[] = [];
+  /** Movimento do pano (`drape.ts`), só nas peças com `aCloth`. */
+  private cloth: THREE.InstancedBufferAttribute[] = [];
+  private readonly drape: boolean;
 
   constructor(
     base: THREE.BufferGeometry,
@@ -35,6 +39,7 @@ class Lane {
   ) {
     for (const [name, a] of Object.entries(base.attributes)) this.geo.setAttribute(name, a);
     this.geo.setIndex(base.index);
+    this.drape = !!base.getAttribute('aCloth');
     this.mesh = this.make();
   }
 
@@ -47,29 +52,33 @@ class Lane {
     mesh.matrixAutoUpdate = false;
     mesh.count = 0;
     mesh.visible = false;
-    if (this.part)
-      this.rows = ['aPartX', 'aPartY', 'aPartZ'].map((name) => {
-        const a = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
-        this.geo.setAttribute(name, a);
-        return a;
-      });
+    const row = (name: string) => {
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+      this.geo.setAttribute(name, a);
+      return a;
+    };
+    if (this.part) this.rows = ['aPartX', 'aPartY', 'aPartZ'].map(row);
+    if (this.drape) {
+      this.cloth = ['aSway', 'aLag'].map(row);
+      mesh.customDepthMaterial = drapeDepthMaterial();
+    }
     this.parent.add(mesh);
     return mesh;
   }
 
   private grow(need: number): void {
     const old = this.mesh;
-    const oldRows = this.rows;
+    const oldRows = [...this.rows, ...this.cloth];
     while (this.cap < need) this.cap *= 2;
     this.mesh = this.make();
     this.mesh.instanceMatrix.array.set(old.instanceMatrix.array);
-    this.rows.forEach((r, i) => r.array.set(oldRows[i]!.array));
+    [...this.rows, ...this.cloth].forEach((r, i) => r.array.set(oldRows[i]!.array));
     old.removeFromParent();
     old.dispose();
   }
 
   /** Junta as `n` peças de uma tropa: `w` é a matriz de mundo do corpo e `src`, as matrizes locais. */
-  add(w: ArrayLike<number>, src: ArrayLike<number>, n: number): void {
+  add(w: ArrayLike<number>, src: ArrayLike<number>, n: number, drape?: DrapeData): void {
     if (this.used + n > this.cap) this.grow(this.used + n);
     const out = this.mesh.instanceMatrix.array as Float32Array;
     const [rx, ry, rz] = this.rows.map((r) => r.array as Float32Array);
@@ -93,6 +102,10 @@ class Lane {
         }
       }
     }
+    if (this.drape && drape) {
+      (this.cloth[0]!.array as Float32Array).set(drape.sway, this.used * 4);
+      (this.cloth[1]!.array as Float32Array).set(drape.lag, this.used * 4);
+    }
     this.used += n;
   }
 
@@ -104,7 +117,7 @@ class Lane {
     m.instanceMatrix.clearUpdateRanges();
     m.instanceMatrix.addUpdateRange(0, this.used * 16);
     m.instanceMatrix.needsUpdate = true;
-    for (const r of this.rows) {
+    for (const r of [...this.rows, ...this.cloth]) {
       r.clearUpdateRanges();
       r.addUpdateRange(0, this.used * 4);
       r.needsUpdate = true;
@@ -128,7 +141,11 @@ export class SquadBatch {
     let l = by.get(mat);
     if (!l) {
       const part = !!mesh.userData.unitPart;
-      by.set(mat, (l = new Lane(mesh.geometry, part ? unitPartMaterial(era, true) : mat, part, this.group)));
+      const drape = !!mesh.geometry.getAttribute('aCloth');
+      by.set(
+        mat,
+        (l = new Lane(mesh.geometry, part ? unitPartMaterial(era, true, drape) : ((mesh.userData.drapeMaterial as THREE.Material | undefined) ?? mat), part, this.group)),
+      );
     }
     return l;
   }
@@ -146,7 +163,7 @@ export class SquadBatch {
   add(s: SquadSource): void {
     s.body.updateWorldMatrix(true, false);
     const w = s.body.matrixWorld.elements;
-    for (const m of s.meshes) if (m.count) this.lane(m, s.era).add(w, m.instanceMatrix.array, m.count);
+    for (const m of s.meshes) if (m.count) this.lane(m, s.era).add(w, m.instanceMatrix.array, m.count, m.userData.drape as DrapeData | undefined);
   }
 
   end(): void {

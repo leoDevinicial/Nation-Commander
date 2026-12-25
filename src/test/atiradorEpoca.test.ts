@@ -54,6 +54,26 @@ describe('trajes camuflados do atirador da Grande Guerra', () => {
     expect(color(0, (x) => x.legs[0]!.shin)).not.toEqual(color(1, (x) => x.legs[0]!.shin));
   });
 
+  it('em 1939 o rosto é facetado e sem feições: só pele e barba, sem nada por cima', () => {
+    setEpochArmies(['W2-DEU']);
+    const m = unitModel('sniper', 1, 0).motion.soldiers!;
+    const g = m.parts[m.soldiers[0]!.head]!.body;
+    const c = g.getAttribute('color');
+    const p = g.getAttribute('position');
+    const finish = g.getAttribute('aCamo');
+    const hue = (r: number, gr: number, b: number) => [gr / r, b / r];
+    const tones = ['#b28c62', '#7a583d'].map((h) => new THREE.Color(h)).map((t) => hue(t.r, t.g, t.b));
+    // o que não é pano na cabeça é só o rosto: 4 fileiras de 4 planos, todos em tom de pele ou de barba (mais escuro sob o queixo)
+    let face = 0;
+    for (let i = 0; i < p.count; i++) {
+      if (finish.getX(i) < -0.5) continue;
+      face++;
+      const h = hue(c.getX(i), c.getY(i), c.getZ(i));
+      expect(tones.some((t) => Math.abs(t[0]! - h[0]!) + Math.abs(t[1]! - h[1]!) < 0.06)).toBe(true);
+    }
+    expect(face).toBe(4 * 4 * 6);
+  });
+
   it('segue ajoelhando, com o fuzil de ferrolho reto, a cor da nação e o orçamento da tropa', () => {
     setEpochArmies(['W1-FRA']);
     const m = unitModel('sniper', 1, 0).motion.soldiers!;

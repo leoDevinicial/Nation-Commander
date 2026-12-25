@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { alongX, bell, Cloth, down, FACET, PAINTED, round, sewn, table, TAU, type Surf } from './epochCloth.ts';
+import { FABRICS } from '../drape.ts';
+import { alongX, bell, Cloth, down, FACET, foreSlack, PAINTED, PINNED, round, sewn, table, TAU, upperSlack, type Slack, type Surf } from './epochCloth.ts';
 import { SMOCK } from './epochSmock.ts';
 import type { ArmDress, EpochArmy, LegSizes, SniperSuit } from './epochSoldier.ts';
 import { layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
@@ -66,11 +67,20 @@ const bodyOf =
     return [cx + Math.cos(a) * rx * k, y, Math.sin(a) * rz * k];
   };
 
+/** O macacão só tem folga acima e abaixo da faixa que o amarra; ali o pano faz papo e enruga. */
+const bodySlack =
+  (phase: number): Slack =>
+  ([x, y, z]) => {
+    const a = Math.atan2(z, x);
+    return [0.6 * bell(y, 0.125, 0.05) + 0.6 * bell(y, -0.055, 0.045), 0.008 * Math.cos(a * 8 + phase) * (bell(y, 0.1, 0.03) + bell(y, -0.01, 0.03)), 0];
+  };
+
 /** Tronco: macacão, carreira de botões, bolso, remendo, faixa amarrada e o pouco equipamento que se leva. */
 function sniperTorso(slot: number): ModelLayers {
   const l = layers();
   const S = bodyOf(slot * 2.1);
   const cloth = new Cloth(PAINTED);
+  cloth.slack = bodySlack(slot * 2.1);
   // sujeira: barra e barriga mais escuras (quem atira deitado), ombros desbotados
   const wear = (y: number, a: number) => 0.9 + 0.16 * THREE.MathUtils.smoothstep(y, 0, 0.3) - 0.07 * Math.max(0, Math.cos(a)) * (1 - THREE.MathUtils.smoothstep(y, 0.05, 0.25));
   cloth.sheet(S, [-0.1, -0.06, -0.012, 0.026, 0.074, 0.106, 0.16, 0.215, 0.26, 0.3, 0.33], round(14), CLOTH, 0, wear);
@@ -98,11 +108,13 @@ function sniperTorso(slot: number): ModelLayers {
       return [p[0] * k, WAIST + t + lift * Math.sin(a + 0.6), p[2] * k];
     };
   const turn = round(11);
+  cloth.slack = PINNED;
   cloth.sheet(sash(0.006, 0.1), [-0.021, -0.006, 0.008], turn, HEM, 0, () => 0.78);
   cloth.sheet(sash(-0.007, 0.14), [-0.007, 0.006, 0.02], turn, HEM, 0, (t) => (t > 0.01 ? 0.98 : 0.9));
   const end = (z: number, len: number, lean: number) => {
     // ponta da faixa: tira chata que cai pela frente da coxa
     const tail: Surf = (y, a) => [0.118 - (WAIST - y) * 0.03 + 0.004 * Math.sin(y * 70), y, z + (WAIST - y) * lean + a * 0.014];
+    cloth.slack = ([, y]) => [1.3 * Math.min(1, (WAIST - y) / len), 0, 0];
     cloth.sheet(tail, [WAIST - len, WAIST - len * 0.5, WAIST], [-1, 1], HEM, 0, (y) => 0.8 + (y - WAIST + len) * 1.2);
   };
   end(0.03, 0.1, 0.18);
@@ -141,7 +153,9 @@ function sniperTorso(slot: number): ModelLayers {
   ];
   tube(b, over, 0.0085, BAG_DK, 3, 10, { ref: [0, 1, 0], ell: [0.45, 1.3] });
 
-  return { body: sewn(cloth, b), accent: l.accent.build(), glass: l.glass.build() };
+  // botões e bolsas acompanham o pano; as cartucheiras e o bornal pesam e ficam presos na faixa
+  const soft = bodySlack(slot * 2.1);
+  return { body: sewn(cloth, b, (p) => (Math.abs(Math.atan2(p[2], p[0])) < 0.3 ? soft(p) : PINNED(p))), accent: l.accent.build(), glass: l.glass.build() };
 }
 
 // ------------------------------------------------------------------ capuz
@@ -184,6 +198,12 @@ function sniperHead(slot: number): ModelLayers {
   const l = layers();
   const S = cowlOf(slot * 1.7);
   const cloth = new Cloth(PAINTED);
+  // a ponta do capuz pende e atrasa; em volta do rosto e no franzido do pescoço o pano fica preso, e torce ao virar
+  cloth.slack = ([x, y, z]) => [
+    1.5 * THREE.MathUtils.smoothstep(y, 0.468, 0.552) + 0.3 * bell(y, 0.3, 0.02),
+    0.006 * Math.cos(Math.atan2(z, x) * 7 + y * 60) * bell(y, 0.345, 0.025),
+    0,
+  ];
   // colunas da malha mais juntas na frente, com uma em cada lado e outra no alto da aba
   const half = [0.3, 0.62, 0.92, 1.12, 1.36, 1.85, 2.45];
   const around = [-Math.PI, ...half.map((a) => -a).reverse(), 0, ...half, Math.PI];
@@ -239,6 +259,7 @@ function sniperHead(slot: number): ModelLayers {
     const fall = 0.026 * Math.sin(Math.min(1, v * 1.25) * 1.4) + 0.008 * Math.cos(a * 9 + slot) * v;
     return [q[0] + 0.0015 + fall, y, q[2] * (1 + 0.12 * v) + a * 0.012 * v];
   };
+  cloth.slack = ([, y]) => [1.4 * THREE.MathUtils.clamp((0.365 - y) / 0.1, 0, 1), 0, 0];
   cloth.sheet(bib, [-1, -0.92, -0.62, -0.3, 0], [-1, -0.62, -0.3, 0, 0.3, 0.62, 1], HOOD, 0, (u, a) => (u < -0.95 ? 0.66 : 0.92 + 0.06 * u + 0.05 * Math.cos(a * 9 + slot)));
 
   // lenço da nação: volta de pano na base do capuz, por baixo da frente, com a ponta caindo nas costas
@@ -254,6 +275,7 @@ function sniperHead(slot: number): ModelLayers {
     const w = 0.06 * v;
     return [-0.108 - 0.012 * (1 - v) - 0.005 * Math.cos(a * 3) + Math.abs(a) * w * 0.3, 0.235 + 0.09 * v, -a * w];
   };
+  scarf.slack = ([, y]) => [1.3 * THREE.MathUtils.clamp((0.325 - y) / 0.09, 0, 1), 0, 0];
   scarf.sheet(tip, [0, 0.5, 1], [-1, -0.4, 0.4, 1], '#ffffff', 0, (v) => 0.82 + 0.14 * v);
   return { body: sewn(cloth, b), accent: scarf.plain(), glass: l.glass.build() };
 }
@@ -277,11 +299,15 @@ const SNIPER_SLEEVES: ArmDress = {
       (u) => r(u)[0]!,
       (u, a) => 0.05 * Math.sin(u * 70 + a * 2 + side) * bell(u, L * 0.95, 0.06) + 0.03 * Math.sin(a * 4 + u * 20),
     );
-    const c = new Cloth(PAINTED).sheet(S, [-0.05, -0.032, 0, L * 0.35, L * 0.7, L * 0.92, L + 0.02, L + 0.04], round(8), SLEEVE, 0, (u) => 1.04 - 0.1 * (u / L));
+    const c = new Cloth(PAINTED);
+    c.slack = upperSlack(L);
+    c.sheet(S, [-0.05, -0.032, 0, L * 0.35, L * 0.7, L * 0.92, L + 0.02, L + 0.04], round(8), SLEEVE, 0, (u) => 1.04 - 0.1 * (u / L));
     // costura do ombro
     c.sheet(S, [0.006, 0.013], round(8), SEAM, 0.0015);
     // braçadeira de pano da nação, justa sobre a manga
-    const accent = new Cloth(PAINTED).sheet(S, [L * 0.33, L * 0.5, L * 0.67], round(8), '#ffffff', 0.0035, (u) => 0.93 + 0.07 * Math.sin(u * 90));
+    const accent = new Cloth(PAINTED);
+    accent.slack = upperSlack(L);
+    accent.sheet(S, [L * 0.33, L * 0.5, L * 0.67], round(8), '#ffffff', 0.0035, (u) => 0.93 + 0.07 * Math.sin(u * 90));
     return { body: c.build(), accent: accent.plain(), glass: new THREE.BufferGeometry() };
   },
   fore(L, side) {
@@ -297,7 +323,9 @@ const SNIPER_SLEEVES: ArmDress = {
       (u) => r(u)[0]!,
       (u, a) => 0.055 * Math.sin(u * 62 - a * 2 + side) * bell(u, 0.045, 0.03) + 0.04 * Math.sin(a * 5 + side) * bell(u, L * 0.95, 0.05),
     );
-    const c = new Cloth(PAINTED).sheet(S, [-0.042, -0.022, 0, 0.032, 0.065, L * 0.55, L * 0.8, L * 1.02], round(8), SLEEVE, 0, (u) => 0.98 - 0.14 * (u / L));
+    const c = new Cloth(PAINTED);
+    c.slack = foreSlack(L);
+    c.sheet(S, [-0.042, -0.022, 0, 0.032, 0.065, L * 0.55, L * 0.8, L * 1.02], round(8), SLEEVE, 0, (u) => 0.98 - 0.14 * (u / L));
     // barra virada do punho e o escuro de dentro da manga
     c.sheet(S, [L * 0.88, L * 1.02], round(8), HEM, 0.003, () => 0.82);
     const inside: Surf = (u, a) => {
@@ -327,14 +355,9 @@ function sniperLegs(leg: LegSizes): { thigh: THREE.BufferGeometry; shin: THREE.B
     ]),
     (y, a) => 0.035 * Math.sin(a * 5 + y * 16) + 0.04 * Math.sin(y * 62 + a * 2) * bell(y, -T + 0.02, 0.05),
   );
-  const t = new Cloth(PAINTED).sheet(
-    thigh,
-    [-T - 0.048, -T - 0.026, -T + 0.012, -T + 0.045, -0.17, -0.07, 0.03],
-    round(10),
-    CLOTH,
-    0,
-    (y) => 0.86 + 0.1 * THREE.MathUtils.smoothstep(y, -T, -0.05),
-  );
+  const t = new Cloth(PAINTED);
+  t.slack = ([x, y, z]) => [0.75 * bell(y, -0.16, 0.09), 0.008 * Math.sin(y * 95 + Math.atan2(z, x) * 2) * bell(y, -T + 0.03, 0.055), 0];
+  t.sheet(thigh, [-T - 0.048, -T - 0.026, -T + 0.012, -T + 0.045, -0.17, -0.07, 0.03], round(10), CLOTH, 0, (y) => 0.86 + 0.1 * THREE.MathUtils.smoothstep(y, -T, -0.05));
   for (const s of [1, -1]) t.sheet(thigh, [-T + 0.045, -0.17, -0.07], [s * 1.57 - 0.03, s * 1.57 + 0.03], SEAM, 0.0012);
   const shin = down(
     table([
@@ -349,7 +372,9 @@ function sniperLegs(leg: LegSizes): { thigh: THREE.BufferGeometry; shin: THREE.B
     (y, a) => 0.07 * Math.cos(a * 8) * bell(y, -A + 0.005, 0.03) + 0.045 * Math.sin(y * 58 + a * 2) * bell(y, -A + 0.06, 0.06) + 0.03 * Math.sin(a * 4 + y * 30),
   );
   const mud = (y: number, a: number) => 0.92 - 0.16 * THREE.MathUtils.smoothstep(-y, 0.06, A) - 0.1 * bell(y, 0, 0.045) * Math.max(0, Math.cos(a));
-  const s = new Cloth(PAINTED).sheet(shin, [-A - 0.012, -A + 0.012, -A + 0.03, -A + 0.055, -0.11, -0.055, -0.01, 0.026, 0.05], round(10), CLOTH, 0, mud);
+  const s = new Cloth(PAINTED);
+  s.slack = ([x, y, z]) => [0.65 * bell(y, -0.12, 0.07), 0.008 * Math.sin(y * 95 - Math.atan2(z, x) * 2) * bell(y, -0.04, 0.05), 0];
+  s.sheet(shin, [-A - 0.012, -A + 0.012, -A + 0.03, -A + 0.055, -0.11, -0.055, -0.01, 0.026, 0.05], round(10), CLOTH, 0, mud);
   // joelheira costurada (só na frente) e o cordão da barra
   s.sheet(shin, [-0.055, -0.02, 0.022], [-0.8, -0.27, 0.27, 0.8], SLEEVE, 0.003, () => 0.8);
   s.sheet(shin, [-A + 0.006, -A + 0.018], round(8), SEAM, 0.004);
@@ -371,7 +396,7 @@ function sniperLegs(leg: LegSizes): { thigh: THREE.BufferGeometry; shin: THREE.B
   return { thigh: t.build(), shin: s.build(), foot: finishSoldierPart(f.build(), FACET) };
 }
 
-const OVERALL: SniperSuit = { torso: sniperTorso, head: sniperHead, sleeves: SNIPER_SLEEVES, legs: (_u, leg) => sniperLegs(leg) };
+const OVERALL: SniperSuit = { fabric: FABRICS.canvas, torso: sniperTorso, head: sniperHead, sleeves: SNIPER_SLEEVES, legs: (_u, leg) => sniperLegs(leg) };
 
 /**
  * Exército "do atirador": em 1914, o macacão pintado, igual para todos os países (chave própria, um modelo só na

@@ -11,6 +11,7 @@ import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts'
 import { turretOf, type MainBattery } from './models/epochBattleship.ts';
 import { LEG, LEG_SIDE, NECK, WEAPON_PROFILES, type SoldierMotion, type SoldierPose, type WeaponProfile } from './models/soldiers.ts';
 import { poseArm } from './armRig.ts';
+import { bend, DrapeData, LOOSE, plumbAngle, SoldierDrape, thighAngle } from './drape.ts';
 import { BOLT_DELAY, boltGrip, boltHand, boltOpen } from './boltCycle.ts';
 import { footAt, gaitFor, hipReach, smoothstep, solveLeg, spring, type FootPose, type Gait, type LegAngles } from './squadGait.ts';
 import type { ModId } from '../../../shared/sim/modernization.ts';
@@ -120,6 +121,12 @@ const legM = new THREE.Matrix4();
 const upperM = new THREE.Matrix4();
 const foreM = new THREE.Matrix4();
 const handM = new THREE.Matrix4();
+// pano dos trajes largos: chão, peça e osso seguinte; o lugar mais solto de cada peça, no referencial dela
+const groundM = new THREE.Matrix4();
+const clothM = new THREE.Matrix4();
+const limbM = new THREE.Matrix4();
+const thighAt: [number, number] = [0, 0];
+const CLOTH_AT = { torso: [0, -0.1, 0], head: [-0.07, 0.12, 0], arm: [0.1, 0, 0], knee: [0, -0.18, 0], shin: [0, -0.1, 0] } as const;
 const clav = { x: 0, y: 0, z: 0 };
 
 /**
@@ -533,6 +540,8 @@ export class UnitVisual {
       nod: { x: number; v: number };
       /** Jeito de cada soldado (13/12): pequenas diferenças fixas de postura e de tempo, dentro do mesmo padrão. */
       persona: { slump: number; tilt: number; width: number; carry: number; tempo: number; shrug: number };
+      /** Caimento do traje largo (atiradores da Grande Guerra). */
+      drape: SoldierDrape | null;
       /** Molas: giro dos braços com a arma, recuo no ombro, giro dos ombros no passo, giro para o alvo, inclinação. */
       arm: { x: number; v: number };
       back: { x: number; v: number };
@@ -1044,12 +1053,23 @@ export class UnitVisual {
       return mesh;
     };
     const bodyMat = unitPartMaterial(this.era);
+    // peças de pano solto: as malhas da mesma peça (corpo e cor da nação) leem o mesmo movimento
+    const loose = (meshes: THREE.InstancedMesh[], count: number): void => {
+      const soft = meshes.filter((q) => q.geometry.getAttribute('aCloth'));
+      if (!soft.length) return;
+      const data = new DrapeData(count);
+      for (const q of soft) {
+        q.userData.drape = data;
+        if (!q.userData.unitPart) q.userData.drapeMaterial = accentMaterial(this.owner, true);
+      }
+    };
     const parts = m.parts.map((p, i) => {
       const out: THREE.InstancedMesh[] = [];
       if (!uses[i]) return out;
       if (p.body.getAttribute('position')) out.push(inst(p.body, bodyMat, uses[i]!, true));
       if (p.accent.getAttribute('position')) out.push(inst(p.accent, accentMaterial(this.owner), uses[i]!, false));
       if (p.glass.getAttribute('position')) out.push(inst(p.glass, unitGlassMaterial(), uses[i]!, false));
+      loose(out, uses[i]!);
       return out;
     });
     if (this.model.mg)
@@ -1061,6 +1081,10 @@ export class UnitVisual {
     const thighs = m.legs.map((l, i) => inst(l.thigh, bodyMat, legUses[i]!, true));
     const shins = m.legs.map((l, i) => inst(l.shin, bodyMat, legUses[i]!, true));
     const feet = m.legs.map((l, i) => inst(l.foot, bodyMat, legUses[i]!, true));
+    m.legs.forEach((_, i) => {
+      loose([thighs[i]!], legUses[i]!);
+      loose([shins[i]!], legUses[i]!);
+    });
     const next = new Array<number>(m.parts.length).fill(0);
     const nextLeg = new Array<number>(m.legs.length).fill(0);
     const men = m.soldiers.map((def, i) => {
@@ -1078,6 +1102,7 @@ export class UnitVisual {
         headYaw: { x: 0, v: 0 },
         nod: { x: 0, v: 0 },
         persona: personaOf(i * 7.31 + this.id * 1.618),
+        drape: def.fabric ? new SoldierDrape(def.fabric) : null,
         arm: { x: def.carry * def.weapon.rest, v: 0 },
         back: { x: 0, v: 0 },
         twist: { x: 0, v: 0 },
@@ -1420,6 +1445,7 @@ export class UnitVisual {
         lift(sq.parts[d.head]!, man.headSlot);
         lift(sq.parts[d.arms]!, man.armsSlot);
       }
+      if (man.drape) this.hangCloth(sq, man, man.drape, dt);
     }
     mg?.write();
     if (mg && this.vapor && dt > 0) {
@@ -1435,6 +1461,48 @@ export class UnitVisual {
     for (const mesh of sq.thighs) mesh.instanceMatrix.needsUpdate = true;
     for (const mesh of sq.shins) mesh.instanceMatrix.needsUpdate = true;
     for (const mesh of sq.feet) mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Pano dos trajes largos (`drape.ts`): depois da pose pronta, cada peça solta segue o osso dela no seu tempo. */
+  private hangCloth(sq: NonNullable<UnitVisual['squad']>, man: NonNullable<UnitVisual['squad']>['men'][number], drape: SoldierDrape, dt: number): void {
+    const d = man.def;
+    const read = (list: THREE.InstancedMesh[], slot: number, out: THREE.Matrix4): DrapeData | undefined => {
+      list[0]!.getMatrixAt(slot, out);
+      return list[0]!.userData.drape as DrapeData | undefined;
+    };
+    groundM.makeRotationY(sq.yaw).setPosition(sq.sx, 0, sq.sy);
+    let data = read(sq.parts[d.torso]!, man.torsoSlot, clothM);
+    const thigh = sq.thighs[d.legs]!;
+    const shin = sq.shins[d.legs]!;
+    if (data) {
+      const plumb = plumbAngle(groundM, clothM);
+      drape.hang(LOOSE.torso, groundM, clothM, CLOTH_AT.torso, THREE.MathUtils.clamp(plumb * 1.8 + Math.abs(man.twist.x) * 2 + man.kneel * 0.35, 0, 1), dt, data, man.torsoSlot);
+      for (let j = 0; j < 2; j++) {
+        thigh.getMatrixAt(man.legSlot + j, limbM);
+        thighAt[j] = thighAngle(clothM, limbM);
+      }
+      drape.skirt(thighAt, plumb, sq.accel, dt, data, man.torsoSlot);
+    }
+    data = read(sq.parts[d.head]!, man.headSlot, clothM);
+    if (data) drape.hang(LOOSE.head, groundM, clothM, CLOTH_AT.head, Math.min(1, Math.abs(man.headYaw.x) * 1.6), dt, data, man.headSlot);
+    for (let j = 0; j < 2; j++) {
+      data = read(sq.parts[d.upper[j]!]!, man.upperSlot[j]!, clothM);
+      const fore = read(sq.parts[d.fore[j]!]!, man.foreSlot[j]!, limbM);
+      const flex = bend(clothM, limbM, 0);
+      if (data) drape.hang(LOOSE.upper + j, groundM, clothM, CLOTH_AT.arm, flex, dt, data, man.upperSlot[j]!);
+      if (fore) drape.hang(LOOSE.fore + j, groundM, limbM, CLOTH_AT.arm, flex, dt, fore, man.foreSlot[j]!);
+      // calça larga (1914): coxa e canela dividem o ponto do joelho
+      const slot = man.legSlot + j;
+      data = thigh.userData.drape as DrapeData | undefined;
+      const low = shin.userData.drape as DrapeData | undefined;
+      if (data && low) {
+        thigh.getMatrixAt(slot, clothM);
+        shin.getMatrixAt(slot, limbM);
+        const knee = bend(clothM, limbM, 1);
+        drape.hang(LOOSE.leg + j, groundM, clothM, CLOTH_AT.knee, knee, dt, data, slot);
+        drape.hang(LOOSE.leg + 2 + j, groundM, limbM, CLOTH_AT.shin, knee, dt, low, slot);
+      }
+    }
   }
 
   setSelected(v: boolean): void {
