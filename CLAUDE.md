@@ -393,6 +393,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Canhão de Costa (`coast_gun`, 24/12, só no modo): 6 polegadas Mk VII, só atira em navios (`shipsOnly`); `epochCoastGun.ts`, peça em `render/CoastGuns.ts`.
 - Veículos da Grande Guerra (`docs/VEICULOS_EPOCA.md`, 23/12): um por tipo e por guerra, igual para todos os países (`EPOCH_VEHICLES` em `unitModels.ts`, chave `~w1`); tanque Renault FT-17 em
   `render/models/epochTank.ts`, com esteira que circula placa por placa (`trackLoop.ts`) e pintura de 1917 (`aCamo` ≥ 1,5 em `withCamo`).
+  Segunda Guerra (25/12): T26 Pershing em `epochPershing.ts` (`tank~w2`; sons `pershing*`), primeiro veículo de 1939.
   Blindado Delaunay-Belleville em `epochArmoredCar.ts`; paleta, rebites e pintura comuns em `epochVehicleKit.ts`.
   Caça Sopwith Snipe em `epochAircraft.ts` (`airframe('snipe')`, `AirLayer.vintage(dono)`): sem jato, míssil nem luzes; patim da cauda em `AirAnchors.tail`, arame só de perto (`wire`).
   Bombardeiro Handley Page V/1500 no mesmo arquivo (`airframe('handley')`): na pista encolhe para a vaga (`HANDLEY_PAD`) e cresce na corrida.

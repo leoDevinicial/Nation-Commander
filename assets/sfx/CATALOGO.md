@@ -928,6 +928,10 @@ Originais em `originais/grande-guerra/`. Só tocam na Grande Guerra; o jogo norm
 | `epoca-wickes-lancador.mp3` | `wickes-lancador-de-profundidade` (24/12, 8,0 s) | 0,17–3,4 s, fade 1,7 s | lançador de cargas de profundidade do Wickes (`depth_launcher`); a explosão no alvo segue a `torpedo_hit` |
 | `epoca-wickes-motor.mp3` | `wickes-motor` (24/12, 30,0 s) | laço de 20 s (2,5–22,5 s) | máquinas do Wickes andando (`destroyer`) |
 | `epoca-ft17-esteira.mp3` | `renault-ft17-esteira` (24/12, 15,0 s) | laço de 13,4 s (1,0–14,4 s), volume nivelado | FT-17 andando (`epoch_tracked`); a gravação caía ~7 dB no meio |
+| `epoca-pershing.mp3` | `pershing-tiro` (25/12, 8,0 s) | 0,28–3,4 s, fade 1,6 s | canhão de 90 mm do T26 Pershing (`pershing_gun`) |
+| `epoca-pershing-esteira.mp3` | `pershing-esteira` (25/12, 15,0 s) | laço de 13,4 s (1,0–14,4 s), nivelado | Pershing andando (`pershing`) |
+| `epoca-pershing-motor.mp3` | `pershing-motor` (25/12, 15,0 s) | laço de 5,6 s (1,0–6,6 s) | motor em marcha lenta, até 10 s depois de parar (`pershing_idle`) |
+| `epoca-pershing-arrancada.mp3` | `pershing-motor` | 6,9–12,2 s, fade 1,6 s | motor acelerando quando o Pershing sai do lugar (`pershing_go`) |
 | `epoca-snipe-decolando.mp3` | `sopwith-snipe-decolando` | 3,65–12,0 s, fade 2,5 s | decolagem do Sopwith Snipe (`biplane_takeoff`); passa pelo ouvido aos ~2,5 s, quando a esquadrilha sai do chão |
 | `epoca-snipe-voando.mp3` | `sopwith-snipe-voando` | 0,3–14,7 s | motor em cruzeiro, no sobrevoo (`biplane`, com `pass` de 6 s) |
 | `epoca-handley-decolando.mp3` | `handley-page-decolando` | 8,0–19,5 s, fade 3,5 s | decolagem do Handley Page V/1500 (`epoch_bomber_takeoff`); mais forte dos ~3 aos 5 s, com os aviões saindo do chão |

@@ -13,6 +13,7 @@ import { pilotApc } from './pilotApc.ts';
 import { pilotArtillery, pilotMobileAa } from './pilotTracked.ts';
 import { pilotArtilleryFuture, pilotMobileAaFuture, pilotRocket, pilotRocketFuture } from './pilotTrucks.ts';
 import { PILOT_PITCH, tire, trackGear, trackIdler, trackLinks, trackRoadWheel, trackSprocket, type PilotGear, type TrackSpec } from './vehicleKit.ts';
+import { pershing } from './epochPershing.ts';
 import { renaultFt17 } from './epochTank.ts';
 import { delaunayBelleville } from './epochArmoredCar.ts';
 import { daimlerLorry, kruppDaimler } from './epochAaTruck.ts';
@@ -191,7 +192,7 @@ const armyFor = (type: UnitType, era: number, owner?: number): EpochArmy | null 
 
 /** Veículos próprios da Grande Guerra, por guerra (1 = 1914, 2 = 1939): os mesmos para todos os países. */
 const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => BuiltUnit>>>> = {
-  tank: { 1: () => pilotUnit(renaultFt17()) },
+  tank: { 1: () => pilotUnit(renaultFt17()), 2: () => pilotUnit(pershing()) },
   apc: { 1: () => pilotUnit(delaunayBelleville()) },
   mobile_aa: { 1: () => pilotUnit(kruppDaimler()) },
   towed_artillery: { 1: siegeUnit },

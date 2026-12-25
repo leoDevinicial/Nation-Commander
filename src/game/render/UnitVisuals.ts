@@ -726,11 +726,16 @@ export class UnitVisual {
     this.mg?.setLay(lay, aim);
   }
 
+  /** Era do tom da lataria: os veículos da Segunda têm a tinta desenhada no modelo e não a seguem. */
+  private get tone(): number {
+    return this.modelKey.endsWith('~w2') ? 1 : this.era;
+  }
+
   setEra(era: number): void {
     if (era === this.era) return;
     this.era = era;
     this.group.traverse((o) => {
-      if (o.userData.unitBody && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = unitBodyMaterial((o as THREE.Mesh).geometry, era, !!UNITS[this.type].naval, !!o.userData.raised);
+      if (o.userData.unitBody && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = unitBodyMaterial((o as THREE.Mesh).geometry, this.tone, !!UNITS[this.type].naval, !!o.userData.raised);
       else if (o.userData.gear && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = eraUnitCamoMaterial(era, 'gear');
       else if (o.userData.unitPart && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = unitPartMaterial(era);
     });
@@ -750,11 +755,14 @@ export class UnitVisual {
     this.modelKey = unitModelKey(type, era, owner);
     this.group.add(this.body);
     // veículos de 1914: pintura à mão que se lê até a viga de baixo (sem a lama que cobre o casco dos outros)
-    for (const m of layerMeshes(model.hull, owner, era, !!UNITS[type].naval, this.modelKey.includes('~w1'))) this.body.add(m);
+    const epochBuilt = this.modelKey.includes('~w1') || this.modelKey.endsWith('~w2');
+    // os da Segunda (25/12) têm a tinta desenhada no modelo: o tom da era não entra
+    const tone = this.tone;
+    for (const m of layerMeshes(model.hull, owner, tone, !!UNITS[type].naval, epochBuilt)) this.body.add(m);
     if (model.turret) {
       this.turret = new THREE.Group();
       this.turret.position.set(...model.turretPivot);
-      for (const m of layerMeshes(model.turret, owner, era, !!UNITS[type].naval, true)) this.turret.add(m);
+      for (const m of layerMeshes(model.turret, owner, tone, !!UNITS[type].naval, true)) this.turret.add(m);
       this.body.add(this.turret);
     }
     // lentes acesas (Shtora do tanque do Futuro Próximo): disco brilhante e halo aditivo, sem sombra
@@ -791,7 +799,7 @@ export class UnitVisual {
       mount.position.set(...def.pivot);
       mount.rotation.z = def.elev;
       const barrel = new THREE.Group();
-      for (const m of layerMeshes(def.layers, owner, era, false, true)) barrel.add(m);
+      for (const m of layerMeshes(def.layers, owner, tone, false, true)) barrel.add(m);
       mount.add(barrel);
       this.turret.add(mount);
       this.guns.push({ barrel, recoil: 0, age: 1, def });
@@ -878,10 +886,11 @@ export class UnitVisual {
     }
     const loop = motion.treads?.loop;
     // rodagem própria da época
-    const own = this.modelKey.includes('~w1') && UNITS[this.type].armor === 'vehicle';
+    const own = (this.modelKey.includes('~w1') || this.modelKey.endsWith('~w2')) && UNITS[this.type].armor === 'vehicle';
+    const tone = this.tone;
     if (loop)
       for (const z of [loop.z, -loop.z]) {
-        const mesh = new THREE.InstancedMesh(loop.plate, eraUnitCamoMaterial(this.era, true), loop.path.count);
+        const mesh = new THREE.InstancedMesh(loop.plate, eraUnitCamoMaterial(tone, true), loop.path.count);
         // placas e rodas sem a lama por igual da rodagem: ela apagava os furos das garras e clareava os raios
         mesh.userData.unitBody = mesh.userData.raised = true;
         mesh.castShadow = true;
@@ -892,7 +901,7 @@ export class UnitVisual {
       }
     const contacts: { x: number; z: number }[] = [];
     for (const w of motion.wheels) {
-      const mesh = new THREE.InstancedMesh(w.geo, own ? eraUnitCamoMaterial(this.era, true) : mat(w.geo), w.at.length);
+      const mesh = new THREE.InstancedMesh(w.geo, own ? eraUnitCamoMaterial(tone, true) : mat(w.geo), w.at.length);
       mesh.castShadow = true;
       if (own) mesh.userData.unitBody = mesh.userData.raised = true;
       else gear(mesh);
@@ -1380,6 +1389,8 @@ export class UnitVisual {
     // abandonar (relato de 09/12). Os pacotes da infantaria continuam valendo; só não têm peça no modelo.
     if (!mods.length || UNITS[this.type].armor !== 'vehicle') return;
     // veículo da Grande Guerra: peças da época no lugar das de hoje; os navios e o obuseiro ficam sem peça
+    // os da Segunda (25/12) seguem sem peça até as melhorias de 1939 serem escolhidas
+    if (this.modelKey.endsWith('~w2')) return;
     if (this.modelKey.includes('~w')) {
       for (const part of epochEquipmentParts(this.type, mods, this.era)) (part.userData.onTurret && this.turret ? this.turretEquipment : this.equipment).add(part);
       return;

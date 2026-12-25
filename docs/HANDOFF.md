@@ -27,6 +27,9 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**25/12 (Segunda Guerra, T26 Pershing):** primeiro veículo de 1939, com os sons (`docs/VEICULOS_EPOCA.md`, seção 15). O responsável manda os
+próximos modelos aos poucos. **Não publicar** (atualização surpresa).
+
 **25/12 (2.8.3, botão da mão):** controles de toque abaixo da segunda linha da barra (`docs/ALERTAS_E_HUD.md`, fim). **Publicado em 25/12**
 (`788de70`), por uma branch limpa; a próxima parte da `788de70`.
 

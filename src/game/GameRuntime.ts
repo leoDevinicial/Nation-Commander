@@ -227,12 +227,15 @@ const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
 /** Motores de 1914 com gravação própria; o blindado e os caminhões dividem o mesmo. */
 const EPOCH_ENGINES: Partial<Record<string, EngineClass>> = {
   'tank~w1': 'epoch_tracked',
+  'tank~w2': 'pershing',
   'mobile_aa~w1': 'epoch_wheeled',
   'apc~w1': 'epoch_wheeled',
   'towed_artillery~w1': 'epoch_wheeled',
   'frigate~w1': 'destroyer',
   'submarine~w1': 'uboat',
 };
+/** Quanto o motor do T26 Pershing segue ligado depois de parar (um pátio cheio de tanques não ronca para sempre). */
+const PERSHING_IDLE_MS = 10_000;
 /** Construções que não têm o que queimar: caem sem fogo nem explosão (24/12). */
 const NO_FIRE: ReadonlySet<BuildingType> = new Set<BuildingType>(['barbed_wire', 'tank_trap']);
 const HEAVY_WRECKS: ReadonlySet<string> = new Set(['tank', 'mbt', 'artillery', 'towed_artillery', 'rocket_artillery', 'mobile_aa']);
@@ -347,6 +350,8 @@ export class GameRuntime {
   private readonly fallingFires = new Map<BuildingCollapse, { id: number; level: number; size: number; height: number; rest: FireAnchor[]; now: FireAnchor[] }>();
   private readonly fireSites: FireSite[] = [];
   private readonly units = new Map<number, TrackedUnit>();
+  /** Quando cada T26 Pershing andou pela última vez (ms): a arrancada e a marcha lenta do motor. */
+  private readonly lastMove = new WeakMap<TrackedUnit, number>();
   /** Veículos de carga do comércio (Fase 6) e a rota inspecionada. */
   private readonly cargo = new CargoLayer();
   private focusedShipment: number | null = null;
@@ -4901,11 +4906,22 @@ export class GameRuntime {
    */
   private updateEngineSound(): void {
     const L = { x: this.cameraCtl.target.x, y: this.cameraCtl.target.z, dist: this.cameraCtl.distance, yaw: this.cameraCtl.yaw };
-    const sum: Record<EngineClass, { g: number; p: number }> = { tracked: { g: 0, p: 0 }, wheeled: { g: 0, p: 0 }, epoch_wheeled: { g: 0, p: 0 }, epoch_tracked: { g: 0, p: 0 }, destroyer: { g: 0, p: 0 }, uboat: { g: 0, p: 0 }, naval: { g: 0, p: 0 }, battleship: { g: 0, p: 0 }, zeppelin: { g: 0, p: 0 }, zeppelin_near: { g: 0, p: 0 }, construction: { g: 0, p: 0 } };
+    const sum: Record<EngineClass, { g: number; p: number }> = { tracked: { g: 0, p: 0 }, wheeled: { g: 0, p: 0 }, epoch_wheeled: { g: 0, p: 0 }, epoch_tracked: { g: 0, p: 0 }, pershing: { g: 0, p: 0 }, pershing_idle: { g: 0, p: 0 }, destroyer: { g: 0, p: 0 }, uboat: { g: 0, p: 0 }, naval: { g: 0, p: 0 }, battleship: { g: 0, p: 0 }, zeppelin: { g: 0, p: 0 }, zeppelin_near: { g: 0, p: 0 }, construction: { g: 0, p: 0 } };
     if (!this.paused)
       for (const u of this.units.values()) {
-        const k = EPOCH_ENGINES[u.visual.modelKey] ?? ENGINE_CLASS[u.visual.type];
-        if (!k || Math.abs(u.curr.x - u.prev.x) + Math.abs(u.curr.y - u.prev.y) < 0.01) continue;
+        let k = EPOCH_ENGINES[u.visual.modelKey] ?? ENGINE_CLASS[u.visual.type];
+        if (!k) continue;
+        const still = Math.abs(u.curr.x - u.prev.x) + Math.abs(u.curr.y - u.prev.y) < 0.01;
+        if (k === 'pershing') {
+          // T26 Pershing (25/12): acelera ao sair do lugar, anda com a esteira e fica em marcha lenta um pouco depois de parar
+          const at = performance.now();
+          const last = this.lastMove.get(u) ?? -Infinity;
+          if (!still) {
+            if (at - last > 1500) audio.playAt('pershing_go', u.curr.x, u.curr.y);
+            this.lastMove.set(u, at);
+          } else if (at - last < PERSHING_IDLE_MS) k = 'pershing_idle';
+          else continue;
+        } else if (still) continue;
         const sp = spatialMix(L, u.curr.x, u.curr.y);
         if (!sp) continue;
         sum[k].g += sp.gain;
@@ -4944,7 +4960,7 @@ export class GameRuntime {
     }
     for (const id of this.buildProgress.keys()) if (!this.buildings.has(id)) this.buildProgress.delete(id);
     const mix = (s: { g: number; p: number }) => ({ level: 1 - Math.exp(-s.g * 0.9), pan: s.g > 0 ? s.p / s.g : 0 });
-    audio.setEngines({ tracked: mix(sum.tracked), wheeled: mix(sum.wheeled), epoch_wheeled: mix(sum.epoch_wheeled), epoch_tracked: mix(sum.epoch_tracked), destroyer: mix(sum.destroyer), uboat: mix(sum.uboat), naval: mix(sum.naval), battleship: mix(sum.battleship), zeppelin: mix(sum.zeppelin), zeppelin_near: mix(sum.zeppelin_near), construction: mix(sum.construction) });
+    audio.setEngines({ tracked: mix(sum.tracked), wheeled: mix(sum.wheeled), epoch_wheeled: mix(sum.epoch_wheeled), epoch_tracked: mix(sum.epoch_tracked), pershing: mix(sum.pershing), pershing_idle: mix(sum.pershing_idle), destroyer: mix(sum.destroyer), uboat: mix(sum.uboat), naval: mix(sum.naval), battleship: mix(sum.battleship), zeppelin: mix(sum.zeppelin), zeppelin_near: mix(sum.zeppelin_near), construction: mix(sum.construction) });
   }
 
   /** Sons de um evento da simulação (o serviço descarta o que está longe ou excede as vozes). */
@@ -4975,7 +4991,9 @@ export class GameRuntime {
                   : attacker.visual.type === 'tank'
                     ? attacker.visual.model.shot === 'light_gun'
                       ? 'light_gun'
-                      : 'tank_gun'
+                      : attacker.visual.modelKey === 'tank~w2'
+                        ? 'pershing_gun'
+                        : 'tank_gun'
                     : attacker.visual.type === 'rocket_artillery'
                       ? 'cannon'
                       : attacker.visual.type === 'apc'

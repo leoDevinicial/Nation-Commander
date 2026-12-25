@@ -290,5 +290,20 @@ Tanque, blindado, antiaérea e caminhão do obuseiro soltam fumaça pelo escapam
 `UnitVisual.fumes`, `Effects.exhaust`): fio ralo em marcha, baforada escura na arrancada e quando o motor faz força
 (`VehicleMotion.effort`). O blindado não tem cano modelado porque as fotos não mostram; a saída fica sob a traseira.
 
-## 15. Falta
-As versões de 1939.
+## 15. Tanque de 1939: T26 Pershing (`render/models/epochPershing.ts`, 25/12)
+Primeiro veículo da Segunda Guerra, pelas três fotos do responsável. Um só para todos os países, chave `tank~w2`. Aparece com país de
+`W2-` ou tropa de era 2; a sala ainda só abre em 1914.
+- Silhueta: canhão comprido com freio de boca bojudo, mantelete largo e redondo, torre fundida com nuca atrás, para-lamas arredondados
+  na frente, aba lateral recortada, seis rodas e cinco roletes por lado.
+- Das fotos vieram também a metralhadora do casco, a do teto, os elos de reserva na torre, as caixas sobre os para-lamas e o calombo
+  entre os motoristas. Estrelas, números e letreiros **não entraram**. O comandante na cúpula segue sem rosto.
+- Verde-oliva liso; o tom da era não muda a cor (`UnitVisual.tone`). Mesma escala do tanque do jogo (1 m ≈ 0,40).
+- Cor da nação: teto e lados da nuca, abas laterais e faixa no convés do motor.
+- Esteira que circula inteira, como a do FT-17. Movimento da classe `tank`; dano, vida e velocidade iguais aos do tanque.
+- Sons gravados pelo responsável: tiro (`pershing_gun`), esteira andando (`pershing`), motor acelerando ao sair do lugar
+  (`pershing_go`) e marcha lenta por 10 s depois de parar (`pershing_idle`).
+- Os pacotes de melhoria ainda não mostram peças (as de 1914 ficariam fora do lugar).
+- Até 6,9 mil triângulos no padrão; teste em `src/test/pershingEpoca.test.ts`.
+
+## 16. Falta
+As outras versões de 1939 e as peças das melhorias dessa época.

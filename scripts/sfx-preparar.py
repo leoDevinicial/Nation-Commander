@@ -123,6 +123,9 @@ MORE = [
     ('epoca-mannlicher-m1895', 'grande-guerra/mannlicher-m1895-tiro', 0.02, 2.8, 1.3, -28, 0),
     ('epoca-godsal', 'grande-guerra/godsal-tiro', 0.17, 3.2, 1.5, -26, 0),
     ('epoca-renault-ft17', 'grande-guerra/renault-ft17-tiro', 0.0, 2.6, 1.3, -27, 0),
+    # T26 Pershing (Segunda Guerra, 25/12): o canhão de 90 mm e a arrancada do motor
+    ('epoca-pershing', 'grande-guerra/pershing-tiro', 0.28, 3.4, 1.6, -21, 0),
+    ('epoca-pershing-arrancada', 'grande-guerra/pershing-motor', 6.9, 12.2, 1.6, -22, 0.25),
     # Minas Geraes: os quatro disparos da gravação, um por variação
     ('epoca-minas-geraes-1', 'grande-guerra/minas-geraes-tiro', 0.08, 2.75, 1.2, -22, 0),
     ('epoca-minas-geraes-2', 'grande-guerra/minas-geraes-tiro', 2.81, 5.9, 1.4, -22, 0),
@@ -275,6 +278,9 @@ LOOPS = [
     ('epoca-motor-m1914', 'grande-guerra/krupp-m1914-motor', 1.5, 17.5, 0.8, -20, False, False),
     # esteira e motor do FT-17: a gravação cai ~7 dB no meio; quase inteira, nivelada
     ('epoca-ft17-esteira', 'grande-guerra/renault-ft17-esteira', 1.0, 14.4, 0.8, -20, False, False, True),
+    # T26 Pershing: esteira andando (a gravação oscila ~6 dB) e o motor em marcha lenta, antes de acelerar
+    ('epoca-pershing-esteira', 'grande-guerra/pershing-esteira', 1.0, 14.4, 0.8, -20, False, False, True),
+    ('epoca-pershing-motor', 'grande-guerra/pershing-motor', 1.0, 6.6, 0.6, -20, False, False),
     # máquinas do Wickes: 30 s já uniformes
     ('epoca-wickes-motor', 'grande-guerra/wickes-motor', 2.5, 22.5, 1.0, -20, False, False),
     # motor do U-35: a gravação parte, some e volta a crescer; só o trecho em marcha, nivelado
