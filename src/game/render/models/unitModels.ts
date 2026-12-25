@@ -1,4 +1,5 @@
 import { u35 } from './epochSubmarine.ts';
+import { changrila } from './epochChangrila.ts';
 import { typeXXI } from './epochSubmarineXXI.ts';
 import { disposeMachineGun, vickers, type MachineGunModel } from './epochMachineGun.ts';
 import { wickes } from './epochDestroyer.ts';
@@ -206,7 +207,7 @@ const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => Built
   submarine: { 1: u35, 2: typeXXI },
   frigate: { 1: wickes, 2: yukikaze },
   cargo_ship: { 1: riverClyde },
-  fishing_boat: { 1: castleTrawler },
+  fishing_boat: { 1: castleTrawler, 2: changrila },
   transport_ship: { 1: xLighter },
 };
 const epochVehicle = (type: UnitType, era: number, owner?: number): { war: 1 | 2; build: () => BuiltUnit } | null => {

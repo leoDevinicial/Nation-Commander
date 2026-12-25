@@ -57,6 +57,11 @@ const UNIT_TEXT_1939: Partial<Record<UnitType, Partial<Text>>> = {
       'Tanque com uma caixa de foguetes sobre a torre: salvas de 12 foguetes com dano em área, que arrasam construções e grupos de tropas de longe. Não atira em alvos a menos de 7 de distância e não se aproxima das construções inimigas. Frágil e lento para recarregar.',
   },
   mobile_aa: { description: 'Chassi de lagartas com quatro canhões de 20 mm numa torre aberta: acompanha as tropas e derruba aeronaves inimigas por perto.' },
+  fishing_boat: {
+    label: 'Pesqueiro a motor',
+    description:
+      'Barco de pesca de madeira, com motor e uma pequena vela na popa: sai sozinho do Porto, pesca perto da costa e volta para descarregar comida (precisa de silo com espaço). Até 3 por Porto; cada um novo custa 18% a mais. Sem arma: em guerra, o inimigo pode afundá-lo. Inspirado no Changri-lá, pesqueiro brasileiro afundado em julho de 1943, com dez pescadores mortos.',
+  },
   towed_artillery: {
     description:
       'Obuseiro de campanha de 105 mm puxado por caminhão, com a guarnição a bordo. Para atirar, para e abre as pernas da peça; para andar, desmonta antes. Alcance longo e pouca visão: precisa de outras unidades para enxergar os alvos. A guarnição cai com a vida: com menos gente, a recarga fica mais lenta.',
@@ -122,7 +127,7 @@ const TECH_TEXT_1939: Partial<Record<TechId, Partial<TechDef>>> = {
 
 const text = (epoch: boolean, base: Text, over: Partial<Text> | undefined): Text => (epoch && over ? { label: over.label ?? base.label, description: over.description ?? base.description } : base);
 
-export const unitText = (u: UnitType, epoch: boolean): Text => ({ ...text(epoch, UNITS[u], (isSecondWar() && UNIT_TEXT_1939[u]) || UNIT_TEXT[u]), label: unitLabelIn(u, epoch) });
+export const unitText = (u: UnitType, epoch: boolean): Text => ({ ...text(epoch, UNITS[u], (isSecondWar() && UNIT_TEXT_1939[u]) || UNIT_TEXT[u]), label: (epoch && isSecondWar() && UNIT_TEXT_1939[u]?.label) || unitLabelIn(u, epoch) });
 /** Nome da tropa na partida atual. */
 export const unitName = (u: UnitType): string => unitText(u, isGreatWarMatch()).label;
 export const buildingText = (b: BuildingType, epoch: boolean): Text => text(epoch, BUILDINGS[b], BUILDING_TEXT[b]);

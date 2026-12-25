@@ -395,5 +395,20 @@ iguais às do Wickes, inclusive as cargas de profundidade. Letreiro do costado, 
 - **Só visual:** torpedos e antiaéreas. **Sons provisórios**: máquinas e lançador do Wickes e o canhão naval do jogo.
 - Balanço `destroyer` (`ShipFloat`). ~6,3 mil triângulos; testes em `src/test/yukikazeEpoca.test.ts`.
 
-## 23. Falta
+## 23. Pesqueiro de 1939: Changri-lá (`render/models/epochChangrila.ts`, 25/12)
+Escolha do responsável, em homenagem ao barco de pesca brasileiro afundado pelo submarino alemão U-199 em julho de 1943, com dez pescadores
+mortos. Igual para todos os países (`fishing_boat~w2`); regras iguais às do jogo. Na tela, **Pesqueiro a motor** (o rótulo de 1939 só na interface).
+- **Fonte lida:** acórdão do processo 812/1943 do Tribunal Marítimo (`tm-jurisprudencia.marinha.mil.br/solr/anuarios/812.pdf`): casco de madeira,
+  9,5 m por 2,85 m de boca e 1,10 m de pontal, motor semi-diesel de 28 cavalos, um bote, salva-vidas, mastro e "vela de fortuna" (uma lona) na popa;
+  "o fundo pintado de azul, o compartimento interno branco e a borda vermelha" (José Teixeira dos Santos, pescador que conhecia o barco).
+- **Dedução nossa:** o costado branco (outra testemunha lembrava "branco e vermelho"), o azul subindo acima da linha d'água para aparecer no jogo, a
+  casaria e o arranjo do convés, que o acórdão não descreve. Não há foto do barco nas fontes lidas.
+- **Não lidos:** os artigos da Navigator (2005) e da Revista Marítima Brasileira ficam atrás de verificação contra robôs. Conferir se o
+  responsável mandar os PDFs.
+- **Datas:** o Brasil declarou guerra em 22 de agosto de 1942; o Changri-lá foi afundado depois, em 22 de julho de 1943 (data do acórdão; o relatório
+  americano diz 22 de junho). Nenhum texto do jogo pode dizer que ele causou a entrada na guerra. O Tribunal só reconheceu o ataque em 2001.
+- Cor da nação: teto da casaria e boias da rede (as três cores do casco são do barco). Sem nome no casco nem bandeira.
+- **Sons provisórios** (motor naval do jogo). Testes em `src/test/changrilaEpoca.test.ts`.
+
+## 24. Falta
 As outras versões de 1939 e as peças das melhorias dessa época.
