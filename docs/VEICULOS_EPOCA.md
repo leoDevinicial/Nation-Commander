@@ -405,10 +405,24 @@ mortos. Igual para todos os países (`fishing_boat~w2`); regras iguais às do jo
   casaria e o arranjo do convés, que o acórdão não descreve. Não há foto do barco nas fontes lidas.
 - **Não lidos:** os artigos da Navigator (2005) e da Revista Marítima Brasileira ficam atrás de verificação contra robôs. Conferir se o
   responsável mandar os PDFs.
-- **Datas:** o Brasil declarou guerra em 22 de agosto de 1942; o Changri-lá foi afundado depois, em 22 de julho de 1943 (data do acórdão; o relatório
-  americano diz 22 de junho). Nenhum texto do jogo pode dizer que ele causou a entrada na guerra. O Tribunal só reconheceu o ataque em 2001.
+- **Datas:** o Brasil declarou guerra em 22 de agosto de 1942; o Changri-lá foi afundado depois, em julho de 1943. O dia não é certo: o diário de
+  guerra do U-199 marca a noite de **5 de julho** (é o indício em que o acórdão se apoia e a data do jornal do modo), os prisioneiros falaram em 22 de
+  julho e o pesquisador que reabriu o caso, em 23. Nenhum texto do jogo pode dizer que ele causou a entrada na guerra. O Tribunal só reconheceu o
+  ataque em 31 de julho de 2001.
 - Cor da nação: teto da casaria e boias da rede (as três cores do casco são do barco). Sem nome no casco nem bandeira.
 - **Sons provisórios** (motor naval do jogo). Testes em `src/test/changrilaEpoca.test.ts`.
 
-## 24. Falta
+## 24. Cargueiro de 1939: Thistlegorm (`render/models/epochThistlegorm.ts`, 25/12)
+Escolha do responsável (SS Thistlegorm, Joseph L. Thompson, Sunderland, 1940; Albyn Line). Igual para todos os países (`cargo_ship~w2`); regras iguais às do
+jogo. Afundado por aviões alemães no mar Vermelho em 6 de outubro de 1941, com nove mortos.
+- **Medidas:** 126,5 m por 17,7 m; no jogo, 5,6 por 0,90 (um pouco mais largo, para ler de longe; o cargueiro de 1914 tem 5,0).
+- **Pelas fotos do lançamento:** proa reta e inclinada, castelo curto que desce em curva (`forecastle`, o mesmo do Yukikaze, agora com cor e medida
+  próprias), filete claro no costado, ponte em andares a meia-nau e casa das máquinas separada dela.
+- **Pelo desenho do naufrágio:** guincho da âncora, cinco porões, dois vagões-tanque, dois vagões fechados, duas locomotivas e a peça da popa.
+- **Dedução nossa:** as fotos são de antes da montagem, então chaminé, mastros, paus de carga, baleeiras e ventiladores seguem os cargueiros da época;
+  as cores também (as fotos são em preto e branco). A peça da popa vai coberta de lona, porque o cargueiro não tem arma no jogo.
+- Cor da nação: faixa da chaminé, lona da ponte e filete do costado. Sem nome, número nem bandeira. Solta fumaça pela chaminé (`funnels`).
+- **Sons provisórios** (motor naval do jogo). Testes em `src/test/thistlegormEpoca.test.ts`.
+
+## 25. Falta
 As outras versões de 1939 e as peças das melhorias dessa época.

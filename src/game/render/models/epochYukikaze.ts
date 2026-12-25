@@ -31,7 +31,14 @@ const RED = hullPaint('#7a2b24');
 const WHITE = '#ffffff';
 
 /** Castelo de proa: onde começa, o comprimento da descida e a altura sobre o convés corrido. */
-const FORE = { x: 0.92, ramp: 0.2, h: 0.14 };
+export interface Forecastle {
+  x: number;
+  ramp: number;
+  h: number;
+  side: string;
+  deck: string;
+}
+const FORE: Forecastle = { x: 0.92, ramp: 0.2, h: 0.14, side: HULL, deck: deckPaint(LINO) };
 const smooth = (t: number) => {
   const k = Math.min(1, Math.max(0, t));
   return k * k * (3 - 2 * k);
@@ -51,11 +58,11 @@ function tower(b: PartBuilder, plan: [number, number][], x: number, y: number, h
 }
 
 /** Levanta o castelo de proa sobre a borda do casco e devolve o casco com o convés novo. */
-function forecastle(b: PartBuilder, H: HullShape): HullShape {
+export function forecastle(b: PartBuilder, H: HullShape, fore: Forecastle): HullShape {
   const last = H.stations.at(-1)!;
-  const rise = (x: number) => FORE.h * smooth((x - FORE.x) / FORE.ramp);
+  const rise = (x: number) => fore.h * smooth((x - fore.x) / fore.ramp);
   const flare = (x: number) => {
-    const t = Math.min(1, Math.max(0, (x - FORE.x) / (last.x - FORE.x)));
+    const t = Math.min(1, Math.max(0, (x - fore.x) / (last.x - fore.x)));
     return 0.14 * t * (1 - t);
   };
   const lead = (x: number) => {
@@ -69,11 +76,11 @@ function forecastle(b: PartBuilder, H: HullShape): HullShape {
     return p.dx + ((q.dx - p.dx) * (x - p.x)) / (q.x - p.x || 1);
   };
   const xs: number[] = [];
-  for (let i = 0; i <= 5; i++) xs.push(FORE.x + (FORE.ramp * i) / 5);
+  for (let i = 0; i <= 5; i++) xs.push(fore.x + (fore.ramp * i) / 5);
   const n = 12;
-  for (let i = 1; i <= n; i++) xs.push(FORE.x + FORE.ramp + (last.x - FORE.x - FORE.ramp) * Math.pow(i / n, 0.85));
+  for (let i = 1; i <= n; i++) xs.push(fore.x + fore.ramp + (last.x - fore.x - fore.ramp) * Math.pow(i / n, 0.85));
   const topAt = (x: number): V3 => {
-    const t = Math.max(0, (x - FORE.x) / (last.x - FORE.x));
+    const t = Math.max(0, (x - fore.x) / (last.x - fore.x));
     return [x + lead(x) + 0.07 * t * t * t, H.deckY(x) + rise(x), H.beam(x) + flare(x)];
   };
   const mesh = (rows: V3[][], color: string) => {
@@ -90,21 +97,21 @@ function forecastle(b: PartBuilder, H: HullShape): HullShape {
   const low = (x: number): V3 => [x + lead(x), H.deckY(x) - 0.004, H.beam(x) + 0.001];
   mesh(
     xs.map((x) => [low(x), topAt(x)]),
-    HULL,
+    fore.side,
   );
   const flip = ([x, y, z]: V3): V3 => [x, y, -z];
   mesh(
     xs.map((x) => [flip(topAt(x)), flip(low(x))]),
-    HULL,
+    fore.side,
   );
   mesh(
     xs.map((x) => [topAt(x), flip(topAt(x))]),
-    deckPaint(LINO),
+    fore.deck,
   );
   return {
     ...H,
     deckY: (x) => H.deckY(x) + rise(x),
-    beam: (x) => H.beam(x) + flare(x) * smooth((x - FORE.x) / FORE.ramp),
+    beam: (x) => H.beam(x) + flare(x) * smooth((x - fore.x) / fore.ramp),
     sideZ: (x, y) => {
       // a proa avança com a altura: o costado em x vem da estação que ficou para trás
       const u = x - lead(x) * Math.min(1, y / H.deckY(x));
@@ -249,7 +256,7 @@ export function yukikaze(): BattleshipModel & { oilFired: true; waterline: { len
     cutup: 0.55,
   };
   const base = shipHull(b, lines, { topside: SIDE, deck: LINO });
-  const H = forecastle(b, base);
+  const H = forecastle(b, base, FORE);
   const fy = (x: number) => H.deckY(x);
   const D = fy(0);
 

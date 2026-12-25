@@ -49,7 +49,7 @@ function deckLine(H: HullShape, x0: number, x1: number): V3[] {
 }
 
 /** Ilha do casco (castelo, meia-nau ou tombadilho): sobe do costado, acompanhando a borda, com o convés em cima. */
-function island(b: PartBuilder, H: HullShape, x0: number, x1: number, h: number, side: string, deck: string): void {
+export function island(b: PartBuilder, H: HullShape, x0: number, x1: number, h: number, side: string, deck: string): void {
   const pts = deckLine(H, x0, x1);
   for (let i = 0; i < pts.length - 1; i++) {
     const p = pts[i]!;
@@ -68,7 +68,7 @@ function island(b: PartBuilder, H: HullShape, x0: number, x1: number, h: number,
  * Popa redonda em balanço: fecha o painel de popa com meia elipse que avança `len` e recolhe para a linha d'água. `up`
  * soma altura (tombadilho) e `rim` ergue a amurada em volta.
  */
-function counter(b: PartBuilder, H: HullShape, rake: number, len: number, side: string, deck: string, up = 0, rim = 0): void {
+export function counter(b: PartBuilder, H: HullShape, rake: number, len: number, side: string, deck: string, up = 0, rim = 0): void {
   const p = deckLine(H, H.sternX, H.sternX + 0.01)[0]!;
   const n = 8;
   const ring = (x: number, y: number, a: number, w: number): V3[] =>
@@ -98,7 +98,7 @@ function counter(b: PartBuilder, H: HullShape, rake: number, len: number, side: 
 }
 
 /** Guarda-corpo dos dois bordos, seguindo a borda (`dy` acima do convés do casco). */
-function rails(b: PartBuilder, H: HullShape, x0: number, x1: number, dy: number, n: number, h = 0.055): void {
+export function rails(b: PartBuilder, H: HullShape, x0: number, x1: number, dy: number, n: number, h = 0.055): void {
   const at = (x: number): V3 => deckLine(H, x, x + 0.001)[0]!;
   for (const s of [1, -1])
     guard(
@@ -112,7 +112,7 @@ function rails(b: PartBuilder, H: HullShape, x0: number, x1: number, dy: number,
 }
 
 /** Chaminé cilíndrica com faixa da nação e topo de fuligem; `lean` cai para a popa. Devolve a boca. */
-function funnel(b: PartBuilder, a: PartBuilder, x: number, y: number, h: number, r: number, color: string, lean = 0): V3 {
+export function funnel(b: PartBuilder, a: PartBuilder, x: number, y: number, h: number, r: number, color: string, lean = 0): V3 {
   const rot: V3 = [0, 0, lean];
   const at = (t: number): V3 => [x - Math.sin(lean) * h * t, y + Math.cos(lean) * h * t, 0];
   cyl(b, r + 0.012, r + 0.022, 0.05, IRON, at(0.03), rot, 12);
@@ -126,21 +126,21 @@ function funnel(b: PartBuilder, a: PartBuilder, x: number, y: number, h: number,
 }
 
 /** Ventilador de cachimbo com a boca virada para vante. */
-function cowl(b: PartBuilder, x: number, y: number, z: number, h: number, r: number, color: string): void {
+export function cowl(b: PartBuilder, x: number, y: number, z: number, h: number, r: number, color: string): void {
   cyl(b, r * 0.62, r * 0.7, h, color, [x, y + h / 2, z], undefined, 7);
   cyl(b, r, r * 0.6, r * 1.3, color, [x + r * 0.45, y + h + r * 0.2, z], [0, 0, -PI / 2], 8);
   cyl(b, r * 0.8, r * 0.8, 0.006, IRON, [x + r * 1.12, y + h + r * 0.2, z], [0, 0, -PI / 2], 8);
 }
 
 /** Boca de porão: braçola de aço, tampa coberta de lona e as cunhas. */
-function hatch(b: PartBuilder, x: number, y: number, len: number, w: number): void {
+export function hatch(b: PartBuilder, x: number, y: number, len: number, w: number): void {
   box(b, len, 0.05, w, IRON, [x, y + 0.025, 0]);
   box(b, len - 0.02, 0.018, w - 0.02, TARP, [x, y + 0.058, 0]);
   for (const k of [-0.25, 0.25]) box(b, 0.014, 0.008, w + 0.006, FIT, [x + len * k, y + 0.068, 0]);
 }
 
 /** Guincho a vapor: tambor, saias e a caixa. */
-function winch(b: PartBuilder, x: number, y: number, k = 1): void {
+export function winch(b: PartBuilder, x: number, y: number, k = 1): void {
   box(b, 0.1 * k, 0.03 * k, 0.16 * k, FIT, [x, y + 0.015 * k, 0]);
   cyl(b, 0.032 * k, 0.032 * k, 0.2 * k, IRON, [x, y + 0.055 * k, 0], [PI / 2, 0, 0], 8);
   for (const s of [1, -1]) cyl(b, 0.045 * k, 0.045 * k, 0.014 * k, FIT, [x, y + 0.055 * k, s * 0.07 * k], [PI / 2, 0, 0], 8);

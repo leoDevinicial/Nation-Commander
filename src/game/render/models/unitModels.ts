@@ -3,6 +3,7 @@ import { changrila } from './epochChangrila.ts';
 import { typeXXI } from './epochSubmarineXXI.ts';
 import { disposeMachineGun, vickers, type MachineGunModel } from './epochMachineGun.ts';
 import { wickes } from './epochDestroyer.ts';
+import { thistlegorm } from './epochThistlegorm.ts';
 import { yukikaze } from './epochYukikaze.ts';
 import { castleTrawler, riverClyde, xLighter } from './epochMerchant.ts';
 import * as THREE from 'three';
@@ -206,7 +207,7 @@ const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => Built
   towed_artillery: { 1: siegeUnit, 2: fieldUnit },
   submarine: { 1: u35, 2: typeXXI },
   frigate: { 1: wickes, 2: yukikaze },
-  cargo_ship: { 1: riverClyde },
+  cargo_ship: { 1: riverClyde, 2: thistlegorm },
   fishing_boat: { 1: castleTrawler, 2: changrila },
   transport_ship: { 1: xLighter },
 };

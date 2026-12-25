@@ -57,6 +57,10 @@ const UNIT_TEXT_1939: Partial<Record<UnitType, Partial<Text>>> = {
       'Tanque com uma caixa de foguetes sobre a torre: salvas de 12 foguetes com dano em área, que arrasam construções e grupos de tropas de longe. Não atira em alvos a menos de 7 de distância e não se aproxima das construções inimigas. Frágil e lento para recarregar.',
   },
   mobile_aa: { description: 'Chassi de lagartas com quatro canhões de 20 mm numa torre aberta: acompanha as tropas e derruba aeronaves inimigas por perto.' },
+  cargo_ship: {
+    description:
+      'Navio mercante movido a vapor, com cinco porões, paus de carga e vagões amarrados no convés: as vendas e compras por navio entre as nações só saem com cargueiros (cada cargueiro pronto leva uma remessa por vez, do Porto do vendedor ao do comprador). Sem arma. Inspirado no Thistlegorm, cargueiro britânico afundado no mar Vermelho em outubro de 1941, com nove mortos.',
+  },
   fishing_boat: {
     label: 'Pesqueiro a motor',
     description:
