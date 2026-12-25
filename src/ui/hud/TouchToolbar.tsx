@@ -35,6 +35,9 @@ const TOOLS: { tool: TouchTool; icon: LucideIcon; label: string; hint: string }[
  *
  * Em pé, num celular (altura até 900 px), a lista vai em duas colunas: numa só, os nove botões desciam até cobrir o painel de
  * baixo (o botão Ajuda e o texto da seleção).
+ *
+ * Deitado (altura até 520 px, 25/12): sempre abaixo da segunda linha da barra do topo (nação, relógio e menus, que desce até
+ * 103 px) e em quatro colunas, para não chegar na roda de ferramentas. Fechado, uma coluna só: o botão encosta na borda.
  */
 export function TouchToolbar({ runtime }: { runtime: GameRuntime }) {
   const tool = useHudStore((s) => s.touchTool);
@@ -49,7 +52,7 @@ export function TouchToolbar({ runtime }: { runtime: GameRuntime }) {
 
   return (
     <div
-      className="pointer-events-auto absolute top-[6.5rem] right-2 z-10 grid gap-1.5 sm:top-28 sm:right-3 [@media(max-height:520px)]:top-[5.75rem] [@media(max-height:520px)]:grid-cols-3 [@media(min-height:521px)_and_(max-height:900px)]:grid-cols-2"
+      className={`pointer-events-auto absolute top-[6.5rem] right-2 z-10 grid gap-1.5 sm:top-28 sm:right-3 [@media(max-height:520px)]:top-[6.75rem] ${open ? '[@media(max-height:520px)]:grid-cols-4 [@media(min-height:521px)_and_(max-height:900px)]:grid-cols-2' : ''}`}
       onPointerDown={(e) => e.stopPropagation()}
       role="toolbar"
       aria-label="Controles de toque"

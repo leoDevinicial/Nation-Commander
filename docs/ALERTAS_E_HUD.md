@@ -52,3 +52,9 @@ satélite, proposta de pacto e caixa no vermelho. Lista, textos e intervalos em 
 `shared/test/alerts.test.ts`: alerta de guerra para todos e sem posição, sem repetir; alerta nuclear ao começar e ao
 terminar; demolição de construção (QG recusado, construção alheia recusada), de estrada (só a própria) e validação do
 comando.
+
+## Controles de toque no celular deitado (25/12)
+
+Com a barra do topo aberta (nação, relógio e menus), a segunda linha cobria metade do botão da mão em telas de até 520 px de altura. Os
+controles agora começam em 108 px (a linha vai até 103) e a lista abre em quatro colunas, para não chegar na roda de ferramentas. Fechado, o
+botão ocupa uma coluna só e encosta na borda. Conferido em 915×411, 740×360 e 412×915.
