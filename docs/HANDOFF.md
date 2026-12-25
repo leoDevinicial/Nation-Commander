@@ -28,7 +28,7 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 limpa.
 
 **25/12 (Segunda Guerra: Base de Foguetes V-2):** o silo vira Grande Projeto só em 1939, com o V-2, a carreta que o ergue e a decolagem (`docs/VEICULOS_EPOCA.md`,
-seções 27 e 28; sons provisórios). Fechado até o arsenal de 1939 abrir. Em aberto: interceptação do V-2 e o que entra no lugar do zepelim.
+seções 27 e 28; sons provisórios). Fechado até o arsenal de 1939 abrir. Em voo, nada derruba o V-2. Em aberto: o que entra no lugar do zepelim.
 
 **25/12 (Segunda Guerra: Humber, leFH 18M e Tipo XXI):** blindado, obuseiro (com caminhão próprio) e submarino de 1939 (`docs/VEICULOS_EPOCA.md`, seção 18). Sons
 provisórios. **Não publicar** (surpresa). Depois: caça Zero e reconhecimento P-38 (seção 19), também com som

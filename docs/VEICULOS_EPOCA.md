@@ -469,7 +469,8 @@ Pelas sete imagens do responsável (dois cortes cotados, carreta, lançamentos d
   a chama curta e depois o empuxo cheio, com a fumaça rolando em roda; sai devagar da mesa, sem salto de giro (`rocketHeading`).
   A carreta e o foguete que espera são da `RocketPads`; o que está em lançamento, da `AirLayer` (`frameV2Standing`, `frameV2Ignition`). A base de outro país mostra
   sempre um foguete na carreta: o estoque dele não vai no snapshot.
-- **Regras:** as do silo (alcance, dano, preparo, interceptação). O V-2 real não podia ser interceptado; no jogo a antiaérea ainda pode, por equilíbrio, até o responsável decidir.
+- **Regras:** as do silo (alcance, dano, preparo), mas **sem interceptação** (25/12, decisão do responsável): como na história, nada derruba o V-2 em voo
+  (`unstoppable`, `air.ts`; vale contra antiaérea e domo). A defesa é destruir a base antes do lançamento.
 - **Nomes:** `buildingName`, `isV2` (`src/ui/epoch/arsenal.ts`) e `ProjectDef.label`; a pesquisa vira "Foguetes de longo alcance".
 - **História:** o texto da base diz que os ataques mataram cerca de 9 mil pessoas e que 12 mil morreram no trabalho forçado da fabricação
   ([V-2 rocket, Wikipedia](https://en.wikipedia.org/wiki/V-2_rocket)). Manter o tom neutro e nunca tirar esse registro.

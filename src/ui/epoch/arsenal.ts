@@ -100,7 +100,7 @@ const BUILDING_TEXT_1939: Partial<Record<BuildingType, Partial<Text>>> = {
   missile_silo: {
     label: projectOf('missile_silo', 2)!.label!,
     description:
-      'Grande Projeto Nacional: o V-2 foi o primeiro míssil balístico de longo alcance. Constrói e guarda até 2 foguetes (produção cara e lenta). A carreta ergue o foguete na mesa de lançamento; lançar exige pesquisa, guerra com o dono do alvo e confirmação: preparar → autorizar → lançar. Um por nação. Na história, estima-se que os ataques com o V-2 mataram cerca de 9 mil pessoas, e outras 12 mil morreram no trabalho forçado de fabricá-lo.',
+      'Grande Projeto Nacional: o V-2 foi o primeiro míssil balístico de longo alcance. Constrói e guarda até 2 foguetes (produção cara e lenta). A carreta ergue o foguete na mesa de lançamento; lançar exige pesquisa, guerra com o dono do alvo e confirmação: preparar → autorizar → lançar. Em voo, nenhuma defesa o derruba: só destruindo a base antes. Um por nação. Na história, estima-se que os ataques com o V-2 mataram cerca de 9 mil pessoas, e outras 12 mil morreram no trabalho forçado de fabricá-lo.',
   },
 };
 
@@ -148,7 +148,7 @@ const TECH_TEXT: Partial<Record<TechId, Partial<TechDef>>> = {
 const TECH_TEXT_1939: Partial<Record<TechId, Partial<TechDef>>> = {
   ballistic_missiles: {
     description: 'Motor de álcool e oxigênio líquido, giroscópios e lemes no jato.',
-    unlocks: ['Base de Foguetes V-2 (Grande Projeto): até 2 foguetes', 'Lançamento com preparação, autorização e interceptação pela antiaérea'],
+    unlocks: ['Base de Foguetes V-2 (Grande Projeto): até 2 foguetes', 'Lançamento com preparação e autorização; em voo, nenhuma defesa o derruba'],
   },
   military_aviation: { description: 'Caças de asa única, pilotos e campos de pouso.' },
 };

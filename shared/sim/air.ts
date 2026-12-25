@@ -1279,7 +1279,7 @@ export class AirSystem {
    * prontos, dispara o par de interceptadores. O acerto é sorteado agora e aplicado no encontro.
    */
   private domeEngage(l: MissileLaunch): void {
-    if ((l.gen ?? 1) >= 2 || l.nuclear) return;
+    if ((l.gen ?? 1) >= 2 || l.nuclear || this.unstoppable(l)) return;
     const tick = this.sim.tick;
     let best: { b: Building; d: number } | null = null;
     for (const b of this.sim.buildings) {
@@ -1344,6 +1344,11 @@ export class AirSystem {
     this.sim.emitTrade({ type: 'missile', tick: this.sim.tick, owner: l.owner, launchId: l.id, state: l.state, text, from: { ...l.from }, target: { ...l.target }, targetOwner: l.targetOwner, gen: l.gen ?? 1, ...(l.nuclear ? { nuclear: true } : {}), ...(l.cruise ? { cruise: true } : {}), ...r });
   }
 
+  /** O V-2 de 1939: nenhuma defesa o derruba em voo, como na história; só dá para impedir atacando a base. */
+  private unstoppable(l: MissileLaunch): boolean {
+    return !l.cruise && this.sim.warOf(l.owner) === 2;
+  }
+
   private impact(l: MissileLaunch): void {
     const base = this.launchSpec(l);
     const spec = l.nuclear ? { ...base, damage: NUCLEAR.damage, radius: NUCLEAR.radius, interceptChance: base.interceptChance * NUCLEAR.interceptMul, maxIntercept: base.maxIntercept * NUCLEAR.interceptMul } : base;
@@ -1354,6 +1359,7 @@ export class AirSystem {
     for (const u of this.sim.units)
       if (u.owner === l.targetOwner && u.hp > 0 && UNITS[u.type].airDefense && dist(u.pos, l.target) <= MISSILE.interceptRange) chance += spec.interceptChance * MOBILE_AA_FACTOR;
     chance = Math.min(spec.maxIntercept, chance * (this.sim.bonusOf(l.targetOwner).aaMul ?? 1));
+    if (this.unstoppable(l)) chance = 0;
     if (this.rand() < chance) {
       l.state = 'intercepted';
       l.endTick = this.sim.tick;
