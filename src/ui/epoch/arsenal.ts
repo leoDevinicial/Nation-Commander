@@ -52,6 +52,10 @@ const UNIT_TEXT: Partial<Record<UnitType, Partial<Text>>> = {
 /** O que muda na descrição em 1939 (25/12), por cima do texto de 1914. */
 const UNIT_TEXT_1939: Partial<Record<UnitType, Partial<Text>>> = {
   at_infantry: { description: 'Lança-rojão de ombro com escudo: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.' },
+  rocket_artillery: {
+    description:
+      'Tanque com uma caixa de foguetes sobre a torre: salvas de 12 foguetes com dano em área, que arrasam construções e grupos de tropas de longe. Não atira em alvos a menos de 7 de distância e não se aproxima das construções inimigas. Frágil e lento para recarregar.',
+  },
   mobile_aa: { description: 'Chassi de lagartas com quatro canhões de 20 mm numa torre aberta: acompanha as tropas e derruba aeronaves inimigas por perto.' },
   towed_artillery: {
     description:

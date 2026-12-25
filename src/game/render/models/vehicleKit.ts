@@ -483,7 +483,7 @@ export interface PilotVehicle {
   turretPivot: V3;
   muzzle: V3;
   guns?: { layers: ModelLayers; pivot: V3; elev: number; muzzle: V3; recoil: number; /** Elevação ao mirar no chão; sem ela, o cano fica em `elev`. */ level?: number }[];
-  pod?: { layers: ModelLayers; hinge: V3; tubes: V3[]; stowed: number; raised: number };
+  pod?: { layers: ModelLayers; hinge: V3; tubes: V3[]; stowed: number; raised: number; /** Tinta das ogivas à vista nas bocas (sem ela, a clara dos foguetes de hoje). */ nose?: string };
   turretSlew?: number;
   shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun' | 'aa_shell' | 'quad';
   glow?: { at: V3; normal: V3; r: number; color: string }[];

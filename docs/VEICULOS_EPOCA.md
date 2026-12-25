@@ -369,5 +369,18 @@ Pelas duas fotos do responsável. Igual para todos os países, nos países em 19
 - **Contra o zepelim** a peça gira sem abaixar os canos (`UnitVisual.aimHigh`; vale também para a Krupp-Daimler) e os traçantes sobem até o casco.
 - Movimento `aa_tracked`. **Sons provisórios**: motor de lagartas e canhão antiaéreo que o jogo já tinha. Testes em `src/test/antiaereaEpoca.test.ts`.
 
-## 21. Falta
+## 21. Lança-foguetes de 1939: T40 Whizbang (`render/models/epochWhizbang.ts`, 25/12)
+Das cinco imagens enviadas pelo responsável, as duas últimas mostram o T40 Whizbang (caixa de 20 bocas, foguetes de 7,2 polegadas) e as três
+primeiras, o T34 Calliope (tubos finos à vista). Vale o nome pedido: Whizbang. Igual para todos os países (`rocket_artillery~w2`).
+- **Caixa do lançador** (`pod`): larga e chata, duas fileiras de dez bocas quadradas, abas de proteção atrás, presa por um pé em cada lado da
+  torre. Ergue para atirar e baixa para andar, pelo mesmo mecanismo do lança-foguetes do jogo; a salva sai das pontas para o meio.
+- **Casco fundido do Sherman** (M4A1): ombro redondo, nariz de três peças com flanges, torre redonda e canhão de 75 mm (só desenho, não atira).
+- **Rodagem**: três truques de duas rodas por lado com o rolete em cima, motriz na frente e a esteira que circula (`WHIZBANG_LOOP`). A placa, as
+  rodas e o rolete vêm de `epochTracks39.ts`, divididos com o Wirbelwind.
+- **Foguete** mais curto e verde (`RocketLayer.salvo({ old })`). Regras iguais às do jogo: salva de 12, por isso oito bocas ficam cheias.
+- Cor da nação: faixa no teto da caixa (lê de cima), laterais da caixa e do casco e faixa no convés do motor. Sem número, letreiro nem estrela.
+- **Só entra na partida com o arsenal de 1939** (em 1914 o lança-foguetes não existe, `epochArsenal.ts`), como as Forças Especiais.
+- Movimento `tank`. **Sons provisórios**: motor de lagartas e a salva do jogo. Testes em `src/test/lancaFoguetesEpoca.test.ts`.
+
+## 22. Falta
 As outras versões de 1939 e as peças das melhorias dessa época.

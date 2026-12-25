@@ -870,7 +870,8 @@ export class UnitVisual {
       this.turret.add(this.pod);
       // ogivas brancas com faixa: uma por tubo, na boca, visíveis enquanto o foguete está carregado
       const noseGeo = sharedGeometry('rocket-nose', () => new THREE.CylinderGeometry(0.004, 0.034, 0.07, 8).rotateZ(-Math.PI / 2));
-      this.noses = new THREE.InstancedMesh(noseGeo, sharedMaterial('rocket-nose', () => new THREE.MeshStandardMaterial({ color: '#ece7d6', roughness: 0.5, metalness: 0.2 })), model.pod.tubes.length);
+      const tint = model.pod.nose ?? '#ece7d6';
+      this.noses = new THREE.InstancedMesh(noseGeo, sharedMaterial(`rocket-nose${model.pod.nose ?? ''}`, () => new THREE.MeshStandardMaterial({ color: tint, roughness: 0.5, metalness: 0.2 })), model.pod.tubes.length);
       this.noses.castShadow = false;
       this.noses.frustumCulled = false;
       model.pod.tubes.forEach((t, i) => {

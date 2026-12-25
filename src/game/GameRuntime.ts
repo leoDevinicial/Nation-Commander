@@ -242,11 +242,12 @@ const EPOCH_ENGINES: Partial<Record<string, EngineClass>> = {
   'towed_artillery~w1': 'epoch_wheeled',
   'frigate~w1': 'destroyer',
   'submarine~w1': 'uboat',
-  // blindado, caminhão, submarino e antiaérea de 1939: som provisório, até chegarem as gravações
+  // blindado, caminhão, submarino, antiaérea e lança-foguetes de 1939: som provisório, até chegarem as gravações
   'apc~w2': 'epoch_wheeled',
   'towed_artillery~w2': 'epoch_wheeled',
   'submarine~w2': 'uboat',
   'mobile_aa~w2': 'tracked',
+  'rocket_artillery~w2': 'tracked',
 };
 /** Quanto o motor do T26 Pershing segue ligado depois de parar (um pátio cheio de tanques não ronca para sempre). */
 const PERSHING_IDLE_MS = 10_000;
@@ -1962,6 +1963,7 @@ export class GameRuntime {
         flight: (e.flightTicks ?? TICK_RATE) / TICK_RATE,
         target: e.to,
         spread: UNITS.rocket_artillery.weapon.splash ?? 3,
+        old: attacker?.visual.modelKey === 'rocket_artillery~w2',
         tube: (i, pos, dir) => {
           const v = this.units.get(e.attackerId)?.visual;
           if (v) v.tubeWorld(i, pos, dir);

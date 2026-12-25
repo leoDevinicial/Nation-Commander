@@ -19,6 +19,7 @@ import { renaultFt17 } from './epochTank.ts';
 import { delaunayBelleville } from './epochArmoredCar.ts';
 import { humber } from './epochHumber.ts';
 import { daimlerLorry, kruppDaimler } from './epochAaTruck.ts';
+import { whizbang } from './epochWhizbang.ts';
 import { wirbelwind } from './epochWirbelwind.ts';
 import { siegeHowitzer } from './epochSiegeGun.ts';
 import { fieldHowitzer, fieldTruck } from './epochFieldHowitzer.ts';
@@ -45,7 +46,7 @@ export interface UnitModel {
    * torre) entre `stowed` (deitado, em deslocamento) e `raised` (erguido para a salva). `tubes`
    * são as bocas dos tubos no referencial do casulo, que aponta para +x.
    */
-  pod?: { layers: ModelLayers; hinge: [number, number, number]; tubes: [number, number, number][]; stowed: number; raised: number };
+  pod?: { layers: ModelLayers; hinge: [number, number, number]; tubes: [number, number, number][]; stowed: number; raised: number; /** Tinta das ogivas à vista nas bocas (sem ela, a clara dos foguetes de hoje). */ nose?: string };
   /**
    * Canos (peças separadas da torre): giram com ela e recuam sozinhos no disparo. `pivot` é a
    * culatra no referencial da torre, `elev` a elevação (rad) e `muzzle` a boca no referencial do
@@ -199,6 +200,7 @@ const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => Built
   tank: { 1: () => pilotUnit(renaultFt17()), 2: () => pilotUnit(pershing()) },
   apc: { 1: () => pilotUnit(delaunayBelleville()), 2: () => pilotUnit(humber()) },
   mobile_aa: { 1: () => pilotUnit(kruppDaimler()), 2: () => pilotUnit(wirbelwind()) },
+  rocket_artillery: { 2: () => pilotUnit(whizbang()) },
   towed_artillery: { 1: siegeUnit, 2: fieldUnit },
   submarine: { 1: u35, 2: typeXXI },
   frigate: { 1: wickes },

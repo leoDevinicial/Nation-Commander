@@ -28,6 +28,8 @@ interface Rocket {
   spread: THREE.Vector2;
   target: THREE.Vector2;
   dist: number;
+  /** Foguete da Segunda Grande Guerra (7,2 pol.): mais curto e de tinta fosca. */
+  old: boolean;
   /** Derrubado no ar por um interceptador (antiaérea do Futuro Próximo) neste instante. */
   doomedAt?: number;
 }
@@ -88,6 +90,9 @@ const tmpB = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const tmpQ = new THREE.Quaternion();
 const tmpM = new THREE.Matrix4();
+/** Tinta do foguete: a de fábrica (sem mudança) e o verde-oliva da Segunda Grande Guerra. */
+const NEW_PAINT = new THREE.Color(1, 1, 1);
+const OLD_PAINT = new THREE.Color('#8f9160');
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /**
@@ -122,6 +127,7 @@ export class RocketLayer {
     this.mesh.castShadow = true;
     for (let i = 0; i < capacity; i++) {
       this.mesh.setMatrixAt(i, HIDDEN);
+      this.mesh.setColorAt(i, NEW_PAINT);
       this.free.push(capacity - 1 - i);
       const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffb45a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
       flame.visible = false;
@@ -150,10 +156,13 @@ export class RocketLayer {
     spread: number;
     tube: (index: number, pos: THREE.Vector3, dir: THREE.Vector3) => void;
     onLaunch: (index: number) => void;
+    old?: boolean;
   }): void {
     for (let i = 0; i < o.count; i++) {
       const slot = this.free.pop();
       if (slot === undefined) return;
+      this.mesh.setColorAt(slot, o.old ? OLD_PAINT : NEW_PAINT);
+      this.mesh.instanceColor!.needsUpdate = true;
       const launchAt = this.time + i * RIPPLE;
       const arrive = this.time + Math.max(o.flight - IMPACT_EARLY + i * IMPACT_STEP, i * RIPPLE + 0.45);
       // ponto de queda: espalhado em disco (mais denso no centro), determinado já no disparo
@@ -175,6 +184,7 @@ export class RocketLayer {
         spread: new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r),
         target: new THREE.Vector2(o.target.x, o.target.y),
         dist: 0,
+        old: o.old === true,
       });
     }
   }
@@ -190,6 +200,8 @@ export class RocketLayer {
       const launchAt = this.time + i * 0.12;
       target.doomedAt = launchAt + INTERCEPTOR_FLIGHT;
       if (slot === undefined) return;
+      this.mesh.setColorAt(slot, NEW_PAINT);
+      this.mesh.instanceColor!.needsUpdate = true;
       this.interceptors.push({
         launchAt,
         flight: INTERCEPTOR_FLIGHT,
@@ -326,7 +338,7 @@ export class RocketLayer {
       const k = raw < 0.15 ? raw * raw * (1 / 0.15) * 0.5 + raw * 0.5 : raw;
       this.point(r, Math.min(1, k), tmpPos, tmpDir);
       tmpQ.setFromUnitVectors(UP, tmpDir);
-      tmpM.compose(tmpPos, tmpQ, tmpB.set(1, 1, 1));
+      tmpM.compose(tmpPos, tmpQ, r.old ? tmpB.set(1.1, 0.68, 1.1) : tmpB.set(1, 1, 1));
       this.mesh.setMatrixAt(r.slot, tmpM);
       dirty = true;
       // chama na cauda e rastro de fumaça (mais denso na subida)

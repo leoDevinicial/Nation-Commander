@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { cap, quads, ringFace } from './epochPershing.ts';
-import { layers, PartBuilder, type ModelLayers } from './kit.ts';
+import { quads } from './epochPershing.ts';
+import { bogieWheel, returnRoller, spokedWheel, trackPlate, type WheelTones } from './epochTracks39.ts';
+import { layers, type ModelLayers } from './kit.ts';
 import { paint, type V3 } from './soldierPrims.ts';
 import { trackLoop, type TrackLoop } from './trackLoop.ts';
-import { ALONG_X, ALONG_Z, box, convex, crate, cyl, fine, finishGear, finishLayers, hatchCrew, lathe, mirrored, prism, VOID, type PilotVehicle } from './vehicleKit.ts';
+import { ALONG_X, ALONG_Z, box, convex, crate, cyl, fine, finishLayers, hatchCrew, lathe, mirrored, prism, VOID, type PilotVehicle } from './vehicleKit.ts';
 
 /**
  * Antiaérea móvel da Segunda Grande Guerra: Flakpanzer IV Wirbelwind (25/12, `docs/VEICULOS_EPOCA.md`), pelas duas fotos
@@ -26,11 +27,9 @@ const GREY_DK = paint('#647a89', 'armor');
 const GREY_LT = paint('#879dac', 'armor');
 /** Face de dentro da torre e do casco: na sombra, sem ser preta. */
 const INNER = paint('#4f5d65', 'armor');
-const TREAD = paint('#54504b', 'tread');
-const TREAD_DK = paint('#403c38', 'tread');
-const TYRE = paint('#33342f', 'rubber');
 const DARK = paint('#34383a', 'gunmetal');
 const BARREL = paint('#474d50', 'gunmetal');
+const TONES: WheelTones = { base: GREY, dark: GREY_DK, light: GREY_LT, shade: INNER };
 
 // ------------------------------------------------------------------ medidas
 
@@ -75,143 +74,6 @@ const TRUNNION: V3 = [0.04, 0.17, 0];
 const BARREL_LEN = 0.74;
 const PAIR_Z = 0.112;
 const PAIR_Y = 0.046;
-
-// ------------------------------------------------------------------ rodagem
-
-/** Placa estreita da esteira, com a travessa saliente e o dente de guia (face de fora em −y). */
-function plate(pitch: number): THREE.BufferGeometry {
-  const b = new PartBuilder();
-  const h = pitch / 2 + 0.001;
-  const w = TW / 2;
-  const [lo, hi] = [-0.01, 0.008];
-  b.add(
-    quads([
-      [
-        [-h, lo, -w],
-        [h, lo, -w],
-        [h, lo, w],
-        [-h, lo, w],
-      ],
-      [
-        [-h, hi, w],
-        [h, hi, w],
-        [h, hi, -w],
-        [-h, hi, -w],
-      ],
-      [
-        [-h, lo, w],
-        [h, lo, w],
-        [h, hi, w],
-        [-h, hi, w],
-      ],
-      [
-        [h, lo, -w],
-        [-h, lo, -w],
-        [-h, hi, -w],
-        [h, hi, -w],
-      ],
-    ]),
-    TREAD,
-  );
-  // travessa: a barra baixa que marca cada elo de lado
-  const [r0, r1, top] = [0.03, 0.016, -0.032];
-  const z = w + 0.004;
-  b.add(
-    quads([
-      [
-        [-r1, top, -z],
-        [r1, top, -z],
-        [r1, top, z],
-        [-r1, top, z],
-      ],
-      [
-        [-r0, lo, -z],
-        [-r1, top, -z],
-        [-r1, top, z],
-        [-r0, lo, z],
-      ],
-      [
-        [r1, top, -z],
-        [r0, lo, -z],
-        [r0, lo, z],
-        [r1, top, z],
-      ],
-      [
-        [-r1, top, z],
-        [r1, top, z],
-        [r0, lo, z],
-        [-r0, lo, z],
-      ],
-      [
-        [r1, top, -z],
-        [-r1, top, -z],
-        [-r0, lo, -z],
-        [r0, lo, -z],
-      ],
-    ]),
-    TREAD_DK,
-  );
-  b.add(new THREE.ConeGeometry(0.02, 0.036, 3, 1, true), TREAD_DK, { pos: [0, 0.024, 0] });
-  return finishGear(b.build());
-}
-
-/** Roda pequena com aro de borracha, disco recuado e cubo saliente. `side` = lado de fora. */
-function roadWheel(side: number): THREE.BufferGeometry {
-  const b = new PartBuilder();
-  const n = fine() ? 14 : 10;
-  const r = WHEEL_R;
-  const f = 0.066;
-  b.add(new THREE.CylinderGeometry(r, r, f * 2, n, 1, true), TYRE, { rot: ALONG_Z });
-  b.add(ringFace(r, f, r * 0.78, f + 0.002, side, n), TYRE);
-  b.add(ringFace(r * 0.78, f + 0.002, r * 0.36, f - 0.018, side, n), GREY);
-  b.add(ringFace(r * 0.4, f - 0.016, r * 0.26, f + 0.02, side, 6), GREY_DK);
-  cap(b, r * 0.26, 6, GREY_LT, f + 0.02, side);
-  const holes = fine() ? 6 : 3;
-  for (let k = 0; k < holes; k++) {
-    const a = (k / holes) * Math.PI * 2;
-    cap(b, 0.013, 3, VOID, f - 0.003, side, Math.cos(a) * r * 0.58, Math.sin(a) * r * 0.58);
-  }
-  return finishGear(b.build());
-}
-
-/** Roda vazada das pontas: aro, raios e cubo; a motriz tem os dentes. */
-function spoked(side: number, r: number, spokes: number, teeth: number, hub: number): THREE.BufferGeometry {
-  const b = new PartBuilder();
-  const n = fine() ? 18 : 14;
-  const f = 0.05;
-  b.add(new THREE.CylinderGeometry(r, r, f * 2, n, 1, true), GREY_DK, { rot: ALONG_Z });
-  // o lado de dentro do aro, que se vê entre os raios
-  b.add(
-    quads(
-      Array.from({ length: n }, (_, k): [V3, V3, V3, V3] => {
-        const at = (i: number, z: number): V3 => [Math.cos((i / n) * Math.PI * 2) * r * 0.84, Math.sin((i / n) * Math.PI * 2) * r * 0.84, z];
-        return [at(k, f), at(k + 1, f), at(k + 1, -f), at(k, -f)];
-      }),
-    ),
-    INNER,
-  );
-  b.add(ringFace(r, f, r * 0.84, f, side, n), GREY);
-  for (let k = 0; k < spokes; k++) {
-    const a = (k / spokes) * Math.PI * 2;
-    const m = (hub + r * 0.86) / 2;
-    box(b, r * 0.86 - hub + 0.02, 0.018, 0.028, GREY, [Math.cos(a) * m, Math.sin(a) * m, side * (f - 0.02)], [0, 0, a]);
-  }
-  b.add(ringFace(hub, f - 0.01, hub * 0.72, f + 0.018, side, 6), GREY);
-  cap(b, hub * 0.72, 6, GREY_LT, f + 0.018, side);
-  for (let k = 0; k < teeth; k++) {
-    const a = ((k + 0.5) / teeth) * Math.PI * 2;
-    box(b, 0.034, 0.026, 0.024, TREAD_DK, [Math.cos(a) * (r + 0.01), Math.sin(a) * (r + 0.01), side * (f - 0.012)], [0, 0, a]);
-  }
-  return finishGear(b.build());
-}
-
-function rollerWheel(side: number): THREE.BufferGeometry {
-  const b = new PartBuilder();
-  const n = fine() ? 10 : 8;
-  b.add(new THREE.CylinderGeometry(ROLLER_R, ROLLER_R, 0.11, n, 1, true), TYRE, { rot: ALONG_Z });
-  cap(b, ROLLER_R, n, GREY_LT, 0.055, side);
-  return finishGear(b.build());
-}
 
 // ------------------------------------------------------------------ casco
 
@@ -474,10 +336,10 @@ export function wirbelwind(): PilotVehicle {
   const wheels = [1, -1].flatMap((s) => {
     const z = s * TZ;
     return [
-      { geo: roadWheel(s), at: WHEEL_XS.map((x): V3 => [x, WHEEL_Y, z]), r: WHEEL_R, kind: 'road' as const },
-      { geo: rollerWheel(s), at: ROLLERS.map(([x, y]): V3 => [x, y, z]), r: ROLLER_R, kind: 'drive' as const },
-      { geo: spoked(s, SPROCKET.r - 0.022, 6, fine() ? 13 : 9, 0.056), at: [[SPROCKET.x, SPROCKET.y, z] as V3], r: SPROCKET.r, kind: 'drive' as const },
-      { geo: spoked(s, IDLER.r - 0.01, 7, 0, 0.04), at: [[IDLER.x, IDLER.y, z] as V3], r: IDLER.r, kind: 'drive' as const },
+      { geo: bogieWheel(s, WHEEL_R, 0.066, TONES), at: WHEEL_XS.map((x): V3 => [x, WHEEL_Y, z]), r: WHEEL_R, kind: 'road' as const },
+      { geo: returnRoller(s, ROLLER_R, TONES), at: ROLLERS.map(([x, y]): V3 => [x, y, z]), r: ROLLER_R, kind: 'drive' as const },
+      { geo: spokedWheel(s, SPROCKET.r - 0.022, 6, fine() ? 13 : 9, 0.056, TONES), at: [[SPROCKET.x, SPROCKET.y, z] as V3], r: SPROCKET.r, kind: 'drive' as const },
+      { geo: spokedWheel(s, IDLER.r - 0.01, 7, 0, 0.04, TONES), at: [[IDLER.x, IDLER.y, z] as V3], r: IDLER.r, kind: 'drive' as const },
     ];
   });
   // ordem do disparo: em cruz, para os quatro canos baterem alternados dos dois lados
@@ -500,7 +362,7 @@ export function wirbelwind(): PilotVehicle {
     exhaust: [-1.2, 0.42, 0.06],
     gear: {
       motion: {
-        treads: { links: [], loop: { path: loop, plate: plate(loop.pitch), z: TZ }, pitch: loop.pitch, gauge: TZ, width: TW, length: 2.3 },
+        treads: { links: [], loop: { path: loop, plate: trackPlate(loop.pitch, TW), z: TZ }, pitch: loop.pitch, gauge: TZ, width: TW, length: 2.3 },
         wheels,
       },
     },

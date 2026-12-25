@@ -93,6 +93,7 @@ export const VEHICLE_PROFILES: Record<VehicleClass, VehicleProfile> = {
 export function vehicleClass(type: UnitType, era = 1, modelKey?: string): VehicleClass | null {
   // veículos da Grande Guerra: modelo próprio, movimento próprio
   if (modelKey === 'tank~w1') return 'light_tank';
+  if (modelKey === 'rocket_artillery~w2') return 'tank';
   if (modelKey === 'apc~w1') return 'armored_car';
   if (modelKey === 'apc~w2') return 'combat_car';
   if (modelKey === 'towed_artillery~w2') return 'field_truck';
