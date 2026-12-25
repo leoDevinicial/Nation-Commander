@@ -109,7 +109,7 @@ describe('equipe de metralhadora', () => {
   });
 
   it('o dano entra em partes ao longo da rajada; quase não fere veículo', () => {
-    const hits = shotImpacts('machine_gun', 8, true);
+    const hits = shotImpacts('machine_gun', 8, 1);
     expect(hits).toHaveLength(MG_BURST.hits);
     expect((hits.at(-1)! - hits[0]!) / TICK_RATE).toBeLessThan(MG_BURST.rounds * MG_BURST.gap);
     expect(UNITS.machine_gun.weapon.cooldown).toBeGreaterThan(MG_BURST.rounds * MG_BURST.gap);

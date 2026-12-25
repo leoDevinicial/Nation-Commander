@@ -4,7 +4,7 @@ import { boneMatrix, type ArmBones } from '../armRig.ts';
 import { layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import type { PilotArms } from './pilotSoldier.ts';
 import { LENS } from './weapons.ts';
-import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, tube, type V3 } from './soldierPrims.ts';
+import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, lathe, limb, paint, tube, type V3 } from './soldierPrims.ts';
 
 /**
  * Soldados da Grande Guerra (23/12, pela imagem de exemplo do responsável; `docs/INFANTARIA_EPOCA.md`). O esqueleto é o
@@ -1357,6 +1357,138 @@ export function barRifle(b: PartBuilder, o: V3): V3 {
     box(b, 0.009, 0.013, 0.006, light, at(622, 260));
   }
   return at(978, 209);
+}
+
+/**
+ * M1 Garand dos engenheiros de 1939, pela foto enviada pelo responsável (1 px = 0,000551, os 1.103 mm da arma na escala do
+ * soldado): madeira avermelhada quase até a boca em três partes, caixa baixa de aço, tambor da alça de mira, haste do
+ * ferrolho do lado direito e a massa de mira alta na ponta, com o tubo do gás embaixo. Sem marcações.
+ */
+const GARAND = { wood: paint('#7b3f24', 'polymer'), hand: paint('#6a3520', 'polymer'), steel: paint('#50534f', 'gunmetal'), dark: paint('#363a3a', 'gunmetal'), light: paint('#85877f', 'metal') };
+export function garandRifle(b: PartBuilder, o: V3): V3 {
+  const K = 0.000551;
+  // da foto (pixels; a linha do cano em y = 79) para a arma
+  const p = (x: number, y: number): [number, number] => [(x - 34) * K, (79 - y) * K * 1.1];
+  const at = (x: number, y: number, z = 0): V3 => [o[0] + (x - 34) * K, o[1] + (79 - y) * K * 1.1, o[2] + z];
+  const side = (pts: [number, number][], depth: number, color: string): void => void b.side(pts.map(([x, y]) => p(x, y)).reverse(), depth, color, o);
+  const X: V3 = [0, 0, Math.PI / 2];
+  const { wood, hand, steel, dark, light } = GARAND;
+  const F = fine();
+  // coronha, pescoço e o corpo de madeira até a primeira braçadeira
+  side([[38, 119], [275, 112], [312, 118], [306, 197], [262, 190], [44, 256]], 0.031, wood);
+  side([[310, 118], [368, 90], [862, 82], [862, 112], [640, 142], [566, 154], [466, 150], [374, 148], [306, 197]], 0.034, wood);
+  box(b, 0.005, 0.085, 0.033, dark, at(36, 188));
+  // telha de cima e a da frente
+  side([[606, 61], [868, 64], [868, 84], [606, 84]], 0.027, hand);
+  side([[880, 63], [1080, 66], [1080, 107], [880, 114]], 0.031, hand);
+  for (const x of [872, 1084]) box(b, 13 * K, 0.031, 0.034, steel, at(x, 88));
+  // caixa de aço, janela do ferrolho e a haste do lado direito
+  side([[368, 90], [374, 75], [556, 72], [566, 62], [606, 58], [606, 86]], 0.029, steel);
+  box(b, 190 * K, 0.006, 0.006, dark, at(660, 78, 0.0165));
+  box(b, 0.006, 0.012, 0.014, light, at(560, 70, 0.02));
+  // alça de mira de tambor
+  cyl(b, 0.0085, 0.0085, 0.034, dark, at(433, 57), [Math.PI / 2, 0, 0], F ? 8 : 6);
+  side([[418, 74], [424, 50], [482, 62], [484, 74]], 0.018, dark);
+  // guarda-mato e a chapa do carregador interno
+  box(b, 70 * K, 0.004, 0.013, dark, at(410, 172));
+  box(b, 0.004, 0.017, 0.013, dark, at(376, 160), [0, 0, 0.3]);
+  box(b, 0.004, 0.014, 0.013, dark, at(446, 160));
+  box(b, 92 * K, 0.007, 0.02, steel, at(512, 146));
+  // cano, tubo do gás e a massa de mira
+  cyl(b, 0.0066, 0.0072, 172 * K, dark, at(1170, 79), X, F ? 7 : 5);
+  cyl(b, 0.0078, 0.0078, 150 * K, steel, at(1165, 97), X, F ? 7 : 5);
+  box(b, 28 * K, 0.021, 0.018, steel, at(1222, 86));
+  side([[1196, 74], [1200, 48], [1218, 48], [1222, 74]], 0.012, dark);
+  if (F) {
+    box(b, 0.0035, 0.012, 0.005, light, at(412, 162), [0, 0, 0.25]);
+    for (const x of [852, 1088, 122]) box(b, 0.011, 0.012, 0.004, light, at(x, x === 122 ? 240 : 122), [0, 0, 0.5]);
+    box(b, 0.011, 0.007, 0.007, dark, at(1150, 108));
+    for (const z of [-0.0085, 0.0085]) box(b, 0.009, 0.012, 0.003, dark, at(1209, 52, z));
+  }
+  return at(1256, 79);
+}
+
+/**
+ * Panzerschreck da Infantaria Antitanque de 1939, pela foto enviada pelo responsável e pelas medidas publicadas (1,64 m, na
+ * escala do soldado): tubo largo no ombro direito, escudo de cantos chanfrados com a janela e os vincos, aro de arame na
+ * traseira, reforço e pé de arame na boca. Sem marcações. O tubo passa no mesmo lugar do lança-rojão de hoje.
+ */
+const SCHRECK = {
+  tube: paint('#8b7d52', 'rigid'),
+  shield: paint('#988a5e', 'rigid'),
+  rib: paint('#7b6f49', 'rigid'),
+  dark: paint('#3d3d38', 'gunmetal'),
+  wood: paint('#6a4a2e', 'polymer'),
+  hole: paint('#17181a', 'polymer'),
+  head: paint('#5d6242', 'rigid'),
+};
+export const SCHRECK_TUBE = { y: 0.066, z: 0.112, back: -0.43, front: 0.57, r: 0.029 };
+export function panzerschreck(b: PartBuilder): V3 {
+  const { y, z, back, front, r } = SCHRECK_TUBE;
+  const F = fine();
+  const p = (dx: number, dy = 0, dz = 0): V3 => [dx, y + dy, z + dz];
+  const X: V3 = [0, 0, Math.PI / 2];
+  const { tube: paintTube, shield, rib, dark, wood, hole } = SCHRECK;
+  const n = F ? 10 : 8;
+  cyl(b, r, r, front - back, paintTube, p((front + back) / 2), X, n);
+  // arames e vincos em barras de quatro lados; tampas escuras em disco
+  const wire = (from: V3, to: V3, w: number, color: string): void => {
+    const d = new THREE.Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    const len = d.length();
+    d.normalize();
+    box(b, len, w, w, color, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2], eulerAlongX([d.x, d.y, d.z]));
+  };
+  const cap = (x: number, s: 1 | -1) => b.add(new THREE.CircleGeometry(r * 0.9, n), hole, { pos: p(x + s * 0.004), rot: [0, (s * Math.PI) / 2, 0] });
+  // reforço da boca, abertura escura e o começo da traseira
+  cyl(b, r * 1.1, r * 1.1, 0.055, paintTube, p(front - 0.03), X, n);
+  cap(front, 1);
+  cap(back, -1);
+  // aro de arame que protege a traseira, com as três hastes
+  const hoop = (radius: number, x: number, seg: number) => b.add(new THREE.TorusGeometry(radius, 0.0032, 3, seg), dark, { pos: p(x), rot: [0, Math.PI / 2, 0] });
+  hoop(r * 1.75, back - 0.03, F ? 14 : 8);
+  for (const a of [0.5, 2.6, 4.7]) wire(p(back + 0.03, Math.cos(a) * r, Math.sin(a) * r), p(back - 0.03, Math.cos(a) * r * 1.75, Math.sin(a) * r * 1.75), 0.005, dark);
+  // caixa do contato elétrico em cima da traseira
+  box(b, 0.05, 0.014, 0.016, dark, p(back + 0.06, r + 0.004));
+  // almofada do ombro, gatilho e a empunhadura da frente
+  box(b, 0.1, 0.014, 0.036, wood, p(-0.01, -r - 0.002));
+  box(b, 0.15, 0.008, 0.014, dark, p(0.14, -r - 0.003));
+  box(b, 0.022, 0.05, 0.02, wood, p(0.118, -r - 0.028), [0, 0, 0.16]);
+  box(b, 0.02, 0.046, 0.02, wood, p(0.19, -r - 0.026));
+  // escudo: chapa de cantos chanfrados presa ao tubo, a maior parte para a esquerda (cobre o rosto)
+  const plate = (pts: [number, number][], depth: number, color: string, x: number): void => {
+    const s = new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(u, v)));
+    const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
+    g.rotateY(Math.PI / 2);
+    b.add(g, color, { pos: p(x) });
+  };
+  const SX = 0.245;
+  plate([[0.022, -0.13], [0.15, -0.13], [0.17, -0.1], [0.176, 0.1], [0.16, 0.135], [0.13, 0.15], [-0.01, 0.15], [-0.05, 0.13], [-0.062, 0.09], [-0.056, -0.05], [-0.03, -0.06], [0.0, -0.09]], 0.006, shield, SX);
+  // janela, moldura e os vincos em V
+  plate([[0.058, 0.03], [0.112, 0.03], [0.112, 0.094], [0.058, 0.094]], 0.012, rib, SX - 0.003);
+  plate([[0.068, 0.041], [0.102, 0.041], [0.102, 0.083], [0.068, 0.083]], 0.015, hole, SX - 0.0045);
+  const crease = (y0: number, z0: number, y1: number, z1: number) => wire(p(SX + 0.007, y0, z0), p(SX + 0.007, y1, z1), 0.0081, rib);
+  crease(0.03, -0.112, -0.055, -0.158);
+  crease(0.03, -0.058, -0.055, -0.03);
+  crease(0.128, -0.02, 0.128, -0.14);
+  // massa de mira na chapinha do lado esquerdo e o pé de arame da boca
+  box(b, 0.006, 0.034, 0.03, shield, p(front - 0.05, 0.022, -r - 0.014));
+  wire(p(front - 0.045, -r, -0.012), p(front - 0.045, -r - 0.05, -0.012), 0.0054, dark);
+  wire(p(front - 0.045, -r, 0.012), p(front - 0.045, -r - 0.05, 0.012), 0.0054, dark);
+  if (F) {
+    box(b, 0.004, 0.004, 0.03, dark, p(front - 0.045, -r - 0.05));
+    for (const x of [SX - 0.02, SX + 0.03, 0.02]) cyl(b, r * 1.05, r * 1.05, 0.01, rib, p(x), X, n);
+    box(b, 0.004, 0.018, 0.012, hole, p(front - 0.046, 0.022, -r - 0.016));
+    // fio do gatilho ao contato, por baixo do tubo
+    wire(p(0.06, -r * 0.72, -r * 0.72), p(back + 0.05, -r * 0.72, -r * 0.72), 0.0045, dark);
+  }
+  return p(front);
+}
+
+/** Rojão de reserva do municiador, em pé nas costas: ogiva, corpo e o aro da cauda. */
+export function schreckRocket(b: PartBuilder, pos: V3): void {
+  const { head, dark } = SCHRECK;
+  lathe(b, [[0, 0.0], [0, 0.024], [0.04, 0.024], [0.045, 0.012], [0.2, 0.012], [0.225, 0.026], [0.275, 0.026], [0.33, 0.008], [0.335, 0]], head, pos, 7, true);
+  box(b, 0.05, 0.012, 0.012, dark, [pos[0], pos[1] + 0.12, pos[2]]);
 }
 
 /**

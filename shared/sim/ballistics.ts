@@ -40,10 +40,16 @@ export const APC_BURST = { count: 3, gap: 0.3 } as const;
 /** Metralhadora da Grande Guerra: rajada de oito tiros na cadência da gravação; o dano entra em quatro partes, espalhadas por ela. */
 export const MG_BURST = { rounds: 8, gap: 0.115, hits: 4 } as const;
 
+/**
+ * BAR das Forças Especiais de 1939: fogo automático contínuo, ~500 tiros por minuto. Sete tiros enchem a cadência da tropa
+ * (0,85 s), então uma rajada emenda na seguinte enquanto houver alvo. Só desenho e som: o dano é o de sempre, num impacto.
+ */
+export const BAR_FIRE = { rounds: 7, gap: 0.12 } as const;
+
 /** Do disparo ao coice do soldado do meio da esquadra (`soldier(..., delay)`), em segundos. */
 const SQUAD_DELAY = 0.1;
 
-function flightSeconds(type: UnitType | null, distance: number, epoch: boolean): number {
+function flightSeconds(type: UnitType | null, distance: number, war: 0 | 1 | 2): number {
   switch (type) {
     case 'artillery':
     case 'towed_artillery':
@@ -61,7 +67,7 @@ function flightSeconds(type: UnitType | null, distance: number, epoch: boolean):
     case 'mobile_aa':
       return distance / SHOT_SPEED.flak;
     case 'at_infantry':
-      return SQUAD_DELAY + distance / (epoch ? SHOT_SPEED.rifle : SHOT_SPEED.rocket);
+      return SQUAD_DELAY + distance / (war === 1 ? SHOT_SPEED.rifle : SHOT_SPEED.rocket);
     case 'sniper':
       return SQUAD_DELAY + distance / SHOT_SPEED.sniper;
     case null:
@@ -73,11 +79,11 @@ function flightSeconds(type: UnitType | null, distance: number, epoch: boolean):
 
 /**
  * Ticks até cada impacto de um disparo (`null` = construção). Arredonda para cima e soma um tick: o aviso do tiro pode
- * esperar o próximo snapshot, e a vida nunca pode cair antes de o projétil chegar. Na Grande Guerra (`epoch`), a
- * infantaria antitanque usa fuzil, não foguete: a bala chega na velocidade do fuzil. `depth`: carga de profundidade.
+ * esperar o próximo snapshot, e a vida nunca pode cair antes de o projétil chegar. `war` é a guerra
+ * do dono na Grande Guerra (0 fora do modo): em 1914 a infantaria antitanque usa fuzil, e a bala chega na velocidade dele; em 1939, foguete. `depth`: carga de profundidade.
  */
-export function shotImpacts(type: UnitType | null, distance: number, epoch = false, depth = false): number[] {
-  const first = depth ? DEPTH_CHARGE.flight : flightSeconds(type, distance, epoch);
+export function shotImpacts(type: UnitType | null, distance: number, war: 0 | 1 | 2 = 0, depth = false): number[] {
+  const first = depth ? DEPTH_CHARGE.flight : flightSeconds(type, distance, war);
   const [n, gap] = type === 'apc' ? [APC_BURST.count, APC_BURST.gap] : type === 'machine_gun' ? [MG_BURST.hits, (MG_BURST.gap * MG_BURST.rounds) / MG_BURST.hits] : [1, 0];
   return Array.from({ length: n }, (_, i) => Math.ceil((first + i * gap) * TICK_RATE - 1e-6) + 1);
 }

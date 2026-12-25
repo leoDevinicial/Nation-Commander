@@ -68,7 +68,7 @@ describe('contratorpedeiro (Primeira Grande Guerra)', () => {
   });
 
   it('o dano entra na explosão, dois segundos depois do lançamento', () => {
-    expect(shotImpacts('frigate', 3, true, true)).toEqual([DEPTH_CHARGE.flight * TICK_RATE + 1]);
-    expect(shotImpacts('frigate', 3, true)[0]).not.toBe(DEPTH_CHARGE.flight * TICK_RATE + 1);
+    expect(shotImpacts('frigate', 3, 1, true)).toEqual([DEPTH_CHARGE.flight * TICK_RATE + 1]);
+    expect(shotImpacts('frigate', 3, 1)[0]).not.toBe(DEPTH_CHARGE.flight * TICK_RATE + 1);
   });
 });

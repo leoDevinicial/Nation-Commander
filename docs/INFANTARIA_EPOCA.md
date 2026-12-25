@@ -33,23 +33,30 @@ A farda segue o **dono** da tropa: `setEpochArmies` recebe os países por vaga n
 `~w1-FRA`. Vale para tropa, recrutas do quartel, guarnição do obuseiro, miniaturas e ícone da placa.
 
 ## 3. Armas e tiro
-- `boltRifle`: em 1914 o fuzil curto britânico escolhido; em 1939 uma versão provisória com a ponta do cano à mostra
-  (engenheiros e o fuzil nas costas do observador e do explorador).
+- `boltRifle`: em 1914 o fuzil curto britânico escolhido. A versão provisória de 1939 deixou de ser usada em 25/12.
 - `mosinRifle` (25/12): **Mosin-Nagant 91/30 com luneta PU**, do atirador de 1939, igual para todos os países. A foto enviada pelo
   responsável é do 7.62 TKIV 85 finlandês, de 1984–85, sobre a mesma ação; o modelo é o da Segunda Guerra, pelas medidas
   publicadas (sem foto de referência). Ferrolho próprio (`BOLT.scoped`). O som segue o do Mannlicher até haver gravação.
 - `stg44` (25/12): a arma da **Infantaria de 1939**, igual para todos os países, pelas duas fotos enviadas pelo responsável
   (medidas em pixels da foto, `STG`). Sem as marcações da arma real. Automática: sem ciclo de ferrolho, perfil `assault`, rajada
   de 3 ou 4 tiros a cada 0,11 s (`GameRuntime`). Dano, alcance e cadência da regra não mudam. O som (`stg44`) é provisório, feito
-  com tiros que o jogo já tinha. Recrutas de 1939 também. Os engenheiros seguem com o fuzil provisório.
+  com tiros que o jogo já tinha. Recrutas de 1939 também. 
 - `barRifle` (25/12): **BAR**, das **Forças Especiais de 1939**, igual para todos os países, pelas três fotos enviadas pelo responsável
-  (medidas em pixels da primeira, `BAR`). Sem o bipé da segunda foto e sem as marcações da arma real. Automática: perfil `bar`, pesada, com
-  rajada de 2 ou 3 tiros a cada 0,133 s. Dano, alcance e cadência da regra não mudam. O som (`bar`) é provisório, feito com tiros que o jogo
+  (medidas em pixels da primeira, `BAR`). Sem o bipé da segunda foto e sem as marcações da arma real. Perfil `bar`, pesada. **Fogo
+  automático contínuo** (`BAR_FIRE`: 7 tiros a cada 0,12 s, que enchem a cadência de 0,85 s; uma rajada emenda na outra). As balas nascem uma
+  a uma (`Effects.autoFire`), para não tomar o limite de efeitos do celular. Dano, alcance e cadência da regra não mudam. O som (`bar`) é provisório, feito com tiros que o jogo
   já tinha. **As Forças Especiais ainda não são produzidas no modo:** não estão no arsenal de 1914 e entram com o de 1939.
+- `garandRifle` (25/12): **M1 Garand** dos **engenheiros de 1939**, pela foto enviada pelo responsável. Ele escreveu "Carabina M1", que é outra
+  arma, menor; vale a foto até ele dizer o contrário. Semiautomático, perfil `semi`, 1 ou 2 tiros. Também é o fuzil do municiador do
+  Panzerschreck e o que vai nas costas do explorador, do observador e do sondador de minas. Som `garand` provisório.
+- `panzerschreck` (25/12): **Infantaria Antitanque de 1939**, pela foto enviada e pelas medidas publicadas (1,64 m): escudo com janela, aro de
+  arame atrás. Dois atiradores e o municiador com dois rojões nas costas (`schreckRocket`). Perfil `schreck`; solta foguete
+  (`rocketShot`, sopro atrás do tubo) e o dano chega na velocidade do foguete (`Simulation.warOf`, `shotImpacts(..., war)`). O valor do
+  dano não mudou. Descrição própria na tela (`UNIT_TEXT_1939`). Som `panzerschreck` provisório.
 - `mannlicherRifle`: Mannlicher M1895 com luneta do atirador de 1914, pelas duas fotos enviadas pelo responsável.
 - `antiTankRifle`: fuzil antitanque Godsal pela foto enviada pelo responsável (cano comprido e nu, punho reto de madeira, boca em
-  corneta com dois discos, sem bipé), no lugar do foguete. Em 1939 ainda é o mesmo, até a escolha da arma da Segunda. O dano chega na velocidade da bala
-  (`shotImpacts(..., epoch)`); o valor do dano não mudou.
+  corneta com dois discos, sem bipé), no lugar do foguete, só em 1914. O dano chega na velocidade da bala
+  (`shotImpacts(..., 1)`); o valor do dano não mudou.
 - Um tiro por soldado, sem rajada; o `heavy_rifle` é a gravação do Godsal enviada pelo responsável; o `bolt_rifle` reaproveita uma que já existia.
 - Engenheiro: vara de sondagem no lugar do detector, pá e picareta nas costas.
 

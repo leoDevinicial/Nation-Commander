@@ -1248,6 +1248,7 @@ export const FR: Dict = {
   "Casco duplo, tanques de lastro, periscópio e torpedos.": "Double coque, ballasts, périscope et torpilles.",
   "Não existe na Primeira Grande Guerra": "N’existe pas dans la Première Grande Guerre",
   "não existe em 1914": "pas en 1914",
+  "Lança-rojão de ombro com escudo: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.": "Lance-roquettes d’épaule avec bouclier : perce blindés et chars (triples dégâts contre les véhicules), mais faible contre l’infanterie.",
   "Fuzil antitanque de grosso calibre: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.": "Fusil antichar de gros calibre : perce blindés et chars (triples dégâts contre les véhicules), mais faible contre l’infanterie.",
   "Canhão antiaéreo sobre caminhão: acompanha as tropas e derruba aeronaves inimigas por perto.": "Canon antiaérien sur camion : accompagne les troupes et abat les avions ennemis proches.",
   "Dupla de atirador e observador, com fuzil de luneta: longo alcance, dois tiros derrubam um soldado. Parado e sem atirar, se camufla; o tiro o revela por alguns segundos. Quase não fere veículos. Até 3 por nação.": "Binôme tireur et observateur, avec fusil à lunette : longue portée, deux tirs abattent un soldat. Immobile et sans tirer, il se camoufle ; le tir le révèle quelques secondes. Ne blesse presque pas les véhicules. Jusqu’à 3 par nation.",

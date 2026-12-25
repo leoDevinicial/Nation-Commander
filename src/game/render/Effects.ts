@@ -166,12 +166,34 @@ export class Effects {
     }
   }
 
+  /** Balas de uma arma automática à espera da vez (`autoFire`): só viram efeito na hora de sair. */
+  private readonly queued: { wait: number; from: THREE.Vector3; to: THREE.Vector3; dir: THREE.Vector3; dust: boolean }[] = [];
+
+  /**
+   * Rajada comprida (BAR de 1939): cada bala nasce só na hora de sair, para não ocupar de uma vez o limite de efeitos dos
+   * aparelhos fracos, e uma a cada três levanta poeira no alvo.
+   */
+  autoFire(from: THREE.Vector3, to: THREE.Vector3[], gap: number, dir: THREE.Vector3): void {
+    if (this.queued.length + to.length > 240) return;
+    to.forEach((t, k) => this.queued.push({ wait: (k * gap) / this.shotRate, from, to: t, dir, dust: k % 3 === 0 }));
+  }
+
+  private stepQueue(dt: number): void {
+    if (!this.queued.length) return;
+    let n = 0;
+    for (const q of this.queued) {
+      if ((q.wait -= dt) > 0) this.queued[n++] = q;
+      else this.bullet(q.from, q.to, { dir: q.dir, dust: q.dust });
+    }
+    this.queued.length = n;
+  }
+
   /**
    * Tiro de fuzil ou metralhadora (05/11): um traçante curto que viaja do cano ao alvo (antes era uma linha inteira,
    * acesa de uma vez), com clarão na boca na hora da saída e um pouco de poeira ou faísca no impacto. `delay` atrasa
    * a saída (rajadas e pelotões não disparam todos no mesmo quadro).
    */
-  bullet(from: THREE.Vector3, to: THREE.Vector3, o: { heavy?: boolean; delay?: number; speed?: number; suppressed?: boolean; dir?: THREE.Vector3 } = {}): void {
+  bullet(from: THREE.Vector3, to: THREE.Vector3, o: { heavy?: boolean; delay?: number; speed?: number; suppressed?: boolean; dir?: THREE.Vector3; dust?: boolean } = {}): void {
     if (this.items.length >= this.cap) return;
     const heavy = !!o.heavy;
     const delay = (o.delay ?? 0) / this.shotRate;
@@ -216,7 +238,7 @@ export class Effects {
           // impacto: faísca curta e um sopro de poeira
           this.flash(to, heavy ? 0.32 : 0.07, heavy ? '#ffb36b' : '#ffe2a0', 0.08);
           // poeira translúcida e menor nas armas leves: o sopro opaco cobria o soldado atingido (17/12)
-          this.flash(new THREE.Vector3(to.x, Math.max(0.15, to.y - 0.4), to.z), heavy ? 0.45 : 0.15, '#b9ab8e', 0.35, heavy ? 1 : 0.45);
+          if (o.dust !== false) this.flash(new THREE.Vector3(to.x, Math.max(0.15, to.y - 0.4), to.z), heavy ? 0.45 : 0.15, '#b9ab8e', 0.35, heavy ? 1 : 0.45);
         }
       },
       () => {
@@ -367,9 +389,9 @@ export class Effects {
 
   /**
    * Foguete da bazuca: sai do tubo com clarão e sopro para trás (poeira e fumaça clara atrás do atirador), voa
-   * rápido deixando um rastro fino de fumaça e explode no alvo com o preset compacto `bazooka`.
+   * rápido deixando um rastro fino de fumaça e explode no alvo com o preset compacto `bazooka`. `tube`: da boca até onde sai o sopro.
    */
-  rocketShot(from: THREE.Vector3, to: THREE.Vector3, delay = 0): void {
+  rocketShot(from: THREE.Vector3, to: THREE.Vector3, delay = 0, tube = 0.3): void {
     if (this.items.length >= this.cap) return;
     const dir = new THREE.Vector3().subVectors(to, from);
     const dist = dir.length();
@@ -398,9 +420,9 @@ export class Effects {
           for (let i = 0, n = Math.max(2, Math.round(6 * q)); i < n; i++) {
             const v = 2.5 + Math.random() * 2.5;
             this.smokeField.emit({
-              x: from.x - dir.x * 0.3,
+              x: from.x - dir.x * tube,
               y: from.y,
-              z: from.z - dir.z * 0.3,
+              z: from.z - dir.z * tube,
               vx: (-dir.x + (Math.random() - 0.5) * 0.7) * v,
               vy: 0.3 + Math.random() * 0.6,
               vz: (-dir.z + (Math.random() - 0.5) * 0.7) * v,
@@ -1085,6 +1107,7 @@ export class Effects {
 
   update(dt: number): void {
     this.time += dt;
+    this.stepQueue(dt);
     stepWind(dt, this.storm);
     stepHeat(dt);
     // a fumaça escurece à noite (a luz do fogo por baixo continua)
@@ -1129,6 +1152,7 @@ export class Effects {
       e.dispose();
     }
     this.items.length = 0;
+    this.queued.length = 0;
     this.fire.dispose();
     this.smokeField.dispose();
     this.mistField.dispose();

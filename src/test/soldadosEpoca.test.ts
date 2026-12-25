@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SHOT_SPEED, shotImpacts } from '../../shared/sim/ballistics.ts';
+import { BAR_FIRE, SHOT_SPEED, shotImpacts } from '../../shared/sim/ballistics.ts';
 import { TICK_RATE, UNITS, type UnitType } from '../../shared/sim/config.ts';
 import { GREAT_WAR_NATIONS, greatWarId, secondWarPaths } from '../../shared/data/greatWar.ts';
-import { barRifle, EPOCH_UNIFORMS, epochArmy, mosinRifle, setEpochArmies, stg44, type EpochHelmet } from '../game/render/models/epochSoldier.ts';
+import { barRifle, EPOCH_UNIFORMS, epochArmy, garandRifle, mosinRifle, panzerschreck, setEpochArmies, stg44, type EpochHelmet } from '../game/render/models/epochSoldier.ts';
 import { PartBuilder } from '../game/render/models/kit.ts';
 import { LEG, recruitMotion, stillSoldiers, WEAPON_PROFILES } from '../game/render/models/soldiers.ts';
 import { disposeUnitModels, recruitModel, unitModel, unitModelKey } from '../game/render/models/unitModels.ts';
@@ -83,7 +83,7 @@ describe('infantaria da Grande Guerra', () => {
 
   it('a boca do fuzil fica na ponta do cano', () => {
     setEpochArmies(['W1-GBR']);
-    for (const t of ['infantry', 'at_infantry', 'sniper', 'special_forces'] as UnitType[])
+    for (const t of ['infantry', 'at_infantry', 'sniper', 'special_forces', 'engineer'] as UnitType[])
       for (const era of [1, 2]) {
         const m = unitModel(t, era, 0).motion.soldiers!;
         const def = m.soldiers.find((s) => s.weapon.kick > 0)!;
@@ -139,6 +139,49 @@ describe('infantaria da Grande Guerra', () => {
     expect(tris(g)).toBeLessThan(560);
   });
 
+  it('a BAR atira sem parar: uma rajada emenda na seguinte', () => {
+    const last = (BAR_FIRE.rounds - 1) * BAR_FIRE.gap;
+    const pause = UNITS.special_forces.weapon.cooldown - last;
+    expect(pause).toBeGreaterThan(0.08);
+    expect(pause).toBeLessThan(BAR_FIRE.gap * 1.3);
+  });
+
+  it('o antitanque de 1939 leva o Panzerschreck, com o municiador atrás; em 1914, o fuzil de ferrolho', () => {
+    setEpochArmies(['W2-GBR', 'W1-GBR']);
+    const men = unitModel('at_infantry', 1, 0).motion.soldiers!.soldiers;
+    expect(men.map((s) => s.weapon)).toEqual([WEAPON_PROFILES.schreck, WEAPON_PROFILES.schreck, WEAPON_PROFILES.semi]);
+    expect(men.every((s) => !s.bolt)).toBe(true);
+    expect(unitModel('at_infantry', 1, 1).motion.soldiers!.soldiers[0]!.weapon).toBe(WEAPON_PROFILES.at);
+    const b = new PartBuilder();
+    const muzzle = panzerschreck(b);
+    const g = b.build();
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox!;
+    // 1,64 m na escala do soldado, mais o aro de trás; o escudo cobre o rosto, à esquerda do tubo
+    expect(max.x - min.x).toBeCloseTo(1.03, 1);
+    expect(max.x).toBeCloseTo(muzzle[0], 2);
+    expect(min.z).toBeLessThan(-0.05);
+    expect(tris(g)).toBeLessThan(900);
+  });
+
+  it('os engenheiros de 1939 levam o M1, semiautomático; em 1914, o ferrolho', () => {
+    setEpochArmies(['W2-GBR', 'W1-GBR']);
+    const armed = (o: number) => unitModel('engineer', 1, o).motion.soldiers!.soldiers.filter((s) => s.weapon.kick > 0);
+    expect(armed(0)).toHaveLength(2);
+    for (const s of armed(0)) {
+      expect(s.weapon).toBe(WEAPON_PROFILES.semi);
+      expect(s.bolt).toBeUndefined();
+    }
+    for (const s of armed(1)) expect(s.weapon).toBe(WEAPON_PROFILES.rifle);
+    const b = new PartBuilder();
+    const muzzle = garandRifle(b, [0, 0, 0]);
+    const g = b.build();
+    g.computeBoundingBox();
+    expect(g.boundingBox!.max.x - g.boundingBox!.min.x).toBeCloseTo(0.673, 1);
+    expect(g.boundingBox!.max.x).toBeCloseTo(muzzle[0], 2);
+    expect(tris(g)).toBeLessThan(560);
+  });
+
   it('o atirador de 1939 leva o Mosin-Nagant 91/30 com a luneta, e a mão chega à bola do ferrolho', () => {
     setEpochArmies(['W2-GBR', 'W1-GBR']);
     const shooter = (o: number) => unitModel('sniper', 1, o).motion.soldiers!.soldiers.find((s) => s.weapon.kick > 0)!;
@@ -158,10 +201,12 @@ describe('infantaria da Grande Guerra', () => {
   });
 
   it('o antitanque atira bala: o dano chega na velocidade do fuzil', () => {
-    const [bala] = shotImpacts('at_infantry', 10, true);
+    const [bala] = shotImpacts('at_infantry', 10, 1);
     const [foguete] = shotImpacts('at_infantry', 10);
     expect(bala!).toBeLessThan(foguete!);
+    // em 1939 é foguete de novo, na velocidade do de hoje
+    expect(shotImpacts('at_infantry', 10, 2)).toEqual([foguete]);
     expect(bala! / TICK_RATE).toBeGreaterThanOrEqual(10 / SHOT_SPEED.rifle);
-    expect(shotImpacts('infantry', 10, true)).toEqual(shotImpacts('infantry', 10));
+    expect(shotImpacts('infantry', 10, 1)).toEqual(shotImpacts('infantry', 10));
   });
 });

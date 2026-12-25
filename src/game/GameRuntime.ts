@@ -1,5 +1,5 @@
 import { isGreatWarMatch, unitName } from '../ui/epoch/arsenal.ts';
-import { APC_BURST, DEPTH_CHARGE, MG_BURST, SHOT_SPEED, TORPEDO_SECONDS } from '../../shared/sim/ballistics.ts';
+import { APC_BURST, BAR_FIRE, DEPTH_CHARGE, MG_BURST, SHOT_SPEED, TORPEDO_SECONDS } from '../../shared/sim/ballistics.ts';
 import { lotStrideOf } from './render/ZoneLayers.ts';
 import * as THREE from 'three';
 import type { GameSpeed, MatchStartInfo, ServerMessage } from '../../shared/protocol.ts';
@@ -46,7 +46,7 @@ import { climateUniforms, cloudUniforms, disposeMaterials, epochUniforms, eraUni
 import { disposeBuildingModels, type LocalStyle } from './render/models/buildingModels.ts';
 import { disposeCitizenModel, disposeUnitModels, unitModelKey } from './render/models/unitModels.ts';
 import { setEpochArmies } from './render/models/epochSoldier.ts';
-import { setSoldierTheater, WEAPON_PROFILES } from './render/models/soldiers.ts';
+import { setSoldierTheater, WEAPON_PROFILES, type WeaponProfile } from './render/models/soldiers.ts';
 import { NuclearBlast } from './render/NuclearBlast.ts';
 import { TsunamiWave } from './render/TsunamiWave.ts';
 import { tsunamiField } from '../../shared/sim/tsunami.ts';
@@ -96,7 +96,7 @@ import { DomeLayer } from './render/DomeLayer.ts';
 import { AIR, AIRCRAFT, AIRLIFT, CRUISE, FLIGHT_SIGHT, NUCLEAR, launcherRange, missileSpec } from '../../shared/sim/air.ts';
 import { ERAS, buildingEra, type Era } from '../../shared/sim/eras.ts';
 import { SPACE_PAD } from './render/models/projects.ts';
-import { PRODUCTION_SOUND, audio, spatialMix, type EngineClass } from './audio/AudioService.ts';
+import { PRODUCTION_SOUND, audio, spatialMix, type CombatSound, type EngineClass } from './audio/AudioService.ts';
 import { useSettingsStore } from '../state/useSettingsStore.ts';
 import { AdaptiveExposure, EnvironmentProbe, ShadowFollow } from './render/Lighting.ts';
 import { springCenter, springGap } from '../../shared/sim/spring.ts';
@@ -210,6 +210,15 @@ const CAMERA_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);
 /** Tremor (visão aproximada) por disparo dos veículos pesados; no lança-foguetes, por foguete. */
 /** Veículos pesados: a explosão deles tem a munição cozinhando (estouros secundários). */
 /** Classe do motor de cada tropa que anda fazendo barulho (lote 36); infantaria e submarinos ficam de fora (menos o U-35, `EPOCH_ENGINES`). */
+/** Som do tiro da tropa a pé na Grande Guerra, pela arma do primeiro soldado que atira. */
+function epochGunSound(w: WeaponProfile | undefined): CombatSound {
+  if (w === WEAPON_PROFILES.at) return 'heavy_rifle';
+  if (w === WEAPON_PROFILES.schreck) return 'panzerschreck';
+  if (w === WEAPON_PROFILES.assault) return 'stg44';
+  if (w === WEAPON_PROFILES.bar) return 'bar';
+  return w === WEAPON_PROFILES.semi ? 'garand' : 'bolt_rifle';
+}
+
 const ENGINE_CLASS: Partial<Record<string, EngineClass>> = {
   tank: 'tracked',
   mbt: 'tracked',
@@ -2071,7 +2080,9 @@ export class GameRuntime {
         if (type === 'at_infantry') {
           // um foguete por tiro, de um dos dois atiradores (alternado ao acaso); o municiador não atira
           // Grande Guerra: fuzil antitanque, uma bala pesada na velocidade do fuzil
-          if (this.isEpoch) this.effects.bullet(from, to, { heavy: true, speed: SHOT_SPEED.rifle, dir });
+          // 1939: Panzerschreck, foguete de novo, com o sopro saindo lá atrás do tubo comprido
+          if (w === WEAPON_PROFILES.schreck) this.effects.rocketShot(from, to, 0, 1.1);
+          else if (this.isEpoch) this.effects.bullet(from, to, { heavy: true, speed: SHOT_SPEED.rifle, dir });
           else this.effects.rocketShot(from, to, 0);
         } else if (w === WEAPON_PROFILES.vickers) {
           // Equipe de Metralhadora: a rajada inteira, na cadência da gravação
@@ -2082,15 +2093,17 @@ export class GameRuntime {
           // fuzil: um ou dois tiros; metralhadora: rajada curta de três
           // fuzil de ferrolho da Grande Guerra: um tiro só por soldado
           // STG44 da infantaria de 1939: rajada curta, a ~550 tiros por minuto
-          // BAR das Forças Especiais de 1939: rajada de dois ou três, a ~450 tiros por minuto
+          // BAR das Forças Especiais de 1939: fogo automático contínuo, uma rajada emenda na outra (`BAR_FIRE`)
+          // M1 dos engenheiros de 1939: semiautomático, um ou dois tiros
           const stg = w === WEAPON_PROFILES.assault;
           const bar = w === WEAPON_PROFILES.bar;
-          const n = stg ? (Math.random() < 0.35 ? 4 : 3) : bar ? (Math.random() < 0.5 ? 3 : 2) : w === WEAPON_PROFILES.mg ? 3 : this.isEpoch ? 1 : Math.random() < 0.4 ? 2 : 1;
-          const gap = stg ? 0.11 : bar ? 0.133 : w === WEAPON_PROFILES.mg ? 0.07 : 0.1 + Math.random() * 0.04;
-          for (let k = 0; k < n; k++) this.effects.bullet(from, aim(), { delay: k * gap, dir });
+          const n = stg ? (Math.random() < 0.35 ? 4 : 3) : bar ? BAR_FIRE.rounds : w === WEAPON_PROFILES.mg ? 3 : w === WEAPON_PROFILES.semi ? (Math.random() < 0.5 ? 2 : 1) : this.isEpoch ? 1 : Math.random() < 0.4 ? 2 : 1;
+          const gap = stg ? 0.11 : bar ? BAR_FIRE.gap : w === WEAPON_PROFILES.mg ? 0.07 : w === WEAPON_PROFILES.semi ? 0.22 + Math.random() * 0.08 : 0.1 + Math.random() * 0.04;
+          if (bar) this.effects.autoFire(from, Array.from({ length: n }, aim), gap, dir);
+          else for (let k = 0; k < n; k++) this.effects.bullet(from, aim(), { delay: k * gap, dir });
           return { rounds: n, gap: gap / this.speed };
         }
-      }, this.speed, type === 'at_infantry' ? (w, i) => w === WEAPON_PROFILES.at && i === atPick : undefined);
+      }, this.speed, type === 'at_infantry' ? (w, i) => (w === WEAPON_PROFILES.at || w === WEAPON_PROFILES.schreck) && i === atPick : undefined);
       if (!squad) {
         attacker?.visual.onFire();
         const from = attacker ? attacker.visual.muzzleWorld() : new THREE.Vector3(e.from.x, 2, e.from.y);
@@ -5066,13 +5079,7 @@ export class GameRuntime {
                               : attacker.visual.type === 'machine_gun'
                                 ? 'vickers_mg'
                               : this.isEpoch && UNITS[attacker.visual.type].armor === 'infantry'
-                                ? attacker.visual.type === 'at_infantry'
-                                  ? 'heavy_rifle'
-                                  : attacker.visual.model.motion.soldiers?.soldiers[0]?.weapon === WEAPON_PROFILES.assault
-                                    ? 'stg44'
-                                    : attacker.visual.model.motion.soldiers?.soldiers[0]?.weapon === WEAPON_PROFILES.bar
-                                      ? 'bar'
-                                      : 'bolt_rifle'
+                                ? epochGunSound(attacker.visual.model.motion.soldiers?.soldiers.find((s) => s.weapon.kick > 0)?.weapon)
                                 : 'rifle'
           : this.buildings.get(e.attackerId)?.snap.type === 'mg_nest'
             ? 'vickers_mg'

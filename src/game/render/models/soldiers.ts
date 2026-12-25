@@ -6,7 +6,7 @@ import { HEAD_COLORS, type HeadLook } from './headgear.ts';
 import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, ring, slab, tube, type V3 } from './soldierPrims.ts';
 import { pilotArms, pilotHead, pilotLegs, pilotTorso, type VestKind } from './pilotSoldier.ts';
-import { antiTankRifle, barRifle, boltRifle, currentArmy, epochArms, epochHead, epochLegs, epochTorso, mannlicherRifle, mosinRifle, stg44, type EpochArmy, type EpochLoad } from './epochSoldier.ts';
+import { antiTankRifle, barRifle, boltRifle, currentArmy, epochArms, epochHead, epochLegs, epochTorso, garandRifle, mannlicherRifle, mosinRifle, panzerschreck, SCHRECK_TUBE, schreckRocket, stg44, type EpochArmy, type EpochLoad } from './epochSoldier.ts';
 import { bren2, GUN_METAL, hk416, launcher, LENS, marksmanRifle, POLYMER, rocketCase, RPG_Y, RPG_Z } from './weapons.ts';
 
 /**
@@ -239,6 +239,10 @@ export const WEAPON_PROFILES = {
   assault: { freq: 11, damp: 0.74, heave: 1, kick: 4.2, back: 0.05, rest: 0.6, shove: 1.9 },
   // BAR (Forças Especiais de 1939): quase 9 kg e cartucho inteiro de fuzil; anda pesada e cada tiro empurra
   bar: { freq: 9.5, damp: 0.72, heave: 1.15, kick: 4.8, back: 0.058, rest: 0.66, shove: 2.2 },
+  // M1 Garand (engenheiros de 1939): semiautomático, o coice do fuzil sem o trabalho do ferrolho
+  semi: { freq: 12.5, damp: 0.74, heave: 0.92, kick: 5.2, back: 0.058, rest: 0.6, shove: 2.3 },
+  // Panzerschreck: tubo comprido com escudo; o rojão sai pelos dois lados, quase não empurra
+  schreck: { freq: 7, damp: 0.86, heave: 0.62, kick: 5, back: 0.05, rest: 0.85, shove: 1.3 },
   carbine: { freq: 15, damp: 0.78, heave: 0.75, kick: 4.8, back: 0.055, rest: 0.55, shove: 2.1 },
   mg: { freq: 8.5, damp: 0.68, heave: 1.3, kick: 4.6, back: 0.06, rest: 0.75, shove: 2 },
   at: { freq: 7.5, damp: 0.85, heave: 0.6, kick: 8, back: 0.085, rest: 0.85, shove: 1.7 },
@@ -577,6 +581,8 @@ const GRIPS_POSE = { r: [GRIP_HANDS.x, GRIP_HANDS.y, GRIP_HANDS.half] as V3, l: 
 const STG_HANDS = { r: [0.216, -0.002, 0.07] as V3, l: [0.418, 0.028, 0.062] as V3, er: [0.05, -0.125, 0.2] as V3, el: [0.22, -0.095, -0.05] as V3 };
 /** BAR: a mão direita no pescoço da coronha e a esquerda embaixo da telha grossa. */
 const BAR_HANDS = { r: [0.196, 0.008, 0.07] as V3, l: [0.42, 0.016, 0.064] as V3, er: [0.05, -0.125, 0.2] as V3, el: [0.22, -0.1, -0.05] as V3 };
+/** Panzerschreck: a mão direita no gatilho e a esquerda na empunhadura da frente, as duas embaixo do tubo, atrás do escudo. */
+const SCHRECK_HANDS = { r: [0.12, SCHRECK_TUBE.y - 0.062, SCHRECK_TUBE.z] as V3, l: [0.192, SCHRECK_TUBE.y - 0.058, SCHRECK_TUBE.z - 0.004] as V3, er: [0.01, -0.12, 0.2] as V3, el: [0.11, -0.085, -0.04] as V3 };
 const BREN_BUTT: V3 = [0.035, 0.062, 0.068];
 const BREN_HANDS = { r: [0.18, 0.012, 0.068] as V3, l: [0.33, 0.034, 0.064] as V3, er: [0.05, -0.12, 0.2] as V3, el: [0.19, -0.09, -0.05] as V3 };
 /** Metralhadora: mais pesada, a mão esquerda segura por baixo, perto da caixa. */
@@ -828,16 +834,16 @@ const BOLT = {
 
 /**
  * As mesmas funções com a farda, o equipamento e as armas da Grande Guerra (23/12, `epochSoldier.ts`): fuzil de ferrolho
- * para quase todos, a STG44 da Infantaria e a BAR das Forças Especiais de 1939, o de luneta para o atirador e o fuzil antitanque; nada de colete, rádio de mochila ou detector.
+ * para quase todos, a STG44 da Infantaria e a BAR das Forças Especiais de 1939, o M1 dos engenheiros, o Panzerschreck do antitanque, o de luneta para o atirador e o fuzil antitanque; nada de colete, rádio de mochila ou detector.
  */
 function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
-  const load: EpochLoad = kit === 'rifle' || kit === 'sf' ? (slot === 1 ? 'roll' : slot === 2 ? 'light' : 'pack') : kit === 'loader' ? 'pack' : kit === 'gunner' || kit === 'mg_gunner' || kit === 'mg_loader' ? 'none' : 'light';
+  const load: EpochLoad = kit === 'rifle' || kit === 'sf' ? (slot === 1 ? 'roll' : slot === 2 ? 'light' : 'pack') : kit === 'loader' ? (u.war === 2 ? 'none' : 'pack') : kit === 'gunner' || kit === 'mg_gunner' || kit === 'mg_loader' ? 'none' : 'light';
   const arms = (hands: { r: V3; l: V3; er: V3; el: V3 }, held: (b: PartBuilder) => V3, loose = false): { arms: ArmBuild; muzzle: V3 } => {
     let muzzle: V3 = [0.5, 0, 0];
     const built = epochArms(u, SHOULDER_JOINT, hands, (b) => void (muzzle = held(b)), loose);
     return { arms: built, muzzle };
   };
-  const slung = (b: PartBuilder) => slungRifle(b, u.webDark, (g) => void boltRifle(g, [-0.1, 0, 0], u.war));
+  const slung = (b: PartBuilder) => slungRifle(b, u.webDark, (g) => void (u.war === 2 ? garandRifle(g, [-0.1, 0, 0]) : boltRifle(g, [-0.1, 0, 0], u.war)));
   const def = (a: KitDef['arms'], carry: number, buildArms: KitDef['buildArms'], extras?: (b: PartBuilder, a: PartBuilder) => void): Omit<KitDef, 'head'> => ({
     uniform: 'army',
     torso: `${kit}:${slot}`,
@@ -848,6 +854,9 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
     bolt: a === 'rifle' ? BOLT.rifle : a === 'at' ? BOLT.at : a === 'marksman' ? (u.war === 1 ? BOLT.straight : BOLT.scoped) : undefined,
   });
   const rifle = () => arms(MARKSMAN_HANDS, (b) => boltRifle(b, RIFLE_BUTT, u.war), true);
+  const garand = () => arms(RIFLE_HANDS, (b) => garandRifle(b, RIFLE_BUTT));
+  // o fuzil comum de cada guerra: ferrolho em 1914, o M1 em 1939
+  const [own, long] = u.war === 2 ? (['semi', garand] as const) : (['rifle', rifle] as const);
   const glasses = () =>
     arms({ r: [0.1, 0.105, 0.05], l: [0.1, 0.105, -0.05], er: [0.03, -0.15, 0.17], el: [0.03, -0.15, -0.17] }, (b) => {
       for (const dz of [-0.03, 0.03]) cyl(b, 0.022, 0.028, 0.09, '#2c2723', [0.14, 0.115, dz], [0, 0, Math.PI / 2], 7);
@@ -856,6 +865,7 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
     });
   switch (kit) {
     case 'at':
+      if (u.war === 2) return def('schreck', 0.2, () => arms(SCHRECK_HANDS, (b) => panzerschreck(b)));
       return def('at', -0.2, () => arms({ r: [0.24, -0.022, 0.07], l: [0.375, 0.006, 0.062], er: [0.06, -0.14, 0.2], el: [0.2, -0.11, -0.05] }, (b) => antiTankRifle(b, RIFLE_BUTT), true));
     case 'sniper':
       return def('marksman', -0.5, () => arms(MARKSMAN_HANDS, (b) => (u.war === 1 ? mannlicherRifle(b, RIFLE_BUTT) : mosinRifle(b, RIFLE_BUTT)), true));
@@ -877,14 +887,14 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
       );
     case 'sapper':
       // pá e picareta cruzadas nas costas
-      return def('rifle', -0.42, rifle, (b) => {
+      return def(own, -0.42, long, (b) => {
         limb(b, [-0.13, 0.06, 0.08], [-0.15, 0.44, -0.08], 0.011, 0.011, C.wood);
         box(b, 0.014, 0.12, 0.09, C.metal, [-0.152, 0.48, -0.097], [0.4, 0, 0]);
         limb(b, [-0.15, 0.06, -0.08], [-0.165, 0.44, 0.08], 0.011, 0.011, C.wood);
         box(b, 0.02, 0.022, 0.2, C.metal, [-0.168, 0.44, 0.08], [0.4, 0, 0]);
       });
     case 'tape':
-      return def('rifle', -0.42, rifle, (b, a) => {
+      return def(own, -0.42, long, (b, a) => {
         // rolo de arame com a fita da nação
         cyl(b, 0.062, 0.062, 0.05, C.metal, [-0.13, 0.17, 0], [0, 0, Math.PI / 2], 9);
         cyl(a, 0.045, 0.045, 0.056, '#ffffff', [-0.13, 0.17, 0], [0, 0, Math.PI / 2], 9);
@@ -899,6 +909,13 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
     case 'mg_gunner':
     case 'mg_loader':
       return def(kit === 'mg_gunner' ? 'vickers' : 'belt', 0, () => arms(GRIPS_POSE, () => [0.5, 0, 0]));
+    case 'loader':
+      if (u.war === 2)
+        // municiador do Panzerschreck: dois rojões em pé nas costas e o mesmo fuzil dos engenheiros
+        return def('semi', -0.42, garand, (b) => {
+          for (const dz of [-0.045, 0.045]) schreckRocket(b, [-0.165, 0.06, dz]);
+        });
+      return def('rifle', -0.42, rifle);
     case 'rifle':
       if (u.war === 2) return def('assault', -0.42, () => arms(STG_HANDS, (b) => stg44(b, RIFLE_BUTT)));
       return def('rifle', -0.42, rifle);

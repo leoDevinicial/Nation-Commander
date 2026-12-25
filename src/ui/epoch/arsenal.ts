@@ -49,6 +49,12 @@ const UNIT_TEXT: Partial<Record<UnitType, Partial<Text>>> = {
   },
 };
 
+/** O que muda na descrição em 1939 (25/12), por cima do texto de 1914. */
+const UNIT_TEXT_1939: Partial<Record<UnitType, Partial<Text>>> = {
+  at_infantry: { description: 'Lança-rojão de ombro com escudo: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.' },
+};
+const isSecondWar = (): boolean => epochOf(useAppStore.getState().match?.players[0]?.countryId) === 2;
+
 const BUILDING_TEXT: Partial<Record<BuildingType, Partial<Text>>> = {
   research_center: {
     description:
@@ -103,7 +109,7 @@ const TECH_TEXT: Partial<Record<TechId, Partial<TechDef>>> = {
 
 const text = (epoch: boolean, base: Text, over: Partial<Text> | undefined): Text => (epoch && over ? { label: over.label ?? base.label, description: over.description ?? base.description } : base);
 
-export const unitText = (u: UnitType, epoch: boolean): Text => ({ ...text(epoch, UNITS[u], UNIT_TEXT[u]), label: unitLabelIn(u, epoch) });
+export const unitText = (u: UnitType, epoch: boolean): Text => ({ ...text(epoch, UNITS[u], (isSecondWar() && UNIT_TEXT_1939[u]) || UNIT_TEXT[u]), label: unitLabelIn(u, epoch) });
 /** Nome da tropa na partida atual. */
 export const unitName = (u: UnitType): string => unitText(u, isGreatWarMatch()).label;
 export const buildingText = (b: BuildingType, epoch: boolean): Text => text(epoch, BUILDINGS[b], BUILDING_TEXT[b]);

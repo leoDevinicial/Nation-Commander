@@ -1248,6 +1248,7 @@ export const EN: Dict = {
   "Casco duplo, tanques de lastro, periscópio e torpedos.": "Double hull, ballast tanks, periscope and torpedoes.",
   "Não existe na Primeira Grande Guerra": "Does not exist in the First Great War",
   "não existe em 1914": "not in 1914",
+  "Lança-rojão de ombro com escudo: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.": "Shoulder-fired rocket launcher with a shield: pierces armored cars and tanks (triple damage against vehicles), but is weak against infantry.",
   "Fuzil antitanque de grosso calibre: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.": "Large-caliber anti-tank rifle: pierces armored cars and tanks (triple damage against vehicles), but is weak against infantry.",
   "Canhão antiaéreo sobre caminhão: acompanha as tropas e derruba aeronaves inimigas por perto.": "Anti-aircraft gun on a truck: follows the troops and shoots down nearby enemy aircraft.",
   "Dupla de atirador e observador, com fuzil de luneta: longo alcance, dois tiros derrubam um soldado. Parado e sem atirar, se camufla; o tiro o revela por alguns segundos. Quase não fere veículos. Até 3 por nação.": "Shooter and spotter pair with a scoped rifle: long range, two shots bring down a soldier. Camouflaged while still and not firing; a shot reveals them for a few seconds. Barely hurts vehicles. Up to 3 per nation.",

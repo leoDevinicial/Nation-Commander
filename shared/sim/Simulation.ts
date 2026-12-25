@@ -2802,6 +2802,12 @@ export class Simulation {
     return !!epochOf(this.countries[0]);
   }
 
+  /** A guerra do arsenal do jogador (1 = 1914, 2 = 1939), 0 fora do modo; a mesma conta do modelo da tropa (`epochArmy`). */
+  warOf(slot: Slot): 0 | 1 | 2 {
+    const war = epochOf(this.countries[slot]);
+    return war === 1 && this.visualEra(slot) >= 2 ? 2 : war;
+  }
+
   /**
    * Última era alcançável. Na Grande Guerra (22/12) as eras de hoje não valem: até a virada para a Segunda existir, a
    * partida fica no arsenal mais antigo, sem mísseis, satélites nem armas nucleares em 1914.
@@ -4940,7 +4946,7 @@ export class Simulation {
 
   /** Põe o tiro no ar: o dano chega com o projétil (o blindado divide o dano pelas três rajadas). */
   private launchShot(attacker: Unit | Building, targetId: EntityId, distance: number, damage: number, cell?: number, depth = false): void {
-    const hits = shotImpacts(attacker.kind === 'unit' ? attacker.type : attacker.type === 'mg_nest' ? 'machine_gun' : attacker.type === 'coast_gun' ? 'frigate' : null, distance, this.greatWar, depth);
+    const hits = shotImpacts(attacker.kind === 'unit' ? attacker.type : attacker.type === 'mg_nest' ? 'machine_gun' : attacker.type === 'coast_gun' ? 'frigate' : null, distance, this.warOf(attacker.owner), depth);
     for (const t of hits)
       this.shots.push({ owner: attacker.owner, attackerId: attacker.id, targetId, ...(cell !== undefined ? { cell } : {}), impactTick: this.tick + t, damage: damage / hits.length, from: { ...attacker.pos } });
   }
