@@ -357,5 +357,17 @@ escala (1 m = 0,25), então o P-38 fica maior que o Zero na medida real. Círcul
 - Textos em 1939: "Caça" (não "Caça biplano") e a Aviação Militar fala em asa única.
 - **Sons provisórios**: os do Snipe e do R.E.8. ~4 a 5 mil triângulos; testes em `src/test/aviaoEpoca.test.ts`.
 
-## 20. Falta
+## 20. Antiaérea de 1939: Flakpanzer IV Wirbelwind (`render/models/epochWirbelwind.ts`, 25/12)
+Pelas duas fotos do responsável. Igual para todos os países, nos países em 1939 ou de era 2 (`mobile_aa~w2`); regras iguais às do jogo.
+- **Torre aberta de nove lados** (`NINE`, `RIM`): abre até o bojo e fecha até a boca, com parede dos dois lados e duas fendas de verdade na
+  frente, por onde passam os canos. Dentro, o reparo, o artilheiro e dois municiadores, sem rosto.
+- **Quatro canhões de 20 mm** (`guns`, dois de cada lado): descansam apontados para o céu e abaixam para atirar no chão, sempre dentro das
+  fendas. O disparo `quad` solta quatro traçantes em sequência, um de cada cano, em cruz.
+- **Chassi do Panzer IV**: oito rodas pequenas aos pares, quatro roletes, motriz raiada com dentes na frente e tensora raiada atrás, mais baixa;
+  a esteira circula placa por placa (`WIRBELWIND_LOOP`) sob o para-lama reto. Cinza-azulado liso, sem símbolo nem letreiro.
+- Cor da nação: as faces do meio da torre, a lateral da caixa e a faixa no convés do motor.
+- **Contra o zepelim** a peça gira sem abaixar os canos (`UnitVisual.aimHigh`; vale também para a Krupp-Daimler) e os traçantes sobem até o casco.
+- Movimento `aa_tracked`. **Sons provisórios**: motor de lagartas e canhão antiaéreo que o jogo já tinha. Testes em `src/test/antiaereaEpoca.test.ts`.
+
+## 21. Falta
 As outras versões de 1939 e as peças das melhorias dessa época.

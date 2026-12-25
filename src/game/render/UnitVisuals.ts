@@ -616,6 +616,8 @@ export class UnitVisual {
   /** Canos: o recuo de cada um (1 no disparo, volta a 0) e o próximo a atirar (antiaérea alterna). */
   private readonly guns: { barrel: THREE.Group; recoil: number; age: number; def: NonNullable<ReturnType<typeof unitModel>['guns']>[number] }[] = [];
   private nextGun = 0;
+  /** O alvo está no ar (zepelim): a antiaérea da época gira para ele sem abaixar os canos. */
+  aimHigh = false;
   /** Ogivas dos foguetes nos tubos do casulo (somem na saída e voltam na recarga). */
   private noses: THREE.InstancedMesh | null = null;
   private readonly loaded: boolean[] = [];
@@ -1957,7 +1959,7 @@ export class UnitVisual {
       // canhão antiaéreo de 1914: em repouso aponta para o céu; com alvo no chão, abaixa
       if (g.def.level !== undefined) {
         const m = g.barrel.parent!;
-        m.rotation.z += ((aimAngle === null ? g.def.elev : g.def.level) - m.rotation.z) * Math.min(1, dt * (aimAngle === null ? 1.2 : 6));
+        m.rotation.z += ((aimAngle === null || this.aimHigh ? g.def.elev : g.def.level) - m.rotation.z) * Math.min(1, dt * (aimAngle === null ? 1.2 : 6));
       }
       const travel = g.def.recoil > 0.05 ? smoothstep(0, 0.045, g.age) : 1;
       g.barrel.position.x = -g.def.recoil * travel * (g.recoil > 0.85 ? 1 : Math.pow(g.recoil / 0.85, 2));

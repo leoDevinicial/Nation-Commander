@@ -52,6 +52,7 @@ const UNIT_TEXT: Partial<Record<UnitType, Partial<Text>>> = {
 /** O que muda na descrição em 1939 (25/12), por cima do texto de 1914. */
 const UNIT_TEXT_1939: Partial<Record<UnitType, Partial<Text>>> = {
   at_infantry: { description: 'Lança-rojão de ombro com escudo: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.' },
+  mobile_aa: { description: 'Chassi de lagartas com quatro canhões de 20 mm numa torre aberta: acompanha as tropas e derruba aeronaves inimigas por perto.' },
   towed_artillery: {
     description:
       'Obuseiro de campanha de 105 mm puxado por caminhão, com a guarnição a bordo. Para atirar, para e abre as pernas da peça; para andar, desmonta antes. Alcance longo e pouca visão: precisa de outras unidades para enxergar os alvos. A guarnição cai com a vida: com menos gente, a recarga fica mais lenta.',

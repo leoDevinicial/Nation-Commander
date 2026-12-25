@@ -4,7 +4,7 @@ import type { Effects } from './Effects.ts';
 import { glowTexture, volumetricSmokeTexture } from './textures.ts';
 
 /** Tipo de disparo visível (ver `UnitModel.shot`). */
-export type ShotKind = 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun' | 'aa_shell' | 'big_shell';
+export type ShotKind = 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun' | 'aa_shell' | 'quad' | 'big_shell';
 
 interface Round {
   kind: ShotKind;
@@ -51,6 +51,8 @@ const STYLE: Record<ShotKind, { color: string; core: number; streak: number; wid
   flak: { color: '#ffb24a', core: 0.26, streak: 1.4, width: 0.016, speed: SHOT_SPEED.flak },
   // canhão antiaéreo de 77 mm da Grande Guerra: uma granada por vez, na velocidade da antiaérea
   aa_shell: { color: '#ffd9a0', core: 0.24, streak: 0.8, width: 0.018, speed: SHOT_SPEED.flak },
+  // quatro canhões de 20 mm (Wirbelwind, 1939): traçantes finos em sequência rápida, um de cada cano
+  quad: { color: '#ffc061', core: 0.2, streak: 1.3, width: 0.013, speed: SHOT_SPEED.flak },
   // canhões gêmeos de 30 mm da antiaérea do Futuro Próximo: dois traçantes grossos, um de cada cano
   twin: { color: '#ffbf5a', core: 0.34, streak: 1.8, width: 0.022, speed: SHOT_SPEED.twin },
   // canhão automático do blindado: traçantes curtos amarelos
@@ -102,8 +104,8 @@ export class Projectiles {
    * tiro (e faz o cano recuar). Rajadas saem com um pequeno intervalo entre os tiros.
    */
   fire(kind: ShotKind, target: { x: number; y: number; z: number }, muzzle: (pos: THREE.Vector3, dir: THREE.Vector3) => void, delay = 0): void {
-    const burst = kind === 'flak' || kind === 'twin' ? 2 : kind === 'autocannon' ? 3 : 1;
-    const gap = kind === 'flak' ? 0.09 : kind === 'twin' ? 0.2 : 0.11;
+    const burst = kind === 'flak' || kind === 'twin' ? 2 : kind === 'autocannon' ? 3 : kind === 'quad' ? 4 : 1;
+    const gap = kind === 'flak' ? 0.09 : kind === 'twin' ? 0.2 : kind === 'quad' ? 0.055 : 0.11;
     for (let i = 0; i < burst; i++) {
       if (this.rounds.length >= this.maxRounds) return;
       const st = STYLE[kind];
@@ -121,7 +123,7 @@ export class Projectiles {
       this.group.add(core, streak);
       if (shell) this.group.add(shell);
       // espalhamento pequeno da rajada no alvo
-      const spread = kind === 'flak' || kind === 'twin' || kind === 'autocannon' ? 0.35 : 0;
+      const spread = kind === 'flak' || kind === 'twin' || kind === 'autocannon' || kind === 'quad' ? 0.35 : 0;
       const to = new THREE.Vector3(target.x + (Math.random() - 0.5) * spread, target.y + (Math.random() - 0.5) * spread * 0.5, target.z + (Math.random() - 0.5) * spread);
       this.rounds.push({ kind, from: new THREE.Vector3(), to, start: this.time + delay + i * gap, dur: 0, apex: 0, core, streak, shell, smokeAcc: 0, fired: false, muzzle });
     }

@@ -19,6 +19,7 @@ import { renaultFt17 } from './epochTank.ts';
 import { delaunayBelleville } from './epochArmoredCar.ts';
 import { humber } from './epochHumber.ts';
 import { daimlerLorry, kruppDaimler } from './epochAaTruck.ts';
+import { wirbelwind } from './epochWirbelwind.ts';
 import { siegeHowitzer } from './epochSiegeGun.ts';
 import { fieldHowitzer, fieldTruck } from './epochFieldHowitzer.ts';
 import { minasGeraes, type MainBattery } from './epochBattleship.ts';
@@ -54,7 +55,7 @@ export interface UnitModel {
   /** Velocidade com que a torre gira para o alvo (padrão 5). */
   turretSlew?: number;
   /** Tipo de disparo visível (projétil que sai da boca do cano). */
-  shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun' | 'aa_shell';
+  shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun' | 'aa_shell' | 'quad';
   /**
    * Lentes e luzes acesas na torre (referencial da torre): disco brilhante com halo, voltado para `normal`.
    * `color: 'faction'` usa a cor da facção do dono.
@@ -197,7 +198,7 @@ const armyFor = (type: UnitType, era: number, owner?: number): EpochArmy | null 
 const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => BuiltUnit>>>> = {
   tank: { 1: () => pilotUnit(renaultFt17()), 2: () => pilotUnit(pershing()) },
   apc: { 1: () => pilotUnit(delaunayBelleville()), 2: () => pilotUnit(humber()) },
-  mobile_aa: { 1: () => pilotUnit(kruppDaimler()) },
+  mobile_aa: { 1: () => pilotUnit(kruppDaimler()), 2: () => pilotUnit(wirbelwind()) },
   towed_artillery: { 1: siegeUnit, 2: fieldUnit },
   submarine: { 1: u35, 2: typeXXI },
   frigate: { 1: wickes },

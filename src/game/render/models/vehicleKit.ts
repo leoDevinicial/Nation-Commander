@@ -485,7 +485,7 @@ export interface PilotVehicle {
   guns?: { layers: ModelLayers; pivot: V3; elev: number; muzzle: V3; recoil: number; /** Elevação ao mirar no chão; sem ela, o cano fica em `elev`. */ level?: number }[];
   pod?: { layers: ModelLayers; hinge: V3; tubes: V3[]; stowed: number; raised: number };
   turretSlew?: number;
-  shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun' | 'aa_shell';
+  shot?: 'apfsds' | 'howitzer' | 'flak' | 'twin' | 'autocannon' | 'light_gun' | 'aa_shell' | 'quad';
   glow?: { at: V3; normal: V3; r: number; color: string }[];
   launchers?: V3[];
   /** Saída do escapamento no casco (motores de 1914): sopro de fumaça, forte na arrancada. */

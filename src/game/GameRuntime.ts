@@ -242,10 +242,11 @@ const EPOCH_ENGINES: Partial<Record<string, EngineClass>> = {
   'towed_artillery~w1': 'epoch_wheeled',
   'frigate~w1': 'destroyer',
   'submarine~w1': 'uboat',
-  // blindado, caminhão e submarino de 1939: som provisório, até chegarem as gravações
+  // blindado, caminhão, submarino e antiaérea de 1939: som provisório, até chegarem as gravações
   'apc~w2': 'epoch_wheeled',
   'towed_artillery~w2': 'epoch_wheeled',
   'submarine~w2': 'uboat',
+  'mobile_aa~w2': 'tracked',
 };
 /** Quanto o motor do T26 Pershing segue ligado depois de parar (um pátio cheio de tanques não ronca para sempre). */
 const PERSHING_IDLE_MS = 10_000;
@@ -2194,9 +2195,16 @@ export class GameRuntime {
     } else if (e.type === 'flak') {
       // antiaérea contra o zepelim: clarão na peça e, um instante depois, a granada estoura junto ao casco
       const burst = this.airLayer.airships.flak(e.missionId, e.to, e.hit);
-      const from = new THREE.Vector3(e.from.x, 1.1 + this.surfaceHeight(e.from.x, e.from.y), e.from.y);
-      const up = burst.clone().sub(from).normalize();
-      this.effects.muzzleFlash(from.addScaledVector(up, 0.7), up, 0.3);
+      const quad = this.quadAt(e.from);
+      if (quad) {
+        // Wirbelwind (1939): os quatro canos disparam em sequência, com os traçantes subindo até o casco
+        quad.onFire();
+        this.projectiles.fire('quad', burst, (pos, dir) => quad.fireGun(pos, dir));
+      } else {
+        const from = new THREE.Vector3(e.from.x, 1.1 + this.surfaceHeight(e.from.x, e.from.y), e.from.y);
+        const up = burst.clone().sub(from).normalize();
+        this.effects.muzzleFlash(from.addScaledVector(up, 0.7), up, 0.3);
+      }
       this.effects.flakBurst(burst, 0.45);
       if (e.hit) this.airLayer.airships.hit(e.missionId);
     } else if (e.type === 'dogfight') {
@@ -2611,6 +2619,7 @@ export class GameRuntime {
       v.facing = t.prevFacing + df * alpha;
       const target = t.snap.targetId !== null ? this.positionOf(t.snap.targetId) : null;
       const aim = target ? Math.atan2(target.y - v.renderPos.y, target.x - v.renderPos.x) : t.snap.type === 'mobile_aa' ? this.airshipBearing(t.snap.owner, v.renderPos) : null;
+      v.aimHigh = !target && aim !== null;
       const frac = t.snap.hp / t.snap.maxHp;
       const selected = this.selection.has(t.snap.id);
       v.setSelected(selected);
@@ -4501,6 +4510,12 @@ export class GameRuntime {
     return null;
   }
 
+  /** Antiaérea de quatro canos (Wirbelwind) no ponto de onde saiu o tiro, se for uma delas. */
+  private quadAt(at: { x: number; y: number }): UnitVisual | null {
+    for (const u of this.units.values()) if (u.visual.model.shot === 'quad' && Math.hypot(u.curr.x - at.x, u.curr.y - at.y) < 1.5) return u.visual;
+    return null;
+  }
+
   private readonly focusPts: { x: number; z: number }[] = [];
   /** O que o jogador comanda agora (até 12 da seleção e o cursor no mapa): o zepelim que tapar isso fica translúcido. */
   private airshipFocus(): { x: number; z: number }[] {
@@ -5126,7 +5141,7 @@ export class GameRuntime {
         // bombardeio e ataque dos caças: o som sai com cada bomba, tiro e míssil (na camada aérea)
         break;
       case 'flak':
-        audio.playAt('krupp_m1914', e.from.x, e.from.y);
+        audio.playAt(this.quadAt(e.from) ? 'aa_gun' : 'krupp_m1914', e.from.x, e.from.y);
         break;
       case 'dogfight':
         if (this.airLayer.vintageFlight(e.missionId)) {

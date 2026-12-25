@@ -67,7 +67,7 @@ const GUN_LEN = 1.5;
 // ------------------------------------------------------------------ rodagem
 
 /** Faces soltas (quadriláteros, de fora vistos em sentido anti-horário). */
-function quads(list: [V3, V3, V3, V3][]): THREE.BufferGeometry {
+export function quads(list: [V3, V3, V3, V3][]): THREE.BufferGeometry {
   const pos = list.flatMap(([a, c, d, e]) => [...a, ...c, ...d, ...a, ...d, ...e]);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -158,7 +158,7 @@ function plate(pitch: number): THREE.BufferGeometry {
 }
 
 /** Faixa em anel (tronco de cone) na face de fora de uma roda, do raio `r0` ao `r1` (z já com o lado). */
-function ringFace(r0: number, z0: number, r1: number, z1: number, side: number, n: number): THREE.BufferGeometry {
+export function ringFace(r0: number, z0: number, r1: number, z1: number, side: number, n: number): THREE.BufferGeometry {
   const at = (r: number, z: number, k: number): V3 => [Math.cos((k / n) * Math.PI * 2) * r, Math.sin((k / n) * Math.PI * 2) * r, z * side];
   return quads(
     Array.from({ length: n }, (_, k): [V3, V3, V3, V3] =>
@@ -168,7 +168,7 @@ function ringFace(r0: number, z0: number, r1: number, z1: number, side: number, 
 }
 
 /** Tampa redonda virada para fora. */
-function cap(b: PartBuilder, r: number, n: number, color: string, z: number, side: number, x = 0, y = 0): void {
+export function cap(b: PartBuilder, r: number, n: number, color: string, z: number, side: number, x = 0, y = 0): void {
   const g = new THREE.CircleGeometry(r, n);
   if (side < 0) g.rotateY(Math.PI);
   b.add(g, color, { pos: [x, y, side * z] });
