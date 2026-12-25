@@ -932,6 +932,8 @@ Originais em `originais/grande-guerra/`. Só tocam na Grande Guerra; o jogo norm
 | `epoca-pershing-esteira.mp3` | `pershing-esteira` (25/12, 15,0 s) | laço de 13,4 s (1,0–14,4 s), nivelado | Pershing andando (`pershing`) |
 | `epoca-pershing-motor.mp3` | `pershing-motor` (25/12, 15,0 s) | laço de 5,6 s (1,0–6,6 s) | motor em marcha lenta, até 10 s depois de parar (`pershing_idle`) |
 | `epoca-pershing-arrancada.mp3` | `pershing-motor` | 6,9–12,2 s, fade 1,6 s | motor acelerando quando o Pershing sai do lugar (`pershing_go`) |
+| `epoca-b17-passagem.mp3` | `b17-passagem` (25/12, 30,0 s) | 12,0–23,8 s, fade 3,0 s | B-17 passando perto da câmera (`b17`): chega, passa e some, como na gravação |
+| `epoca-b17-decolando.mp3` | `b17-passagem` | 2,6–12,0 s, fade 3,5 s | B-17 saindo da pista (`b17_takeoff`) |
 | `epoca-snipe-decolando.mp3` | `sopwith-snipe-decolando` | 3,65–12,0 s, fade 2,5 s | decolagem do Sopwith Snipe (`biplane_takeoff`); passa pelo ouvido aos ~2,5 s, quando a esquadrilha sai do chão |
 | `epoca-snipe-voando.mp3` | `sopwith-snipe-voando` | 0,3–14,7 s | motor em cruzeiro, no sobrevoo (`biplane`, com `pass` de 6 s) |
 | `epoca-handley-decolando.mp3` | `handley-page-decolando` | 8,0–19,5 s, fade 3,5 s | decolagem do Handley Page V/1500 (`epoch_bomber_takeoff`); mais forte dos ~3 aos 5 s, com os aviões saindo do chão |

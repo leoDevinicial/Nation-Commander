@@ -57,7 +57,7 @@ describe('Caça da Primeira Guerra (Sopwith Snipe, 23/12)', () => {
     expect(Math.abs(low(af.fixed.body))).toBeLessThan(0.03);
   });
 
-  it('só entra na Primeira Guerra: o jogo normal e 1939 seguem com o jato', () => {
+  it('só entra na Primeira Guerra: no jogo normal e em 1939 o caça segue o jato', () => {
     const layer = Object.create(AirLayer.prototype) as AirLayer;
     layer.eras = [];
     setEpochArmies(['W1-GBR', 'W2-GBR', null]);
@@ -140,5 +140,64 @@ describe('Reconhecimento da Primeira Guerra (R.E.8, 23/12)', () => {
     expect(Math.abs(low(af.fixed.body))).toBeLessThan(0.03);
     expect(low(af.parts.find((q) => q.role === 'prop')!.layers.body)).toBeGreaterThan(0.1);
     expect(af.legs[0]!.travel).toBe(0);
+  });
+});
+
+describe('Bombardeiro da Segunda Guerra (B-17, 25/12)', () => {
+  setModelDetail('standard');
+  const af = airframe('b17');
+
+  it('cabe no orçamento de triângulos e leva a cor da nação', () => {
+    let n = 0;
+    for (const l of [af.fixed, ...af.parts.map((p) => p.layers), ...af.legs.map((p) => p.layers)]) n += tris(l.body) + tris(l.accent) + tris(l.glass);
+    expect(n).toBeGreaterThan(4000);
+    expect(n).toBeLessThan(6500);
+    expect(tris(af.layers.accent)).toBeGreaterThan(0);
+  });
+
+  it('nas proporções do desenho: 31,6 m de envergadura para ~22,7 m de comprimento', () => {
+    const b = box(af.layers.body).union(box(af.layers.glass));
+    const span = af.anchors.tipZ * 2;
+    // as metralhadoras do queixo e da cauda passam um pouco do casco
+    expect(span / (b.max.x - b.min.x)).toBeGreaterThan(1.28);
+    expect(span / (b.max.x - b.min.x)).toBeLessThan(1.42);
+  });
+
+  it('quatro hélices que não se tocam nem raspam na fuselagem ou no chão', () => {
+    const props = af.parts.filter((p) => p.role === 'prop');
+    expect(props).toHaveLength(4);
+    const r = 0.174 * af.scale;
+    const zs = props.map((p) => p.pivot[2]).sort((a, b) => a - b);
+    expect(zs[1]! - zs[0]!).toBeGreaterThan(r * 2);
+    expect(zs[2]! - r).toBeGreaterThan(0.115 * af.scale);
+    const t = af.anchors.tail!;
+    for (const p of props) expect(p.pivot[1] - r + af.anchors.gearDrop).toBeGreaterThan(0.05 * af.scale);
+    expect(t.pitch).toBeGreaterThan(0.08);
+    expect(t.pitch).toBeLessThan(0.2);
+  });
+
+  it('o trem recolhe (rodas e bequilha no mesmo chão) e as duas portas de bombas abrem', () => {
+    expect(af.legs).toHaveLength(3);
+    for (const l of af.legs) expect(Math.abs(l.travel)).toBeGreaterThan(1);
+    const t = af.anchors.tail!;
+    const h = t.r - t.axle[0] * Math.sin(t.pitch) - t.axle[1] * Math.cos(t.pitch);
+    expect(Math.abs(box(af.gear.body.clone().rotateZ(t.pitch).translate(0, h, 0)).min.y)).toBeLessThan(0.03);
+    expect(box(af.fixed.body.clone().rotateZ(t.pitch).translate(0, h, 0)).min.y).toBeGreaterThan(0.02);
+    const roles = af.parts.map((p) => p.role);
+    expect(roles).toContain('bayL');
+    expect(roles).toContain('bayR');
+  });
+
+  it('é o bombardeiro de 1939; 1914 e o jogo normal seguem com os seus', () => {
+    const layer = Object.create(AirLayer.prototype) as AirLayer;
+    layer.eras = [];
+    setEpochArmies(['W1-GBR', 'W2-GBR', null]);
+    expect([0, 1, 2].map((o) => layer.bomberSound(o, false))).toEqual(['epoch_bomber', 'b17', 'bomber']);
+    expect([0, 1, 2].map((o) => layer.bomberSound(o, true))).toEqual(['epoch_bomber_takeoff', 'b17_takeoff', 'bomber']);
+    // o país de 1914 que avança passa a usar o de 1939
+    layer.eras = [2];
+    expect(layer.bomberSound(0, false)).toBe('b17');
+    setEpochArmies([]);
+    layer.eras = [];
   });
 });

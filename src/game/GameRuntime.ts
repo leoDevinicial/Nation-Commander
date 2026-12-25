@@ -1159,12 +1159,12 @@ export class GameRuntime {
           continue;
         }
         const near = Math.hypot(f.x - cam.x, f.y - cam.z) < 16;
-        if (last === undefined || (near && now - last > (f.plane === 'bomber' ? 9 : f.plane === 'recon' && this.airLayer.vintage(f.owner) ? 12 : 6))) {
+        if (last === undefined || (near && now - last > (f.plane === 'bomber' ? (this.airLayer.bomberSound(f.owner, false) === 'b17' ? 12 : 9) : f.plane === 'recon' && this.airLayer.vintage(f.owner) ? 12 : 6))) {
           this.heardFlights.set(f.id, now);
           const old = this.airLayer.vintage(f.owner);
           // aviões de 1914 têm um som para a saída da pista e outro para o sobrevoo
           const off = last === undefined && this.airLayer.takingOff(f.id);
-          const sound = !old ? (f.plane === 'bomber' ? 'bomber' : 'jet') : f.plane === 'bomber' ? (off ? 'epoch_bomber_takeoff' : 'epoch_bomber') : f.plane === 'recon' ? 'epoch_recon' : f.plane !== 'fighter' ? 'jet' : off ? 'biplane_takeoff' : 'biplane';
+          const sound = f.plane === 'bomber' ? this.airLayer.bomberSound(f.owner, off) : !old ? 'jet' : f.plane === 'recon' ? 'epoch_recon' : f.plane !== 'fighter' ? 'jet' : off ? 'biplane_takeoff' : 'biplane';
           audio.playAt(sound, f.x, f.y);
         }
       }

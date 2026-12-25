@@ -69,7 +69,7 @@ export type Volumes = Record<Channel | 'master', number>;
 export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.35, ui: 0.7, ambient: 0.5, combat: 0.8, production: 0.6 };
 
 export type UiSound = 'click' | 'confirm' | 'error' | 'alert' | 'success' | 'hold' | 'herald' | 'warning' | 'attack' | 'era';
-export type CombatSound = 'rifle' | 'bolt_rifle' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'pershing_gun' | 'pershing_go' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'biplane' | 'biplane_takeoff' | 'epoch_bomber' | 'epoch_bomber_takeoff' | 'zeppelin_pass' | 'epoch_recon' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'belleville_mg' | 'biplane_mg' | 'depth_launcher' | 'u35_hit' | 'vickers_mg' | 'krupp_m1914' | 'mannlicher' | 'naval_gun' | 'coast_gun' | 'siege_howitzer' | 'battleship_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
+export type CombatSound = 'rifle' | 'bolt_rifle' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'pershing_gun' | 'pershing_go' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'biplane' | 'biplane_takeoff' | 'epoch_bomber' | 'epoch_bomber_takeoff' | 'b17' | 'b17_takeoff' | 'zeppelin_pass' | 'epoch_recon' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'belleville_mg' | 'biplane_mg' | 'depth_launcher' | 'u35_hit' | 'vickers_mg' | 'krupp_m1914' | 'mannlicher' | 'naval_gun' | 'coast_gun' | 'siege_howitzer' | 'battleship_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
 /**
  * Só os sons grandes abaixam a música, e pouco (fração do volume dela). Tiro de fuzil, metralhadora e canhão leve não
  * mexem nela. A música não passa por filtro nem compressor (2.0.2): o som dela é o da faixa, só o volume muda.
@@ -186,6 +186,8 @@ const PRIORITY: Record<CombatSound, number> = {
   biplane_takeoff: 3,
   epoch_bomber: 3,
   epoch_bomber_takeoff: 3,
+  b17: 2,
+  b17_takeoff: 2,
   zeppelin_pass: 4,
   epoch_recon: 2,
   jet_cannon: 3,
@@ -290,6 +292,8 @@ const SFX = {
   // Handley Page V/1500 (gravações do responsável): decolagem e motores em cruzeiro
   epochBomber: ['epoca-handley-voando'],
   epochBomberTakeoff: ['epoca-handley-decolando'],
+  b17: ['epoca-b17-passagem'],
+  b17Takeoff: ['epoca-b17-decolando'],
   // R.E.8 (gravação do responsável): a passagem
   epochRecon: ['epoca-re8-passagem'],
   // zepelim (gravações do responsável): a chegada ouvida de longe, os motores em voo e a casa de máquinas (laços)
@@ -408,6 +412,8 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
   ],
   biplane: { files: SFX.biplane, gain: 3.1, pass: { peak: 2.4, dur: 6, drop: 0.12 } },
   epoch_bomber_takeoff: { files: SFX.epochBomberTakeoff, gain: 4.2 },
+  b17_takeoff: { files: SFX.b17Takeoff, gain: 3.2 },
+  b17: { files: SFX.b17, gain: 2.8 },
   epoch_bomber: { files: SFX.epochBomber, gain: 4.1, pass: { peak: 3.2, dur: 7.5, drop: 0.08 } },
   epoch_recon: { files: SFX.epochRecon, gain: 1.25 },
   zeppelin_pass: { files: SFX.zeppelinPass, gain: 2 },
@@ -585,7 +591,7 @@ export const EXTRA_SAMPLES = [
 ];
 
 /** Intervalo mínimo (s) entre dois sons iguais: vários fuzis no mesmo quadro viram um. */
-const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, towed_d30: 0.35, towed_m777: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, biplane: 0.6, biplane_takeoff: 0.6, epoch_bomber: 1.2, epoch_bomber_takeoff: 1.2, zeppelin_pass: 12, epoch_recon: 2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, light_gun: 0.18, pershing_gun: 0.18, pershing_go: 3, apc_gun: 0.25, belleville_mg: 0.25, biplane_mg: 0.25, depth_launcher: 0.4, u35_hit: 0.2, vickers_mg: 0.3, krupp_m1914: 0.12, naval_gun: 0.15, coast_gun: 0.2, siege_howitzer: 0.35, battleship_gun: 0.2, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
+const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, towed_d30: 0.35, towed_m777: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, biplane: 0.6, biplane_takeoff: 0.6, epoch_bomber: 1.2, epoch_bomber_takeoff: 1.2, b17: 2, b17_takeoff: 2, zeppelin_pass: 12, epoch_recon: 2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, light_gun: 0.18, pershing_gun: 0.18, pershing_go: 3, apc_gun: 0.25, belleville_mg: 0.25, biplane_mg: 0.25, depth_launcher: 0.4, u35_hit: 0.2, vickers_mg: 0.3, krupp_m1914: 0.12, naval_gun: 0.15, coast_gun: 0.2, siege_howitzer: 0.35, battleship_gun: 0.2, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
 
 /**
  * Pós-processamento do combate (08/12, 1.8.8): o que muda num tiro ou explosão conforme a distância de quem ouve.
@@ -660,6 +666,8 @@ const POST: Partial<Record<CombatSound, PostClass>> = {
   biplane_takeoff: PASS,
   epoch_bomber: PASS,
   epoch_bomber_takeoff: PASS,
+  b17: PASS,
+  b17_takeoff: PASS,
   zeppelin_pass: PASS,
   epoch_recon: PASS,
   drone_pass: PASS,
@@ -1895,6 +1903,8 @@ export class AudioService {
       case 'biplane_takeoff':
       case 'epoch_bomber':
       case 'epoch_bomber_takeoff':
+      case 'b17':
+      case 'b17_takeoff':
       case 'zeppelin_pass':
       case 'epoch_recon':
       case 'bomber': {

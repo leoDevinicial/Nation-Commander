@@ -16,7 +16,7 @@ import { glowTexture, softShadowTexture, volumetricSmokeTexture } from './textur
 
 type Flight = AirView['flights'][number];
 type Launch = AirView['launches'][number];
-type Kind = 'fighter' | 'gripen' | 'snipe' | 'bomber' | 'handley' | 're8' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'missile' | 'missile2' | 'stores' | 'drone' | 'cruise' | 'cruiseBooster';
+type Kind = 'fighter' | 'gripen' | 'snipe' | 'bomber' | 'handley' | 'b17' | 're8' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'missile' | 'missile2' | 'stores' | 'drone' | 'cruise' | 'cruiseBooster';
 type DroneView = AirView['drones'][number];
 
 /** Altitude de cruzeiro (03/11: subiu de 7 para 10; o C-5 voa ainda mais alto, ver `TRANSPORT_EXTRA`). */
@@ -263,6 +263,8 @@ const GHOST_MAX = 18;
 const TAKEOFF_ROLL = 2.2;
 /** Quadrimotor de 1918 no pátio e na cabeceira: do tamanho da vaga. */
 const HANDLEY_PAD = 0.36;
+/** O B-17 no pátio e na cabeceira. */
+const B17_PAD = 0.42;
 /** O R.E.8 no pátio: a proporção do Snipe, um pouco menor para a asa comprida caber na vaga. */
 const RE8_PAD = 0.9 / FIGHTER_SCALE;
 const TAKEOFF_GAP = 0.6;
@@ -713,9 +715,22 @@ export class AirLayer {
   era = 1;
   /** Era de cada vaga (na Grande Guerra, decide se o caça é o biplano da Primeira). */
   eras: number[] = [];
+  /** A guerra em que está a aviação do dono, na Grande Guerra (nulo no jogo normal). */
+  private war(owner: number): 1 | 2 | null {
+    return epochArmyOf(owner, this.eras[owner] ?? 1)?.war ?? null;
+  }
   /** Aviação da Primeira Guerra: o dono está na Grande Guerra e ainda em 1914. */
   vintage(owner: number): boolean {
-    return epochArmyOf(owner, this.eras[owner] ?? 1)?.war === 1;
+    return this.war(owner) === 1;
+  }
+  /** Som do bombardeiro do dono: o jato, o Handley Page de 1914 ou o B-17 de 1939 (`off` = saindo da pista). */
+  bomberSound(owner: number, off: boolean): 'bomber' | 'epoch_bomber' | 'epoch_bomber_takeoff' | 'b17' | 'b17_takeoff' {
+    const w = this.war(owner);
+    return w === 2 ? (off ? 'b17_takeoff' : 'b17') : w === 1 ? (off ? 'epoch_bomber_takeoff' : 'epoch_bomber') : 'bomber';
+  }
+  private bomberKind(owner: number): 'bomber' | 'handley' | 'b17' {
+    const w = this.war(owner);
+    return w === 2 ? 'b17' : w === 1 ? 'handley' : 'bomber';
   }
   /** A formação está saindo da pista agora (o som de decolagem sai em vez do sobrevoo). */
   takingOff(missionId: number): boolean {
@@ -963,7 +978,7 @@ export class AirLayer {
       perBase.set(a.baseId, n + 1);
       keep.add(a.id);
       // cargueiro: turboélice nas eras 1 e 2, o pesado de quatro motores a partir da Era Digital
-      const kind: Kind = a.type === 'fighter' ? this.fighterKind(this.mySlot, a.gen) : a.type === 'bomber' && this.vintage(this.mySlot) ? 'handley' : a.type === 'recon' && this.vintage(this.mySlot) ? 're8' : a.type === 'airlifter' ? 'airlifter' : a.type === 'transport' && this.era >= 3 ? 'transport2' : a.type;
+      const kind: Kind = a.type === 'fighter' ? this.fighterKind(this.mySlot, a.gen) : a.type === 'bomber' ? this.bomberKind(this.mySlot) : a.type === 'recon' && this.vintage(this.mySlot) ? 're8' : a.type === 'airlifter' ? 'airlifter' : a.type === 'transport' && this.era >= 3 ? 'transport2' : a.type;
       let p = this.parked.get(a.id);
       if (p && p.kind !== kind) {
         p.group.removeFromParent();
@@ -979,6 +994,7 @@ export class AirLayer {
         // o bombardeiro e o cargueiro são maiores que a vaga de caça
         if (kind === 'bomber') p.group.scale.setScalar(0.65);
         else if (kind === 'handley') p.group.scale.setScalar(HANDLEY_PAD);
+        else if (kind === 'b17') p.group.scale.setScalar(B17_PAD);
         else if (kind === 're8') p.group.scale.setScalar(RE8_PAD);
         // os cargueiros voam grandes; no pátio encolhem para caber na vaga sem encostar na vizinha
         else if (kind === 'transport') p.group.scale.setScalar(0.44);
@@ -1006,9 +1022,9 @@ export class AirLayer {
   private rebuildPlanes(t: TrackedFlight, f: Flight): void {
     for (const pl of t.planes) this.disposePlane(pl, true);
     t.planes = [];
-    const kind: Kind = f.kind === 'recon' ? (this.vintage(f.owner) ? 're8' : 'recon') : f.plane === 'airlifter' ? 'airlifter' : f.plane === 'bomber' ? (this.vintage(f.owner) ? 'handley' : 'bomber') : f.plane === 'fighter' ? this.fighterKind(f.owner, f.gen) : f.gen >= 2 ? 'gripen' : 'fighter';
+    const kind: Kind = f.kind === 'recon' ? (this.vintage(f.owner) ? 're8' : 'recon') : f.plane === 'airlifter' ? 'airlifter' : f.plane === 'bomber' ? this.bomberKind(f.owner) : f.plane === 'fighter' ? this.fighterKind(f.owner, f.gen) : f.gen >= 2 ? 'gripen' : 'fighter';
     // pesados de quatro motores: um brilho e uma trilha por bocal, balanço lento no ar
-    const big = kind === 'bomber' || kind === 'handley' || kind === 'airlifter';
+    const big = kind === 'bomber' || kind === 'handley' || kind === 'b17' || kind === 'airlifter';
     const m = model(kind);
     if (!m.body.boundingBox) m.body.computeBoundingBox();
     const bb = m.body.boundingBox!;
@@ -1041,14 +1057,14 @@ export class AirLayer {
         group.add(stores);
       }
       // hélice não tem brilho de jato
-      const vintage = kind === 'snipe' || kind === 'handley' || kind === 're8' ? { discs: [] as THREE.Mesh[], tail: af.anchors.tail ?? null, pad: kind === 'handley' ? HANDLEY_PAD : kind === 're8' ? RE8_PAD : 1 } : null;
+      const vintage = kind === 'snipe' || kind === 'handley' || kind === 'b17' || kind === 're8' ? { discs: [] as THREE.Mesh[], tail: af.anchors.tail ?? null, pad: kind === 'handley' ? HANDLEY_PAD : kind === 'b17' ? B17_PAD : kind === 're8' ? RE8_PAD : 1 } : null;
       if (kind === 'recon' || vintage) glow.visible = false;
       if (vintage) {
         for (const sp of nozzles) sp.visible = false;
         for (const prop of af.parts.filter((q) => q.role === 'prop')) {
           const disc = propDisc();
           disc.position.set(...prop.pivot);
-          disc.scale.setScalar((kind === 'handley' ? 0.2 : 0.36) * af.scale);
+          disc.scale.setScalar((kind === 'handley' ? 0.2 : kind === 'b17' ? 0.174 : 0.36) * af.scale);
           disc.visible = false;
           group.add(disc);
           vintage.discs.push(disc);
@@ -1082,7 +1098,8 @@ export class AirLayer {
       this.group.add(group);
       // fitas: condensação dos motores internos no bombardeiro; vapor das pontas das asas no caça
       // bombardeiro: uma trilha de condensação por motor (quatro), que se junta em duas faixas largas mais atrás
-      const ribbonAt = vintage ? [] : big ? NOZ.map((v) => v.clone().setX(v.x - 0.05)) : [new THREE.Vector3(bb.min.x * 0.2, 0, -tipZ), new THREE.Vector3(bb.min.x * 0.2, 0, tipZ)];
+      // o B-17 voa alto e deixa uma trilha por motor; os aviões de 1914, nenhuma
+      const ribbonAt = vintage && kind !== 'b17' ? [] : big ? NOZ.map((v) => v.clone().setX(v.x - 0.05)) : [new THREE.Vector3(bb.min.x * 0.2, 0, -tipZ), new THREE.Vector3(bb.min.x * 0.2, 0, tipZ)];
       const ribbons = ribbonAt.map(() => (big ? new Ribbon(6, 0.05, 0.75, [1, 1, 1], 0.42, 0.12) : new Ribbon(0.8, 0.035, 0.16, [1, 1, 1], 0.7)));
       for (const r of ribbons) this.group.add(r.mesh);
       const shadow = new THREE.Mesh(shadowGeometry(), shadowMaterial());
@@ -1142,7 +1159,7 @@ export class AirLayer {
     t.lastC = (t.lastC ?? new THREE.Vector2()).set(cx, cy);
     const bomber = f.plane === 'bomber';
     const old = t.planes.some((q) => q.vintage);
-    const cls: AirClass = f.kind === 'recon' ? (old ? 'spotter' : 'recon') : f.plane === 'airlifter' ? 'airlifter' : bomber ? (old ? 'giant' : 'bomber') : old ? 'biplane' : f.gen >= 2 ? 'gripen' : 'fighter';
+    const cls: AirClass = f.kind === 'recon' ? (old ? 'spotter' : 'recon') : f.plane === 'airlifter' ? 'airlifter' : bomber ? (this.bomberKind(f.owner) === 'b17' ? 'fortress' : old ? 'giant' : 'bomber') : old ? 'biplane' : f.gen >= 2 ? 'gripen' : 'fighter';
     const prof = FLIGHT_PROFILE[cls];
     // base do voo: a de um voo inimigo só vem quando está à vista do jogador (névoa no servidor)
     const hasBase = f.bx !== undefined && f.by !== undefined;
@@ -1451,7 +1468,7 @@ export class AirLayer {
       const yaw = pl.yaw;
       pl.group.position.copy(pl.at);
       const skid = pl.vintage?.tail;
-      if (skid && onRails > 0) pl.group.position.y += (tailRide(skid, pl.att.pitch.x) - tailRide(skid, 0)) * onRails;
+      if (skid && onRails > 0) pl.group.position.y += (tailRide(skid, pl.att.pitch.x) - tailRide(skid, 0)) * onRails * size;
       if (pad !== 1) {
         // menor na pista: desce o que as pernas encolheram, para as rodas seguirem no chão
         pl.group.scale.setScalar(size);
@@ -2371,8 +2388,8 @@ export class AirLayer {
       bombGeo.rotateZ(Math.PI / 2);
       bombMat = new THREE.MeshStandardMaterial({ color: '#3d4136', roughness: 0.6, metalness: 0.4 });
     }
-    // bombas de aleta da Primeira Guerra no lugar das lisas
-    const old = this.vintage(owner);
+    // bombas de aleta das duas Grandes Guerras no lugar das lisas
+    const old = this.war(owner) !== null;
     const fx = Math.cos(dir);
     const fz = Math.sin(dir);
     let index = 0;

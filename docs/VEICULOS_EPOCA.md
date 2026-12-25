@@ -305,5 +305,20 @@ Primeiro veículo da Segunda Guerra, pelas três fotos do responsável. Um só p
 - Os pacotes de melhoria ainda não mostram peças (as de 1914 ficariam fora do lugar).
 - Até 6,9 mil triângulos no padrão; teste em `src/test/pershingEpoca.test.ts`.
 
-## 16. Falta
+## 16. Bombardeiro de 1939: B-17 Flying Fortress (`render/models/epochFortress.ts`, 25/12)
+Pela foto e pelo desenho técnico enviados pelo responsável (versão G, com a torre sob o nariz). Um só para todos os países
+(`airframe('b17')`), nos países em 1939 ou de era 2 (`AirLayer.bomberKind`). A sala ainda só abre em 1914.
+- As medidas saem do desenho, em metros a partir do nariz (`X`, `M`): 31,6 m de envergadura por 22,7 m.
+- Das referências: nariz envidraçado, faixa fosca à frente da cabine, torres do dorso, do queixo e da barriga, metralhadoras da
+  cintura e da cauda, deriva com a crista comprida e topo redondo, quatro motores radiais, borracha preta no bordo de ataque.
+- Alumínio nu, com chapas de tons próximos. Estrelas, letras, números e o desenho do nariz **não entraram**.
+- Cor da nação: leme, cinta na fuselagem e uma faixa em cada asa (por cima e por baixo).
+- Peças que se mexem: hélices, flapes, ailerons, profundores, leme, trem e bequilha que recolhem e portas de bombas.
+- No voo: perfil `fortress`; uma trilha branca por motor (os de 1914 não deixam trilha), sem jato nem luzes. Na pista encolhe
+  para a vaga (`B17_PAD`). Bombas de aleta, como em 1914.
+- A dobradiça das asas leva cinza fosco (`JOINT`): no metal polido o corte pegava luz e desenhava um tracejado.
+- Som: a gravação é uma passagem inteira. O fim dela é o sobrevoo (`b17`) e o começo, a decolagem (`b17_takeoff`).
+- Regras iguais às do bombardeiro do jogo normal. ~5,3 mil triângulos; teste em `src/test/aviaoEpoca.test.ts`.
+
+## 17. Falta
 As outras versões de 1939 e as peças das melhorias dessa época.

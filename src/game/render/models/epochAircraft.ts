@@ -76,7 +76,7 @@ function strut(b: PartBuilder, p: V3, q: V3, w: number, t: number, color: string
 }
 
 /** Pá de madeira torcida e afilada, da raiz à ponta clara; `a` = ângulo da pá no disco. */
-function blade(b: PartBuilder, x: number, r: number, a: number, wood: string = PROP, tip: string = TIP, N = 6, at: [number, number] = [0, 0]): void {
+export function blade(b: PartBuilder, x: number, r: number, a: number, wood: string = PROP, tip: string = TIP, N = 6, at: [number, number] = [0, 0]): void {
   // raio, largura, espessura e torção de cada seção
   const st = [
     [0.1, 0.055, 0.04, 1.0],
@@ -144,7 +144,7 @@ const SNIPE_WHEEL: V3 = [0.29, -0.445, 0.215];
 const WHEEL_R = 0.125;
 const SKID: V3 = [-0.8, -0.215, 0];
 /** Cauda no chão: quanto o nariz sobe parado, com o patim e as rodas na mesma linha (o avião gira em volta das rodas). */
-function tailSit([ax, ay]: V3, r: number, skid: V3): { pitch: number; axle: [number, number]; r: number } {
+export function tailSit([ax, ay]: V3, r: number, skid: V3): { pitch: number; axle: [number, number]; r: number } {
   let p = 0;
   // o patim e o pneu na mesma linha do chão
   for (let i = 0; i < 12; i++) p += (r - ay * Math.cos(p) - ax * Math.sin(p) + skid[0] * Math.sin(p) + skid[1] * Math.cos(p)) * 0.8;

@@ -147,6 +147,9 @@ MORE = [
     # Handley Page V/1500: o trecho mais forte da decolagem cai aos ~3 s, com o líder saindo do chão
     ('epoca-handley-decolando', 'grande-guerra/handley-page-decolando', 8.0, 19.5, 3.5, -24, 0.8),
     ('epoca-handley-voando', 'grande-guerra/handley-page-voando', 0.1, 19.6, 0.3, -22, 0.05),
+    # B-17 (Segunda Guerra, 25/12): a gravação é uma passagem inteira; a decolagem usa a chegada, de motor firme
+    ('epoca-b17-passagem', 'grande-guerra/b17-passagem', 12.0, 23.8, 3.0, -24, 1.2),
+    ('epoca-b17-decolando', 'grande-guerra/b17-passagem', 2.6, 12.0, 3.5, -24, 0.6),
     # R.E.8: a passagem, com a chegada mais curta para o pico bater com o avião em cima da câmera
     ('epoca-re8-passagem', 'grande-guerra/re8-passagem', 7.2, 18.5, 3.5, -24, 0.4),
     # zepelim: a passagem inteira da gravação (chega, passa e some), sem o quase silêncio das pontas
