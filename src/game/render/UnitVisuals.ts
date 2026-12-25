@@ -8,7 +8,7 @@ import { layers, type ModelLayers } from './models/kit.ts';
 import { platePose, type TrackLoop } from './models/trackLoop.ts';
 import { epochEquipment, hasEpochEquipment } from './models/epochEquipment.ts';
 import { unitModel, unitModelKey, type UnitModel } from './models/unitModels.ts';
-import type { MainBattery } from './models/epochBattleship.ts';
+import { turretOf, type MainBattery } from './models/epochBattleship.ts';
 import { LEG, LEG_SIDE, NECK, WEAPON_PROFILES, type SoldierMotion, type SoldierPose, type WeaponProfile } from './models/soldiers.ts';
 import { poseArm } from './armRig.ts';
 import { BOLT_DELAY, boltGrip, boltHand, boltOpen } from './boltCycle.ts';
@@ -848,14 +848,15 @@ export class UnitVisual {
     if (model.battery) {
       const B = model.battery;
       for (const def of B.mounts) {
+        const part = turretOf(B, def);
         const house = new THREE.Group();
         house.position.set(...def.at);
         house.rotation.y = def.rest;
-        for (const m of layerMeshes(B.house, owner, era, true, true)) house.add(m);
+        for (const m of layerMeshes(part.house, owner, era, true, true)) house.add(m);
         const guns = new THREE.Group();
         guns.position.set(...B.gunPivot);
         guns.rotation.z = B.elev.rest;
-        for (const m of layerMeshes(B.guns, owner, era, true, true)) guns.add(m);
+        for (const m of layerMeshes(part.guns, owner, era, true, true)) guns.add(m);
         house.add(guns);
         this.body.add(house);
         this.batteries.push({ house, guns, def, yaw: def.rest, age: 9 });
@@ -1584,16 +1585,21 @@ export class UnitVisual {
     return (ready.length ? ready : off.slice(0, 1)).map((o) => o.i);
   }
 
+  /** Quantos canos tem a torre `i`. */
+  barrelsOf(i: number): number {
+    return turretOf(this.model.battery!, this.batteries[i]!.def).muzzles.length;
+  }
+
   /** Disparo de um cano da torre `i`: recuo, coice no casco e a boca no mundo. */
   fireBattery(i: number, barrel: number, outPos: THREE.Vector3, outDir: THREE.Vector3): void {
-    const B = this.model.battery!;
     const t = this.batteries[i]!;
+    const { muzzles } = turretOf(this.model.battery!, t.def);
     if (t.age > 0.2) {
       t.age = 0;
       this.shotKick(0.2);
     }
     t.guns.updateWorldMatrix(true, false);
-    outPos.set(...B.muzzles[barrel % B.muzzles.length]!).applyMatrix4(t.guns.matrixWorld);
+    outPos.set(...muzzles[barrel % muzzles.length]!).applyMatrix4(t.guns.matrixWorld);
     outDir.set(1, 0, 0).transformDirection(t.guns.matrixWorld);
   }
 

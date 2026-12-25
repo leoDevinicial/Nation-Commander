@@ -30,8 +30,13 @@ export interface MainBattery {
    * Onde fica cada torre e o setor em que gira, em rotação Y do modelo (0 = proa, π = popa, negativo = boreste). O
    * setor não dá a volta: a torre nunca atravessa a superestrutura.
    */
-  mounts: { at: V3; rest: number; min: number; max: number }[];
+  mounts: { at: V3; rest: number; min: number; max: number; second?: true }[];
+  /** Segundo tipo de torre do mesmo navio (a dupla do King George V), nas posições marcadas com `second`. */
+  second?: { house: ModelLayers; guns: ModelLayers; muzzles: V3[] };
 }
+
+/** Casa, canos e bocas da torre que fica na posição `m`. */
+export const turretOf = (B: MainBattery, m: MainBattery['mounts'][number]): { house: ModelLayers; guns: ModelLayers; muzzles: V3[] } => (m.second && B.second) || B;
 
 export type BattleshipModel = ShipModel & { battery: MainBattery; funnels: V3[] };
 

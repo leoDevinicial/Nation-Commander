@@ -2052,9 +2052,8 @@ export class GameRuntime {
         this.closeUpRecoilShake(v.renderPos, v.type);
         const spread = () => (Math.random() - 0.5) * 2;
         const big = v.type === 'battleship';
-        const barrels = v.model.battery!.muzzles.map((_, i) => i);
         v.batteriesOn(Math.atan2(tp.y - v.renderPos.y, tp.x - v.renderPos.x)).forEach((i, n) => {
-          for (const barrel of barrels)
+          for (let barrel = 0; barrel < v.barrelsOf(i); barrel++)
             this.projectiles.fire(big ? 'big_shell' : 'howitzer', { x: tp.x + (n ? spread() : 0), y: 0.5, z: tp.y + (n ? spread() : 0) }, (pos, dir) => {
               v.fireBattery(i, barrel, pos, dir);
               // uma a cada duas torres: a gravação já tem o peso e a cauda de um disparo inteiro

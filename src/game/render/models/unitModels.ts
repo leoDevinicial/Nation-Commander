@@ -3,6 +3,7 @@ import { changrila } from './epochChangrila.ts';
 import { typeXXI } from './epochSubmarineXXI.ts';
 import { disposeMachineGun, vickers, type MachineGunModel } from './epochMachineGun.ts';
 import { wickes } from './epochDestroyer.ts';
+import { kingGeorgeV } from './epochKingGeorgeV.ts';
 import { thistlegorm } from './epochThistlegorm.ts';
 import { yukikaze } from './epochYukikaze.ts';
 import { castleTrawler, riverClyde, xLighter } from './epochMerchant.ts';
@@ -208,6 +209,7 @@ const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => Built
   submarine: { 1: u35, 2: typeXXI },
   frigate: { 1: wickes, 2: yukikaze },
   cargo_ship: { 1: riverClyde, 2: thistlegorm },
+  battleship: { 1: minasGeraes, 2: kingGeorgeV },
   fishing_boat: { 1: castleTrawler, 2: changrila },
   transport_ship: { 1: xLighter },
 };
@@ -256,7 +258,7 @@ export function unitModel(type: UnitType, era = 1, owner?: number): UnitModel {
 
 export function disposeUnitModels(): void {
   for (const m of cache.values()) {
-    for (const l of [m.hull, m.turret, m.pod?.layers, m.battery?.house, m.battery?.guns, ...(m.guns ?? []).map((g) => g.layers)]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
+    for (const l of [m.hull, m.turret, m.pod?.layers, m.battery?.house, m.battery?.guns, m.battery?.second?.house, m.battery?.second?.guns, ...(m.guns ?? []).map((g) => g.layers)]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
     for (const l of m.motion.treads?.links ?? []) {
       l.top.dispose();
       l.bottom.dispose();

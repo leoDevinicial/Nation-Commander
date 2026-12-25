@@ -3,6 +3,7 @@ import { stillMachineGun } from './mgRig.ts';
 import * as THREE from 'three';
 import { BUILDINGS, UNITS, type BuildingType, type UnitType } from '../../../shared/sim/config.ts';
 import { animRestPivot, buildingModel } from './models/buildingModels.ts';
+import { turretOf } from './models/epochBattleship.ts';
 import { stillSoldiers } from './models/soldiers.ts';
 import { citizenModel, recruitModel, unitModel, unitModelKey } from './models/unitModels.ts';
 import type { ModelLayers } from './models/kit.ts';
@@ -34,15 +35,16 @@ function unitPieces(g: THREE.Group, type: UnitType, add: AddLayers, body: THREE.
     g.add(mount);
   }
   for (const t of m.battery?.mounts ?? []) {
-    // encouraçado: as seis torres na posição de repouso
+    // encouraçado: as torres na posição de repouso
+    const part = turretOf(m.battery!, t);
     const house = new THREE.Group();
     house.position.set(...t.at);
     house.rotation.y = t.rest;
-    add(house, m.battery!.house);
+    add(house, part.house);
     const guns = new THREE.Group();
     guns.position.set(...m.battery!.gunPivot);
     guns.rotation.z = m.battery!.elev.rest;
-    add(guns, m.battery!.guns);
+    add(guns, part.guns);
     house.add(guns);
     g.add(house);
   }

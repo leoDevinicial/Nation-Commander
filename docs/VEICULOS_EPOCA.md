@@ -424,5 +424,16 @@ jogo. Afundado por aviões alemães no mar Vermelho em 6 de outubro de 1941, com
 - Cor da nação: faixa da chaminé, lona da ponte e filete do costado. Sem nome, número nem bandeira. Solta fumaça pela chaminé (`funnels`).
 - **Sons provisórios** (motor naval do jogo). Testes em `src/test/thistlegormEpoca.test.ts`.
 
-## 25. Falta
+## 25. Encouraçado de 1939: King George V (`render/models/epochKingGeorgeV.ts`, 25/12)
+Escolha do responsável (HMS King George V, configuração de 1940, com catapulta e hidroavião; retirados em 1944). Igual para todos os países
+(`battleship~w2`; o Minas Geraes passou a `battleship~w1`); regras iguais às do jogo.
+- **Medidas:** 227 m por 31,4 m; no jogo, 7,45 por 1,13 (o Minas Geraes tem 6,9 por 1,13). Posições medidas na planta que o responsável enviou.
+- **Torres:** quádrupla e dupla sobreposta na proa, quádrupla na popa. O sistema `battery` ganhou um segundo tipo de torre (`MainBattery.second`, `turretOf`;
+  o jogo pergunta `UnitVisual.barrelsOf(i)`). Setores reais: 286° na de vante e 270° nas outras; pelo través atiram as três. O dano segue um só.
+- **Só visuais:** as oito torres duplas secundárias (as de dentro um degrau acima), as antiaéreas, os diretores, a catapulta e o hidroavião.
+- Cor da nação: teto das torres, faixa das chaminés e filete do costado. Cinza liso de 1940, tom escolhido por nós (fotos em preto e branco). Sem
+  bandeira, número nem símbolo. Fumaça rala (`oilFired`): queimava óleo.
+- **Sons provisórios:** motor e canhões do Minas Geraes. Testes em `src/test/kingGeorgeEpoca.test.ts`.
+
+## 26. Falta
 As outras versões de 1939 e as peças das melhorias dessa época.

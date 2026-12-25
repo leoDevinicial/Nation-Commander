@@ -29,7 +29,7 @@ limpa.
 
 **25/12 (Segunda Guerra: Humber, leFH 18M e Tipo XXI):** blindado, obuseiro (com caminhão próprio) e submarino de 1939 (`docs/VEICULOS_EPOCA.md`, seção 18). Sons
 provisórios. **Não publicar** (surpresa). Depois: caça Zero e reconhecimento P-38 (seção 19), também com som
-provisório, e a antiaérea Wirbelwind (seção 20, idem). Lança-foguetes T40 Whizbang (seção 21), que só entra com o arsenal de 1939. Contratorpedeiro Yukikaze (seção 22), pesqueiro Changri-lá (seção 23, com as datas certas; também no jornal do modo) e cargueiro Thistlegorm (seção 24). Faltam de 1939 o encouraçado e o transporte de tropas. O M1 dos engenheiros é mesmo o Garand (confirmado).
+provisório, e a antiaérea Wirbelwind (seção 20, idem). Lança-foguetes T40 Whizbang (seção 21), que só entra com o arsenal de 1939. Contratorpedeiro Yukikaze (seção 22), pesqueiro Changri-lá (seção 23, com as datas certas; também no jornal do modo), cargueiro Thistlegorm (seção 24) e encouraçado King George V (seção 25). Falta de 1939 só o transporte de tropas. O M1 dos engenheiros é mesmo o Garand (confirmado).
 
 **25/12 (Segunda Guerra: T26 Pershing, B-17 e STG44):** tanque e bombardeiro de 1939, com os sons (`docs/VEICULOS_EPOCA.md`, seções 15 e 16), e as armas da infantaria (STG44) e do atirador (Mosin-Nagant 91/30) (`docs/INFANTARIA_EPOCA.md`, seção 3; sons provisórios). O responsável manda os
 próximos modelos aos poucos. **Não publicar** (atualização surpresa).

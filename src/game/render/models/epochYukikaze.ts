@@ -45,7 +45,7 @@ const smooth = (t: number) => {
 };
 
 /** Bloco de frente em quina, plano simétrico (só o bordo +z, da proa para a popa). */
-function tower(b: PartBuilder, plan: [number, number][], x: number, y: number, h: number, color: string, top = 1): void {
+export function tower(b: PartBuilder, plan: [number, number][], x: number, y: number, h: number, color: string, top = 1): void {
   b.convex(
     plan.flatMap(([px, pz]): V3[] =>
       [1, -1].flatMap((s): V3[] => [
