@@ -81,6 +81,8 @@ const UNIT_TEXT_1939: Partial<Record<UnitType, Partial<Text>>> = {
   },
 };
 const isSecondWar = (): boolean => epochOf(useAppStore.getState().match?.players[0]?.countryId) === 2;
+/** Guerra da partida para as regras que mudam em 1939 (`projectOf`). */
+export const useMatchWar = (): 0 | 1 | 2 => useAppStore((s) => epochOf(s.match?.players[0]?.countryId));
 
 const BUILDING_TEXT: Partial<Record<BuildingType, Partial<Text>>> = {
   research_center: {
@@ -91,6 +93,14 @@ const BUILDING_TEXT: Partial<Record<BuildingType, Partial<Text>>> = {
   police_station: { description: BUILDINGS.police_station.description.replace('a viatura vigia', 'a ronda a pé e de bicicleta vigia') },
   port: { description: 'Construído na margem da água. Despacha e recebe as cargas do comércio por navio (600 por viagem) e produz os navios: lanchão de desembarque, cargueiro, pesqueiro, contratorpedeiro, submarino e encouraçado.' },
   airbase: { description: 'Campo de grama e hangares de lona para 4 aeronaves. Produz caças, aviões de reconhecimento e bombardeiros; com um zepelim inimigo à vista, os caças prontos decolam sozinhos. Cada aeronave exige um piloto (recruta) e consome petróleo por missão e manutenção.' },
+};
+
+/** O que muda nas construções em 1939. */
+const BUILDING_TEXT_1939: Partial<Record<BuildingType, Partial<Text>>> = {
+  missile_silo: {
+    description:
+      'Grande Projeto Nacional: o míssil balístico é uma arma nova, ainda em testes. Constrói e guarda até 2 mísseis (produção cara e lenta). Lançar exige pesquisa, guerra com o dono do alvo e uma sequência com confirmação: preparar → autorizar → lançar. Um por nação.',
+  },
 };
 
 const RESEARCH_TEXT: Partial<Record<MilitaryResearchId, Partial<Text>>> = {
@@ -143,7 +153,7 @@ const text = (epoch: boolean, base: Text, over: Partial<Text> | undefined): Text
 export const unitText = (u: UnitType, epoch: boolean): Text => ({ ...text(epoch, UNITS[u], (isSecondWar() && UNIT_TEXT_1939[u]) || UNIT_TEXT[u]), label: (epoch && isSecondWar() && UNIT_TEXT_1939[u]?.label) || unitLabelIn(u, epoch) });
 /** Nome da tropa na partida atual. */
 export const unitName = (u: UnitType): string => unitText(u, isGreatWarMatch()).label;
-export const buildingText = (b: BuildingType, epoch: boolean): Text => text(epoch, BUILDINGS[b], BUILDING_TEXT[b]);
+export const buildingText = (b: BuildingType, epoch: boolean): Text => text(epoch, BUILDINGS[b], (isSecondWar() && BUILDING_TEXT_1939[b]) || BUILDING_TEXT[b]);
 export const militaryResearchText = (id: MilitaryResearchId, epoch: boolean): Text => ({ ...text(epoch, MILITARY_RESEARCH[id], RESEARCH_TEXT[id]), label: researchLabelIn(id, epoch) });
 export const techText = (id: TechId, epoch: boolean): TechDef => (epoch ? { ...TECHNOLOGIES[id], ...TECH_TEXT[id], ...(isSecondWar() ? TECH_TEXT_1939[id] : {}), label: TECH_LABEL_1914[id] ?? TECHNOLOGIES[id].label } : TECHNOLOGIES[id]);
 

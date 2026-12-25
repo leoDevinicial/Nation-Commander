@@ -450,3 +450,11 @@ Escolha do responsável; igual para todos os países (`transport_ship~w2`; em 19
 ## 27. Falta
 Todas as tropas, veículos, aviões e navios escolhidos para 1939 estão feitos. Faltam as gravações, as peças das melhorias dessa época e a abertura do arsenal
 de 1939 na partida.
+
+## 27. Silo de Mísseis como Grande Projeto em 1939 (25/12)
+Pedido do responsável: o míssil balístico era novidade, então só na Segunda Guerra o silo deixa a aba Militares e vira **Grande Projeto**:
+um por nação, 30% da verba anual de obras além dos materiais (os mesmos), 150 s de obra (60 s no jogo normal) e anúncio a todos ao
+começar e ao concluir. No jogo normal nada muda.
+- Regra única em `projectOf(type, war)` (`PROJECTS_1939`, `shared/sim/config.ts`), lida pelo servidor, pela IA e pelo painel.
+- **Ainda não aparece na partida:** o silo e a pesquisa Mísseis balísticos entram com o arsenal de 1939. Modelo, míssil e nomes seguem os de hoje.
+- Teste: `shared/test/siloProject.test.ts`.

@@ -19,7 +19,7 @@ import { marketBuyQuote, marketQuote, marketRecover } from './market.ts';
 import { decodeNonFinite, encodeNonFinite } from './json.ts';
 import {
   BUILDINGS,
-  sizeOf, sizeIn,
+  sizeOf, projectOf, sizeIn,
   CITY,
   CHASE_REPATH_TICKS,
   MAX_REPLANS,
@@ -1834,7 +1834,8 @@ export class Simulation {
         const reason = this.placementError(slot, cmd.buildingType, cell);
         if (reason) return reason;
         const def = BUILDINGS[cmd.buildingType];
-        if (def.project && !this.isSandbox(slot) && this.national && !this.national.chargeWorks(slot, this.projectUsd(slot, cmd.buildingType), def.label))
+        const project = projectOf(cmd.buildingType, this.warOf(slot));
+        if (project && !this.isSandbox(slot) && this.national && !this.national.chargeWorks(slot, this.projectUsd(slot, cmd.buildingType), def.label))
           return 'Caixa do país sem saldo para o Grande Projeto';
         // taxa de obra crescente (05/11): do segundo edifício do tipo em diante
         const feeUsd = this.buildingUsdFor(slot, cmd.buildingType);
@@ -1846,7 +1847,7 @@ export class Simulation {
         for (let dy = 0; dy < side; dy++) for (let dx = 0; dx < side; dx++) this.zones.clearCell((cell.cy + dy) * this.map.width + cell.cx + dx);
         if (this.builders) this.staff(slot);
         this.emit({ type: 'construction_started', tick: this.tick, id: b.id, owner: slot, buildingType: b.type, pos: { ...b.pos } });
-        if (def.project && !this.isSandbox(slot)) this.emit({ type: 'world', tick: this.tick, kind: 'project', slot, buildingType: b.type, phase: 'started' });
+        if (project && !this.isSandbox(slot)) this.emit({ type: 'world', tick: this.tick, kind: 'project', slot, buildingType: b.type, phase: 'started' });
         return null;
       }
       case 'produce': {
@@ -2784,7 +2785,7 @@ export class Simulation {
 
   /** Custo em US$ de um Grande Projeto: fração do teto anual da verba de obras do país. */
   projectUsd(slot: Slot, type: BuildingType): number {
-    return Math.round((this.national?.worksCapUsd?.(slot) ?? 0) * (BUILDINGS[type].project?.usdShare ?? 0));
+    return Math.round((this.national?.worksCapUsd?.(slot) ?? 0) * (projectOf(type, this.warOf(slot))?.usdShare ?? 0));
   }
 
   /** O jogador tem este Grande Projeto pronto e de pé. */
@@ -2941,11 +2942,12 @@ export class Simulation {
     if (tech && this.national && !this.isSandbox(slot) && !this.national.techs(slot).includes(tech as never)) return `Exige a pesquisa ${techLabel(tech, this.greatWar)}`;
     if (era > this.eraOf(slot)) return `Requer ${eraPhrase(era)} (avance de era no Centro de Comando)`;
     const bdef = BUILDINGS[type];
-    if (bdef.project && this.buildings.some((b) => b.owner === slot && b.type === type)) return `${bdef.label}: só um por nação`;
+    const project = projectOf(type, this.warOf(slot));
+    if (project && this.buildings.some((b) => b.owner === slot && b.type === type)) return `${bdef.label}: só um por nação`;
     if (bdef.honor && this.buildings.some((b) => b.owner === slot && b.type === type)) return `${bdef.label}: só uma por nação`;
     if (!this.isSandbox(slot)) {
       if (bdef.minHqLevel && this.hqLevel(slot) < bdef.minHqLevel) return `Requer o Centro de Comando no nível ${bdef.minHqLevel}`;
-      if (bdef.project && this.national && this.national.worksFundUsd(slot) + 1e-6 < this.projectUsd(slot, type)) return 'Caixa do país sem saldo para o Grande Projeto';
+      if (project && this.national && this.national.worksFundUsd(slot) + 1e-6 < this.projectUsd(slot, type)) return 'Caixa do país sem saldo para o Grande Projeto';
       const fee = this.buildingUsdFor(slot, type);
       if (fee > 0 && this.national && this.national.worksFundUsd(slot) + 1e-6 < fee) return `Caixa do país sem saldo para a taxa de obra (US$ ${(fee / 1e6).toFixed(1).replace('.', ',')} mi)`;
     }
@@ -3780,7 +3782,7 @@ export class Simulation {
         if (def.territoryRadius > 0) this.territoryDirty = true;
         this.staff(b.owner);
         this.emit({ type: 'construction_completed', tick: this.tick, id: b.id, owner: b.owner, buildingType: b.type, pos: { ...b.pos } });
-        if (def.project) this.emit({ type: 'world', tick: this.tick, kind: 'project', slot: b.owner, buildingType: b.type, phase: 'completed' });
+        if (projectOf(b.type, this.warOf(b.owner))) this.emit({ type: 'world', tick: this.tick, kind: 'project', slot: b.owner, buildingType: b.type, phase: 'completed' });
       }
     }
   }
@@ -5504,7 +5506,7 @@ export class Simulation {
       builtTicks: 0,
       buildTicks: this.duration(
         owner,
-        def.buildSeconds * TICK_RATE * (this.players[owner]?.modifiers.constructionTimeMul ?? 1) * (this.bonusOf(owner).buildTimeMul ?? 1) * (this.hasProject(owner, 'nuclear_plant') ? PROJECT_FX.nuclearBuildMul : 1),
+        (projectOf(type, this.warOf(owner))?.buildSeconds ?? def.buildSeconds) * TICK_RATE * (this.players[owner]?.modifiers.constructionTimeMul ?? 1) * (this.bonusOf(owner).buildTimeMul ?? 1) * (this.hasProject(owner, 'nuclear_plant') ? PROJECT_FX.nuclearBuildMul : 1),
       ),
       queue: [],
       rally: null,

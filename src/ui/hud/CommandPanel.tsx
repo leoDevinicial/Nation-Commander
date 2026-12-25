@@ -37,6 +37,7 @@ import {
   ESCALATING_BUILDINGS,
   ESCALATING_COST_STEP,
   recruitsFor,
+  projectOf,
   type BuildingType,
   type ProducibleType,
   type Stockpile,
@@ -63,7 +64,7 @@ import { countryName } from '../../../shared/data/countries.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { buildingEffects, formatUsd as usdShort, maxLevelOf, specDef, upgradeTrack } from '../../../shared/sim/upgrades.ts';
 import { effectiveEra, effectiveMilitaryResearch, effectivePopCap, effectiveTechs, isSandboxMatch, timeText } from '../../state/sandbox.ts';
-import { buildingText, isGreatWarMatch, militaryResearchText, specText, unitText, unlockedBy, useGreatWarMatch, unitName } from '../epoch/arsenal.ts';
+import { buildingText, isGreatWarMatch, militaryResearchText, specText, unitText, unlockedBy, useGreatWarMatch, useMatchWar, unitName } from '../epoch/arsenal.ts';
 import { isAirfield } from '../../../shared/sim/air.ts';
 import { BUILDING_ERA, ERAS, NEVER, UNIT_ERA, buildingEra, unitEra, eraPhrase, eraTitle, type Era } from '../../../shared/sim/eras.ts';
 import { POWER_GEN, POWER_USE, powerUse } from '../../../shared/sim/power.ts';
@@ -166,7 +167,13 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
   const myEra = effectiveEra(players.find((p) => p.slot === mySlot));
   // Grande Guerra: o que não existe em 1914 nem aparece
   const greatWar = useGreatWarMatch();
-  const tabTypes = (t: (typeof BUILD_TABS)[number]) => t.types.filter((b) => buildingEra(b, greatWar) < NEVER);
+  const war = useMatchWar();
+  // o que só em 1939 é Grande Projeto (silo de mísseis) muda de aba
+  const tabTypes = (t: (typeof BUILD_TABS)[number]) => {
+    const moved = (b: BuildingType) => !BUILDINGS[b].project && !!projectOf(b, war);
+    const types = t.id === 'projects' ? [...t.types, ...BUILD_TABS.flatMap((o) => o.types.filter(moved))] : t.types.filter((b) => !moved(b));
+    return types.filter((b) => buildingEra(b, greatWar) < NEVER);
+  };
   const myNation = useNationalStore((s) => s.nations.find((n) => n.slot === mySlot));
   const worksCap = myNation?.works.capUsd ?? 0;
   const fund = myNation ? myNation.works.fundUsd : null;
@@ -431,15 +438,16 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
           runtime.battleOp === null &&
           tabTypes(BUILD_TABS.find((t) => t.id === buildTab)!).map((type) => {
             const def = BUILDINGS[type];
+            const project = projectOf(type, war);
             const words = buildingText(type, greatWar);
             const techMissing = def.requiresTech && !(techs as readonly string[]).includes(def.requiresTech) ? def.requiresTech : null;
             const needEra = buildingEra(type, greatWar);
             const eraMissing = needEra > myEra ? needEra : null;
             const sandbox = isSandboxMatch();
             const hqMissing = !sandbox && def.minHqLevel && hqLevel < def.minHqLevel ? def.minHqLevel : null;
-            const hasOne = !!(def.project || def.honor) && ownTypes.has(type);
-            const projectUsd = def.project ? Math.round(worksCap * def.project.usdShare) : 0;
-            const fundShort = !sandbox && def.project && fund !== null && fund < projectUsd;
+            const hasOne = !!(project || def.honor) && ownTypes.has(type);
+            const projectUsd = project ? Math.round(worksCap * project.usdShare) : 0;
+            const fundShort = !sandbox && project && fund !== null && fund < projectUsd;
             const other = hqMissing ? `QG nível ${hqMissing}` : hasOne ? 'já construído' : fundShort ? 'verba insuficiente' : null;
             // custo crescente: o preço sobe com cada edifício do mesmo tipo
             const owned = ownCounts[type] ?? 0;
@@ -477,7 +485,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
                         tone: 'warn',
                       })
                 }
-                title={`${words.label} — ${words.description}\nTempo: ${timeText(def.buildSeconds)} · Vida: ${def.maxHp}${def.workers ? ` · Trabalhadores: ${def.workers}` : ''}${def.territoryRadius ? ` · Fronteira: ${def.territoryRadius} células` : ''}${def.project ? `\nGrande Projeto: ${def.project.effect} · ${usdShort(projectUsd)} do caixa do país` : ''}${def.honor ? `\n${honorLegend(def.honor.player)}` : ''}${feeUsd > 0 ? `\nTaxa de obra: ${usdShort(feeUsd)} do caixa do país` : ''}${next ? `\nCusto crescente (+${Math.round(ESCALATING_COST_STEP * 100)}% por edifício do tipo, em recursos e em US$): você tem ${owned}; depois deste, o próximo custará ${costText(next)}${sandbox ? '' : ` + ${usdShort(buildingUsd(type, owned + 1, worksCap))}`}` : ''}${day ? `\n${dayText(day)}` : ''}`}
+                title={`${words.label} — ${words.description}\nTempo: ${timeText(project?.buildSeconds ?? def.buildSeconds)} · Vida: ${def.maxHp}${def.workers ? ` · Trabalhadores: ${def.workers}` : ''}${def.territoryRadius ? ` · Fronteira: ${def.territoryRadius} células` : ''}${project ? `\nGrande Projeto: ${project.effect} · ${usdShort(projectUsd)} do caixa do país` : ''}${def.honor ? `\n${honorLegend(def.honor.player)}` : ''}${feeUsd > 0 ? `\nTaxa de obra: ${usdShort(feeUsd)} do caixa do país` : ''}${next ? `\nCusto crescente (+${Math.round(ESCALATING_COST_STEP * 100)}% por edifício do tipo, em recursos e em US$): você tem ${owned}; depois deste, o próximo custará ${costText(next)}${sandbox ? '' : ` + ${usdShort(buildingUsd(type, owned + 1, worksCap))}`}` : ''}${day ? `\n${dayText(day)}` : ''}`}
               >
                 <CostLabel cost={cost} have={resources} compact />
                 {feeUsd > 0 && <span className={`nc-num text-[9px] leading-tight ${feeShort ? 'text-red-300' : 'text-brass-400'}`}>+{usdShort(feeUsd)}</span>}

@@ -1080,7 +1080,7 @@ export interface BuildingDef {
    * Grande Projeto Nacional: um por nação, custo extra em US$ (fração do teto anual da verba de
    * obras) e um bônus global enquanto estiver de pé (texto em `effect`).
    */
-  project?: { usdShare: number; effect: string; growth: number };
+  project?: ProjectDef;
   /** Nível mínimo do Centro de Comando para construir. */
   minHqLevel?: number;
   /** Precisa encostar na água (porto, hidrelétrica). */
@@ -2126,6 +2126,23 @@ export const CHASE_REPATH_TICKS = 10;
  * multiplicadores se aplicam uma vez, sobre os valores de referência acima (arredondados de 5
  * em 5); a armazenagem foi dobrada direto nas definições para caber os custos novos.
  */
+/** Grande Projeto Nacional (`BuildingDef.project`). `buildSeconds`: tempo de obra, quando não é o do prédio comum. */
+export interface ProjectDef {
+  usdShare: number;
+  effect: string;
+  growth: number;
+  buildSeconds?: number;
+}
+/**
+ * Construções que só na Segunda Grande Guerra são Grande Projeto (25/12, pedido do responsável): o míssil balístico era
+ * novidade. No jogo normal seguem comuns. O silo só entra na partida quando o arsenal de 1939 abrir (`epochArsenal.ts`).
+ */
+const PROJECTS_1939: Partial<Record<BuildingType, ProjectDef>> = {
+  missile_silo: { usdShare: 0.3, effect: 'Constrói e guarda até 2 mísseis balísticos', growth: 0, buildSeconds: 150 },
+};
+/** O Grande Projeto deste tipo para uma nação na guerra `war` (`Simulation.warOf`; 0 = jogo normal). */
+export const projectOf = (type: BuildingType, war: 0 | 1 | 2 = 0): ProjectDef | undefined => BUILDINGS[type].project ?? (war === 2 ? PROJECTS_1939[type] : undefined);
+
 export const ECONOMY = {
   /**
    * Tempo de obra das construções comuns (1.0: as obras eram rápidas demais; com o dobro, construir volta a ser um risco,
