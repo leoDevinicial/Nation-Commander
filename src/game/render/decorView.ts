@@ -17,6 +17,8 @@ import * as THREE from 'three';
 export const VIEW_CHUNK_CELLS = 16;
 /** Folga em volta da caixa de cada bloco (balanço das copas ao vento, arredondamento). */
 const PAD = 1.2;
+/** Abaixo de todo chão que recebe sombra (fundo da água). */
+const SHADOW_FLOOR = -4;
 
 export const enum DecorClass {
   Main = 0,
@@ -36,6 +38,7 @@ export class DecorView {
   private readonly next: Uint8Array;
   private readonly box = new THREE.Box3();
   private readonly mirrored = new THREE.Box3();
+  private readonly swept = new THREE.Box3();
   private readonly main = new THREE.Frustum();
   private readonly mainNoFar = new THREE.Frustum();
   private readonly pv = new THREE.Matrix4();
@@ -99,12 +102,33 @@ export class DecorView {
     return out.copy(this.sphere);
   }
 
+  /** A sombra de `this.box` (a caixa arrastada pela luz até abaixo do chão) passa por algo que a câmera ou o reflexo veem? */
+  private shadowSeen(sun: THREE.Vector3, mirrorY: number | null): boolean {
+    if (sun.y < 0.05) return true;
+    const b = this.swept.copy(this.box);
+    const t = Math.max(0, this.box.max.y - SHADOW_FLOOR) / sun.y;
+    const dx = -sun.x * t;
+    const dz = -sun.z * t;
+    b.min.x += Math.min(0, dx);
+    b.max.x += Math.max(0, dx);
+    b.min.z += Math.min(0, dz);
+    b.max.z += Math.max(0, dz);
+    b.min.y = Math.min(b.min.y, SHADOW_FLOOR);
+    if (this.main.intersectsBox(b)) return true;
+    if (mirrorY === null) return false;
+    const { min, max } = b;
+    this.mirrored.min.set(min.x, 2 * mirrorY - max.y, min.z);
+    this.mirrored.max.set(max.x, 2 * mirrorY - min.y, max.z);
+    return this.mainNoFar.intersectsBox(this.mirrored);
+  }
+
   /**
    * Classifica os blocos para o quadro. `camera` é a câmera do jogo (matrizes atualizadas); `mirrorY`, a altura do
    * plano da água quando o reflexo planar está ligado; `shadow`, o volume da luz do sol. `all` força tudo visível
-   * (a sonda de ambiente olha em todas as direções). Devolve true se alguma classe mudou.
+   * (a sonda de ambiente olha em todas as direções). `sun` (direção para o sol) descarta os blocos cuja sombra não cai
+   * em nada que a câmera ou o reflexo mostram (25/12). Devolve true se alguma classe mudou.
    */
-  classify(camera: THREE.Camera | null, mirrorY: number | null, shadow: THREE.Frustum | null, all = false): boolean {
+  classify(camera: THREE.Camera | null, mirrorY: number | null, shadow: THREE.Frustum | null, all = false, sun: THREE.Vector3 | null = null): boolean {
     const n = this.cls.length;
     if (all || !camera) this.next.fill(DecorClass.Main);
     else {
@@ -132,7 +156,7 @@ export class DecorView {
             this.mirrored.max.set(a[o + 3]!, 2 * mirrorY - a[o + 1]!, a[o + 5]!);
             if (this.mainNoFar.intersectsBox(this.mirrored)) k = DecorClass.Mirror;
           }
-          if (k === DecorClass.None && shadow && shadow.intersectsBox(this.box)) k = DecorClass.Other;
+          if (k === DecorClass.None && shadow && shadow.intersectsBox(this.box) && (!sun || this.shadowSeen(sun, mirrorY))) k = DecorClass.Other;
         }
         this.next[c] = k;
       }

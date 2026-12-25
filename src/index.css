@@ -141,12 +141,25 @@ select {
   clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
   filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.35));
 }
+/*
+ * Fica no lugar do `backdrop-filter` que a `.nc-frame-in` tinha (25/12): o recorte da moldura isola o fundo, então o
+ * desfoque nunca via o jogo, só repetia o degradê da própria moldura, e custava uma leitura da tela por quadro em cada
+ * painel. Mesmas cores, com a saturação de 1,15 que ele aplicava: a aparência é a mesma.
+ */
+.nc-frame::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  background: linear-gradient(160deg, rgb(199 212 229 / 0.24), rgb(199 212 229 / 0.1) 40%, rgb(233 181 61 / 0.3)) -1px -1px / calc(100% + 2px) calc(100% + 2px) no-repeat;
+  clip-path: polygon(calc(var(--cut) - 0.5px) 0, 100% 0, 100% calc(100% - var(--cut) + 0.5px), calc(100% - var(--cut) + 0.5px) 100%, 0 100%, 0 calc(var(--cut) - 0.5px));
+  pointer-events: none;
+}
 .nc-frame-in {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
   background: linear-gradient(180deg, rgb(18 24 33 / 0.92), rgb(10 14 20 / 0.86));
-  backdrop-filter: blur(10px) saturate(1.15);
   clip-path: polygon(calc(var(--cut) - 0.5px) 0, 100% 0, 100% calc(100% - var(--cut) + 0.5px), calc(100% - var(--cut) + 0.5px) 100%, 0 100%, 0 calc(var(--cut) - 0.5px));
 }
 .nc-frame-in::before {

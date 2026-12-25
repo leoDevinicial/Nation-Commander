@@ -10,6 +10,7 @@ import { asphaltTexture, dirtTexture, grassTexture, rockTexture } from './textur
 import { C, PartBuilder } from './models/kit.ts';
 import { decorKept } from './decorThinning.ts';
 import { DecorView, compactInstances, countFor } from './decorView.ts';
+import { BACKDROP_ORDER, WetBlocks, chunkedMesh, disposeChunks } from './chunkedMesh.ts';
 import { detailedTrees } from './Trees.ts';
 import { proceduralRocks, type RockInstance } from './Rocks.ts';
 import { cellHeight, mountainDepth, snowAt } from './relief.ts';
@@ -165,7 +166,7 @@ function groundMaterial(
  * Relevo além dos limites do mapa: planície que sobe em morros e montanhas, desaparecendo na
  * neblina do horizonte. Só cenário — fora da área jogável.
  */
-function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispose: () => void }[], desert = false, climate: GroundClimate | null = null): THREE.Mesh {
+function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispose: () => void }[], desert = false, climate: GroundClimate | null = null): THREE.Object3D {
   const W = map.width * map.cellSize;
   const H = map.height * map.cellSize;
   const ext = 260;
@@ -232,9 +233,11 @@ function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispos
       shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.65; reflectedLight.indirectSpecular *= 0.65;');
     };
   }
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.receiveShadow = true;
-  disposables.push(geo, mat);
+  const mesh = chunkedMesh(geo, mat, 110, 0.5, (m) => {
+    m.receiveShadow = true;
+    m.renderOrder = BACKDROP_ORDER.skirt;
+  });
+  disposables.push(geo, mat, { dispose: () => disposeChunks(mesh) });
   return mesh;
 }
 
@@ -303,7 +306,7 @@ export interface TerrainHandle {
    * (matrizes atualizadas) e o volume da sombra do sol. `all` deixa tudo visível (sonda de ambiente). Devolve true se
    * os buffers mudaram.
    */
-  cullDecor: (camera: THREE.Camera, shadow: THREE.Frustum | null, all?: boolean) => boolean;
+  cullDecor: (camera: THREE.Camera, shadow: THREE.Frustum | null, all?: boolean, sun?: THREE.Vector3 | null) => boolean;
   dispose: () => void;
 }
 
@@ -422,11 +425,14 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   geo.setAttribute('aSand', new THREE.BufferAttribute(sand, 1));
   geo.computeVertexNormals();
   const { mat: groundMat, repaint, sand: sandField } = groundMaterial(map, quality, disposables, tint, desert, climate);
-  const ground = new THREE.Mesh(geo, groundMat);
-  ground.receiveShadow = true;
+  // em blocos (25/12): só os que cada passe enxerga são processados; os vértices são os mesmos para todos
+  const ground = chunkedMesh(geo, groundMat, 16 * map.cellSize, 1.5, (m) => {
+    m.receiveShadow = true;
+    m.renderOrder = BACKDROP_ORDER.ground;
+  });
   ground.name = 'ground';
   group.add(ground);
-  disposables.push(geo, groundMat);
+  disposables.push(geo, groundMat, { dispose: () => disposeChunks(ground) });
   group.add(buildSkirt(map, quality, disposables, desert, climate));
 
   // alturas do chão para a água: profundidade real, ondas calmas no raso e margem sem corte
@@ -440,6 +446,8 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   group.add(water.mesh);
   if (climate) group.add(outerSea(W, H, water.mesh.position.y, disposables));
   disposables.push(water);
+  // água só quando há algum trecho dela no quadro (25/12); com ondas na malha (Ultra) ela sobe acima da margem: sempre
+  const wet = waves ? null : new WetBlocks(heights, map.width * sub + 1, map.height * sub + 1, map.cellSize / sub, water.mesh.position.y, 4 * sub);
 
   // leito das estradas (16/12, 1.8.38): a malha guarda a altura original (`heights`) e a de agora (`live`); a estrada,
   // a poça de petróleo e o trânsito leem `live`, a mesma superfície desenhada
@@ -607,12 +615,13 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
     }
     return changed;
   };
-  const cullDecor = (camera: THREE.Camera, shadow: THREE.Frustum | null, all = false): boolean => {
+  const cullDecor = (camera: THREE.Camera, shadow: THREE.Frustum | null, all = false, sun: THREE.Vector3 | null = null): boolean => {
+    if (!all && wet) water.show(wet.inView(camera));
     const refl = water.reflection;
     const planar = !!refl && !refl.sky && water.mesh.visible;
     viewCam = camera;
     mirrorCam = planar ? (water.mesh as Reflector).getReflectionCamera(camera) : null;
-    if (!view.classify(camera, planar ? water.mesh.position.y : null, shadow, all)) return false;
+    if (!view.classify(camera, planar ? water.mesh.position.y : null, shadow, all, sun)) return false;
     for (const t of tracks) compact(t);
     return true;
   };
