@@ -1,4 +1,5 @@
 import { u35 } from './epochSubmarine.ts';
+import { typeXXI } from './epochSubmarineXXI.ts';
 import { disposeMachineGun, vickers, type MachineGunModel } from './epochMachineGun.ts';
 import { wickes } from './epochDestroyer.ts';
 import { castleTrawler, riverClyde, xLighter } from './epochMerchant.ts';
@@ -16,8 +17,10 @@ import { PILOT_PITCH, tire, trackGear, trackIdler, trackLinks, trackRoadWheel, t
 import { pershing } from './epochPershing.ts';
 import { renaultFt17 } from './epochTank.ts';
 import { delaunayBelleville } from './epochArmoredCar.ts';
+import { humber } from './epochHumber.ts';
 import { daimlerLorry, kruppDaimler } from './epochAaTruck.ts';
 import { siegeHowitzer } from './epochSiegeGun.ts';
+import { fieldHowitzer, fieldTruck } from './epochFieldHowitzer.ts';
 import { minasGeraes, type MainBattery } from './epochBattleship.ts';
 import type { TrackLoop } from './trackLoop.ts';
 import { towedClassic, towedModern, towTruckClassic, towTruckModern, disposeTowedGun, type TowedGun } from './towedGuns.ts';
@@ -193,10 +196,10 @@ const armyFor = (type: UnitType, era: number, owner?: number): EpochArmy | null 
 /** Veículos próprios da Grande Guerra, por guerra (1 = 1914, 2 = 1939): os mesmos para todos os países. */
 const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => BuiltUnit>>>> = {
   tank: { 1: () => pilotUnit(renaultFt17()), 2: () => pilotUnit(pershing()) },
-  apc: { 1: () => pilotUnit(delaunayBelleville()) },
+  apc: { 1: () => pilotUnit(delaunayBelleville()), 2: () => pilotUnit(humber()) },
   mobile_aa: { 1: () => pilotUnit(kruppDaimler()) },
-  towed_artillery: { 1: siegeUnit },
-  submarine: { 1: u35 },
+  towed_artillery: { 1: siegeUnit, 2: fieldUnit },
+  submarine: { 1: u35, 2: typeXXI },
   frigate: { 1: wickes },
   cargo_ship: { 1: riverClyde },
   fishing_boat: { 1: castleTrawler },
@@ -309,6 +312,12 @@ function towedUnit(modern: boolean): BuiltUnit {
 function siegeUnit(): BuiltUnit {
   const { pintle, tailgate, ...truck } = daimlerLorry();
   return { ...pilotUnit(truck), shot: 'howitzer', towed: { gun: siegeHowitzer(), pintle, tailgate, modern: false } };
+}
+
+/** 10,5 cm leFH 18M (Segunda Grande Guerra) puxado pelo caminhão de três toneladas. */
+function fieldUnit(): BuiltUnit {
+  const { pintle, tailgate, ...truck } = fieldTruck();
+  return { ...pilotUnit(truck), shot: 'howitzer', towed: { gun: fieldHowitzer(), pintle, tailgate, modern: false } };
 }
 
 // ------------------------------------------------------------------ infantaria

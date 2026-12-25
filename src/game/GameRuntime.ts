@@ -242,6 +242,10 @@ const EPOCH_ENGINES: Partial<Record<string, EngineClass>> = {
   'towed_artillery~w1': 'epoch_wheeled',
   'frigate~w1': 'destroyer',
   'submarine~w1': 'uboat',
+  // blindado, caminhão e submarino de 1939: som provisório, até chegarem as gravações
+  'apc~w2': 'epoch_wheeled',
+  'towed_artillery~w2': 'epoch_wheeled',
+  'submarine~w2': 'uboat',
 };
 /** Quanto o motor do T26 Pershing segue ligado depois de parar (um pátio cheio de tanques não ronca para sempre). */
 const PERSHING_IDLE_MS = 10_000;
@@ -5043,7 +5047,7 @@ export class GameRuntime {
             : attacker.visual.type === 'towed_artillery'
               ? attacker.visual.towedVariant === 'modern'
                 ? 'towed_m777'
-                : this.isEpoch
+                : attacker.visual.modelKey === 'towed_artillery~w1'
                   ? 'siege_howitzer'
                   : 'towed_d30'
               : attacker.visual.type === 'mobile_aa'
@@ -5063,7 +5067,7 @@ export class GameRuntime {
                     : attacker.visual.type === 'rocket_artillery'
                       ? 'cannon'
                       : attacker.visual.type === 'apc'
-                        ? this.isEpoch
+                        ? attacker.visual.modelKey === 'apc~w1'
                           ? 'belleville_mg'
                           : 'apc_gun'
                         : attacker.visual.type === 'frigate'
@@ -5096,7 +5100,7 @@ export class GameRuntime {
         }
         audio.playAt(sound, e.from.x, e.from.y);
         // o torpedo explode na água junto ao alvo (a gravação já começa ~1 s depois)
-        if (sound === 'torpedo') audio.playAt(attacker?.visual.modelKey === 'submarine~w1' ? 'u35_hit' : 'torpedo_hit', e.to.x, e.to.y);
+        if (sound === 'torpedo') audio.playAt(attacker?.visual.modelKey.startsWith('submarine~w') ? 'u35_hit' : 'torpedo_hit', e.to.x, e.to.y);
         break;
       }
       case 'salvo_impact':

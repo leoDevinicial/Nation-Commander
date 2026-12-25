@@ -49,7 +49,7 @@ export interface TowedGun {
   /** Sapata do macaco central (clássica): desce até o chão montada e sobe `footTravel` na marcha. */
   foot: { layers: ModelLayers; travel: number } | null;
   /** Rodas (pneus do kit, `tires` = lado -z e +z), com o eixo em `axle`; montada, o eixo sobe `raise`, ou as rodas saem e ficam deitadas em ±z (`aside`: x, z). */
-  wheels: { axle: V3; r: number; w: number; z: number; raise: number; tires: [THREE.BufferGeometry, THREE.BufferGeometry]; aside?: [number, number] };
+  wheels: { axle: V3; r: number; w: number; z: number; raise: number; tires: [THREE.BufferGeometry, THREE.BufferGeometry]; aside?: [number, number]; /** Roda de tinta e madeira próprias (época): sem a lama da rodagem, que clareava os raios. */ painted?: boolean };
   /** Quanto a carreta anda acima da pose montada (a peça sem rodas próprias desce ao chão para atirar). */
   lift?: number;
   /** Pernas: dobradiça, rumo (em torno do vertical) e inclinação montada e na marcha; a geometria aponta para -x. `stow`: recolhe na direção da carreta (-x) ao montar. */
@@ -68,6 +68,8 @@ export interface TowedGun {
   jolt?: number;
   /** Setor de tiro da parte de cima em volta da carreta (π = gira inteira). */
   arc: number;
+  /** Alvo além do setor: a guarnição gira a carreta inteira até ele (peça de pernas abertas que a simulação deixa atirar em volta). */
+  shift?: boolean;
   /**
    * Postos da guarnição montada, no referencial da parte de cima (acompanham o giro): x, z e o rumo para onde olham.
    * Pela ordem em que saem quando a peça perde gente (o chefe da peça fica por último).

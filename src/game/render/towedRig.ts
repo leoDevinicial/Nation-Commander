@@ -36,6 +36,8 @@ const CREW_SPEED = 1.15;
 const CREW_SCALE = 0.72;
 /** Giro do cano em volta da carreta montada (rad/s). */
 const TRAVERSE_RATE = 0.9;
+/** Giro da carreta inteira pela guarnição (rad/s). */
+const SHIFT_RATE = 1.1;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const tmpV = new THREE.Vector3();
@@ -191,7 +193,7 @@ export class TowedRig {
     }
     gun.wheels.tires.forEach((geo, i) => {
       // rodas da época sem a lama da rodagem, que clareava os raios (como nos outros veículos de 1914)
-      const own = !!gun.wheels.aside;
+      const own = !!gun.wheels.aside || !!gun.wheels.painted;
       const w = new THREE.Mesh(geo, eraUnitCamoMaterial(era, own ? true : 'gear'));
       if (own) w.userData.unitBody = w.userData.raised = true;
       else w.userData.gear = true;
@@ -220,7 +222,7 @@ export class TowedRig {
     this.ammo.visible = false;
     this.carriage.add(this.ammo);
     this.ell = Math.abs(gun.hitch[0] - gun.wheels.axle[0]);
-    if (gun.arc < Math.PI - 1e-3) this.fan = sectorFan(unitWeapon('towed_artillery', modern ? 4 : 1).range, gun.arc);
+    if (gun.arc < Math.PI - 1e-3 && !gun.shift) this.fan = sectorFan(unitWeapon('towed_artillery', modern ? 4 : 1).range, gun.arc);
     if (this.fan) {
       this.fan.visible = false;
       this.carriage.add(this.fan);
@@ -316,6 +318,8 @@ export class TowedRig {
       this.dropPhi = this.phi;
       this.dropTruck = truckYaw;
       this.park.set(0, 0);
+      this.turned = 0;
+      this.turning = false;
     } else {
       this.hooked = false;
     }
@@ -329,7 +333,15 @@ export class TowedRig {
       pitch = this.pitch * (1 - smoothstep(0, 0.18, d));
       const aimPhi = this.layAim ?? this.dropPhi;
       const s1 = smoothstep(SWING.from, SWING.to, d);
-      this.phi = this.dropPhi + wrap(aimPhi - this.dropPhi) * s1;
+      // alvo fora do setor do cano: a guarnição ergue as pernas e gira a carreta, devagar, até ele caber
+      if (g.shift && f.aim !== null && d > 0.98) {
+        const over = wrap(f.aim - aimPhi - this.turned);
+        const past = Math.abs(over) > g.arc * 0.9 ? over : 0;
+        if (past) this.turning = true;
+        if (Math.abs(over) < 0.05) this.turning = false;
+        if (this.turning) this.turned += THREE.MathUtils.clamp(over, -SHIFT_RATE * dt, SHIFT_RATE * dt);
+      }
+      this.phi = this.dropPhi + (wrap(aimPhi - this.dropPhi) + this.turned) * s1;
       const p = smoothstep(PARK.from, PARK.to, d) * PARK.dist;
       const parkWas = this.park.length();
       this.park.set(Math.cos(this.dropTruck) * p, Math.sin(this.dropTruck) * p);
@@ -387,6 +399,9 @@ export class TowedRig {
   private lastAx: number | undefined;
   private lastAz: number | undefined;
   private relAim: number | undefined;
+  /** Quanto a guarnição já girou a carreta montada além do rumo da montagem (`TowedGun.shift`). */
+  private turned = 0;
+  private turning = false;
 
   /** Pose das partes para a montagem `d` (pernas, rodas, sapata, cano, munição, recuo). */
   private pose(d: number): void {

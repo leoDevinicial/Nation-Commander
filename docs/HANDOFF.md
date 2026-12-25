@@ -27,6 +27,9 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**25/12 (Segunda Guerra: Humber, leFH 18M e Tipo XXI):** blindado, obuseiro (com caminhão próprio) e submarino de 1939 (`docs/VEICULOS_EPOCA.md`, seção 18). Sons
+provisórios. **Não publicar** (surpresa). Faltam de 1939: caça, reconhecimento, antiaérea e os outros navios.
+
 **25/12 (Segunda Guerra: T26 Pershing, B-17 e STG44):** tanque e bombardeiro de 1939, com os sons (`docs/VEICULOS_EPOCA.md`, seções 15 e 16), e as armas da infantaria (STG44) e do atirador (Mosin-Nagant 91/30) (`docs/INFANTARIA_EPOCA.md`, seção 3; sons provisórios). O responsável manda os
 próximos modelos aos poucos. **Não publicar** (atualização surpresa).
 Depois: BAR nas Forças Especiais de 1939 (`barRifle`, fogo contínuo `BAR_FIRE`), Panzerschreck no antitanque e M1 Garand nos engenheiros, todos com som provisório; das Forças Especiais, a tropa só entra na partida com o arsenal de 1939, ainda por fazer.

@@ -327,5 +327,21 @@ Pela foto e pelo desenho técnico enviados pelo responsável (versão G, com a t
   (`Effects.epoch`); `wreck` é o estouro do veículo, com fumaça preta de óleo e o fogo que fica.
 - Só no modo e só visual; navios e prédios seguem como estavam.
 
-## 18. Falta
+## 18. Blindado, obuseiro e submarino de 1939 (25/12)
+Pelas fotos e pelo desenho enviados pelo responsável. Um só de cada para todos os países, chaves `apc~w2`, `towed_artillery~w2` e
+`submarine~w2`; a sala ainda só abre em 1914. Círculos, números e letreiros das referências **não entraram**. Regras iguais às do jogo.
+Testes em `src/test/veiculos39Epoca.test.ts`. Tintas lisas e a roda de campanha comum em `render/models/epochKit39.ts`.
+- **Humber** (`epochHumber.ts`): quatro rodas grandes de garras grossas, casco em cunha com a caixa do motorista, torre larga e baixa com
+  cano fino e quebra-chamas em funil, venezianas do motor em degraus atrás, para-lamas em ângulo e caixotes entre as rodas. Movimento
+  próprio (`combat_car`). Cor da nação na tampa do motor, nos caixotes e na torre.
+- **10,5 cm leFH 18M** (`epochFieldHowitzer.ts`): freio de boca de duas janelas, recuperador por cima e calha por baixo do cano, escudo alto
+  com corcova e abas, rodas de doze raios de madeira. Viaja e atira sobre as próprias rodas: na marcha vai de cano para trás; montado, as
+  pernas abrem e as pás cravam. O cano gira 28° para cada lado; além disso a guarnição gira a carreta inteira (`TowedGun.shift`),
+  porque a regra deixa a peça atirar em volta. Puxado por um caminhão de três toneladas de capô e lona (`fieldTruck`), movimento `field_truck`.
+- **U-boat Tipo XXI** (`epochSubmarineXXI.ts`): casco em malha de seções próprias (`loft`), costado inclinado, proa cheia, popa em ponta, torre
+  fechada de frente em pé e costas em curva, sem canhão nem cabos. Viaja na superfície e mergulha para atacar, como o U-35.
+- **Sons provisórios** até chegarem gravações: motor dos veículos de 1914, tiro do blindado do jogo (`apc_gun`), tiro do obuseiro
+  clássico (`towed_d30`), motor e torpedo do U-35.
+
+## 19. Falta
 As outras versões de 1939 e as peças das melhorias dessa época.
