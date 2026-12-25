@@ -11,7 +11,7 @@ export const GRAPHICS_PRESETS: readonly GraphicsPreset[] = ['low', 'balanced', '
  * efeitos, modelos, água…). O ajuste aprendido pelo KGPS em cada aparelho vale só para a mesma
  * versão (ver `profileKey`), para não reaplicar ajustes de um visual antigo.
  */
-export const GRAPHICS_REVISION = 3;
+export const GRAPHICS_REVISION = 4;
 
 /** Presets que pedem confirmação (aviso de desempenho) antes de serem ativados. */
 export const HEAVY_PRESETS: readonly GraphicsPreset[] = ['ultraplus'];

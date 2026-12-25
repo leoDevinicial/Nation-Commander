@@ -522,6 +522,8 @@ function uniforms(): Record<string, THREE.IUniform> {
 
 export interface WaterHandle {
   mesh: THREE.Mesh;
+  /** Há água no quadro? Escondida, o reflexo também não é desenhado; ao voltar, é refeito no mesmo quadro. */
+  show(on: boolean): void;
   update(time: number): void;
   dispose(): void;
   /**
@@ -565,6 +567,7 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
   let mesh: THREE.Mesh;
   let material: THREE.ShaderMaterial;
   let reflection: WaterHandle['reflection'] = null;
+  let restart = () => {};
   if (mode === 'planar') {
     const reflector = new Reflector(geo, {
       textureWidth: opts.reflectionSize ?? 512,
@@ -581,6 +584,7 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
     let interval = 1;
     let frame = 0;
     let sky = false;
+    restart = () => (frame = 0);
     reflector.onBeforeRender = (renderer, scene, camera, geometry, mat, group) => {
       if (!sky && frame++ % interval === 0) draw(renderer, scene, camera, geometry, mat, group);
     };
@@ -655,6 +659,10 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
   };
   return {
     mesh,
+    show: (on) => {
+      if (on && !mesh.visible) restart();
+      mesh.visible = on;
+    },
     reflection,
     waves,
     setFoam,

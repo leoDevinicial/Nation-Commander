@@ -1,3 +1,4 @@
+import { BACKDROP_ORDER } from './chunkedMesh.ts';
 import * as THREE from 'three';
 import { GRADE_GLSL } from './materials.ts';
 
@@ -101,7 +102,8 @@ export function createSky(radius: number): THREE.Mesh {
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16), mat);
   sky.frustumCulled = false;
-  sky.renderOrder = -1;
+  // por último entre os sólidos (25/12): já fica na profundidade máxima (`xyww`), então só pinta onde nada cobriu
+  sky.renderOrder = BACKDROP_ORDER.sky;
   return sky;
 }
 

@@ -71,6 +71,7 @@ import { DESERT_SKY } from './render/desertScape.ts';
 import { cloudShadowTexture, disposeTextures, grimeTexture, windowTexture } from './render/textures.ts';
 import { disposeEquipmentModels, UnitVisual } from './render/UnitVisuals.ts';
 import { SquadBatch } from './render/SquadBatch.ts';
+import { SolidBatch } from './render/SolidBatch.ts';
 import { PostFx } from './render/PostFx.ts';
 import { CitizenLayer } from './render/CitizenLayer.ts';
 import { CargoLayer, disposeCargoModels } from './render/CargoLayer.ts';
@@ -594,6 +595,9 @@ export class GameRuntime {
     this.citizens = new CitizenLayer(this.map, this.mySlot, (x, z) => this.groundHeight(x, z), this.desertTradition(this.mySlot));
     this.scene.add(this.citizens.group);
     this.scene.add(this.squads.group);
+    this.scene.add(this.solids.group);
+    // matrizes de mundo uma vez por quadro (`cullUnits`), e não de novo em cada passe (reflexo, cena, medição)
+    this.scene.matrixWorldAutoUpdate = false;
     this.scene.add(this.cargo.group);
     this.effects = new Effects(this.scene, opts.profile.maxEffects, opts.profile.dynamicLights, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic');
     this.effects.onExplosion = (at, big) => this.blastShake(at, big);
@@ -2197,7 +2201,7 @@ export class GameRuntime {
       sun.shadow.updateMatrices(sun);
       shadow = sun.shadow.getFrustum();
     }
-    this.terrain.cullDecor(this.camera, shadow);
+    this.terrain.cullDecor(this.camera, shadow, false, sun ? this.sunVec.subVectors(sun.position, sun.target.position).normalize() : null);
   }
 
   private updateFog(): void {
@@ -2931,6 +2935,7 @@ export class GameRuntime {
         models.add(v.group);
         const sq = v.toBatch();
         if (sq) this.squads.prepare(sq);
+        else this.solids.prepare(v.group);
       } catch {
         // modelo indisponível: segue com os outros
       }
@@ -3385,6 +3390,9 @@ export class GameRuntime {
 
   /** Esquadras de toda a cena, em lote. */
   private readonly squads = new SquadBatch();
+  /** Veículos e navios de toda a cena, em lote (25/12). */
+  private readonly solids = new SolidBatch();
+  private readonly sunVec = new THREE.Vector3();
   private readonly viewM = new THREE.Matrix4();
   private readonly viewFrustum = new THREE.Frustum();
   private readonly viewSphere = new THREE.Sphere();
@@ -3400,18 +3408,27 @@ export class GameRuntime {
       // selecionada: o anel e o leque de tiro podem alcançar o quadro; descendo de paraquedas: a cúpula fica bem acima
       v.setOffscreen(!this.selection.has(t.snap.id) && t.snap.descent === undefined && !this.viewFrustum.intersectsSphere(this.viewSphere));
     }
+    this.scene.updateMatrixWorld();
     // soldados: peças iguais de todas as tropas numa chamada só (as que estão caindo também)
     const batch = this.squads;
+    const solids = this.solids;
     batch.begin();
+    solids.begin();
     for (const t of this.units.values()) {
-      const s = t.visual.offscreen ? null : t.visual.toBatch();
+      if (t.visual.offscreen) continue;
+      const s = t.visual.toBatch();
       if (s) batch.add(s);
+      solids.add(t.visual.group);
     }
     for (const v of this.dying) {
       const s = v.toBatch();
       if (s) batch.add(s);
+      this.viewSphere.center.copy(v.group.position);
+      this.viewSphere.radius = CULL_RADIUS.naval;
+      if (this.viewFrustum.intersectsSphere(this.viewSphere)) solids.add(v.group);
     }
     batch.end();
+    solids.end();
   }
 
   minimapData() {
@@ -5901,6 +5918,7 @@ export class GameRuntime {
     this.postFx?.dispose();
     this.citizens.dispose();
     this.squads.dispose();
+    this.solids.dispose();
     this.exposure?.dispose();
     this.probe?.dispose();
     this.selectionBox.remove();
