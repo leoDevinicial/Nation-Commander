@@ -435,5 +435,18 @@ Escolha do responsável (HMS King George V, configuração de 1940, com catapult
   bandeira, número nem símbolo. Fumaça rala (`oilFired`): queimava óleo.
 - **Sons provisórios:** motor e canhões do Minas Geraes. Testes em `src/test/kingGeorgeEpoca.test.ts`.
 
-## 26. Falta
-As outras versões de 1939 e as peças das melhorias dessa época.
+## 26. Lancha de desembarque de 1939: LCVP Higgins (`render/models/epochHiggins.ts`, 25/12)
+Escolha do responsável; igual para todos os países (`transport_ship~w2`; em 1914 segue o X-Lighter). Na tela, "Lancha de Desembarque".
+- **Medidas:** 11,05 por 3,30 m ([Wikipédia](https://en.wikipedia.org/wiki/LCVP_(United_States))); no jogo, 3,4 por 1,07. Produzida de 1943 a 1945. Leva 10 tropas a pé e 10
+  veículos porque a regra do jogo leva (a real levava 36 soldados ou um jipe).
+- **Das fotos e do desenho:** porão aberto com cavernas, costado reto, rampa inteira na proa, caixa do motor no meio, timoneiro a bombordo, duas cubas
+  redondas de metralhadora no convés de ré, guincho, cabos e defensas penduradas. O piso fica acima da água do jogo (o real fica abaixo).
+- **Rampa** (`UnitModel.ramp`, `UnitVisual.updateRamp`): peça à parte. Na simulação o navio chega contornando a costa e para de lado; por isso, parada a até
+  6 de distância da terra, a lancha vira a proa para a praia (`findBeach`, só no desenho) e baixa a rampa; ao andar, recolhe. Nenhuma regra lê esse rumo, e ele não
+  depende da carga (que só o dono vê). O desenho não aproxima o casco: quando a parada é longe, sobra água entre a rampa e a areia.
+- As metralhadoras são só visuais (o transporte não ataca). Cor da nação: borda do costado, lona do motor e topo da rampa. Sem número, letra nem símbolo.
+- **Som provisório:** o motor naval do jogo. Testes em `src/test/higginsEpoca.test.ts` (inclui desembarques de verdade na simulação).
+
+## 27. Falta
+Todas as tropas, veículos, aviões e navios escolhidos para 1939 estão feitos. Faltam as gravações, as peças das melhorias dessa época e a abertura do arsenal
+de 1939 na partida.

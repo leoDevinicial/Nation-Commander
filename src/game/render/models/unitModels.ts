@@ -3,6 +3,7 @@ import { changrila } from './epochChangrila.ts';
 import { typeXXI } from './epochSubmarineXXI.ts';
 import { disposeMachineGun, vickers, type MachineGunModel } from './epochMachineGun.ts';
 import { wickes } from './epochDestroyer.ts';
+import { higgins, type BowRamp } from './epochHiggins.ts';
 import { kingGeorgeV } from './epochKingGeorgeV.ts';
 import { thistlegorm } from './epochThistlegorm.ts';
 import { yukikaze } from './epochYukikaze.ts';
@@ -70,6 +71,8 @@ export interface UnitModel {
   launchers?: V3[];
   /** Torres principais do encouraçado (`epochBattleship.ts`): cada uma gira no seu setor e recua sozinha. */
   battery?: MainBattery;
+  /** Rampa de proa da lancha de desembarque (`epochHiggins.ts`): baixa com o barco parado junto da costa. */
+  ramp?: BowRamp;
   /** Bocas das chaminés (navio a vapor): soltam fumaça de carvão, mais andando. */
   funnels?: V3[];
   /** Saída do escapamento no casco (motores de 1914): sopro de fumaça, forte na arrancada. */
@@ -211,7 +214,7 @@ const EPOCH_VEHICLES: Partial<Record<UnitType, Partial<Record<1 | 2, () => Built
   cargo_ship: { 1: riverClyde, 2: thistlegorm },
   battleship: { 1: minasGeraes, 2: kingGeorgeV },
   fishing_boat: { 1: castleTrawler, 2: changrila },
-  transport_ship: { 1: xLighter },
+  transport_ship: { 1: xLighter, 2: higgins },
 };
 const epochVehicle = (type: UnitType, era: number, owner?: number): { war: 1 | 2; build: () => BuiltUnit } | null => {
   const war = epochArmyOf(owner, era)?.war;
@@ -258,7 +261,7 @@ export function unitModel(type: UnitType, era = 1, owner?: number): UnitModel {
 
 export function disposeUnitModels(): void {
   for (const m of cache.values()) {
-    for (const l of [m.hull, m.turret, m.pod?.layers, m.battery?.house, m.battery?.guns, m.battery?.second?.house, m.battery?.second?.guns, ...(m.guns ?? []).map((g) => g.layers)]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
+    for (const l of [m.hull, m.turret, m.pod?.layers, m.battery?.house, m.battery?.guns, m.battery?.second?.house, m.battery?.second?.guns, m.ramp?.layers, ...(m.guns ?? []).map((g) => g.layers)]) if (l) for (const g of [l.body, l.accent, l.glass]) g.dispose();
     for (const l of m.motion.treads?.links ?? []) {
       l.top.dispose();
       l.bottom.dispose();

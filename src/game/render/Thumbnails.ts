@@ -48,6 +48,13 @@ function unitPieces(g: THREE.Group, type: UnitType, add: AddLayers, body: THREE.
     house.add(guns);
     g.add(house);
   }
+  if (m.ramp) {
+    const ramp = new THREE.Group();
+    ramp.position.set(...m.ramp.hinge);
+    ramp.rotation.z = m.ramp.up;
+    add(ramp, m.ramp.layers);
+    g.add(ramp);
+  }
   if (m.pod) {
     // casulo de foguetes erguido, como no disparo
     const pod = new THREE.Group();

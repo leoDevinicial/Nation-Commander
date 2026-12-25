@@ -57,6 +57,11 @@ const UNIT_TEXT_1939: Partial<Record<UnitType, Partial<Text>>> = {
       'Tanque com uma caixa de foguetes sobre a torre: salvas de 12 foguetes com dano em área, que arrasam construções e grupos de tropas de longe. Não atira em alvos a menos de 7 de distância e não se aproxima das construções inimigas. Frágil e lento para recarregar.',
   },
   mobile_aa: { description: 'Chassi de lagartas com quatro canhões de 20 mm numa torre aberta: acompanha as tropas e derruba aeronaves inimigas por perto.' },
+  transport_ship: {
+    label: 'Lancha de Desembarque',
+    description:
+      'Lancha de desembarque de costado baixo, com a rampa inteira na proa: leva até 10 tropas a pé e 10 veículos pelo mar e, parada junto da costa, vira para a praia e baixa a rampa. Selecione as tropas e clique com o botão direito na lancha para embarcar; com ela selecionada, botão direito na terra para desembarcar na costa. Não ataca: escolte-a. Afundada, a carga se perde. Inspirada na LCVP Higgins, usada nos desembarques de 1943 a 1945.',
+  },
   battleship: {
     description:
       'O navio mais forte da Segunda Grande Guerra: dez canhões pesados em três torres (duas quádruplas e uma dupla), blindagem grossa e longo alcance. Afunda outros navios e bombardeia construções na costa (não atira em tropas em terra). Lento e caro; não atinge submarinos nem aviões: leve escolta. Inspirado no King George V, encouraçado britânico de 1940.',

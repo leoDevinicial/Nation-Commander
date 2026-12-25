@@ -404,6 +404,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Pesqueiro Changri-lá em `epochChangrila.ts` (`fishing_boat~w2`; homenagem, medidas e cores do acórdão 812/1943; foi afundado em 1943, depois de o Brasil entrar na guerra: nunca dizer que a causou; seção 23).
   Cargueiro Thistlegorm em `epochThistlegorm.ts` (`cargo_ship~w2`; carga ferroviária no convés, peça da popa sob lona; seção 24).
   Encouraçado King George V em `epochKingGeorgeV.ts` (`battleship~w2`; torres quádrupla e dupla por `MainBattery.second`, sempre via `turretOf`; sons do Minas Geraes; seção 25).
+  Lancha de desembarque LCVP Higgins em `epochHiggins.ts` (`transport_ship~w2`; rampa `UnitModel.ramp`: parada junto da costa, vira para a praia e baixa, só no desenho; seção 26).
   Lança-foguetes T40 Whizbang em `epochWhizbang.ts` (`rocket_artillery~w2`; só entra com o arsenal de 1939; seção 21); rodagem comum em `epochTracks39.ts`.
   Blindado Delaunay-Belleville em `epochArmoredCar.ts`; paleta, rebites e pintura comuns em `epochVehicleKit.ts`.
   Caça Sopwith Snipe em `epochAircraft.ts` (`airframe('snipe')`, `AirLayer.vintage(dono)`): sem jato, míssil nem luzes; patim da cauda em `AirAnchors.tail`, arame só de perto (`wire`).

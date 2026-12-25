@@ -17,6 +17,7 @@ import type { ModId } from '../../../shared/sim/modernization.ts';
 import { factionColor, sharedGeometry, sharedMaterial } from './palette.ts';
 import type { TrackMarks } from './TrackMarks.ts';
 import type { SandField } from './sandField.ts';
+import { WATER } from './water/waves.ts';
 import { SHIP_PROFILES, ShipFloat, type ShipClass } from './water/ShipFloat.ts';
 import { waterField } from './water/WaterField.ts';
 import { contactsFor, FLAT_GROUND, VEHICLE_PROFILES, VehicleMotion, vehicleClass, type VehicleGround } from './vehicleMotion.ts';
@@ -413,6 +414,8 @@ function layerMeshes(l: ModelLayers, owner: number, era = 1, naval = false, rais
 /** Representação visual de uma unidade, ligada ao id da simulação. Sem estado de jogo próprio. */
 /** Segundos que a carcaça de um veículo destruído fica no chão antes de afundar. */
 export const WRECK_SINK = 18;
+/** Altura do chão acima da água que já conta como praia para a rampa. */
+const SHORE = 0.05;
 
 const tmpDir = new THREE.Vector3();
 const towedFrame: TowedFrame = { truck: new THREE.Matrix4(), parent: new THREE.Matrix4(), ground: FLAT_GROUND, aim: null as number | null, hp: 1, era: 1 };
@@ -488,6 +491,12 @@ export class UnitVisual {
   private smokeDue = 0;
   private smokeNext = 0;
   /** Torres do encouraçado. */
+  /** Rampa de proa (lancha de desembarque): peça, abertura 0..1 e há quanto tempo o barco está parado. */
+  private ramp: THREE.Group | null = null;
+  private rampOpen = 0;
+  /** Rumo da praia para onde a lancha parada vira a proa; null = segue a simulação. */
+  private beachYaw: number | null = null;
+  private rampStill = 0;
   private readonly batteries: { house: THREE.Group; guns: THREE.Group; def: MainBattery['mounts'][number]; yaw: number; age: number }[] = [];
   private equipment = new THREE.Group();
   /** Equipamento montado na torre (mira térmica, direção de tiro). */
@@ -861,6 +870,13 @@ export class UnitVisual {
         this.body.add(house);
         this.batteries.push({ house, guns, def, yaw: def.rest, age: 9 });
       }
+    }
+    if (model.ramp) {
+      this.ramp = new THREE.Group();
+      this.ramp.position.set(...model.ramp.hinge);
+      this.ramp.rotation.z = model.ramp.up;
+      for (const m of layerMeshes(model.ramp.layers, owner, era, true, true)) this.ramp.add(m);
+      this.body.add(this.ramp);
     }
     if (model.pod && this.turret) {
       this.pod = new THREE.Group();
@@ -1554,6 +1570,52 @@ export class UnitVisual {
     return best;
   }
 
+  /**
+   * Rampa da lancha. Ela chega contornando a costa e para de lado; parada junto da terra, vira a proa para a praia mais
+   * próxima (`steer`) e baixa a rampa devagar; ao sair, recolhe mais depressa. Só visual: a regra não usa o rumo dela.
+   */
+  private updateRamp(dt: number, moving: boolean): void {
+    const R = this.model.ramp!;
+    if (moving || this.death !== null) {
+      this.rampStill = 0;
+      this.beachYaw = null;
+    } else {
+      const before = this.rampStill;
+      this.rampStill += dt;
+      if (before <= 0.5 && this.rampStill > 0.5) this.beachYaw = this.findBeach(R.reach);
+    }
+    const off = this.beachYaw === null ? 9 : this.beachYaw - this.drawnFacing;
+    const down = Math.cos(off) > 0.985 && this.beachYaw !== null;
+    this.rampOpen = THREE.MathUtils.clamp(this.rampOpen + dt * (down ? 0.8 : -1.1), 0, 1);
+    this.ramp!.rotation.z = THREE.MathUtils.lerp(R.up, R.down, smoothstep(0, 1, this.rampOpen));
+  }
+
+  /** Rumo da terra mais próxima do centro do barco, até `reach` (o meio da faixa mais próxima; entre iguais, a que pede menos giro). */
+  private findBeach(reach: number): number | null {
+    const dist: number[] = [];
+    let best = -1;
+    for (let k = 0; k < 24; k++) {
+      const a = this.drawnFacing + (k * Math.PI) / 12;
+      dist[k] = Infinity;
+      for (let d = 1; d <= reach; d += 0.25)
+        if (this.ground.height(this.renderPos.x + Math.cos(a) * d, this.renderPos.y + Math.sin(a) * d) > WATER.level + SHORE) {
+          dist[k] = d;
+          break;
+        }
+      const turn = (n: number) => Math.min(n, 24 - n);
+      if (dist[k]! < Infinity && (best < 0 || dist[k]! < dist[best]! || (dist[k] === dist[best] && turn(k) < turn(best)))) best = k;
+    }
+    if (best < 0) return null;
+    // abre para os dois lados enquanto a terra continua à mesma distância e aponta para o meio
+    const near = (k: number) => dist[(k + 24) % 24]! <= dist[best]! + 0.25;
+    let [lo, hi] = [best, best];
+    while (hi - lo < 10 && (near(lo - 1) || near(hi + 1))) {
+      if (near(lo - 1)) lo--;
+      if (near(hi + 1)) hi++;
+    }
+    return this.drawnFacing + (((lo + hi) / 2) * Math.PI) / 12;
+  }
+
   /** Torres do encouraçado: cada uma segue o alvo no próprio setor, ergue os canos e recua no disparo. */
   private updateBatteries(dt: number, aimAngle: number | null): void {
     const B = this.model.battery;
@@ -1936,6 +1998,7 @@ export class UnitVisual {
     // facing da simulação: ângulo no plano (x, y) → rotação em torno do eixo Y (x, z)
     this.body.rotation.y = -this.drawnFacing;
     if (this.batteries.length) this.updateBatteries(dt, aimAngle);
+    if (this.ramp) this.updateRamp(dt, moving);
     if (this.turret) {
       const target = aimAngle === null ? 0 : -(aimAngle - this.drawnFacing);
       let diff = target - this.turretAngle;
@@ -2202,7 +2265,8 @@ export class UnitVisual {
     const P = SHIP_PROFILES[shipClass(this.type)];
     if (!this.yawS) this.yawS = { x: this.facing, v: 0 };
     const y = this.yawS;
-    const diff = Math.atan2(Math.sin(this.facing - y.x), Math.cos(this.facing - y.x));
+    const goal = this.beachYaw ?? this.facing;
+    const diff = Math.atan2(Math.sin(goal - y.x), Math.cos(goal - y.x));
     spring(y, y.x + diff, 4 / P.yawTime, P.yawDamp, dt);
     // mantém o ângulo perto de zero (sem acumular voltas)
     if (Math.abs(y.x) > Math.PI * 4) y.x = Math.atan2(Math.sin(y.x), Math.cos(y.x));
