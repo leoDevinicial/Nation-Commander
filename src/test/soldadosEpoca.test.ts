@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { SHOT_SPEED, shotImpacts } from '../../shared/sim/ballistics.ts';
 import { TICK_RATE, UNITS, type UnitType } from '../../shared/sim/config.ts';
 import { GREAT_WAR_NATIONS, greatWarId, secondWarPaths } from '../../shared/data/greatWar.ts';
-import { EPOCH_UNIFORMS, epochArmy, setEpochArmies, stg44, type EpochHelmet } from '../game/render/models/epochSoldier.ts';
+import { EPOCH_UNIFORMS, epochArmy, mosinRifle, setEpochArmies, stg44, type EpochHelmet } from '../game/render/models/epochSoldier.ts';
 import { PartBuilder } from '../game/render/models/kit.ts';
 import { LEG, recruitMotion, stillSoldiers, WEAPON_PROFILES } from '../game/render/models/soldiers.ts';
 import { disposeUnitModels, recruitModel, unitModel, unitModelKey } from '../game/render/models/unitModels.ts';
@@ -117,6 +117,24 @@ describe('infantaria da Grande Guerra', () => {
     expect(max.x - min.x).toBeLessThan(0.62);
     expect(min.y).toBeLessThan(-0.16);
     expect(tris(g)).toBeLessThan(560);
+  });
+
+  it('o atirador de 1939 leva o Mosin-Nagant 91/30 com a luneta, e a mão chega à bola do ferrolho', () => {
+    setEpochArmies(['W2-GBR', 'W1-GBR']);
+    const shooter = (o: number) => unitModel('sniper', 1, o).motion.soldiers!.soldiers.find((s) => s.weapon.kick > 0)!;
+    const b = new PartBuilder();
+    const muzzle = mosinRifle(b, [0, 0, 0]);
+    const g = b.build();
+    g.computeBoundingBox();
+    // 1.232 mm na escala do soldado, com a luneta acima do cano
+    expect(g.boundingBox!.max.x - g.boundingBox!.min.x).toBeCloseTo(0.79, 1);
+    expect(g.boundingBox!.max.x).toBeCloseTo(muzzle[0], 2);
+    expect(g.boundingBox!.max.y).toBeGreaterThan(0.055);
+    expect(tris(g)).toBeLessThan(560);
+    expect(shooter(0).bolt!.lift).toBeGreaterThan(0);
+    // 1914 segue com o Mannlicher, de ferrolho reto
+    expect(shooter(1).bolt!.lift).toBe(0);
+    expect(shooter(0).muzzle[0]).not.toBeCloseTo(shooter(1).muzzle[0], 3);
   });
 
   it('o antitanque atira bala: o dano chega na velocidade do fuzil', () => {

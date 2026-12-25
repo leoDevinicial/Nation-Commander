@@ -6,7 +6,7 @@ import { HEAD_COLORS, type HeadLook } from './headgear.ts';
 import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, ring, slab, tube, type V3 } from './soldierPrims.ts';
 import { pilotArms, pilotHead, pilotLegs, pilotTorso, type VestKind } from './pilotSoldier.ts';
-import { antiTankRifle, boltRifle, currentArmy, epochArms, epochHead, epochLegs, epochTorso, mannlicherRifle, stg44, type EpochArmy, type EpochLoad } from './epochSoldier.ts';
+import { antiTankRifle, boltRifle, currentArmy, epochArms, epochHead, epochLegs, epochTorso, mannlicherRifle, mosinRifle, stg44, type EpochArmy, type EpochLoad } from './epochSoldier.ts';
 import { bren2, GUN_METAL, hk416, launcher, LENS, marksmanRifle, POLYMER, rocketCase, RPG_Y, RPG_Z } from './weapons.ts';
 
 /**
@@ -815,7 +815,8 @@ function binocularArms(): { arms: ArmBuild; muzzle: V3 } {
 /** Do punho à bola do ferrolho de cada arma da época (as medidas saem dos modelos em `epochSoldier.ts`). */
 const BOLT = {
   rifle: { reach: [0.028, 0.03, 0.05], throw: 0.075, lift: 0.034, secs: 0.74 },
-  scoped: { reach: [0.028, 0.03, 0.05], throw: 0.075, lift: 0.03, secs: 1 },
+  // Mosin-Nagant 91/30: alavanca comprida virada para baixo
+  scoped: { reach: [0.05, 0.023, 0.044], throw: 0.08, lift: 0.036, secs: 1.05 },
   // Mannlicher M1895: ferrolho reto, só puxa e empurra
   straight: { reach: [0.048, 0.05, 0.042], throw: 0.08, lift: 0, secs: 0.95 },
   at: { reach: [0.082, 0.048, 0.05], throw: 0.1, lift: 0.045, secs: 1.2 },
@@ -853,7 +854,7 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
     case 'at':
       return def('at', -0.2, () => arms({ r: [0.24, -0.022, 0.07], l: [0.375, 0.006, 0.062], er: [0.06, -0.14, 0.2], el: [0.2, -0.11, -0.05] }, (b) => antiTankRifle(b, RIFLE_BUTT), true));
     case 'sniper':
-      return def('marksman', -0.5, () => arms(MARKSMAN_HANDS, (b) => (u.war === 1 ? mannlicherRifle(b, RIFLE_BUTT) : boltRifle(b, RIFLE_BUTT, 2, true)), true));
+      return def('marksman', -0.5, () => arms(MARKSMAN_HANDS, (b) => (u.war === 1 ? mannlicherRifle(b, RIFLE_BUTT) : mosinRifle(b, RIFLE_BUTT)), true));
     case 'scout':
     case 'spotter':
       return def('binoculars', -1.15, glasses, slung);

@@ -3,6 +3,7 @@ import { greatWarOf } from '../../../../shared/data/greatWar.ts';
 import { boneMatrix, type ArmBones } from '../armRig.ts';
 import { layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import type { PilotArms } from './pilotSoldier.ts';
+import { LENS } from './weapons.ts';
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, tube, type V3 } from './soldierPrims.ts';
 
 /**
@@ -973,9 +974,9 @@ export function epochHead(u: EpochArmy): ModelLayers {
 /**
  * Fuzil de ferrolho da época (1 m ≈ 0,61), com a soleira em `o` e o cano em +x. 1914: o fuzil curto britânico escolhido
  * pelo responsável (madeira até a boca, bocal de aço chato, carregador à frente do gatilho). 1939: madeira mais curta e
- * a ponta do cano à mostra. `scope`: luneta comprida (atirador).
+ * a ponta do cano à mostra.
  */
-export function boltRifle(b: PartBuilder, o: V3, war: 1 | 2, scope = false): V3 {
+export function boltRifle(b: PartBuilder, o: V3, war: 1 | 2): V3 {
   const at = (dx: number, dy: number, dz = 0): V3 => [o[0] + dx, o[1] + dy, o[2] + dz];
   const end = war === 1 ? 0.655 : 0.56;
   // coronha com a soleira de aço, o punho fino e a madeira do cano em duas partes
@@ -1039,11 +1040,6 @@ export function boltRifle(b: PartBuilder, o: V3, war: 1 | 2, scope = false): V3 
   // bandoleira de couro por baixo
   limb(b, at(0.09, -0.074), at(0.28, -0.092), 0.005, 0.005, WEB.brown[1]);
   limb(b, at(0.28, -0.092), at(0.47, -0.04), 0.005, 0.005, WEB.brown[1]);
-  if (scope) {
-    cyl(b, 0.011, 0.011, 0.2, STEEL, at(0.27, 0.05), [0, 0, Math.PI / 2], 7);
-    for (const x of [0.17, 0.372]) cyl(b, 0.0155, 0.0155, 0.03, STEEL, at(x, 0.05), [0, 0, Math.PI / 2], 7);
-    for (const x of [0.225, 0.32]) box(b, 0.014, 0.04, 0.016, BRIGHT, at(x, 0.028));
-  }
   return at(0.7, war === 1 ? 0 : 0.004);
 }
 
@@ -1164,6 +1160,69 @@ export function mannlicherRifle(b: PartBuilder, o: V3): V3 {
   box(b, 0.017, 0.042, 0.021, mount, at(0.242, 0.025));
   box(b, 0.011, 0.042, 0.021, mount, at(0.313, 0.025));
   return at(0.777, 0);
+}
+
+/**
+ * Mosin-Nagant 91/30 de atirador, com a luneta PU: o fuzil do atirador de 1939. A foto enviada pelo responsável é do 7.62 TKIV 85
+ * finlandês (1984), feito sobre a mesma ação; aqui entra a versão da Segunda Guerra, pelas medidas publicadas (1.232 mm, cano de
+ * 730 mm, luneta de 169 mm; 1 mm = 0,00064). A luneta é um pouco maior que a real, para ler de longe. Sem marcações.
+ */
+const MOSIN = {
+  wood: paint('#6b3d24', 'polymer'),
+  top: paint('#5a321d', 'polymer'),
+  steel: paint('#54575a', 'gunmetal'),
+  dark: paint('#2d3032', 'gunmetal'),
+  bright: paint('#8b8a84', 'metal'),
+};
+export function mosinRifle(b: PartBuilder, o: V3): V3 {
+  const at = (dx: number, dy: number, dz = 0): V3 => [o[0] + dx, o[1] + dy, o[2] + dz];
+  const X: V3 = [0, 0, Math.PI / 2];
+  const { wood, top, steel, dark, bright } = MOSIN;
+  // coronha caída com o punho reto e a soleira de aço
+  b.side([[0.004, -0.106], [0.122, -0.056], [0.18, -0.045], [0.215, -0.041], [0.215, -0.004], [0.18, -0.013], [0.145, -0.018], [0.004, -0.024]], 0.03, wood, at(0, 0));
+  box(b, 0.006, 0.084, 0.032, steel, at(0.002, -0.065));
+  // telha comprida, que afina até a ponteira, e a guarda de cima à frente da alça
+  b.side([[0.213, -0.041], [0.32, -0.034], [0.712, -0.016], [0.712, 0], [0.213, -0.003]], 0.031, wood, at(0, 0));
+  b.side([[0.392, -0.001], [0.705, -0.001], [0.705, 0.01], [0.392, 0.013]], 0.026, top, at(0, 0));
+  // carregador anguloso à frente do gatilho, guarda-mato e gatilho
+  b.side([[0.246, -0.034], [0.25, -0.064], [0.288, -0.07], [0.314, -0.052], [0.314, -0.032]], 0.018, dark, at(0, 0));
+  box(b, 0.052, 0.005, 0.013, dark, at(0.225, -0.062));
+  box(b, 0.005, 0.02, 0.013, dark, at(0.2, -0.053), [0, 0, 0.35]);
+  box(b, 0.004, 0.016, 0.005, bright, at(0.222, -0.05), [0, 0, -0.2]);
+  // culatra, cabeça do ferrolho e a alavanca comprida virada para baixo, com a bola
+  cyl(b, 0.0125, 0.0125, 0.135, steel, at(0.268, 0.004), X, 7);
+  cyl(b, 0.0085, 0.0085, 0.024, bright, at(0.19, 0.004), X, 6);
+  limb(b, at(0.222, 0.003, 0.008), at(0.223, -0.026, 0.04), 0.005, 0.0045, bright);
+  egg(b, at(0.223, -0.031, 0.044), [0.01, 0.01, 0.01], bright, 6);
+  // alça de mira, as duas braçadeiras, a ponteira, o cano à mostra com a vareta e a massa com o protetor redondo
+  b.side([[0.33, 0.006], [0.39, 0.006], [0.386, 0.02], [0.345, 0.014]], 0.016, dark, at(0, 0));
+  for (const x of [0.49, 0.64]) box(b, 0.011, x < 0.5 ? 0.041 : 0.035, 0.0335, steel, at(x, x < 0.5 ? -0.007 : -0.005));
+  box(b, 0.012, 0.03, 0.033, steel, at(0.71, -0.004));
+  cyl(b, 0.0065, 0.0075, 0.075, dark, at(0.7515, 0), [0, 0, -Math.PI / 2], 6);
+  box(b, 0.046, 0.004, 0.004, steel, at(0.735, -0.0125));
+  box(b, 0.01, 0.012, 0.005, dark, at(0.773, 0.01));
+  cyl(b, 0.0075, 0.0075, 0.015, dark, at(0.773, 0.019), X, 7);
+  // luneta PU: curta e grossa, com a ocular e a objetiva quase iguais, dois botões e a base presa ao lado esquerdo da caixa
+  const sy = 0.049;
+  cyl(b, 0.0098, 0.0098, 0.092, dark, at(0.264, sy), X, 8);
+  cyl(b, 0.0112, 0.0132, 0.024, dark, at(0.208, sy), [0, 0, -Math.PI / 2], 8);
+  cyl(b, 0.0128, 0.0112, 0.026, dark, at(0.321, sy), [0, 0, -Math.PI / 2], 8);
+  cyl(b, 0.0075, 0.0085, 0.014, steel, at(0.262, sy + 0.0155), [0, 0, 0], 6);
+  cyl(b, 0.0075, 0.0085, 0.014, steel, at(0.262, sy, -0.0155), [Math.PI / 2, 0, 0], 6);
+  box(b, 0.034, 0.018, 0.024, steel, at(0.285, sy - 0.005));
+  box(b, 0.048, 0.044, 0.006, steel, at(0.275, 0.021, -0.0145));
+  if (fine()) {
+    // vidros da luneta, parafusos da base e os rasgos da bandoleira
+    cyl(b, 0.0105, 0.0105, 0.002, LENS, at(0.3345, sy), X, 8);
+    cyl(b, 0.0095, 0.0095, 0.002, LENS, at(0.1955, sy), X, 8);
+    for (const x of [0.262, 0.288]) cyl(b, 0.0045, 0.0045, 0.003, bright, at(x, 0.012, -0.0185), [Math.PI / 2, 0, 0], 6);
+    for (const [x, y] of [
+      [0.075, -0.052],
+      [0.44, -0.017],
+    ] as const)
+      box(b, 0.022, 0.007, 0.0318, dark, at(x, y));
+  }
+  return at(0.789, 0);
 }
 
 /**

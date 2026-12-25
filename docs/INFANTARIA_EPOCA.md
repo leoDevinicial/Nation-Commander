@@ -33,8 +33,11 @@ A farda segue o **dono** da tropa: `setEpochArmies` recebe os países por vaga n
 `~w1-FRA`. Vale para tropa, recrutas do quartel, guarnição do obuseiro, miniaturas e ícone da placa.
 
 ## 3. Armas e tiro
-- `boltRifle`: em 1914 o fuzil curto britânico escolhido; em 1939 uma versão provisória com a ponta do cano à mostra. Com
-  luneta, é a arma provisória do atirador em 1939.
+- `boltRifle`: em 1914 o fuzil curto britânico escolhido; em 1939 uma versão provisória com a ponta do cano à mostra (Forças
+  Especiais, engenheiros e o fuzil nas costas do observador e do explorador).
+- `mosinRifle` (25/12): **Mosin-Nagant 91/30 com luneta PU**, do atirador de 1939, igual para todos os países. A foto enviada pelo
+  responsável é do 7.62 TKIV 85 finlandês, de 1984–85, sobre a mesma ação; o modelo é o da Segunda Guerra, pelas medidas
+  publicadas (sem foto de referência). Ferrolho próprio (`BOLT.scoped`). O som segue o do Mannlicher até haver gravação.
 - `stg44` (25/12): a arma da **Infantaria de 1939**, igual para todos os países, pelas duas fotos enviadas pelo responsável
   (medidas em pixels da foto, `STG`). Sem as marcações da arma real. Automática: sem ciclo de ferrolho, perfil `assault`, rajada
   de 3 ou 4 tiros a cada 0,11 s (`GameRuntime`). Dano, alcance e cadência da regra não mudam. O som (`stg44`) é provisório, feito
