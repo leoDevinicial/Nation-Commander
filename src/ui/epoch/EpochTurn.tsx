@@ -3,7 +3,11 @@ import { CAPITALS, greatWarByKey, greatWarOf } from '../../../shared/data/greatW
 import { t, useLangStore } from '../../i18n/index.ts';
 import { gameClient } from '../../net/client.ts';
 import { useNationalStore } from '../../state/useNationalStore.ts';
+import { prefersReducedMotion } from '../../lib/graphics.ts';
+import { useSettingsStore } from '../../state/useSettingsStore.ts';
 import { Frame } from '../components/Frame.tsx';
+import { prepareFilm } from './cinema.ts';
+import { EpochCinema } from './EpochCinema.tsx';
 import { EpochFacts } from './EpochFacts.tsx';
 import { EpochFlag, flagIdOf } from './EpochFlag.tsx';
 import { LAST, TURN_SECONDS, TurnFilm, stepAt } from './turnFilm.ts';
@@ -12,13 +16,21 @@ import { TURN_LABELS, TURN_STEPS } from './turnScript.ts';
 import { endTurn, useTurnStore } from './turnStore.ts';
 import { loadWorldMap } from './worldMap.ts';
 
-/** Virada de 1914 para 1939 (25/12): escolha do país, quando há dois caminhos, e a cena no mapa-múndi. */
+/**
+ * Virada de 1914 para 1939 (25/12): escolha do país, quando há dois caminhos, e o filme de arquivo que se abre no jogo.
+ * A cena no mapa-múndi entra no lugar dele com movimento reduzido, se o vídeo não tocar, e na revisão pela ficha do país.
+ */
 export default function EpochTurn() {
   const phase = useTurnStore((s) => s.phase);
-  // os dois mapas já vêm enquanto o jogador escolhe
-  useEffect(() => void Promise.all([loadWorldMap(1), loadWorldMap(2)]).catch(() => undefined), []);
+  const [byMap, setByMap] = useState(() => useSettingsStore.getState().reducedMotion || prefersReducedMotion());
+  const fail = useCallback(() => setByMap(true), []);
+  // o filme já vem enquanto o jogador escolhe
+  useEffect(() => {
+    if (phase === 'choice' && !byMap) prepareFilm();
+  }, [phase, byMap]);
   if (!phase) return null;
-  return phase === 'choice' ? <Choice /> : <Film key={phase} />;
+  if (phase === 'choice') return <Choice />;
+  return phase === 'show' && !byMap ? <EpochCinema onFail={fail} /> : <Film key={phase} />;
 }
 
 function Choice() {

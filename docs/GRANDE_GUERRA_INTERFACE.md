@@ -114,7 +114,7 @@ Mapa Europa, só desta época: `docs/MAPA_EUROPA.md`.
 ## Virada de era (25/12): de 1914 a 1939
 Pedido do responsável: transição de capitais e bandeiras, escolha entre Áustria e Hungria e tom de cinema, no mapa de diplomacia.
 
-**Fechada nas partidas de verdade** até ele dizer "faz a virada" e escolher o que a dispara. Para ver em desenvolvimento, numa partida
+**Fechada nas partidas de verdade** até ele dizer "faz a virada". Decidido: é por tempo, para todos ao mesmo tempo, com aviso minutos antes; falta o minuto. Para ver em desenvolvimento, numa partida
 local do modo: `window.__epochTurn()` no console (`server/local/worker.ts`). Quem for abrir chama `Room.startEpochTurn()`.
 
 1. **Escolha.** A partida para e a Áustria-Hungria escolhe Áustria ou Hungria (`epoch_choice`/`epoch_path`, 45 s; sem resposta, a
@@ -122,9 +122,11 @@ local do modo: `window.__epochTurn()` no console (`server/local/worker.ts`). Que
 2. **Troca.** `Room.applyEpochTurn`: país, capital e cidades (`citiesAfterTurn`: cidade que virou capital de outro perde o nome), nome
    do bônus e a diplomacia. Exército, território, recursos e prédios continuam. O calendário recomeça em 1º/9/1939 (`epochSince`, salvo
    com a partida). Pausar é recusado enquanto a virada corre; quem reconecta recebe a escolha de novo.
-3. **Filme** (`EpochTurn.tsx`, `turnFilm.ts`, roteiro em `turnScript.ts`, quatro línguas): 1914, 1918, 1922, 1923, 1929, 1937, junho de 1939
+3. **Filme de arquivo** (`EpochCinema.tsx`, `docs/FILME_DA_VIRADA.md`): 57 s de imagens de 1918 a 1939 que viram low poly e se abrem no jogo, na capital do
+   jogador. A cena do mapa, abaixo, ficou para quando o vídeo não toca, para movimento reduzido e para "Rever".
+   **Cena do mapa** (`EpochTurn.tsx`, `turnFilm.ts`, roteiro em `turnScript.ts`, quatro línguas): 1914, 1918, 1922, 1923, 1929, 1937, junho de 1939
    e 1º/9/1939, com a câmera andando pelo mapa, fronteira que se redesenha, capital que muda de cidade e as duas bandeiras. Só fatos, sem
-   líder. "Pular", Esc ou Espaço; com movimento reduzido, os planos trocam sem câmera. A partida volta quando todos terminam ou em 75 s.
+   líder. "Pular", Esc ou Espaço; com movimento reduzido, os planos trocam sem câmera. A partida volta quando todos terminam ou em 95 s.
 4. **Sua nação em 1939**: bandeira e capital de antes e de agora, e "Ver o mundo de 1939" abre o mapa. Na ficha ficam a capital e a
    bandeira de 1914, e no próprio país o botão "Rever de 1914 a 1939".
 

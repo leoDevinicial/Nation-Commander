@@ -379,7 +379,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   veículo ou prédio; bandeira só na ficha do país. Ícone novo na HUD: passar por `EpochOr`.
   Dados por época, texto de estudo e jornal em `src/ui/epoch/historia.ts` (quatro línguas ali mesmo, com fonte): líder nunca em destaque, só fato neutro no texto. Não muda o jogo normal.
   Virada 1914 → 1939 (25/12, seção "Virada de era" do mesmo doc): `Room.startEpochTurn` (escolha Áustria/Hungria, `citiesAfterTurn`, `epochSince`), filme em `turnFilm.ts`/`turnScript.ts`
-  e abertura em `EpochOpening.tsx`. **Nada a dispara em partida de verdade** até o responsável dizer "faz a virada"; em desenvolvimento, `window.__epochTurn()`.
+  e abertura em `EpochOpening.tsx`. Desde 25/12 o que passa é o filme de arquivo (`EpochCinema.tsx`, `cinema.ts`, `docs/FILME_DA_VIRADA.md`: vídeo sem letras, legendas nas quatro
+  línguas por cima, som no `AudioService.beginFilm`); o do mapa é o plano B e o "Rever". Virada por tempo, para todos (minuto em aberto); músicas iguais nas duas eras. **Nada a dispara em partida de verdade** até o responsável dizer "faz a virada"; em desenvolvimento, `window.__epochTurn()`.
 - Moradias da Grande Guerra (`docs/ARQUITETURA_EPOCA.md`, 23/12): casa, residencial e lotes seguem a região do país (`epochStyleOf`, seis famílias em
   `render/models/europeHomes.ts`; Japão, China, Sião, Otomano e Brasil em `worldHomes.ts`: casas comuns, nada religioso, sem escrita nem clichê; `GameRuntime.localStyle`), 1914 nos estágios 1–2 e 1939 do 3 em diante; o jogo normal e o Deserto não mudam.
   Paleta vintage (reboco amarelado, tijolo gasto; nem colorida nem cinza) e mapa acinzentado só na época (`epochUniforms.uEpoch`, `gradeGlsl`, `EPOCH_SKY`); cor da nação segue legível.

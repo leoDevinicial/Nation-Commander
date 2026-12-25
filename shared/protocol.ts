@@ -348,7 +348,7 @@ export const SAVED_MATCHES = {
 } as const;
 
 /** Virada de era: prazo da escolha do país e teto da cena (quem não responde não segura a partida). */
-export const EPOCH_TURN = { choiceMs: 45_000, showMs: 75_000 } as const;
+export const EPOCH_TURN = { choiceMs: 45_000, showMs: 95_000 } as const;
 
 export type ServerMessage =
   /** `orderSeq`: o servidor numera as ordens e reenviadas não se repetem (KNPS Fase 3); ausente nos servidores antigos. */

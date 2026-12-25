@@ -38,6 +38,9 @@ provisório, e a antiaérea Wirbelwind (seção 20, idem). Lança-foguetes T40 W
 próximos modelos aos poucos. **Não publicar** (atualização surpresa).
 Depois: BAR nas Forças Especiais de 1939 (`barRifle`, fogo contínuo `BAR_FIRE`), Panzerschreck no antitanque e M1 Garand nos engenheiros, todos com som provisório; das Forças Especiais, a tropa só entra na partida com o arsenal de 1939, ainda por fazer.
 
+**25/12 (filme da virada):** o filme de arquivo de 1 minuto está no jogo (`docs/FILME_DA_VIRADA.md`), atrás da mesma virada fechada. Falta o responsável
+escolher o minuto; ao abrir, chamar `prepareFilm()` no aviso. Conferir os direitos dos três planos de 1939 antes de publicar o modo.
+
 **25/12 (virada 1914 → 1939 e animações):** a virada de era está pronta e **fechada** nas partidas de verdade até o responsável dizer "faz a
 virada" e o que a dispara (`docs/GRANDE_GUERRA_INTERFACE.md`, "Virada de era"); abertura de cinema, quedas, carcaças e explosões da época.
 **Não publicar.**

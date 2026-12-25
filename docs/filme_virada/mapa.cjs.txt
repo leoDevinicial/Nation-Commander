@@ -1,0 +1,3 @@
+const {chromium}=require('playwright');const fs=require('fs');(async()=>{const b=await chromium.launch();const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));
+await p.route('**/gal2',r=>r.fulfill({contentType:'text/html',body:'<html><body><script type="module" src="/src/__gal2.ts"></script></body></html>'}));await p.goto('http://localhost:5193/gal2');await p.waitForFunction('window.ready',null,{timeout:60000});
+const o=await p.evaluate(()=>window.out);for(const k of['a','b','n'])fs.writeFileSync(__dirname+`/mapa-${k}.png`,Buffer.from(o[k].split(',')[1],'base64'));fs.writeFileSync(__dirname+'/mapa.json',JSON.stringify(o.p));console.log(o.p);await b.close()})()

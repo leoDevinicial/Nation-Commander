@@ -4,8 +4,8 @@ import { useAppStore } from '../../state/useAppStore.ts';
 
 /**
  * Virada de 1914 para 1939 na tela (25/12; a partida fica parada no servidor, `Room.startEpochTurn`). `choice`: o jogador
- * escolhe o país da Segunda, ou espera quem está escolhendo; `show`: a cena no mapa-múndi; `replay`: a mesma cena revista
- * pelo mapa, sem mexer na partida.
+ * escolhe o país da Segunda, ou espera quem está escolhendo; `show`: o filme (ou a cena no mapa-múndi, se ele não tocar);
+ * `replay`: a cena do mapa revista pela ficha do país, sem mexer na partida.
  */
 export interface TurnState {
   phase: 'choice' | 'show' | 'replay' | null;
@@ -14,8 +14,12 @@ export interface TurnState {
   /** País do jogador antes e depois. */
   from: string;
   to: string;
+  /** Fim do filme: o jogo já aparece atrás das facetas (a abertura de 1939 começa) e a partida pode voltar. */
+  open: boolean;
+  /** Filme na tela toda: a cena 3D não precisa ser desenhada. */
+  still: boolean;
 }
-const NONE: TurnState = { phase: null, options: [], until: 0, from: '', to: '' };
+const NONE: TurnState = { phase: null, options: [], until: 0, from: '', to: '', open: false, still: false };
 
 export const useTurnStore = create<TurnState>(() => NONE);
 export const endTurn = (): void => useTurnStore.setState(NONE);
@@ -31,7 +35,7 @@ export function epochTurn(players: { slot: number; countryId: string }[], day: n
   const match = useAppStore.getState().match;
   if (!match) return;
   const mine = (list: readonly { slot: number; countryId: string }[]) => list.find((p) => p.slot === match.yourSlot)?.countryId ?? '';
-  useTurnStore.setState({ phase: 'show', options: [], until: 0, from: mine(match.players), to: mine(players) });
+  useTurnStore.setState({ ...NONE, phase: 'show', from: mine(match.players), to: mine(players) });
   setTimeout(() => {
     const now = useAppStore.getState().match;
     if (now?.seed === match.seed) useAppStore.setState({ match: withCountries(now, players, day) });

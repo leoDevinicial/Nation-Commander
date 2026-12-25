@@ -762,6 +762,8 @@ export class AudioService {
   private talk: { music: GainNode; world: GainNode } | null = null;
   /** Volume geral do caminho da música (sem o compressor dos efeitos; ver `MUSIC_LEVEL`). */
   private musicMaster: GainNode | null = null;
+  /** Filme da virada da Grande Guerra: som próprio, com o jogo inteiro calado (ver `beginFilm`). */
+  private film: { gain: GainNode; buf: AudioBuffer | null; src: AudioBufferSourceNode | null; from: number } | null = null;
   private noise: AudioBuffer | null = null;
   private readonly voices: Voice[] = [];
   private maxVoices = 24;
@@ -847,12 +849,74 @@ export class AudioService {
     this.applyVolumes();
   }
 
-  private applyVolumes(): void {
+  private applyVolumes(back = 0.05): void {
     if (!this.ctx || !this.master) return;
     const t = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(this.muted ? 0 : this.volumes.master, t, 0.05);
-    this.musicMaster?.gain.setTargetAtTime(this.muted ? 0 : musicPathGain(this.volumes.master, this.volumes.music), t, 0.05);
+    const quiet = this.muted || this.film !== null;
+    this.master.gain.setTargetAtTime(quiet ? 0 : this.volumes.master, t, quiet ? 0.05 : back);
+    this.musicMaster?.gain.setTargetAtTime(quiet ? 0 : musicPathGain(this.volumes.master, this.volumes.music), t, quiet ? 0.05 : back);
+    this.film?.gain.gain.setTargetAtTime(this.filmGain(), t, 0.05);
     for (const c of CHANNELS) this.buses.get(c)!.gain.setTargetAtTime(c === 'music' && this.musicMuted ? 0 : this.volumes[c] * (c === 'combat' ? COMBAT_BOOST : 1), t, 0.05);
+  }
+
+  /**
+   * Volume do som do filme (−14 LUFS, música e efeitos juntos): acompanha o da música, mais alto que ela em partida (a
+   * trilha fica baixa para não cobrir a guerra, e aqui não há guerra por cima). Música desligada (M) cala o filme também.
+   */
+  private filmGain(): number {
+    const { master, music } = this.volumes;
+    return this.muted || this.musicMuted ? 0 : Math.min(MUSIC_CEIL, master * MUSIC_LEVEL * Math.sqrt(music));
+  }
+
+  /** Cala o jogo e prepara o som do filme da virada; quem o toca é `syncFilm`. */
+  beginFilm(url: string): void {
+    if (!this.ctx || !this.master) return;
+    this.endFilm(0);
+    const gain = this.ctx.createGain();
+    gain.gain.value = this.filmGain();
+    gain.connect(this.ctx.destination);
+    const film = (this.film = { gain, buf: null as AudioBuffer | null, src: null, from: 0 });
+    this.applyVolumes();
+    const ctx = this.ctx;
+    fetch(url)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => ctx.decodeAudioData(b))
+      .then((b) => void (film.buf = b))
+      // sem o som, o filme passa mudo
+      .catch(() => undefined);
+  }
+
+  /** A cada quadro: o som acompanha o vídeo (`at`, em segundos), parado quando ele para (`null`). */
+  syncFilm(at: number | null): void {
+    const f = this.film;
+    if (!this.ctx || !f?.buf) return;
+    const now = this.ctx.currentTime;
+    // a diferença pequena não se ouve; corrigir a cada quadro estalaria
+    if (f.src && at !== null && Math.abs(now - f.from - at) < 0.12) return;
+    if (f.src) {
+      f.src.stop();
+      f.src = null;
+    }
+    if (at === null || at >= f.buf.duration || this.ctx.state !== 'running') return;
+    f.src = this.ctx.createBufferSource();
+    f.src.buffer = f.buf;
+    f.src.connect(f.gain);
+    f.src.start(now, at);
+    f.from = now - at;
+  }
+
+  /** Fim do filme: o som dele some em `seconds` e o jogo volta por baixo. */
+  endFilm(seconds: number): void {
+    const f = this.film;
+    if (!f || !this.ctx) return;
+    this.film = null;
+    const t = this.ctx.currentTime;
+    f.gain.gain.cancelScheduledValues(t);
+    f.gain.gain.setValueAtTime(f.gain.gain.value, t);
+    f.gain.gain.linearRampToValueAtTime(0, t + Math.max(0.02, seconds));
+    f.src?.stop(t + seconds + 0.05);
+    window.setTimeout(() => f.gain.disconnect(), (seconds + 0.2) * 1000);
+    this.applyVolumes(0.7);
   }
 
   /**

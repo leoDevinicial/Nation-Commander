@@ -1,0 +1,17 @@
+import { drawMap, loadWorldMap, project } from './ui/epoch/worldMap.ts';
+import { TURN_STEPS } from './ui/epoch/turnScript.ts';
+const img = (s: string) => new Promise<HTMLImageElement>((r) => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+const W = 2880, H = 1206;
+void (async () => {
+  const [old, now, g, c] = await Promise.all([loadWorldMap(1), loadWorldMap(2), img('/epoca/mapa-grao.webp'), img('/epoca/nuvens.webp')]);
+  const mk = () => { const q = document.createElement('canvas'); q.width = W; q.height = H; return q; };
+  const [x, y] = project(24, 48.5); const view = { x, y, k: H / 0.66 };
+  const cleared = new Set<string>(), shown = new Set<string>(); for (const s of TURN_STEPS) { s.show?.forEach((k) => shown.add(k)); s.clear?.forEach((k) => cleared.add(k)); }
+  const paint = (m: typeof old, o: object) => { const q = mk(), t = q.getContext('2d')!; drawMap(t, m, view, { width: W, height: H, dpr: 1, zoom: 2.4, noCapitals: true, labels: false, grain: t.createPattern(g, 'repeat'), clouds: c, ...o }); return q; };
+  const a = paint(old, {}), fresh = paint(now, { paint: 1 }), b = paint(old, { mute: cleared }); const t = b.getContext('2d')!;
+  const area = new Path2D(); for (const f of now.features) if (shown.has(f.key)) area.addPath(f.path);
+  const world = () => t.setTransform(view.k, 0, 0, view.k, W / 2 - view.x * view.k, H / 2 - view.y * view.k);
+  t.save(); world(); t.clip(area); t.setTransform(1, 0, 0, 1, 0, 0); t.drawImage(fresh, 0, 0); t.restore(); world(); t.strokeStyle = 'rgb(20 16 12 / 0.85)'; t.lineWidth = 1.2 / view.k; t.stroke(area);
+  (window as any).out = { a: a.toDataURL('image/png'), b: b.toDataURL('image/png'), n: fresh.toDataURL('image/png'), p: Object.fromEntries(([['viena', 16.37, 48.21], ['moscou', 37.6, 55.75], ['ancara', 32.85, 39.93], ['varsovia', 21, 52.2], ['riga', 24.1, 57]] as const).map(([n, lo, la]) => { const [u, v] = project(lo, la); return [n, [W / 2 + (u - view.x) * view.k, H / 2 + (v - view.y) * view.k]]; })) };
+  (window as any).ready = true;
+})();

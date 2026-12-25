@@ -1,0 +1,8 @@
+const {chromium}=require('playwright');const fs=require('fs');const F=__dirname;const CAM=JSON.parse(fs.readFileSync(F+'/cam.json'));
+const [,,mode,...a]=process.argv;(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const [w,h]=mode==='teste'?[960,540]:[1920,1080];const p=await b.newPage({viewport:{width:w,height:h}});p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.type()==='error'&&console.log('C',m.text().slice(0,400)));
+await p.addInitScript(c=>{window.CAM=c},CAM);await p.route('**/gal',r=>r.fulfill({contentType:'text/html',body:'<html><body><script type="module" src="/src/__gal.ts"></script></body></html>'}));
+await p.goto('http://localhost:5193/gal');await p.waitForFunction('window.ready',null,{timeout:60000});
+const L=JSON.parse(fs.readFileSync(a[0]));const t0=Date.now();let sp=0;
+for(let i=0;i<L.length;i++){const x=L[i];if(a[2]&&i%+a[2]!==+a[3]){continue}await p.evaluate(x=>window.blur(x.sub,x.win,x.spin),x);await p.screenshot({path:`${a[1]}/${String(x.n).padStart(4,'0')}.png`,timeout:60000})}
+console.log('ok',L.length,((Date.now()-t0)/1000).toFixed(1));await b.close()})().catch(e=>{console.log('FALHA',e.message.slice(0,500));process.exit(1)})

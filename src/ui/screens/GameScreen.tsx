@@ -65,6 +65,9 @@ export function GameScreen() {
   const globeOpen = useNationalStore((s) => s.globeOpen);
   const epoch = useEpoch();
   const turning = useTurnStore((s) => s.phase !== null);
+  // filme da virada: a abertura de 1939 já começa atrás dele, e a cena 3D para enquanto ele cobre a tela
+  const filmOpen = useTurnStore((s) => s.open);
+  const filmStill = useTurnStore((s) => s.still);
   const warTarget = useNationalStore((s) => s.warTarget);
   const giftTarget = useNationalStore((s) => s.giftTarget);
   // partida encerrada no meio da pilotagem do drone: volta para a câmera do mapa (e solta o cursor)
@@ -131,10 +134,10 @@ export function GameScreen() {
   );
   useEffect(() => {
     runtime?.setHudActive(!battleActive);
-    runtime?.setSuspended(globeOpen || battleActive);
+    runtime?.setSuspended(globeOpen || battleActive || filmStill);
     battleRt?.setHudActive(battleActive);
     battleRt?.setSuspended(!battleActive || globeOpen);
-  }, [runtime, battleRt, battleActive, globeOpen]);
+  }, [runtime, battleRt, battleActive, globeOpen, filmStill]);
   const active = battleActive ? battleRt : runtime;
   const reducedMotion = useSettingsStore((s) => s.reducedMotion);
   const fpv = useHudStore((s) => s.fpv);
@@ -353,7 +356,7 @@ export function GameScreen() {
       )}
       {runtime && active && !fpv && (
         <>
-          {epoch > 0 && !globeOpen && !turning && !battleActive && (
+          {epoch > 0 && !globeOpen && (!turning || filmOpen) && !battleActive && (
             <Suspense fallback={null}>
               <EpochOpening runtime={runtime} epoch={epoch as 1 | 2} seed={match.seed} countryId={match.players.find((p) => p.slot === match.yourSlot)?.countryId ?? ''} />
             </Suspense>

@@ -386,13 +386,35 @@
 .ep-own figcaption b { display: block; font: 700 21px/1.15 Besley, Georgia, serif; color: #f3e6c4; }
 .ep-own figcaption i { display: block; margin-top: 3px; font: 400 15px/1.3 var(--font-sans); }
 .ep-was { display: flex; align-items: center; gap: 11px; margin-top: 12px; font-size: 12.5px; line-height: 1.25; color: var(--color-ink-400); }
+/* filme da virada (EpochCinema): imagem inteira na largura; numa tela mais larga que 16:9, as faixas pretas do próprio filme é que saem */
+.ep-cinema { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; overflow: hidden; background: #000; color: #f4ead6; pointer-events: auto; user-select: none; }
+.ep-cinema[data-part="open"] { background: none; pointer-events: none; }
+.ep-cinema canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ep-cinema-box { position: relative; width: min(100vw, 239vh); aspect-ratio: 16 / 9; flex: none; container-type: inline-size; }
+.ep-cinema-box video { display: block; width: 100%; height: 100%; }
+.ep-cinema .ep-film-skip { top: max(12px, env(safe-area-inset-top)); }
+.ep-cinema-grain { position: absolute; inset: 0; overflow: hidden; opacity: 0.2; mix-blend-mode: overlay; }
+.ep-cinema-grain::before { content: ""; position: absolute; inset: -160px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.6' intercept='-.8'/%3E%3CfeFuncG type='linear' slope='2.6' intercept='-.8'/%3E%3CfeFuncB type='linear' slope='2.6' intercept='-.8'/%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)'/%3E%3C/svg%3E"); animation: ep-grain 0.5s steps(1) infinite; will-change: transform; }
+@keyframes ep-grain { 0% { transform: translate(0, 0); } 12% { transform: translate(-91px, 47px); } 25% { transform: translate(63px, -118px); } 37% { transform: translate(-37px, -72px); } 50% { transform: translate(122px, 86px); } 62% { transform: translate(-140px, 12px); } 75% { transform: translate(29px, 131px); } 87% { transform: translate(98px, -25px); } }
+.ep-cinema-say { position: absolute; left: 0; right: 0; padding: 0 4%; text-align: center; animation: ep-cine-in 0.9s ease-out backwards, ep-cine-out 0.8s calc(var(--d) - 0.8s) ease-in forwards; }
+.ep-cinema-say h2 { font: 500 max(17px, 3.12cqw)/1.15 Besley, Georgia, serif; letter-spacing: 0.035em; text-wrap: balance; text-shadow: 0 0 5px rgb(0 0 0 / 0.7), 0 0 34px rgb(0 0 0 / 0.85); }
+.ep-cinema-say p { margin-top: 0.55em; font: 500 max(14px, 1.98cqw)/1.25 Besley, Georgia, serif; letter-spacing: 0.05em; color: #d9cbb0; text-shadow: 0 0 5px rgb(0 0 0 / 0.7), 0 0 30px rgb(0 0 0 / 0.85); }
+.ep-cinema-say.is-mid { top: 50%; translate: 0 -50%; }
+.ep-cinema-say.is-low { bottom: 12.9%; padding: 7cqw 4% 4.4cqw; background: linear-gradient(transparent, rgb(0 0 0 / 0.55) 70%); }
+.ep-cinema-say.is-title { top: 14.5%; animation: ep-cine-slam 0.45s cubic-bezier(0.1, 0.8, 0.3, 1) backwards, ep-cine-out 0.6s calc(var(--d) - 0.6s) ease-in forwards; }
+.ep-cinema-say.is-title h2 { font-weight: 700; font-size: 10cqw; line-height: 0.95; letter-spacing: 0.05em; text-indent: 0.05em; }
+.ep-cinema-say.is-title p { margin-top: 0.5em; font-size: max(12px, 1.93cqw); letter-spacing: 0.36em; text-indent: 0.36em; text-transform: uppercase; color: #f4ead6; }
+@keyframes ep-cine-in { from { opacity: 0; filter: blur(5px); } }
+@keyframes ep-cine-out { to { opacity: 0; } }
+@keyframes ep-cine-slam { from { opacity: 0; transform: scale(1.12); } }
+
 .ep-opening { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
 .ep-opening::before, .ep-opening::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #050504; transition: transform 1.1s cubic-bezier(0.6, 0, 0.3, 1); }
 .ep-opening::before { top: 0; transform: translateY(-101%); }
 .ep-opening::after { bottom: 0; transform: translateY(101%); }
 .ep-opening.is-on::before, .ep-opening.is-on::after { transform: none; }
 .ep-opening ~ * { transition: opacity 0.9s; }
-.ep-opening.is-on ~ * { opacity: 0; pointer-events: none; transition-duration: 0.25s; }
+.ep-opening.is-on ~ *:not(.ep-cinema) { opacity: 0; pointer-events: none; transition-duration: 0.25s; }
 .ep-opening-text { position: absolute; left: clamp(18px, 6vw, 96px); bottom: calc(9vh + clamp(16px, 6vh, 64px)); color: #f3e6c4; text-shadow: 0 1px 2px rgb(0 0 0 / 0.8), 0 2px 26px rgb(0 0 0 / 0.75); animation: ep-in 1.6s 0.7s ease-out backwards; }
 .ep-opening-text p { font: 700 clamp(28px, min(6.4vh, 7vw), 58px)/1.08 Besley, Georgia, serif; }
 .ep-opening-text span { display: block; margin-top: 8px; font: 500 clamp(16px, 2.6vh, 22px)/1.3 var(--font-sans); color: #ddd2b8; }
