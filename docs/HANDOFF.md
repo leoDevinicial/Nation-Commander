@@ -21,8 +21,8 @@ worktree, leve só o que é do jogo normal e procure `epoch|grande guerra|great 
 causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/12 como 2.8.0**
 (`6006fba`), só o painel, por uma branch limpa a partir da `69ec5dc`. **25/12:** chave de detalhes nova e campo para digitá-la, publicados (`cc47535`).
 
-**25/12 (placa integrada e Chromebook):** desenho mais leve com a mesma imagem (`docs/OTIMIZACAO_PLACA_INTEGRADA.md`). **Não publicado.** Só cliente; ao
-publicar, levar o commit "Desenho mais leve em placa integrada" (o seguinte fica nesta branch) e subir a versão.
+**25/12 (2.8.1, placa integrada e Chromebook):** desenho mais leve com a mesma imagem (`docs/OTIMIZACAO_PLACA_INTEGRADA.md`). **Publicado em 25/12**
+(`543ba73`), por uma branch limpa a partir da `cc47535`; a próxima parte da `543ba73`. Conferir o ganho de FPS nos relatórios `perf` da 2.8.1.
 
 **22/12 (2.7.1, refino dos aviões):** **publicada em 22/12** (`7b80f90`), com o bombardeiro 25% mais rápido; `docs/AIR_UPDATE.md`, "Refino de perto".
 

@@ -5000,6 +5000,8 @@ export const EN: Dict = {
   "Mapa-múndi": "World map",
   "Ver no mapa-múndi": "View on the world map",
   "Abrir no mapa-múndi": "Open on the world map",
+  "Jogo mais leve em placa integrada, Chromebook e celular, com a mesma imagem: veículos e navios são desenhados juntos, e o chão, as sombras e o reflexo da água só gastam a placa de vídeo quando aparecem na tela.":
+    "Lighter on integrated graphics, Chromebooks and phones, with the same picture: vehicles and ships are drawn together, and the ground, shadows and water reflections only use the graphics card when they are on screen.",
   "Diagnóstico melhor por dentro: quando o jogo trava, perde a conexão ou dá erro, o relatório técnico enviado agora diz a causa provável, para os consertos saírem mais rápido e mais certeiros. Ele não leva o texto do chat nem posições do mapa.":
     "Better diagnostics under the hood: when the game stutters, loses the connection or hits an error, the technical report it sends now says the likely cause, so fixes come faster and hit the mark. It never includes chat text or map positions.",
   "Bem menos quedas de partida: se a conexão pisca por poucos segundos, o jogo volta sozinho sem pausar a partida de ninguém. Quem fica sem internet por mais tempo volta para a mesma partida, em vez de cair numa cópia dela em outro servidor.": "Far fewer dropped matches: if the connection blinks for a few seconds, the game comes back on its own without pausing anyone's match. Players who lose their internet for longer return to the same match instead of landing in a copy of it on another server.",

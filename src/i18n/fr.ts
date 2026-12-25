@@ -5019,6 +5019,8 @@ export const FR: Dict = {
   "Mapa-múndi": "Planisphère",
   "Ver no mapa-múndi": "Voir sur le planisphère",
   "Abrir no mapa-múndi": "Ouvrir sur le planisphère",
+  "Jogo mais leve em placa integrada, Chromebook e celular, com a mesma imagem: veículos e navios são desenhados juntos, e o chão, as sombras e o reflexo da água só gastam a placa de vídeo quando aparecem na tela.":
+    "Plus léger sur les puces graphiques intégrées, les Chromebooks et les téléphones, avec la même image : véhicules et navires sont dessinés ensemble, et le sol, les ombres et les reflets de l’eau ne sollicitent la carte graphique que lorsqu’ils sont à l’écran.",
   "Diagnóstico melhor por dentro: quando o jogo trava, perde a conexão ou dá erro, o relatório técnico enviado agora diz a causa provável, para os consertos saírem mais rápido e mais certeiros. Ele não leva o texto do chat nem posições do mapa.":
     "Meilleur diagnostic en interne : quand le jeu saccade, perd la connexion ou rencontre une erreur, le rapport technique envoyé indique désormais la cause probable, pour des corrections plus rapides et plus justes. Il ne contient ni le texte du chat ni les positions sur la carte.",
   "Bem menos quedas de partida: se a conexão pisca por poucos segundos, o jogo volta sozinho sem pausar a partida de ninguém. Quem fica sem internet por mais tempo volta para a mesma partida, em vez de cair numa cópia dela em outro servidor.": "Beaucoup moins de parties interrompues : si la connexion saute quelques secondes, le jeu revient tout seul sans mettre la partie en pause pour les autres. Ceux qui perdent Internet plus longtemps retrouvent la même partie, au lieu d'arriver dans une copie sur un autre serveur.",
