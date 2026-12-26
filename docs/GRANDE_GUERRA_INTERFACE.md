@@ -173,3 +173,17 @@ Moradias por região e tom acinzentado do mapa (23/12): `docs/ARQUITETURA_EPOCA.
 ## Sandbox (26/12, 3.0.1)
 A opção Época também vale no Sandbox (pedido do responsável, que testa por lá). Não há relógio (`turnsByTime`): o botão "Ir para 1939" do painel manda
 `sandbox_epoch` (`Room.sandboxEpoch`), que passa o filme e volta sem trégua. O painel só cria tropas que existem na guerra atual. Teste em `server/sandbox.test.ts`.
+
+## Mapa fluido (26/12)
+
+Pedido do responsável: o mapa diplomático das duas guerras travava ao arrastar e aproximar. Cada movimento do mouse redesenhava a carta
+inteira (sombra borrada do litoral, recorte da terra, papel, nuvens) e a miniatura.
+
+- **Folhas prontas** (`mapSheet.ts`, `map.worker.ts`, `sheetPrinter.ts`): um Web Worker desenha a carta sem nomes, uma vez com o mundo inteiro e outra
+  de perto, com 36% de sobra em volta da tela, refeita quando a mão para (90 ms) ou a sobra acaba. Sem Worker, a própria página desenha.
+- **Quadro** (`MapSurface.ts`): cola as folhas (pixel a pixel quando a escala é a mesma), o contorno do país escolhido, guardado à parte, e escreve
+  nomes e capitais com larguras já medidas. A folha nova aparece em 150 ms.
+- **Movimento**: roda e botões aproximam com suavização, presos ao ponto do cursor; soltar o arraste desliza; pinça com dois dedos arrasta e aproxima.
+  "Reduzir movimento" desliga a suavização.
+- **Medida** (navegador sem placa de vídeo, 1440×810 em densidade 2, mesmo roteiro): bloqueios acima de 50 ms no arraste, de 60 para 1; na roda, de 12 para 1;
+  quadro de 95% no arraste, de 100 ms para 33 ms. Teste do movimento em `src/test/mapaFluido.test.ts`.

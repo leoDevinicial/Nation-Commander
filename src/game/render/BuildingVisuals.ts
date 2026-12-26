@@ -291,6 +291,45 @@ export class BuildingVisual {
     this.batched = batch !== null;
   }
 
+  /** Giro do modelo (a frente dele é +z) e o giro para onde ele está indo. */
+  private facingWant = 0;
+
+  get facing(): number {
+    return this.facingWant;
+  }
+
+  /** Vira o prédio para outro lado (a estrada chegou por ali), num movimento curto. */
+  setFacing(turn: number): void {
+    if (turn === this.facingWant) return;
+    this.facingWant = turn;
+    this.buildSmoke();
+  }
+
+  /** Um passo do giro; verdadeiro enquanto o prédio se mexe (a sombra guardada precisa ser refeita). */
+  stepFacing(dt: number): boolean {
+    const r = this.model.rotation;
+    if (r.y === this.facingWant) return false;
+    let d = (this.facingWant - r.y) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    else if (d < -Math.PI) d += Math.PI * 2;
+    r.y += d * (1 - Math.exp(-dt * 9));
+    if (Math.abs(d) < 0.01) {
+      r.y = this.facingWant;
+      // o que foi medido no modelo parado (raios do dano, fogo e altura do topo) vale para o lado antigo
+      this.col = null;
+      this.anchors = null;
+      this.surface = null;
+      this.damage?.refresh();
+    }
+    return true;
+  }
+
+  /** Bocas das chaminés no mundo (a fumaça não gira com o modelo: o vento dela é o do mapa), para o giro `turn`. */
+  private smokeTops(tops: [number, number, number][], turn: number): [number, number, number][] {
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    return tops.map(([x, y, z]) => [x * c + z * s, y, z * c - x * s]);
+  }
+
   /** Peças do corpo do modelo (cores do prédio para o entulho). */
   get bodyParts(): THREE.Object3D {
     return this.parts;
@@ -396,7 +435,7 @@ export class BuildingVisual {
     this.group.position.set(opts.center.x, 0, opts.center.y);
     this.group.add(this.model);
     this.model.add(this.parts, this.detail);
-    if (opts.facing) this.model.rotation.y = opts.facing;
+    if (opts.facing) this.model.rotation.y = this.facingWant = opts.facing;
     this.level = opts.level ?? 1;
     this.spec = opts.spec ?? null;
     this.era = opts.era ?? 1;
@@ -639,7 +678,15 @@ export class BuildingVisual {
     // peças da era acompanham o novo telhado do modelo (forma e altura mudam com o nível)
     if (this.era > 1 && this.eraProps) this.rebuildEraProps();
     this.smokeWhenProducing = def.smokeWhenProducing === true;
-    const key = JSON.stringify(def.smoke ?? []);
+    this.smokeFrom = def.smoke ?? null;
+    this.buildSmoke();
+  }
+
+  private smokeFrom: [number, number, number][] | null = null;
+
+  private buildSmoke(): void {
+    const tops = this.smokeFrom && this.smokeTops(this.smokeFrom, this.facingWant);
+    const key = JSON.stringify(tops ?? []);
     if (key !== this.smokeKey) {
       this.smokeKey = key;
       if (this.smoke) {
@@ -647,9 +694,9 @@ export class BuildingVisual {
         this.smoke.dispose();
         this.smoke = null;
       }
-      if (def.smoke && this.opts.effects) {
-        this.smoke = new Smoke(def.smoke, this.opts.cinematic ? 'cinematic' : this.opts.ultra ? 'volumetric' : 'basic');
-        this.model.add(this.smoke.group);
+      if (tops && this.opts.effects) {
+        this.smoke = new Smoke(tops, this.opts.cinematic ? 'cinematic' : this.opts.ultra ? 'volumetric' : 'basic');
+        this.group.add(this.smoke.group);
       }
     }
   }
@@ -1076,6 +1123,11 @@ export class PlacementGhost {
         mesh.renderOrder = 6;
         this.group.add(mesh);
       }
+  }
+
+  /** Lado para onde o prédio vai olhar (a estrada mais perto). */
+  setFacing(turn: number): void {
+    this.group.rotation.y = turn;
   }
 
   setValid(ok: boolean): void {

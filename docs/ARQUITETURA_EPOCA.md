@@ -274,3 +274,15 @@ as listas com quantidade ("9 de suprimentos, 34 de pedra") agora saem traduzidas
 A busca: cerca de 19 partidas simuladas com invariantes (nenhuma quebrada), 417 mensagens do servidor conferidas nas
 três línguas, todos os painéis lidos e fotos da cidade inimiga. Em aberto: o visual do
 Explorador e a guarnição do Krupp-Daimler. A antena do Centro de Comando de 1914 fica (decisão do responsável, 24/12).
+
+## De frente para a estrada (26/12, todos os modos)
+
+Pedido do responsável: o Centro de Comando, o armazém e os demais ficavam de costas para a estrada inicial. Todo modelo tem a frente em +z;
+`render/roadFacing.ts` escolhe o giro do desenho (a simulação não muda):
+
+- vira para o lado em que a estrada encosta; sem nenhuma encostada, para a mais próxima (até 6 células), evitando abrir a porta para a parede do vizinho;
+- prédio pronto só se vira quando uma estrada encosta nele e nenhuma chega pela frente; a prévia de construção já mostra o lado;
+- vale para os tipos de `FACES_ROAD`. Porto, Canhão de Costa, bases aéreas, silos, minas e defesas mantêm a orientação própria;
+- o veículo novo sai pelo portão girado (`rollOutOfFactory`) e a fumaça segue o vento do mapa.
+
+Teste em `src/test/frenteEstrada.test.ts`.

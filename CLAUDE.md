@@ -380,11 +380,14 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   tropas e prédios ainda são os de hoje. Interface em (`src/ui/epoch/`, pele em `epoch.css` sob `[data-epoch]`, mapa-múndi de 1914/1939, 24 países em `shared/data/greatWar.ts`, capitais em `CAPITALS`; ninguém começa anexado, `FREE_IN_GAME`). Nunca símbolo em tropa,
   veículo ou prédio; bandeira só na ficha do país. Ícone novo na HUD: passar por `EpochOr`.
   Dados por época, texto de estudo e jornal em `src/ui/epoch/historia.ts` (quatro línguas ali mesmo, com fonte): líder nunca em destaque, só fato neutro no texto. Não muda o jogo normal.
+  Mapa fluido (26/12, seção "Mapa fluido"): a carta sai em folhas de um Web Worker (`map.worker.ts`, `MapSurface.ts`) e o quadro só as cola e escreve os nomes; desenho novo e pesado vai em `drawMap`, nunca no quadro.
   Virada 1914 → 1939 (25/12, seção "Virada de era" do mesmo doc): `Room.startEpochTurn` (escolha Áustria/Hungria, `citiesAfterTurn`, `epochSince`), filme em `turnFilm.ts`/`turnScript.ts`
   e abertura em `EpochOpening.tsx`. Desde 25/12 o que passa é o filme de arquivo (`EpochCinema.tsx`, `cinema.ts`, `docs/FILME_DA_VIRADA.md`: vídeo sem letras, legendas nas quatro
   línguas por cima, som no `AudioService.beginFilm`); o do mapa é o plano B e o "Rever". Músicas iguais nas duas eras.
   **A virada acontece aos 26:07 de partida** (11/11/1918; `shared/sim/epochClock.ts`, `Room.epochClock`): aviso aos 22:12, cessar-fogo de 18 s, filme e 45 s de trégua (`Simulation.startTruce`,
   `truceUntil` no snapshot; código novo de ataque precisa respeitar `sim.truce`). Arsenal por guerra: `greatWar` vale 0, 1 ou 2 (nunca comparar com `true`; em JSX use `epoch > 0 &&`). Em desenvolvimento, `window.__epochTurn(dia?)`.
+- Prédio de frente para a estrada (26/12, `render/roadFacing.ts`): frente do modelo = +z e `BuildingVisual.facing` gira para a estrada (`FACES_ROAD`; prédio novo entra ali, com a frente em +z).
+  Posição tirada do modelo (portão, vaga, laje) precisa girar junto, como em `rollOutOfFactory`. Só visual.
 - Moradias da Grande Guerra (`docs/ARQUITETURA_EPOCA.md`, 23/12): casa, residencial e lotes seguem a região do país (`epochStyleOf`, seis famílias em
   `render/models/europeHomes.ts`; Japão, China, Sião, Otomano e Brasil em `worldHomes.ts`: casas comuns, nada religioso, sem escrita nem clichê; `GameRuntime.localStyle`), 1914 nos estágios 1–2 e 1939 do 3 em diante; o jogo normal e o Deserto não mudam.
   Paleta vintage (reboco amarelado, tijolo gasto; nem colorida nem cinza) e mapa acinzentado só na época (`epochUniforms.uEpoch`, `gradeGlsl`, `EPOCH_SKY`); cor da nação segue legível.

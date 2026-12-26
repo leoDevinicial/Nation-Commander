@@ -29,6 +29,8 @@ limpa.
 
 **26/12 (depois da 3.0.3, NÃO publicado):** volta direta à partida em até 10 min e registro de cada queda na hora
 (`docs/QUEDAS_E_RECONEXAO.md`, última seção), na `claude/dazzling-curie-0q7db1`. Falta: subir a versão, a novidade nos quatro idiomas e publicar quando o usuário pedir.
+Também não publicados: mapa-múndi das duas guerras fluido (`docs/GRANDE_GUERRA_INTERFACE.md`, "Mapa fluido"; falta sentir em placa real e em celular) e prédios de frente para a
+estrada em todos os modos (`docs/ARQUITETURA_EPOCA.md`, última seção).
 
 **26/12 (3.0.3):** publicada por ordem do responsável, a partir da branch `claude/dazzling-curie-0q7db1`. A intro virou uma mesa de radar em 3D com som, que se fecha no planeta do menu, agora
 cartográfico e nas mesmas cores, em todas as telas fora da partida (`docs/ABERTURA_RADAR.md`, `docs/PLANETA_CARTOGRAFICO.md`).

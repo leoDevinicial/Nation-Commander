@@ -19,7 +19,11 @@ import { LABELS, say } from './historia.ts';
 import { TURN_LABELS } from './turnScript.ts';
 import { useTurnStore } from './turnStore.ts';
 import { usePaperStore } from './paperStore.ts';
-import { GLOBE, drawMap, loadWorldMap, pick, pickCapital, project, type View, type WorldMap } from './worldMap.ts';
+import { MapSurface } from './MapSurface.ts';
+import type { Sheet } from './mapSheet.ts';
+import { printer } from './sheetPrinter.ts';
+import { drawMap, drawSelected, drawWriting, forgetWidths, loadWorldMap, pick, pickCapital, project, selectedParts, type View, type WorldMap } from './worldMap.ts';
+import { useSettingsStore } from '../../state/useSettingsStore.ts';
 
 const MENU: { label: string; icon: EpochIconName; tab: string }[] = [
   { label: 'Nação', icon: 'nation', tab: 'overview' },
@@ -29,14 +33,6 @@ const MENU: { label: string; icon: EpochIconName; tab: string }[] = [
   { label: 'Pesquisa', icon: 'research', tab: 'research' },
   { label: 'Comércio', icon: 'trade', tab: 'trade' },
 ];
-
-const image = (src: string): Promise<HTMLImageElement> =>
-  new Promise((ok, no) => {
-    const i = new Image();
-    i.onload = () => ok(i);
-    i.onerror = no;
-    i.src = src;
-  });
 
 /** Cantos da Europa na carta ampliada (lon/lat do centro e largura em graus, aproximada). */
 const EUROPE = { lon: 15, lat: 49, span: 0.7 };
@@ -51,13 +47,14 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
   const main = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLCanvasElement>(null);
   const inset = useRef<HTMLCanvasElement>(null);
-  const view = useRef<View>({ x: 0, y: 0, k: 0 });
-  const art = useRef<{ grain: CanvasPattern | null; clouds: HTMLImageElement | null }>({ grain: null, clouds: null });
+  const surface = useRef<MapSurface | null>(null);
   const [map, setMap] = useState<WorldMap | null>(null);
   const [failed, setFailed] = useState(false);
   const [names, setNames] = useState(true);
   const [relations, setRelations] = useState(false);
-  const [artReady, setArtReady] = useState(false);
+  const [fontReady, setFontReady] = useState(false);
+  const [europe, setEurope] = useState<Sheet | null>(null);
+  const calm = useSettingsStore((s) => s.reducedMotion);
 
   const lang = useLangStore((s) => s.lang);
   const match = useAppStore((s) => s.match);
@@ -85,127 +82,142 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
   }, [diplomacy, keyOf, mySlot, myCountry]);
   const colors = useMemo(() => (relations ? Object.fromEntries(Object.entries(states).map(([k, s]) => [k, POLITICAL_COLORS[s]])) : null), [relations, states]);
 
+  const look = useMemo(() => ({ selected, names, colors, translate: t, lang, fontReady }), [selected, names, colors, lang, fontReady]);
+  const first = useRef(look);
+
+  /** Miniatura: a carta simples fica guardada; a cada quadro só muda o retângulo da vista. */
+  const small = useRef<{ img: HTMLCanvasElement; w: number; h: number; k: number; dpr: number } | null>(null);
+  const paintMini = useCallback((v: View) => {
+    const m = mini.current;
+    const s = small.current;
+    const r = main.current;
+    if (!m || !s || !r) return;
+    const g = m.getContext('2d')!;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, m.width, m.height);
+    g.drawImage(s.img, 0, 0);
+    g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
+    const [w, h] = [r.width / s.dpr / v.k, r.height / s.dpr / v.k];
+    g.strokeStyle = '#efe2c6';
+    g.lineWidth = 1.2;
+    g.strokeRect(s.w / 2 + (v.x - w / 2) * s.k, s.h / 2 + (v.y - h / 2) * s.k, w * s.k, h * s.k);
+  }, []);
+
   useEffect(() => {
+    const c = main.current;
+    const box = host.current;
+    if (!c || !box) return;
     let off = false;
-    loadWorldMap(epoch)
-      .then((m) => !off && setMap(m))
-      .catch(() => !off && setFailed(true));
-    void Promise.all([image('/epoca/mapa-grao.webp'), image('/epoca/nuvens.webp'), document.fonts?.load('700 20px Besley')])
-      .then(([g, c]) => {
-        if (off) return;
-        art.current = { grain: main.current?.getContext('2d')?.createPattern(g, 'repeat') ?? null, clouds: c };
-        setArtReady(true);
-      })
-      .catch(() => undefined);
+    const s = (surface.current = new MapSurface(c, epoch, first.current));
+    s.onView = paintMini;
+    const cap = geoOf(focus ?? myCountry)?.capital;
+    s.setHome(cap ? project(cap.lon, cap.lat)[0] : 0);
+    const load = () =>
+      void loadWorldMap(epoch)
+        .then((m) => {
+          if (off) return;
+          s.setMap(m);
+          setMap(m);
+        })
+        .catch(() => !off && setFailed(true));
+    // os contornos servem para tocar num país: esperam a primeira folha aparecer (ou meio segundo)
+    const late = setTimeout(load, 500);
+    s.onFirst = () => {
+      clearTimeout(late);
+      load();
+    };
+    const ro = new ResizeObserver(() => s.resize(box.clientWidth, box.clientHeight));
+    ro.observe(box);
+    s.resize(box.clientWidth, box.clientHeight);
+    void document.fonts?.load('700 20px Besley').then(() => {
+      if (off) return;
+      forgetWidths();
+      setFontReady(true);
+    });
+    return () => {
+      off = true;
+      clearTimeout(late);
+      ro.disconnect();
+      s.dispose();
+      surface.current = null;
+    };
+    // a vista inicial é a do momento em que o mapa abre: mudar de foco depois não refaz a carta
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [epoch, paintMini]);
+
+  useEffect(() => {
+    first.current = look;
+    surface.current?.setLook(look);
+  }, [look]);
+  useEffect(() => {
+    if (surface.current) surface.current.calm = calm;
+  }, [calm]);
+
+  // miniatura: refeita só quando as cores mudam
+  useEffect(() => {
+    const m = mini.current;
+    if (!m || !map || !m.clientWidth) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const [w, h] = [m.clientWidth, m.clientHeight];
+    const img = document.createElement('canvas');
+    m.width = img.width = Math.round(w * dpr);
+    m.height = img.height = Math.round(h * dpr);
+    const k = Math.min(w / 5.6, h / 3.3);
+    drawMap(img.getContext('2d')!, map, { x: 0, y: 0, k }, { width: w, height: h, dpr, zoom: 1, plain: true, colors });
+    small.current = { img, w, h, k, dpr };
+    if (surface.current) paintMini(surface.current.view);
+  }, [map, colors, paintMini]);
+
+  // Europa ampliada: a carta vem pronta de fora da página; aqui só o país escolhido e os nomes
+  useEffect(() => {
+    const c = inset.current;
+    if (!c?.clientWidth || !map) return;
+    let off = false;
+    const [x, y] = project(EUROPE.lon, EUROPE.lat);
+    const [width, height] = [c.clientWidth, c.clientHeight];
+    void printer
+      .print({ epoch, x, y, k: width / EUROPE.span, width, height, dpr: Math.min(2, window.devicePixelRatio || 1), zoom: 2.75, colors })
+      .then((img) => !off && img && setEurope(img));
     return () => {
       off = true;
     };
-  }, [epoch]);
-
-  /** Escala da visão inteira: a borda do mundo sangra um pouco para fora, como na carta de referência. */
-  const fitK = useCallback(() => {
-    const r = host.current!.getBoundingClientRect();
-    return Math.max(r.width / (GLOBE[0] * 2), (r.height - 62) / 3.05);
-  }, []);
-
-  const paint = useCallback(() => {
-    const c = main.current;
-    const r = host.current?.getBoundingClientRect();
-    if (!c || !map || !r || !r.width) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const [w, h] = [Math.round(r.width * dpr), Math.round(r.height * dpr)];
-    if (c.width !== w || c.height !== h) {
-      c.width = w;
-      c.height = h;
-    }
-    const v = view.current;
-    if (!v.k) {
-      v.k = fitK();
-      const cap = geoOf(focus ?? myCountry)?.capital;
-      const p = cap ? project(cap.lon, cap.lat) : [0, 0];
-      v.x = p[0]! * 0.25;
-      v.y = -9; // encosta no alto: o arco do globo aparece logo abaixo da barra
-    }
-    // não deixa o mundo sair da tela
-    // não deixa o mundo sair da tela; no lado das fichas sobra folga para tirar um país de trás delas
-    const mx = Math.max(0, GLOBE[0] - r.width / 2 / v.k) + Math.min(300, r.width * 0.2) / v.k;
-    v.x = Math.max(-mx, Math.min(mx, v.x));
-    const top = -GLOBE[1] - 14 / v.k + (r.height / 2 - (r.width < 1024 || r.height < 520 ? 48 : 62)) / v.k;
-    const low = GLOBE[1] - r.height / 2 / v.k;
-    v.y = low < top ? top : Math.max(top, Math.min(low, v.y));
-    drawMap(c.getContext('2d')!, map, v, { width: r.width, height: r.height, dpr, zoom: v.k / fitK(), selected, labels: names, colors, translate: t, ...art.current });
-    const m = mini.current;
-    if (m) {
-      const mw = m.clientWidth;
-      const mh = m.clientHeight;
-      m.width = mw * dpr;
-      m.height = mh * dpr;
-      const g = m.getContext('2d')!;
-      const mv = { x: 0, y: 0, k: Math.min(mw / 5.6, mh / 3.3) };
-      drawMap(g, map, mv, { width: mw, height: mh, dpr, zoom: 1, plain: true, colors });
-      g.strokeStyle = '#efe2c6';
-      g.lineWidth = 1.2;
-      g.strokeRect(mw / 2 + (v.x - r.width / 2 / v.k) * mv.k, mh / 2 + (v.y - r.height / 2 / v.k) * mv.k, (r.width / v.k) * mv.k, (r.height / v.k) * mv.k);
-    }
-  }, [map, selected, names, colors, fitK, focus, myCountry]);
-
-  const queued = useRef(0);
-  const redraw = useCallback(() => {
-    if (queued.current) return;
-    queued.current = requestAnimationFrame(() => {
-      queued.current = 0;
-      paint();
-    });
-  }, [paint]);
-
+  }, [epoch, map, colors]);
   useEffect(() => {
-    redraw();
     const c = inset.current;
-    if (c && map && c.clientWidth) {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const [w, h] = [c.clientWidth, c.clientHeight];
-      c.width = w * dpr;
-      c.height = h * dpr;
-      const [x, y] = project(EUROPE.lon, EUROPE.lat);
-      // os nomes da carta ampliada usam o corte dos países médios: os pequenos aparecem ao aproximar o mapa grande
-      drawMap(c.getContext('2d')!, map, { x, y, k: w / EUROPE.span }, { width: w, height: h, dpr, zoom: 2.75, text: 0.62, selected, labels: names, colors, translate: t, grain: art.current.grain });
+    if (!c || !europe || !map) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const [w, h] = [c.clientWidth, c.clientHeight];
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    const g = c.getContext('2d')!;
+    g.drawImage(europe, 0, 0, c.width, c.height);
+    const [x, y] = project(EUROPE.lon, EUROPE.lat);
+    const k = w / EUROPE.span;
+    if (selected) {
+      const s = k * dpr;
+      g.setTransform(s, 0, 0, s, c.width / 2 - x * s, c.height / 2 - y * s);
+      g.lineJoin = 'round';
+      drawSelected(g, selectedParts(map, selected), 3.6 / k);
     }
-    const ro = new ResizeObserver(redraw);
-    if (host.current) ro.observe(host.current);
-    return () => {
-      ro.disconnect();
-      cancelAnimationFrame(queued.current);
-      queued.current = 0;
-    };
-  }, [redraw, map, selected, names, colors, artReady, lang]);
+    // os nomes da carta ampliada usam o corte dos países médios: os pequenos aparecem ao aproximar o mapa grande
+    drawWriting(g, epoch, { x, y, k }, { width: w, height: h, dpr, zoom: 2.75, text: 0.62, selected, labels: names, translate: t });
+  }, [europe, map, selected, names, lang, fontReady, epoch]);
 
-  const flyTo = useCallback(
-    (lon: number, lat: number, zoom: number) => {
-      const [x, y] = project(lon, lat);
-      view.current = { x, y, k: fitK() * zoom };
-      redraw();
-    },
-    [fitK, redraw],
-  );
+  const flyTo = (lon: number, lat: number, zoom: number) => {
+    const [x, y] = project(lon, lat);
+    surface.current?.flyTo(x, y, zoom);
+  };
 
-  const toMap = (e: { clientX: number; clientY: number }) => {
+  /** Ponto da página medido do centro do mapa. */
+  const fromCenter = (e: { clientX: number; clientY: number }) => {
     const r = host.current!.getBoundingClientRect();
-    const v = view.current;
-    return { x: v.x + (e.clientX - r.left - r.width / 2) / v.k, y: v.y + (e.clientY - r.top - r.height / 2) / v.k };
-  };
-  const zoomAt = (e: { clientX: number; clientY: number }, f: number) => {
-    const before = toMap(e);
-    const v = view.current;
-    v.k = Math.max(fitK(), Math.min(fitK() * 9, v.k * f));
-    const after = toMap(e);
-    v.x += before.x - after.x;
-    v.y += before.y - after.y;
-    redraw();
+    return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 };
   };
 
-  // arrastar move, dois dedos aproximam, toque curto escolhe
+  // arrastar move (e desliza ao soltar), dois dedos aproximam, toque curto escolhe
   const ptr = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(0);
+  const speed = useRef({ vx: 0, vy: 0, t: 0 });
   const choose = (canvas: HTMLCanvasElement, x: number, y: number, k: number) => {
     if (!map) return;
     const capital = pickCapital(epoch, x, y, 5 / k);
@@ -235,39 +247,62 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
           ref={main}
           className="h-full w-full cursor-grab active:cursor-grabbing"
           aria-label={epoch === 1 ? 'Mapa-múndi de 1914: arraste para mover, roda ou pinça para aproximar, toque num país' : 'Mapa-múndi de 1939: arraste para mover, roda ou pinça para aproximar, toque num país'}
-          onWheel={(e) => zoomAt(e, Math.exp(-e.deltaY * 0.0014))}
+          onWheel={(e) => {
+            const p = fromCenter(e);
+            // mouse que conta em linhas ou páginas (Firefox): o mesmo passo do que conta em pixels
+            const step = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+            surface.current?.zoomBy(Math.exp(-step * 0.0014), p.x, p.y);
+          }}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             ptr.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
             if (ptr.current.size === 1) moved.current = 0;
+            speed.current = { vx: 0, vy: 0, t: e.timeStamp };
+            surface.current?.grab();
           }}
           onPointerMove={(e) => {
             const p = ptr.current.get(e.pointerId);
-            if (!p) return;
+            const s = surface.current;
+            if (!p || !s) return;
             const [dx, dy] = [e.clientX - p.x, e.clientY - p.y];
             const rest = [...ptr.current].find(([id]) => id !== e.pointerId)?.[1];
             if (rest) {
               const d0 = Math.hypot(p.x - rest.x, p.y - rest.y);
               const d1 = Math.hypot(e.clientX - rest.x, e.clientY - rest.y);
-              if (d0 > 8) zoomAt({ clientX: (e.clientX + rest.x) / 2, clientY: (e.clientY + rest.y) / 2 }, d1 / d0);
+              const c = fromCenter({ clientX: (e.clientX + rest.x) / 2, clientY: (e.clientY + rest.y) / 2 });
+              // cada dedo leva metade do arraste
+              s.drag(dx / 2, dy / 2);
+              if (d0 > 8) s.zoomBy(d1 / d0, c.x, c.y, true);
               moved.current = 99;
             } else {
               moved.current += Math.abs(dx) + Math.abs(dy);
-              view.current.x -= dx / view.current.k;
-              view.current.y -= dy / view.current.k;
-              redraw();
+              s.drag(dx, dy);
+              // velocidade média dos últimos instantes, para o deslize ao soltar
+              const v = speed.current;
+              const dt = Math.max(1, e.timeStamp - v.t);
+              const f = 1 - Math.exp(-dt / 40);
+              speed.current = { vx: v.vx + (dx / dt - v.vx) * f, vy: v.vy + (dy / dt - v.vy) * f, t: e.timeStamp };
             }
             p.x = e.clientX;
             p.y = e.clientY;
           }}
           onPointerUp={(e) => {
             ptr.current.delete(e.pointerId);
+            const s = surface.current;
+            if (!s || ptr.current.size) return;
+            const v = speed.current;
+            // parou antes de soltar: não desliza
+            const still = moved.current < 6 || e.timeStamp - v.t > 60;
+            s.release(still ? 0 : v.vx, still ? 0 : v.vy);
             if (moved.current < 6) {
-              const p = toMap(e);
-              choose(e.currentTarget, p.x, p.y, view.current.k);
+              const p = fromCenter(e);
+              choose(e.currentTarget, s.view.x + p.x / s.view.k, s.view.y + p.y / s.view.k, s.view.k);
             }
           }}
-          onPointerCancel={(e) => ptr.current.delete(e.pointerId)}
+          onPointerCancel={(e) => {
+            ptr.current.delete(e.pointerId);
+            if (!ptr.current.size) surface.current?.release();
+          }}
         />
       </div>
       <div className="ep-bezel" aria-hidden />
@@ -306,7 +341,7 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
 
       <div className="ep-corner">
         <div className="ep-keys" role="group" aria-label="Camadas do mapa">
-          <button className="nc-icon-btn" onClick={() => ((view.current.k = 0), redraw())} title="Ver o mundo inteiro" aria-label="Ver o mundo inteiro">
+          <button className="nc-icon-btn" onClick={() => surface.current?.showWorld()} title="Ver o mundo inteiro" aria-label="Ver o mundo inteiro">
             <EpochIcon name="globe" size={19} />
           </button>
           <button className="nc-icon-btn" onClick={() => flyTo(EUROPE.lon, EUROPE.lat - 1, 4.6)} title="Aproximar a Europa" aria-label="Aproximar a Europa">
@@ -327,9 +362,8 @@ export default function EpochMap({ epoch, onClose }: { epoch: 1 | 2; onClose: ()
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               const k = Math.min(r.width / 5.6, r.height / 3.3);
-              view.current.x = (e.clientX - r.left - r.width / 2) / k;
-              view.current.y = (e.clientY - r.top - r.height / 2) / k;
-              redraw();
+              const s = surface.current;
+              if (s) s.flyTo((e.clientX - r.left - r.width / 2) / k, (e.clientY - r.top - r.height / 2) / k, s.view.k / s.fitK);
             }}
           />
         </Frame>

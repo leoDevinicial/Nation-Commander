@@ -169,7 +169,10 @@ const mix = (hex: string, to: string, t: number): string => {
   return `rgb(${[0, 1, 2].map((i) => Math.round(p(hex, i) * (1 - t) + p(to, i) * t)).join(' ')})`;
 };
 
-export function drawMap(ctx: CanvasRenderingContext2D, map: WorldMap, view: View, o: DrawOptions): void {
+/** Contexto 2D da página ou de um Web Worker (`mapWorker.ts`). */
+export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+export function drawMap(ctx: Ctx2D, map: WorldMap, view: View, o: DrawOptions): void {
   const { width: W, height: H, dpr } = o;
   const ink = o.paint ?? map.epoch;
   const P = EPOCH_PAINT[ink];
@@ -232,14 +235,21 @@ export function drawMap(ctx: CanvasRenderingContext2D, map: WorldMap, view: View
     ctx.globalCompositeOperation = 'soft-light';
     ctx.globalAlpha = 0.2;
     ctx.fillStyle = o.grain;
-    ctx.fillRect(0, 0, W, H);
+    // o grão acompanha o mapa: refazer a carta em outra posição não troca o desenho do papel
+    const [gx, gy] = at(0, 0);
+    const paper = () => {
+      ctx.translate(gx, gy);
+      ctx.fillRect(-gx, -gy, W, H);
+    };
+    paper();
     ctx.save();
     world();
     ctx.clip(map.land);
     base();
     ctx.globalAlpha = P.grain;
-    ctx.fillRect(0, 0, W, H);
+    paper();
     ctx.restore();
+    base();
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     ctx.fillStyle = P.warm;
@@ -250,18 +260,9 @@ export function drawMap(ctx: CanvasRenderingContext2D, map: WorldMap, view: View
     ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'source-over';
   }
-  const sel = o.selected ? map.features.filter((f) => f.key === o.selected) : [];
-  for (const f of sel) {
+  if (o.selected) {
     world();
-    // o contorno claro fica por dentro da fronteira, sem invadir o vizinho
-    ctx.save();
-    ctx.clip(f.path);
-    ctx.fillStyle = 'rgb(255 240 205 / 0.10)';
-    ctx.fill(f.path);
-    ctx.strokeStyle = '#f3e4bd';
-    ctx.lineWidth = (o.plain ? 2 : 3.6) * px;
-    ctx.stroke(f.path);
-    ctx.restore();
+    drawSelected(ctx, selectedParts(map, o.selected), (o.plain ? 2 : 3.6) * px);
   }
   if (!o.plain && o.clouds) {
     const [ax, ay] = at(-2.7, -1.35);
@@ -289,6 +290,42 @@ export function drawMap(ctx: CanvasRenderingContext2D, map: WorldMap, view: View
   if (!o.plain && !o.noCapitals) drawCapitals(ctx, map.epoch, at, o, taken);
 }
 
+export const selectedParts = (map: WorldMap, key: string): MapFeature[] => map.features.filter((f) => f.key === key);
+
+/** Contorno claro do país escolhido, em unidades do mapa: fica por dentro da fronteira, sem invadir o vizinho. */
+export function drawSelected(ctx: Ctx2D, parts: MapFeature[], width: number): void {
+  for (const f of parts) {
+    ctx.save();
+    ctx.clip(f.path);
+    ctx.fillStyle = 'rgb(255 240 205 / 0.10)';
+    ctx.fill(f.path);
+    ctx.strokeStyle = '#f3e4bd';
+    ctx.lineWidth = width;
+    ctx.stroke(f.path);
+    ctx.restore();
+  }
+}
+
+/** Nomes e capitais por cima da carta pronta: texto sempre nítido, refeito a cada quadro pelo `MapSurface`. */
+export function drawWriting(ctx: CanvasRenderingContext2D, epoch: 1 | 2, view: View, o: DrawOptions): void {
+  const at = (x: number, y: number): [number, number] => [o.width / 2 + (x - view.x) * view.k, o.height / 2 + (y - view.y) * view.k];
+  ctx.setTransform(o.dpr, 0, 0, o.dpr, 0, 0);
+  drawCapitals(ctx, epoch, at, o, o.labels ? drawLabels(ctx, epoch, at, view.k, o, EPOCH_PAINT[epoch].label) : []);
+}
+
+/** Larguras de texto já medidas (medir era o que mais pesava nos nomes); zeradas quando a fonte termina de chegar. */
+const widths = new Map<string, number>();
+export const forgetWidths = (): void => widths.clear();
+function widthOf(ctx: Ctx2D, text: string): number {
+  const key = `${ctx.font}|${text}`;
+  let w = widths.get(key);
+  if (w === undefined) {
+    if (widths.size > 4000) widths.clear();
+    widths.set(key, (w = ctx.measureText(text).width));
+  }
+  return w;
+}
+
 /** Quebra em duas linhas no espaço que mais equilibra as duas. */
 function halves(text: string): string[] | null {
   const w = text.split(' ');
@@ -307,7 +344,7 @@ export function drawNames(ctx: CanvasRenderingContext2D, epoch: 1 | 2, view: Vie
   drawLabels(ctx, epoch, (x, y) => [o.width / 2 + (x - view.x) * view.k, o.height / 2 + (y - view.y) * view.k], view.k, o, EPOCH_PAINT[o.paint ?? epoch].label, only);
 }
 
-function drawLabels(ctx: CanvasRenderingContext2D, epoch: 1 | 2, at: (x: number, y: number) => [number, number], k: number, o: DrawOptions, color: string, only?: (key: string) => boolean): Rect[] {
+function drawLabels(ctx: Ctx2D, epoch: 1 | 2, at: (x: number, y: number) => [number, number], k: number, o: DrawOptions, color: string, only?: (key: string) => boolean): Rect[] {
   const taken: Rect[] = [];
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -331,7 +368,7 @@ function drawLabels(ctx: CanvasRenderingContext2D, epoch: 1 | 2, at: (x: number,
       if (!lines) continue;
       // sem caixa própria para duas linhas (nome de uma palavra só em português), vale a de uma
       const box = l.boxes[lines.length - 1] ?? l.boxes[0]!;
-      const em = Math.max(...lines.map((t) => ctx.measureText(t).width / 100 + track * (t.length - 1)));
+      const em = Math.max(...lines.map((t) => widthOf(ctx, t) / 100 + track * (t.length - 1)));
       const size = Math.min(top, (box[2]! * k * 0.88) / em, (box[3]! * k * 0.9) / (CAP_H + lead * (lines.length - 1)));
       if (!pick || size > pick.size * 1.02) pick = { size, lines, box, em };
     }
@@ -379,7 +416,7 @@ const CAPITAL_ZOOM = 2.4;
  * Capitais: anel e ponto, a convenção dos atlas. A do país escolhido fica em latão, maior e sempre com nome; as outras
  * ganham nome ao aproximar, quando há espaço livre em volta.
  */
-function drawCapitals(ctx: CanvasRenderingContext2D, epoch: 1 | 2, at: (x: number, y: number) => [number, number], o: DrawOptions, taken: Rect[]): void {
+function drawCapitals(ctx: Ctx2D, epoch: 1 | 2, at: (x: number, y: number) => [number, number], o: DrawOptions, taken: Rect[]): void {
   const list = CAPITALS[epoch]
     .map((c) => ({ ...c, on: c.key === o.selected, p: at(...project(c.lon, c.lat)) }))
     .filter(({ p: [x, y] }) => x > -20 && y > -20 && x < o.width + 20 && y < o.height + 20)
@@ -408,7 +445,7 @@ function drawCapitals(ctx: CanvasRenderingContext2D, epoch: 1 | 2, at: (x: numbe
     if (!on && (o.text || o.zoom < CAPITAL_ZOOM)) continue;
     const said = o.translate ? o.translate(name) : name;
     ctx.font = `${on ? 700 : 500} ${size}px Besley, Rockwell, Georgia, serif`;
-    const w = ctx.measureText(said).width;
+    const w = widthOf(ctx, said);
     const h = size * CAP_H;
     const g = r + 4;
     const [x, y] = p;

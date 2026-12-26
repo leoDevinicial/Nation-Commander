@@ -78,6 +78,7 @@ import { disposeEquipmentModels, UnitVisual } from './render/UnitVisuals.ts';
 import { NestCrews } from './render/NestCrews.ts';
 import { FlatWires, WireLayer, wireFacing } from './render/WireLayer.ts';
 import { CoastGuns } from './render/CoastGuns.ts';
+import { FACES_ROAD, roadFacing } from './render/roadFacing.ts';
 import { RocketPads } from './render/RocketPads.ts';
 import { SquadBatch } from './render/SquadBatch.ts';
 import { SolidBatch } from './render/SolidBatch.ts';
@@ -1336,6 +1337,7 @@ export class GameRuntime {
 
     const seenB = new Set<number>();
     const slabs: { x: number; y: number }[] = [];
+    this.builtCells = null;
     for (const b of s.buildings) {
       seenB.add(b.id);
       let t = this.buildings.get(b.id);
@@ -1376,6 +1378,7 @@ export class GameRuntime {
           // celular: os detalhes pequenos das melhorias somem mais cedo ao afastar a câmera
           lodDistance: this.opts.profile.terrain === 'low' ? 50 : 80,
           size,
+          ...(FACES_ROAD.has(b.type) ? { facing: this.facingFor(b.cx, b.cy, size, s.buildings, b.id) } : {}),
           ...(b.type === 'port' ? { facing: this.waterFacing(b.cx, b.cy, size) } : {}),
           ...(b.type === 'coast_gun' ? { facing: -this.seaward(b.cx, b.cy) } : {}),
           ...(b.type === 'barbed_wire' ? { facing: wireFacing(b.cx, b.cy) } : {}),
@@ -1418,6 +1421,13 @@ export class GameRuntime {
       // e a era da nação dona (pública: aparece nas construções)
       t.visual.setEra(s.players.find((p) => p.slot === b.owner)?.era ?? 1);
       if (b.type === 'space_center') t.visual.setLaunch(b.launch, !!s.players.find((p) => p.slot === b.owner)?.satellite);
+    }
+    if (this.facingDirty) {
+      this.facingDirty = false;
+      for (const b of s.buildings) {
+        const v = FACES_ROAD.has(b.type) && !b.remembered ? this.buildings.get(b.id)?.visual : undefined;
+        v?.setFacing(this.facingFor(b.cx, b.cy, sizeOf(b), s.buildings, b.id, v.facing));
+      }
     }
     this.factorySlabs = slabs;
     const me = s.players.find((p) => p.slot === this.mySlot);
@@ -1660,6 +1670,7 @@ export class GameRuntime {
     this.roadLayer.set(this.roadCells, (i) => this.map.terrain[i] === T.Road, this.highwayCells, this.tunnelCells);
     const open = this.tunnelCells.size ? new Set([...this.roadCells].filter((i) => !this.tunnelCells.has(i))) : this.roadCells;
     this.traffic.setRoads(open, this.highwayCells);
+    this.facingDirty = true;
     this.decorKey = '';
   }
 
@@ -1884,17 +1895,23 @@ export class GameRuntime {
     // a fábrica precisa estar perto (o veículo nasce no anel em volta dela)
     if (!best || bd > (best.half + 6 * cs) ** 2) return;
     const F = FACTORY_BAY;
-    const doorX = best.x + F.doorX;
-    // começa lá dentro, com a frente logo atrás do portão fechado, virado para fora (+y da simulação = +z do modelo)
-    const from = { x: doorX, y: best.y + F.back - 1.65 };
-    const out = best.y + best.half + 1.5;
-    const way = [{ x: doorX, y: out }];
+    // medidas do modelo (+z = frente) para o mapa, com a fábrica virada para a estrada
+    const { x: bx, y: by } = best;
+    const turn = best.visual.facing;
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const at = (x: number, z: number) => ({ x: bx + x * c + z * s, y: by + z * c - x * s });
+    // começa lá dentro, com a frente logo atrás do portão fechado, virado para fora
+    const from = at(F.doorX, F.back - 1.65);
+    const out = best.half + 1.5;
+    const way = [at(F.doorX, out)];
     // lugar ao lado ou atrás do prédio: contorna pela frente, longe da quina, antes de ir até ele
-    if (e.pos.y < out - 0.8) way.push({ x: best.x + (e.pos.x < doorX ? -1 : 1) * (best.half + 1.2), y: out });
+    const goX = (e.pos.x - bx) * c - (e.pos.y - by) * s;
+    const goZ = (e.pos.x - bx) * s + (e.pos.y - by) * c;
+    if (goZ < out - 0.8) way.push(at((goX < F.doorX ? -1 : 1) * (best.half + 1.2), out));
     const speed = Math.min(2.6, Math.max(1.4, UNITS[e.unitType].speed * 0.5));
     // o portão sobe, o veículo espera ele abrir, sai, e o portão desce de novo (se houver mais na fila)
     const wait = best.visual.openShutter(4.2) + 0.15;
-    unit.visual.rollOut(from, Math.PI / 2, way, speed, wait);
+    unit.visual.rollOut(from, Math.PI / 2 - turn, way, speed, wait);
   }
 
   /** Desabamento do prédio destruído: o modelo sai do visual e desce tombando, com pedaços e poeira; fica a ruína. */
@@ -2775,6 +2792,7 @@ export class GameRuntime {
       t.visual.setSelected(selected);
       const rally = t.snap.rally ? new THREE.Vector2(t.snap.rally.x, t.snap.rally.y) : null;
       t.visual.update(dt, t.snap.progress, frac, (selected || frac < 0.999 || t.snap.progress < 1 || upgrading) && !this.cameraCtl.closeUp, this.camera, rally, selected && t.snap.owner === this.mySlot, upgrading, t.snap.status === undefined || t.snap.status === 'ok');
+      if (t.visual.stepFacing(dt)) this.shadowDirty = true;
       const breaks = t.visual.takeBreaks();
       if (breaks) {
         // os pedaços vão cair também neste prédio: a superfície dele precisa existir já
@@ -4733,6 +4751,31 @@ export class GameRuntime {
     useHudStore.getState().set({ mode: m });
   }
 
+  private facingDirty = false;
+  /** Célula → prédio em cima dela, do snapshot em curso (montado só quando algum prédio precisa escolher a frente). */
+  private builtCells: Map<number, number> | null = null;
+
+  /** Giro que deixa o prédio de frente para a estrada (`render/roadFacing.ts`). */
+  private facingFor(cx: number, cy: number, size: number, buildings: readonly BuildingSnapshot[], id = -1, current?: number): number {
+    const W = this.map.width;
+    if (!this.builtCells) {
+      this.builtCells = new Map();
+      for (const b of buildings) for (let y = b.cy; y < b.cy + sizeOf(b); y++) for (let x = b.cx; x < b.cx + sizeOf(b); x++) this.builtCells.set(y * W + x, b.id);
+    }
+    const built = this.builtCells;
+    const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < this.map.height;
+    return roadFacing(
+      {
+        road: (x, y) => inside(x, y) && this.map.terrain[y * W + x] === T.Road,
+        taken: (x, y) => inside(x, y) && (built.get(y * W + x) ?? id) !== id,
+      },
+      cx,
+      cy,
+      size,
+      current,
+    );
+  }
+
   /** Giro que vira o cais do porto (lado +z do modelo) para o lado com mais água. */
   private waterFacing(cx: number, cy: number, size: number): number {
     const W = this.map.width;
@@ -6224,6 +6267,7 @@ export class GameRuntime {
     const size = sizeIn(type, this.isEpoch);
     this.ghost.group.position.set((cell.cx + size / 2) * cs, 0, (cell.cy + size / 2) * cs);
     const reason = this.localPlacementError(type, cell);
+    if (FACES_ROAD.has(type)) this.ghost.setFacing(this.facingFor(cell.cx, cell.cy, size, this.snapshot.buildings));
     this.ghost.setValid(!reason);
     const yieldPreview = this.previewYield(type, cell);
     // rede elétrica: a construção nesta posição alcança a malha?
