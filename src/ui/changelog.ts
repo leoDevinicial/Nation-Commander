@@ -1,5 +1,19 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
-export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
+export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
+  {
+    version: '3.0.0',
+    date: '26/12/2026',
+    title: 'Great Wars',
+    items: [
+      "Great Wars: um modo de jogo inteiro sobre as duas guerras mundiais. Crie uma partida, escolha Época → Grande Guerra (1914) na sala e comece na Primeira Guerra. Aos 26 minutos vem o armistício, um filme com imagens de arquivo conta os vinte anos seguintes, e a mesma partida continua em 1939, na Segunda.",
+      "24 países jogáveis num mapa novo da Europa, o maior do jogo, com a costa real e cada país na sua região. Na virada, as fronteiras mudam, e países nascem ou deixam de existir.",
+      "Um arsenal para cada guerra, com modelos próprios: do Renault FT-17 ao Pershing, do Sopwith Snipe ao Zero e ao P-38, do Handley Page ao B-17, do Minas Geraes ao King George V, além de submarinos, contratorpedeiros, obuseiros e lança-foguetes.",
+      "Armas que só existem neste modo: zepelins com hangar próprio na Primeira Guerra, equipe e ninho de metralhadora, arame farpado, canhão de costa, encouraçado e, a partir de 1939, a base de foguetes V-2.",
+      "Infantaria com capacete e farda de cada país, casas e ruas da época conforme a região, interface, mapa-múndi e jornal de 1914 e 1939, e textos curtos de história com as fontes.",
+      "A IA planeja ofensivas: reúne as tropas, prepara com artilharia, ataca em conjunto e recua quando não dá certo. Explosões de terra que deixam crateras, trilha sonora própria e sons gravados de armas, motores e navios.",
+      "Funciona contra a IA e no multijogador, com vitória só por eliminação. O jogo de sempre, da Guerra Fria ao futuro próximo, continua igual em Época → Hoje.",
+    ],
+  },
   {
     version: '2.8.3',
     date: '25/12/2026',

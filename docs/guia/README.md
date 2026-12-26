@@ -12,8 +12,8 @@ O botão **Guia completo (PDF)** da tela do Manual abre o arquivo do idioma da t
 
 | Arquivo | O que é |
 |---|---|
-| `guia.html` | O corpo em português (capítulos 1 a 23), com o CSS de impressão A4 |
-| `en/part1..4.html`, `es/part1..4.html` | O corpo traduzido, em quatro partes (1–4, 5–10, 11–15, 16–23) |
+| `guia.html` | O corpo em português (capítulos 1 a 24), com o CSS de impressão A4 |
+| `en/part1..4.html`, `es/part1..4.html` | O corpo traduzido, em quatro partes (1–4, 5–10, 11–15, 16–24) |
 | `guia.en.html`, `guia.es.html` | Montados: o `<head>` do `guia.html` (com `lang` e título trocados) + as quatro partes |
 | `cover.html`, `cover.en.html`, `cover.es.html` | As capas |
 | `img/` | Capturas do jogo (as que mostram texto da interface têm versão em `img/en/` e `img/es/`) |

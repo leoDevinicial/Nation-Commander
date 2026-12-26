@@ -102,6 +102,11 @@ export function ChangelogPopup({ players, onOpenAll, onClosed }: { players: read
                   <span className="nc-num rounded-[2px] bg-brass-400 px-1.5 py-px text-[11px] font-bold text-ink-950">v{v.version}</span>
                   <span className="text-[11px] text-ink-400">{v.date}</span>
                 </div>
+                {v.title && (
+                  <h3 className="mb-2 font-display text-3xl font-bold tracking-wide text-brass-400 uppercase notranslate" translate="no">
+                    {v.title}
+                  </h3>
+                )}
                 <ul className="space-y-1.5">
                   {v.items.map((it) => (
                     <li key={it} className="flex gap-2 text-sm text-ink-200">

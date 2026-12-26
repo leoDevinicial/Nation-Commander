@@ -13,7 +13,7 @@ no topo da seção 0.4; o que dá para fazer em seguida está na seção 0.45.
 quedas, **publicada em 22/12** (`9dcbe74`): `docs/QUEDAS_E_RECONEXAO.md`, seção de 22/12.
 
 **24/12 (2.7.2):** **publicada** (`69ec5dc`) só com rede, otimização e correções (`docs/QUEDAS_E_RECONEXAO.md`,
-`docs/OTIMIZACAO_24_12.md`). **A Grande Guerra é surpresa:** nada dela (código, texto, som, documento ou mensagem de commit) vai para a
+`docs/OTIMIZACAO_24_12.md`). **(Regra encerrada em 26/12, com o lançamento.)** A Grande Guerra era surpresa: nada dela (código, texto, som, documento ou mensagem de commit) vai para a
 `claude/serene-bell-7cjnhp` até o usuário mandar. Enquanto isso, **não** publicar por fast-forward desta branch: parta da publicada numa
 worktree, leve só o que é do jogo normal e procure `epoch|grande guerra|great war|1914|zepel|W1-` no diff e no `dist/`.
 
@@ -27,7 +27,11 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
-**26/12 (lançamento da Grande Guerra, decisão do responsável; ainda não lançar):** quando ele mandar publicar, o modo entra nas novidades do jogo como uma única
+**26/12 (3.0.0, "Great Wars"):** Grande Guerra **lançada**, por ordem do responsável. A branch publicada foi juntada à de trabalho (os sete commits limpos já
+estavam aqui), então publicar volta a ser fast-forward. Antes de subir, os três planos de 1939 do filme saíram por direitos incertos (`docs/FILME_DA_VIRADA.md`).
+O changelog tem agora `title` opcional (nome da atualização, igual em todas as línguas). Guia: capítulo 23 novo; Glossário virou 24.
+
+**26/12 (lançamento da Grande Guerra, decisão do responsável; lançada em 26/12):** quando ele mandar publicar, o modo entra nas novidades do jogo como uma única
 atualização gigante chamada **Great Wars** (mesmo nome em todas as línguas), e não em várias notas pequenas. Antes: conferir os direitos das imagens do filme e a
 licença dos sons antigos.
 
@@ -72,6 +76,15 @@ usam os de 1914. **Não publicar.**
 
 **25/12 (2.8.3, botão da mão):** controles de toque abaixo da segunda linha da barra (`docs/ALERTAS_E_HUD.md`, fim). **Publicado em 25/12**
 (`788de70`), por uma branch limpa; a próxima parte da `788de70`.
+
+**24/12 (2.8.0):** o `/painel` virou o Kaiser Analysis Panel (`docs/KAISER_ANALYSIS_PANEL.md`): coleta nova, motor de causas em `server/kap/`,
+abas novas e decodificador de pilha.
+
+**25/12 (2.8.1, placa integrada e Chromebook):** desenho mais leve com a mesma imagem (`docs/OTIMIZACAO_PLACA_INTEGRADA.md`). Só cliente.
+
+**25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). Só cliente.
+
+**25/12 (2.8.3, botão da mão):** controles de toque abaixo da segunda linha da barra (`docs/ALERTAS_E_HUD.md`, fim). Só cliente.
 
 **22/12 (2.7.1, refino dos aviões):** **publicada em 22/12** (`7b80f90`), com o bombardeiro 25% mais rápido; `docs/AIR_UPDATE.md`, "Refino de perto".
 

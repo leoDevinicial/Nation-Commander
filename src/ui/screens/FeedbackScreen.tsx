@@ -157,6 +157,11 @@ export function FeedbackScreen() {
                     <span className="font-display text-sm font-semibold text-brass-400">Versão {v.version}</span>
                     <span className="text-[11px] text-ink-400">{v.date}</span>
                   </div>
+                  {v.title && (
+                    <div className="mt-1 font-display text-lg font-bold tracking-wide text-ink-100 uppercase notranslate" translate="no">
+                      {v.title}
+                    </div>
+                  )}
                   <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs text-ink-200">
                     {v.items.map((it) => (
                       <li key={it}>{it}</li>

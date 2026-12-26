@@ -5025,6 +5025,20 @@ export const EN: Dict = {
   "Mapa-múndi": "World map",
   "Ver no mapa-múndi": "View on the world map",
   "Abrir no mapa-múndi": "Open on the world map",
+  "Great Wars: um modo de jogo inteiro sobre as duas guerras mundiais. Crie uma partida, escolha Época → Grande Guerra (1914) na sala e comece na Primeira Guerra. Aos 26 minutos vem o armistício, um filme com imagens de arquivo conta os vinte anos seguintes, e a mesma partida continua em 1939, na Segunda.":
+    "Great Wars: an entire game mode about the two world wars. Create a match, choose Period → Great War (1914) in the room and start in the First World War. At 26 minutes comes the armistice, a film with archive footage tells the story of the next twenty years, and the same match goes on in 1939, in the Second.",
+  "24 países jogáveis num mapa novo da Europa, o maior do jogo, com a costa real e cada país na sua região. Na virada, as fronteiras mudam, e países nascem ou deixam de existir.":
+    "24 playable countries on a new map of Europe, the largest in the game, with the real coastline and each country in its own region. When the era turns, borders change, and countries are born or cease to exist.",
+  "Um arsenal para cada guerra, com modelos próprios: do Renault FT-17 ao Pershing, do Sopwith Snipe ao Zero e ao P-38, do Handley Page ao B-17, do Minas Geraes ao King George V, além de submarinos, contratorpedeiros, obuseiros e lança-foguetes.":
+    "An arsenal for each war, with its own models: from the Renault FT-17 to the Pershing, from the Sopwith Snipe to the Zero and the P-38, from the Handley Page to the B-17, from the Minas Geraes to the King George V, plus submarines, destroyers, howitzers and rocket launchers.",
+  "Armas que só existem neste modo: zepelins com hangar próprio na Primeira Guerra, equipe e ninho de metralhadora, arame farpado, canhão de costa, encouraçado e, a partir de 1939, a base de foguetes V-2.":
+    "Weapons found only in this mode: zeppelins with their own hangar in the First World War, machine gun teams and nests, barbed wire, coastal guns, battleships and, from 1939 on, the V-2 rocket base.",
+  "Infantaria com capacete e farda de cada país, casas e ruas da época conforme a região, interface, mapa-múndi e jornal de 1914 e 1939, e textos curtos de história com as fontes.":
+    "Infantry with each country's helmet and uniform, homes and streets of the time for each region, a 1914 and 1939 interface, world map and newspaper, and short history texts with their sources.",
+  "A IA planeja ofensivas: reúne as tropas, prepara com artilharia, ataca em conjunto e recua quando não dá certo. Explosões de terra que deixam crateras, trilha sonora própria e sons gravados de armas, motores e navios.":
+    "The AI plans offensives: it gathers its troops, opens with artillery, attacks together and falls back when it fails. Earth-throwing explosions that leave craters, a dedicated soundtrack and recorded sounds of weapons, engines and ships.",
+  "Funciona contra a IA e no multijogador, com vitória só por eliminação. O jogo de sempre, da Guerra Fria ao futuro próximo, continua igual em Época → Hoje.":
+    "Works against the AI and in multiplayer, with victory by elimination only. The usual game, from the Cold War to the near future, stays the same under Period → Today.",
   "Celular deitado: o botão da mão (controles de toque) não fica mais escondido atrás da barra de cima e agora encosta na borda da tela.":
     "Phones in landscape: the hand button (touch controls) is no longer hidden behind the top bar and now sits at the edge of the screen.",
   "Cidades grandes mais leves, com a mesma imagem: prédios iguais e andaimes são desenhados juntos, a fumaça das chaminés gasta bem menos e as ruas vazias não pesam mais.":

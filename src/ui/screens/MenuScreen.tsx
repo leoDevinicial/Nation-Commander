@@ -301,6 +301,11 @@ export function MenuScreen() {
                 <span className="nc-num rounded-[2px] bg-brass-400 px-1.5 py-px text-[11px] font-bold text-ink-950">v{latest.version}</span>
                 <span className="ml-auto text-[11px] text-ink-400">{latest.date}</span>
               </div>
+              {latest.title && (
+                <div className="font-display text-xl font-bold tracking-wide text-brass-400 uppercase notranslate" translate="no">
+                  {latest.title}
+                </div>
+              )}
               <ul className="flex flex-col gap-1.5">
                 {latest.items.slice(0, 3).map((it) => (
                   <li key={it} className="flex gap-2 text-xs text-ink-200">

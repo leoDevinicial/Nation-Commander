@@ -10,8 +10,8 @@ Supabase para contas e histórico). O jogo é todo em português.
 > **Branch de trabalho atual: `claude/brave-albattani-1o66ak`** (13/12, a partir de `8702170`, igual à
 > `claude/friendly-maxwell-ssxv7n`; ver seção 0.1 do handoff). Commits e push só nela, sem merge nem PR sem pedido do usuário.
 > **22/12:** a mais nova é a `claude/laughing-cray-h43f8q` (parte de `e57fcb6`, a 2.6.0 publicada; publicada em 22/12 até a 2.7.1, `7b80f90`).
-> **24/12: a Grande Guerra é uma atualização surpresa.** Nunca publicar esta branch inteira nem citar o modo em nada público; a 2.7.2
-> (`69ec5dc`) saiu de uma branch limpa. Como fazer: topo do handoff.
+> **26/12: Grande Guerra lançada (3.0.0, "Great Wars").** O modo já é público e o segredo acabou: a branch de trabalho voltou a conter tudo o que está
+> publicado, então publicar é de novo um fast-forward.
 > **Outra conta assumindo?** Siga a seção "00. Checklist de chegada" do handoff: a branch nova parte da
 > `claude/laughing-cray-h43f8q` (a mais nova), nunca de uma branch antiga.
 > **Publicar** (só quando o usuário disser "publica"): fast-forward da `claude/serene-bell-7cjnhp` até a branch de
@@ -373,7 +373,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Placa integrada e Chromebook (25/12, `docs/OTIMIZACAO_PLACA_INTEGRADA.md`): veículos, navios e prédios à vista em lote (`render/SolidBatch.ts`; as malhas ficam na árvore com
   `layers.mask = 0`), chão em blocos e água só quando há água no quadro (`render/chunkedMesh.ts`), chão e céu por último (`BACKDROP_ORDER`) e matrizes de mundo uma
   vez por quadro (`scene.matrixWorldAutoUpdate = false`, em `cullUnits`). A imagem é a mesma; nunca `backdrop-filter` dentro da `.nc-frame` (não aparece e custa).
-- Grande Guerra (1914–1945, `docs/GRANDE_GUERRA_INTERFACE.md`, 22/12): modo em construção; 23/12: opção **Época** na sala, com os 24 países
+- Grande Guerra (1914–1945, `docs/GRANDE_GUERRA_INTERFACE.md`, 22/12): publicado em 26/12 (3.0.0, "Great Wars"); 23/12: opção **Época** na sala, com os 24 países
   de 1914 jogáveis (`Room.epoch`; código por etapa `W1-DEU`/`W2-SUN`, `greatWarId`; dados em `shared/data/greatWarPlay.ts`; sem avanço de era, `Simulation.maxEra`);
   tropas e prédios ainda são os de hoje. Interface em (`src/ui/epoch/`, pele em `epoch.css` sob `[data-epoch]`, mapa-múndi de 1914/1939, 24 países em `shared/data/greatWar.ts`, capitais em `CAPITALS`; ninguém começa anexado, `FREE_IN_GAME`). Nunca símbolo em tropa,
   veículo ou prédio; bandeira só na ficha do país. Ícone novo na HUD: passar por `EpochOr`.

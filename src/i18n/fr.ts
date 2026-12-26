@@ -5044,6 +5044,20 @@ export const FR: Dict = {
   "Mapa-múndi": "Planisphère",
   "Ver no mapa-múndi": "Voir sur le planisphère",
   "Abrir no mapa-múndi": "Ouvrir sur le planisphère",
+  "Great Wars: um modo de jogo inteiro sobre as duas guerras mundiais. Crie uma partida, escolha Época → Grande Guerra (1914) na sala e comece na Primeira Guerra. Aos 26 minutos vem o armistício, um filme com imagens de arquivo conta os vinte anos seguintes, e a mesma partida continua em 1939, na Segunda.":
+    "Great Wars : un mode de jeu entier sur les deux guerres mondiales. Créez une partie, choisissez Époque → Grande Guerre (1914) dans le salon et commencez pendant la Première Guerre. À 26 minutes vient l'armistice, un film avec des images d'archives raconte les vingt années suivantes, et la même partie continue en 1939, pendant la Seconde.",
+  "24 países jogáveis num mapa novo da Europa, o maior do jogo, com a costa real e cada país na sua região. Na virada, as fronteiras mudam, e países nascem ou deixam de existir.":
+    "24 pays jouables sur une nouvelle carte de l'Europe, la plus grande du jeu, avec le vrai littoral et chaque pays dans sa région. Au changement d'époque, les frontières bougent, et des pays naissent ou disparaissent.",
+  "Um arsenal para cada guerra, com modelos próprios: do Renault FT-17 ao Pershing, do Sopwith Snipe ao Zero e ao P-38, do Handley Page ao B-17, do Minas Geraes ao King George V, além de submarinos, contratorpedeiros, obuseiros e lança-foguetes.":
+    "Un arsenal pour chaque guerre, avec ses propres modèles : du Renault FT-17 au Pershing, du Sopwith Snipe au Zero et au P-38, du Handley Page au B-17, du Minas Geraes au King George V, sans oublier sous-marins, destroyers, obusiers et lance-roquettes.",
+  "Armas que só existem neste modo: zepelins com hangar próprio na Primeira Guerra, equipe e ninho de metralhadora, arame farpado, canhão de costa, encouraçado e, a partir de 1939, a base de foguetes V-2.":
+    "Des armes qui n'existent que dans ce mode : zeppelins avec leur propre hangar pendant la Première Guerre, équipe et nid de mitrailleuse, barbelés, canon côtier, cuirassé et, à partir de 1939, la base de fusées V-2.",
+  "Infantaria com capacete e farda de cada país, casas e ruas da época conforme a região, interface, mapa-múndi e jornal de 1914 e 1939, e textos curtos de história com as fontes.":
+    "Une infanterie avec le casque et l'uniforme de chaque pays, des maisons et des rues d'époque selon la région, une interface, un planisphère et un journal de 1914 et 1939, et de courts textes d'histoire avec leurs sources.",
+  "A IA planeja ofensivas: reúne as tropas, prepara com artilharia, ataca em conjunto e recua quando não dá certo. Explosões de terra que deixam crateras, trilha sonora própria e sons gravados de armas, motores e navios.":
+    "L'IA planifie des offensives : elle rassemble ses troupes, prépare le terrain à l'artillerie, attaque de concert et se replie en cas d'échec. Des explosions de terre qui laissent des cratères, une bande-son dédiée et des sons enregistrés d'armes, de moteurs et de navires.",
+  "Funciona contra a IA e no multijogador, com vitória só por eliminação. O jogo de sempre, da Guerra Fria ao futuro próximo, continua igual em Época → Hoje.":
+    "Jouable contre l'IA et en multijoueur, avec une victoire par élimination uniquement. Le jeu habituel, de la guerre froide au futur proche, reste identique avec Époque → Aujourd'hui.",
   "Celular deitado: o botão da mão (controles de toque) não fica mais escondido atrás da barra de cima e agora encosta na borda da tela.":
     "Téléphone à l’horizontale : le bouton de la main (commandes tactiles) n’est plus caché derrière la barre du haut et se place maintenant au bord de l’écran.",
   "Cidades grandes mais leves, com a mesma imagem: prédios iguais e andaimes são desenhados juntos, a fumaça das chaminés gasta bem menos e as ruas vazias não pesam mais.":
