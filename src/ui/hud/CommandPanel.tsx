@@ -64,7 +64,7 @@ import { countryName } from '../../../shared/data/countries.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { buildingEffects, formatUsd as usdShort, maxLevelOf, specDef, upgradeTrack } from '../../../shared/sim/upgrades.ts';
 import { effectiveEra, effectiveMilitaryResearch, effectivePopCap, effectiveTechs, isSandboxMatch, timeText } from '../../state/sandbox.ts';
-import { buildingName, buildingText, isGreatWarMatch, militaryResearchText, specText, unitText, unlockedBy, useGreatWarMatch, useMatchWar, unitName } from '../epoch/arsenal.ts';
+import { buildingName, buildingText, isGreatWarMatch, militaryResearchText, specText, unitText, unlockedBy, useGreatWarMatch, unitName } from '../epoch/arsenal.ts';
 import { isAirfield } from '../../../shared/sim/air.ts';
 import { BUILDING_ERA, ERAS, NEVER, UNIT_ERA, buildingEra, unitEra, eraPhrase, eraTitle, type Era } from '../../../shared/sim/eras.ts';
 import { POWER_GEN, POWER_USE, powerUse } from '../../../shared/sim/power.ts';
@@ -167,10 +167,9 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
   const myEra = effectiveEra(players.find((p) => p.slot === mySlot));
   // Grande Guerra: o que não existe em 1914 nem aparece
   const greatWar = useGreatWarMatch();
-  const war = useMatchWar();
   // o que só em 1939 é Grande Projeto (silo de mísseis) muda de aba
   const tabTypes = (t: (typeof BUILD_TABS)[number]) => {
-    const moved = (b: BuildingType) => !BUILDINGS[b].project && !!projectOf(b, war);
+    const moved = (b: BuildingType) => !BUILDINGS[b].project && !!projectOf(b, greatWar);
     const types = t.id === 'projects' ? [...t.types, ...BUILD_TABS.flatMap((o) => o.types.filter(moved))] : t.types.filter((b) => !moved(b));
     return types.filter((b) => buildingEra(b, greatWar) < NEVER);
   };
@@ -438,7 +437,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
           runtime.battleOp === null &&
           tabTypes(BUILD_TABS.find((t) => t.id === buildTab)!).map((type) => {
             const def = BUILDINGS[type];
-            const project = projectOf(type, war);
+            const project = projectOf(type, greatWar);
             const words = buildingText(type, greatWar);
             const techMissing = def.requiresTech && !(techs as readonly string[]).includes(def.requiresTech) ? def.requiresTech : null;
             const needEra = buildingEra(type, greatWar);
@@ -794,7 +793,7 @@ function UpgradeButton({ runtime, b }: { runtime: GameRuntime; b: NonNullable<Re
       </CardButton>
     );
   const plan = runtime.upgradePlan(b.id);
-  const max = b.level >= maxLevelOf(b.type, isGreatWarMatch() && !isSandboxMatch());
+  const max = b.level >= maxLevelOf(b.type, !isSandboxMatch() && isGreatWarMatch());
   return (
     <CardButton
       thumb={thumb}
@@ -976,6 +975,7 @@ function ResearchButtons({ runtime, b }: { runtime: GameRuntime; b: SelectedBuil
       {MILITARY_RESEARCH_IDS.filter((id) => unlockedBy(id, epoch).length > 0).map((id) => {
         const def = { ...MILITARY_RESEARCH[id], ...militaryResearchText(id, epoch) };
         const unit = unlockedBy(id, epoch)[0]!;
+        const prereqs = MILITARY_RESEARCH[id].prereqs.filter((p) => unlockedBy(p, epoch).length > 0);
         const current = b.research?.id === id;
         const isDone = done.includes(id);
         const blocker = isDone ? 'Pesquisa já concluída' : b.research && !current ? 'O centro já está pesquisando outra coisa' : militaryResearchBlocker(id, done, b.level, effectiveEra(me), epoch);
@@ -1000,7 +1000,7 @@ function ResearchButtons({ runtime, b }: { runtime: GameRuntime; b: SelectedBuil
               const why = blocker ?? (!canAfford(resources, def.cost) ? 'recursos insuficientes' : kpShort ? `conhecimento insuficiente (${Math.floor(knowledge)} de ${kp}): forme mais em escolas e universidades` : 'caixa do país sem saldo');
               useHudStore.getState().pushEvent({ tick: useHudStore.getState().tick, text: `${def.label}: ${why}`, tone: 'warn' });
             }}
-            title={`${def.label} — ${def.description}\nLibera: ${unlockedBy(id, epoch).slice(0, epoch ? 3 : 1).map((u) => unitName(u)).join(', ')} (${UNITS[unit].producedBy === 'barracks' ? 'base militar' : 'fábrica'})\nTempo: ${timeText(def.seconds)} (com 3 pesquisadores; o orçamento nacional de P&D acelera)${def.prereqs.length ? `\nRequer: ${def.prereqs.map((p) => MILITARY_RESEARCH[p].label).join(', ')}` : ''}${def.tier > 1 ? `\nCentro de Pesquisa no nível ${def.tier}` : ''}${current ? '\nEm andamento — clique para cancelar (devolve 75%)' : blocker ? `\nBloqueado: ${blocker}` : ''}`}
+            title={`${def.label} — ${def.description}\nLibera: ${unlockedBy(id, epoch).slice(0, epoch ? 3 : 1).map((u) => unitName(u)).join(', ')} (${UNITS[unit].producedBy === 'barracks' ? 'base militar' : 'fábrica'})\nTempo: ${timeText(def.seconds)} (com 3 pesquisadores; o orçamento nacional de P&D acelera)${prereqs.length ? `\nRequer: ${prereqs.map((p) => MILITARY_RESEARCH[p].label).join(', ')}` : ''}${def.tier > 1 ? `\nCentro de Pesquisa no nível ${def.tier}` : ''}${current ? '\nEm andamento — clique para cancelar (devolve 75%)' : blocker ? `\nBloqueado: ${blocker}` : ''}`}
           >
             {!isDone && !current && <CostLabel cost={def.cost} have={resources} compact />}
             {!isDone && !current && !sandbox && (
@@ -1700,7 +1700,7 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
               </span>
             )}
           </div>
-          {track && done && <LevelPips level={b.level} max={maxLevelOf(b.type, isGreatWarMatch() && !isSandboxMatch())} spec={spec ? `${spec.label}: ${spec.summary}` : null} specLabel={spec?.label ?? null} />}
+          {track && done && <LevelPips level={b.level} max={maxLevelOf(b.type, !isSandboxMatch() && isGreatWarMatch())} spec={spec ? `${spec.label}: ${spec.summary}` : null} specLabel={spec?.label ?? null} />}
           <HpLine hp={b.hp} max={b.maxHp} />
         </div>
       </div>

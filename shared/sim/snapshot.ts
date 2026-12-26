@@ -253,6 +253,8 @@ export interface Snapshot {
   tick: number;
   /** Opções do modo Sandbox (ausente nas partidas normais). */
   sandbox?: { instant: boolean; aiActive: boolean; reveal: boolean };
+  /** Trégua da Grande Guerra em curso: tick em que o fogo volta. */
+  truceUntil?: number;
   trade?: TradeView;
   air?: AirView;
   units: UnitSnapshot[];
@@ -463,6 +465,7 @@ export function makeSnapshot(sim: Simulation, events: SimEvent[], viewer?: Viewe
   return {
     tick: sim.tick,
     ...(sim.sandbox ? { sandbox: { instant: sim.sandbox.instant, aiActive: sim.sandbox.aiActive, reveal: sim.sandbox.reveal } } : {}),
+    ...(sim.truce ? { truceUntil: sim.truceUntil } : {}),
     units,
     buildings,
     players: sim.players.map((p) => {

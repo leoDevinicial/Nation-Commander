@@ -28,6 +28,14 @@ const UNITS_1914: ReadonlySet<UnitType> = new Set([
   'fishing_boat',
 ]);
 
+/** O que só chega em 1939 (25/12): entra na virada, para todos ao mesmo tempo, pelas pesquisas de sempre. */
+const UNITS_1939: ReadonlySet<UnitType> = new Set(['rocket_artillery', 'special_forces']);
+const BUILDINGS_1939: ReadonlySet<BuildingType> = new Set(['missile_silo']);
+const TECHS_1939: ReadonlySet<TechId> = new Set(['ballistic_missiles']);
+
+/** Guerra da partida: 1 (ou `true`) = 1914, 2 = 1939, 0 (ou `false`) = jogo normal. */
+export type EpochWar = boolean | 0 | 1 | 2;
+
 const AIRCRAFT_1914: ReadonlySet<AircraftType> = new Set(['fighter', 'recon', 'bomber', 'zeppelin']);
 
 const BUILDINGS_OUT: ReadonlySet<BuildingType> = new Set([
@@ -66,10 +74,12 @@ const TECHS_OUT: ReadonlySet<TechId> = new Set([
   'financial_markets',
 ]);
 
-export const inUnits1914 = (u: UnitType): boolean => UNITS_1914.has(u);
-export const inAircraft1914 = (a: AircraftType): boolean => AIRCRAFT_1914.has(a);
-export const inBuildings1914 = (b: BuildingType): boolean => !BUILDINGS_OUT.has(b);
-export const inTechs1914 = (t: TechId): boolean => !TECHS_OUT.has(t);
+export const epochHasUnit = (u: UnitType, war: EpochWar): boolean => UNITS_1914.has(u) || (war === 2 && UNITS_1939.has(u));
+export const epochHasAircraft = (a: AircraftType): boolean => AIRCRAFT_1914.has(a);
+export const epochHasBuilding = (b: BuildingType, war: EpochWar): boolean => !BUILDINGS_OUT.has(b) || (war === 2 && BUILDINGS_1939.has(b));
+export const epochHasTech = (t: TechId, war: EpochWar): boolean => !TECHS_OUT.has(t) || (war === 2 && TECHS_1939.has(t));
+/** O que a virada abre, na ordem em que a tela mostra. */
+export const NEW_IN_1939 = { units: [...UNITS_1939], buildings: [...BUILDINGS_1939] };
 
 /** Nomes de 1914 onde o de hoje não serve; o servidor (recusas, extrato do caixa) e a tela usam os mesmos (24/12). */
 export const UNIT_LABEL_1914: Partial<Record<UnitType, string>> = {
@@ -119,3 +129,4 @@ export const MAX_LEVEL_1914 = 6;
 
 /** Motivo de recusa do que não existe em 1914 (servidor e painel). */
 export const NOT_1914 = 'Não existe na Primeira Grande Guerra';
+export const notInWar = (war: EpochWar): string => (war === 2 ? 'Não existe na Segunda Grande Guerra' : NOT_1914);

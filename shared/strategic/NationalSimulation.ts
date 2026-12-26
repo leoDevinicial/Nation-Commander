@@ -766,8 +766,8 @@ export class NationalSimulation {
   }
 
   /** Partida da Grande Guerra (países com código de época). */
-  get greatWar(): boolean {
-    return !!epochOf(this.nations[0]?.countryId);
+  get greatWar(): 0 | 1 | 2 {
+    return epochOf(this.nations[0]?.countryId);
   }
 
   /** Era da nação no teatro (null sem teatro ligado). */

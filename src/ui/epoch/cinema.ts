@@ -72,13 +72,13 @@ export const FILM_SOUND = `${DIR}.m4a`;
 let ready: { stop: AbortController; url: string | null } | null = null;
 
 /**
- * Baixa o filme inteiro antes da hora. Chamado na escolha do país; quando a virada ganhar um aviso com antecedência, é
- * nele que deve ser chamado, para ninguém esperar o vídeo.
+ * Baixa o filme inteiro antes da hora, para ninguém esperar o vídeo: quase 4 minutos antes, no primeiro aviso do
+ * armistício (`EpochCountdown`), sem disputar a rede com a partida; e na escolha do país, para quem voltou no meio.
  */
 export function prepareFilm(): void {
   if (ready) return;
   const mine = (ready = { stop: new AbortController(), url: null as string | null });
-  fetch(filmUrl(filmSize()), { signal: mine.stop.signal })
+  fetch(filmUrl(filmSize()), { signal: mine.stop.signal, priority: 'low' })
     .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
     .then((b) => {
       if (ready === mine) mine.url = URL.createObjectURL(b);

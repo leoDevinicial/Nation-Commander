@@ -57,7 +57,7 @@ describe('contratorpedeiro (Primeira Grande Guerra)', () => {
     const last = depth.at(-1)!;
     const aim = Math.atan2(last.to.y - last.from.y, last.to.x - last.from.x);
     expect(Math.abs(Math.cos(ship.facing - aim))).toBeLessThan(0.35);
-    expect(sim.greatWar).toBe(true);
+    expect(sim.greatWar).toBe(1);
   });
 
   it('no jogo de hoje a fragata continua sem atingir o submarino', () => {

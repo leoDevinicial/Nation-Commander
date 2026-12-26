@@ -1,4 +1,4 @@
-import { inTechs1914 } from '../../../shared/sim/epochArsenal.ts';
+import { epochHasTech } from '../../../shared/sim/epochArsenal.ts';
 import { buildingName, isV2, specText, useGreatWarMatch } from '../epoch/arsenal.ts';
 import { ArrowBigUp, Check, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -284,7 +284,7 @@ function Roadmap({ type, level, max }: { type: Parameters<typeof upgradeTrack>[0
     const c = upgradeCost(type, l);
     const tags: string[] = [];
     if (type !== 'hq') tags.push(`QG ${l - HQ_LEVEL_LEAD}`);
-    for (const g of t.techAt ?? []) if (g.level === l && (!epoch || inTechs1914(g.tech))) tags.push(techLabel(g.tech, epoch));
+    for (const g of t.techAt ?? []) if (g.level === l && (!epoch || epochHasTech(g.tech, epoch))) tags.push(techLabel(g.tech, epoch));
     if (t.storageAt && l >= t.storageAt.from) tags.push(`${BUILDINGS[t.storageAt.building].label} ${Math.floor(l / 2)}`);
     if (l === INFRA_GATE_LEVEL) tags.push('infraestrutura nacional');
     if (t.stabilityAt?.level === l) tags.push(`estabilidade ${t.stabilityAt.min}`);

@@ -1,5 +1,6 @@
 import { BUILDINGS, sizeOf, sizeIn, buildingCost, canAfford, CITY, TERRAIN, ownedOfType, UNITS, type BuildingType, type Stockpile, type Terrain, type UnitType } from './config.ts';
 import type { DepositIndex } from './deposits.ts';
+import type { EpochWar } from './epochArsenal.ts';
 import { chooseClaims, claimedBy, sitesByDeposit } from './gathering.ts';
 import { cityCount } from './cities.ts';
 import { SPRING, springGap, type SpringSite } from './spring.ts';
@@ -44,7 +45,7 @@ export interface PlacementWorld {
   /** Fonte Central (2.1.0): o bloco e a faixa de captura são de todos; ninguém constrói ali. */
   spring?: SpringSite;
   /** Partida da Grande Guerra: alguns prédios ocupam mais terreno (`sizeIn`). */
-  epoch?: boolean;
+  epoch?: EpochWar;
 }
 
 /** Mensagem da recusa de obra na área da Fonte Central. */
@@ -187,7 +188,7 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
 }
 
 /** Célula âncora (canto superior esquerdo) para centralizar um edifício sob o cursor. */
-export function anchorForCursor(type: BuildingType, cursor: Cell, resourceNodes: Cell[], gemNodes: GemNode[] = [], epoch = false): Cell {
+export function anchorForCursor(type: BuildingType, cursor: Cell, resourceNodes: Cell[], gemNodes: GemNode[] = [], epoch: EpochWar = false): Cell {
   const g = BUILDINGS[type].gather;
   if (g?.terrain === null) {
     // encaixa na jazida (do tipo da extração) mais próxima do cursor, se houver uma a até 2 células

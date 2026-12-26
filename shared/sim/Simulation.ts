@@ -8,7 +8,7 @@ import { prepTicks, type Difficulty } from './difficulty.ts';
 import type { IdCipher, IdSpace } from './ids.ts';
 import { RANKS, rankDamageMul, rankFor, rankHpMul } from './veterancy.ts';
 import { countryBonus, type CountryBonus } from './countryBonus.ts';
-import { NOT_1914 } from './epochArsenal.ts';
+import { type EpochWar, notInWar } from './epochArsenal.ts';
 import { ERA_CANCEL_REFUND, ERAS, NEVER, buildingEra, eraPhrase, type Era } from './eras.ts';
 import { ZONING, ZoneSystem, type ZoneSave, type ZoningHost } from './zoning.ts';
 import { MineSystem, type MineSave } from './mines.ts';
@@ -257,6 +257,8 @@ export interface SimulationSave {
   tsunamis?: TsunamiSave[];
   /** Fonte Central (2.1.0, só no Deserto). */
   spring?: SpringSave;
+  /** Trégua da Grande Guerra (25/12). */
+  truceUntil?: number;
   /** Força aérea e mísseis (Fase 7). */
   air?: AirSave;
   mines?: MineSave;
@@ -398,7 +400,7 @@ export interface SandboxState {
 
 /** Estoque mantido cheio no Sandbox (cada recurso, a cada tick). */
 export const SANDBOX_STOCK = 99_999;
-const techLabel = (id: string, epoch: boolean) => (isTechId(id) ? nationalTechLabel(id, epoch) : id);
+const techLabel = (id: string, epoch: EpochWar) => (isTechId(id) ? nationalTechLabel(id, epoch) : id);
 
 /**
  * Simulação tática autoritativa. Não depende de rede, DOM nem Three.js: o servidor a executa e
@@ -831,6 +833,7 @@ export class Simulation {
       ...(this.salvos.length ? { salvos: this.salvos.map((v) => ({ ...v, at: { ...v.at } })) } : {}),
       ...(this.battle ? { battle: true } : {}),
       ...(this.countries.length ? { countries: [...this.countries] } : {}),
+      ...(this.truceUntil ? { truceUntil: this.truceUntil } : {}),
       ...(this.sandbox ? { sandbox: { ...this.sandbox, slots: [...this.sandbox.slots] } } : {}),
     };
   }
@@ -872,6 +875,7 @@ export class Simulation {
     sim.entities.clear();
     sim.events = [];
     sim.tick = data.tick;
+    sim.truceUntil = data.truceUntil ?? 0;
     sim.nextId = data.nextId;
     sim.players.splice(0, sim.players.length, ...data.players);
     // salvamentos de antes do carvão (versão 1.0) não tinham o recurso
@@ -1042,6 +1046,49 @@ export class Simulation {
   private readonly hostileMemo = new Uint8Array(HOSTILE_SLOTS * HOSTILE_SLOTS);
   private hostileMemoTick = -1;
   private hostileMemoVersion = -1;
+  /**
+   * Trégua da Grande Guerra (25/12): até este tick ninguém atira, avança em terra inimiga nem decola para atacar. As
+   * guerras continuam declaradas e as ordens ficam guardadas: quando ela acaba, cada um segue de onde parou.
+   */
+  truceUntil = 0;
+  get truce(): boolean {
+    return this.tick < this.truceUntil;
+  }
+  startTruce(ticks: number): void {
+    this.truceUntil = this.tick + ticks;
+    this.shots = [];
+    this.salvos = [];
+    for (const u of this.units) u.engageId = null;
+    for (const b of this.buildings) b.engageId = null;
+    this.air.standDown();
+  }
+
+  /** Entre 1918 e 1939 passam vinte anos: prédios e tropas de todos chegam inteiros à outra guerra (a capital ocupada, não). */
+  rebuild(): void {
+    for (const e of this.entities.values()) if (e.hp > 0 && !(e.kind === 'building' && (e.progress < 1 || e.fallenUntil !== undefined))) e.hp = e.maxHp;
+    this.roadHp.clear();
+  }
+
+  /** Durante a trégua: fica onde está quem ia atacar ou entrar em terra inimiga (sair dela pode). */
+  private truceHold(u: Unit): boolean {
+    const o = u.order;
+    if (o.kind === 'idle' || o.kind === 'embark') return false;
+    const foe = (p: Vec2): boolean => {
+      const c = this.grid.worldToCell(p);
+      const owner = this.territoryOwner(c.cx, c.cy);
+      return owner !== NO_OWNER && this.hostile(u.owner, owner);
+    };
+    if (o.kind === 'move' || o.kind === 'attackMove') {
+      const wp = u.path[u.pathIndex];
+      const d = wp ? dist(wp, u.pos) : 0;
+      const k = Math.min(1, this.map.cellSize / Math.max(d, 1e-6));
+      if (foe(u.pos) ? !foe(o.target) : !wp || !foe({ x: u.pos.x + (wp.x - u.pos.x) * k, y: u.pos.y + (wp.y - u.pos.y) * k })) return false;
+    } else if (o.kind === 'unload' && !foe(o.target)) return false;
+    u.activity = 'idle';
+    u.repathTimer = 0;
+    return true;
+  }
+
   /** Muda a cada guerra declarada ou encerrada e a cada incidente (invalida a memória de `hostile`). */
   private hostileVersion = 0;
 
@@ -1438,7 +1485,7 @@ export class Simulation {
       fundsUsd: link ? link.worksFundUsd(slot) : null,
       constructionTimeMul: p.modifiers.constructionTimeMul,
       maxLevelByEra: ERAS[this.eraOf(slot)].maxUpgradeLevel,
-      ...(this.greatWar ? { epoch: true } : {}),
+      ...(this.greatWar ? { epoch: this.greatWar } : {}),
       ...(this.isSandbox(slot) ? { sandbox: { instant: !!this.sandbox?.instant } } : {}),
     };
   }
@@ -2313,7 +2360,7 @@ export class Simulation {
       facility,
       resources: this.players[u.owner]!.resources,
       fundsUsd: link ? link.worksFundUsd(u.owner) : null,
-      ...(this.greatWar ? { epoch: true } : {}),
+      ...(this.greatWar ? { epoch: this.greatWar } : {}),
     };
   }
 
@@ -2378,6 +2425,7 @@ export class Simulation {
   private updateCapitals(): void {
     for (const b of this.buildings) {
       if (b.type !== 'hq' || b.fallenUntil === undefined) continue;
+      if (this.truce) b.fallenUntil += TICK_RATE; // o prazo da capital ocupada também para
       if (!this.groundHold(b) && this.ownGroundNear(b)) {
         b.fallenUntil = undefined;
         b.hp = Math.max(b.hp, Math.round(b.maxHp * CAPITAL.retakeHpFrac));
@@ -2393,6 +2441,7 @@ export class Simulation {
    * `outageSeconds` e é consumido. Longe dela, o espião segue a ordem de ir até lá; usina caída ou paz, cancela.
    */
   private updateSpies(): void {
+    if (this.truce) return;
     const cs = this.map.cellSize;
     for (const u of this.units) {
       const s = u.sabotage;
@@ -2516,6 +2565,7 @@ export class Simulation {
 
   /** Há tropa ou torre em guerra com o jogador perto deste ponto? */
   hostileNear(slot: Slot, p: Vec2, range: number): boolean {
+    if (this.truce) return false;
     for (const e of this.entities.values()) {
       if (e.hp <= 0 || !this.hostile(slot, e.owner)) continue;
       if (e.kind === 'building' && !BUILDINGS[e.type].weapon) continue;
@@ -2798,9 +2848,9 @@ export class Simulation {
     return Math.round((this.national?.worksCapUsd?.(slot) ?? 0) * ERAS[to].usdShare);
   }
 
-  /** Partida da Grande Guerra (países com código de época). */
-  get greatWar(): boolean {
-    return !!epochOf(this.countries[0]);
+  /** Partida da Grande Guerra (países com código de época): 1 = 1914, 2 = depois da virada para 1939, 0 = jogo normal. */
+  get greatWar(): 0 | 1 | 2 {
+    return epochOf(this.countries[0]);
   }
 
   /** A guerra do arsenal do jogador (1 = 1914, 2 = 1939), 0 fora do modo; a mesma conta do modelo da tropa (`epochArmy`). */
@@ -2810,8 +2860,8 @@ export class Simulation {
   }
 
   /**
-   * Última era alcançável. Na Grande Guerra (22/12) as eras de hoje não valem: até a virada para a Segunda existir, a
-   * partida fica no arsenal mais antigo, sem mísseis, satélites nem armas nucleares em 1914.
+   * Última era alcançável. Na Grande Guerra (22/12) as eras de hoje não valem: quem muda a guerra é o tempo
+   * (`epochClock.ts`), igual para todos, e o arsenal de cada uma está em `epochArsenal.ts`.
    */
   get maxEra(): Era {
     return this.greatWar ? 1 : 4;
@@ -2827,7 +2877,7 @@ export class Simulation {
     const p = this.players[slot];
     if (!p) return 'Jogador inválido';
     const cur = p.era ?? 1;
-    if (cur >= this.maxEra) return cur >= 4 ? 'Já na última era' : 'Na Grande Guerra, a próxima era ainda não está disponível';
+    if (cur >= this.maxEra) return cur >= 4 ? 'Já na última era' : 'Na Grande Guerra, a era muda com o tempo, para todos';
     if (p.eraAdvance) return 'Avanço de era em andamento';
     const to = (cur + 1) as Era;
     const def = ERAS[to];
@@ -2936,7 +2986,7 @@ export class Simulation {
   buildBlocker(slot: Slot, type: BuildingType): string | null {
     if (!this.players[slot]) return 'Jogador inválido';
     const era = buildingEra(type, this.greatWar);
-    if (era >= NEVER) return this.greatWar ? NOT_1914 : `${BUILDINGS[type].label}: só existe na Grande Guerra`;
+    if (era >= NEVER) return this.greatWar ? notInWar(this.greatWar) : `${BUILDINGS[type].label}: só existe na Grande Guerra`;
     const tech = BUILDINGS[type].requiresTech;
     // sem a camada nacional (testes de regra), não há pesquisa a exigir
     if (tech && this.national && !this.isSandbox(slot) && !this.national.techs(slot).includes(tech as never)) return `Exige a pesquisa ${techLabel(tech, this.greatWar)}`;
@@ -2978,7 +3028,7 @@ export class Simulation {
         cityName: (seat) => this.cityName(seat as Building) ?? null,
         lots: this.zones.cover,
         ...(this.map.spring ? { spring: this.map.spring } : {}),
-        ...(this.greatWar ? { epoch: true } : {}),
+        ...(this.greatWar ? { epoch: this.greatWar } : {}),
       },
       slot,
       type,
@@ -3993,6 +4043,10 @@ export class Simulation {
    */
   private updateAttrition(): void {
     if (this.battle) return;
+    if (this.truce) {
+      for (const u of this.units) u.attrition = false;
+      return;
+    }
     const apcs = this.units.filter((u) => u.type === 'apc');
     for (const u of this.units) {
       const c = this.grid.worldToCell(u.pos);
@@ -4074,6 +4128,7 @@ export class Simulation {
       this.updateFishing(u, u.fishing);
       return;
     }
+    if (this.truce && this.truceHold(u)) return;
     if (def.naval && (def.weapon.damage <= 0 || u.order.kind === 'unload')) {
       this.updateShip(u);
       return;
@@ -4187,7 +4242,7 @@ export class Simulation {
   }
 
   private validEngageTarget(u: Unit, leash: number): Entity | null {
-    if (u.engageId === null) return null;
+    if (u.engageId === null || this.truce) return null;
     const t = this.entities.get(u.engageId);
     if (!t || t.hp <= 0 || !this.hostile(u.owner, t.owner) || !this.canSee(u.owner, t) || !canHit(u.type, t, this.greatWar)) return null;
     if (this.distanceToEdge(u.pos, t) > leash) return null;
@@ -4199,6 +4254,7 @@ export class Simulation {
    * de edifícios; empate resolvido pelo menor id. Respeita a névoa de guerra do dono.
    */
   acquireTarget(from: Vec2, owner: Slot, radius: number, minRadius = 0, attacker: UnitType | null = null, shipsOnly = false): Entity | null {
+    if (this.truce) return null;
     let best: Entity | null = null;
     let bestScore = Infinity;
     // o resultado é o menor (score, id): não depende da ordem em que os candidatos aparecem
@@ -4943,7 +4999,7 @@ export class Simulation {
 
   /** O ataque de `u` a `target` é com cargas de profundidade? */
   private depthCharges(u: Unit, target: Entity): boolean {
-    return this.greatWar && u.type === 'frigate' && target.kind === 'unit' && !!UNITS[target.type].submarine;
+    return !!this.greatWar && u.type === 'frigate' && target.kind === 'unit' && !!UNITS[target.type].submarine;
   }
 
   /** Põe o tiro no ar: o dano chega com o projétil (o blindado divide o dano pelas três rajadas). */
@@ -5052,7 +5108,7 @@ export class Simulation {
 
   private updateBuildingWeapon(b: Building): void {
     const base = BUILDINGS[b.type].weapon;
-    if (!base || b.progress < 1 || b.hp <= 0) return;
+    if (!base || b.progress < 1 || b.hp <= 0 || this.truce) return;
     const fx = this.fx(b);
     const weapon = { damage: base.damage * fx.damageMul, range: base.range + fx.rangeAdd, cooldown: base.cooldown };
     if (b.cooldown > 0) {
@@ -5921,7 +5977,7 @@ export class Simulation {
    * território reivindicado no mapa por `VICTORY.territorySeconds` seguidos vence. Fora do Sandbox.
    */
   private updateTerritorialVictory(): void {
-    if (this.ended || this.sandbox || this.tutorial || !this.territoryVictory || this.tick % TICK_RATE !== 0) return;
+    if (this.ended || this.sandbox || this.tutorial || !this.territoryVictory || this.truce || this.tick % TICK_RATE !== 0) return;
     const alive = this.players.filter((p) => !p.defeated);
     if (alive.length < 2) return;
     const counts = this.players.map(() => 0);

@@ -1,5 +1,5 @@
 import { BUILDINGS, RESOURCE_TYPES, UNITS, canAfford, unitLabelIn, unitWeapon, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
-import { MOD_TEXT_1914 } from './epochArsenal.ts';
+import { type EpochWar, MOD_TEXT_1914 } from './epochArsenal.ts';
 import { formatUsd, missingText } from './upgrades.ts';
 import { techLabel, type TechId } from '../strategic/technologies.ts';
 
@@ -127,7 +127,7 @@ export const MODS: Record<ModId, ModDef> = {
 export const MOD_IDS = Object.keys(MODS) as ModId[];
 
 /** Nome, sigla e descrição do pacote nesta partida (na Grande Guerra, os de 1914). */
-export const modText = (id: ModId, epoch = false): Pick<ModDef, 'label' | 'short' | 'description'> => (epoch ? MOD_TEXT_1914[id] : MODS[id]);
+export const modText = (id: ModId, epoch: EpochWar = false): Pick<ModDef, 'label' | 'short' | 'description'> => (epoch ? MOD_TEXT_1914[id] : MODS[id]);
 
 export const isModId = (v: unknown): v is ModId => typeof v === 'string' && Object.hasOwn(MODS, v);
 
@@ -203,7 +203,7 @@ export interface StatLine {
 const pct = (m: number) => `${m >= 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
 
 /** Atributos efetivos de uma unidade e a explicação de cada ganho. `hpMul`: equipamento do edifício produtor. `era`: a arma da era (Obuseiro Rebocado). */
-export function unitStatLines(type: UnitType, mods: readonly ModId[], maxHp?: number, era?: number, epoch = false): StatLine[] {
+export function unitStatLines(type: UnitType, mods: readonly ModId[], maxHp?: number, era?: number, epoch: EpochWar = false): StatLine[] {
   const def = { ...UNITS[type], weapon: unitWeapon(type, era) };
   const fx = combineMods(mods);
   const src = (pick: (e: Partial<ModEffects>) => number | undefined, fmt: (v: number) => string) =>
@@ -236,7 +236,7 @@ export function unitStatLines(type: UnitType, mods: readonly ModId[], maxHp?: nu
 }
 
 /** Rótulo de equipamento: geração (pacotes instalados / existentes) e siglas. */
-export function equipmentTag(type: UnitType, mods: readonly ModId[], epoch = false): string {
+export function equipmentTag(type: UnitType, mods: readonly ModId[], epoch: EpochWar = false): string {
   const total = modsFor(type).length;
   if (mods.length === 0) return `Padrão inicial (0/${total})`;
   return `Ger. ${mods.length}/${total} · ${mods.map((m) => modText(m, epoch).short).join(' ')}`;
@@ -264,7 +264,7 @@ export type FacilityPick = { ok: true; id: number } | { ok: false; reason: strin
  * Instalação compatível mais próxima, ao alcance e com baia livre (`busy`: modernizações em
  * andamento em cada uma). Sem nenhuma, explica o porquê: não existe, está longe ou está lotada.
  */
-export function pickRefitFacility(u: { type: UnitType; owner: number; x: number; y: number }, facilities: Iterable<FacilityInfo>, busy: (id: number) => number, epoch = false): FacilityPick {
+export function pickRefitFacility(u: { type: UnitType; owner: number; x: number; y: number }, facilities: Iterable<FacilityInfo>, busy: (id: number) => number, epoch: EpochWar = false): FacilityPick {
   const type = modFacility(u.type);
   const label = BUILDINGS[type].label;
   let best: FacilityInfo | null = null;
@@ -305,7 +305,7 @@ export interface ModernizeContext {
   /** Verba de obras disponível (null = sem camada nacional: não há cobrança em dinheiro). */
   fundsUsd: number | null;
   /** Grande Guerra: os nomes são os de 1914. */
-  epoch?: boolean;
+  epoch?: EpochWar;
 }
 
 export interface ModernizeCheck {

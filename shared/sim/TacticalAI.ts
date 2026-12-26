@@ -129,6 +129,7 @@ export const AI_RECON_EVERY_TICKS = TICK_RATE * 60;
 export const AI_STRIKE_EVERY_TICKS = TICK_RATE * 45;
 /** Alvos preferidos dos ataques aéreos e mísseis (os primeiros da lista primeiro). */
 // usinas logo depois da força aérea: sem energia, quartéis, fábricas e pesquisa do inimigo param
+const IN_1939_FIRST: MilitaryResearchId[] = ['antitank_weapons', 'rocket_systems', 'special_operations'];
 const AIR_TARGETS: BuildingType[] = ['airship_hangar', 'airbase', 'missile_silo', 'coal_plant', 'nuclear_plant', 'hydro_dam', 'refinery', 'steel_mill', 'factory', 'research_center', 'barracks', 'oil_well', 'oil_tank', 'mine', 'hq'];
 
 /** Força defensiva enviada contra a força inimiga vista perto da base. */
@@ -612,8 +613,8 @@ export class TacticalAI {
       ['farm', !openFarm && active('farm') < level.farms && !mine.some((b) => b.type === 'farm' && b.progress < 1)],
       // da era 2 em diante, ferro e pedra pagam o QG, a era e o equipamento: segunda mina e pedreira com as
       // primeiras cheias
-      ['mine', (era >= 2 || sim.greatWar) && active('mine') < 2 && full('mine')],
-      ['quarry', (era >= 2 || sim.greatWar) && active('quarry') < 2 && full('quarry')],
+      ['mine', (era >= 2 || !!sim.greatWar) && active('mine') < 2 && full('mine')],
+      ['quarry', (era >= 2 || !!sim.greatWar) && active('quarry') < 2 && full('quarry')],
       ['quarry', active('quarry') === 0 && done('barracks')],
       ['mine', active('mine') === 0 && done('barracks')],
       ['oil_well', count('oil_well') === 0 && done('barracks')],
@@ -629,9 +630,9 @@ export class TacticalAI {
       ['factory', count('factory') === 0 && done('barracks') && !savingCore],
       ['tower', count('tower') < 1 && done('factory') && !saving],
       // Grande Guerra: ninhos de metralhadora no lado da base voltado para o mapa
-      ['mg_nest', sim.greatWar && atWar && count('mg_nest') < 3 && done('factory') && !saving && !savingCore && budget.iron > 150],
+      ['mg_nest', !!sim.greatWar && atWar && count('mg_nest') < 3 && done('factory') && !saving && !savingCore && budget.iron > 150],
       // e canhões de costa junto do mar, quando a guerra vem de navio
-      ['coast_gun', sim.greatWar && atWar && overseas && count('coast_gun') < 2 && done('port') && !saving && !savingCore && budget.iron > 260 && budget.stone > 260],
+      ['coast_gun', !!sim.greatWar && atWar && overseas && count('coast_gun') < 2 && done('port') && !saving && !savingCore && budget.iron > 260 && budget.stone > 260],
       ['aa_battery', airThreat && count('aa_battery') < 3 && done('factory')],
       ['residential', pop.cap >= 60 && pop.total >= pop.cap - 4 && !housingInProgress && count('residential') < 4],
       ['factory', count('factory') < 2 && !saving && budget.supplies > 350 && budget.oil > 150],
@@ -643,19 +644,19 @@ export class TacticalAI {
       // universidade depois da era 3 (antes, ela disputava
       // os recursos do avanço de era)
       ['school', count('school') === 0 && done('research_center') && count('house') >= 3],
-      ['university', count('university') === 0 && (era >= 3 || sim.greatWar) && done('research_center') && done('school')],
+      ['university', count('university') === 0 && (era >= 3 || !!sim.greatWar) && done('research_center') && done('school')],
       // produção sem limite da era 3 (pesquisas nacionais de silvicultura e mineração subterrânea)
       ['underground_mine', era >= 3 && natTechs.includes('underground_mining') && count('underground_mine') === 0],
       ['eucalyptus_forest', era >= 3 && natTechs.includes('silviculture') && count('eucalyptus_forest') === 0],
       ['charcoal_kiln', !!coalLow && done('eucalyptus_forest') && count('charcoal_kiln') === 0],
       // serviços (02/11): deixam a cidade atraente para o zoneamento no meio da partida
-      ['police_station', count('police_station') === 0 && (era >= 2 || sim.greatWar) && done('research_center')],
-      ['hospital', count('hospital') === 0 && (era >= 2 || sim.greatWar) && done('research_center') && done('school')],
+      ['police_station', count('police_station') === 0 && (era >= 2 || !!sim.greatWar) && done('research_center')],
+      ['hospital', count('hospital') === 0 && (era >= 2 || !!sim.greatWar) && done('research_center') && done('school')],
       // força aérea (Normal ou mais): base aérea depois da economia militar; silo quando houver a pesquisa
       ['airbase', level.airPower && count('airbase') === 0 && done('factory') && done('research_center') && sim.tick >= AI_AIR_TICK],
       ['missile_silo', level.missiles && count('missile_silo') === 0 && done('airbase') && natTechs.includes(MISSILE.tech)],
       // Grande Projeto de 1914: o hangar dos zepelins, com folga de material
-      ['airship_hangar', sim.greatWar && level.airPower && done('airbase') && count('airship_hangar') === 0 && !saving && budget.iron > 600 && budget.supplies > 550 && budget.wood > 500],
+      ['airship_hangar', !!sim.greatWar && level.airPower && done('airbase') && count('airship_hangar') === 0 && !saving && budget.iron > 600 && budget.supplies > 550 && budget.wood > 500],
       // Grandes Projetos na última era, com folga de material
       ['nuclear_plant', sim.eraOf(this.slot) >= 4 && count('nuclear_plant') === 0 && budget.supplies > 900 && budget.iron > 700],
       ['financial_center', sim.eraOf(this.slot) >= 4 && done('nuclear_plant') && count('financial_center') === 0 && budget.supplies > 1000],
@@ -733,7 +734,7 @@ export class TacticalAI {
       cmds.push({ type: 'produce', buildingId: barracks.id, unitType: 'recruit' });
     }
     let crew = preparing ? Math.min(pop.recruits, garrisonRoom) : pop.recruits;
-    const has = (u: UnitType) => (!UNITS[u].requires || unlocked.includes(UNITS[u].requires!)) && (!sim.greatWar || unitEra(u, true) < NEVER);
+    const has = (u: UnitType) => (!UNITS[u].requires || unlocked.includes(UNITS[u].requires!)) && (!sim.greatWar || unitEra(u, sim.greatWar) < NEVER);
     const enemyArmor = sim.units.filter((u) => sim.hostile(this.slot, u.owner) && UNITS[u.type].armor === 'vehicle' && sim.canSee(this.slot, u)).length;
     // lança-foguetes inimigo à vista: no Futuro Próximo a antiaérea móvel derruba parte das salvas (`ROCKET_INTERCEPT`, era 4)
     const enemyRockets = sim.eraOf(this.slot) >= 4 && sim.units.some((u) => sim.hostile(this.slot, u.owner) && u.type === 'rocket_artillery' && sim.canSee(this.slot, u));
@@ -1186,6 +1187,8 @@ export class TacticalAI {
     const order: MilitaryResearchId[] = airThreat
       ? ['tracked_armor', 'mobile_air_defense', 'field_artillery', 'antitank_weapons', 'rocket_systems', 'special_operations', 'modern_armor']
       : ['tracked_armor', 'field_artillery', 'antitank_weapons', 'rocket_systems', 'mobile_air_defense', 'modern_armor', 'special_operations'];
+    // 1939: o que a virada abriu vem primeiro
+    if (sim.greatWar === 2) order.sort((a, b) => Number(IN_1939_FIRST.includes(b)) - Number(IN_1939_FIRST.includes(a)));
     // engenharia de combate depois das armas antitanque (só quando a dificuldade usa minas)
     if (DIFFICULTY[sim.difficulty].engineers > 0) order.splice(order.indexOf('antitank_weapons') + 1, 0, 'combat_engineering');
     for (const id of order) {
@@ -1370,6 +1373,8 @@ export class TacticalAI {
       if (BUILDINGS[b.type].gather) return b.status === 'ok' ? 1 : 9;
       if (b.type === 'warehouse' || b.type === 'silo' || b.type === 'oil_tank') return storageWanted(b.type) ? 2 : 9;
       if (b.type === 'barracks' || b.type === 'factory') return preparing ? 9 : 3;
+      // 1939 (25/12): o arsenal novo pede o Centro de Pesquisa no nível 2, antes de mais um nível do QG
+      if (b.type === 'research_center' && sim.greatWar === 2 && b.level < 2) return -1;
       // centro de pesquisa: sobe de nível quando a próxima pesquisa exige
       if (b.type === 'research_center') return b.level < 3 ? 3 : 9;
       if (b.type === 'residential' || b.type === 'house') return pop.total >= pop.cap - 3 ? 4 : 9;
@@ -1380,7 +1385,7 @@ export class TacticalAI {
       const plan = sim.upgradePlan(b, AI_SPEC[b.type] ?? null);
       if (plan.toLevel === null) continue;
       // o QG destrava todo o resto: se só faltam recursos ou verba, junta para ele em vez de gastar em outra obra
-      const saving = order(b) === 0 && plan.blocker !== null && (plan.blocker.startsWith('Recursos') || plan.blocker.startsWith('Verba'));
+      const saving = order(b) <= 0 && plan.blocker !== null && (plan.blocker.startsWith('Recursos') || plan.blocker.startsWith('Verba'));
       if (saving) return;
       if (plan.blocker) continue;
       // mantém reserva para recrutas e emergências (comida só com a renda negativa: a formação de

@@ -3708,6 +3708,7 @@ export class GameRuntime {
       sandbox: s.sandbox ?? null,
       closeUp: this.cameraCtl.closeUp,
       spring: s.spring ?? null,
+      truceUntil: s.truceUntil ?? null,
     });
   }
 

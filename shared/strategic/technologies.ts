@@ -1,4 +1,4 @@
-import { NOT_1914, TECH_LABEL_1914, TECH_PREREQS_1914, inTechs1914 } from '../sim/epochArsenal.ts';
+import { type EpochWar, TECH_LABEL_1914, TECH_PREREQS_1914, epochHasTech, notInWar } from '../sim/epochArsenal.ts';
 
 /**
  * Pesquisas nacionais (Fase 5). Cada tecnologia tem pré-requisitos, categoria de investimento,
@@ -569,7 +569,7 @@ export const TECHNOLOGIES: Record<TechId, TechDef> = {
  * Pontos de conhecimento para começar a pesquisa (02/11): 15 mais 15 por nível na árvore (o maior caminho de
  * pré-requisitos), mais 20 nas pesquisas de era mínima. Pagos uma vez, ao começar.
  */
-export function techKnowledge(id: TechId, epoch = false): number {
+export function techKnowledge(id: TechId, epoch: EpochWar = false): number {
   const depth = (t: TechId): number => Math.max(0, ...techPrereqs(t, epoch).map((p) => depth(p) + 1));
   return 15 + 15 * depth(id) + (TECHNOLOGIES[id].minEra ? 20 : 0);
 }
@@ -592,20 +592,20 @@ export function combineEffects(done: readonly TechId[]): TechEffects {
 }
 
 /** Pré-requisitos; na Grande Guerra, só os que existem em 1914 (a aviação não espera o telégrafo sem fio). */
-export const techPrereqs = (id: TechId, epoch = false): TechId[] => (epoch ? (TECH_PREREQS_1914[id] ?? TECHNOLOGIES[id].prereqs).filter(inTechs1914) : TECHNOLOGIES[id].prereqs);
+export const techPrereqs = (id: TechId, epoch: EpochWar = false): TechId[] => (epoch ? (TECH_PREREQS_1914[id] ?? TECHNOLOGIES[id].prereqs).filter((t) => epochHasTech(t, epoch)) : TECHNOLOGIES[id].prereqs);
 
 /** Nome da pesquisa nesta partida (na Grande Guerra, o da época). */
-export const techLabel = (id: TechId, epoch = false): string => (epoch && TECH_LABEL_1914[id]) || TECHNOLOGIES[id].label;
+export const techLabel = (id: TechId, epoch: EpochWar = false): string => (epoch && TECH_LABEL_1914[id]) || TECHNOLOGIES[id].label;
 
 /** Pré-requisitos ainda não concluídos. */
-export function missingPrereqs(id: TechId, done: readonly TechId[], epoch = false): TechId[] {
+export function missingPrereqs(id: TechId, done: readonly TechId[], epoch: EpochWar = false): TechId[] {
   return techPrereqs(id, epoch).filter((p) => !done.includes(p));
 }
 
 /** Motivo para não poder iniciar a pesquisa, ou null. Mesma regra no servidor e no painel. */
-export function researchBlocker(id: TechId, done: readonly TechId[], ctx: { era?: number; knowledge?: number; kpPaid?: boolean; epoch?: boolean } = {}): string | null {
+export function researchBlocker(id: TechId, done: readonly TechId[], ctx: { era?: number; knowledge?: number; kpPaid?: boolean; epoch?: EpochWar } = {}): string | null {
   if (done.includes(id)) return 'Pesquisa já concluída';
-  if (ctx.epoch && !inTechs1914(id)) return NOT_1914;
+  if (ctx.epoch && !epochHasTech(id, ctx.epoch)) return notInWar(ctx.epoch);
   const missing = missingPrereqs(id, done, ctx.epoch);
   if (missing.length) return `Requer: ${missing.map((m) => techLabel(m, ctx.epoch)).join(', ')}`;
   const minEra = TECHNOLOGIES[id].minEra;

@@ -17,7 +17,7 @@ Pedido do responsável: um filme curto, de cinema, com imagens históricas das r
 - A cena 3D não é desenhada entre 6 e 54 s (`STILL`): as tropas trocam de época antes disso e tudo está pronto na volta.
 - Pular: botão, Esc ou Espaço vão direto às facetas. A partida só volta quando todos terminam ou em 95 s (`EPOCH_TURN.showMs`).
 - Sem vídeo (erro, ou 8 s sem começar) ou com movimento reduzido, entra a cena do mapa-múndi de antes. É ela também o "Rever de 1914 a 1939".
-- `prepareFilm()` baixa o filme antes da hora. Hoje é chamado na escolha Áustria/Hungria; **quando a virada ganhar o aviso com antecedência, chamar nele**.
+- `prepareFilm()` baixa o filme antes da hora. É chamado no primeiro aviso do armistício (`EpochCountdown.tsx`, quase 4 min antes) e na escolha Áustria/Hungria.
 - Ver em desenvolvimento: `window.__epochTurn()`; `window.__film` dá o relógio e o vídeo. Testes em `src/test/filmeVirada.test.ts` e `server/filmeVirada.test.ts`.
 
 ## Roteiro e fontes

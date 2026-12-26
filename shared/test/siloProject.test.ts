@@ -1,16 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
-import { BUILDINGS, projectOf, type BuildingType } from '../sim/config.ts';
+import { describe, expect, it } from 'vitest';
+import { BUILDINGS, projectOf } from '../sim/config.ts';
 import { Simulation, type NationalLink } from '../sim/Simulation.ts';
 import type { SimEvent } from '../sim/types.ts';
 import { flatMap } from './helpers.ts';
-
-// o arsenal de 1939 ainda não abriu: aqui o silo é liberado para provar a regra inteira
-// (`setup.ts` já carregou as regras: recarrega para a troca valer)
-vi.hoisted(() => vi.resetModules());
-vi.mock('../sim/epochArsenal.ts', async (original) => {
-  const m = await original<typeof import('../sim/epochArsenal.ts')>();
-  return { ...m, inBuildings1914: (b: BuildingType) => b === 'missile_silo' || m.inBuildings1914(b) };
-});
 
 function match(countries: string[], fund = 1e9) {
   const sim = new Simulation({ map: flatMap(64), playerCount: 2, startingUnits: [] });

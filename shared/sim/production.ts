@@ -25,7 +25,7 @@ import {
 import { buildingEffects, missingText, scaledCost, type SpecId } from './upgrades.ts';
 import { addCost, productionStandard, type ModId } from './modernization.ts';
 import type { CountryBonus } from './countryBonus.ts';
-import { NOT_1914 } from './epochArsenal.ts';
+import { type EpochWar, notInWar } from './epochArsenal.ts';
 import { NEVER, eraPhrase, unitEra } from './eras.ts';
 import { isTechId, techLabel } from '../strategic/technologies.ts';
 
@@ -64,7 +64,7 @@ export interface ProduceContext {
   /** Edifício na área da estátua dos fundadores que o favorece (10/12): tropas e navios militares 30% mais baratos. */
   honor?: boolean;
   /** Partida da Grande Guerra (libera o que só existe nela, `UnitDef.epochOnly`). */
-  epoch?: boolean;
+  epoch?: EpochWar;
 }
 
 export interface ProduceCheck {
@@ -152,7 +152,7 @@ export function checkProduce(unit: ProducibleType, c: ProduceContext): ProduceCh
     if (def.producedBy !== c.buildingType) return no(`${BUILDINGS[c.buildingType].label} não produz ${unitLabelIn(unit, c.epoch)}`, 'outro edifício');
     if (def.epochOnly && !c.epoch) return no(`${def.label} só existe na Grande Guerra`, 'só na Grande Guerra');
     const need = unitEra(unit, c.epoch);
-    if (need >= NEVER) return no(NOT_1914, 'não existe em 1914');
+    if (need >= NEVER) return no(notInWar(c.epoch ?? false), c.epoch === 2 ? 'não existe em 1939' : 'não existe em 1914');
     if (c.era !== undefined && need > c.era) return no(`Requer ${eraPhrase(need)} (avance de era no Centro de Comando)`, `era ${need}`);
     if (def.requires && !c.militaryResearch.includes(def.requires))
       return no(`Requer a pesquisa "${researchLabelIn(def.requires, c.epoch)}" no Centro de Pesquisa Militar`, 'pesquisar');

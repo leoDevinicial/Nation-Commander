@@ -1,4 +1,4 @@
-import { NOT_1914, RESEARCH_LABEL_1914, UNIT_LABEL_1914 } from './epochArsenal.ts';
+import { type EpochWar, RESEARCH_LABEL_1914, UNIT_LABEL_1914, notInWar } from './epochArsenal.ts';
 import { ERAS, NEVER, eraPhrase, researchEra } from './eras.ts';
 /**
  * Tabelas de regras da operação tática. Todos os valores são parâmetros de jogo
@@ -1009,16 +1009,17 @@ export const MILITARY_RESEARCH_USD_SHARE = [0.03, 0.06, 0.1] as const;
 export const militaryResearchKnowledge = (id: MilitaryResearchId): number => MILITARY_RESEARCH_KNOWLEDGE[MILITARY_RESEARCH[id].tier - 1]!;
 
 /** Nome da pesquisa militar e da tropa na partida (`epoch`: Grande Guerra). */
-export const researchLabelIn = (id: MilitaryResearchId, epoch = false): string => (epoch && RESEARCH_LABEL_1914[id]) || MILITARY_RESEARCH[id].label;
-export const unitLabelIn = (u: UnitType, epoch = false): string => (epoch && UNIT_LABEL_1914[u]) || UNITS[u].label;
+export const researchLabelIn = (id: MilitaryResearchId, epoch: EpochWar = false): string => (epoch && epoch !== 2 && RESEARCH_LABEL_1914[id]) || MILITARY_RESEARCH[id].label;
+export const unitLabelIn = (u: UnitType, epoch: EpochWar = false): string => (epoch && UNIT_LABEL_1914[u]) || UNITS[u].label;
 
-export function militaryResearchBlocker(id: MilitaryResearchId, done: readonly string[], centerLevel: number, era = 4, epoch = false): string | null {
+export function militaryResearchBlocker(id: MilitaryResearchId, done: readonly string[], centerLevel: number, era = 4, epoch: EpochWar = false): string | null {
   const def = MILITARY_RESEARCH[id];
   if (done.includes(id)) return 'Pesquisa já concluída';
   const need = researchEra(id, UNITS, epoch);
-  if (need >= NEVER) return NOT_1914;
+  if (need >= NEVER) return notInWar(epoch);
   if (need > era) return `Requer ${eraPhrase(need)} (avance de era no Centro de Comando)`;
-  const missing = def.prereqs.filter((p) => !done.includes(p));
+  // na Grande Guerra, só cobra o que dá para pesquisar nela (os foguetes de 1939 não esperam a artilharia de hoje)
+  const missing = def.prereqs.filter((p) => !done.includes(p) && (!epoch || researchEra(p, UNITS, epoch) < NEVER));
   if (missing.length) return `Requer: ${missing.map((m) => researchLabelIn(m, epoch)).join(', ')}`;
   const level = def.tier === 3 ? 3 : def.tier === 2 ? 2 : 1;
   if (centerLevel < level) return `Requer o Centro de Pesquisa no nível ${level}`;
@@ -2137,7 +2138,7 @@ export interface ProjectDef {
 }
 /**
  * Construções que só na Segunda Grande Guerra são Grande Projeto (25/12, pedido do responsável): o míssil balístico era
- * novidade. No jogo normal seguem comuns. O silo só entra na partida quando o arsenal de 1939 abrir (`epochArsenal.ts`).
+ * novidade. No jogo normal seguem comuns. O silo só existe depois da virada (`epochArsenal.ts`).
  */
 const PROJECTS_1939: Partial<Record<BuildingType, ProjectDef>> = {
   missile_silo: { usdShare: 0.3, effect: 'Constrói e guarda até 2 foguetes V-2', growth: 0, buildSeconds: 150, label: 'Base de Foguetes V-2' },
@@ -2185,7 +2186,7 @@ export function scaleCostBy(c: Cost, mul: number): Cost {
  */
 const EPOCH_SIZE: Partial<Record<BuildingType, number>> = { port: 4, barracks: 3, missile_silo: 4 };
 /** Lado (células) de um prédio novo deste tipo na partida. */
-export const sizeIn = (type: BuildingType, epoch?: boolean): number => (epoch ? EPOCH_SIZE[type] : undefined) ?? BUILDINGS[type].size;
+export const sizeIn = (type: BuildingType, epoch?: EpochWar): number => (epoch ? EPOCH_SIZE[type] : undefined) ?? BUILDINGS[type].size;
 /** Lado (células) de um prédio que já existe. */
 export const sizeOf = (b: { type: BuildingType; size?: number }): number => b.size ?? BUILDINGS[b.type].size;
 

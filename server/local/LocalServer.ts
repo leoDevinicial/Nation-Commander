@@ -7,6 +7,7 @@ import { RoomManager } from '../RoomManager.ts';
 import type { MatchStore } from '../matchStore.ts';
 import type { MatchRecord } from '../supabase.ts';
 import { NetworkGuard } from '../kac/network.ts';
+import { TICKS_PER_DAY } from '../../shared/strategic/params.ts';
 
 /**
  * Servidor de jogo dentro do navegador (22/11): a partida contra a IA roda no aparelho do jogador, num Web Worker, com o
@@ -141,9 +142,16 @@ export class LocalServer {
     return this.rooms.persistAll(force);
   }
 
-  /** Desenvolvimento: leva a partida local de 1914 a 1939 (`Room.startEpochTurn`). */
-  epochTurn(): void {
-    for (const c of this.conns.values()) if (c.conn.roomCode) this.rooms.get(c.conn.roomCode)?.startEpochTurn();
+  /** Desenvolvimento: leva a partida local de 1914 a 1939 agora ou, com `day`, adianta o calendário até esse dia. */
+  epochTurn(day?: number): void {
+    for (const c of this.conns.values()) {
+      const room = c.conn.roomCode ? this.rooms.get(c.conn.roomCode) : undefined;
+      if (day === undefined) room?.startEpochTurn();
+      else if (room?.sim && room.national) {
+        room.sim.tick = day * TICKS_PER_DAY;
+        room.national.day = day;
+      }
+    }
   }
 
   /** Limpeza periódica: salas encerradas sem ninguém. */

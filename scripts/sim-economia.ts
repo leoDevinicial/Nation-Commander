@@ -20,8 +20,10 @@ import { NationalAI } from '../shared/strategic/NationalAI.ts';
 import { policyEffects } from '../shared/strategic/policies.ts';
 import { TICKS_PER_DAY, militaryResearchSpeed } from '../shared/strategic/params.ts';
 import { authoritarianOf, theaterStats } from '../server/Room.ts';
+import { afterTurn } from '../shared/data/greatWar.ts';
+import { EPOCH_CLOCK } from '../shared/sim/epochClock.ts';
 
-/** EPOCH=1: Grande Guerra; os dois países podem ser trocados (WAR=GBR,DEU). */
+/** EPOCH=1: Grande Guerra, com a virada para 1939 na hora da partida (`EPOCH_CLOCK`); os dois países podem ser trocados (WAR=GBR,DEU). */
 const [warA = 'DEU', warB = 'FRA'] = (process.env.WAR ?? 'DEU,FRA').split(',');
 const W1: [string, string] = [`W1-${warA}`, `W1-${warB}`];
 const seeds = (process.argv[2] ?? '7').split(',').map(Number);
@@ -166,6 +168,7 @@ function run(seed: number, difficulty: Difficulty): Result {
   const lost = [0, 0];
   let samples = 0;
   let war: number | null = null;
+  let turned = false;
   const end = minutes * MIN;
   let t = 0;
   for (; t < end && !sim.ended; t++) {
@@ -186,6 +189,21 @@ function run(seed: number, difficulty: Difficulty): Result {
           firstAttack[ai.slot] ??= w;
         }
       }
+    // a virada de era, como em server/Room.ts (`epochClock` e `applyEpochTurn`), sem o filme
+    if (war1914 && !turned && sim.tick >= EPOCH_CLOCK.armisticeTick) {
+      if (!sim.truceUntil) sim.startTruce(EPOCH_CLOCK.ceasefireTicks);
+      else if (!sim.truce) {
+        turned = true;
+        for (const n of [...national.nations, ...national.npcs]) {
+          n.countryId = afterTurn(n.countryId);
+          if (n.slot < 2) sim.changeCountry(n.slot, n.countryId);
+        }
+        sim.rebuild();
+        sim.startTruce(EPOCH_CLOCK.mobilizeTicks);
+        const alive = (s: number) => `${sim.units.filter((u) => u.owner === s).length} tropas, ${sim.buildings.filter((b) => b.owner === s).length} prédios`;
+        console.log(`  ${fmt(t)} virada para 1939 (seed ${seed}) | P0 ${alive(0)} | P1 ${alive(1)}`);
+      }
+    }
     sim.step();
     // POWER_LOG=1: rede elétrica de cada IA a cada minuto (diagnóstico)
     if (process.env.POWER_LOG && t % MIN === 0)
@@ -246,7 +264,7 @@ function run(seed: number, difficulty: Difficulty): Result {
     // ARSENAL_LOG=1: tropas formadas por tipo, pesquisas, aviões e ataques aéreos de cada IA (no fim)
     if (process.env.ARSENAL_LOG) {
       for (const e of events) {
-        if (e.type === 'unit_produced') tally(e.owner, e.unitType);
+        if (e.type === 'unit_produced') tally(e.owner, turned ? `1939:${e.unitType}` : e.unitType);
         else if (e.type === 'military_research_completed') tally(e.owner, `pesquisa:${e.researchId}@${fmt(t)}`);
         else if (e.type === 'construction_completed') tally(e.owner, `obra:${e.buildingType}@${fmt(t)}`);
       }

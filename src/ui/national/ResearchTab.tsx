@@ -20,7 +20,7 @@ import { formatUsd } from '../../lib/format.ts';
 import { treeLayout } from './techTree.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
 import { isSandboxMatch } from '../../state/sandbox.ts';
-import { inTechs1914 } from '../../../shared/sim/epochArsenal.ts';
+import { epochHasTech, type EpochWar } from '../../../shared/sim/epochArsenal.ts';
 import { techText, useGreatWarMatch } from '../epoch/arsenal.ts';
 
 const CATEGORY_ORDER: TechCategory[] = ['military', 'state', 'industry', 'resources'];
@@ -73,7 +73,7 @@ const GAP_Y = 10;
 
 type NodeState = 'done' | 'active' | 'locked' | 'paused' | 'ready';
 
-function nodeState(id: TechId, nation: NationView, era = 4, epoch = false): NodeState {
+function nodeState(id: TechId, nation: NationView, era = 4, epoch: EpochWar = false): NodeState {
   const r = nation.research;
   if (r.done.includes(id)) return 'done';
   if (r.current === id) return 'active';
@@ -95,7 +95,7 @@ function AreaTree({ nation, onSelect }: { nation: NationView; onSelect: (id: Tec
   const [picked, setPicked] = useState<TechId | null>(r.current);
   // Grande Guerra: só as pesquisas que cabem em 1914
   const epoch = useGreatWarMatch();
-  const available = epoch ? TECH_IDS.filter(inTechs1914) : TECH_IDS;
+  const available = epoch ? TECH_IDS.filter((t) => epochHasTech(t, epoch)) : TECH_IDS;
   const ids = available.filter((id) => TECHNOLOGIES[id].category === area);
   const tree = useMemo(() => treeLayout(ids, (id) => techPrereqs(id as TechId, epoch)), [area, epoch]); // eslint-disable-line react-hooks/exhaustive-deps
   const at = new Map(tree.nodes.map((n) => [n.id, n]));

@@ -47,8 +47,8 @@ describe('encouraçado (só na Grande Guerra)', () => {
     expect(port(true)).toBeNull();
     expect(port(false)).toContain('Grande Guerra');
     expect(port()).toContain('Grande Guerra');
-    expect(sea(true).sim.greatWar).toBe(true);
-    expect(sea(false).sim.greatWar).toBe(false);
+    expect(sea(true).sim.greatWar).toBe(1);
+    expect(sea(false).sim.greatWar).toBe(0);
   });
 
   it('é o navio mais lento do jogo, custa mais que duas fragatas e atira mais longe', () => {

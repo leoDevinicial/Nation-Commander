@@ -208,6 +208,8 @@ export interface HudState {
   closeUp: boolean;
   /** Fonte Central (2.1.0, só no Deserto): o que o snapshot conta dela; `springOpen` é o painel aberto pelo clique. */
   spring: SpringView | null;
+  /** Trégua da Grande Guerra: tick em que o fogo volta. */
+  truceUntil: number | null;
   springOpen: boolean;
   /** Interface de toque ativa (aparelho de toque ou toque detectado nesta partida). */
   touchUi: boolean;
@@ -279,6 +281,7 @@ export const useHudStore = create<HudState>((set) => ({
   sandbox: null,
   closeUp: false,
   spring: null,
+  truceUntil: null,
   springOpen: false,
   touchUi: false,
   fpv: false,

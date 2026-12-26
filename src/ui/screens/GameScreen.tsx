@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { GameRuntime } from '../../game/GameRuntime.ts';
 import { gameClient, snapshotBuffer } from '../../net/client.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
+import { turnsByTime } from '../../../shared/sim/epochClock.ts';
 import { useSettingsStore } from '../../state/useSettingsStore.ts';
 import { PROFILES, resolveFx } from '../../lib/graphics.ts';
 import { CommandPanel } from '../hud/CommandPanel.tsx';
@@ -48,6 +49,8 @@ const EpochMap = lazy(() => import('../epoch/EpochMap.tsx'));
 const EpochPaper = lazy(() => import('../epoch/EpochPaper.tsx'));
 const EpochOpening = lazy(() => import('../epoch/EpochOpening.tsx'));
 const EpochTurn = lazy(() => import('../epoch/EpochTurn.tsx'));
+const EpochCountdown = lazy(() => import('../epoch/EpochCountdown.tsx'));
+const EpochArsenal = lazy(() => import('../epoch/EpochArsenal.tsx'));
 
 export function GameScreen() {
   const match = useAppStore((s) => s.match);
@@ -359,6 +362,12 @@ export function GameScreen() {
           {epoch > 0 && !globeOpen && (!turning || filmOpen) && !battleActive && (
             <Suspense fallback={null}>
               <EpochOpening runtime={runtime} epoch={epoch as 1 | 2} seed={match.seed} countryId={match.players.find((p) => p.slot === match.yourSlot)?.countryId ?? ''} />
+            </Suspense>
+          )}
+          {epoch > 0 && turnsByTime(match.mode) && (
+            <Suspense fallback={null}>
+              <EpochCountdown epoch={epoch as 1 | 2} quiet={globeOpen || nationalOpen || battleActive} turning={turning} />
+              {epoch === 2 && !turning && !globeOpen && !nationalOpen && !battleActive && <EpochArsenal seed={match.seed} />}
             </Suspense>
           )}
           {battleActive && !globeOpen ? <BattleBar runtime={active} /> : <TopBar runtime={runtime} onMenu={() => setMenuOpen(true)} canControlSpeed={match.canControlSpeed} />}

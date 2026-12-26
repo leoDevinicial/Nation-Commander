@@ -447,3 +447,43 @@
 @media (prefers-reduced-motion: reduce) {
   .ep-film, .ep-turn-veil, .ep-film-say, .ep-own, .ep-film-flags .is-new, .ep-film-flags .is-old, .ep-opening-text { animation: none; }
 }
+
+/* ------------------------------------------------------------ a virada dentro da partida: contagem, cessar-fogo e arsenal de 1939 */
+.ep-count { position: absolute; z-index: 21; top: 62px; right: 12px; max-width: min(300px, calc(100vw - 16px)); padding: 6px 11px 7px; color: var(--color-ink-100); background: rgb(20 16 11 / 0.92); border: 1px solid color-mix(in srgb, var(--ep-metal) 55%, transparent); pointer-events: auto; animation: ep-in 0.7s ease-out; }
+.ep-count p { display: flex; align-items: center; justify-content: flex-end; gap: 7px; font: 600 14px/1.25 var(--font-sans); white-space: nowrap; }
+.ep-count p svg { color: var(--ep-lit); }
+.ep-count b { min-width: 2.6em; text-align: right; font-size: 16px; color: var(--ep-lit); }
+.ep-count span { display: block; margin-top: 5px; font: 400 13.5px/1.4 var(--font-sans); color: var(--color-ink-200); }
+.ep-count.is-near b { font-size: 20px; }
+
+.ep-cease { position: absolute; inset: 0; z-index: 41; pointer-events: none; background: rgb(6 5 4 / 0); transition: background 4s ease-in; }
+.ep-cease::before, .ep-cease::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #050504; transition: transform 2.6s cubic-bezier(0.5, 0, 0.3, 1); }
+.ep-cease::before { top: 0; transform: translateY(-101%); }
+.ep-cease::after { bottom: 0; transform: translateY(101%); }
+.ep-cease.is-out { background: #050504; }
+.ep-cease.is-out::before, .ep-cease.is-out::after { transform: none; }
+.ep-cease ~ * { transition: opacity 1.6s; }
+.ep-cease.is-out ~ *:not(.ep-turn-veil, .ep-cinema, .ep-film) { opacity: 0; }
+.ep-cease-say { position: absolute; left: 0; right: 0; top: 27%; padding: 34px 6% 38px; text-align: center; color: #f3e6c4; background: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.5) 28%, rgb(0 0 0 / 0.5) 72%, transparent); text-shadow: 0 0 5px rgb(0 0 0 / 0.7), 0 0 30px rgb(0 0 0 / 0.85); transition: opacity 2.6s; animation: ep-in 2.4s 0.6s ease-out backwards; }
+.ep-cease ~ .ep-paper-new { opacity: 0; pointer-events: none; }
+.ep-cease.is-out .ep-cease-say { opacity: 0; }
+.ep-cease-say p { font: 500 clamp(14px, 2.5vh, 20px)/1.3 var(--font-sans); color: #ddd2b8; }
+.ep-cease-say h2 { margin-top: 6px; font: 700 clamp(24px, min(5.4vh, 6vw), 48px)/1.12 Besley, Georgia, serif; text-wrap: balance; }
+
+.ep-news39 { position: absolute; z-index: 22; top: 168px; right: 12px; width: min(318px, calc(100vw - 16px)); padding: 13px 15px 14px; color: var(--color-ink-100); background: rgb(17 18 19 / 0.95); border: 1px solid color-mix(in srgb, var(--ep-metal) 55%, transparent); pointer-events: auto; animation: ep-rise 0.6s ease-out; }
+.ep-news39 h2 { padding-right: 30px; font: 700 19px/1.15 Besley, Georgia, serif; }
+.ep-news39 > p { margin-top: 6px; font: 400 13.5px/1.42 var(--font-sans); color: var(--color-ink-300); }
+.ep-news39 ul { margin-top: 10px; display: grid; gap: 9px; }
+.ep-news39 li { display: flex; align-items: center; gap: 11px; }
+.ep-news39 img { width: 58px; height: 44px; object-fit: contain; flex: none; }
+.ep-news39 li b { display: block; font: 600 15px/1.2 var(--font-sans); }
+.ep-news39 li span { display: block; font: 400 13px/1.32 var(--font-sans); color: var(--color-ink-300); }
+.ep-news39-x { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 36px; height: 36px; cursor: pointer; }
+@media (max-width: 1023px), (max-height: 520px) {
+  .ep-count { top: 118px; right: 8px; max-width: 232px; }
+  .ep-count.is-truce span { display: none; }
+  .ep-count span { font-size: 12.5px; }
+  .ep-news39 { top: 156px; right: 84px; width: min(276px, calc(100vw - 92px)); max-height: calc(100% - 164px); overflow-y: auto; }
+  .ep-news39 > p { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .ep-count, .ep-cease-say, .ep-news39 { animation: none; } }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AIRCRAFT_TYPES, type AircraftType } from '../sim/air.ts';
 import { BUILDINGS, MILITARY_RESEARCH, TICK_RATE, MILITARY_RESEARCH_IDS, UNITS, militaryResearchBlocker, researchLabelIn, unitLabelIn, type BuildingType, type UnitType } from '../sim/config.ts';
 import { DIFFICULTIES, difficultyText } from '../sim/difficulty.ts';
-import { NOT_1914 } from '../sim/epochArsenal.ts';
+import { NOT_1914, type EpochWar } from '../sim/epochArsenal.ts';
 import { BUILDING_ERA, NEVER, UNIT_ERA, aircraftEra, buildingEra, researchEra, unitEra } from '../sim/eras.ts';
 import { checkProduce } from '../sim/production.ts';
 import { Simulation, type NationalLink } from '../sim/Simulation.ts';
@@ -15,14 +15,14 @@ import { flatMap } from './helpers.ts';
 
 const units = Object.keys(UNITS) as UnitType[];
 
-function match(epoch: boolean) {
+function match(epoch: EpochWar) {
   const sim = new Simulation({ map: flatMap(48), playerCount: 2, startingUnits: [] });
   sim.eras = true;
-  sim.countries = epoch ? ['W1-GBR', 'W1-DEU'] : ['BRA', 'ARG'];
+  sim.countries = epoch ? (epoch === 2 ? ['W2-GBR', 'W2-DEU'] : ['W1-GBR', 'W1-DEU']) : ['BRA', 'ARG'];
   return sim;
 }
 
-const produce = (unit: UnitType, epoch: boolean, research: readonly string[] = MILITARY_RESEARCH_IDS) =>
+const produce = (unit: UnitType, epoch: EpochWar, research: readonly string[] = MILITARY_RESEARCH_IDS) =>
   checkProduce(unit, {
     buildingType: UNITS[unit].producedBy,
     level: 5,
@@ -71,6 +71,25 @@ describe('arsenal da Primeira Grande Guerra', () => {
     for (const t of ['nuclear_weapons', 'ballistic_missiles', 'cruise_missiles', 'telecom_5g'] as TechId[]) expect(done).not.toContain(t);
     for (const b of (Object.keys(BUILDINGS) as BuildingType[]).filter((x) => buildingEra(x, true) < NEVER)) if (BUILDINGS[b].requiresTech) expect(done, b).toContain(BUILDINGS[b].requiresTech);
     for (const u of units.filter((x) => unitEra(x, true) < NEVER)) if (UNITS[u].requiresTech) expect(done, u).toContain(UNITS[u].requiresTech);
+  });
+
+  it('1939 abre o lança-foguetes, as Forças Especiais e a Base de Foguetes V-2, e nada do que veio depois da guerra', () => {
+    for (const u of ['rocket_artillery', 'special_forces', 'tank', 'towed_artillery', 'machine_gun'] as UnitType[]) expect(produce(u, 2), u).toBeNull();
+    for (const u of ['mbt', 'artillery', 'missile_submarine', 'aircraft_carrier'] as UnitType[]) expect(produce(u, 2), u).toMatch(/Segunda Grande Guerra/);
+    const sim = match(2);
+    expect(sim.placementError(0, 'missile_silo', { cx: 10, cy: 10 }) ?? '').not.toMatch(/Não existe/);
+    for (const b of ['nuclear_plant', 'space_center', 'iron_dome'] as BuildingType[]) expect(sim.placementError(0, b, { cx: 10, cy: 10 }), b).toMatch(/Segunda Grande Guerra/);
+    // toda pesquisa oferecida sai em ordem, e cada peça nova tem a pesquisa ao alcance
+    const open = MILITARY_RESEARCH_IDS.filter((id) => researchEra(id, UNITS, 2) < NEVER);
+    expect(open).toContain('rocket_systems');
+    const mil: string[] = [];
+    for (let i = 0; i < 8; i++) for (const id of open) if (!mil.includes(id) && militaryResearchBlocker(id, mil, 3, 1, 2) === null) mil.push(id);
+    expect(mil).toHaveLength(open.length);
+    const done: TechId[] = [];
+    for (let i = 0; i < 8; i++) for (const id of TECH_IDS) if (researchBlocker(id, done, { era: 1, epoch: 2 }) === null) done.push(id);
+    expect(done).toContain('ballistic_missiles');
+    for (const t of ['nuclear_weapons', 'cruise_missiles', 'telecom_5g'] as TechId[]) expect(done).not.toContain(t);
+    for (const u of units.filter((x) => unitEra(x, 2) < NEVER)) if (UNITS[u].requiresTech) expect(done, u).toContain(UNITS[u].requiresTech);
   });
 
   it('o servidor recusa a pesquisa nuclear em 1914 e o jogo de hoje não muda', () => {

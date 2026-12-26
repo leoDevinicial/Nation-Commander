@@ -191,6 +191,7 @@ export class MineSystem {
         pos: { ...m.pos },
       });
     }
+    if (sim.truce) return;
     // detonação: só veículos inimigos
     for (const m of [...this.mines]) {
       const victim = sim.units.find(

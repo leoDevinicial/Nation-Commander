@@ -15,6 +15,7 @@ import { PROTOCOL_VERSION } from '../shared/version.ts';
 import { COUNTRIES } from '../shared/data/countries.ts';
 import { greatWarOf } from '../shared/data/greatWar.ts';
 import { PREPARATION_TICKS } from '../shared/sim/config.ts';
+import { EPOCH_CLOCK } from '../shared/sim/epochClock.ts';
 import { TICKS_PER_DAY } from '../shared/strategic/params.ts';
 import { UPGRADE_CANCEL_REFUND, upgradeCost } from '../shared/sim/upgrades.ts';
 
@@ -769,6 +770,45 @@ describe('salas públicas', () => {
     expect(back.epochSince).toBe(turn.day);
     expect(back.sim!.cityName(back.sim!.hqOf(ana)!)).toBe('Viena');
     expect(back.national!.npcs.map((n) => n.countryId)).toEqual(room.national!.npcs.map((n) => n.countryId));
+  });
+
+  it('Grande Guerra: no armistício o fogo cessa, a partida passa para 1939 e a guerra só volta depois da trégua', async () => {
+    const start = async (mode: 'vs_ai') => {
+      const { send, rooms } = setup();
+      const host = fakeConn();
+      await send(host.conn, { t: 'hello', protocol: PROTOCOL_VERSION, token: 'ok-ana' });
+      await send(host.conn, { t: 'create_room', mode, countryId: 'RUS' });
+      await send(host.conn, { t: 'set_room', epoch: 1 });
+      await send(host.conn, { t: 'start' });
+      const room = rooms.get(host.last('room')!.room!.code)!;
+      room.sim!.tick = EPOCH_CLOCK.armisticeTick - 1;
+      room.national!.day = EPOCH_CLOCK.armisticeTick / TICKS_PER_DAY - 1;
+      return { send, host, room, sim: room.sim! };
+    };
+    const { send, host, room, sim } = await start('vs_ai');
+    room.advance();
+    room.advance();
+    expect(sim.truce).toBe(true);
+    expect(host.last('snapshot')!.s.truceUntil).toBe(sim.truceUntil);
+    expect(host.last('epoch_turn')).toBeUndefined();
+    const passTruce = () => {
+      for (let i = 0; i < EPOCH_CLOCK.mobilizeTicks + 5 && sim.truce; i++) room.advance();
+      expect(sim.truce).toBe(false);
+    };
+    // o filme começa no mesmo tick em que o cessar-fogo acaba
+    for (let i = 0; i < EPOCH_CLOCK.ceasefireTicks + 5 && !host.last('epoch_turn'); i++) room.advance();
+    expect(host.last('epoch_turn')!.players.every((p) => greatWarOf(p.countryId)?.epoch === 2)).toBe(true);
+    const tick = sim.tick;
+    room.advance();
+    expect(sim.tick).toBe(tick);
+    await send(host.conn, { t: 'epoch_ready' });
+    room.advance();
+    expect(sim.tick).toBe(tick + 1);
+    expect(sim.truceUntil - tick).toBe(EPOCH_CLOCK.mobilizeTicks);
+    passTruce();
+    for (let i = 0; i < 40; i++) room.advance();
+    expect(sim.truce).toBe(false);
+    expect(sim.greatWar).toBe(2);
   });
 
   it('Grande Guerra: voltar para hoje devolve o país de hoje', async () => {

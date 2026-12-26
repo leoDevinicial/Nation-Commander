@@ -75,7 +75,7 @@ function getWorker(): Worker {
   });
   window.addEventListener('pagehide', flush);
   worker = w;
-  if (import.meta.env.DEV) (window as unknown as { __epochTurn?: () => void }).__epochTurn = () => w.postMessage({ k: 'epoch_turn' });
+  if (import.meta.env.DEV) (window as unknown as { __epochTurn?: (day?: number) => void }).__epochTurn = (day) => w.postMessage({ k: 'epoch_turn', day });
   return w;
 }
 

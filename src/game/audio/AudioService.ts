@@ -854,7 +854,7 @@ export class AudioService {
     const t = this.ctx.currentTime;
     const quiet = this.muted || this.film !== null;
     this.master.gain.setTargetAtTime(quiet ? 0 : this.volumes.master, t, quiet ? 0.05 : back);
-    this.musicMaster?.gain.setTargetAtTime(quiet ? 0 : musicPathGain(this.volumes.master, this.volumes.music), t, quiet ? 0.05 : back);
+    this.musicMaster?.gain.setTargetAtTime(quiet || this.hushed ? 0 : musicPathGain(this.volumes.master, this.volumes.music), t, quiet ? 0.05 : this.hushed ? 1.2 : back);
     this.film?.gain.gain.setTargetAtTime(this.filmGain(), t, 0.05);
     for (const c of CHANNELS) this.buses.get(c)!.gain.setTargetAtTime(c === 'music' && this.musicMuted ? 0 : this.volumes[c] * (c === 'combat' ? COMBAT_BOOST : 1), t, 0.05);
   }
@@ -866,6 +866,43 @@ export class AudioService {
   private filmGain(): number {
     const { master, music } = this.volumes;
     return this.muted || this.musicMuted ? 0 : Math.min(MUSIC_CEIL, master * MUSIC_LEVEL * Math.sqrt(music));
+  }
+
+  private hushed = false;
+  /** Armistício: a trilha se cala devagar e fica o som do lugar; ao sair, volta aos poucos. */
+  hushMusic(on: boolean): void {
+    if (this.hushed === on) return;
+    this.hushed = on;
+    this.applyVolumes(0.9);
+  }
+
+  /** Uma badalada de sino de igreja: parciais de sino fundido (zumbido, prima, terça menor, quinta, nominal), cada uma com a sua cauda. */
+  churchBell(gain = 0.5): void {
+    if (!this.ready) return;
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + 0.02;
+    const out = this.out('ambient', gain);
+    const f = 196;
+    for (const [ratio, level, tail] of [
+      [0.5, 0.55, 7],
+      [1, 0.6, 5],
+      [1.19, 0.5, 4],
+      [1.5, 0.22, 2.6],
+      [2, 0.55, 2.4],
+      [2.51, 0.16, 1.3],
+      [3.01, 0.14, 0.9],
+      [4.17, 0.1, 0.45],
+    ] as const) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = f * ratio;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(level * 0.22, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + tail);
+      o.connect(g).connect(out);
+      o.start(t);
+      o.stop(t + tail + 0.05);
+    }
   }
 
   /** Cala o jogo e prepara o som do filme da virada; quem o toca é `syncFilm`. */

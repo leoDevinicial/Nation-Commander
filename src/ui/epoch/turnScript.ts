@@ -203,3 +203,36 @@ export const TURN_LABELS = {
     'Un autre commandant choisit son pays.',
   ],
 } as const satisfies Record<string, Quad>;
+
+/** A virada dentro da partida: aviso do armistício, cessar-fogo e volta da guerra em 1939 (`EpochCountdown.tsx`). */
+export const CLOCK_LABELS = {
+  armistice: ['Armistício em', 'Armistice in', 'Armisticio en', 'Armistice dans'],
+  why: [
+    'A guerra está no fim. Em 11 de novembro de 1918 o fogo cessa para todos, e a partida segue em 1939. Tudo o que você construiu continua seu.',
+    'The war is nearing its end. On November 11, 1918 all sides cease fire, and the match moves on to 1939. Everything you built stays yours.',
+    'La guerra llega a su fin. El 11 de noviembre de 1918 cesa el fuego para todos y la partida sigue en 1939. Todo lo que construiste sigue siendo tuyo.',
+    'La guerre touche à sa fin. Le 11 novembre 1918, tous cessent le feu et la partie continue en 1939. Tout ce que vous avez construit reste à vous.',
+  ],
+  day: ['11 de novembro de 1918, 11 horas', 'November 11, 1918, 11 a.m.', '11 de noviembre de 1918, 11 horas', '11 novembre 1918, 11 heures'],
+  cease: ['Cessa o fogo em todas as frentes', 'The guns fall silent on every front', 'Cesa el fuego en todos los frentes', 'Le feu cesse sur tous les fronts'],
+  resume: ['A guerra recomeça em', 'War resumes in', 'La guerra vuelve en', 'La guerre reprend dans'],
+  truce: [
+    'Trégua: ninguém atira nem entra em terra inimiga. Ordens de ataque ficam guardadas até lá.',
+    'Truce: no one fires or enters enemy land. Attack orders are held until then.',
+    'Tregua: nadie dispara ni entra en tierra enemiga. Las órdenes de ataque quedan guardadas hasta entonces.',
+    'Trêve : personne ne tire ni n’entre en terre ennemie. Les ordres d’attaque sont gardés jusque-là.',
+  ],
+  back: ['A guerra recomeçou', 'War has resumed', 'La guerra ha vuelto', 'La guerre a repris'],
+  title: ['O que chegou com 1939', 'What 1939 brings', 'Lo que trae 1939', 'Ce qu’apporte 1939'],
+  changed: [
+    'Seu exército, sua marinha e sua aviação já usam o equipamento de 1939. Prédios foram reconstruídos e tropas, recompostas.',
+    'Your army, navy and air force now use 1939 equipment. Buildings have been rebuilt and troops brought back to full strength.',
+    'Tu ejército, tu marina y tu aviación ya usan el equipo de 1939. Los edificios se reconstruyeron y las tropas se recompusieron.',
+    'Votre armée, votre marine et votre aviation utilisent le matériel de 1939. Les bâtiments ont été reconstruits et les troupes recomplétées.',
+  ],
+  ready: ['Já pode treinar na Base Militar', 'Ready to train at the Military Base', 'Ya se puede entrenar en la Base Militar', 'Disponible à la Base militaire'],
+  military: ['Pesquise no Centro de Pesquisa:', 'Research at the Research Center:', 'Investiga en el Centro de Investigación:', 'À rechercher au Centre de recherche :'],
+  national: ['Pesquise no painel da Nação:', 'Research in the Nation panel:', 'Investiga en el panel de la Nación:', 'À rechercher dans le panneau Nation :'],
+  project: ['Grande Projeto: um por nação', 'Great Project: one per nation', 'Gran Proyecto: uno por nación', 'Grand Projet : un par nation'],
+  close: ['Fechar', 'Close', 'Cerrar', 'Fermer'],
+} as const satisfies Record<string, Quad>;

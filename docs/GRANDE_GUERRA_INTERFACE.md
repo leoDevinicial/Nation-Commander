@@ -114,8 +114,30 @@ Mapa Europa, só desta época: `docs/MAPA_EUROPA.md`.
 ## Virada de era (25/12): de 1914 a 1939
 Pedido do responsável: transição de capitais e bandeiras, escolha entre Áustria e Hungria e tom de cinema, no mapa de diplomacia.
 
-**Fechada nas partidas de verdade** até ele dizer "faz a virada". Decidido: é por tempo, para todos ao mesmo tempo, com aviso minutos antes; falta o minuto. Para ver em desenvolvimento, numa partida
-local do modo: `window.__epochTurn()` no console (`server/local/worker.ts`). Quem for abrir chama `Room.startEpochTurn()`.
+**Aberta nas partidas do modo** (25/12, pedido do responsável: "faz a virada sem virar algo seco, mal feito ou jogado"); o modo segue sem
+publicar. Vale em partida contra a IA e entre jogadores (`turnsByTime`); no Sandbox, não. Tudo sai de `shared/sim/epochClock.ts`:
+
+| Partida | Data | O que acontece |
+|---|---|---|
+| 22:12 | 21/3/1918, última grande ofensiva | aviso e contagem "Armistício em 3:55"; o filme começa a baixar |
+| 26:07 | 11/11/1918 | cessa o fogo: 18 s sem tiros, música que se cala, onze badaladas e tela que escurece |
+| 26:25 | — | escolha Áustria/Hungria (se houver), filme e abertura de 1939; o tempo de partida fica parado |
+| depois | 1º/9/1939 | 45 s de trégua com contagem e o cartão "O que chegou com 1939"; então a guerra recomeça |
+
+**Por que 26:07:** o calendário anda um dia por segundo desde 28/7/1914, e o armistício cai exatamente aí. Medido: IA contra IA acabava entre 25 e
+41 min; de 5 min para cima, partidas reais contra a IA terminam em mediana aos 23–34 min e as entre jogadores, aos 60–75. Quem vence antes vence na
+Primeira; as longas passam pelas duas. São ticks de partida: pausa não conta e 2× chega antes.
+
+**Trégua** (`Simulation.startTruce`, `truceHold`): ninguém atira nem entra em terra inimiga; sair pode; a ordem fica guardada e volta sozinha. O prazo
+da capital ocupada, o atrito, os espiões, as minas e a vitória por território esperam. `Simulation.rebuild`: em vinte anos tudo é reconstruído (vida
+cheia), menos capital ocupada e obra pela metade. As tropas ficam onde estão.
+
+**Arsenal de 1939** (`epochArsenal.ts`, `EpochWar`): abre Lança-Foguetes, Forças Especiais e a Base de Foguetes V-2. O que não tem versão de 1939
+usa a de 1914, nunca a de hoje. A IA melhora o Centro de Pesquisa e pesquisa as novidades primeiro; nas simulações ela treinou as duas tropas e
+pesquisou o V-2, mas não juntou os US$ 300 mi da base. Simular: `EPOCH=1 MAP_TYPE=europe WAR=GBR,DEU ARSENAL_LOG=1 npx tsx scripts/sim-economia.ts 5 50 brutal`.
+
+**Na tela:** `EpochCountdown.tsx` (contagem, cessar-fogo, sinos) e `EpochArsenal.tsx` (cartão), calculados do tick e de `truceUntil` no snapshot: quem
+reconecta vê o mesmo. Em desenvolvimento, `window.__epochTurn()` vira na hora e `window.__epochTurn(1331)` pula para esse dia da partida.
 
 1. **Escolha.** A partida para e a Áustria-Hungria escolhe Áustria ou Hungria (`epoch_choice`/`epoch_path`, 45 s; sem resposta, a
    primeira). O servidor só aceita as opções do país da própria conexão (KAC). Os bots escolhem na hora.
@@ -142,6 +164,6 @@ partida e de novo em 1939. Qualquer toque ou tecla encerra; quem volta no meio d
 - Só os países que existem no jogo de hoje têm diplomacia na ficha; os outros dizem "Fora desta partida".
 - O nome da capital sobre o mapa 3D, os nomes das eras nos botões, os prédios e as tropas ainda são os do jogo normal.
 - O aviso de repúdio da primeira abertura ainda não foi feito.
-- A virada está pronta, mas nada a dispara numa partida de verdade (seção "Virada de era").
+- A virada acontece sozinha aos 26:07 de partida (seção "Virada de era").
 
 Moradias por região e tom acinzentado do mapa (23/12): `docs/ARQUITETURA_EPOCA.md`.

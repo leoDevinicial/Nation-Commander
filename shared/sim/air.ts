@@ -1,7 +1,7 @@
 import { BUILDINGS, ECONOMY, GOODS, TICK_RATE, UNITS, canAfford, scaleCostBy, type Cost, type Goods } from './config.ts';
 import { substituteGoods } from './production.ts';
 import type { CountryBonus } from './countryBonus.ts';
-import { NOT_1914 } from './epochArsenal.ts';
+import { notInWar } from './epochArsenal.ts';
 import { NEVER, aircraftEra, eraPhrase } from './eras.ts';
 import { buildingEffects, missingText } from './upgrades.ts';
 import type { Simulation } from './Simulation.ts';
@@ -611,7 +611,7 @@ export class AirSystem {
     if (!base) return 'Base aérea inválida ou inoperante';
     const def = this.aircraftCost(slot, type);
     const need = aircraftEra(type, this.sim.greatWar);
-    if (need >= NEVER) return this.sim.greatWar ? NOT_1914 : `${def.label} só existe na Grande Guerra`;
+    if (need >= NEVER) return this.sim.greatWar ? notInWar(this.sim.greatWar) : `${def.label} só existe na Grande Guerra`;
     if (need > this.sim.eraOf(slot)) return `${def.label} exige ${eraPhrase(need)}`;
     const reqTech = AIRCRAFT_TECH[type];
     if (reqTech && this.sim.national && !this.techs(slot).includes(reqTech)) return `${def.label} exige a pesquisa ${isTechId(reqTech) ? techLabel(reqTech, this.sim.greatWar) : reqTech}`;
@@ -695,6 +695,18 @@ export class AirSystem {
     return out;
   }
 
+  /** Trégua (25/12): quem ia atacar volta para a base de onde estiver; o reconhecimento segue. */
+  standDown(): void {
+    const { tick } = this.sim;
+    this.dogfights = [];
+    for (const m of this.missions) {
+      if (m.kind === 'recon' || (m.state !== 'outbound' && m.state !== 'over')) continue;
+      const gone = m.state === 'over' ? m.legTicks : Math.min(m.legTicks, tick - m.launchTick);
+      m.state = 'returning';
+      m.launchTick = tick - (2 * m.legTicks - gone);
+    }
+  }
+
   missionBlocker(slot: Slot, baseId: EntityId, ids: number[], kind: MissionKind, target: { buildingId?: EntityId; x?: number; y?: number; unitIds?: number[] }): string | null {
     const base = this.operationalBase(baseId, slot);
     if (!base) return 'Base aérea inválida ou inoperante';
@@ -705,6 +717,7 @@ export class AirSystem {
     if (planes.some((a) => !allowed.includes(a!.type)))
       return kind === 'strike' ? 'Ataque: só caças e bombardeiros' : kind === 'paradrop' ? 'Paraquedistas: só o C-5 Galaxy' : 'Reconhecimento: só aeronaves de reconhecimento';
     if (planes.length > 1 && planes.some((a) => a!.type === 'zeppelin')) return 'O zepelim voa sozinho';
+    if (this.sim.truce && kind !== 'recon') return 'Trégua: ninguém ataca até a guerra recomeçar';
     let pos: Vec2;
     if (kind === 'paradrop') {
       if (planes.length !== 1) return 'Um C-5 por salto';
@@ -830,8 +843,10 @@ export class AirSystem {
       if (!this.inFlight(m)) continue;
       const a = this.airshipOf(m);
       if (!a) continue;
-      if (this.flakAt(m, a, tick)) continue;
-      if (tick % TICK_RATE === 0) this.scramble(m);
+      if (!this.sim.truce) {
+        if (this.flakAt(m, a, tick)) continue;
+        if (tick % TICK_RATE === 0) this.scramble(m);
+      }
       if (m.state !== 'over') continue;
       m.overTicks = (m.overTicks ?? 0) + 1;
       const bombing = m.kind === 'strike';
@@ -975,7 +990,7 @@ export class AirSystem {
       return;
     }
     const planes = m.aircraft.map((id) => this.aircraft.find((a) => a.id === id)).filter((a): a is Aircraft => !!a);
-    const enemy = (o: Slot) => o !== m.owner && this.sim.hostile(m.owner, o);
+    const enemy = (o: Slot) => o !== m.owner && !this.sim.truce && this.sim.hostile(m.owner, o);
     // chance de derrubar cada aeronave: baterias e torres ao alcance + caças prontos de bases próximas
     let chance = 0;
     for (const b of this.sim.buildings) {
@@ -1146,6 +1161,7 @@ export class AirSystem {
     const p = this.sim.clampToMap({ x, y });
     const c = this.sim.grid.worldToCell(p);
     const owner = this.sim.territoryOwner(c.cx, c.cy);
+    if (this.sim.truce) return 'Trégua: ninguém ataca até a guerra recomeçar';
     // 03/11: qualquer ponto fora da própria fronteira; no território de outra nação, só em guerra com ela
     if (owner === slot) return 'O alvo precisa estar fora da sua fronteira';
     if (owner >= 0 && !this.sim.formalWar(slot, owner)) return 'Sem estado de guerra com o dono desse território';
@@ -1594,7 +1610,7 @@ export class AirSystem {
       for (let j = i + 1; j < flying.length; j++) {
         const a = flying[i]!;
         const b = flying[j]!;
-        if (a.owner === b.owner || !this.sim.hostile(a.owner, b.owner) || a.fought?.includes(b.id)) continue;
+        if (a.owner === b.owner || this.sim.truce || !this.sim.hostile(a.owner, b.owner) || a.fought?.includes(b.id)) continue;
         if (this.engaged(a.id) || this.engaged(b.id)) continue;
         if (!this.planesOf(a).some((p) => p.type === 'fighter') && !this.planesOf(b).some((p) => p.type === 'fighter')) continue;
         if (dist(this.missionPos(a), this.missionPos(b)) > AIR.dogfightRange) continue;

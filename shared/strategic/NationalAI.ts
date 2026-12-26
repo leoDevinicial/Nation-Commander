@@ -137,7 +137,10 @@ export class NationalAI {
       // Grande Guerra: a aviação não tem pré-requisito; com a base da economia pronta, guarda o conhecimento
       // para ela em vez de gastar em pesquisas baratas (senão nunca junta o bastante e a partida acaba sem aviões)
       const saving = sim.greatWar && this.militaryFirst && n.research.done.length >= AI_1914_BASE_TECHS && !n.research.done.includes('military_aviation');
+      // 1939 (25/12): pelo mesmo motivo, guarda o conhecimento para a Base de Foguetes V-2
+      const rocket = (['steelmaking', 'guided_munitions', 'ballistic_missiles'] as const).find((t) => !n.research.done.includes(t));
       if (saving) research = ready('military_aviation') ? 'military_aviation' : null;
+      else if (sim.greatWar === 2 && this.militaryFirst && rocket) research = ready(rocket) ? rocket : null;
       else
         research =
           (this.naval ? AI_NAVAL_FIRST.find(ready) : undefined) ?? (this.militaryFirst ? AI_MILITARY_FIRST.find(ready) : undefined) ?? AI_RESEARCH_ORDER.find(ready) ?? TECH_IDS.find(ready) ?? null;

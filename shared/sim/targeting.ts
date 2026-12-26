@@ -1,4 +1,5 @@
 import { UNITS, type UnitType } from './config.ts';
+import type { EpochWar } from './epochArsenal.ts';
 import type { Entity } from './types.ts';
 
 /**
@@ -7,9 +8,9 @@ import type { Entity } from './types.ts';
  * `attacker` null = torre, míssil ou outro efeito que não é unidade. Na Grande Guerra (`epoch`), a fragata é o
  * contratorpedeiro: atinge também o submarino, com cargas de profundidade (`DEPTH_CHARGE`).
  */
-export function canHit(attacker: UnitType | null, e: Entity, epoch = false): boolean {
+export function canHit(attacker: UnitType | null, e: Entity, epoch: EpochWar = false): boolean {
   const t = e.kind === 'unit' ? UNITS[e.type] : null;
-  if (t?.submarine) return attacker !== null && (!!UNITS[attacker].submarine || (epoch && attacker === 'frigate'));
+  if (t?.submarine) return attacker !== null && (!!UNITS[attacker].submarine || (!!epoch && attacker === 'frigate'));
   if (attacker === null) return true;
   const a = UNITS[attacker];
   if (a.submarine) return !!t?.naval;

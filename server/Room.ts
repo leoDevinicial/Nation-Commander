@@ -22,6 +22,7 @@ import { GAME_VERSION } from '../shared/version.ts';
 import type { Command } from '../shared/sim/commands.ts';
 import { BUILDINGS, TICK_RATE, Terrain, UNITS, isTunnel, type BuildingType } from '../shared/sim/config.ts';
 import { MAP_TYPE_INFO, MAX_NATIONS_FREE, MAX_NATIONS_SUBSCRIBER, generateMatchMap, mapTypesOf, type MapType } from '../shared/sim/matchMap.ts';
+import { EPOCH_CLOCK, turnsByTime } from '../shared/sim/epochClock.ts';
 import { navalStart } from '../shared/sim/europeMap.ts';
 import { Simulation } from '../shared/sim/Simulation.ts';
 import { FogMemory, makeSnapshot, type Snapshot } from '../shared/sim/snapshot.ts';
@@ -1224,6 +1225,7 @@ export class Room {
       sim.winner = this.tutorial.human;
       sim.winners = [this.tutorial.human, this.tutorial.ally];
     }
+    if (!sim.ended) this.epochClock();
     if (sim.tick % SNAPSHOT_EVERY === 0 || sim.ended) this.broadcastSnapshot();
     else for (const slot of commanded) this.sendQuickSnapshot(slot);
     if (sim.ended) void this.finish(this.endReason ?? sim.victory ?? (sim.winner === null ? 'draw' : 'hq_destroyed'));
@@ -1672,9 +1674,19 @@ export class Room {
   private turn: { phase: 'choice' | 'show'; until: number; waiting: Set<Slot>; picks: Map<Slot, string> } | null = null;
 
   /**
-   * Leva a partida de 1914 a 1939. Devolve o motivo da recusa, ou null. Ninguém chama isto na partida ainda: o que
-   * dispara a virada é decisão do responsável (`docs/GRANDE_GUERRA_INTERFACE.md`, "Virada de era").
+   * Relógio da época, a cada tick: no dia do armistício o fogo cessa em todas as frentes; passado o silêncio, a partida
+   * vai para 1939 (`EPOCH_CLOCK`). Tudo sai do tick e da trégua salva: retomar a partida no meio continua dali.
    */
+  private epochClock(): void {
+    const sim = this.sim;
+    if (!sim || this.epochSince !== null || this.status !== 'playing' || sim.tick < EPOCH_CLOCK.armisticeTick || !turnsByTime(this.mode) || epochOf(this.players[0]?.countryId) !== 1) return;
+    if (!sim.truceUntil) {
+      sim.startTruce(EPOCH_CLOCK.ceasefireTicks);
+      this.broadcastSnapshot();
+    } else if (!sim.truce) this.startEpochTurn();
+  }
+
+  /** Leva a partida de 1914 a 1939 (`epochClock`). Devolve o motivo da recusa, ou null. */
   startEpochTurn(): string | null {
     if (this.status !== 'playing' || !this.sim || !this.national) return 'Fora da partida';
     if (epochOf(this.players[0]?.countryId) !== 1) return 'Só numa partida da Primeira Guerra';
@@ -1755,6 +1767,9 @@ export class Room {
       this.ops?.renameCountry(n.slot, n.countryId, to);
       n.countryId = to;
     }
+    // vinte anos de reconstrução; e a trégua segue até todos terem chegado a 1939 e se armado
+    sim.rebuild();
+    sim.startTruce(EPOCH_CLOCK.mobilizeTicks);
     this.epochSince = national.day;
     this.turn = { phase: 'show', until: this.now() + EPOCH_TURN.showMs, waiting: new Set(this.players.filter((p) => !p.isAI && p.connected).map((p) => p.slot)), picks: new Map() };
     this.broadcast({ t: 'epoch_turn', players: this.players.map((p) => ({ slot: p.slot, countryId: p.countryId })), day: national.day });

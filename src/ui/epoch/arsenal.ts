@@ -1,17 +1,18 @@
 import { epochOf } from '../../../shared/data/greatWar.ts';
 import { AIRCRAFT, type AircraftType } from '../../../shared/sim/air.ts';
 import { BUILDINGS, MILITARY_RESEARCH, UNITS, projectOf, researchLabelIn, unitLabelIn, type BuildingType, type MilitaryResearchId, type UnitType } from '../../../shared/sim/config.ts';
-import { TECH_LABEL_1914, inUnits1914 } from '../../../shared/sim/epochArsenal.ts';
+import { TECH_LABEL_1914, epochHasUnit, type EpochWar } from '../../../shared/sim/epochArsenal.ts';
 import type { SpecDef } from '../../../shared/sim/upgrades.ts';
 import { TECHNOLOGIES, type TechDef, type TechId } from '../../../shared/strategic/technologies.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 
 /**
- * Arsenal da Primeira Grande Guerra na interface (23/12): as regras estão em `shared/sim/epochArsenal.ts`; aqui, os
+ * Arsenal da Grande Guerra na interface (23/12; o de 1939, 25/12): as regras estão em `shared/sim/epochArsenal.ts`; aqui, os
  * textos do que muda de cara em 1914. Fora do modo, tudo devolve o texto de sempre.
  */
-export const isGreatWarMatch = (): boolean => !!epochOf(useAppStore.getState().match?.players[0]?.countryId);
-export const useGreatWarMatch = (): boolean => useAppStore((s) => !!epochOf(s.match?.players[0]?.countryId));
+export const isGreatWarMatch = (): 0 | 1 | 2 => epochOf(useAppStore.getState().match?.players[0]?.countryId);
+/** Guerra da partida (1 = 1914, 2 = 1939, 0 = jogo normal): muda na virada e os painéis acompanham. */
+export const useGreatWarMatch = (): 0 | 1 | 2 => useAppStore((s) => epochOf(s.match?.players[0]?.countryId));
 
 interface Text {
   label: string;
@@ -52,6 +53,7 @@ const UNIT_TEXT: Partial<Record<UnitType, Partial<Text>>> = {
 /** O que muda na descrição em 1939 (25/12), por cima do texto de 1914. */
 const UNIT_TEXT_1939: Partial<Record<UnitType, Partial<Text>>> = {
   at_infantry: { description: 'Lança-rojão de ombro com escudo: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.' },
+  special_forces: { description: 'Tropa de elite com fuzil automático: rápida, com visão longa e fogo contínuo. Ótima para reconhecimento e para destruir edifícios.' },
   rocket_artillery: {
     description:
       'Tanque com uma caixa de foguetes sobre a torre: salvas de 12 foguetes com dano em área, que arrasam construções e grupos de tropas de longe. Não atira em alvos a menos de 7 de distância e não se aproxima das construções inimigas. Frágil e lento para recarregar.',
@@ -80,9 +82,13 @@ const UNIT_TEXT_1939: Partial<Record<UnitType, Partial<Text>>> = {
       'Obuseiro de campanha de 105 mm puxado por caminhão, com a guarnição a bordo. Para atirar, para e abre as pernas da peça; para andar, desmonta antes. Alcance longo e pouca visão: precisa de outras unidades para enxergar os alvos. A guarnição cai com a vida: com menos gente, a recarga fica mais lenta.',
   },
 };
-const isSecondWar = (): boolean => epochOf(useAppStore.getState().match?.players[0]?.countryId) === 2;
-/** Guerra da partida para as regras que mudam em 1939 (`projectOf`). */
-export const useMatchWar = (): 0 | 1 | 2 => useAppStore((s) => epochOf(s.match?.players[0]?.countryId));
+const RESEARCH_TEXT_1939: Partial<Record<MilitaryResearchId, Partial<Text>>> = {
+  rocket_systems: { description: 'Salvas de foguetes sobre chassi de tanque: libera o Lança-Foguetes.' },
+  special_operations: { description: 'Comandos, atiradores e agentes infiltrados: libera as Forças Especiais, o Franco Atirador e o Espião.' },
+  mobile_air_defense: { description: 'Canhões automáticos em torre sobre lagartas: libera a Antiaérea Móvel.' },
+  antitank_weapons: { description: 'Foguetes de carga oca disparados do ombro: libera a Infantaria Antitanque.' },
+};
+const isSecondWar = (): boolean => isGreatWarMatch() === 2;
 
 const BUILDING_TEXT: Partial<Record<BuildingType, Partial<Text>>> = {
   research_center: {
@@ -97,6 +103,10 @@ const BUILDING_TEXT: Partial<Record<BuildingType, Partial<Text>>> = {
 
 /** O que muda nas construções em 1939. */
 const BUILDING_TEXT_1939: Partial<Record<BuildingType, Partial<Text>>> = {
+  research_center: {
+    description:
+      'Oficinas e campo de provas: pesquisa o que libera tropas novas (tanque, antitanque, engenheiro, antiaérea, lança-foguetes, Forças Especiais, franco atirador e espião). A pesquisa anda com os 3 pesquisadores e acelera com o orçamento nacional de P&D.',
+  },
   missile_silo: {
     label: projectOf('missile_silo', 2)!.label!,
     description:
@@ -153,18 +163,18 @@ const TECH_TEXT_1939: Partial<Record<TechId, Partial<TechDef>>> = {
   military_aviation: { description: 'Caças de asa única, pilotos e campos de pouso.' },
 };
 
-const text = (epoch: boolean, base: Text, over: Partial<Text> | undefined): Text => (epoch && over ? { label: over.label ?? base.label, description: over.description ?? base.description } : base);
+const text = (epoch: EpochWar, base: Text, over: Partial<Text> | undefined): Text => (epoch && over ? { label: over.label ?? base.label, description: over.description ?? base.description } : base);
 
-export const unitText = (u: UnitType, epoch: boolean): Text => ({ ...text(epoch, UNITS[u], (isSecondWar() && UNIT_TEXT_1939[u]) || UNIT_TEXT[u]), label: (epoch && isSecondWar() && UNIT_TEXT_1939[u]?.label) || unitLabelIn(u, epoch) });
+export const unitText = (u: UnitType, epoch: EpochWar): Text => ({ ...text(epoch, UNITS[u], (isSecondWar() && UNIT_TEXT_1939[u]) || UNIT_TEXT[u]), label: (epoch && isSecondWar() && UNIT_TEXT_1939[u]?.label) || unitLabelIn(u, epoch) });
 /** Nome da tropa na partida atual. */
 export const unitName = (u: UnitType): string => unitText(u, isGreatWarMatch()).label;
-export const buildingText = (b: BuildingType, epoch: boolean): Text => text(epoch, BUILDINGS[b], (isSecondWar() && BUILDING_TEXT_1939[b]) || BUILDING_TEXT[b]);
+export const buildingText = (b: BuildingType, epoch: EpochWar): Text => text(epoch, BUILDINGS[b], (isSecondWar() && BUILDING_TEXT_1939[b]) || BUILDING_TEXT[b]);
 /** Nome da construção na partida atual. */
 export const buildingName = (b: BuildingType): string => buildingText(b, isGreatWarMatch()).label;
 /** O míssil da partida: o V-2 em 1939, o balístico de hoje no resto. */
-export const isV2 = (): boolean => isGreatWarMatch() && isSecondWar();
-export const militaryResearchText = (id: MilitaryResearchId, epoch: boolean): Text => ({ ...text(epoch, MILITARY_RESEARCH[id], RESEARCH_TEXT[id]), label: researchLabelIn(id, epoch) });
-export const techText = (id: TechId, epoch: boolean): TechDef => (epoch ? { ...TECHNOLOGIES[id], ...TECH_TEXT[id], ...(isSecondWar() ? TECH_TEXT_1939[id] : {}), label: TECH_LABEL_1914[id] ?? TECHNOLOGIES[id].label } : TECHNOLOGIES[id]);
+export const isV2 = isSecondWar;
+export const militaryResearchText = (id: MilitaryResearchId, epoch: EpochWar): Text => ({ ...text(epoch, MILITARY_RESEARCH[id], (isSecondWar() && RESEARCH_TEXT_1939[id]) || RESEARCH_TEXT[id]), label: researchLabelIn(id, epoch) });
+export const techText = (id: TechId, epoch: EpochWar): TechDef => (epoch ? { ...TECHNOLOGIES[id], ...TECH_TEXT[id], ...(isSecondWar() ? TECH_TEXT_1939[id] : {}), label: TECH_LABEL_1914[id] ?? TECHNOLOGIES[id].label } : TECHNOLOGIES[id]);
 
 /** Especializações citando máquinas de hoje: em 1914, o mesmo efeito com outra explicação. */
 const SPEC_TEXT: Record<string, Partial<Pick<SpecDef, 'label' | 'summary'>>> = {
@@ -175,10 +185,10 @@ const SPEC_TEXT: Record<string, Partial<Pick<SpecDef, 'label' | 'summary'>>> = {
   'factory:energy': { summary: 'Fornos e prensas que aproveitam melhor o calor.' },
   'factory:advanced': { label: 'Aço de melhor qualidade', summary: 'Chapas e peças escolhidas uma a uma.' },
 };
-export function specText(type: BuildingType, spec: SpecDef, epoch: boolean): SpecDef {
+export function specText(type: BuildingType, spec: SpecDef, epoch: EpochWar): SpecDef {
   return epoch ? { ...spec, ...SPEC_TEXT[`${type}:${spec.id}`] } : spec;
 }
-export const aircraftLabel = (a: AircraftType, epoch: boolean): string => (epoch && a === 'fighter' ? (isSecondWar() ? 'Caça' : 'Caça biplano') : AIRCRAFT[a].label);
+export const aircraftLabel = (a: AircraftType, epoch: EpochWar): string => (epoch && a === 'fighter' ? (isSecondWar() ? 'Caça' : 'Caça biplano') : AIRCRAFT[a].label);
 
 /** Tropas que uma pesquisa militar libera nesta partida (em 1914, só as da época). */
-export const unlockedBy = (id: MilitaryResearchId, epoch: boolean): UnitType[] => (Object.keys(UNITS) as UnitType[]).filter((u) => UNITS[u].requires === id && (!epoch || inUnits1914(u)));
+export const unlockedBy = (id: MilitaryResearchId, epoch: EpochWar): UnitType[] => (Object.keys(UNITS) as UnitType[]).filter((u) => UNITS[u].requires === id && (!epoch || epochHasUnit(u, epoch)));
