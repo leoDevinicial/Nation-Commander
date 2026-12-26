@@ -152,6 +152,11 @@ export class PostFx {
     this.finish.setFlags(on ? this.finishFlags : { grade: false, vignette: false, sharpen: false, tiltShift: false });
   }
 
+  /** Película e tranco da Grande Guerra (ver `FinishPass.setEpoch`). */
+  setEpoch(film: number, hit: number): void {
+    this.finish.setEpoch(film, hit);
+  }
+
   setSize(w: number, h: number, pixelRatio: number): void {
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(w, h);

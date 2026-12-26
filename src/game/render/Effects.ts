@@ -5,6 +5,8 @@ import type { FireLayer } from './FireLayer.ts';
 import { glowTexture, muzzleFlameTexture, muzzleStarTexture, streakTexture } from './textures.ts';
 import { EXPLOSIONS, spawnExplosion, type ExplosionName, type ExplosionPreset } from './vfx/explosions.ts';
 import { addHeat, stepHeat } from './vfx/heat.ts';
+import { battleHaze, EPOCH_LAYERS, EPOCH_SWAP, epochLayers, gunBlast, strafeSpurt } from './vfx/epochBlast.ts';
+import type { CraterField } from './CraterField.ts';
 import { LensFlares } from './vfx/LensFlares.ts';
 import { ParticleField } from './vfx/ParticleField.ts';
 import type { SandField } from './sandField.ts';
@@ -234,7 +236,8 @@ export class Effects {
         pos[5] = head.z;
         geo.attributes.position!.needsUpdate = true;
         material.opacity = 0.95;
-        if (t >= 1) {
+        if (t >= 1 && this.epoch) this.bulletHit(to, heavy, o.dust !== false);
+        else if (t >= 1) {
           // impacto: faísca curta e um sopro de poeira
           this.flash(to, heavy ? 0.32 : 0.07, heavy ? '#ffb36b' : '#ffe2a0', 0.08);
           // poeira translúcida e menor nas armas leves: o sopro opaco cobria o soldado atingido (17/12)
@@ -355,6 +358,176 @@ export class Effects {
   /** Grande Guerra: bombas e granadas levantam terra em vez de bola de fogo. */
   epoch = false;
 
+  /** Crateras do campo de batalha (só no modo; o runtime liga). */
+  craters: CraterField | null = null;
+  /** Até quando cada véu de fumaça ainda está no ar: com muitos, as explosões novas saem sem ele. */
+  private readonly veils: number[] = [];
+  /** Coisas marcadas para daqui a pouco, no relógio dos efeitos (param com a pausa). */
+  private readonly timers: { wait: number; run: () => void }[] = [];
+
+  /** Faz `run` daqui a `seconds` segundos. */
+  later(seconds: number, run: () => void): void {
+    if (this.timers.length < 80) this.timers.push({ wait: seconds, run });
+  }
+
+  private stepTimers(dt: number): void {
+    for (let i = this.timers.length - 1; i >= 0; i--) {
+      const t = this.timers[i]!;
+      if ((t.wait -= dt) > 0) continue;
+      this.timers.splice(i, 1);
+      t.run();
+    }
+  }
+
+  /** As camadas de cinema da Grande Guerra (`vfx/epochBlast.ts`) e a cratera. */
+  private epochBurst(x: number, y: number, z: number, name: ExplosionName, p: ExplosionPreset, sc: number, q: number): void {
+    const L = EPOCH_LAYERS[name];
+    if (!L) return;
+    while (this.veils.length && this.veils[0]! < this.time) this.veils.shift();
+    const veil = this.veils.length < 4 + 10 * this.density;
+    if (veil && (L.veil ?? 0) > 2) this.veils.push(this.time + 9);
+    const f = { fire: this.fire, smoke: this.smokeField };
+    epochLayers(f, x, y, z, L, q, sc, veil);
+    // a pressão empurra a fumaça que já estava no ar
+    this.smokeField.impulse(x, y + 0.5, z, L.r * sc * 4 + 2, p.big ? 3.2 : 1.8);
+  }
+
+  /**
+   * Navio atingido de morte: explosão no convés, outras pelo casco enquanto ele aderna e, no encouraçado (`capital`), o
+   * paiol, que vai pelos ares no meio da sequência. O óleo continua queimando enquanto o casco afunda.
+   */
+  shipBlast(at: THREE.Vector3, facing: number, length: number, capital: boolean): void {
+    const spot = (k: number): THREE.Vector3 => new THREE.Vector3(at.x + Math.cos(facing) * length * k, at.y, at.z + Math.sin(facing) * length * k);
+    this.burst(at, 'epoch_ship', { scale: capital ? 1.15 : 0.8 });
+    const chain = capital ? [0.5, 1, 2.6, 3.7] : [0.7, 1.7];
+    chain.forEach((t, i) => this.later(t, () => this.burst(spot((i % 2 ? -1 : 1) * (0.14 + 0.07 * i)), 'epoch_ship', { scale: (capital ? 0.8 : 0.5) + Math.random() * 0.2 })));
+    if (capital) this.later(1.55, () => this.burst(spot(0.2), 'epoch_magazine'));
+    for (let k = 0, n = Math.round(14 * (0.4 + 0.6 * this.density)); k < n; k++) {
+      const t = 0.5 + (k / n) * 6;
+      this.later(t, () => {
+        const p = spot((Math.random() - 0.5) * 0.7);
+        // no convés, acima da linha d'água: rente a ela, a explosão viraria uma coluna de água
+        this.blast(p.setY(at.y + 0.8), (capital ? 1 : 0.6) * (1 - t / 9), 0.9, 2);
+        this.oilSmoke(p, capital ? 1.3 : 0.8);
+      });
+    }
+  }
+
+  /** Fumaça de óleo queimando: preta, grossa e sem brasa, que o vento deita. */
+  private oilSmoke(at: THREE.Vector3, size: number): void {
+    for (let i = 0; i < 2; i++) {
+      const k = size * (0.8 + Math.random() * 0.4);
+      const c = 0.014 + Math.random() * 0.012;
+      this.smokeField.emit({
+        x: at.x + (Math.random() - 0.5) * size,
+        y: at.y + 0.3 * i,
+        z: at.z + (Math.random() - 0.5) * size,
+        vx: (Math.random() - 0.5) * 0.5,
+        vy: 1.8 + Math.random() * 1.2,
+        vz: (Math.random() - 0.5) * 0.5,
+        life: 6 + Math.random() * 3,
+        s0: k * 0.5,
+        s1: k * 2.6,
+        grow: 0.55,
+        drag: 0.5,
+        lift: 0.15,
+        windK: 0.9,
+        r: c,
+        g: c,
+        b: c * 1.05,
+        r1: 0.075,
+        g1: 0.075,
+        b1: 0.08,
+        alpha: 0.9,
+        fadeIn: 0.1,
+        fadeOut: 1.5,
+        spin: (Math.random() - 0.5) * 0.3,
+      });
+    }
+  }
+
+  /** Sopro de um canhão pesado do modo (língua de fogo, anel de fumaça e o chão varrido). */
+  gunBlast(at: THREE.Vector3, dir: THREE.Vector3, size: number): void {
+    gunBlast({ fire: this.fire, smoke: this.smokeField }, at, dir, size, at.y < 2.2 && !this.water?.isWater(at.x, at.z), this.density);
+  }
+
+  /** Bala que chega (só na Grande Guerra): um palmo de terra que salta, no lugar da bolinha clara do jogo normal. */
+  private bulletHit(to: THREE.Vector3, heavy: boolean, dust: boolean): void {
+    if (this.wet(to)) return;
+    if (heavy) this.flash(to, 0.22, '#ffb36b', 0.07);
+    if (!dust) return;
+    const k = heavy ? 1.7 : 1;
+    for (let i = 0, n = heavy ? 4 : 2; i < n; i++) {
+      const t = 0.16 + Math.random() * 0.1;
+      this.smokeField.emit({
+        x: to.x,
+        y: Math.max(0.08, to.y - 0.45),
+        z: to.z,
+        vx: (Math.random() - 0.5) * 0.9 * k,
+        vy: (1.6 + Math.random() * 1.6) * k,
+        vz: (Math.random() - 0.5) * 0.9 * k,
+        life: 0.55 + Math.random() * 0.4,
+        s0: 0.07 * k,
+        s1: (0.3 + Math.random() * 0.16) * k,
+        grow: 0.6,
+        drag: 2.6,
+        lift: -4.5,
+        windK: 0.4,
+        r: t * 1.25,
+        g: t,
+        b: t * 0.78,
+        r1: 0.4,
+        g1: 0.36,
+        b1: 0.3,
+        alpha: 0.75,
+      });
+    }
+  }
+
+  /**
+   * Exagero das explosões pela distância da câmera (só na Grande Guerra): rente ao chão valem o tamanho certo; da câmera de
+   * comando crescem até 60%, para o impacto continuar a ser lido no meio da tropa.
+   */
+  viewScale = 1;
+
+  /** Metralha de avião no chão. */
+  strafe(at: THREE.Vector3): void {
+    if (!this.wet(at)) strafeSpurt({ fire: this.fire, smoke: this.smokeField }, at.x, Math.max(0, at.y), at.z, this.density);
+  }
+
+  /** Clarão de artilharia no horizonte (visão rente ao chão): atrás do que está na frente e sem névoa por cima. */
+  horizonFlash(at: THREE.Vector3, size: number, peak: number, life: number): void {
+    const m = new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffc58a', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0 });
+    const sp = new THREE.Sprite(m);
+    sp.position.copy(at);
+    sp.scale.set(size * 2.6, size, 1);
+    this.add(sp, life, (t) => (m.opacity = peak * Math.min(1, t * 9) * (1 - t) * (1 - t)), () => m.dispose());
+  }
+
+  /** Fumaça que paira sobre a luta (chamada de segundo em segundo, com os tiros recentes). */
+  haze(x: number, z: number): void {
+    if (this.smokeField.free > this.smokeField.capacity * 0.35) battleHaze({ fire: this.fire, smoke: this.smokeField }, x, 0, z, this.density);
+  }
+
+  /**
+   * Foguete V-2: chega mais depressa que o som. Um clarão, a terra que sobe numa coluna só, e os estouros em volta quando ela
+   * já está no alto; o ronco da queda só se ouve depois (o `AudioService` cuida disso).
+   */
+  v2Impact(at: THREE.Vector3, radius: number): void {
+    if (this.wet(at)) return this.missileImpact(at, radius);
+    this.light(at, '#fff0c8', 640, radius * 10, 1.2);
+    this.softFlash(at.clone().setY(2), radius * 8, '#fff4dc', 0.3);
+    this.softFlash(at.clone().setY(1), radius * 3, '#ffcf8a', 0.6);
+    this.burst(at, 'shell_big', { scale: Math.max(1.8, radius * 0.62) });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.random();
+      this.later(0.08 + i * 0.07, () => this.burst(new THREE.Vector3(at.x + Math.cos(a) * radius * 0.7, 0, at.z + Math.sin(a) * radius * 0.7), i % 2 ? 'shell' : 'shell_big'));
+    }
+    this.plume(at, { count: 14, size: radius, rise: radius * 2.8, life: 16, spread: radius * 0.7, tone: 0.3, delay: 0.02 });
+    this.plume(at, { count: 16, size: radius * 0.9, rise: 1, life: 8, spread: radius * 3, ground: true, tone: 0.7 });
+    this.scorch({ x: at.x, y: at.z }, radius * 0.8, 60);
+  }
+
   /** Explosão genérica (bomba, mina, granada, carga): `big` escolhe entre os presets `big` e `small`. */
   explosion(at: THREE.Vector3, big: boolean): void {
     this.burst(at, this.epoch ? (big ? 'shell_big' : 'shell') : big ? 'big' : 'small');
@@ -366,6 +539,10 @@ export class Effects {
    * (bazuca); `scale` ajusta o tamanho.
    */
   burst(at: THREE.Vector3, name: ExplosionName, o: { scale?: number; dir?: THREE.Vector3 } = {}): void {
+    if (this.epoch) {
+      name = EPOCH_SWAP[name] ?? name;
+      if (this.viewScale > 1) o = { ...o, scale: (o.scale ?? 1) * this.viewScale };
+    }
     const p: ExplosionPreset = EXPLOSIONS[name]!;
     this.onExplosion?.(at, p.big);
     if (!p.air && this.wet(at)) {
@@ -375,13 +552,16 @@ export class Effects {
     const sc = o.scale ?? 1;
     // explosão no chão nasce no chão (nada flutua sobre a tropa); no ar, onde está
     const y = p.air ? at.y : Math.max(0, at.y);
-    spawnExplosion({ fire: this.fire, smoke: this.smokeField }, at.x, y, at.z, p, this.density, sc, o.dir);
+    // na Grande Guerra as explosões têm muito mais peças: com o ar já cheio (bombardeio, barragem), as novas saem mais ralas
+    const room = this.epoch ? Math.min(1, Math.max(0.35, (this.smokeField.free / this.smokeField.capacity) * 1.7)) : 1;
+    spawnExplosion({ fire: this.fire, smoke: this.smokeField }, at.x, y, at.z, p, this.density * room, sc, o.dir);
+    if (this.epoch) this.epochBurst(at.x, y, at.z, name, p, sc, this.density * room);
     const L = p.light;
     this.glow(new THREE.Vector3(at.x, y + L.y * sc - 0.8, at.z), L.color, L.peak * sc, L.range * Math.sqrt(sc), L.life);
     if (p.lens) this.lensFlare(new THREE.Vector3(at.x, y + p.flash.y * sc + 0.2, at.z), p.lens.width * sc, '#ffc68a', p.lens.life, p.lens.strength);
     // explosão grande: também um flare de lente curto, preso à fonte de verdade (some se tapada ou fora da tela)
     if (p.lens && p.big && p.lens.strength >= 0.45) this.blastFlare(new THREE.Vector3(at.x, y + p.flash.y * sc + 0.2, at.z), p.lens.strength, p.lens.life * 1.6);
-    if (p.scorch && !p.air) this.scorch({ x: at.x, y: at.z }, p.scorch * sc, 30);
+    if (p.scorch && !p.air) this.scorch({ x: at.x, y: at.z }, (p.scorch * sc) / (this.epoch ? this.viewScale : 1), 30);
     if (this.sand && !p.air) this.sandBurst(at.x, y, at.z, (p.scorch ?? 0.8) * sc, p.big);
     if (p.heat) addHeat(at.x, y + 0.6 * sc, at.z, p.heat.radius * sc, p.heat.strength, p.heat.life);
     if (p.residual && !p.air && this.fires) this.fires.ignite(at.x, at.z, p.residual.fire as never, p.residual.life * (0.85 + Math.random() * 0.3), p.residual.size * sc, (p.residual.height ?? 0.25) * sc);
@@ -971,6 +1151,8 @@ export class Effects {
   scorch(at: { x: number; y: number }, radius: number, life: number): void {
     // água não queima: sem marca no mar
     if (this.wet({ x: at.x, z: at.y })) return;
+    // Grande Guerra: cratera de verdade, que fica no campo por minutos
+    if (this.epoch && this.craters) return this.craters.add(at.x, at.y, radius * 1.05, Math.max(200, life * 6) * (0.8 + Math.random() * 0.4));
     // na areia, o chão afunda de verdade (cratera, borda e raios); a marca escura fica mais leve (areia não carboniza)
     this.sand?.crater(at.x, at.y, radius * 0.95, Math.min(1, radius / 2));
     const char = this.sand ? 0.28 : 0.75;
@@ -1108,6 +1290,8 @@ export class Effects {
   update(dt: number): void {
     this.time += dt;
     this.stepQueue(dt);
+    this.stepTimers(dt);
+    this.craters?.update(dt);
     stepWind(dt, this.storm);
     stepHeat(dt);
     // a fumaça escurece à noite (a luz do fogo por baixo continua)
@@ -1153,6 +1337,8 @@ export class Effects {
     }
     this.items.length = 0;
     this.queued.length = 0;
+    this.timers.length = 0;
+    this.craters?.dispose();
     this.fire.dispose();
     this.smokeField.dispose();
     this.mistField.dispose();

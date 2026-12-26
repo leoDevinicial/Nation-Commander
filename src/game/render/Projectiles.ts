@@ -78,6 +78,8 @@ export class Projectiles {
   private readonly shellMat = new THREE.MeshStandardMaterial({ color: '#3d3b34', roughness: 0.5, metalness: 0.5 });
   private readonly puffs: Puff[] = [];
   private puffNext = 0;
+  /** Granada em arco a caminho (só na Grande Guerra): onde cai e daqui a quantos segundos. */
+  onIncoming: ((to: THREE.Vector3, seconds: number) => void) | null = null;
   private time = 0;
 
   constructor(
@@ -161,6 +163,12 @@ export class Projectiles {
     // canhão e obus com freio de boca (jatos para os lados); rajadas deixam um fio de fumaça a cada tiro
     this.effects.muzzleFlash(tmpA, tmpDir, big ? 1.05 : heavy ? 0.75 : single(r.kind) ? 0.42 : 0.28, { brake: r.kind === 'apfsds' || r.kind === 'howitzer', smoke: heavy ? 3 : single(r.kind) ? 2 : 1 });
     if (single(r.kind)) this.effects.light(tmpA, '#ffcf8a', 22, 7, 0.12);
+    if (this.effects.epoch) {
+      if (heavy) this.effects.gunBlast(tmpA, tmpDir, big ? 1.5 : r.kind === 'howitzer' ? 1 : 0.8);
+      else if (single(r.kind)) this.effects.gunBlast(tmpA, tmpDir, 0.45);
+      // a granada em arco chega assobiando: quem está perto do alvo ouve antes de ver
+      if (arcing(r.kind)) this.onIncoming?.(r.to, r.dur);
+    }
     if (heavy) {
       this.effects.light(tmpA, '#ffcf8a', big ? 110 : r.kind === 'howitzer' ? 70 : r.kind === 'twin' ? 35 : 45, 10, 0.14);
       // fumaça da boca: anel que se abre para a frente e para os lados, e poeira levantada no chão
@@ -187,7 +195,8 @@ export class Projectiles {
 
   private land(r: Round): void {
     if (arcing(r.kind)) {
-      this.effects.explosion(new THREE.Vector3(r.to.x, 0, r.to.z), false);
+      if (this.effects.epoch) this.effects.burst(new THREE.Vector3(r.to.x, 0, r.to.z), r.kind === 'big_shell' ? 'shell_big' : 'shell', { scale: r.kind === 'big_shell' ? 0.9 : 1.2 });
+      else this.effects.explosion(new THREE.Vector3(r.to.x, 0, r.to.z), false);
       this.emit(tmpB.set(r.to.x, 0.4, r.to.z), { life: 3, size0: 0.9, size1: 3, peak: 0.55, tone: 0.55, vy: 0.5 });
     } else if (r.kind === 'apfsds') {
       // impacto da flecha: clarão curto e faíscas no alvo

@@ -1354,8 +1354,8 @@ export class AudioService {
    * vinda do lado do combate. Com a câmera em cima da luta, some (ali tocam os tiros de cada unidade). `massive`
    * (ataque massivo ou guerra nuclear) deixa o fundo sempre presente. Chamado uma vez por segundo.
    */
-  warAt(fights: readonly { x: number; y: number }[], massive: boolean): void {
-    if (!this.ready) return;
+  warAt(fights: readonly { x: number; y: number }[], massive: boolean, delay = 0): boolean {
+    if (!this.ready) return false;
     const L = this.listener;
     let level = 0;
     let pan = 0;
@@ -1382,9 +1382,141 @@ export class AudioService {
     d.level = level;
     d.pan = pan;
     const now = this.ctx!.currentTime;
-    if (level < 0.05 || now < d.next) return;
-    if (this.playExtra(SFX.distant, 'combat', level * (0.55 + Math.random() * 0.45) * 0.9, pan + (Math.random() - 0.5) * 0.3, 0.92 + Math.random() * 0.16))
-      d.next = now + (2 + Math.random() * 4) / (0.6 + level * 0.6);
+    if (level < 0.05 || now < d.next) return false;
+    if (!this.playExtra(SFX.distant, 'combat', level * (0.55 + Math.random() * 0.45) * 0.9, pan + (Math.random() - 0.5) * 0.3, 0.92 + Math.random() * 0.16, delay)) return false;
+    d.next = now + (2 + Math.random() * 4) / (0.6 + level * 0.6);
+    return true;
+  }
+
+  // ------------------------------------------------------------------ Grande Guerra (26/12, `docs/EFEITOS_GRANDE_GUERRA.md`)
+
+  /**
+   * Granada em arco chegando: o assobio desce e termina no estouro (`seconds` daqui a pouco). Só para quem olha de perto; no
+   * máximo um a cada 0,7 s, para uma bateria não virar coro.
+   */
+  incoming(x: number, y: number, seconds: number): void {
+    if (!this.ready || seconds < 0.5) return;
+    const sp = this.spatial(x, y);
+    if (!sp || sp.gain < 0.3 || !this.gap('incoming', 0.7)) return;
+    const rate = 1.05 + Math.random() * 0.25;
+    this.playExtra(SFX.whistle, 'combat', sp.gain * 0.2, sp.pan, rate, Math.max(0, seconds - 1.25 / rate));
+  }
+
+  /** Terra que volta ao chão depois de uma explosão grande: torrões que batem, grossos no começo e ralos no fim. */
+  earthRain(x: number, y: number, size: number): void {
+    if (!this.ready) return;
+    const sp = this.spatial(x, y);
+    if (!sp || sp.gain < 0.25 || !this.gap('earth_rain', 0.45)) return;
+    const ctx = this.ctx!;
+    const out = this.out('combat', sp.gain * 0.5 * Math.min(1.3, size), sp.pan);
+    const t = ctx.currentTime + 0.75;
+    const n = sp.gain > 0.6 ? 22 : 12;
+    for (let i = 0; i < n; i++) {
+      const u = i / n;
+      const at = t + u * 1.5 + Math.random() * 0.12;
+      const src = this.noiseSource();
+      const f = ctx.createBiquadFilter();
+      const thud = Math.random() < 0.4;
+      f.type = thud ? 'lowpass' : 'bandpass';
+      f.frequency.value = thud ? 220 + Math.random() * 160 : 700 + Math.random() * 1500;
+      f.Q.value = 0.9;
+      const g = ctx.createGain();
+      src.connect(f).connect(g).connect(out);
+      const end = this.env(g, at, 0.002, (thud ? 0.5 : 0.16) * (1 - u * 0.8) * (0.4 + Math.random() * 0.6), 0.03 + Math.random() * 0.06);
+      src.start(at, Math.random() * 1.8);
+      src.stop(end + 0.02);
+    }
+  }
+
+  /** Apito do oficial (a esquadra sai para o ataque): duas chamadas, a segunda mais longa, com a ervilha tremendo. */
+  officerWhistle(x: number, y: number): void {
+    if (!this.ready || !this.gap('officer_whistle', 45)) return;
+    const sp = this.spatial(x, y);
+    const ctx = this.ctx!;
+    const out = this.out('combat', Math.max(0.3, sp?.gain ?? 0) * 0.12, sp?.pan ?? 0);
+    const base = 2350 + Math.random() * 180;
+    for (const [at, dur] of [
+      [0.02, 0.28],
+      [0.42, 1.15],
+    ] as const) {
+      const t = ctx.currentTime + at;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(1, t + 0.03);
+      g.gain.setValueAtTime(1, t + dur - 0.08);
+      g.gain.linearRampToValueAtTime(0, t + dur);
+      const pea = ctx.createGain();
+      pea.gain.value = 0.65;
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      lfo.type = 'triangle';
+      lfo.frequency.value = 27;
+      depth.gain.value = 0.35;
+      lfo.connect(depth).connect(pea.gain);
+      pea.connect(g).connect(out);
+      const parts: OscillatorNode[] = [lfo];
+      for (const [k, level] of [
+        [1, 0.6],
+        [1.063, 0.45],
+        [2.02, 0.1],
+      ] as const) {
+        const o = ctx.createOscillator();
+        o.frequency.setValueAtTime(base * k * 0.93, t);
+        o.frequency.linearRampToValueAtTime(base * k, t + 0.05);
+        o.frequency.linearRampToValueAtTime(base * k * 0.96, t + dur);
+        const lv = ctx.createGain();
+        lv.gain.value = level;
+        o.connect(lv).connect(pea);
+        parts.push(o);
+      }
+      for (const o of parts) {
+        o.start(t);
+        o.stop(t + dur + 0.05);
+      }
+    }
+  }
+
+  /** Estouro em cima da câmera rente ao chão: um zumbido fino que some em dois segundos, e a música recua. */
+  concussion(strength: number): void {
+    if (!this.ready || !this.gap('concussion', 14)) return;
+    const ctx = this.ctx!;
+    this.duckMusic(0.25);
+    const out = this.out('ambient', 0.022 * strength);
+    const t = ctx.currentTime + 0.12;
+    for (const f of [3150, 3172]) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(1, t + 0.1);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+      o.connect(g).connect(out);
+      o.start(t);
+      o.stop(t + 2.3);
+    }
+  }
+
+  /** V-2: mais rápida que o som, ela explode primeiro; só depois se ouve o ronco da queda, que vai embora para o alto. */
+  lateRoar(x: number, y: number): void {
+    if (!this.ready) return;
+    const sp = this.spatial(x, y);
+    const ctx = this.ctx!;
+    const out = this.out('combat', Math.max(0.25, sp?.gain ?? 0) * 0.55, sp?.pan ?? 0);
+    const t = ctx.currentTime + 1.5;
+    const src = this.noiseSource();
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 0.8;
+    f.frequency.setValueAtTime(900, t);
+    f.frequency.exponentialRampToValueAtTime(110, t + 3.6);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.9, t + 0.25);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 3.8);
+    src.connect(f).connect(g).connect(out);
+    src.start(t);
+    src.stop(t + 3.9);
   }
 
   /** Construção própria ficou sem energia: zumbido que desce e apaga (só uma vez a cada 4 s, mesmo se a rede inteira cair). */

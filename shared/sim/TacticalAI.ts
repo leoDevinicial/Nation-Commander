@@ -18,6 +18,7 @@ import { MARKET, MARKET_RESOURCES, marketPrice, type MarketResource } from './ma
 import { POWER, POWER_GEN, POWER_USE, powerUse } from './power.ts';
 import { SPRING, springCounts } from './spring.ts';
 import type { Difficulty } from './difficulty.ts';
+import { STAFF, isGun, landOperation, navalGunfire, openOperation, stepOperation, type Operation, type StaffContext } from './warStaff.ts';
 
 /** A IA começa a zonear depois da arrancada da economia (6 min): os primeiros lotes vêm entre 8 e 12. */
 export const AI_ZONING_FROM_TICK = 6 * 60 * TICK_RATE;
@@ -194,6 +195,8 @@ export interface TacticalAISave {
   lastMarketTick?: number | null;
   scoutLeg?: number;
   amphib?: Amphib | null;
+  /** Grande Guerra: ofensiva em curso (`warStaff.ts`). */
+  op?: Operation | null;
 }
 
 /** Desembarque em curso (03/11): a onda embarca nos navios, atravessa o mar e desembarca perto do alvo. */
@@ -243,6 +246,8 @@ export class TacticalAI {
   wantsWarWith: Slot | null = null;
   /** Desembarque em curso (mapas com ilhas). */
   private amphib: Amphib | null = null;
+  /** Ofensiva em curso na Grande Guerra (`warStaff.ts`); null no jogo normal. */
+  private op: Operation | null = null;
   /** Células de terra alcançáveis a pé a partir da base e células do mar aberto (cache: o terreno não muda). */
   private landReach: Set<number> | null = null;
   private sea: Set<number> | null = null;
@@ -271,6 +276,7 @@ export class TacticalAI {
       lastMarketTick: Number.isFinite(this.lastMarketTick) ? this.lastMarketTick : null,
       scoutLeg: this.scoutLeg,
       amphib: this.amphib ? { ...this.amphib, units: [...this.amphib.units], ships: [...this.amphib.ships], target: { ...this.amphib.target } } : null,
+      ...(this.op ? { op: { ...this.op, units: [...this.op.units], flankers: [...this.op.flankers], stage: { ...this.op.stage }, flank: this.op.flank ? { ...this.op.flank } : null, target: { ...this.op.target } } } : {}),
     };
   }
 
@@ -292,6 +298,7 @@ export class TacticalAI {
     this.lastMarketTick = s.lastMarketTick ?? -Infinity;
     this.scoutLeg = s.scoutLeg ?? 0;
     this.amphib = s.amphib ? { ...s.amphib, units: [...s.amphib.units], ships: [...s.amphib.ships], target: { ...s.amphib.target } } : null;
+    this.op = s.op ? { ...s.op, units: [...s.op.units], flankers: [...s.op.flankers], stage: { ...s.op.stage }, flank: s.op.flank ? { ...s.op.flank } : null, target: { ...s.op.target } } : null;
   }
 
   think(sim: Simulation): Command[] {
@@ -586,6 +593,10 @@ export class TacticalAI {
         : era >= 2 && count('wind_farm') < 4 && (res.coal < 150 || count('wind_farm') < count('coal_plant'))
           ? 'wind_farm'
           : 'coal_plant';
+    // Grande Guerra (26/12): além-mar, o material dos dois primeiros lanchões sai antes das obras (a madeira ia toda para elas)
+    const shipHold: Cost | null =
+      sim.greatWar && overseas && done('port') && done('factory') && ships.length < 2 && army.length >= (ships.length ? 8 : 4) ? UNITS.transport_ship.cost : null;
+    if (shipHold) for (const r of RESOURCE_TYPES) budget[r] -= shipHold[r] ?? 0;
     const plan: [BuildingType, boolean][] = [
       [plantType, powerShort],
       // a primeira usina solar entra logo na Era Digital (energia limpa, sem depender do carvão)
@@ -719,6 +730,10 @@ export class TacticalAI {
         for (const r of RESOURCE_TYPES) budget[r] -= up[r] ?? 0;
       }
     }
+    // Grande Guerra (26/12): o que falta de madeira para uma obra não segura a infantaria, que só custa comida. Com a reserva negativa,
+    // a compra de qualquer tropa era recusada e a IA chegava aos 15 min com três soldados, quatro recrutas e o armazém cheio
+    // (antes da fábrica, só até metade do exército mínimo: a comida também forma os cidadãos que pagam a fábrica)
+    if (sim.greatWar && (done('factory') || farBehind)) for (const r of RESOURCE_TYPES) budget[r] = Math.max(0, budget[r]);
     // recrutas: alistados no quartel para tripular as próximas unidades (no preparo, só a guarnição). Um por quartel
     // ou fábrica pronta: recruta parado na reserva prende a comida que formaria o soldado
     const lines = mine.filter((b) => (b.type === 'barracks' || b.type === 'factory') && b.progress >= 1).length;
@@ -727,7 +742,12 @@ export class TacticalAI {
     const fleetNow = ships.length + mine.reduce((a, x) => a + x.queue.filter((q) => q.unitType === 'transport_ship').length, 0);
     const portWant = port ? this.portMix(sim, own, mine, overseas, preparing, fleetNow, natTechs) : null;
     // a reserva só vale além-mar: no continente, o cargueiro do comércio espera a sobra de recrutas
-    const shipCrew = portWant && overseas ? (UNITS[portWant[0]!].crew ?? 1) : 0;
+    // Grande Guerra (26/12): primeiro a tropa, depois o navio; o primeiro lanchão (que também procura o inimigo) espera quatro
+    // tropas e os outros, oito. Antes, os recrutas ficavam guardados para o navio e o quartel e a fábrica paravam por minutos
+    const shipFirst = !sim.greatWar || army.length >= (fleetNow ? 8 : 4);
+    // e só quando dá para pagar o navio (a madeira dele fica reservada mais acima, antes das obras)
+    if (shipHold) for (const r of RESOURCE_TYPES) budget[r] += shipHold[r] ?? 0;
+    const shipCrew = portWant && overseas && shipFirst && (!sim.greatWar || canAfford(budget, UNITS[portWant[0]!].cost)) ? (UNITS[portWant[0]!].crew ?? 1) : 0;
     const wantRecruits = Math.max(Math.min(preparing ? garrisonRoom : 4, lines), shipCrew);
     const barracks = mine.find((b) => b.type === 'barracks' && b.progress >= 1 && b.queue.length < 2);
     if (barracks && pop.total < pop.cap && pop.recruits + pop.queuedRecruits < wantRecruits && take(RECRUIT.cost)) {
@@ -752,7 +772,11 @@ export class TacticalAI {
       ...(mgNow < Math.min(4, 1 + Math.floor(footNow / 4)) ? (['machine_gun'] as UnitType[]) : []),
       wantSniper ? 'sniper' : has('special_forces') ? 'special_forces' : 'infantry',
     ];
+    // Grande Guerra: a barragem pede peças; uma para cada seis tropas, passando na frente dos blindados
+    const guns = sim.greatWar ? army.filter(isGun).length + mine.reduce((a, b) => a + b.queue.filter((q) => q.unitType === 'towed_artillery' || q.unitType === 'rocket_artillery').length, 0) : Infinity;
+    const wantGuns = guns < Math.min(6, 1 + Math.floor(army.length / 6));
     const factoryMix: UnitType[] = [
+      ...(wantGuns ? ([has('rocket_artillery') && guns % 2 ? 'rocket_artillery' : 'towed_artillery'] as UnitType[]) : []),
       has('mbt') ? 'mbt' : has('tank') ? 'tank' : 'apc',
       'apc',
       has('tank') ? 'tank' : 'apc',
@@ -774,6 +798,7 @@ export class TacticalAI {
     for (const b of order) {
       if (b.progress < 1 || b.queue.length > 0 || crew <= 0 || (b.workers === 0 && b.type !== 'port')) continue;
       if (shipCrew && b !== port && crew <= shipCrew) continue;
+      if (!shipFirst && b === port && overseas) continue;
       // exército grande com pouca infantaria: a fábrica espera e os recrutas e recursos vão para o quartel
       if (footShort && b.type === 'factory' && army.length >= 8) continue;
       const fleet = ships.length + mine.reduce((a, x) => a + x.queue.filter((q) => q.unitType === 'transport_ship').length, 0);
@@ -866,7 +891,8 @@ export class TacticalAI {
     this.planRepair(sim, mine, pop.idle, cmds);
 
     // --- modernização (Fase 5): tropas paradas perto da instalação recebem os pacotes liberados
-    if (!this.attacking) this.planModernize(sim, army, take, cmds);
+    if (this.op) this.planModernize(sim, army.filter((u) => !this.op!.units.includes(u.id)), take, cmds);
+    else if (!this.attacking) this.planModernize(sim, army, take, cmds);
 
     // --- incidente de fronteira no preparo (Normal ou mais): 2 a 3 tropas atacam a borda vizinha
     if (preparing && level.harassment) this.planHarass(sim, hq, army, committed, cmds);
@@ -885,10 +911,18 @@ export class TacticalAI {
     this.planHold(sim, army, committed, cmds);
 
     // --- ataque em ondas (unidades em modernização não contam: estão indisponíveis)
-    const idle = army.filter((u) => u.order.kind === 'idle' && u.engageId === null && !u.refit && !committed.has(u.id));
+    // (além-mar, na Grande Guerra, quem já desembarcou não volta para a conta da próxima onda)
+    const home = sim.greatWar && overseas ? this.landReach : null;
+    const atHome = (u: Unit): boolean => {
+      if (!home) return true;
+      const c = sim.grid.worldToCell(u.pos);
+      return home.has(c.cy * sim.map.width + c.cx);
+    };
+    const idle = army.filter((u) => u.order.kind === 'idle' && u.engageId === null && !u.refit && !committed.has(u.id) && atHome(u));
     // primeira ofensiva na hora da dificuldade, com o que tiver (pelo menos minFirstWave); depois, ondas cheias
     const firstOffensive = !Number.isFinite(this.lastWaveTick);
-    const ready = sim.tick >= Math.max(prep, firstAttackTicks(sim.difficulty)) && sim.tick - this.lastWaveTick >= level.waveCooldownMinutes * 60 * TICK_RATE;
+    const rested = this.op === null && sim.greatWar ? STAFF[sim.difficulty].restMul : 1;
+    const ready = sim.tick >= Math.max(prep, firstAttackTicks(sim.difficulty)) && sim.tick - this.lastWaveTick >= level.waveCooldownMinutes * (firstOffensive ? 1 : rested) * 60 * TICK_RATE;
     // exército parado de crescer (recursos esgotados ao alcance): ataca com o que tem
     if (army.length > this.armyPeak) {
       this.armyPeak = army.length;
@@ -896,6 +930,19 @@ export class TacticalAI {
     }
     const stalled = sim.tick - this.peakTick >= AI_STALL_TICKS && idle.length >= AI_MIN_WAVE;
     const timed = firstOffensive && idle.length >= level.minFirstWave;
+    // Grande Guerra (26/12): por terra, a ofensiva é uma operação do estado-maior (reunião, barragem, assalto, retirada)
+    if (sim.greatWar && !overseas && !this.amphib) {
+      this.planOffensive(sim, hq, idle, committed, ready && (idle.length >= this.waveSize || stalled || timed), cmds);
+      return cmds;
+    }
+    if (sim.greatWar && overseas) {
+      // além-mar: a tropa em terra segue nas fases da operação, os navios de guerra bombardeiam a costa, e a próxima leva já pode embarcar
+      const ctx: StaffContext = { sim, slot: this.slot, home: this.rallyPoint(sim, hq), strength: unitStrength, committed, stand: true };
+      if (this.op) this.op = stepOperation(ctx, this.op, [], cmds, () => (this.lastStrikeTick = -Infinity));
+      const foe = this.op?.slot ?? objectiveNow?.slot;
+      if (foe !== undefined && sim.formalWar(this.slot, foe) && !sim.truce) navalGunfire(ctx, foe, own.filter((u) => u.type === 'battleship' || u.type === 'frigate'), cmds);
+      this.attacking = this.amphib !== null;
+    }
     if (!this.attacking && (idle.length >= this.waveSize || stalled || timed) && ready) {
       const objective = this.enemyObjective(sim);
       // sem guerra formal não há ofensiva: pede a declaração e espera
@@ -938,6 +985,47 @@ export class TacticalAI {
       if (strays.length > 0) cmds.push({ type: 'move', unitIds: strays.map((u) => u.id), x: rally.x, y: rally.y });
     }
     return cmds;
+  }
+
+  /**
+   * Ofensiva terrestre da Grande Guerra (26/12, `warStaff.ts`): abre a operação quando a onda está pronta, ou antes, quando a força
+   * parada na base é bem maior que a do inimigo à vista, e a conduz até o fim. Fora dela, as tropas se reúnem à frente do QG.
+   */
+  private planOffensive(sim: Simulation, hq: Building, idle: Unit[], committed: Set<number>, ready: boolean, cmds: Command[]): void {
+    const level = DIFFICULTY[sim.difficulty];
+    const home = this.rallyPoint(sim, hq);
+    const ctx: StaffContext = { sim, slot: this.slot, home, strength: unitStrength, committed };
+    const inOp = new Set(this.op?.units);
+    const fresh = idle.filter((u) => !inOp.has(u.id) && u.type !== 'engineer' && u.type !== 'spy');
+    const spare = fresh.length > AI_HOME_GUARD ? fresh.slice(0, fresh.length - AI_HOME_GUARD) : [];
+    if (this.op) {
+      this.op = stepOperation(ctx, this.op, spare, cmds, () => {
+        // a força aérea ataca junto com a barragem
+        this.lastStrikeTick = -Infinity;
+      });
+      this.attacking = this.op !== null;
+      // o descanso conta do fim da operação
+      if (!this.op) this.lastWaveTick = sim.tick;
+      return;
+    }
+    if (ready && !sim.truce) {
+      const objective = this.enemyObjective(sim);
+      if (objective && !sim.formalWar(this.slot, objective.slot)) this.wantsWarWith = objective.slot;
+      else if (objective) {
+        const wave = fresh.length > AI_HOME_GUARD + AI_MIN_WAVE ? spare : fresh;
+        if (wave.length) {
+          this.op = openOperation(ctx, wave, objective, cmds);
+          this.attacking = true;
+          this.lastWaveTick = sim.tick;
+          if (wave.length >= this.waveSize!) this.waveSize = Math.min(this.waveSize! + level.waveStep, level.maxWave);
+          this.armyPeak = 0;
+          this.peakTick = sim.tick;
+          return;
+        }
+      }
+    }
+    const strays = idle.filter((u) => dist(u.pos, home) > 8);
+    if (strays.length) cmds.push({ type: 'move', unitIds: strays.map((u) => u.id), x: home.x, y: home.y });
   }
 
   /**
@@ -1248,7 +1336,8 @@ export class TacticalAI {
   private surplus(sim: Simulation, cap: Stockpile, res: Stockpile): { r: MarketResource; extra: number } | null {
     let best: { r: MarketResource; extra: number } | null = null;
     for (const r of MARKET_RESOURCES) {
-      const keep = Math.max(AI_MARKET_KEEP, cap[r] * AI_MARKET_KEEP_FRACTION);
+      // Grande Guerra: em guerra, o armazém vira suprimento mais cedo (as tropas pesadas param sem ele)
+      const keep = sim.greatWar && res.supplies < 200 ? Math.max(AI_MARKET_KEEP, cap[r] * 0.25) : Math.max(AI_MARKET_KEEP, cap[r] * AI_MARKET_KEEP_FRACTION);
       const extra = res[r] - keep;
       // preço já muito baixo (vendeu demais há pouco): espera a recuperação
       const price = marketPrice(r, sim.players[this.slot]!.marketPressure?.[r] ?? 0);
@@ -1835,7 +1924,15 @@ export class TacticalAI {
     }
     // em terra: a onda avança atacando; os navios voltam para a costa de casa
     const landed = ashore().filter((u) => u.owner === this.slot);
-    if (landed.length) cmds.push({ type: 'attack_move', unitIds: landed.map((u) => u.id), x: a.target.x, y: a.target.y });
+    const foe = sim.greatWar ? this.enemyObjective(sim)?.slot : undefined;
+    if (landed.length && foe !== undefined) {
+      // Grande Guerra: a leva se junta na praia e segue como operação; com outra em curso, reforça a que já está em terra
+      const ctx: StaffContext = { sim, slot: this.slot, home: this.rallyPoint(sim, hq), strength: unitStrength, committed: new Set() };
+      if (this.op) {
+        this.op.units.push(...landed.map((u) => u.id).filter((id) => !this.op!.units.includes(id)));
+        cmds.push({ type: 'attack_move', unitIds: landed.map((u) => u.id), x: this.op.target.x, y: this.op.target.y });
+      } else this.op = landOperation(ctx, landed, a.target, foe);
+    } else if (landed.length) cmds.push({ type: 'attack_move', unitIds: landed.map((u) => u.id), x: a.target.x, y: a.target.y });
     const home = sim.coastNear(this.rallyPoint(sim, hq));
     const empty = ships.filter((s) => !(s.cargo?.length ?? 0));
     if (home && empty.length) cmds.push({ type: 'move', unitIds: empty.map((s) => s.id), x: home.x, y: home.y });
@@ -1853,7 +1950,7 @@ export class TacticalAI {
     let to: Vec2 = mid;
     // Grande Guerra (24/12): o mapa é grande demais para um avistar o outro da ronda; depois da primeira volta, uma perna sim,
     // outra não, vai até a fronteira do adversário (sem o encontro não há como declarar guerra)
-    const unmet = sim.greatWar && this.scoutLeg > AI_SCOUT_POINTS && this.scoutLeg % 2 === 0 ? this.unmetObjective(sim) : null;
+    const unmet = sim.greatWar && this.scoutLeg > 2 && this.scoutLeg % 2 === 0 ? this.unmetObjective(sim) : null;
     const spawn = sim.map.spawns[this.slot];
     const border = unmet && spawn ? this.borderOf(sim, unmet, (this.landReach ??= reachable(sim.map, spawn))) : null;
     if (border) to = border;

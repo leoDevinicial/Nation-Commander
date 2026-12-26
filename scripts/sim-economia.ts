@@ -13,7 +13,7 @@ import { Simulation } from '../shared/sim/Simulation.ts';
 import { navalStart } from '../shared/sim/europeMap.ts';
 import { generateMatchMap, isMapType } from '../shared/sim/matchMap.ts';
 import { AI_HARASS_SECONDS, TacticalAI } from '../shared/sim/TacticalAI.ts';
-import { BUILDINGS, RESOURCE_TYPES, TICK_RATE, isGem, type ResourceType } from '../shared/sim/config.ts';
+import { BUILDINGS, RESOURCE_TYPES, TICK_RATE, UNITS, isGem, type ResourceType } from '../shared/sim/config.ts';
 import { DIFFICULTY, isDifficulty, type Difficulty } from '../shared/sim/difficulty.ts';
 import { NationalSimulation } from '../shared/strategic/NationalSimulation.ts';
 import { NationalAI } from '../shared/strategic/NationalAI.ts';
@@ -235,6 +235,20 @@ function run(seed: number, difficulty: Difficulty): Result {
       console.log(`  terminais: ${[0, 1].map((s) => `P${s} ${sim.buildings.filter((b) => b.owner === s && b.type === "market" && b.progress >= 1).length} (era ${sim.eraOf(s)}) estoque ${["food", "wood", "stone", "iron", "oil", "coal"].map((r) => Math.round(tr.sellable(s, r as never))).join("/")} cap ${["food", "wood", "stone", "iron", "oil", "coal"].map((r) => Math.round(sim.capacity(s)[r as never])).join("/")}`).join(" · ")}`);
       console.log(`${t / MIN}min comércio: anúncios ${tr.listings.length} (abertos ${tr.listings.filter((l) => l.status === 'open').length}, vendidos ${tr.listings.filter((l) => l.status === 'sold').length}) | cargas entregues ${by('delivered')} perdidas ${by('lost')} a caminho ${by('moving') + by('offmap') + by('loading')} | ${[0, 1].map((s) => `P${s} vendas ${((national.nation(s)?.trade.exportsUsd ?? 0) / 1e6).toFixed(1)}mi compras ${((national.nation(s)?.trade.importsUsd ?? 0) / 1e6).toFixed(1)}mi`).join(' · ')}`);
     }
+    // ARMY_LOG=1: a cada minuto, exército, reserva, quartéis e a fase da ofensiva de cada IA (Grande Guerra)
+    if (process.env.ARMY_LOG && t % MIN === 0)
+      console.log(
+        `  ${fmt(t)} ${[0, 1]
+          .map((s) => {
+            const p = sim.players[s]!;
+            const us = sim.units.filter((u) => u.owner === s && !UNITS[u.type].naval);
+            const kinds = us.reduce((m: Record<string, number>, u) => ((m[u.type] = (m[u.type] ?? 0) + 1), m), {});
+            const n = (k: string) => sim.buildings.filter((b) => b.owner === s && b.type === k && b.progress >= 1).length;
+            const op = ais[s]!.toSave().op;
+            return `P${s} ${us.length} tropas (${Object.entries(kinds).map(([k, v]) => `${k} ${v}`).join(', ')}) rec ${sim.population(s).recruits} q${n('barracks')} f${n('factory')} QG${sim.hqLevel(s)} ${op ? `${op.phase}:${op.units.length}` : '-'} | ${(['supplies', 'food', 'wood', 'iron'] as const).map((r) => Math.round(p.resources[r])).join('/')}`;
+          })
+          .join('  ||  ')}`,
+      );
     const events = sim.drainEvents();
     // encontro no mapa (06/11), como no servidor: só depois dele há diplomacia (e guerra) entre as nações
     for (const e of events) if (e.type === 'nations_met') { national.meetInTheater(e.a, e.b); if (process.env.NAVAL_LOG) console.log(`  ${fmt(t)} encontro ${e.a} x ${e.b}`); }

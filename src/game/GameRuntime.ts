@@ -25,7 +25,7 @@ import { layerMeshes, BuildingVisual, PlacementGhost } from './render/BuildingVi
 import { releaseThumbnails, renderThumbnails, unitIcon } from './render/Thumbnails.ts';
 import { UnitPlate } from './render/UnitPlate.ts';
 import { factionColor } from './render/palette.ts';
-import { CameraController, blastShakeAmount } from './render/CameraController.ts';
+import { CameraController, blastShakeAmount, epochShakeAmount } from './render/CameraController.ts';
 import { Effects } from './render/Effects.ts';
 import { FireLayer, fireLevel, type FireSite } from './render/FireLayer.ts';
 import type { FireAnchor } from './render/vfx/fireAnchors.ts';
@@ -70,6 +70,7 @@ import { SpringLayer } from './render/SpringLayer.ts';
 import { ZONING, type ZoneKind } from '../../shared/sim/zoning.ts';
 import { FACTORY_BAY, FACTORY_SLAB_HALF, FACTORY_SLAB_TOP } from './render/models/buildingModels.ts';
 import { TerritoryLayer } from './render/TerritoryLayer.ts';
+import { CraterField } from './render/CraterField.ts';
 import { applySkyTheme, createSky, environmentFromSky, EPOCH_SKY, SKY } from './render/Sky.ts';
 import { DESERT_SKY } from './render/desertScape.ts';
 import { cloudShadowTexture, disposeTextures, grimeTexture, windowTexture } from './render/textures.ts';
@@ -669,7 +670,7 @@ export class GameRuntime {
     this.scene.add(this.cargo.group);
     this.effects = new Effects(this.scene, opts.profile.maxEffects, opts.profile.dynamicLights, opts.profile.cinematic ? 'cinematic' : opts.profile.ultra ? 'volumetric' : 'basic');
     this.effects.epoch = this.isEpoch;
-    this.effects.onExplosion = (at, big) => this.blastShake(at, big);
+    this.effects.onExplosion = (at, big) => (this.isEpoch ? this.epochBlastFelt(at, big) : this.blastShake(at, big));
     // areia do Deserto (1.8.43): crateras e areia jogada nas explosões no chão
     this.effects.sand = this.terrain.sand;
     // água interativa: precisa do terreno (setupScene) e dos efeitos
@@ -713,6 +714,11 @@ export class GameRuntime {
     this.scene.add(this.towedCrew.group);
     this.projectiles = new Projectiles(this.effects, opts.profile.maxEffects > 60 ? 80 : 40, opts.profile.maxEffects > 60 ? 140 : 60);
     this.scene.add(this.projectiles.group);
+    if (this.isEpoch) {
+      this.effects.craters = new CraterField(opts.profile.maxEffects > 100 ? 240 : 90, (x, z) => this.surfaceHeight(x, z), SKY.sunDir);
+      this.scene.add(this.effects.craters.mesh);
+      this.projectiles.onIncoming = (to, seconds) => audio.incoming(to.x, to.z, seconds);
+    }
 
     this.selectionBox = document.createElement('div');
     this.selectionBox.className = 'selection-box';
@@ -1829,7 +1835,8 @@ export class GameRuntime {
     const level = this.threat.level(now);
     audio.setThreat(level);
     this.fights = this.fights.filter((f) => now - f.t < 8);
-    audio.warAt(this.fights, level === 'massive');
+    const rumble = audio.warAt(this.fights, level === 'massive', this.isEpoch ? 0.7 : 0);
+    if (this.isEpoch) this.epochFront(rumble);
   }
 
   /**
@@ -2157,8 +2164,17 @@ export class GameRuntime {
         this.waterFx.underwaterBlast(e.pos.x, e.pos.y, 1.5);
       } else if (ship?.naval && this.waterFx) {
         // navio: fogo no convés e a água em volta levantada pela explosão do casco
-        this.effects.explosion(new THREE.Vector3(e.pos.x, 0.6, e.pos.y), true);
-        this.waterFx.surfaceBlast(e.pos.x, e.pos.y, 1.3);
+        const v = this.units.get(e.id)?.visual ?? this.dying.find((d) => d.id === e.id);
+        if (this.isEpoch) {
+          const f = v?.drawnFacing ?? 0;
+          const len = v?.hullLength ?? 3;
+          this.effects.shipBlast(new THREE.Vector3(e.pos.x, 0.7, e.pos.y), f, len, e.entityType === 'battleship');
+          // a água sobe ao lado do casco, não no meio do convés
+          for (const side of [1, -1]) this.waterFx.surfaceBlast(e.pos.x - Math.sin(f) * len * 0.24 * side, e.pos.y + Math.cos(f) * len * 0.24 * side, 0.6);
+        } else {
+          this.effects.explosion(new THREE.Vector3(e.pos.x, 0.6, e.pos.y), true);
+          this.waterFx.surfaceBlast(e.pos.x, e.pos.y, 1.3);
+        }
       } else {
         // pacote de efeitos (13/12): prédio pelo tamanho, veículo pelo tipo; o preset já deixa o fogo do rescaldo
         const at = new THREE.Vector3(e.pos.x, 0, e.pos.y);
@@ -2211,7 +2227,7 @@ export class GameRuntime {
             audio.playAt(i === 0 ? 'explosion_big' : 'explosion', at.x, at.z);
             if (i === 0) this.shakeNear({ x: at.x, y: at.z }, 0.2);
           },
-          dust: (at) => this.effects.plume(at, { count: 1, size: 0.35, rise: 0.8, life: 0.9, spread: 0.15, tone: 0.75 }),
+          dust: (at) => this.isEpoch ? this.effects.strafe(at) : this.effects.plume(at, { count: 1, size: 0.35, rise: 0.8, life: 0.9, spread: 0.15, tone: 0.75 }),
         });
       }
     } else if (e.type === 'flak') {
@@ -2305,7 +2321,10 @@ export class GameRuntime {
       } else if (e.state === 'impact') {
         // o interceptador do Domo errou: o ponto de encontro guardado não serve mais
         this.domeMeets.delete(e.launchId);
-        if (heavy) this.effects.heavyMissileImpact(new THREE.Vector3(e.target.x, 0, e.target.y), radius);
+        if (this.isEpoch && !e.cruise) {
+          this.effects.v2Impact(new THREE.Vector3(e.target.x, 0, e.target.y), radius);
+          audio.lateRoar(e.target.x, e.target.y);
+        } else if (heavy) this.effects.heavyMissileImpact(new THREE.Vector3(e.target.x, 0, e.target.y), radius);
         else this.effects.missileImpact(new THREE.Vector3(e.target.x, 0, e.target.y), radius);
         // duas ondas: o clarão rápido e a poeira mais lenta e larga (três no pesado)
         this.airLayer.shockwave(e.target, radius);
@@ -2478,6 +2497,63 @@ export class GameRuntime {
     if (this.suspended || this.paused || useSettingsStore.getState().reducedMotion || prefersReducedMotion()) return;
     const amount = blastShakeAmount(this.camera.position.distanceTo(at), big);
     if (amount > 0) this.cameraCtl.shake(amount, big ? 0.8 : 0.55);
+  }
+
+  /** Tranco da última explosão grande na imagem (0..1), que some em meio segundo. */
+  private jolt = 0;
+
+  /**
+   * Explosão da Grande Guerra sentida por tudo em volta (26/12): a câmera treme também do alto, a infantaria perto se encolhe
+   * (ou é jogada, se morreu nela), a imagem dá um tranco e a terra volta ao chão com barulho.
+   */
+  private epochBlastFelt(at: THREE.Vector3, big: boolean): void {
+    if (this.suspended || this.paused) return;
+    const reach = big ? 7.5 : 4;
+    const push = (v: UnitVisual): void => {
+      if (UNITS[v.type].armor === 'vehicle' || UNITS[v.type].naval) return;
+      const dx = v.renderPos.x - at.x;
+      const dz = v.renderPos.y - at.z;
+      const d = Math.hypot(dx, dz);
+      if (d < reach) v.flinch(dx + 1e-3, dz, Math.pow(1 - d / reach, 0.6) * (big ? 1 : 0.8));
+    };
+    for (const u of this.units.values()) push(u.visual);
+    for (const v of this.dying) push(v);
+    const far = this.camera.position.distanceTo(at);
+    if (big) audio.earthRain(at.x, at.z, 1);
+    if (useSettingsStore.getState().reducedMotion || prefersReducedMotion()) return;
+    const amount = epochShakeAmount(far, big);
+    // pancadas em sequência (barragem) chegam a um teto menor de longe: sacode, não enjoa
+    if (amount > 0) this.cameraCtl.shake(amount, far < 30 ? (big ? 0.85 : 0.6) : big ? 0.6 : 0.4);
+    if (big) this.jolt = Math.max(this.jolt, 0.8 * Math.max(0, 1 - far / 70));
+    if (big && this.cameraCtl.closeUp && far < 13) audio.concussion(1 - far / 18);
+  }
+
+  /** Uma vez por segundo com luta recente: véu de fumaça sobre ela e, na visão rente ao chão, clarões no horizonte. */
+  private epochFront(rumble: boolean): void {
+    const f = this.fights[Math.floor(Math.random() * this.fights.length)];
+    if (f) this.effects.haze(f.x, f.y);
+    if (!rumble || !this.cameraCtl.closeUp) return;
+    const c = this.cameraCtl;
+    const night = climateUniforms.uNight.value;
+    // à frente da câmera, para o lado da luta quando ela está no quadro; a luz chega antes do som
+    const ahead = Math.atan2(-Math.cos(c.yaw), -Math.sin(c.yaw));
+    const to = f ? Math.atan2(f.y - c.target.z, f.x - c.target.x) : ahead;
+    const off = Math.atan2(Math.sin(to - ahead), Math.cos(to - ahead));
+    const a = ahead + THREE.MathUtils.clamp(off, -0.5, 0.5) + (Math.random() - 0.5) * 0.4;
+    for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++)
+      this.effects.later(i * (0.09 + Math.random() * 0.16), () => {
+        const b = a + (Math.random() - 0.5) * 0.16;
+        this.effects.horizonFlash(new THREE.Vector3(c.target.x + Math.cos(b) * 150, 1, c.target.z + Math.sin(b) * 150), 16 + Math.random() * 14, 0.16 + 0.5 * night, 0.3 + Math.random() * 0.25);
+      });
+  }
+
+  /** O apito do ataque: só na Grande Guerra, com pelo menos seis esquadras a pé na ordem. */
+  private overTheTop(ids: readonly number[]): void {
+    if (!this.isEpoch) return;
+    const foot = ids.map((id) => this.units.get(id)).filter((u) => u && UNITS[u.visual.type].armor === 'infantry');
+    if (foot.length < 6) return;
+    const p = foot[0]!.visual.renderPos;
+    audio.officerWhistle(p.x, p.y);
   }
 
   /**
@@ -2822,6 +2898,11 @@ export class GameRuntime {
       this.frameNo++;
       this.effects.flares.update(this.paused ? 0 : dt, this.camera, climateUniforms.uNight.value);
       this.cullUnits();
+      if (this.isEpoch) {
+        this.jolt = Math.max(0, this.jolt - dt * 2.4);
+        this.effects.viewScale = 1 + 0.6 * Math.min(1, Math.max(0, (this.cameraCtl.distance - 12) / 36));
+        this.postFx?.setEpoch(useSettingsStore.getState().reducedMotion || prefersReducedMotion() ? 0 : 1, this.jolt * this.jolt);
+      }
       if (this.postFx && this.postFxOn && this.postFx.needed) this.postFx.render();
       else this.renderer.render(this.scene, this.camera);
       this.programs.hold(this.renderer.info.programs);
@@ -5509,6 +5590,7 @@ export class GameRuntime {
       if (p && ids.length) {
         this.send({ type: 'attack_move', unitIds: ids, x: p.x, y: p.y });
         audio.radio('attack');
+        this.overTheTop(ids);
       }
       if (!e.shiftKey) this.cancelMode();
       return;
@@ -5656,6 +5738,7 @@ export class GameRuntime {
       if (p && ids.length) {
         this.send({ type: 'attack_move', unitIds: ids, x: p.x, y: p.y });
         audio.radio('attack');
+        this.overTheTop(ids);
       }
       this.cancelMode();
       return;

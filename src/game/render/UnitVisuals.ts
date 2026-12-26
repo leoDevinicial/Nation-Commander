@@ -80,6 +80,8 @@ interface SoldierFall {
   delay: number;
   dir: number;
   secs: number;
+  /** Jogado pela explosão: para onde (chão, no referencial do corpo), a que altura e em quanto tempo. */
+  toss?: { x: number; z: number; h: number; secs: number };
 }
 const soldierFall = (heavy = false): SoldierFall => {
   // cede para a frente ou de lado (de costas, o fuzil ficava apontado para o céu). Nunca dois no mesmo instante. Quem leva a metralhadora
@@ -91,7 +93,17 @@ const soldierFall = (heavy = false): SoldierFall => {
 /** Primeiro os joelhos dobram; já no chão, as pernas se estendem quase todas. */
 const kneesGive = (f: SoldierFall): number => {
   const u = (f.t - f.delay) / f.secs;
+  if (f.toss) return 0.35 * smoothstep(0, 0.5, u);
   return 0.85 * smoothstep(0, 0.45, u) * (1 - 0.72 * smoothstep(0.6, 1.25, u));
+};
+/**
+ * Apanhado por uma explosão (26/12): sai do chão empurrado para longe dela, e não cede sobre os joelhos. `angle` é a direção
+ * para onde vai, no referencial do corpo; `power` 0..1. Curto e baixo de propósito: é peso, não acrobacia.
+ */
+export const soldierThrown = (angle: number, power: number): SoldierFall => {
+  const a = angle + (Math.random() - 0.5) * 1.3;
+  const k = power * (0.6 + Math.random() * 0.5);
+  return { t: 0, delay: Math.random() * 0.05, dir: a, secs: 0.5 + 0.2 * k, toss: { x: Math.cos(a) * 1.3 * k, z: Math.sin(a) * 1.3 * k, h: 0.75 * k, secs: 0.42 + 0.3 * k } };
 };
 const fallM = new THREE.Matrix4();
 const fallQ = new THREE.Quaternion();
@@ -103,8 +115,15 @@ function layDown(f: SoldierFall, x: number, z: number): THREE.Matrix4 {
   // eixo deitado no chão, perpendicular à direção da queda (cair para +x é girar em −z)
   fallAxis.set(Math.sin(f.dir), 0, -Math.cos(f.dir));
   fallQ.setFromAxisAngle(fallAxis, down * 1.5);
+  let [ox, oz, oy] = [0, 0, 0];
+  if (f.toss) {
+    const k = Math.min(1, Math.max(0, f.t - f.delay) / f.toss.secs);
+    // no fim ainda escorrega um palmo
+    const slide = 0.82 * k + 0.18 * (1 - Math.exp(-Math.max(0, f.t - f.delay - f.toss.secs * 0.8) * 5));
+    [ox, oz, oy] = [f.toss.x * slide, f.toss.z * slide, f.toss.h * 4 * k * (1 - k)];
+  }
   return fallM
-    .makeTranslation(x, 0.075 * Math.min(1, down), z)
+    .makeTranslation(x + ox, 0.075 * Math.min(1, down) + oy, z + oz)
     .multiply(tmpM.makeRotationFromQuaternion(fallQ))
     .multiply(legM.makeTranslation(-x, 0, -z));
 }
@@ -1146,8 +1165,10 @@ export class UnitVisual {
     // pendurado no paraquedas (22/12): pernas juntas e soltas; no toque, os joelhos dobram
     const jump = this.chute instanceof SquadChutes && !this.landed ? this.chute : null;
     this.touch = Math.max(0, this.touch - dt * 1.8);
-    const soak = Math.sin(Math.min(1, this.touch) * Math.PI * 0.5) * this.touch;
+    const touchSoak = Math.sin(Math.min(1, this.touch) * Math.PI * 0.5) * this.touch;
+    const fallsNow = this.falls !== null;
     if (jump) aimRel = null;
+    this.shock.age += dt;
     sq.clock += dt;
     // rumo do corpo: segue o da tropa com atraso (a simulação vira de uma vez); a velocidade de giro inclina na curva
     // furtivo (espião, 14/12): tudo mais macio (vira em arco, arranca e para sem tranco)
@@ -1204,6 +1225,10 @@ export class UnitVisual {
       const w = d.weapon;
       const pr = man.persona;
       const phase = (sq.phase + i * 0.37) % 1;
+      // encolhido pela explosão: abaixa num instante, cada um no seu tempo, e levanta em cerca de um segundo
+      const sa = this.shock.age - (Math.sin(man.seed * 5.1) * 0.5 + 0.5) * 0.12;
+      const duck = sa < 0 || sa > 2.2 || fallsNow ? 0 : this.shock.k * smoothstep(0, 0.12, sa) * (1 - smoothstep(0.45 + 0.25 * Math.sin(man.seed), 1.6, sa));
+      const soak = Math.max(touchSoak, duck * 1.5);
       // base de tiro: com alvo e parado, pés afastados (esquerdo à frente), joelhos dobrados e o peso à frente
       // sniper e observador (17/12): ajoelham (mirando ou camuflados) em vez da base de tiro em pé
       const wantStance = aimRel !== null && gwSquad < 0.5 && !d.kneel ? 1 : 0;
@@ -1906,7 +1931,8 @@ export class UnitVisual {
     this.setOffscreen(false);
     // Grande Guerra (25/12): tom mais sério. Cada soldado cai no seu tempo e a carcaça do veículo cede no lugar
     if (epochArmyOf(this.owner, this.era)) {
-      if (this.squad) this.falls = this.squad.men.map(() => soldierFall(this.type === 'machine_gun'));
+      const hit = this.shock.age < 0.9 && this.shock.k > 0.35 ? this.shock : null;
+      if (this.squad) this.falls = this.squad.men.map(() => (hit ? soldierThrown(hit.dir - this.facing, hit.k) : soldierFall(this.type === 'machine_gun')));
       this.wreck = { lift: { x: 0, v: 0.9 }, roll: { x: 0, v: 0 }, sag: 0.05 + Math.random() * 0.05, yaw: 0.35 + Math.random() * 0.5, charred: false };
     }
     this.death = { t: 0, tilt: 0.25 + Math.random() * 0.25, side: Math.random() < 0.5 ? -1 : 1 };
@@ -1917,8 +1943,27 @@ export class UnitVisual {
     if (this.reloadBar) this.reloadBar.group.visible = false;
   }
 
+  /** Comprimento do casco (navios); null em terra. */
+  get hullLength(): number | null {
+    return this.float?.hull.length ?? null;
+  }
+
   get dying(): boolean {
     return this.death !== null;
+  }
+
+  /** Última explosão perto da esquadra (só na Grande Guerra): para onde empurrou, com que força e há quanto tempo. */
+  private readonly shock = { dir: 0, k: 0, age: 99 };
+
+  /** Explosão perto: a esquadra se encolhe na hora e levanta aos poucos. (dx, dz) aponta da explosão para a tropa. */
+  flinch(dx: number, dz: number, power: number): void {
+    if (this.shock.age < 0.9 && this.shock.k > power) return;
+    this.shock.dir = Math.atan2(dz, dx);
+    this.shock.k = Math.min(1, power);
+    this.shock.age = 0;
+    // a notícia da queda chegou um instante antes do estouro na tela: quem mal começou a cair é jogado
+    if (this.falls && this.death && this.death.t < 0.3 && this.shock.k > 0.35)
+      for (let i = 0; i < this.falls.length; i++) if (!this.falls[i]!.toss) this.falls[i] = soldierThrown(this.shock.dir - this.facing, this.shock.k);
   }
 
   /** Queda de cada soldado (só na Grande Guerra; ver `soldierFall`). */

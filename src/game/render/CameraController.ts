@@ -15,6 +15,15 @@ export function blastShakeAmount(dist: number, big: boolean): number {
   if (dist >= reach) return 0;
   return (big ? 0.75 : 0.45) * Math.pow(1 - dist / reach, 1.5);
 }
+/**
+ * Na Grande Guerra a explosão grande chega também à câmera alta: um tranco seco e curto, que se sente mais do que se vê
+ * (26/12). De perto vale o maior dos dois.
+ */
+export function epochShakeAmount(dist: number, big: boolean): number {
+  const reach = big ? 120 : 55;
+  const far = dist >= reach ? 0 : (big ? 0.5 : 0.26) * Math.pow(1 - dist / reach, 1.1);
+  return Math.max(far, blastShakeAmount(dist, big) * 1.15);
+}
 const CLOSE_MIN = 3.2;
 /** Distância em que a visão aproximada já volta à inclinação de comando. */
 const CLOSE_FAR = 24;

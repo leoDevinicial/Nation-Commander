@@ -167,3 +167,5 @@ partida e de novo em 1939. Qualquer toque ou tecla encerra; quem volta no meio d
 - A virada acontece sozinha aos 26:07 de partida (seção "Virada de era").
 
 Moradias por região e tom acinzentado do mapa (23/12): `docs/ARQUITETURA_EPOCA.md`.
+
+**26/12:** IA em `docs/IA_GRANDE_GUERRA.md`; explosões e animações em `docs/EFEITOS_GRANDE_GUERRA.md`.

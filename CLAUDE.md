@@ -423,6 +423,10 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Melhorias de tropa da época (seção 14 do doc): nomes por `techLabel(id, epoch)` e `modText(id, epoch)`, mesmos efeitos do jogo; peças nos veículos em `epochEquipment.ts` (mastro nunca com travessa).
   Silo de Mísseis (25/12): Grande Projeto **só em 1939** (`projectOf(type, warOf(slot))`, `PROJECTS_1939` no `config.ts`; nunca ler só `BUILDINGS[t].project` em regra ou painel).
   Foguete V-2 (25/12, seção 28 do `VEICULOS_EPOCA.md`): em 1939 o silo é a Base de Foguetes V-2, 4×4 células, em `epochRocket.ts` e `render/RocketPads.ts` (a carreta ergue o foguete; em voo, `AirLayer` tipo `v2`). Nome de prédio na tela: `buildingName`.
+- IA da Grande Guerra (`shared/sim/warStaff.ts`, `docs/IA_GRANDE_GUERRA.md`, 26/12): ofensiva em fases (reunião, barragem, assalto, retirada), só com `sim.greatWar`; o jogo normal
+  não muda (hash do `sim-escala` igual).
+- Efeitos da Grande Guerra (`docs/EFEITOS_GRANDE_GUERRA.md`, 26/12): camadas em `render/vfx/epochBlast.ts`, crateras em `render/CraterField.ts`, tropa que se encolhe ou é jogada
+  (`flinch`, `soldierThrown`) e som próprio; só com `Effects.epoch`. Fumaça da época com `cool` (o brilho some logo), senão fica laranja.
 - Mapa Europa (`shared/sim/europeMap.ts`, `docs/MAPA_EUROPA.md`, 23/12): só na Grande Guerra, o maior do jogo (240 a 288); costa real gerada por
   `scripts/epoca-mapa-europa.py` (não editar `shared/data/europeShape.ts`), cada país na sua região (`europeStarts`), estreitos reservados, visual em `render/europeGround.ts`.
   Viagem longa (todos os mapas): a busca de caminho comum para em 6.000 células; `Simulation.longPath` vai até o fim e o grupo divide a rota (24/12).

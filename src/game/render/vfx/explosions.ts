@@ -61,6 +61,8 @@ interface SmokeC {
   delay: Range;
   /** Brilho do fogo na base no começo. */
   glow?: number;
+  /** Quantas vezes mais rápido o brilho se apaga (padrão 2: some a um terço da vida) e a nuvem demora mais a ralear. */
+  cool?: number;
   windK?: number;
   lift?: number;
   y?: number;
@@ -148,6 +150,10 @@ const OIL: RGB = [0.86, 0.86, 0.9];
 const EARTH: RGB = [1, 0.86, 0.66];
 /** Terra molhada, mais escura que a poeira comum. */
 const SOIL: RGB = [0.8, 0.68, 0.54];
+/** A mesma terra já em pó, rente ao chão: não pode sair mais clara do que o campo. */
+const SOIL_DUST: RGB = [0.42, 0.36, 0.29];
+/** Tijolo e reboco moídos (prédios da Grande Guerra). */
+const BRICKDUST: RGB = [1, 0.84, 0.72];
 const CONCRETE: RGB = [1, 0.95, 0.86];
 
 export const EXPLOSIONS: Record<string, ExplosionPreset> = {
@@ -290,38 +296,125 @@ export const EXPLOSIONS: Record<string, ExplosionPreset> = {
   // ------------------------------------------------------------ Grande Guerra (25/12): granada de alto-explosivo
   // quase sem fogo: o clarão some num instante e o que se vê é a terra, numa coluna alta e escura que cai de volta
   shell: {
-    flash: { size: 1.5, life: 0.06, y: 0.3, tint: [1, 0.9, 0.76] },
-    fireball: { n: 2, spread: 0.2, size: [0.4, 0.6], grow: 1.5, life: [0.1, 0.17], up: [0.3, 0.6], out: 1, heat: [0.8, 0.2], stagger: 0.02, stretch: 0.6, y: 0.2 },
-    fountain: { n: 26, up: [1.2, 9], spread: 0.16, size: [0.42, 0.75], life: [1.2, 1.9], tint: SOIL, tone: 0.17, alpha: 0.95 },
-    smoke: [{ n: 5, spread: 0.35, size: [0.8, 1.15], grow: 2.7, life: [3.2, 5], up: [1.1, 2.1], out: 0.4, tone: [0.2, 0.4], tint: SOIL, alpha: 0.72, delay: [0.08, 0.35], windK: 0.8 }],
-    dust: { n: 7, reach: 2.4, size: [0.6, 0.95], life: [2, 3.2], tint: SOIL, alpha: 0.5 },
-    debris: { n: 9, speed: [1.5, 3.6], up: [5, 9], size: [0.07, 0.15], life: [1.2, 1.9], tone: 0.2, tint: SOIL },
-    light: { color: '#ffb060', peak: 42, range: 8, life: 0.14, y: 0.5 },
+    flash: { size: 2.6, life: 0.08, y: 0.9, tint: [1, 0.9, 0.76] },
+    fireball: { n: 5, spread: 0.3, size: [0.6, 0.9], grow: 1.7, life: [0.13, 0.24], up: [0.3, 0.6], out: 1, heat: [0.8, 0.2], stagger: 0.02, stretch: 0.6, y: 0.2 },
+    fountain: { n: 38, up: [0.8, 10.5], spread: 0.34, size: [0.6, 1.05], life: [1.4, 2.2], tint: SOIL, tone: 0.045, alpha: 0.95 },
+    smoke: [{ n: 9, spread: 0.6, size: [0.8, 1.2], grow: 2.9, life: [2.8, 4.4], up: [1.1, 2.1], out: 0.4, tone: [0.05, 0.17], tint: SOIL, alpha: 0.72, delay: [0.08, 0.35], windK: 0.8 }],
+    dust: { n: 7, reach: 2.4, size: [0.6, 0.95], life: [2, 3.2], tint: SOIL_DUST, alpha: 0.5 },
+    debris: { n: 9, speed: [1.5, 3.6], up: [5, 9], size: [0.07, 0.15], life: [1.2, 1.9], tone: 0.07, tint: SOIL },
+    light: { color: '#ffb060', peak: 90, range: 12, life: 0.2, y: 0.5 },
     scorch: 0.65,
     big: false,
   },
   shell_big: {
-    flash: { size: 2.7, life: 0.08, y: 0.45, tint: [1, 0.9, 0.76] },
-    fireball: { n: 4, spread: 0.45, size: [0.6, 0.95], grow: 1.7, life: [0.14, 0.26], up: [0.4, 0.9], out: 1.4, heat: [0.85, 0.2], stagger: 0.04, stretch: 0.6, y: 0.3 },
-    fountain: { n: 46, up: [1.5, 13], spread: 0.26, size: [0.65, 1.2], life: [1.6, 2.5], tint: SOIL, tone: 0.15, alpha: 0.95 },
-    smoke: [{ n: 9, spread: 0.7, size: [1.2, 1.8], grow: 2.8, life: [4.5, 7], up: [1.4, 2.8], out: 0.7, tone: [0.16, 0.38], tint: SOIL, alpha: 0.78, delay: [0.08, 0.5], windK: 0.8 }],
-    dust: { n: 12, reach: 4, size: [0.9, 1.4], life: [2.6, 4.2], tint: SOIL, alpha: 0.55 },
-    debris: { n: 16, speed: [2, 5], up: [6, 12], size: [0.09, 0.22], life: [1.5, 2.4], tone: 0.2, tint: SOIL },
-    light: { color: '#ffb060', peak: 85, range: 13, life: 0.2, y: 0.7 },
-    scorch: 1.15,
+    flash: { size: 4, life: 0.09, y: 1.5, tint: [1, 0.9, 0.76] },
+    fireball: { n: 7, spread: 0.45, size: [0.6, 0.95], grow: 1.7, life: [0.14, 0.26], up: [0.4, 0.9], out: 1.4, heat: [0.85, 0.2], stagger: 0.04, stretch: 0.6, y: 0.3 },
+    fountain: { n: 66, up: [1, 16], spread: 0.6, size: [1.05, 1.9], life: [1.9, 3], tint: SOIL, tone: 0.04, alpha: 0.95 },
+    smoke: [{ n: 16, spread: 1.2, size: [1.4, 2.1], grow: 2.9, life: [3.4, 5.6], up: [1.4, 2.8], out: 0.7, tone: [0.045, 0.16], tint: SOIL, alpha: 0.66, delay: [0.08, 0.5], windK: 0.8 }],
+    dust: { n: 12, reach: 4, size: [0.9, 1.4], life: [2.6, 4.2], tint: SOIL_DUST, alpha: 0.55 },
+    debris: { n: 16, speed: [2, 5], up: [6, 12], size: [0.09, 0.22], life: [1.5, 2.4], tone: 0.07, tint: SOIL },
+    light: { color: '#ffb060', peak: 140, range: 18, life: 0.24, y: 0.9 },
+    scorch: 1.5,
     big: true,
   },
   // veículo da época destruído: estouro seco dentro do casco, fumaça preta de óleo e o fogo que fica na carcaça
   wreck: {
     flash: { size: 2, life: 0.08, y: 0.6 },
     fireball: { n: 5, spread: 0.35, size: [0.55, 0.85], grow: 1.6, life: [0.22, 0.42], up: [0.7, 1.4], out: 0.8, heat: [0.9, 0.2], stagger: 0.16, y: 0.5 },
-    smoke: [{ n: 16, spread: 0.4, size: [0.8, 1.2], grow: 3, life: [4.5, 7.5], up: [1.3, 2.3], out: 0.35, tone: [0.05, 0.26], tint: OIL, alpha: 0.85, delay: [0.02, 1.1], glow: 0.35, windK: 0.9, y: 0.6 }],
+    smoke: [{ n: 16, spread: 0.4, size: [0.8, 1.2], grow: 3, life: [4.5, 7.5], up: [1.3, 2.3], out: 0.35, tone: [0.02, 0.109], tint: OIL, alpha: 0.85, delay: [0.02, 1.1], glow: 0.2, cool: 8, windK: 0.9, y: 0.6 }],
     dust: { n: 7, reach: 2.2, size: [0.6, 0.9], life: [1.6, 2.6], tint: SOIL, alpha: 0.45 },
     debris: { n: 9, speed: [1.5, 3.8], up: [3, 6], size: [0.07, 0.16], life: [1, 1.6], tone: 0.18 },
     light: { color: '#ffa552', peak: 65, range: 9, life: 0.35, y: 0.8 },
-    residual: { fire: 'vehicle', life: 26, size: 0.9, height: 0.5 },
+    // o jato pela escotilha e a munição que estala depois
+    jet: { n: 9, speed: [6, 12], size: [0.28, 0.5], life: [0.3, 0.6], delay: 0.05 },
+    sparks: { n: 14, speed: [2, 5.5], up: [3, 7.5], life: [0.6, 1.2], size: 0.1 },
+    cookoff: { n: 6, span: 4.5, radius: 0.5 },
+    residual: { fire: 'vehicle', life: 34, size: 1, height: 0.5 },
     scorch: 0.9,
     big: false,
+  },
+
+  // prédio da época: tijolo, madeira e telha; o fogo é baixo, estoura em sequência por dentro e a fumaça fica preta por muito tempo
+  epoch_building_s: {
+    flash: { size: 1.8, life: 0.08, y: 0.7, tint: [1, 0.9, 0.76] },
+    fountain: { n: 34, up: [0.8, 7], spread: 0.9, size: [0.9, 1.6], life: [1.7, 2.8], tint: BRICKDUST, tone: 0.13, alpha: 0.85 },
+    fireball: { n: 7, spread: 0.6, size: [0.5, 0.85], grow: 1.8, life: [0.35, 0.65], up: [0.8, 2], out: 1, heat: [0.92, 0.12], stagger: 0.55, y: 0.6 },
+    smoke: [{ n: 9, spread: 0.7, size: [0.9, 1.3], grow: 3, life: [5, 8], up: [1.3, 2.6], out: 0.5, tone: [0.032, 0.134], alpha: 0.82, delay: [0.05, 0.9], glow: 0.24, cool: 9, windK: 0.9, y: 0.7 }],
+    dust: { n: 11, reach: 3, size: [0.8, 1.2], life: [2.6, 4.2], tint: BRICKDUST, alpha: 0.6 },
+    debris: { n: 14, speed: [1.5, 4.2], up: [3.5, 8], size: [0.09, 0.22], life: [1.2, 2], tone: 0.34, tint: BRICKDUST },
+    light: { color: '#ff9a48', peak: 80, range: 11, life: 0.7, y: 0.9 },
+    residual: { fire: 'ruin', life: 45, size: 2 },
+    scorch: 1.2,
+    big: false,
+  },
+  epoch_building_m: {
+    flash: { size: 2.9, life: 0.1, y: 1, tint: [1, 0.9, 0.76] },
+    fountain: { n: 58, up: [1, 10], spread: 1.4, size: [1.5, 2.5], life: [2.2, 3.6], tint: BRICKDUST, tone: 0.13, alpha: 0.86 },
+    fireball: { n: 12, spread: 1.1, size: [0.7, 1.2], grow: 1.9, life: [0.45, 0.85], up: [1, 2.8], out: 1.4, heat: [0.94, 0.1], stagger: 0.95, y: 0.7 },
+    smoke: [{ n: 15, spread: 1.2, size: [1.3, 1.9], grow: 3, life: [7, 11], up: [1.7, 3.4], out: 0.7, tone: [0.024, 0.126], alpha: 0.85, delay: [0.05, 1.5], glow: 0.24, cool: 9, windK: 0.9, y: 0.9 }],
+    dust: { n: 17, reach: 4.8, size: [1.1, 1.7], life: [3.4, 5.4], tint: BRICKDUST, alpha: 0.62 },
+    debris: { n: 24, speed: [2, 5.6], up: [4.5, 10], size: [0.11, 0.3], life: [1.4, 2.4], tone: 0.34, tint: BRICKDUST },
+    sparks: { n: 16, speed: [2, 6], up: [3, 8], life: [0.6, 1.3], size: 0.12 },
+    light: { color: '#ff9440', peak: 140, range: 16, life: 1.1, y: 1.4 },
+    residual: { fire: 'ruin', life: 65, size: 3 },
+    scorch: 2,
+    big: true,
+    heat: { strength: 0.7, life: 5, radius: 2.4 },
+  },
+  epoch_building_l: {
+    flash: { size: 4.2, life: 0.12, y: 1.4, tint: [1, 0.9, 0.76] },
+    fountain: { n: 84, up: [1.2, 13], spread: 2.1, size: [2.1, 3.5], life: [2.8, 4.6], tint: BRICKDUST, tone: 0.13, alpha: 0.88 },
+    fireball: { n: 18, spread: 1.8, size: [1, 1.7], grow: 2, life: [0.55, 1.05], up: [1.2, 3.6], out: 1.9, heat: [0.96, 0.1], stagger: 1.5, y: 0.9 },
+    smoke: [{ n: 24, spread: 1.9, size: [1.8, 2.6], grow: 3, life: [9, 14], up: [2, 4.4], out: 0.9, tone: [0.02, 0.118], alpha: 0.86, delay: [0.05, 2.2], glow: 0.24, cool: 9, windK: 0.9, y: 1.2 }],
+    dust: { n: 24, reach: 7, size: [1.5, 2.3], life: [4.2, 6.6], tint: BRICKDUST, alpha: 0.64 },
+    debris: { n: 36, speed: [2.5, 7], up: [5.5, 12], size: [0.14, 0.38], life: [1.6, 2.8], tone: 0.34, tint: BRICKDUST },
+    sparks: { n: 26, speed: [3, 8], up: [4, 10], life: [0.8, 1.6], size: 0.14 },
+    light: { color: '#ff9040', peak: 210, range: 22, life: 1.5, y: 2 },
+    residual: { fire: 'ruin', life: 90, size: 4.5 },
+    scorch: 2.9,
+    big: true,
+    heat: { strength: 0.9, life: 7, radius: 3.2 },
+  },
+  // navio: a explosão nasce no convés, o óleo queima preto e alto
+  epoch_ship: {
+    flash: { size: 2.6, life: 0.1, y: 0.4 },
+    fireball: { n: 9, spread: 0.7, size: [0.7, 1.15], grow: 2, life: [0.4, 0.8], up: [1.2, 3.4], out: 1.2, heat: [1, 0.12], stagger: 0.4, y: 0.3 },
+    smoke: [{ n: 13, spread: 0.7, size: [1.1, 1.6], grow: 3.1, life: [6, 10], up: [1.6, 3.2], out: 0.5, tone: [0.016, 0.101], tint: OIL, alpha: 0.86, delay: [0.03, 1], glow: 0.24, cool: 9, windK: 1, y: 0.5 }],
+    debris: { n: 16, speed: [2, 5.5], up: [4, 9], size: [0.09, 0.22], life: [1.4, 2.4], tone: 0.18 },
+    sparks: { n: 18, speed: [2.5, 7], up: [3, 8], life: [0.7, 1.4], size: 0.12 },
+    light: { color: '#ff9440', peak: 150, range: 16, life: 0.9, y: 1 },
+    big: true,
+    air: true,
+  },
+  // paiol do encouraçado: uma coluna de fogo mais alta que o mastro e a fumaça que abre em cima
+  epoch_magazine: {
+    flash: { size: 5.5, life: 0.16, y: 0.9 },
+    jet: { n: 22, speed: [14, 30], size: [0.9, 1.7], life: [0.5, 1.05], delay: 0 },
+    fireball: { n: 20, spread: 1.4, size: [1.2, 2], grow: 2.1, life: [0.7, 1.3], up: [2.5, 8], out: 2, heat: [1, 0.1], stagger: 0.6, y: 0.5 },
+    smoke: [
+      { n: 26, spread: 1.4, size: [2, 2.9], grow: 3.2, life: [11, 17], up: [4, 9], out: 0.9, tone: [0.012, 0.084], tint: OIL, alpha: 0.9, delay: [0.05, 1.4], glow: 0.24, cool: 9, windK: 0.9, y: 0.8 },
+    ],
+    debris: { n: 40, speed: [3, 9], up: [8, 17], size: [0.12, 0.36], life: [2.2, 3.6], tone: 0.16 },
+    sparks: { n: 40, speed: [4, 11], up: [7, 16], life: [1, 2.2], size: 0.15 },
+    light: { color: '#ffa050', peak: 420, range: 36, life: 1.6, y: 3 },
+    lens: { width: 9, life: 0.4, strength: 0.4 },
+    big: true,
+    air: true,
+  },
+  // avião de lona e madeira (ou de alumínio, em 1939) que se espatifa: terra, gasolina e uma coluna preta
+  epoch_crash: {
+    flash: { size: 2.4, life: 0.1, y: 0.4, tint: [1, 0.9, 0.76] },
+    fireball: { n: 11, spread: 0.8, size: [0.8, 1.35], grow: 2, life: [0.45, 0.9], up: [0.8, 2.6], out: 2.2, heat: [1, 0.12], stagger: 0.35, y: 0.4 },
+    fountain: { n: 22, up: [1.4, 9], spread: 0.36, size: [0.5, 0.95], life: [1.3, 2.1], tint: SOIL, tone: 0.045, alpha: 0.9 },
+    smoke: [{ n: 14, spread: 0.6, size: [1, 1.5], grow: 3.2, life: [6, 10], up: [1.6, 3.2], out: 0.5, tone: [0.016, 0.105], tint: OIL, alpha: 0.85, delay: [0.05, 0.9], glow: 0.24, cool: 9, windK: 0.95 }],
+    dust: { n: 12, reach: 4, size: [0.8, 1.3], life: [2.2, 3.6], tint: SOIL, alpha: 0.52 },
+    debris: { n: 20, speed: [2.5, 7], up: [3, 8], size: [0.1, 0.26], life: [1.4, 2.4], tone: 0.3 },
+    sparks: { n: 16, speed: [3, 7], up: [2, 6], life: [0.6, 1.2] },
+    light: { color: '#ff8a3a', peak: 130, range: 15, life: 0.9, y: 0.9 },
+    residual: { fire: 'wreck', life: 30, size: 1.3 },
+    scorch: 1.2,
+    big: true,
+    heat: { strength: 0.7, life: 4, radius: 1.8 },
   },
 
   // ------------------------------------------------------------ bazuca (impacto)
@@ -562,9 +655,9 @@ export function spawnExplosion(f: BurstFields, x: number, y: number, z: number, 
         b1: tint[2] * t1,
         alpha: sm.alpha * (0.8 + Math.random() * 0.25),
         fadeIn: 0.1,
-        fadeOut: 1.4,
+        fadeOut: sm.cool ? 0.9 : 1.4,
         h0: sm.glow ?? 0,
-        h1: -(sm.glow ?? 0) * 2,
+        h1: -(sm.glow ?? 0) * (sm.cool ?? 2),
         spin: (Math.random() - 0.5) * 0.35,
       });
     }
@@ -611,8 +704,11 @@ export function spawnExplosion(f: BurstFields, x: number, y: number, z: number, 
       // chafariz: terra lançada para cima num cone estreito, que cai de volta e abre
       const a = Math.random() * Math.PI * 2;
       const sp = fo.spread * Math.random() * 3 * s;
-      const size = rnd(fo.size) * s;
-      const tone = (fo.tone ?? 0.32) + Math.random() * 0.12;
+      // coluna da época: com menos punhados (aparelho leve) cada um é maior, para ela continuar cheia
+      const full = fo.tone === undefined ? 1 : Math.min(1.45, 1 / Math.sqrt(Math.max(0.3, q)));
+      const size = rnd(fo.size) * s * full;
+      const tone = fo.tone === undefined ? 0.32 + Math.random() * 0.12 : fo.tone * (0.8 + Math.random() * 0.6);
+      const pale = fo.tone === undefined ? 0.15 : fo.tone * 0.9;
       f.smoke.emit({
         x,
         y: y + 0.2,
@@ -632,9 +728,9 @@ export function spawnExplosion(f: BurstFields, x: number, y: number, z: number, 
         r: fo.tint[0] * tone,
         g: fo.tint[1] * tone,
         b: fo.tint[2] * tone,
-        r1: fo.tint[0] * (tone + 0.15),
-        g1: fo.tint[1] * (tone + 0.15),
-        b1: fo.tint[2] * (tone + 0.15),
+        r1: fo.tint[0] * (tone + pale),
+        g1: fo.tint[1] * (tone + pale),
+        b1: fo.tint[2] * (tone + pale),
         alpha: fo.alpha ?? 0.75,
         fadeIn: 0.03,
         fadeOut: 1.8,

@@ -9,6 +9,8 @@ import { MAX_HEAT } from './vfx/heat.ts';
  * - miniatura (tilt-shift): desfoca o alto e a base da tela em disco, com a faixa do meio nítida;
  * - cor cinematográfica: curva de contraste suave, cor mais viva nas áreas apagadas, sombras um pouco frias e luz quente;
  * - vinheta: escurece de leve os cantos.
+ * Na Grande Guerra (26/12), com a cor cinematográfica ligada, entram o grão de película e o tranco das explosões grandes
+ * (`setEpoch`): por um instante a imagem estoura um pouco na luz, perde cor e as bordas se separam.
  * Um pontilhado de 1/255 no fim evita faixas no céu e na névoa.
  */
 export interface FinishFlags {
@@ -37,12 +39,14 @@ export class FinishPass extends Pass {
         uHeat: { value: Array.from({ length: MAX_HEAT }, () => new THREE.Vector4()) },
         uHeatN: { value: 0 },
         uTime: { value: 0 },
+        uFilm: { value: 0 },
+        uHit: { value: 0 },
       },
       vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D tDiffuse;
         uniform vec2 uTexel;
-        uniform float uAspect, uGrade, uVignette, uSharpen, uTilt, uTiltRadius, uTime;
+        uniform float uAspect, uGrade, uVignette, uSharpen, uTilt, uTiltRadius, uTime, uFilm, uHit;
         uniform vec4 uHeat[${MAX_HEAT}];
         uniform int uHeatN;
         varying vec2 vUv;
@@ -72,6 +76,12 @@ export class FinishPass extends Pass {
             uv += off * uTexel * 2.2;
           }
           vec3 c = texture2D(tDiffuse, uv).rgb;
+          // tranco: vermelho e azul se separam das bordas para fora (no centro, nada)
+          if (uHit > 0.01) {
+            vec2 e = (vUv - 0.5) * dot(vUv - 0.5, vUv - 0.5) * uHit * 0.03;
+            c.r = texture2D(tDiffuse, uv - e).r;
+            c.b = texture2D(tDiffuse, uv + e).b;
+          }
 
           // miniatura: raio do desfoque cresce do centro (faixa nítida de ~40% da altura) para o alto e a base
           if (uTilt > 0.5) {
@@ -118,6 +128,18 @@ export class FinishPass extends Pass {
             c += vec3(0.030, 0.014, -0.018) * l * l;
           }
 
+          if (uFilm > 0.0) {
+            // clarão que estoura a exposição e lava a cor
+            c = mix(c, vec3(luma(c)) * vec3(1.05, 1.0, 0.92), 0.3 * uHit);
+            c *= 1.0 + 0.2 * uHit;
+            // grão de película: troca 18 vezes por segundo, mais nas meias-luzes que no preto e no branco
+            float fr = floor(uTime * 18.0);
+            vec2 cell = floor(gl_FragCoord.xy / max(1.0, 0.00085 / uTexel.y));
+            float gr = hash(cell + vec2(fr * 17.13, fr * 7.71)) - 0.5;
+            float l = luma(c);
+            c += gr * uFilm * 0.05 * (0.35 + 1.3 * l * (1.0 - l) * 2.0);
+          }
+
           if (uVignette > 0.0) {
             vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
             float v = smoothstep(1.05, 0.35, length(p) * 1.15);
@@ -142,6 +164,13 @@ export class FinishPass extends Pass {
     u.uTilt!.value = f.tiltShift ? 1 : 0;
     this.flagsOn = f.grade || f.vignette || f.sharpen || f.tiltShift;
     this.enabled = this.flagsOn || this.heatN > 0;
+  }
+
+  /** Grande Guerra: força do grão (0 desliga) e do tranco da última explosão grande (0..1). Não liga o passe sozinho. */
+  setEpoch(film: number, hit: number): void {
+    const u = this.material.uniforms;
+    u.uFilm!.value = u.uGrade!.value > 0 ? film : 0;
+    u.uHit!.value = u.uFilm!.value > 0 ? hit : 0;
   }
 
   private flagsOn = false;

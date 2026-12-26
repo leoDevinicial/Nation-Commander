@@ -109,3 +109,5 @@ do modelo: até 5 unidades acima do QG, 7 no Programa Espacial e 2 no quartel. T
 **Testes:** `src/test/fogoApoio.test.ts` (todo tipo de prédio com foco na superfície; QG antes e depois; determinismo
 e lado dos golpes; o incêndio segue os pontos; fogo no chão sobre o apoio; desabamento; carcaça que fica; golpe de
 ar; perfil do flare). Conferido em imagem: seis prédios em chamas de dia e de noite, de perto e na sequência de queda.
+
+**Grande Guerra (26/12):** o modo tem camadas e presets próprios; ver `docs/EFEITOS_GRANDE_GUERRA.md`.

@@ -27,6 +27,9 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**26/12 (Grande Guerra: IA e efeitos):** ofensivas da IA em fases (`docs/IA_GRANDE_GUERRA.md`) e explosões, crateras, som e reação das tropas mais
+cinematográficos (`docs/EFEITOS_GRANDE_GUERRA.md`), só no modo. Não publicado. Falta: FPS em placa real e ouvir os sons novos.
+
 **25/12 (Segunda Guerra: Base de Foguetes V-2):** o silo vira Grande Projeto só em 1939, com o V-2, a carreta que o ergue e a decolagem (`docs/VEICULOS_EPOCA.md`,
 seções 27 e 28; sons provisórios). Fechado até o arsenal de 1939 abrir. Em voo, nada derruba o V-2. Em aberto: o que entra no lugar do zepelim.
 

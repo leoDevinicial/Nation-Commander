@@ -5245,6 +5245,35 @@ export class Simulation {
     return cells;
   }
 
+  /**
+   * Caminho por terra entre dois pontos, sem olhar fronteiras (Grande Guerra, 26/12): o estado-maior da IA escolhe nele o ponto de
+   * reunião da ofensiva (`warStaff.ts`). Uma busca por operação, com o mesmo cache das viagens longas.
+   */
+  landRoute(from: Vec2, to: Vec2): Vec2[] | null {
+    const g = this.grid;
+    const start = g.nearestPassable(g.worldToCell(this.clampToMap(from)), 6);
+    const goal = g.nearestPassable(g.worldToCell(this.clampToMap(to)), 10);
+    const cells = start && goal ? this.longPath(-1, start, goal) : null;
+    return cells ? cells.map((c) => g.cellCenter(c)) : null;
+  }
+
+  /** Centro da célula do território de `owner` mais perto de `at`, ou null se não sobrou nenhuma. */
+  territoryNear(owner: Slot, at: Vec2): Vec2 | null {
+    let best: Vec2 | null = null;
+    let bestD = Infinity;
+    for (let cy = 0; cy < this.map.height; cy++)
+      for (let cx = 0; cx < this.map.width; cx++) {
+        if (this.territoryOwner(cx, cy) !== owner) continue;
+        const c = this.grid.cellCenter({ cx, cy });
+        const d = dist(c, at);
+        if (d < bestD) {
+          bestD = d;
+          best = c;
+        }
+      }
+    return best;
+  }
+
   private nearestCellAround(b: Building, from: Vec2): Cell | null {
     const size = sizeOf(b);
     let best: Cell | null = null;
