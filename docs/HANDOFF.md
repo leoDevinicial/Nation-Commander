@@ -27,6 +27,10 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**26/12 (lançamento da Grande Guerra, decisão do responsável; ainda não lançar):** quando ele mandar publicar, o modo entra nas novidades do jogo como uma única
+atualização gigante chamada **Great Wars** (mesmo nome em todas as línguas), e não em várias notas pequenas. Antes: conferir os direitos das imagens do filme e a
+licença dos sons antigos.
+
 **26/12 (Segunda Guerra: todos os sons; não publicar):** `docs/VEICULOS_EPOCA.md`, seção 29. Gravações CC0 em `guerra2-*.mp3`; ao preparar uma publicação só do
 jogo normal, procurar também `guerra2` no diff e no `dist/`. Falta o responsável ouvir e os testes em aparelho de verdade. Pendente antes do lançamento:
 conferir a licença dos sons antigos gerados em conta gratuita do ElevenLabs (lotes 33 em diante do catálogo).
