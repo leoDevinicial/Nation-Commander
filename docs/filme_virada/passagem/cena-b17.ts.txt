@@ -1,0 +1,153 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { airframe } from './game/render/models/military.ts';
+import { AirRig } from './game/render/airRig.ts';
+import { buildingModel } from './game/render/models/buildingModels.ts';
+import { detailedTrees } from './game/render/Trees.ts';
+import { aircraftBodyMaterial, aircraftGlassMaterial, epochUniforms, fogUniforms } from './game/render/materials.ts';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+
+const CAM = (window as any).CAM as { f: number; p: number[]; fr: number[]; ptr: number[][] };
+const [D, HC, X0, V, A, PIT, HD, H2] = CAM.p as [number, number, number, number, number, number, number, number];
+const K = 31.6 / 5.056;
+const W = innerWidth, H = innerHeight;
+const ft = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); ft.needsUpdate = true; fogUniforms.uFogMap.value = ft; epochUniforms.uEpoch.value = 0.35;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, logarithmicDepthBuffer: true });
+r.setPixelRatio(1); r.setSize(W, H); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92; document.body.style.margin = '0'; document.body.append(r.domElement);
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const hash = (x: number, z: number) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+const s = new THREE.Scene(); s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment()).texture; s.environmentIntensity = 0.42;
+const HAZE = new THREE.Color('#c4ccca'); s.fog = new THREE.Fog(HAZE, 300, 4300);
+// luz baixa de fim de tarde, vinda da frente e da esquerda do avião
+const sunDir = new THREE.Vector3(-0.8, 0.27, 0.42).normalize();
+const hemi = new THREE.HemisphereLight('#dbe7ec', '#6d6545', 0.72); s.add(hemi);
+const sun = new THREE.DirectionalLight('#ffe6c2', 3.7); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 900 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.05; s.add(sun, sun.target);
+// céu: gradiente com sol e faixas facetadas de luz
+const sky = new THREE.Mesh(new THREE.IcosahedronGeometry(9000, 5), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sd: { value: sunDir }, z: { value: new THREE.Color('#52788f') }, h: { value: HAZE }, w: { value: new THREE.Color('#ffd9a0') } },
+  vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);\n#include <logdepthbuf_vertex>\n}',
+  fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec3 d;uniform vec3 sd,z,h,w;void main(){\n#include <logdepthbuf_fragment>\nvec3 n=normalize(d);float y=max(n.y,0.);y=mix(y,floor(y*26.)/26.,.35);vec3 c=mix(h,z,pow(y,.62));float k=max(dot(normalize(d),sd),0.);c+=w*(pow(k,5.)*.34+pow(k,40.)*.45+pow(k,900.)*3.);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' }));
+sky.renderOrder = -5; s.add(sky);
+const flat = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true, vertexColors: true, ...o });
+// relevo: plano no campo de pouso, colinas ao longe
+const hill = (x: number, z: number) => { const e = Math.max(0, Math.min(1, (Math.hypot(x * 0.55, z + D) - 420) / 900)); return e * e * (26 + 24 * Math.sin(x * 0.0031 + 1.3) * Math.cos(z * 0.0037) + 34 * Math.sin(x * 0.0011 - z * 0.0016) + 9 * Math.sin(x * 0.011) * Math.sin(z * 0.013)); };
+const FIELD = ['#74843f', '#8d8f4e', '#667a3c', '#a39a5c', '#5a6f38', '#7f8b4b', '#7a6d46', '#aca266'].map((c) => new THREE.Color(c));
+const fieldOf = (x: number, z: number) => { const a = 0.35, u = x * Math.cos(a) - z * Math.sin(a), v = x * Math.sin(a) + z * Math.cos(a); const cv = Math.floor(v / 190); const cu = Math.floor((u + hash(cv, 3) * 260) / (170 + hash(cv, 9) * 130)); return hash(cu * 7.3, cv * 3.1); };
+const river = (x: number, z: number) => Math.abs(z + 760 + 170 * Math.sin(x * 0.0021) + 60 * Math.sin(x * 0.006)) ;
+{ const pos: number[] = [], col: number[] = []; const c = new THREE.Color();
+  const patch = (x0: number, x1: number, z0: number, z1: number, st: number, hole?: number[]) => { const nx = Math.round((x1 - x0) / st), nz = Math.round((z1 - z0) / st);
+    const P = (i: number, j: number) => { const e = i === 0 || j === 0 || i === nx || j === nz ? 0 : 0.32; const x = x0 + (i + (hash(i, j) - 0.5) * 2 * e) * st, z = z0 + (j + (hash(j + 91, i) - 0.5) * 2 * e) * st; return [x, hill(x, z) + (hole ? -0.6 : 0) + (st < 20 ? (hash(i * 3, j) - 0.5) * 0.16 : 0), z]; };
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = P(i, j), b = P(i + 1, j), d = P(i, j + 1), e = P(i + 1, j + 1);
+      for (const t of hash(i, j * 5) > 0.5 ? [[a, d, b], [b, d, e]] : [[a, d, e], [a, e, b]]) { const mx = (t[0]![0]! + t[1]![0]! + t[2]![0]!) / 3, mz = (t[0]![2]! + t[1]![2]! + t[2]![2]!) / 3; if (hole && mx > hole[0]! + st && mx < hole[1]! - st && mz > hole[2]! + st && mz < hole[3]! - st) continue;
+        const near = Math.abs(mz + D) < 330 && Math.abs(mx) < 1500; const rv = river(mx, mz); if (near) c.set('#7b8743').lerp(new THREE.Color('#8c9150'), hash(Math.floor(mx / 60), Math.floor(mz / 45))); else c.copy(FIELD[Math.floor(fieldOf(mx, mz) * FIELD.length)]!);
+        if (!near && rv < 30) c.set('#7d9aa3'); c.multiplyScalar(0.92 + hash(mx, mz) * 0.17); for (const q of t) { pos.push(...(q as number[])); col.push(c.r, c.g, c.b); } } } };
+  const hole = [-900, 900, -420, 180]; patch(-900, 900, -420, 180, 10); patch(-5600, 3400, -4200, 3000, 48, hole);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, flat({})); m.receiveShadow = true; m.name = 'ground'; s.add(m); }
+const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: string, ry = 0) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.rotateY(ry); g.translate(x, y, z); const q = new THREE.Color(c); const n = g.getAttribute('position').count; g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [q.r, q.g, q.b]).flat(), 3)); g.deleteAttribute('uv'); return g; };
+{ const L: THREE.BufferGeometry[] = []; // pista em placas, com as emendas
+  for (let x = -1400; x < 1400; x += 14) for (let k = -2; k < 2; k++) { const q = new THREE.Color('#94877f').multiplyScalar(0.9 + hash(x, k) * 0.16); L.push(box(13.8, 0.1, 11.6, x, 0.09, -D + (k + 0.5) * 11.8, '#' + q.getHexString())); }
+  for (let x = -1400; x < 1400; x += 20) L.push(box(19.7, 0.1, 9, x, 0.08, -D - 105, '#8b8077'));
+  const m = new THREE.Mesh(mergeGeometries(L)!, flat({})); m.receiveShadow = true; m.name = 'runway'; s.add(m); }
+const put = (l: any, mat: any, acc: any, glass: any, o: THREE.Object3D) => { for (const [g, k] of [[l.body, mat], [l.accent, acc], [l.glass, glass]] as any) { if (!g?.getAttribute?.('position')) continue; const me = new THREE.Mesh(g, k); me.castShadow = me.receiveShadow = true; o.add(me); } };
+const af = airframe('b17' as any);
+const bodyM = aircraftBodyMaterial().clone() as THREE.MeshStandardMaterial; const accM = new THREE.MeshStandardMaterial({ color: '#6c6a44', roughness: 0.72, flatShading: true }); const glassM = aircraftGlassMaterial();
+const parkM = aircraftBodyMaterial().clone() as THREE.MeshStandardMaterial; parkM.color.set('#a9a67c');
+const make = (b: any, a: any) => new AirRig(af, (l) => { const g = new THREE.Group(); put(l, b, a, glassM, g); return g; });
+const hero = make(bodyM, accM); hero.group.scale.setScalar(K); s.add(hero.group); { const l = hero.group.children[0] as THREE.LOD; l.autoUpdate = false; l.children[0]!.visible = true; l.children[1]!.visible = false; }
+const parked = [[330, -D - 520, 0.5], [210, -D - 560, 0.6], [90, -D - 500, 0.45], [-40, -D - 540, 0.62], [-170, -D - 510, 0.5], [470, -D - 560, 0.55], [-320, -D - 530, 0.6]].map(([x, z, ry]) => { const p = make(parkM, accM); p.group.scale.setScalar(K); const t = af.anchors.tail!; const a = t.pitch; p.group.rotation.set(0, ry! + 3.6, a, 'YZX'); p.group.position.set(x!, (t.r - t.axle[0] * Math.sin(a) - t.axle[1] * Math.cos(a)) * K, z!); p.pose({ roll: 0, pitch: 0, yaw: 0, flap: 0, gear: 1, bay: 0, ramp: 0, spin: 0 }, 0); s.add(p.group); return p; });
+void parked;
+// ala que já subiu
+const wing = [[-105, 12, -62], [-150, 20, 34], [-235, 34, -118], [-265, 40, -14], [-360, 56, -190], [-390, 60, -70], [-420, 62, 60]].map((o) => { const p = make(bodyM, accM); p.group.scale.setScalar(K); s.add(p.group); return { p, o }; });
+// hangares de chapa, árvores em renques e uma vila
+{ const L: THREE.BufferGeometry[] = []; for (const [x, z] of [[-480, -640], [-360, -645], [420, -640], [560, -650]] as const) { const g = new THREE.CylinderGeometry(20, 20, 46, 9, 1, false, 0, Math.PI).toNonIndexed(); g.rotateZ(Math.PI / 2); g.rotateY(Math.PI / 2); const q = new THREE.Color('#76785f'); const n = g.getAttribute('position').count; g.deleteAttribute('uv'); g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [q.r, q.g, q.b]).flat(), 3)); g.computeBoundingBox(); g.translate(x, -0.5, z); L.push(g, box(26, 12, 1, x, 5.5, z + 23.2, '#3d4038')); }
+  L.push(box(12, 9, 10, -250, 4.5, -600, '#a79e86'), box(8, 4, 7, -250, 11, -600, '#7f8a88'), box(13, 0.6, 11, -250, 9.2, -600, '#6d6655'));
+  const m = new THREE.Mesh(mergeGeometries(L)!, flat({ side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; s.add(m); }
+{ const T: any[] = []; const add = (x: number, z: number, k: number, low = 0) => T.push({ x, y: hill(x, z) - 0.2 - low, z, s: k, r: rnd() * 6.3, v: rnd(), h: rnd() });
+  for (let x = -1500; x < 1100; x += 9) { if (hash(Math.floor(x / 70), 1) > 0.18) add(x + rnd() * 6, -D - 590 - rnd() * 34, 2.6 + rnd() * 1.6); }
+  for (let x = -2600; x < 2600; x += 3) for (let q = 0; q < 2; q++) { if (hash(Math.floor(x / 90), 5) > 0.06) add(x + rnd() * 5, -D - 420 - q * 16 - rnd() * 12, 2.9 + 1.3 * hash(Math.floor(x / 40), 8) + rnd() * 0.8, 3.6); }
+  for (let i = 0; i < 1500; i++) { const x = -3400 + rnd() * 4300, z = -1900 + rnd() * 3100; if (Math.abs(z + D) < 260 || river(x, z) < 45) continue; const e = 24; if (fieldOf(x, z) === fieldOf(x + e, z + 6) && fieldOf(x, z) === fieldOf(x - 5, z + e)) continue; add(x, z, 2.4 + rnd() * 1.7); }
+  for (let k = 0; k < 34; k++) { const cx = -3300 + rnd() * 3900, cz = -1700 + rnd() * 2700; if (Math.abs(cz + D) < 330) continue; for (let i = 0; i < 60; i++) { const a = rnd() * 6.3, d = Math.sqrt(rnd()) * 85; const x = cx + Math.cos(a) * d * 1.6, z = cz + Math.sin(a) * d; if (river(x, z) > 45 && Math.abs(z + D) > 260) add(x, z, 2.8 + rnd() * 1.8); } }
+  (window as any).nTrees = T.length;
+  (window as any).trees = detailedTrees(T, { lite: true, tint: (h: number, o: THREE.Color) => o.setHSL(0.13 + h * 0.08, 0.4, 0.6 + h * 0.2), hash }, []); s.add((window as any).trees); }
+{ const mat = flat({ vertexColors: true }); const acc = new THREE.MeshStandardMaterial({ color: '#7d5a48', roughness: 0.9, flatShading: true }); const gl = new THREE.MeshStandardMaterial({ color: '#39464d', roughness: 0.4 });
+  const V2 = [[-760, 250], [-900, -420], [-1500, 120], [-1750, -640], [-2300, 300]]; for (const [cx, cz] of V2) for (let i = 0; i < 13; i++) { const a = rnd() * 6.3, d = 25 + rnd() * 120; const x = cx! + Math.cos(a) * d, z = cz! + Math.sin(a) * d; const q = new THREE.Group(); q.position.set(x, hill(x, z) - 0.3, z); q.rotation.y = rnd() * 6.3; q.scale.setScalar(6.6);
+    const m = buildingModel((i % 4 ? 'house' : 'residential') as any, 3, null, 'britain' as any, null, 2); put(m.base, mat, acc, gl, q); if (m.detail) put(m.detail, mat, acc, gl, q); s.add(q); } }
+// nuvens facetadas: um banco à frente, para onde a esquadrilha sobe
+{ const cm = new THREE.MeshStandardMaterial({ color: '#fffaf0', roughness: 1, flatShading: true, emissive: '#8b97a0', emissiveIntensity: 0.5 }); const L: THREE.BufferGeometry[] = [];
+  const cloud = (x: number, y: number, z: number, k: number) => { const n = 7 + Math.floor(rnd() * 5); for (let i = 0; i < n; i++) { const g = new THREE.IcosahedronGeometry(1, 1); const p = g.getAttribute('position'); for (let q = 0; q < p.count; q++) { const w = 0.86 + hash(Math.round(p.getX(q) * 50) + i, Math.round(p.getZ(q) * 50 + p.getY(q) * 90)) * 0.26; p.setXYZ(q, p.getX(q) * w, Math.max(-0.35, p.getY(q) * w) , p.getZ(q) * w); } const u = i / (n - 1) - 0.5; const rr = k * (0.5 + (1 - Math.abs(u) * 1.7) * 0.6 * (0.7 + rnd() * 0.5)); g.scale(rr, rr * 0.72, rr * 0.9); g.translate(x + u * k * 4.4, y + rnd() * k * 0.16, z + (rnd() - 0.5) * k * 1.3); g.deleteAttribute('uv'); L.push(g); } };
+  for (let i = 0; i < 46; i++) cloud(-1500 - rnd() * 3800, 330 + rnd() * 420, -2600 + rnd() * 4600, 70 + rnd() * 110);
+  for (let i = 0; i < 8; i++) cloud(600 + rnd() * 2400, 420 + rnd() * 300, -3400 - rnd() * 900, 90 + rnd() * 90);
+  const g = mergeGeometries(L)!; g.computeVertexNormals(); s.add(new THREE.Mesh(g, cm)); }
+
+{ const L: THREE.BufferGeometry[] = []; const col: number[] = [];
+  for (const [x, z, k] of [[-3300, -900, 1.2], [-3700, 200, 1.5], [-2900, -1500, 1], [-4100, -500, 1.7]] as const) for (let i = 0; i < 26; i++) { const t = i / 25; const g = new THREE.IcosahedronGeometry(1, 1); const p = g.getAttribute('position'); for (let q = 0; q < p.count; q++) { const w = 0.8 + hash(Math.round(p.getX(q) * 40) + i, Math.round(p.getZ(q) * 40 + p.getY(q) * 70) + k * 9) * 0.35; p.setXYZ(q, p.getX(q) * w, p.getY(q) * w, p.getZ(q) * w); } const rr = (14 + 74 * Math.pow(t, 0.8)) * k; g.scale(rr, rr * 0.85, rr); g.translate(x + Math.pow(t, 1.6) * 420 * k + (rnd() - 0.5) * rr, hill(x, z) + t * 460 * k, z + (rnd() - 0.5) * rr); g.deleteAttribute('uv'); L.push(g); const c = new THREE.Color('#2f2d2b').lerp(new THREE.Color('#6d6a66'), t); for (let q = 0; q < p.count; q++) col.push(c.r, c.g, c.b); }
+  const g = mergeGeometries(L)!; g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); s.add(new THREE.Mesh(g, flat({}))); }
+const cam = new THREE.PerspectiveCamera(10, 1428 / 1068, 0.5, 20000);
+const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v3 = new THREE.Vector3();
+const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const key = (j: number) => { const F = CAM.fr; let i = 0; while (i < F.length - 2 && j > F[i + 1]!) i++; const t = (j - F[i]!) / (F[i + 1]! - F[i]!); const P = (k: number) => CAM.ptr[Math.max(0, Math.min(F.length - 1, k))]!; return [0, 1, 2].map((c) => { const [a, b, d, e] = [P(i - 1)[c]!, P(i)[c]!, P(i + 1)[c]!, P(i + 2)[c]!]; const m1 = (d - a) / 2, m2 = (e - b) / 2, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * b + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * d + (t3 - t2) * m2; }); };
+let spin = 0;
+// luz da filmagem (k = 1) que vira a do jogo (k = 0)
+const mixC = (a: string, b: string, k: number) => new THREE.Color(b).lerp(new THREE.Color(a), k);
+const treeM: { m: any; c: THREE.Color }[] = []; (window as any).trees.traverse((o: any) => { for (const m of o.material ? [o.material].flat() : []) if (m.color && !treeM.some((q) => q.m === m)) treeM.push({ m, c: m.color.clone() }); });
+const G0 = s.getObjectByName('ground') as THREE.Mesh, G1 = s.getObjectByName('runway') as THREE.Mesh;
+const cloudsM: any[] = []; s.traverse((o: any) => { if (o.material?.emissiveIntensity === 0.5) cloudsM.push(o.material); });
+const look = (k: number) => {
+  const F = (window as any).FL ?? {}; const u = (sky.material as any).uniforms;
+  u.z.value.copy(mixC(F.z ?? '#fff3d2', '#52788f', k)); u.h.value.copy(mixC(F.h ?? '#f7ecd0', '#c4ccca', k)); (s.fog as THREE.Fog).color.copy(u.h.value); (s.fog as THREE.Fog).near = 300 - 0 * k; (s.fog as THREE.Fog).far = 4300 - (F.far ?? 2500) * k;
+  hemi.color.copy(mixC('#fff1d6', '#dbe7ec', k)); hemi.groundColor.copy(mixC('#6b4a34', '#6d6545', k)); hemi.intensity = 0.72 + (F.hemi ?? 0.35) * k;
+  (G0.material as any).color.copy(mixC(F.g ?? '#cdb974', '#ffffff', k)); (G1.material as any).color.copy(mixC(F.r ?? '#a3978f', '#ffffff', k));
+  for (const t of treeM) t.m.color.copy(t.c).lerp(new THREE.Color(F.t ?? '#8fb0c4'), 0.75 * k);
+  for (const m of cloudsM) { m.emissive.copy(mixC('#fff0cf', '#8b97a0', k)); }
+  return u;
+};
+/** j = quadro do filme (até JH); depois, u = segundos de jogo desde a troca. win = janela do filme (x, y, largura) em pontos da imagem original. */
+(window as any).shot = (j: number, u: number, win: number[], sp: number) => {
+  const t = (j - 1) / 24, td = t + u; const [wx, wy, ww] = win as [number, number, number]; const wh = (ww * H) / W;
+  const x = X0 - V * td - 0.5 * A * td * td - 14 * u * u; const h0 = Math.max(0, t - 2.2) ** 2 * H2; const climb = 2 * Math.max(0, t - 2.2) * H2;
+  const h = h0 + climb * u + 7.5 * u * u * Math.min(1, u) * (1 - 0.06 * u);
+  const pit = PIT + 0.1 * sm(0, 1.6, u); const bank = 0.3 * sm(1.7, 4.2, u); // vira de leve, mostrando as asas
+  const T = v3.set(x, 0.496 * K + h, -D); hero.group.rotation.set(bank, Math.PI + HD, pit, 'YXZ'); hero.group.position.copy(T); spin += sp;
+  hero.pose({ roll: 0, pitch: 0, yaw: 0, flap: 0.25 * (1 - sm(1, 3, u)), gear: 1 - sm(0.9, 2.6, u), bay: 0, ramp: 0, spin: 1 }, sp);
+  const k = (window as any).K ?? 0; look(k); bodyM.color.copy(mixC((window as any).FL?.b ?? '#ece4cd', '#c2bd8c', k)).lerp(new THREE.Color('#d3cfa6'), sm(0.4, 3, u)); accM.color.copy(mixC('#8a7a66', '#6c6a44', k));
+  for (const { p, o } of wing) { const w = o[0]!; p.group.position.set(x + w, T.y + o[1]! * (0.7 + 0.3 * sm(0, 4, u)) + Math.sin(u * 0.9 + w) * 0.8, -D + o[2]!); p.group.rotation.set(0.05 * Math.sin(w), Math.PI, 0.16, 'YXZ'); p.group.visible = u > 0; p.pose({ roll: 0, pitch: 0, yaw: 0, flap: 0, gear: 0, bay: 0, ramp: 0, spin: 1 }, sp); }
+  sun.position.copy(T).addScaledVector(sunDir, 400); sun.target.position.copy(T);
+  const [pan, tilt, roll] = key(j) as [number, number, number];
+  q1.setFromEuler(new THREE.Euler(tilt, pan, -roll, 'YXZ'));
+  cam.position.set(0, HC, 0); cam.quaternion.copy(q1); let f = CAM.f; let shift = [wx, wy, ww];
+  if (u > 0) {
+    const t0x = X0 - V * t - 0.5 * A * t * t, o0 = new THREE.Vector3(-t0x, HC - 0.496 * K - h0, D); const d0 = o0.length();
+    const a0 = Math.atan2(o0.z, -o0.x), e0 = Math.asin(o0.y / d0); const zoom = sm(0, 1.5, u); const sw = sm(0.7, 5.4, u);
+    const dist = d0 * Math.pow(36 / d0, zoom) * (1 + 0.55 * sm(2.2, 6, u)); const az = a0 + (2.86 - a0) * sw, el = e0 + (0.02 - e0) * zoom + 0.2 * sm(1.4, 3.4, u) - 0.1 * sm(3.6, 6.4, u);
+    cam.position.set(T.x - Math.cos(az) * Math.cos(el) * dist, Math.max(1.4, T.y + Math.sin(el) * dist), T.z + Math.sin(az) * Math.cos(el) * dist);
+    // corpo do avião do mesmo tamanho na tela durante a abertura (dolly zoom), depois a lente assenta
+    f = CAM.f * Math.pow(36 / d0, zoom) * (1 - 0.2 * sm(1.8, 5, u)) * (1428 / ww) ** (0);
+    cam.up.set(0, 1, 0); cam.lookAt(T); q2.copy(cam.quaternion); cam.quaternion.copy(q1).slerp(q2, sm(0, 1.0, u));
+    // onde o avião está na tela na troca e onde deve ficar
+    const c0 = new THREE.PerspectiveCamera(); c0.position.set(0, HC, 0); c0.quaternion.copy(q1); c0.updateMatrixWorld(); const proj = (c: THREE.Camera, p: THREE.Vector3, ff: number) => { const q = p.clone().applyMatrix4(c.matrixWorld.clone().invert()); return [714 + (ff * q.x) / -q.z, 534 - (ff * q.y) / -q.z]; };
+    const T0 = new THREE.Vector3(t0x, 0.496 * K + h0, -D); const s0 = proj(c0, T0, CAM.f); const n0 = [(s0[0]! - wx) / ww, (s0[1]! - wy) / wh]; const g = sm(0, 2.6, u); const n = [n0[0]! + (0.47 - n0[0]!) * g - 0.05 * sm(3, 6, u), n0[1]! + (0.655 - n0[1]!) * g + 0.05 * sm(3.2, 6, u)];
+    cam.updateMatrixWorld(); const now = proj(cam, T, f); shift = [now[0]! - n[0]! * ww, now[1]! - n[1]! * wh, ww];
+  }
+  cam.fov = (2 * Math.atan(534 / f) * 180) / Math.PI; cam.aspect = 1428 / 1068; cam.setViewOffset(1428, 1068, shift[0]!, shift[1]!, ww, wh); cam.updateProjectionMatrix();
+  sky.position.copy(cam.position); r.render(s, cam);
+};
+const acc2 = document.createElement('canvas'); acc2.width = W; acc2.height = H; acc2.style.cssText = 'position:fixed;left:0;top:0'; const a2 = acc2.getContext('2d')!;
+/** quadro com obturador de 180 graus: média de vários instantes */
+(window as any).blur = (L: { j: number; u: number }[], win: number[], sp: number) => { document.body.append(acc2); for (const q of [hero, ...wing.map((w) => w.p)]) (q as any).spun = (window as any).PH ?? 0; L.forEach((x, i) => { (window as any).shot(x.j, x.u, win, sp); a2.globalAlpha = 1 / (i + 1); a2.drawImage(r.domElement, 0, 0); }); };
+
+// mapa das facetas: cada plano do modelo com um número (0 = céu e o resto)
+let nid = 1; const rt = new THREE.WebGLRenderTarget(W, H, { samples: 0 });
+const idMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nattribute vec3 fid;varying vec3 c;void main(){c=fid;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);\n#include <logdepthbuf_vertex>\n}', fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec3 c;void main(){\n#include <logdepthbuf_fragment>\ngl_FragColor=vec4(floor(c+.5)/255.,1.);}' });
+const idGeo = (g0: THREE.BufferGeometry) => { const g = g0.index ? g0.toNonIndexed() : g0.clone(); const p = g.getAttribute('position'); const f = new Float32Array(p.count * 3); const seen = new Map<string, number>(); const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2); n.copy(b).sub(a).cross(c.clone().sub(a)).normalize(); const key = [n.x, n.y, n.z].map((v) => Math.round(v * 40)).join() + '|' + Math.round(n.dot(a) * 60); let id = seen.get(key); if (!id) seen.set(key, (id = nid++)); for (let q = 0; q < 3; q++) f.set([id & 255, (id >> 8) & 255, id >> 16], (i + q) * 3); }
+  g.setAttribute('fid', new THREE.BufferAttribute(f, 3)); return g; };
+const ID: { m: THREE.Mesh; g: THREE.BufferGeometry }[] = []; const PR = new Set<any>(); for (const m of (hero as any).moving) if (m.part.role === 'prop') m.node.traverse((o: any) => PR.add(o)); hero.group.traverse((o: any) => { if (o.isMesh && !PR.has(o)) ID.push({ m: o, g: idGeo(o.geometry) }); }); const heroN = nid; for (const m of [G1, G0]) ID.push({ m, g: idGeo(m.geometry) });
+(window as any).ids = (j: number, u: number, win: number[]) => { (window as any).shot(j, u, win, 0); const hid: THREE.Object3D[] = []; const old = ID.map(({ m, g }) => { const o = [m.geometry, m.material] as const; m.geometry = g; m.material = idMat; return o; });
+  const on = new Set<any>(ID.map((x) => x.m)); s.traverse((o: any) => { if (o.isMesh && !on.has(o) && o.visible) { o.visible = false; hid.push(o); } });
+  r.setClearColor(0, 1); r.setRenderTarget(rt); r.clear(); const tm = r.toneMapping; r.toneMapping = THREE.NoToneMapping; r.render(s, cam); const px = new Uint8Array(W * H * 4); r.readRenderTargetPixels(rt, 0, 0, W, H, px); r.setRenderTarget(null); r.toneMapping = tm;
+  ID.forEach(({ m }, i) => { m.geometry = old[i]![0]; m.material = old[i]![1]; }); for (const o of hid) o.visible = true;
+  const im = new ImageData(W, H); for (let y = 0; y < H; y++) im.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d')!.putImageData(im, 0, 0); return { png: c.toDataURL('image/png').split(',')[1], n: heroN }; };
+/** pontos do modelo (em unidades do modelo) na tela */
+(window as any).marks = (P: number[][]) => { hero.group.updateMatrixWorld(true); return P.map((q) => { const v = new THREE.Vector3(...(q as [number, number, number])).applyMatrix4(hero.group.matrixWorld).project(cam); return [((v.x + 1) / 2) * W, ((1 - v.y) / 2) * H]; }); };
+(window as any).pick = (P: number[][]) => { hero.group.updateMatrixWorld(true); const V: { q: THREE.Vector3; s: THREE.Vector3 }[] = []; const inv = hero.group.matrixWorld.clone().invert(); hero.group.traverse((o: any) => { if (!o.isMesh) return; const p = o.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) { const w = new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); V.push({ q: w.clone().applyMatrix4(inv), s: w.project(cam) }); } });
+  return P.map(([x, y]) => { let b = 1e9, z = V[0]!; for (const v of V) { const d = Math.hypot(((v.s.x + 1) / 2) * W - x!, ((1 - v.s.y) / 2) * H - y!) + v.s.z * 4; if (d < b) { b = d; z = v; } } return [z.q.x, z.q.y, z.q.z]; }); };
+(window as any).ready = true;
