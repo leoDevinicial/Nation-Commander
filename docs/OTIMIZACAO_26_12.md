@@ -65,8 +65,8 @@ As batalhas não são idênticas (28 a 36 tropas vivas no fim); a ordem de grand
 ## A imagem é a mesma
 
 As mesmas mensagens de uma partida gravada, com relógio e sorteio fixos, foram desenhadas nas duas versões no Alto, no Ultra e no
-Ultra+, e no Ultra com a câmera num lago. Cenário, prédios, sombras, água e veículos: diferença mediana zero e 94% ou mais dos pontos a
+Ultra+, no Ultra com a câmera num lago e na Grande Guerra no Ultra+. Cenário, prédios, sombras, água e veículos: diferença mediana zero e 94% ou mais dos pontos a
 até 2 níveis de 255. O resto são bichos, civis e fumaça, que andam por sorteio. Os lotes de clarões foram conferidos no mesmo
-instante congelado, com e sem lote: diferença máxima de 1 nível, com 209 desenhos a menos.
+instante congelado, com e sem lote: diferença máxima de 1 nível, com 209 desenhos a menos. O mapa Deserto não entrou nessa comparação.
 
 Testes: `src/test/agenda.test.ts`.
