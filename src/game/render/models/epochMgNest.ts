@@ -6,7 +6,7 @@ import { layers, type PartBuilder } from './kit.ts';
  * Ninho de Metralhadora de 1914 (24/12, `docs/INFANTARIA_EPOCA.md`): anel baixo de sacos de areia sobre um aterro de
  * terra, estrado de tábuas, caixas de munição e a lata de água da camisa do cano. A arma e a dupla não estão aqui: são as
  * da Equipe de Metralhadora, animadas (`render/NestCrews.ts`), e giram lá dentro; por isso o miolo fica livre (`NEST_FREE`)
- * e o muro, mais baixo que o cano. Igual para todos os países, sem símbolo nem letreiro.
+ * e o muro, mais baixo que o cano. Em 1939 a arma é a Browning M2, refrigerada a ar: sai a lata de água e entram caixas de aço. Igual para todos os países, sem símbolo nem letreiro.
  */
 export const NEST_FREE = 0.7;
 export const NEST_WALL = 0.33;
@@ -30,7 +30,7 @@ function bag(b: PartBuilder, len: number, x: number, y: number, z: number, yaw: 
   b.add(g, tone, { pos: [x, y, z], rot: [0, yaw, tilt], scale: [len, 0.15, 0.17] });
 }
 
-export function epochMgNest(): BuildingModel {
+export function epochMgNest(war: 1 | 2 = 1): BuildingModel {
   const l = layers();
   const { body: b, accent: a } = l;
   // aterro: terra jogada para fora, com a borda irregular
@@ -62,8 +62,20 @@ export function epochMgNest(): BuildingModel {
   b.box(0.2, 0.12, 0.13, WOOD, [-0.86, 0.15, 0.4], [0, 0.5, 0]);
   b.box(0.18, 0.1, 0.12, '#86683f', [-0.86, 0.26, 0.4], [0, 0.75, 0]);
   a.box(0.184, 0.03, 0.124, '#ffffff', [-0.86, 0.27, 0.4], [0, 0.75, 0]);
-  b.box(0.1, 0.15, 0.07, TIN, [-0.86, 0.165, -0.38], [0, -0.35, 0]);
-  b.cyl(0.018, 0.018, 0.03, TIN, [-0.86, 0.255, -0.38], undefined, 6);
+  if (war === 1) {
+    b.box(0.1, 0.15, 0.07, TIN, [-0.86, 0.165, -0.38], [0, -0.35, 0]);
+    b.cyl(0.018, 0.018, 0.03, TIN, [-0.86, 0.255, -0.38], undefined, 6);
+  } else {
+    // 1939: a M2 não leva água; no lugar da lata, três caixas de aço de munição
+    for (const [x, y, z, yaw] of [
+      [-0.87, 0.15, -0.44, -0.3],
+      [-0.85, 0.15, -0.31, -0.42],
+      [-0.86, 0.265, -0.38, -0.2],
+    ] as const) {
+      b.box(0.17, 0.11, 0.09, TIN, [x, y, z], [0, yaw, 0]);
+      b.box(0.176, 0.016, 0.096, '#454a3a', [x, y + 0.05, z], [0, yaw, 0]);
+    }
+  }
   // cor da nação que se lê de longe: panos lisos dobrados sobre a fiada de cima, dos dois lados
   for (const s of [-1, 1]) {
     const t = s * 1.75;

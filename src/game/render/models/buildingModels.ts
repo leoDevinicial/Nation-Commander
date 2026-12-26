@@ -195,7 +195,6 @@ function mergeLayer(base: THREE.BufferGeometry, extra: THREE.BufferGeometry): TH
 
 const EPOCH_CIVIC: Partial<Record<BuildingType, (level: number) => BuildingModel>> = {
   tower: epochTower,
-  mg_nest: epochMgNest,
   barbed_wire: epochWire,
   research_center: epochResearch,
   city_hall: epochCityHall,
@@ -267,6 +266,14 @@ export function buildingModel(
       const key = `epoch|airbase|${war}|${tier}`;
       let m = variants.get(key);
       if (!m) variants.set(key, (m = war === 2 ? epochAirbase39(tier) : epochAirfield(tier)));
+      return m;
+    }
+    // Ninho de Metralhadora: Vickers em 1914, Browning M2 em 1939 (a arma vem com a dupla, `NestCrews.ts`)
+    if (type === 'mg_nest') {
+      const war = era >= 2 ? 2 : 1;
+      const key = `epoch|mg_nest|${war}`;
+      let m = variants.get(key);
+      if (!m) variants.set(key, (m = epochMgNest(war)));
       return m;
     }
     // Canhão de Costa: 6 polegadas em 1914, 16 polegadas em 1939

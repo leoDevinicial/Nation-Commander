@@ -398,6 +398,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Animações da época (24/12): ferrolho (`render/boltCycle.ts`), cavalos (`render/horseGait.ts`), escapamento, vapor da Vickers e roupa civil de 1914 (`civilianMotion('epoch')`); só visual, teste em `animacoesEpoca.test.ts`.
   Quedas e destruição da época (25/12): cada soldado cai no seu tempo (`soldierFall`), a carcaça cede no lugar (`slump`, `charredMaterial`) e as explosões são de terra (`shell`, `shell_big`, `wreck`; `Effects.epoch`).
   Equipe de Metralhadora (`UNITS.machine_gun`, só no modo; `MACHINE_GUN`): monta como o obuseiro (`deploys`, `layTicks`; nunca comparar só com `towed_artillery`), cobre ±40° e perde pelo lado; arma em `epochMachineGun.ts`, montagem em `render/mgRig.ts`.
+  Em 1939 (26/12), Browning M2 em `epochBrowning.ts` na equipe e no ninho (som provisório) e Explorador de gorro (`knit`); prédios de cidade e indústria ficam os de 1914.
   Ninho de Metralhadora (`BUILDINGS.mg_nest`, 24/12, só no modo): construção com a mesma arma, som e dupla (`render/NestCrews.ts`), atira para todos os lados.
   Arame Farpado (`barbed_wire`, 24/12, só no modo): ocupa a célula mas deixa passar devagar (`Grid.wire`, `WIRE`; tanque esmaga); `epochWire.ts` e `WireLayer.ts`.
   Canhão de Costa (`coast_gun`, 24/12, só no modo): 6 polegadas Mk VII, só atira em navios (`shipsOnly`); `epochCoastGun.ts`, peça em `render/CoastGuns.ts`.

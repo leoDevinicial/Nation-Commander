@@ -25,6 +25,14 @@ export interface MachineGunModel {
   grips: V3;
   muzzle: V3;
   feed: V3;
+  /** Tripé próprio (sapatas no chão, comprimento da perna deitada e a barra entre as de trás, que são as duas primeiras). */
+  tripod?: { feet: [number, number][]; legLen: number; bar: ModelLayers };
+  /** Lado da fita e do municiador: 1 = direita (padrão), −1 = esquerda. */
+  side?: 1 | -1;
+  /** Refrigerada a ar: nunca solta vapor. */
+  air?: boolean;
+  /** Quanto a arma treme no apoio a cada tiro (1 = Vickers). */
+  kick?: number;
 }
 
 /** Eixo da arma acima do apoio, altura do apoio e a dobradiça das pernas (abaixo do apoio). */
@@ -159,5 +167,5 @@ export function vickers(): MachineGunModel {
 }
 
 export function disposeMachineGun(m: MachineGunModel): void {
-  for (const l of [m.gun, m.post, m.leg, m.box, m.link]) for (const g of [l.body, l.accent, l.glass]) g.dispose();
+  for (const l of [m.gun, m.post, m.leg, m.box, m.link, ...(m.tripod ? [m.tripod.bar] : [])]) for (const g of [l.body, l.accent, l.glass]) g.dispose();
 }

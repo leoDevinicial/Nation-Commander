@@ -1,6 +1,7 @@
 import { u35 } from './epochSubmarine.ts';
 import { changrila } from './epochChangrila.ts';
 import { typeXXI } from './epochSubmarineXXI.ts';
+import { browningM2 } from './epochBrowning.ts';
 import { disposeMachineGun, vickers, type MachineGunModel } from './epochMachineGun.ts';
 import { wickes } from './epochDestroyer.ts';
 import { higgins, type BowRamp } from './epochHiggins.ts';
@@ -14,7 +15,7 @@ import * as THREE from 'three';
 import { UNITS, type UnitType } from '../../../../shared/sim/config.ts';
 import { layers, type ModelLayers } from './kit.ts';
 import { beginSoldiers, civilianMotion, disposeSoldierMotion, endSoldiers, soldier, soldierTheater, stillSoldiers, type Kit, type SoldierMotion } from './soldiers.ts';
-import { epochArmyOf, withArmy, type EpochArmy } from './epochSoldier.ts';
+import { currentArmy, epochArmyOf, KNIT_CAP, withArmy, type EpochArmy } from './epochSoldier.ts';
 import { pilotTank } from './pilotTank.ts';
 import { pilotMbt } from './pilotMbt.ts';
 import { pilotApc } from './pilotApc.ts';
@@ -205,6 +206,8 @@ function eraVariant(type: UnitType, era: number): { from: number; build: () => B
 const armyFor = (type: UnitType, era: number, owner?: number): EpochArmy | null => {
   const a = UNITS[type].armor === 'infantry' ? epochArmyOf(owner, era) : null;
   if (type === 'spy') return a?.war === 2 ? spyArmy(a) : null;
+  // o explorador de 1939 vai leve: gorro de lã no lugar do capacete e sem capote
+  if (a?.war === 2 && type === 'scout') return { ...a, helmet: 'knit', helmetColor: KNIT_CAP, coat: false };
   // o atirador troca a farda pelo traje camuflado da sua guerra
   return a && type === 'sniper' ? sniperArmy(a) : a;
 };
@@ -404,9 +407,12 @@ function buildSniper(): BuiltUnit {
 /** Equipe de Metralhadora (23/12): o atirador com a arma e o municiador com o tripé e a caixa; os lugares ficam na `mgRig.ts`. */
 function buildMachineGun(): BuiltUnit {
   const l = layers();
-  soldier(l, 0.14, -0.2, 'mg_gunner', 0, 0);
-  soldier(l, -0.16, 0.24, 'mg_loader', 0, 1);
-  return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle: [0.64, 0.42, 0], mg: vickers() };
+  // 1939: a Browning M2; a fita entra pela esquerda, então a dupla anda trocada de lado
+  const mg = currentArmy()?.war === 2 ? browningM2() : vickers();
+  const side = mg.side ?? 1;
+  soldier(l, 0.14, -0.2 * side, 'mg_gunner', 0, 0);
+  soldier(l, -0.16, 0.24 * side, 'mg_loader', 0, 1);
+  return { hull: l.build(), turret: null, turretPivot: [0, 0, 0], muzzle: [0.64, 0.42, 0], mg };
 }
 
 /** Explorador: um batedor só, de binóculo, com rádio de antena alta nas costas e o fuzil pendurado. */

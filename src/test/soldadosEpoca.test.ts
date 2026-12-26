@@ -32,6 +32,7 @@ describe('infantaria da Grande Guerra', () => {
       kepi: ['JPN', 'BRA', 'CHN', 'THA', 'ESP'],
       felt: ['ALB'],
       pot: [],
+      knit: [], // só o explorador de 1939
     };
     for (const [h, list] of Object.entries(want)) for (const c of list) expect(epochArmy(`W1-${c}`)?.helmet, c).toBe(h);
     expect(Object.values(want).flat()).toHaveLength(24);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { unitModelKey } from './models/unitModels.ts';
 import { UnitVisual } from './UnitVisuals.ts';
 
 /** Quanto tempo (s) a guarnição segue o alvo depois do último tiro, e a velocidade do giro (rad/s). */
@@ -19,7 +20,7 @@ interface Crew {
 }
 
 /**
- * Guarnição do Ninho de Metralhadora (24/12, só visual): a dupla e a Vickers da equipe móvel, sempre montadas, dentro dos
+ * Guarnição do Ninho de Metralhadora (24/12, só visual): a dupla e a arma da equipe móvel (Vickers em 1914, Browning M2 em 1939), sempre montadas, dentro dos
  * sacos de areia. O rumo vem dos tiros que o jogador vê (evento `shot`); nada novo sai do servidor.
  */
 export class NestCrews {
@@ -34,6 +35,12 @@ export class NestCrews {
   /** Ninho pronto e à vista neste snapshot; `rest` é o rumo de descanso. */
   keep(id: number, owner: number, friendly: boolean, x: number, y: number, rest: number): void {
     let c = this.crews.get(id);
+    // virada para 1939: outra farda e outra arma
+    if (c && c.visual.modelKey !== unitModelKey('machine_gun', 1, owner)) {
+      c.visual.dispose();
+      this.crews.delete(id);
+      c = undefined;
+    }
     if (!c) {
       const visual = new UnitVisual(id, 'machine_gun', owner, friendly);
       this.wire(visual);

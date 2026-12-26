@@ -2129,8 +2129,9 @@ export class GameRuntime {
           else if (this.isEpoch) this.effects.bullet(from, to, { heavy: true, speed: SHOT_SPEED.rifle, dir });
           else this.effects.rocketShot(from, to, 0);
         } else if (w === WEAPON_PROFILES.vickers) {
-          // Equipe de Metralhadora: a rajada inteira, na cadência da gravação
-          for (let k = 0; k < MG_BURST.rounds; k++) this.effects.bullet(from, aim(), { delay: (k * MG_BURST.gap) / this.speed, dir });
+          // Equipe de Metralhadora: a rajada inteira, na cadência da gravação; a M2 de 1939 com traçante e clarão mais fortes
+          const fifty = !!shooter?.modelKey.startsWith('machine_gun~w2');
+          for (let k = 0; k < MG_BURST.rounds; k++) this.effects.bullet(from, aim(), { delay: (k * MG_BURST.gap) / this.speed, dir, heavy: fifty, speed: SHOT_SPEED.rifle });
           return { rounds: MG_BURST.rounds, gap: MG_BURST.gap / this.speed };
         } else if (w === WEAPON_PROFILES.marksman) this.effects.bullet(from, to, { speed: SHOT_SPEED.sniper, suppressed: !this.isEpoch, dir });
         else if (type !== 'sniper') {
@@ -5211,12 +5212,16 @@ export class GameRuntime {
                                 ? 'mannlicher'
                                 : 'sniper'
                               : attacker.visual.type === 'machine_gun'
-                                ? 'vickers_mg'
+                                ? attacker.visual.modelKey.startsWith('machine_gun~w2')
+                                  ? 'browning_m2'
+                                  : 'vickers_mg'
                               : this.isEpoch && UNITS[attacker.visual.type].armor === 'infantry'
                                 ? epochGunSound(attacker.visual.model.motion.soldiers?.soldiers.find((s) => s.weapon.kick > 0)?.weapon)
                                 : 'rifle'
           : this.buildings.get(e.attackerId)?.snap.type === 'mg_nest'
-            ? 'vickers_mg'
+            ? unitModelKey('machine_gun', 1, this.buildings.get(e.attackerId)?.snap.owner).startsWith('machine_gun~w2')
+              ? 'browning_m2'
+              : 'vickers_mg'
             : this.buildings.get(e.attackerId)?.snap.type === 'coast_gun'
               ? 'coast_gun'
               : 'tower';

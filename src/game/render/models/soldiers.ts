@@ -826,6 +826,25 @@ function binocularArms(): { arms: ArmBuild; muzzle: V3 } {
   });
 }
 
+/** O pouco que o explorador de 1939 leva: porta-mapas, estojo do binóculo e o lenço no pescoço (liso, na cor da nação). */
+function scoutKit(b: PartBuilder, a: PartBuilder, u: EpochArmy): void {
+  slab(b, 0.012, 0.1, 0.085, u.web, [-0.004, -0.03, 0.142], [0.1, Math.PI / 2, 0]);
+  slab(b, 0.016, 0.046, 0.09, u.webDark, [-0.004, 0.002, 0.15], [0.1, Math.PI / 2, 0]);
+  slab(b, 0.05, 0.062, 0.055, u.webDark, [0.052, -0.005, -0.128], [0, 0.9, 0]);
+  ring(a, [0.0, 0.338, 0], 0.066, 0.068, 0.017, '#ffffff', -0.12);
+  a.convex(
+    [
+      [0.064, 0.344, -0.024],
+      [0.064, 0.344, 0.024],
+      [0.088, 0.322, -0.018],
+      [0.088, 0.322, 0.018],
+      [0.108, 0.262, 0.004],
+      [0.092, 0.27, 0],
+    ],
+    '#ffffff',
+  );
+}
+
 /** Do punho à bola do ferrolho de cada arma da época (as medidas saem dos modelos em `epochSoldier.ts`). */
 const BOLT = {
   rifle: { reach: [0.028, 0.03, 0.05], throw: 0.075, lift: 0.034, secs: 0.74 },
@@ -882,6 +901,13 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
     case 'sniper':
       return def('marksman', -0.5, () => arms(MARKSMAN_HANDS, (b) => (u.war === 1 ? mannlicherRifle(b, RIFLE_BUTT) : mosinRifle(b, RIFLE_BUTT)), true));
     case 'scout':
+      if (u.war === 2)
+        // 1939: leve, com o estojo do binóculo no cinto, o porta-mapas e a corda enrolada; o fuzil vai nas costas
+        return def('binoculars', -1.15, glasses, (b, a) => {
+          slung(b);
+          scoutKit(b, a, u);
+        });
+      return def('binoculars', -1.15, glasses, slung);
     case 'spotter':
       return def('binoculars', -1.15, glasses, slung);
     case 'detector':

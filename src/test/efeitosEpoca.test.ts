@@ -48,7 +48,8 @@ describe('explosões da Grande Guerra', () => {
     expect(normal[1]).toBe(0);
     expect(war[1]).toBe(1);
     expect(war[0]!).toBeGreaterThan(normal[0]! * 2);
-  });
+    // ~2 s sozinho; com a máquina cheia, mais que o prazo padrão de 5 s
+  }, 20_000);
 
   it('bombardeio longo: as explosões rareiam sozinhas e nunca passam da capacidade', () => {
     const fx = new Effects(new THREE.Scene(), 300, 0, 'cinematic');

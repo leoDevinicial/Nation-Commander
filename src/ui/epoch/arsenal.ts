@@ -52,6 +52,10 @@ const UNIT_TEXT: Partial<Record<UnitType, Partial<Text>>> = {
 
 /** O que muda na descrição em 1939 (25/12), por cima do texto de 1914. */
 const UNIT_TEXT_1939: Partial<Record<UnitType, Partial<Text>>> = {
+  machine_gun: {
+    description:
+      'Dois soldados com a metralhadora pesada Browning M2, refrigerada a ar, sobre tripé. Atira em rajadas e segura a infantaria que vem de frente, mas só depois de montada, e só cobre um setor à frente. Parada, monta sozinha virada para onde andou por último; para andar, desmonta antes. O ponto fraco são os lados: quem dá a volta obriga a equipe a virar o tripé. Quase não fere veículos nem construções.',
+  },
   at_infantry: { description: 'Lança-rojão de ombro com escudo: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.' },
   special_forces: { description: 'Tropa de elite com fuzil automático: rápida, com visão longa e fogo contínuo. Ótima para reconhecimento e para destruir edifícios.' },
   rocket_artillery: {

@@ -18,7 +18,7 @@ import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, lathe, limb, paint
  * Cada país tem o seu capacete e a sua cor de farda (`ARMIES`). **Nenhum símbolo**, em lugar nenhum: a cor da nação vai
  * em faixas lisas (capacete, braçadeiras, mochila). Sem rosto, como todos os soldados do jogo: uma máscara lisa.
  */
-export type EpochHelmet = 'adrian' | 'brodie' | 'stahlhelm' | 'pot' | 'papakha' | 'kabalak' | 'slouch' | 'rogatywka' | 'kepi' | 'felt';
+export type EpochHelmet = 'adrian' | 'brodie' | 'stahlhelm' | 'pot' | 'papakha' | 'kabalak' | 'slouch' | 'rogatywka' | 'kepi' | 'felt' | 'knit';
 
 export interface EpochArmy {
   key: string;
@@ -145,6 +145,8 @@ const BRASS = paint('#77694a', 'metal');
 const SOLE = paint('#211c18', 'rubber');
 const CANVAS = paint('#847a5c', 'fabric');
 const FELT_BAG = paint('#6f6a52', 'fabric');
+/** Lã do gorro do explorador de 1939, igual em todos os países. */
+export const KNIT_CAP = paint('#8a7a5a', 'knit');
 const SIDES = 6;
 const FACET = { facet: true };
 const fine = () => modelDetail() !== 'standard';
@@ -934,6 +936,58 @@ function cover(b: PartBuilder, a: PartBuilder, u: EpochArmy): void {
       stripe(0.0895, 0.003, 0.0872, 0.032);
       peak(b, u.webDark);
       break;
+    case 'knit':
+      // gorro de tricô do explorador de 1939: justo na cabeça, a dobra canelada grossa e a ponta mole caída para trás
+      turned(
+        b,
+        [
+          [0.066, 0.012],
+          [0.07, 0.04],
+          [0.066, 0.066],
+          [0.054, 0.09],
+          [0.034, 0.108],
+          [0.014, 0.118],
+          [0, 0.119],
+        ],
+        c,
+        n,
+        (v) => {
+          const k = Math.max(0, (v.y - 0.05) / 0.07);
+          v.x -= 0.05 * k * k;
+          v.y -= 0.022 * k * k + 0.12 * k * Math.max(0, -v.x - 0.02);
+          v.z += 0.014 * k * k;
+        },
+      );
+      turned(
+        b,
+        [
+          [0.068, -0.022],
+          [0.0765, -0.018],
+          [0.079, -0.002],
+          [0.0765, 0.016],
+          [0.068, 0.02],
+        ],
+        shade(c, 0.74),
+        n * 2,
+        (v) => {
+          // canelado: um vértice sim, outro não; a dobra sobe na testa e cobre a nuca
+          const k = Math.round((Math.atan2(v.z, v.x) / (Math.PI * 2)) * n * 2) % 2 ? 0.95 : 1;
+          v.y += v.x * 0.14;
+          v.x *= k;
+          v.z *= k;
+        },
+      );
+      turned(
+        a,
+        [
+          [0.0715, 0.019],
+          [0.0735, 0.036],
+        ],
+        '#ffffff',
+        n,
+        (v) => void (v.y += v.x * 0.14),
+      );
+      break;
     case 'felt':
       turned(
         b,
@@ -996,7 +1050,7 @@ export function epochHead(u: EpochArmy): ModelLayers {
   const m = new THREE.Matrix4().compose(new THREE.Vector3(-0.004, 0.436, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.05)), new THREE.Vector3(1.04, 1.04, 1.02));
   b.merge(cb.build(), m);
   l.accent.merge(ca.build(), m);
-  if (fine())
+  if (fine() && u.helmet !== 'knit')
     // jugular de couro até o queixo
     tube(
       b,

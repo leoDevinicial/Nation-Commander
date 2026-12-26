@@ -27,6 +27,9 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**26/12 (Segunda Guerra: Browning M2 e Explorador; não publicar):** `docs/INFANTARIA_EPOCA.md`, última seção. Com isso o responsável fechou os modelos de 1939
+(cidade e indústria ficam os de 1914). Falta: sons (vários provisórios) e os testes em aparelho de verdade.
+
 **26/12 (Grande Guerra: equilíbrio da IA e fim do zepelim; não publicar):** hora, tamanho e revezamento das ofensivas em `PACE` (`docs/IA_GRANDE_GUERRA.md`, "Ritmo e
 equilíbrio"), IAs de ilha e península que não atacavam corrigidas, e os zepelins saem de serviço na virada (`docs/VEICULOS_EPOCA.md`, seção 11). Falta: o
 responsável jogar uma partida no Normal para sentir o ritmo, e os sons.

@@ -193,3 +193,19 @@ os países. Laje redonda de concreto aberta (sem o poço do de 1914), culatra la
 - Rosto facetado de pele, sem olho, sobrancelha nem boca, como o do atirador de 1939 (`epochSmock.face`). É a segunda exceção à
   regra (escolha minha, a confirmar com o responsável) dos soldados sem rosto: de máscara, um homem à paisana não passaria por ninguém.
 - Regras do espião iguais. O paletó e a calça usam o pano com molas (`TECIDO_DOS_TRAJES.md`).
+
+## Metralhadora e Explorador de 1939 (26/12, escolhas do responsável)
+**Browning M2 calibre .50** (`render/models/epochBrowning.ts`), na Equipe e no Ninho, igual para todos os países. Medidas da arma real: 1,65 m no
+total, cano de 1,14 m, 450 a 600 tiros por minuto (a rajada do jogo, `MG_BURST`, já dá uns 520).
+- Cano pesado à mostra, luva perfurada, caixa reta, manivela na direita, punhos de madeira, alça de carregar o cano, tripé com a barra entre as
+  pernas de trás, elos de metal e caixa de aço. Refrigerada a ar: sem vapor. A fita entra pela esquerda, então o municiador trabalha desse lado.
+- `MachineGunModel` ganhou `tripod`, `side`, `air` e `kick`: a `mgRig.ts` monta as duas armas com a mesma animação.
+- **Regras iguais** às da Vickers. Só mudam desenho, traçante (mais forte) e som. O tripé é mais alto que o de verdade, por causa da pose sentada.
+- No ninho, a lata de água sai e entram caixas de aço (`epochMgNest(2)`); na virada a dupla e o prédio são refeitos.
+- **Som provisório** (`browning_m2`): oito tiros únicos do acervo, mais graves. Falta a gravação própria.
+
+**Explorador** (desenho nosso, sem foto): farda do país com gorro de lã (`EpochHelmet` `knit`) no lugar do capacete, sem capote nem mochila, binóculo com
+estojo, porta-mapas, lenço liso na cor da nação e o M1 nas costas. Sem símbolo nem rosto; regras iguais.
+
+Prédios de cidade e de indústria: ficam os de 1914 também em 1939 (decisão do responsável, 26/12).
+Teste: `src/test/metralhadora.test.ts`.
