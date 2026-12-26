@@ -6,14 +6,14 @@ import { useNationalStore } from '../../state/useNationalStore.ts';
 import { prefersReducedMotion } from '../../lib/graphics.ts';
 import { useSettingsStore } from '../../state/useSettingsStore.ts';
 import { Frame } from '../components/Frame.tsx';
-import { prepareFilm } from './cinema.ts';
+import { markSceneSeen, prepareFilm } from './cinema.ts';
 import { EpochCinema } from './EpochCinema.tsx';
 import { EpochFacts } from './EpochFacts.tsx';
 import { EpochFlag, flagIdOf } from './EpochFlag.tsx';
 import { LAST, TURN_SECONDS, TurnFilm, stepAt } from './turnFilm.ts';
 import { say } from './historia.ts';
 import { TURN_LABELS, TURN_STEPS } from './turnScript.ts';
-import { endTurn, useTurnStore } from './turnStore.ts';
+import { endTurn, useMaySkip, useTurnStore } from './turnStore.ts';
 import { loadWorldMap } from './worldMap.ts';
 
 /**
@@ -110,6 +110,8 @@ function Film() {
   const [step, setStep] = useState(0);
   const [year, setYear] = useState(1914);
   const [failed, setFailed] = useState(false);
+  const maySkip = useMaySkip('map');
+  const cut = useRef(false);
 
   const finish = useCallback(() => {
     const live = useTurnStore.getState().phase === 'show';
@@ -121,8 +123,11 @@ function Film() {
 
   const skip = useCallback(() => {
     if (stepAt(clock.current).step === LAST) finish();
-    else clock.current = TURN_SECONDS;
-  }, [finish]);
+    else if (maySkip) {
+      cut.current = true;
+      clock.current = TURN_SECONDS;
+    }
+  }, [finish, maySkip]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -160,6 +165,7 @@ function Film() {
           film.draw(clock.current);
           const s = stepAt(clock.current);
           setStep(s.step);
+          if (s.step === LAST && !cut.current && useTurnStore.getState().phase === 'show') markSceneSeen('map');
           const [a, b] = [TURN_STEPS[Math.max(0, s.step - 1)]!.year, TURN_STEPS[Math.min(LAST - 1, s.step)]!.year];
           setYear(Math.round(a + (b - a) * Math.min(1, s.at / 1.3)));
           if (s.step === LAST && s.at > CARD_SECONDS) return finish();
@@ -210,9 +216,11 @@ function Film() {
               </div>
             </div>
           )}
-          <button className="ep-film-skip" onClick={skip}>
-            {say(TURN_LABELS.skip, lang)}
-          </button>
+          {maySkip && (
+            <button className="ep-film-skip" onClick={skip}>
+              {say(TURN_LABELS.skip, lang)}
+            </button>
+          )}
         </>
       ) : (
         <OwnNation from={from} to={to} onGo={finish} />

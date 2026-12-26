@@ -102,6 +102,33 @@ export function dropFilm(): void {
   ready = null;
 }
 
+// ------------------------------------------------------------ pular só depois da primeira vez
+
+/** O filme de arquivo e a cena do mapa que entra no lugar dele contam separado: quem só viu o mapa ainda não viu o filme. */
+export type Scene = 'film' | 'map';
+const seenKey = (s: Scene): string => `nc.virada.visto.${s}`;
+/** Sem armazenamento no navegador, vale para esta visita. */
+const seenNow = new Set<Scene>();
+
+export function sceneSeen(s: Scene): boolean {
+  if (seenNow.has(s)) return true;
+  try {
+    return localStorage.getItem(seenKey(s)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Só quando a cena chega ao fim sem ser pulada: fechar a página no meio não conta. */
+export function markSceneSeen(s: Scene): void {
+  seenNow.add(s);
+  try {
+    localStorage.setItem(seenKey(s), '1');
+  } catch {
+    // fica só na memória
+  }
+}
+
 // ------------------------------------------------------------ facetas brancas da passagem
 
 export interface Facet {

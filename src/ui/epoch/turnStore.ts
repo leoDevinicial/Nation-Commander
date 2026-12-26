@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { create } from 'zustand';
-import type { MatchStartInfo } from '../../../shared/protocol.ts';
+import { EPOCH_TURN, type MatchStartInfo } from '../../../shared/protocol.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
+import { sceneSeen, type Scene } from './cinema.ts';
 
 /**
  * Virada de 1914 para 1939 na tela (25/12; a partida fica parada no servidor, `Room.startEpochTurn`). `choice`: o jogador
@@ -10,6 +12,7 @@ import { useAppStore } from '../../state/useAppStore.ts';
 export interface TurnState {
   phase: 'choice' | 'show' | 'replay' | null;
   options: string[];
+  /** Prazo da fase: da escolha, ou de quando a partida volta mesmo com o filme na tela. */
   until: number;
   /** País do jogador antes e depois. */
   from: string;
@@ -24,6 +27,22 @@ const NONE: TurnState = { phase: null, options: [], until: 0, from: '', to: '', 
 export const useTurnStore = create<TurnState>(() => NONE);
 export const endTurn = (): void => useTurnStore.setState(NONE);
 
+/**
+ * Pular só da segunda vez em diante (26/12, decisão do responsável). A exceção é a partida já ter voltado (aba escondida,
+ * rede lenta): ninguém fica preso no filme com o país em jogo.
+ */
+export function useMaySkip(scene: Scene): boolean {
+  const { phase, until } = useTurnStore();
+  const [seen] = useState(() => sceneSeen(scene));
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (phase !== 'show') return;
+    const id = setTimeout(() => setLate(true), Math.max(0, until - Date.now()));
+    return () => clearTimeout(id);
+  }, [phase, until]);
+  return phase === 'replay' || seen || late;
+}
+
 /** A tela já está coberta quando os países trocam: a pele da interface muda sem ninguém ver a troca. */
 const COVER_MS = 700;
 
@@ -35,7 +54,7 @@ export function epochTurn(players: { slot: number; countryId: string }[], day: n
   const match = useAppStore.getState().match;
   if (!match) return;
   const mine = (list: readonly { slot: number; countryId: string }[]) => list.find((p) => p.slot === match.yourSlot)?.countryId ?? '';
-  useTurnStore.setState({ ...NONE, phase: 'show', from: mine(match.players), to: mine(players) });
+  useTurnStore.setState({ ...NONE, phase: 'show', until: Date.now() + EPOCH_TURN.showMs, from: mine(match.players), to: mine(players) });
   setTimeout(() => {
     const now = useAppStore.getState().match;
     if (now?.seed === match.seed) useAppStore.setState({ match: withCountries(now, players, day) });

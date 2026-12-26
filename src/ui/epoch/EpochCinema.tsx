@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { audio } from '../../game/audio/AudioService.ts';
 import { useLangStore } from '../../i18n/index.ts';
 import { gameClient } from '../../net/client.ts';
-import { CUES, FACETS, FILM_SOUND, GRAIN_END, STALL_MS, STILL, cueAt, drawFacets, dropFilm, facetsFor, takeFilm, type Facet } from './cinema.ts';
+import { CUES, FACETS, FILM_SOUND, GRAIN_END, STALL_MS, STILL, cueAt, drawFacets, dropFilm, facetsFor, markSceneSeen, takeFilm, type Facet } from './cinema.ts';
 import { say } from './historia.ts';
 import { TURN_LABELS } from './turnScript.ts';
-import { endTurn, useTurnStore } from './turnStore.ts';
+import { endTurn, useMaySkip, useTurnStore } from './turnStore.ts';
 
 /**
  * O filme da virada (25/12): imagens de arquivo de 1918 a 1939 que viram low poly e se abrem na capital do jogador. Se o
@@ -20,8 +20,13 @@ export function EpochCinema({ onFail }: { onFail: () => void }) {
   const [cue, setCue] = useState(-1);
   const [part, setPart] = useState<'grain' | 'clean' | 'facets' | 'open'>('grain');
 
+  const maySkip = useMaySkip('film');
+  const cut = useRef(false);
+
+  /** Direto às facetas: o jogador pulou ou o vídeo travou no meio. */
   const skip = useCallback(() => {
     if (clock.current >= FACETS.from) return;
+    cut.current = true;
     clock.current = FACETS.from;
     video.current?.pause();
     audio.endFilm(0.5);
@@ -34,12 +39,12 @@ export function EpochCinema({ onFail }: { onFail: () => void }) {
       e.stopPropagation();
       if (e.code === 'Escape' || (e.code === 'Space' && !(e.target instanceof HTMLButtonElement))) {
         e.preventDefault();
-        skip();
+        if (maySkip) skip();
       }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [skip]);
+  }, [skip, maySkip]);
 
   useEffect(() => {
     const v = video.current!;
@@ -90,6 +95,7 @@ export function EpochCinema({ onFail }: { onFail: () => void }) {
       if (!opened && useTurnStore.getState().still !== still) useTurnStore.setState({ still });
       if (t >= FACETS.from) {
         if (!facets.length) {
+          if (!cut.current) markSceneSeen('film');
           const k = Math.min(1.5, devicePixelRatio);
           c.width = Math.round(innerWidth * k);
           c.height = Math.round(innerHeight * k);
@@ -139,7 +145,7 @@ export function EpochCinema({ onFail }: { onFail: () => void }) {
         </div>
       )}
       <canvas ref={canvas} aria-hidden />
-      {(part === 'grain' || part === 'clean') && (
+      {maySkip && (part === 'grain' || part === 'clean') && (
         <button className="ep-film-skip" onClick={skip}>
           {say(TURN_LABELS.skip, lang)}
         </button>

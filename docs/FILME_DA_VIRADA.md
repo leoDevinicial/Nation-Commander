@@ -15,6 +15,8 @@ Publicado em 26/12 (3.0.0).
 - Som pelo `AudioService` (`beginFilm`, `syncFilm`, `endFilm`): o jogo cala, o som segue o vídeo e a cauda acaba já dentro da partida. Obedece ao
   mudo, à música desligada (M) e aos volumes geral e da música. O vídeo é mudo de propósito: assim toca sem toque novo no celular.
 - A cena 3D não é desenhada entre 6 e 54 s (`STILL`): as tropas trocam de época antes disso e tudo está pronto na volta.
+- **Pular só da segunda vez em diante** (26/12, decisão do responsável; `useMaySkip`, `sceneSeen`/`markSceneSeen`): na primeira não há botão e Esc e Espaço não fazem nada.
+  Conta como visto quem chega ao fim, por navegador (`localStorage`; filme e cena do mapa separados). Exceção: passados os 95 s a partida já voltou, e aí dá para sair.
 - Pular: botão, Esc ou Espaço vão direto às facetas. A partida só volta quando todos terminam ou em 95 s (`EPOCH_TURN.showMs`).
 - Sem vídeo (erro, ou 8 s sem começar) ou com movimento reduzido, entra a cena do mapa-múndi de antes. É ela também o "Rever de 1914 a 1939".
 - `prepareFilm()` baixa o filme antes da hora. É chamado no primeiro aviso do armistício (`EpochCountdown.tsx`, quase 4 min antes) e na escolha Áustria/Hungria.

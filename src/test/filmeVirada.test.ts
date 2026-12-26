@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EPOCH_TURN } from '../../shared/protocol.ts';
 import { CUES, FACETS, FILM_END, STALL_MS, STILL, cueAt, facetAlpha, facetsFor } from '../ui/epoch/cinema.ts';
 
@@ -49,5 +49,39 @@ describe('filme da virada (1914 → 1939)', () => {
     expect(STILL.to).toBeLessThan(FACETS.from);
     expect(FACETS.full).toBeLessThan(FILM_END);
     expect(EPOCH_TURN.showMs).toBeGreaterThan(FACETS.gone * 1000 + 2 * STALL_MS);
+  });
+});
+
+describe('pular o filme da virada', () => {
+  const store = new Map<string, string>();
+  beforeEach(() => {
+    store.clear();
+    vi.resetModules();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('só depois de visto uma vez, e continua valendo na visita seguinte', async () => {
+    const a = await import('../ui/epoch/cinema.ts');
+    expect(a.sceneSeen('film')).toBe(false);
+    a.markSceneSeen('film');
+    expect(a.sceneSeen('film')).toBe(true);
+    vi.resetModules();
+    const b = await import('../ui/epoch/cinema.ts');
+    expect(b.sceneSeen('film')).toBe(true);
+  });
+
+  it('quem só viu a cena do mapa ainda não viu o filme', async () => {
+    const { markSceneSeen, sceneSeen } = await import('../ui/epoch/cinema.ts');
+    markSceneSeen('map');
+    expect(sceneSeen('film')).toBe(false);
+  });
+
+  it('sem armazenamento no navegador, vale para a visita e não quebra', async () => {
+    vi.stubGlobal('localStorage', undefined);
+    const { markSceneSeen, sceneSeen } = await import('../ui/epoch/cinema.ts');
+    expect(sceneSeen('film')).toBe(false);
+    markSceneSeen('film');
+    expect(sceneSeen('film')).toBe(true);
   });
 });
