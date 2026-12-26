@@ -27,10 +27,10 @@ type Craft = AirView['aircraft'][number];
 /** Altura do voo (os aviões cruzam a 10). */
 export const AIRSHIP_ALT = 15.5;
 /**
- * Tamanho no céu (26/12): quase o dobro do que cabe no galpão. Ele sai do hangar na medida da porta e cresce enquanto sobe, como o
+ * Tamanho no céu (26/12): o dobro do que cabe no galpão. Ele sai do hangar na medida da porta e cresce enquanto sobe, como o
  * Handley Page na corrida (`HANDLEY_PAD`); na volta, encolhe na descida. Só o desenho: alcance, vida e mira são do servidor.
  */
-export const AIRSHIP_BIG = 1.9;
+export const AIRSHIP_BIG = 2;
 export const airshipSize = (alt: number): number => 1 + (AIRSHIP_BIG - 1) * smooth(4, AIRSHIP_ALT - 1.5, alt);
 /** Rumo na amarração: proa para a boca do hangar (+z). */
 const MOOR_HEADING = Math.PI / 2;

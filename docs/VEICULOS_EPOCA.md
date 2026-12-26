@@ -500,5 +500,5 @@ Pedido do responsável. Só visual: nenhuma regra, raio, alcance ou vida mudou.
   direita engata a marcha. O tronco cede na curva, na arrancada e nos solavancos, e a cabeça olha para onde o carro vai (na ré, para trás).
 - **Tamanho:** `enlarge` (`models/enlarge.ts`) amplia em 1,3 (`EPOCH_VEHICLE_SIZE`) os veículos de terra da época, com todos os pontos (canos, rodas, esteiras, engate).
   `UnitModel.size` diz a ampliação: código com medida fixa em veículo da época precisa multiplicar por ela. Navios e aviões não mudam.
-- **Zepelim:** `AIRSHIP_BIG` (1,9) no céu; a escala vem da altura (`airshipSize`), 1 no galpão e no mastro. Voa a 15,5, com volta maior sobre o alvo.
+- **Zepelim:** `AIRSHIP_BIG` (2,0; pedido do responsável) no céu; a escala vem da altura (`airshipSize`), 1 no galpão e no mastro. Voa a 15,5, com volta maior sobre o alvo.
 - Testes: `src/test/motoristas.test.ts` e `zepelimEpoca.test.ts`.
