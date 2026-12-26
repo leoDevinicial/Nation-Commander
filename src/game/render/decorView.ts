@@ -35,6 +35,14 @@ export class DecorView {
   private readonly boxes: Float32Array;
   /** Classe atual de cada bloco (todos visíveis até o primeiro recorte). */
   readonly cls: Uint8Array;
+  /** Os blocos que ninguém vê também vão para o buffer, depois de todos os outros (a sonda de ambiente olha em volta inteira). */
+  rest = false;
+
+  setRest(on: boolean): void {
+    if (on === this.rest) return;
+    this.rest = on;
+    this.sphereDirty = true;
+  }
   private readonly next: Uint8Array;
   private readonly box = new THREE.Box3();
   private readonly mirrored = new THREE.Box3();
@@ -91,7 +99,7 @@ export class DecorView {
       const a = this.boxes;
       for (let c = 0; c < this.cls.length; c++) {
         const o = c * 6;
-        if (this.cls[c] === DecorClass.None || !(a[o]! <= a[o + 3]!)) continue;
+        if ((this.cls[c] === DecorClass.None && !this.rest) || !(a[o]! <= a[o + 3]!)) continue;
         this.box.min.set(a[o]!, a[o + 1]!, a[o + 2]!);
         this.box.max.set(a[o + 3]!, a[o + 4]!, a[o + 5]!);
         this.union.union(this.box);
@@ -177,20 +185,20 @@ export class DecorView {
 }
 
 /**
- * Quantas instâncias (do começo do buffer) o passe desenha: `counts` = [classe 0, classes 0–1, todas as visíveis].
+ * Quantas instâncias (do começo do buffer) o passe desenha: `counts` = [classe 0, classes 0–1, classes 0–2, tudo].
  * `main` é a câmera do jogo e `mirror` a câmera do reflexo da água; qualquer outra vista desenha todas as visíveis.
  */
-export function countFor(camera: THREE.Camera, main: THREE.Camera | null, mirror: THREE.Camera | null, counts: readonly [number, number, number]): number {
-  if (camera === main) return counts[0];
-  if (camera === mirror) return counts[1];
-  return counts[2];
+export function countFor(camera: THREE.Camera, main: THREE.Camera | null, mirror: THREE.Camera | null, counts: readonly number[]): number {
+  if (camera === main) return counts[0]!;
+  if (camera === mirror) return counts[1]!;
+  return counts[3] ?? counts[2]!;
 }
 
 /**
  * Copia as instâncias visíveis para o começo de `dst` (matrizes, 16 números) e `dstC` (cores, 3), na ordem das classes
  * dos blocos: primeiro as que a câmera vê, depois as que só o reflexo vê, depois as que só a sombra alcança. As
- * escondidas (sob prédios, rareadas pelo KGPS) e as dos blocos que ninguém vê ficam de fora. Devolve os prefixos
- * [classe 0, classes 0–1, todas as visíveis].
+ * escondidas (sob prédios, rareadas pelo KGPS) e as dos blocos que ninguém vê ficam de fora. Com `rest`, as dos blocos
+ * que ninguém vê vão no fim. Devolve os prefixos [classe 0, classes 0–1, classes 0–2, tudo o que está no buffer].
  */
 export function compactInstances(
   base: Float32Array,
@@ -200,25 +208,29 @@ export function compactInstances(
   cls: Uint8Array,
   dst: Float32Array,
   dstC: Float32Array | null,
-): [number, number, number] {
+  rest = false,
+): [number, number, number, number] {
   const n = hidden.length;
   let c0 = 0;
   let c1 = 0;
   let c2 = 0;
+  let c3 = 0;
   for (let i = 0; i < n; i++) {
     if (hidden[i]) continue;
     const k = cls[chunk[i]!];
     if (k === DecorClass.Main) c0++;
     else if (k === DecorClass.Mirror) c1++;
     else if (k === DecorClass.Other) c2++;
+    else if (rest) c3++;
   }
   let o0 = 0;
   let o1 = c0;
   let o2 = c0 + c1;
+  let o3 = o2 + c2;
   for (let i = 0; i < n; i++) {
     if (hidden[i]) continue;
     const k = cls[chunk[i]!];
-    const j = k === DecorClass.Main ? o0++ : k === DecorClass.Mirror ? o1++ : k === DecorClass.Other ? o2++ : -1;
+    const j = k === DecorClass.Main ? o0++ : k === DecorClass.Mirror ? o1++ : k === DecorClass.Other ? o2++ : rest ? o3++ : -1;
     if (j < 0) continue;
     // cópia à mão: sem `subarray`, nenhum objeto novo por instância (nada para o coletor de lixo)
     const si = i * 16;
@@ -230,5 +242,5 @@ export function compactInstances(
       dstC[j * 3 + 2] = colors[i * 3 + 2]!;
     }
   }
-  return [c0, c0 + c1, c0 + c1 + c2];
+  return [c0, c0 + c1, c0 + c1 + c2, c0 + c1 + c2 + c3];
 }

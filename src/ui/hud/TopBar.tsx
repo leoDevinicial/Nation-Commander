@@ -3,7 +3,7 @@ import { useTutorialStore } from '../../state/useTutorialStore.ts';
 import { GAME_SPEEDS } from '../../../shared/protocol.ts';
 import { DIFFICULTY, prepTicks } from '../../../shared/sim/difficulty.ts';
 import { ERAS, type Era } from '../../../shared/sim/eras.ts';
-import { GOODS, VICTORY, POP_ABSOLUTE_CAP, RESOURCE_LABELS, RESOURCE_TYPES, STORAGE_LABEL, TICK_RATE, isGem } from '../../../shared/sim/config.ts';
+import { GOODS, VICTORY, POP_ABSOLUTE_CAP, RESOURCE_LABELS, RESOURCE_TYPES, STORAGE_LABEL, TICK_RATE, isGem, type ResourceType } from '../../../shared/sim/config.ts';
 import { RESOURCE_STYLE, ResourceIcon } from '../components/Resources.tsx';
 import { Frame } from '../components/Frame.tsx';
 import { countryCode, countryName } from '../../../shared/data/countries.ts';
@@ -18,7 +18,7 @@ import { formatDate, formatDuration, formatPct } from '../../lib/format.ts';
 import { FullscreenButton } from '../components/FullscreenButton.tsx';
 import { ScrollStrip } from '../components/ScrollStrip.tsx';
 import { useNationalStore } from '../../state/useNationalStore.ts';
-import { useState, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { MoneyChip, MoneyPopover, ProductionChip, ProductionPopover, type TopBarPopover } from './TopBarExtras.tsx';
 import { PerfChip, PerfPopover } from './PerfPanel.tsx';
 import { NetChip, NetPopover } from './NetPanel.tsx';
@@ -33,10 +33,7 @@ const EMPTY: never[] = [];
 const NO_LOCKS: readonly string[] = [];
 
 export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRuntime; onMenu: () => void; canControlSpeed: boolean }) {
-  const players = useHudStore((s) => s.players);
   const mySlot = useHudStore((s) => s.mySlot);
-  const tick = useHudStore((s) => s.tick);
-  const victory = useHudStore((s) => s.victory);
   const paused = useHudStore((s) => s.paused);
   const pausedBy = useHudStore((s) => s.pausedBy);
   const speed = useHudStore((s) => s.speed);
@@ -44,12 +41,12 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
   const showFps = useSettingsStore((s) => s.showFps);
   const closeUp = useHudStore((s) => s.closeUp);
   const roster = useAppStore((s) => s.match?.players ?? EMPTY);
-  const sandbox = useAppStore((s) => s.match?.mode === 'sandbox');
-  const difficulty = useAppStore((s) => s.match?.difficulty ?? 'normal');
-  const prep = prepTicks(difficulty);
   const connStatus = useAppStore((s) => s.connStatus);
   const connDetail = useAppStore((s) => s.connDetail);
-  const me = players.find((p) => p.slot === mySlot);
+  // só o que a barra mostra (26/12): os números que mudam a cada atualização vivem em `ResourceStrip` e `OpClock`
+  const eras = useHudStore((s) => !!s.players.find((p) => p.slot === mySlot)?.eras);
+  const era = useHudStore((s) => s.players.find((p) => p.slot === mySlot)?.era ?? 1) as Era;
+  const advance = useHudStore((s) => s.players.find((p) => p.slot === mySlot)?.eraAdvance);
   const date = useNationalStore((s) => s.date);
   const nation = useNationalStore((s) => s.nations.find((n) => n.slot === mySlot));
   const panelOpen = useNationalStore((s) => s.panelOpen);
@@ -72,7 +69,6 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
   const toggle = (p: Exclude<TopBarPopover, null>) => setPop((cur) => (cur === p ? null : p));
 
   const myCountry = roster.find((p) => p.slot === mySlot)?.countryId ?? '';
-  const era = (me?.era ?? 1) as Era;
   const approval = nation?.approval;
 
   return (
@@ -87,7 +83,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
       <div className={`lg:contents ${more ? 'max-lg:absolute max-lg:top-[calc(100%+5px)] max-lg:left-0 max-lg:z-10 max-lg:flex max-lg:h-11 max-lg:gap-1.5' : 'max-lg:hidden'}`}>
       <Frame className="pointer-events-auto shrink-0 lg:order-1" innerClassName={`flex items-center gap-2 pr-2.5 pl-2 ${solid} sm:gap-2.5 sm:pr-3`}>
         {epoch ? (
-          <EpochPlate epoch={epoch} slot={mySlot} countryId={myCountry} approval={approval} advance={me?.eraAdvance} />
+          <EpochPlate epoch={epoch} slot={mySlot} countryId={myCountry} approval={approval} advance={advance} />
         ) : (
           <>
         <span
@@ -107,11 +103,11 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
           <span className="nc-title hidden max-w-[9rem] truncate text-base leading-none min-[1800px]:block" translate="no">
             {countryName(myCountry)}
           </span>
-          {me?.eras && <EraChip era={era} advance={me.eraAdvance} />}
+          {eras && <EraChip era={era} advance={advance} />}
         </div>
-        {me?.eras && (
+        {eras && (
           <span className="lg:hidden">
-            <EraChip era={era} advance={me.eraAdvance} />
+            <EraChip era={era} advance={advance} />
           </span>
         )}
         {approval !== undefined && (
@@ -138,121 +134,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
         innerClassName="flex"
       >
         {/* 16/11: o que não cabe rola com a roda do mouse, por arrasto ou pelas setas nas bordas (antes só pelo teclado) */}
-        <ScrollStrip className="h-full flex-1" innerClassName="flex h-full items-center gap-0 pr-3 pl-1.5">
-        {sandbox && (
-          <span className="shrink-0 pr-2">
-            <SandboxChip open={pop === 'sandbox'} onToggle={() => toggle('sandbox')} />
-          </span>
-        )}
-        {/* Sandbox: sem economia na tela (recursos ilimitados) */}
-        {!sandbox && <MoneyChip open={pop === 'money'} onToggle={() => toggle('money')} />}
-        {!sandbox &&
-          RESOURCE_TYPES.map((r) => {
-            const have = Math.floor(me?.resources?.[r] ?? 0);
-            const cap = me?.capacity?.[r] ?? 0;
-            const net = me?.income?.[r] ?? 0;
-            const full = cap > 0 && have >= cap;
-            const alarm = (r === 'food' && me?.hungry) || (r === 'oil' && me?.noFuel);
-            // gemas (2.5.0): só aparecem depois da primeira extração (a maioria dos países nunca terá)
-            if (isGem(r) && have <= 0 && Math.abs(net) < 1e-6) return null;
-            return (
-              <BarItem
-                key={r}
-                label={RESOURCE_LABELS[r]}
-                icon={<ResourceIcon type={r} size={15} />}
-                title={`${RESOURCE_LABELS[r]}: ${have} de ${cap} (guardado em: ${STORAGE_LABEL[r]}). Saldo: ${net >= 0 ? '+' : ''}${net.toFixed(2)}/s${full ? ' — CHEIO: a produção pausa' : ''}${isGem(r) ? '\nBem de luxo: rende pouco no país; o lucro vem da venda no Terminal Comercial (mercado mundial ou outras nações)' : ''}${r === 'oil' ? `\nVeículos e navios gastam petróleo ao andar (o Combustível da Refinaria sai primeiro)${me?.noFuel ? ' — SEM COMBUSTÍVEL: andam a meia velocidade' : ''}` : ''}`}
-                fill={cap > 0 ? have / cap : undefined}
-                fillColor={full ? 'var(--color-signal-amber)' : RESOURCE_STYLE[r].color}
-                valueClass={full ? 'text-signal-amber' : alarm ? 'text-red-300' : ''}
-                extra={
-                  <span className={`hidden text-[10px] min-[1800px]:inline ${net < 0 ? 'text-red-300' : 'text-signal-green'}`}>
-                    {net >= 0 ? '+' : ''}
-                    {net.toFixed(1)}
-                  </span>
-                }
-              >
-                {have}
-              </BarItem>
-            );
-          })}
-        {!sandbox && me?.power && <PowerChip power={me.power} />}
-        {!sandbox && me?.goods && (me.goods.fuel > 0 || me.goods.steel > 0 || me.goods.cap > GOODS.baseCap) && (
-          <BarItem
-            label="Bens"
-            icon={<EpochOr name="goods"><Fuel size={15} color="#c9a26b" aria-hidden /></EpochOr>}
-            title={`Bens industriais (cadeias produtivas), até ${me.goods.cap} de cada: ${GOODS.label.fuel} ${me.goods.fuel} (Refinaria, substitui petróleo) · ${GOODS.label.steel} ${me.goods.steel} (Siderúrgica, substitui ferro). Cada unidade poupa ${GOODS.saves} do recurso bruto na produção de veículos e aeronaves, nas missões aéreas e no deslocamento de veículos e navios.`}
-          >
-            {me.goods.fuel}
-            <span className="px-1 text-ink-600">·</span>
-            {me.goods.steel}
-          </BarItem>
-        )}
-        {!sandbox && me?.population && (
-          <BarItem
-            label="População"
-            icon={<EpochOr name="people"><Users size={15} className="text-ink-300" aria-hidden /></EpochOr>}
-            title={`População ${me.population.total}/${me.population.cap} (teto nacional ${POP_ABSOLUTE_CAP}). Cidadãos: ${me.population.citizens} (${me.population.employed} empregados${me.population.builders ? `, ${me.population.builders} em obras` : ''}, ${me.population.idle} ociosos) · Recrutas na reserva: ${me.population.recruits} (+${me.population.queuedRecruits} em alistamento no quartel) · Militares: ${me.population.military} em campo, ${me.population.queuedMilitary} em formação · Cidadãos em formação: ${me.population.queuedCitizens}`}
-            valueClass={me.population.total >= me.population.cap ? 'text-brass-400' : ''}
-          >
-            {me.population.total}
-            <span className="text-ink-400">/{me.population.cap}</span>
-          </BarItem>
-        )}
-        {!sandbox && me?.knowledge !== undefined && (
-          <BarItem
-            label="Conhecimento"
-            icon={<EpochOr name="knowledge"><Brain size={15} color="#b9a4f2" aria-hidden /></EpochOr>}
-            title={`Pontos de conhecimento: ${me.knowledge}. Formados por Escolas e Universidades (uma de cada por cidade, com trabalhadores e luz); pagam as pesquisas militares e nacionais junto com o US$ do caixa.`}
-            ariaLabel={`Conhecimento: ${me.knowledge} pontos`}
-          >
-            {me.knowledge}
-          </BarItem>
-        )}
-        <ProductionChip open={pop === 'production'} onToggle={() => toggle('production')} />
-        {victory.map((v) => {
-          const mine = v.slot === mySlot;
-          const pct = Math.round(v.progress * 100);
-          const good = mine === (v.kind === 'territory');
-          const text =
-            v.kind === 'territory'
-              ? `${mine ? 'Nosso' : 'Inimigo:'} domínio territorial — ${pct}% dos ${VICTORY.territorySeconds / 60} min para a vitória (controle ≥ ${Math.round(VICTORY.territoryShare * 100)}% do território reivindicado)`
-              : `${mine ? 'Nossa' : 'Inimigo:'} crise política — ${pct}% dos ${VICTORY.politicalDays} dias até a queda do governo (estabilidade abaixo de ${VICTORY.politicalStability})`;
-          return (
-            <BarItem
-              key={`${v.kind}-${v.slot}`}
-              label={v.kind === 'territory' ? 'Domínio' : 'Crise'}
-              icon={v.kind === 'territory' ? <EpochOr name="flag"><Map size={15} aria-hidden /></EpochOr> : <EpochOr name="scale"><Scale size={15} aria-hidden /></EpochOr>}
-              title={text}
-              fill={v.progress}
-              fillColor={good ? 'var(--color-signal-green)' : 'var(--color-signal-red)'}
-              valueClass={good ? 'text-signal-green' : 'text-red-300'}
-            >
-              {pct}%
-            </BarItem>
-          );
-        })}
-        {!sandbox && tick < prep && (
-          <BarItem
-            label="Preparo"
-            icon={<EpochOr name="shield"><ShieldCheck size={15} className="text-emerald-300" aria-hidden /></EpochOr>}
-            title={`Período de preparo (${DIFFICULTY[difficulty].label}): os governos de IA não declaram guerra nem lançam ofensivas.${DIFFICULTY[difficulty].harassment ? ' Podem provocar incidentes de fronteira com poucas tropas.' : ''} Use para montar a economia e as defesas.`}
-            valueClass="text-emerald-300"
-          >
-            {formatDuration(Math.ceil((prep - tick) / TICK_RATE))}
-          </BarItem>
-        )}
-        <div className="ml-auto hidden items-center gap-3 pl-3 min-[2200px]:flex">
-          {roster.map((p) => (
-            <span key={p.slot} className="flex items-center gap-1.5 text-xs" translate="no">
-              <span className="inline-block h-2.5 w-2.5" style={{ background: factionColor(p.slot) }} aria-hidden />
-              <span className={players.find((x) => x.slot === p.slot)?.defeated ? 'text-ink-400 line-through' : ''}>
-                {p.name}
-                {p.slot === mySlot && ' (você)'}
-              </span>
-            </span>
-          ))}
-        </div>
-        </ScrollStrip>
+        <ResourceStrip pop={pop} toggle={toggle} />
       </Frame>
       {epoch > 0 && <div className="ep-gap lg:order-2" aria-hidden />}
 
@@ -272,13 +154,13 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
                 {localDate(`${epDate.day} ${epDate.month} ${epDate.year}`, lang)}
               </span>
               <span className="flex items-center gap-2">
-                <span className="nc-num mt-0.5 text-[10px] text-ink-300">{formatDuration(Math.floor(tick / TICK_RATE))}</span>
+                <span className="nc-num mt-0.5 text-[10px] text-ink-300"><OpClock /></span>
                 {sky && <SkyChip sky={sky} />}
               </span>
             </>
           ) : (
             <>
-              <span className="nc-num text-base leading-none font-bold sm:text-lg">{formatDuration(Math.floor(tick / TICK_RATE))}</span>
+              <span className="nc-num text-base leading-none font-bold sm:text-lg"><OpClock /></span>
               {sky && <SkyChip sky={sky} />}
             </>
           )}
@@ -404,6 +286,145 @@ function EraChip({ era, advance }: { era: Era; advance?: { to: number; progress:
       {advance && <span className="nc-num font-medium tracking-normal">→ {Math.round(advance.progress * 100)}%</span>}
     </span>
   );
+}
+
+/** Faixa de recursos e indicadores: a única parte da barra que acompanha cada atualização do servidor. */
+function ResourceStrip({ pop, toggle }: { pop: TopBarPopover; toggle: (p: Exclude<TopBarPopover, null>) => void }) {
+  const players = useHudStore((s) => s.players);
+  const mySlot = useHudStore((s) => s.mySlot);
+  const secs = useHudStore((s) => Math.floor(s.tick / TICK_RATE));
+  const victory = useHudStore((s) => s.victory);
+  const roster = useAppStore((s) => s.match?.players ?? EMPTY);
+  const sandbox = useAppStore((s) => s.match?.mode === 'sandbox');
+  const difficulty = useAppStore((s) => s.match?.difficulty ?? 'normal');
+  const prep = prepTicks(difficulty);
+  const me = players.find((p) => p.slot === mySlot);
+  return (
+    <ScrollStrip className="h-full flex-1" innerClassName="flex h-full items-center gap-0 pr-3 pl-1.5">
+    {sandbox && (
+      <span className="shrink-0 pr-2">
+        <SandboxChip open={pop === 'sandbox'} onToggle={() => toggle('sandbox')} />
+      </span>
+    )}
+    {/* Sandbox: sem economia na tela (recursos ilimitados) */}
+    {!sandbox && <MoneyChip open={pop === 'money'} onToggle={() => toggle('money')} />}
+    {!sandbox &&
+      RESOURCE_TYPES.map((r) => {
+        const have = Math.floor(me?.resources?.[r] ?? 0);
+        const cap = me?.capacity?.[r] ?? 0;
+        const net = me?.income?.[r] ?? 0;
+        // gemas (2.5.0): só aparecem depois da primeira extração (a maioria dos países nunca terá)
+        if (isGem(r) && have <= 0 && Math.abs(net) < 1e-6) return null;
+        return <ResourceItem key={r} type={r} have={have} cap={cap} net={Math.round(net * 1000) / 1000} hungry={r === 'food' && !!me?.hungry} noFuel={r === 'oil' && !!me?.noFuel} />;
+      })}
+    {!sandbox && me?.power && <PowerChip power={me.power} />}
+    {!sandbox && me?.goods && (me.goods.fuel > 0 || me.goods.steel > 0 || me.goods.cap > GOODS.baseCap) && (
+      <BarItem
+        label="Bens"
+        icon={<EpochOr name="goods"><Fuel size={15} color="#c9a26b" aria-hidden /></EpochOr>}
+        title={`Bens industriais (cadeias produtivas), até ${me.goods.cap} de cada: ${GOODS.label.fuel} ${me.goods.fuel} (Refinaria, substitui petróleo) · ${GOODS.label.steel} ${me.goods.steel} (Siderúrgica, substitui ferro). Cada unidade poupa ${GOODS.saves} do recurso bruto na produção de veículos e aeronaves, nas missões aéreas e no deslocamento de veículos e navios.`}
+      >
+        {me.goods.fuel}
+        <span className="px-1 text-ink-600">·</span>
+        {me.goods.steel}
+      </BarItem>
+    )}
+    {!sandbox && me?.population && (
+      <BarItem
+        label="População"
+        icon={<EpochOr name="people"><Users size={15} className="text-ink-300" aria-hidden /></EpochOr>}
+        title={`População ${me.population.total}/${me.population.cap} (teto nacional ${POP_ABSOLUTE_CAP}). Cidadãos: ${me.population.citizens} (${me.population.employed} empregados${me.population.builders ? `, ${me.population.builders} em obras` : ''}, ${me.population.idle} ociosos) · Recrutas na reserva: ${me.population.recruits} (+${me.population.queuedRecruits} em alistamento no quartel) · Militares: ${me.population.military} em campo, ${me.population.queuedMilitary} em formação · Cidadãos em formação: ${me.population.queuedCitizens}`}
+        valueClass={me.population.total >= me.population.cap ? 'text-brass-400' : ''}
+      >
+        {me.population.total}
+        <span className="text-ink-400">/{me.population.cap}</span>
+      </BarItem>
+    )}
+    {!sandbox && me?.knowledge !== undefined && (
+      <BarItem
+        label="Conhecimento"
+        icon={<EpochOr name="knowledge"><Brain size={15} color="#b9a4f2" aria-hidden /></EpochOr>}
+        title={`Pontos de conhecimento: ${me.knowledge}. Formados por Escolas e Universidades (uma de cada por cidade, com trabalhadores e luz); pagam as pesquisas militares e nacionais junto com o US$ do caixa.`}
+        ariaLabel={`Conhecimento: ${me.knowledge} pontos`}
+      >
+        {me.knowledge}
+      </BarItem>
+    )}
+    <ProductionChip open={pop === 'production'} onToggle={() => toggle('production')} />
+    {victory.map((v) => {
+      const mine = v.slot === mySlot;
+      const pct = Math.round(v.progress * 100);
+      const good = mine === (v.kind === 'territory');
+      const text =
+        v.kind === 'territory'
+          ? `${mine ? 'Nosso' : 'Inimigo:'} domínio territorial — ${pct}% dos ${VICTORY.territorySeconds / 60} min para a vitória (controle ≥ ${Math.round(VICTORY.territoryShare * 100)}% do território reivindicado)`
+          : `${mine ? 'Nossa' : 'Inimigo:'} crise política — ${pct}% dos ${VICTORY.politicalDays} dias até a queda do governo (estabilidade abaixo de ${VICTORY.politicalStability})`;
+      return (
+        <BarItem
+          key={`${v.kind}-${v.slot}`}
+          label={v.kind === 'territory' ? 'Domínio' : 'Crise'}
+          icon={v.kind === 'territory' ? <EpochOr name="flag"><Map size={15} aria-hidden /></EpochOr> : <EpochOr name="scale"><Scale size={15} aria-hidden /></EpochOr>}
+          title={text}
+          fill={v.progress}
+          fillColor={good ? 'var(--color-signal-green)' : 'var(--color-signal-red)'}
+          valueClass={good ? 'text-signal-green' : 'text-red-300'}
+        >
+          {pct}%
+        </BarItem>
+      );
+    })}
+    {!sandbox && secs * TICK_RATE < prep && (
+      <BarItem
+        label="Preparo"
+        icon={<EpochOr name="shield"><ShieldCheck size={15} className="text-emerald-300" aria-hidden /></EpochOr>}
+        title={`Período de preparo (${DIFFICULTY[difficulty].label}): os governos de IA não declaram guerra nem lançam ofensivas.${DIFFICULTY[difficulty].harassment ? ' Podem provocar incidentes de fronteira com poucas tropas.' : ''} Use para montar a economia e as defesas.`}
+        valueClass="text-emerald-300"
+      >
+        {formatDuration(Math.ceil(prep / TICK_RATE) - secs)}
+      </BarItem>
+    )}
+    <div className="ml-auto hidden items-center gap-3 pl-3 min-[2200px]:flex">
+      {roster.map((p) => (
+        <span key={p.slot} className="flex items-center gap-1.5 text-xs" translate="no">
+          <span className="inline-block h-2.5 w-2.5" style={{ background: factionColor(p.slot) }} aria-hidden />
+          <span className={players.find((x) => x.slot === p.slot)?.defeated ? 'text-ink-400 line-through' : ''}>
+            {p.name}
+            {p.slot === mySlot && ' (você)'}
+          </span>
+        </span>
+      ))}
+    </div>
+    </ScrollStrip>
+  );
+}
+
+/** Um recurso da barra; só redesenha quando o número, o saldo ou o aviso dele muda. */
+const ResourceItem = memo(function ResourceItem({ type: r, have, cap, net, hungry, noFuel }: { type: ResourceType; have: number; cap: number; net: number; hungry: boolean; noFuel: boolean }) {
+  const full = cap > 0 && have >= cap;
+  const alarm = hungry || noFuel;
+  return (
+    <BarItem
+      label={RESOURCE_LABELS[r]}
+      icon={<ResourceIcon type={r} size={15} />}
+      title={`${RESOURCE_LABELS[r]}: ${have} de ${cap} (guardado em: ${STORAGE_LABEL[r]}). Saldo: ${net >= 0 ? '+' : ''}${net.toFixed(2)}/s${full ? ' — CHEIO: a produção pausa' : ''}${isGem(r) ? '\nBem de luxo: rende pouco no país; o lucro vem da venda no Terminal Comercial (mercado mundial ou outras nações)' : ''}${r === 'oil' ? `\nVeículos e navios gastam petróleo ao andar (o Combustível da Refinaria sai primeiro)${noFuel ? ' — SEM COMBUSTÍVEL: andam a meia velocidade' : ''}` : ''}`}
+      fill={cap > 0 ? have / cap : undefined}
+      fillColor={full ? 'var(--color-signal-amber)' : RESOURCE_STYLE[r].color}
+      valueClass={full ? 'text-signal-amber' : alarm ? 'text-red-300' : ''}
+      extra={
+        <span className={`hidden text-[10px] min-[1800px]:inline ${net < 0 ? 'text-red-300' : 'text-signal-green'}`}>
+          {net >= 0 ? '+' : ''}
+          {net.toFixed(1)}
+        </span>
+      }
+    >
+      {have}
+    </BarItem>
+  );
+});
+
+/** Tempo de operação: muda uma vez por segundo. */
+function OpClock() {
+  return <>{formatDuration(useHudStore((s) => Math.floor(s.tick / TICK_RATE)))}</>;
 }
 
 /**

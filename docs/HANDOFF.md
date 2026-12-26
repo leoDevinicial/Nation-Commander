@@ -237,6 +237,11 @@ Commits e push na branch de trabalho podem (e devem) acontecer a cada entrega, s
 
 ## 0.4 O que mudou desde 31/10 (mais recente primeiro; detalhes no `git log` e nas docs citadas)
 
+**26/12 — Otimização profunda e agenda de quadros do KGPS (não publicada, junto com o mapa fluido e as quedas):** uma volta pela cena
+por quadro (`FrameScene`), clarões em lote (`QuadBatch`), reflexo só atrás da água, luz apagada sem custo, trabalhos pesados na agenda
+(`perf/scheduler.ts`) e modelos montados antes de aparecer (`ModelQueue`). Mesma imagem, conferida ponto a ponto. O antitanque de
+1939 leva três Panzerschreck. Detalhes em `docs/OTIMIZACAO_26_12.md`. Só cliente.
+
 **19/12 — 2.5.14, Phalanx CIWS Móvel removido (pedido do responsável; não publicado):** a tropa `ciws`, a pesquisa
 `point_defense`, a interceptação pelo Gatling, a arma em rajada (`burst`), o modelo, o som `gatling` e os textos
 saíram. Partidas salvas carregam com Antiaérea Móvel no lugar (`Simulation.retireCiws`). Detalhes em `docs/CIWS.md`.

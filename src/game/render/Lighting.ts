@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 /**
  * Iluminação adaptativa: exposição que se ajusta ao que está na tela (como o olho ou uma câmera),
@@ -57,16 +58,46 @@ export class AdaptiveExposure {
     private readonly base: number,
   ) {}
 
-  update(scene: THREE.Scene, camera: THREE.Camera, now: number, dt: number, hide: THREE.Object3D[]): void {
-    if (!this.pending && now - this.last > 600) {
-      this.last = now;
-      this.measure(scene, camera, hide);
-    }
+  /** Está na hora de medir? */
+  due(now: number): boolean {
+    return !this.pending && now - this.last > 600;
+  }
+
+  private quad: FullScreenQuad | null = null;
+
+  /**
+   * Mede pela imagem da cena que o quadro acabou de desenhar (26/12), em vez de desenhar tudo de novo: uma leitura por ponto da
+   * miniatura. Só vale sem água na vista (a medição sempre deixou a água de fora).
+   */
+  sample(hdr: THREE.Texture, now: number): void {
+    this.last = now;
+    const r = this.renderer;
+    this.quad ??= new FullScreenQuad(
+      new THREE.ShaderMaterial({
+        uniforms: { tDiffuse: { value: null } },
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main() { gl_FragColor = texture2D(tDiffuse, vUv); }',
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    (this.quad.material as THREE.ShaderMaterial).uniforms.tDiffuse!.value = hdr;
+    const prev = r.getRenderTarget();
+    r.setRenderTarget(this.rt);
+    this.quad.render(r);
+    r.setRenderTarget(prev);
+    this.read();
+  }
+
+  /** Aproxima a exposição do alvo da última medição. */
+  adapt(dt: number): void {
     this.current += (this.target - this.current) * (1 - Math.exp(-dt * 1.6));
     this.renderer.toneMappingExposure = this.base * this.current;
   }
 
-  private measure(scene: THREE.Scene, camera: THREE.Camera, hide: THREE.Object3D[]): void {
+  /** Mede desenhando a cena sem a água numa miniatura. */
+  measure(scene: THREE.Scene, camera: THREE.Camera, now: number, hide: readonly THREE.Object3D[]): void {
+    this.last = now;
     const r = this.renderer;
     const prev = r.getRenderTarget();
     const autoShadow = r.shadowMap.autoUpdate;
@@ -78,8 +109,12 @@ export class AdaptiveExposure {
     r.setRenderTarget(prev);
     r.shadowMap.autoUpdate = autoShadow;
     hide.forEach((o, i) => (o.visible = vis[i]!));
+    this.read();
+  }
+
+  private read(): void {
     this.pending = true;
-    r.readRenderTargetPixelsAsync(this.rt, 0, 0, MEASURE_W, MEASURE_H, this.buf)
+    this.renderer.readRenderTargetPixelsAsync(this.rt, 0, 0, MEASURE_W, MEASURE_H, this.buf)
       .then(() => {
         const avg = logAverageLuminance(this.buf, THREE.DataUtils.fromHalfFloat);
         this.lastAverage = avg;
@@ -93,6 +128,8 @@ export class AdaptiveExposure {
 
   dispose(): void {
     this.rt.dispose();
+    (this.quad?.material as THREE.Material | undefined)?.dispose();
+    this.quad?.dispose();
   }
 }
 
@@ -130,7 +167,7 @@ export class ShadowFollow {
 }
 
 /**
- * Sonda de ambiente: a cada poucos segundos (se a câmera andou), captura um cubo de 64 px do
+ * Sonda de ambiente: a cada poucos segundos (se a câmera andou), captura, uma face por quadro, um cubo de 64 px do
  * cenário em volta do ponto observado e o usa como mapa de ambiente. Vidros, metais e água
  * passam a refletir o terreno, as árvores e os prédios reais da região, não só o céu.
  */
@@ -159,22 +196,61 @@ export class EnvironmentProbe {
     return !(now - this.last < this.interval || this.at.distanceToSquared(target) < 64);
   }
 
-  update(target: THREE.Vector3, now: number, hide: THREE.Object3D[]): void {
-    if (!this.due(target, now)) return;
+  /** Passo da captura em andamento: 0 a 5, as faces do cubo; 6, o filtro; −1, parada. */
+  private step = -1;
+
+  /** Há uma captura em andamento? (o próximo passo cabe em qualquer quadro com folga) */
+  get busy(): boolean {
+    return this.step >= 0;
+  }
+
+  /** O próximo passo desenha a cena? (precisa da decoração em volta inteira) */
+  get drawsScene(): boolean {
+    return this.step < 6;
+  }
+
+  /** Começa uma captura (se for a hora); os passos vêm um por quadro em `advance`. */
+  begin(target: THREE.Vector3, now: number): boolean {
+    if (this.busy || !this.due(target, now)) return false;
     this.last = now;
     this.at.copy(target);
+    this.cam.position.set(target.x, 7, target.z);
+    this.cam.updateMatrixWorld();
+    if (this.cam.coordinateSystem !== this.renderer.coordinateSystem) {
+      this.cam.coordinateSystem = this.renderer.coordinateSystem;
+      this.cam.updateCoordinateSystem();
+    }
+    this.step = 0;
+    return true;
+  }
+
+  /**
+   * Um passo da captura (26/12): uma face do cubo ou o filtro final. Antes as seis faces e o filtro caíam no mesmo quadro (sete
+   * desenhos da cena de uma vez: um engasgo a cada captura). O mapa de ambiente só troca no fim, inteiro. Devolve true ao trocar.
+   */
+  advance(hide: readonly THREE.Object3D[]): boolean {
+    if (this.step < 0) return false;
+    const r = this.renderer;
+    if (this.step === 6) {
+      this.step = -1;
+      const next = this.pmrem.fromCubemap(this.cubeRT.texture);
+      this.scene.environment = next.texture;
+      this.env?.dispose();
+      this.env = next;
+      return true;
+    }
     const vis = hide.map((o) => o.visible);
     hide.forEach((o) => (o.visible = false));
-    const autoShadow = this.renderer.shadowMap.autoUpdate;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.cam.position.set(target.x, 7, target.z);
-    this.cam.update(this.renderer, this.scene);
-    this.renderer.shadowMap.autoUpdate = autoShadow;
+    const autoShadow = r.shadowMap.autoUpdate;
+    const prev = r.getRenderTarget();
+    r.shadowMap.autoUpdate = false;
+    r.setRenderTarget(this.cubeRT, this.step);
+    r.render(this.scene, this.cam.children[this.step] as THREE.PerspectiveCamera);
+    r.setRenderTarget(prev);
+    r.shadowMap.autoUpdate = autoShadow;
     hide.forEach((o, i) => (o.visible = vis[i]!));
-    const next = this.pmrem.fromCubemap(this.cubeRT.texture);
-    this.scene.environment = next.texture;
-    this.env?.dispose();
-    this.env = next;
+    this.step++;
+    return false;
   }
 
   dispose(): void {

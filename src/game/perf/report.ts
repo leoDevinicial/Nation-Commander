@@ -9,6 +9,7 @@
 import type { Capabilities } from './kaics.ts';
 import type { Decision, PerfSummary, PhaseSummary, SessionStats, WindowRecord } from './kgps.ts';
 import type { MemorySample } from './memory.ts';
+import type { JobStat } from './scheduler.ts';
 
 /** v2 (Onda 2): tempo de GPU por janela, resumo da sessão, pré-aquecimento e primeiro minuto. */
 export const REPORT_SCHEMA = 'nc.perf.report.v2';
@@ -28,6 +29,8 @@ export interface ReportInput {
   session?: SessionStats;
   /** Pré-aquecimento de shaders (R-SHD-02): ligado, materiais e duração. */
   prewarm?: { enabled: boolean; materials: number; programs?: number; ms: number | null };
+  /** Agenda de quadros: custo e atrasos de cada trabalho pesado (26/12). */
+  agenda?: readonly JobStat[];
   /** Travadas e congelamentos nos primeiros 60 s depois do carregamento (null = ainda medindo). */
   firstMinute?: { hitches: number; stalls: number; done: boolean } | null;
   /** Ganho medido de cada ajuste (R-ADP-04). */
@@ -90,6 +93,7 @@ export function buildReport(i: ReportInput): string {
         }
       : null,
     prewarm: i.prewarm ?? null,
+    agenda: i.agenda ?? null,
     firstMinute: i.firstMinute ?? null,
     knobGains: (i.knobGains ?? []).map(({ id, kept, reverted, sessionPct, learnedPct, expectedPct }) => ({ id, kept, reverted, sessionPct, learnedPct, expectedPct })),
     memory: i.memory ? { geometries: i.memory.geometries, textures: i.memory.textures, programs: i.memory.programs, heapMb: i.memory.heapMb, entities: i.memory.entities } : null,

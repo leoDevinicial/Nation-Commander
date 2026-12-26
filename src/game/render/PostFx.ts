@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { FinishPass, type FinishFlags } from './FinishPass.ts';
+import type { FrameScene } from './FrameScene.ts';
+import { AoBlendPass, PassChain } from './PassChain.ts';
 import { heatSources, projectHeat } from './vfx/heat.ts';
 import { hideNonSolid, LightShaftsPass, LocalExposurePass } from './UltraPasses.ts';
 
@@ -33,6 +33,8 @@ export interface PostFxOptions {
   finish: FinishFlags;
   /** Amostras do antisserrilhado da imagem intermediária (0 sem MSAA). */
   samples: number;
+  /** Listas do quadro (26/12): oclusão e feixes desenham só o que usam. */
+  frame?: FrameScene | null;
 }
 
 /** Bloom: só o que passa do branco da cena (fogo, clarões, brilho do sol na água). */
@@ -43,10 +45,11 @@ const BLOOM_THRESHOLD = 0.88;
 type Group = { id: 'finish' | 'ao' | 'shafts' | 'bloom'; passes: { enabled: boolean }[] };
 
 export class PostFx {
-  private readonly composer: EffectComposer;
+  private readonly chain: PassChain;
   private readonly ao: GTAOPass | null = null;
   private readonly bloom: UnrealBloomPass | null = null;
   private readonly finish: FinishPass;
+  private readonly aoBlend: AoBlendPass | null = null;
   private finishFlags: FinishFlags;
   private readonly extra: { dispose: () => void }[] = [];
   /**
@@ -58,13 +61,11 @@ export class PostFx {
 
   constructor(
     renderer: THREE.WebGLRenderer,
-    scene: THREE.Scene,
+    private readonly scene: THREE.Scene,
     private readonly camera: THREE.PerspectiveCamera,
     opts: PostFxOptions,
   ) {
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: opts.samples });
-    this.composer = new EffectComposer(renderer, target);
-    this.composer.addPass(new RenderPass(scene, camera));
+    this.chain = new PassChain(renderer, opts.samples);
     const cine = opts.cinematic;
     const aoOn = opts.ao || !!opts.shafts;
     if (aoOn) {
@@ -72,34 +73,41 @@ export class PostFx {
       ao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.5, thickness: 1.5, scale: 1.1, samples: cine ? 20 : 12 });
       ao.updatePdMaterial({ radius: 6, rings: cine ? 3 : 2, samples: cine ? 16 : 12 });
       ao.blendIntensity = 1;
-      excludeOverlaysFromAo(ao, scene);
-      this.composer.addPass(ao);
+      drawSolidsOnly(ao, scene, opts.frame ?? null);
+      // o passe só calcula; quem multiplica a imagem é o seguinte (feixes, ou o passe próprio sem eles)
+      ao.output = GTAOPass.OUTPUT.Off;
+      ao.needsSwap = false;
+      this.chain.addPass(ao);
       this.ao = ao;
+      this.aoBlend = new AoBlendPass(ao.gtaoMap);
+      this.chain.addPass(this.aoBlend);
+      this.extra.push(this.aoBlend);
     }
     const shaftPasses: { enabled: boolean }[] = [];
     if (opts.shafts && this.ao) {
       const ao = this.ao;
       const u = opts.shafts;
-      const shafts = new LightShaftsPass(scene, camera, u.sun, () => ao.depthTexture ?? null, u.sunDir, u.sunColor, u.sunDepthSize, cine ? 48 : undefined);
+      const shafts = new LightShaftsPass(scene, camera, u.sun, () => ao.depthTexture ?? null, u.sunDir, u.sunColor, u.sunDepthSize, cine ? 48 : undefined, opts.frame ?? null, ao.gtaoMap);
       const local = new LocalExposurePass();
-      this.composer.addPass(shafts);
-      this.composer.addPass(local);
+      this.chain.addPass(shafts);
+      this.chain.addPass(local);
       this.extra.push(shafts, local);
       shaftPasses.push(shafts, local);
     }
     if (opts.bloom) {
       this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), BLOOM_STRENGTH, BLOOM_RADIUS, BLOOM_THRESHOLD);
-      this.composer.addPass(this.bloom);
+      this.chain.addPass(this.bloom);
     }
-    this.composer.addPass(new OutputPass());
+    this.chain.addPass(new OutputPass());
     this.finishFlags = { ...opts.finish };
     this.finish = new FinishPass(opts.finish);
-    this.composer.addPass(this.finish);
+    this.chain.addPass(this.finish);
     // grupos presentes, na ordem de permanência
     const finishProxy = { enabled: true };
     this.groups.push({ id: 'finish', passes: [finishProxy] });
     if (this.ao) this.groups.push({ id: 'ao', passes: [this.ao] });
     if (shaftPasses.length) this.groups.push({ id: 'shafts', passes: shaftPasses });
+    if (this.aoBlend) this.aoBlend.enabled = !shaftPasses.length;
     if (this.bloom) this.groups.push({ id: 'bloom', passes: [this.bloom] });
     this.kgpsLevel = this.groups.length;
   }
@@ -132,6 +140,9 @@ export class PostFx {
     this.groups.forEach((g, i) => {
       for (const p of g.passes) p.enabled = i < this.kgpsLevel;
     });
+    // com os feixes ligados, a oclusão entra na passada deles
+    const on = (id: Group['id']) => this.groups.some((g, i) => g.id === id && i < this.kgpsLevel);
+    if (this.aoBlend) this.aoBlend.enabled = on('ao') && !on('shafts');
     this.applyFinish();
   }
 
@@ -158,8 +169,7 @@ export class PostFx {
   }
 
   setSize(w: number, h: number, pixelRatio: number): void {
-    this.composer.setPixelRatio(pixelRatio);
-    this.composer.setSize(w, h);
+    this.chain.setSize(w, h, pixelRatio);
   }
 
   /** Projeta o ar quente do quadro no passe de acabamento (só com o acabamento ligado pelo KGPS). */
@@ -171,7 +181,12 @@ export class PostFx {
 
   render(): void {
     this.heat();
-    this.composer.render();
+    this.chain.render(this.scene, this.camera);
+  }
+
+  /** `f` recebe a cena em luz real, antes dos efeitos (a exposição mede daqui). */
+  onScene(f: (hdr: THREE.Texture) => void): void {
+    this.chain.onScene = () => f(this.chain.scene.texture);
   }
 
   /** Compila antes da partida o shader do acabamento, que pode começar desligado (ver `FinishPass.warm`). */
@@ -188,7 +203,7 @@ export class PostFx {
     for (const p of this.extra) p.dispose();
     this.ao?.dispose();
     this.finish.dispose();
-    this.composer.dispose();
+    this.chain.dispose();
   }
 }
 
@@ -197,7 +212,14 @@ export class PostFx {
  * profundidade (fronteiras, água, céu, fumaça, barras de vida) entrariam no passe de normais e
  * apareceriam como manchas pretas — por isso ficam de fora, junto com pontos e linhas.
  */
-function excludeOverlaysFromAo(pass: GTAOPass, scene: THREE.Scene): void {
-  const internal = pass as unknown as { _overrideVisibility: () => void; _visibilityCache: THREE.Object3D[] };
-  internal._overrideVisibility = () => hideNonSolid(scene, internal._visibilityCache);
+function drawSolidsOnly(pass: GTAOPass, scene: THREE.Scene, frame: FrameScene | null): void {
+  const internal = pass as unknown as { _overrideVisibility: () => void; _visibilityCache: THREE.Object3D[]; _renderOverride: (...a: unknown[]) => void };
+  internal._overrideVisibility = () => {
+    if (!frame?.active) hideNonSolid(scene, internal._visibilityCache);
+  };
+  // com as listas do quadro, o passe recebe a de sólidos pronta em vez de percorrer a cena para esconder o resto
+  const draw = internal._renderOverride.bind(pass);
+  internal._renderOverride = (...a) => {
+    if (!frame?.use('solid', () => draw(...a))) draw(...a);
+  };
 }

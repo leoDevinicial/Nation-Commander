@@ -167,10 +167,10 @@ describe('infantaria da Grande Guerra', () => {
     expect(pause).toBeLessThan(BAR_FIRE.gap * 1.3);
   });
 
-  it('o antitanque de 1939 leva o Panzerschreck, com o municiador atrás; em 1914, o fuzil de ferrolho', () => {
+  it('os três do antitanque de 1939 levam o Panzerschreck; em 1914, o fuzil de ferrolho', () => {
     setEpochArmies(['W2-GBR', 'W1-GBR']);
     const men = unitModel('at_infantry', 1, 0).motion.soldiers!.soldiers;
-    expect(men.map((s) => s.weapon)).toEqual([WEAPON_PROFILES.schreck, WEAPON_PROFILES.schreck, WEAPON_PROFILES.semi]);
+    expect(men.map((s) => s.weapon)).toEqual([WEAPON_PROFILES.schreck, WEAPON_PROFILES.schreck, WEAPON_PROFILES.schreck]);
     expect(men.every((s) => !s.bolt)).toBe(true);
     expect(unitModel('at_infantry', 1, 1).motion.soldiers!.soldiers[0]!.weapon).toBe(WEAPON_PROFILES.at);
     const b = new PartBuilder();

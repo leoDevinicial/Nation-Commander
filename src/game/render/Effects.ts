@@ -1,5 +1,6 @@
 import { SHOT_SPEED } from '../../../shared/sim/ballistics.ts';
 import * as THREE from 'three';
+import { EffectMaterials } from './effectMaterials.ts';
 import { climateUniforms } from './materials.ts';
 import type { FireLayer } from './FireLayer.ts';
 import { glowTexture, muzzleFlameTexture, muzzleStarTexture, streakTexture } from './textures.ts';
@@ -83,6 +84,8 @@ function flameCrossGeometry(): THREE.BufferGeometry {
 export class Effects {
   private readonly lights: PooledLight[] = [];
   private readonly items: Effect[] = [];
+  private readonly mats = new EffectMaterials();
+  private readonly decalGeo = new THREE.PlaneGeometry(1, 1);
   private readonly sphereGeo = new THREE.SphereGeometry(1, 10, 8);
   /**
    * Pacote de efeitos (13/12): todo o fogo de explosão num desenho instanciado e toda a fumaça, poeira e destroço
@@ -155,11 +158,11 @@ export class Effects {
   tracer(from: THREE.Vector3, to: THREE.Vector3, heavy: boolean): void {
     if (this.items.length >= this.cap) return;
     const geo = new THREE.BufferGeometry().setFromPoints([from, to]);
-    const material = (heavy ? this.lineMatHeavy : this.lineMatLight).clone();
+    const material = this.mats.line(heavy ? this.lineMatHeavy : this.lineMatLight);
     const line = new THREE.Line(geo, material);
     this.add(line, heavy ? 0.16 : 0.09, (t) => (material.opacity = 1 - t), () => {
       geo.dispose();
-      material.dispose();
+      this.mats.free(material);
     });
     this.flash(from, heavy ? 0.35 : 0.16, '#fff2c0', 0.08);
     if (heavy) {
@@ -207,7 +210,7 @@ export class Effects {
     const pos = new Float32Array(6);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const material = (heavy ? this.lineMatHeavy : this.lineMatLight).clone();
+    const material = this.mats.line(heavy ? this.lineMatHeavy : this.lineMatLight);
     material.opacity = 0;
     const line = new THREE.Line(geo, material);
     line.frustumCulled = false;
@@ -246,21 +249,21 @@ export class Effects {
       },
       () => {
         geo.dispose();
-        material.dispose();
+        this.mats.free(material);
       },
     );
   }
 
   flash(at: THREE.Vector3, size: number, color: string, life: number, alpha = 1): void {
     if (this.items.length >= this.cap) return;
-    const material = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false });
+    const material = this.mats.basic({ color, transparent: true, depthWrite: false });
     const m = new THREE.Mesh(this.sphereGeo, material);
     m.position.copy(at);
     m.scale.setScalar(size);
     this.add(m, life, (t) => {
       material.opacity = alpha * (1 - t);
       m.scale.setScalar(size * (1 + t * 0.8));
-    }, () => material.dispose());
+    }, () => this.mats.free(material));
   }
 
   private keeperGroup: THREE.Group | null = null;
@@ -497,11 +500,11 @@ export class Effects {
 
   /** Clarão de artilharia no horizonte (visão rente ao chão): atrás do que está na frente e sem névoa por cima. */
   horizonFlash(at: THREE.Vector3, size: number, peak: number, life: number): void {
-    const m = new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffc58a', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0 });
+    const m = this.mats.sprite({ map: glowTexture(), color: '#ffc58a', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0 });
     const sp = new THREE.Sprite(m);
     sp.position.copy(at);
     sp.scale.set(size * 2.6, size, 1);
-    this.add(sp, life, (t) => (m.opacity = peak * Math.min(1, t * 9) * (1 - t) * (1 - t)), () => m.dispose());
+    this.add(sp, life, (t) => (m.opacity = peak * Math.min(1, t * 9) * (1 - t) * (1 - t)), () => this.mats.free(m));
   }
 
   /** Fumaça que paira sobre a luta (chamada de segundo em segundo, com os tiros recentes). */
@@ -578,7 +581,7 @@ export class Effects {
     dir.normalize();
     const flight = Math.max(0.12, dist / SHOT_SPEED.rocket / this.shotRate);
     delay /= this.shotRate;
-    const m = new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffd08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+    const m = this.mats.sprite({ map: glowTexture(), color: '#ffd08a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
     const head = new THREE.Sprite(m);
     head.scale.setScalar(0.32);
     const pos = new THREE.Vector3();
@@ -637,7 +640,7 @@ export class Effects {
         }
         if (t >= 1) this.burst(to, 'bazooka', { dir });
       },
-      () => m.dispose(),
+      () => this.mats.free(m),
     );
   }
 
@@ -991,23 +994,23 @@ export class Effects {
     if (this.items.length >= this.cap) return;
     const life = 0.045 + size * 0.04;
     // núcleo na boca
-    const core = new THREE.SpriteMaterial({ map: glowTexture(), color: '#fff0c8', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const core = this.mats.sprite({ map: glowTexture(), color: '#fff0c8', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const cs = new THREE.Sprite(core);
     cs.position.copy(at).addScaledVector(dir, size * 0.12);
     const cz = size * (0.8 + Math.random() * 0.25);
     this.add(cs, life * 1.3, (t) => {
       cs.scale.setScalar(cz * (1 + t * 0.5));
       core.opacity = Math.pow(1 - t, 1.6);
-    }, () => core.dispose());
+    }, () => this.mats.free(core));
     // estrela de frente, girada ao acaso a cada tiro
-    const star = new THREE.SpriteMaterial({ map: muzzleStarTexture(), color: '#ffcf7a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, rotation: Math.random() * Math.PI * 2 });
+    const star = this.mats.sprite({ map: muzzleStarTexture(), color: '#ffcf7a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, rotation: Math.random() * Math.PI * 2 });
     const ss = new THREE.Sprite(star);
     ss.position.copy(at).addScaledVector(dir, size * 0.3);
     const sz = size * (1.1 + Math.random() * 0.4);
     this.add(ss, life, (t) => {
       ss.scale.setScalar(sz * (0.85 + t * 0.4));
       star.opacity = 0.9 * (1 - t);
-    }, () => star.dispose());
+    }, () => this.mats.free(star));
     // chama de lado: comprimento e abertura variam a cada tiro (nenhum clarão igual ao outro)
     this.flameCross(at, dir, size * (1.5 + Math.random() * 0.7), size * (0.5 + Math.random() * 0.2), life, '#ffc46a');
     if (o.brake) {
@@ -1056,7 +1059,7 @@ export class Effects {
   private flameCross(at: THREE.Vector3, dir: THREE.Vector3, length: number, width: number, life: number, color: string): void {
     if (this.items.length >= this.cap) return;
     this.flameGeo ??= flameCrossGeometry();
-    const m = new THREE.MeshBasicMaterial({ map: muzzleFlameTexture(), color, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending });
+    const m = this.mats.basic({ map: muzzleFlameTexture(), color, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending });
     const mesh = new THREE.Mesh(this.flameGeo, m);
     mesh.position.copy(at);
     mesh.quaternion.setFromUnitVectors(X_AXIS, tmpJet2.copy(dir).normalize());
@@ -1067,7 +1070,7 @@ export class Effects {
       const open = 1 - Math.pow(1 - Math.min(1, t * 2.2), 2);
       mesh.scale.set(length * (0.55 + 0.45 * open), width * (1 - t * 0.45), width * (1 - t * 0.45));
       m.opacity = Math.pow(1 - t, 1.3);
-    }, () => m.dispose());
+    }, () => this.mats.free(m));
   }
 
   private flameGeo: THREE.BufferGeometry | null = null;
@@ -1079,7 +1082,7 @@ export class Effects {
   lensFlare(at: THREE.Vector3, width: number, color: string, life: number, strength = 1): void {
     if (this.items.length >= this.cap) return;
     const night = climateUniforms.uNight.value;
-    const m = new THREE.SpriteMaterial({ map: streakTexture(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+    const m = this.mats.sprite({ map: streakTexture(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
     const sp = new THREE.Sprite(m);
     sp.position.copy(at);
     sp.renderOrder = 9;
@@ -1088,13 +1091,13 @@ export class Effects {
     this.add(sp, life, (t) => {
       sp.scale.set(w * (0.8 + t * 0.4), w * 0.075, 1);
       m.opacity = peak * Math.pow(1 - t, 1.6);
-    }, () => m.dispose());
+    }, () => this.mats.free(m));
   }
 
   /** Clarão grande e macio (sprite com brilho radial): sem a borda poligonal de uma esfera. */
   softFlash(at: THREE.Vector3, size: number, color: string, life: number): void {
     this.lensFlare(at, size * 2.2, color, life * 1.2, 1);
-    const m = new THREE.SpriteMaterial({ map: glowTexture(), color, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
+    const m = this.mats.sprite({ map: glowTexture(), color, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
     const sp = new THREE.Sprite(m);
     sp.position.copy(at);
     sp.renderOrder = 20;
@@ -1108,7 +1111,7 @@ export class Effects {
         sp.scale.setScalar(size * (0.6 + Math.pow(t, 0.4) * 0.8));
         m.opacity = Math.pow(1 - t, 2);
       },
-      dispose: () => m.dispose(),
+      dispose: () => this.mats.free(m),
     });
   }
 
@@ -1156,8 +1159,8 @@ export class Effects {
     // na areia, o chão afunda de verdade (cratera, borda e raios); a marca escura fica mais leve (areia não carboniza)
     this.sand?.crater(at.x, at.y, radius * 0.95, Math.min(1, radius / 2));
     const char = this.sand ? 0.28 : 0.75;
-    const material = new THREE.MeshBasicMaterial({ map: glowTexture(), color: '#000000', transparent: true, depthWrite: false, opacity: 0 });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+    const material = this.mats.basic({ map: glowTexture(), color: '#000000', transparent: true, depthWrite: false, opacity: 0 });
+    const m = new THREE.Mesh(this.decalGeo, material);
     m.rotation.x = -Math.PI / 2;
     m.position.set(at.x, 0.12, at.y);
     m.scale.setScalar(radius * 2.6);
@@ -1170,8 +1173,7 @@ export class Effects {
       life,
       update: (t) => (material.opacity = Math.min(1, t * 40) * char * (1 - Math.pow(t, 3))),
       dispose: () => {
-        m.geometry.dispose();
-        material.dispose();
+        this.mats.free(material);
       },
     });
   }
@@ -1246,7 +1248,7 @@ export class Effects {
     this.plume(at, { count: 22, size: radius * 1.1, rise: 1.4, life: 9, spread: radius * 3.8, ground: true, tone: 0.75, delay: 0.08 });
     for (let i = 0; i < 16; i++) {
       if (this.items.length >= this.cap) return;
-      const m = new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffa648', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      const m = this.mats.sprite({ map: glowTexture(), color: '#ffa648', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
       const sp = new THREE.Sprite(m);
       const a = Math.random() * Math.PI * 2;
       const v = 5 + Math.random() * 7;
@@ -1256,7 +1258,7 @@ export class Effects {
         const s = t * 2.2;
         sp.position.set(at.x + Math.cos(a) * v * s, Math.max(0.2, 1 + vy * s - 4.9 * s * s), at.z + Math.sin(a) * v * s);
         m.opacity = 1 - t * t;
-      }, () => m.dispose());
+      }, () => this.mats.free(m));
     }
   }
 
@@ -1268,7 +1270,7 @@ export class Effects {
     this.plume(at.clone().setY(at.y - 0.6), { count: 8, size: 1.8, rise: 1.5, life: 6, spread: 3, tone: 0.7 });
     for (let i = 0; i < 7; i++) {
       if (this.items.length >= this.cap) return;
-      const m = new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffb35a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      const m = this.mats.sprite({ map: glowTexture(), color: '#ffb35a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
       const sp = new THREE.Sprite(m);
       const vx = (Math.random() - 0.5) * 6;
       const vz = (Math.random() - 0.5) * 6;
@@ -1278,7 +1280,7 @@ export class Effects {
         const s = t * 1.8;
         sp.position.set(at.x + vx * s, Math.max(0.2, at.y + vy * s - 4.9 * s * s), at.z + vz * s);
         m.opacity = 1 - t;
-      }, () => m.dispose());
+      }, () => this.mats.free(m));
     }
   }
 
@@ -1336,6 +1338,8 @@ export class Effects {
       e.dispose();
     }
     this.items.length = 0;
+    this.mats.dispose();
+    this.decalGeo.dispose();
     this.queued.length = 0;
     this.timers.length = 0;
     this.craters?.dispose();
@@ -1352,7 +1356,7 @@ export class Effects {
     if (this.keeperGroup) {
       for (const o of this.keeperGroup.children) {
         const m = (o as THREE.Mesh).material as THREE.Material;
-        m.dispose();
+        this.mats.free(m);
         if (o instanceof THREE.Line) o.geometry.dispose();
       }
       this.keeperGroup.removeFromParent();

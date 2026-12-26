@@ -582,3 +582,8 @@ Abaixo dos pisos normais e de emergência, um botão pode declarar `collapseFloo
 rápida começa acima de 66 ms por quadro (`KGPS_CONFIG.collapseMs`, ~15 FPS), em qualquer aparelho, também no PC:
 resolução até 0,45, vegetação mínima, sombras a cada 8 quadros e animação ao longe a cada 4. Os índices dos níveis
 mudaram: `GRAPHICS_REVISION = 3` descarta os perfis aprendidos.
+
+## Agenda de quadros (26/12)
+Antes de reduzir qualquer coisa, o KGPS agora escolhe **quando** fazer o trabalho pesado: no máximo um por quadro, no quadro com
+folga, com prazo (`perf/scheduler.ts`, campo `agenda` do relatório). Reflexo do cenário, exposição, fronteiras e montagem de modelos
+passam por ela. Detalhes e medidas em `docs/OTIMIZACAO_26_12.md`. `GRAPHICS_REVISION = 5` descarta os perfis aprendidos.

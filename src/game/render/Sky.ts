@@ -112,7 +112,7 @@ export function createSky(radius: number): THREE.Mesh {
 }
 
 /** Mapa de ambiente filtrado a partir do céu (iluminação indireta e reflexos). */
-export function environmentFromSky(renderer: THREE.WebGLRenderer): THREE.Texture {
+export function environmentFromSky(renderer: THREE.WebGLRenderer, size = 256): THREE.Texture {
   const scene = new THREE.Scene();
   scene.add(createSky(50));
   // chão aproximado para que reflexos de baixo não fiquem com cor de céu
@@ -121,7 +121,7 @@ export function environmentFromSky(renderer: THREE.WebGLRenderer): THREE.Texture
   ground.position.y = -2;
   scene.add(ground);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const rt = pmrem.fromScene(scene, 0.02);
+  const rt = pmrem.fromScene(scene, 0.02, 0.1, 100, { size });
   pmrem.dispose();
   scene.traverse((o) => {
     const m = o as THREE.Mesh;

@@ -43,8 +43,9 @@ import { BIOME_TINT, buildTerrain, type TerrainHandle } from './render/TerrainFa
 import type { VehicleGround } from './render/vehicleMotion.ts';
 import type { Dock } from './render/caravanDock.ts';
 import { climateUniforms, cloudUniforms, disposeMaterials, epochUniforms, eraUnitBodyMaterial, fogUniforms, setCloudShadows, weatherUniforms, windUniforms } from './render/materials.ts';
-import { disposeBuildingModels, type LocalStyle } from './render/models/buildingModels.ts';
-import { disposeCitizenModel, disposeUnitModels, unitModelKey } from './render/models/unitModels.ts';
+import { buildingModel, disposeBuildingModels, type LocalStyle } from './render/models/buildingModels.ts';
+import { ModelQueue } from './render/modelQueue.ts';
+import { disposeCitizenModel, disposeUnitModels, unitModel, unitModelKey } from './render/models/unitModels.ts';
 import { epochArmyOf, setEpochArmies } from './render/models/epochSoldier.ts';
 import { setSoldierTheater, WEAPON_PROFILES, type WeaponProfile } from './render/models/soldiers.ts';
 import { NuclearBlast } from './render/NuclearBlast.ts';
@@ -82,6 +83,8 @@ import { FACES_ROAD, roadFacing } from './render/roadFacing.ts';
 import { RocketPads } from './render/RocketPads.ts';
 import { SquadBatch } from './render/SquadBatch.ts';
 import { SolidBatch } from './render/SolidBatch.ts';
+import './render/lightCost.ts';
+import { FrameScene } from './render/FrameScene.ts';
 import { PostFx } from './render/PostFx.ts';
 import { CitizenLayer } from './render/CitizenLayer.ts';
 import { CargoLayer, disposeCargoModels } from './render/CargoLayer.ts';
@@ -97,7 +100,7 @@ import { AirLayer, disposeAirModels, missilePoint } from './render/AirLayer.ts';
 import { SnapshotClock, lerpAngle } from './net/interp.ts';
 import { DomeLayer } from './render/DomeLayer.ts';
 import { AIR, AIRCRAFT, AIRLIFT, CRUISE, FLIGHT_SIGHT, NUCLEAR, launcherRange, missileSpec } from '../../shared/sim/air.ts';
-import { ERAS, buildingEra, type Era } from '../../shared/sim/eras.ts';
+import { ERAS, buildingEra, unitEra, type Era } from '../../shared/sim/eras.ts';
 import { SPACE_PAD } from './render/models/projects.ts';
 import { PRODUCTION_SOUND, ENGINE_CLASSES, audio, spatialMix, type CombatSound, type EngineClass } from './audio/AudioService.ts';
 import { useSettingsStore } from '../state/useSettingsStore.ts';
@@ -114,6 +117,7 @@ import { KGPS_CONFIG, Kgps, localGainStore, localProfileStore } from './perf/kgp
 import { gainKey, profileKey, targetFor, type TargetPolicy } from './perf/device.ts';
 import { MemoryWatch } from './perf/memory.ts';
 import { ProgramKeeper } from './perf/programKeeper.ts';
+import { FrameScheduler } from './perf/scheduler.ts';
 import { frameDt } from '../lib/frameDt.ts';
 import { buildReport } from './perf/report.ts';
 import { GpuTimer } from './perf/gpuTimer.ts';
@@ -637,6 +641,7 @@ export class GameRuntime {
     fogUniforms.uFogSize.value.set(W, H);
     this.setupScene(W, H);
     this.imageFx = opts.fx ?? { ao: opts.profile.ao, sunShafts: opts.profile.ultra, bloom: opts.profile.cinematic, grade: false, vignette: false, sharpen: false, tiltShift: false };
+    this.frameScene = new FrameScene(this.renderer, this.scene);
     this.postFx = this.makePostFx(this.imageFx);
     if (opts.profile.adaptiveExposure) this.exposure = new AdaptiveExposure(this.renderer, this.renderer.toneMappingExposure);
     if (opts.profile.envProbe) this.probe = opts.profile.cinematic ? new EnvironmentProbe(this.renderer, this.scene, 128, 1500) : new EnvironmentProbe(this.renderer, this.scene);
@@ -764,6 +769,7 @@ export class GameRuntime {
     if (this.battleOp === null) this.bindAudio();
     this.resize();
     this.setupPerf();
+    this.setupAgenda();
     useHudStore.setState({
       mySlot: this.mySlot,
       events: [],
@@ -822,6 +828,8 @@ export class GameRuntime {
     this.countries = list.join();
     setEpochArmies(list);
     this.makeThumbs();
+    // o cessar-fogo e o filme dão tempo de montar as tropas de 1939 antes da trégua acabar
+    for (const slot of this.modelEras.keys()) this.queueModels(slot, this.modelEras.get(slot)!);
   }
 
   // ------------------------------------------------------------ cena
@@ -839,7 +847,9 @@ export class GameRuntime {
     this.scene.add(this.sky);
     this.scene.background = SKY.haze;
     this.scene.fog = new THREE.Fog(SKY.haze, theme?.fogNear ?? 150, theme?.fogFar ?? 470);
-    this.skyEnv = environmentFromSky(this.renderer);
+    // do tamanho do mapa que a sonda vai pôr no lugar: tamanho diferente é outra variante de todos os shaders, e a troca
+    // recompilaria tudo no meio do jogo (26/12)
+    this.skyEnv = environmentFromSky(this.renderer, this.opts.profile.envProbe ? (this.opts.profile.cinematic ? 128 : 64) : undefined);
     this.scene.environment = this.skyEnv;
     weatherUniforms.uGrime.value = grimeTexture(this.opts.profile.terrain === 'high' ? 512 : 256);
     weatherUniforms.uPanes.value = windowTexture();
@@ -1208,6 +1218,7 @@ export class GameRuntime {
     const s = msg.s;
     // fração do trecho desenhada neste instante: quem já existe parte daqui (não do destino anterior), sem salto
     const a0 = this.clock.alpha(performance.now(), this.paused, this.speed);
+    for (const p of s.players) if (this.modelEras.get(p.slot) !== (p.era ?? 1)) this.queueModels(p.slot, p.era ?? 1);
     if ((s.trade || s.caravans) && this.hudActive) {
       if (s.trade) useHudStore.getState().set({ trade: s.trade });
       // caravanas internas usam o mesmo caminhão dos comboios rodoviários
@@ -2143,11 +2154,12 @@ export class GameRuntime {
       // Ninho de Metralhadora: quem atira é a dupla dentro dele
       const shooter = attacker?.visual ?? this.nests?.fire(e.attackerId, e.targetId) ?? null;
       const type = shooter?.type;
-      const atPick = Math.random() < 0.5 ? 0 : 1;
+      // antitanque de 1939: os três levam o Panzerschreck, então qualquer um pode ser o do tiro
+      const atPick = Math.floor(Math.random() * (shooter?.tubes || 2));
       const squad = shooter?.fireSquad((from, dir, w) => {
         const aim = () => to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.5));
         if (type === 'at_infantry') {
-          // um foguete por tiro, de um dos dois atiradores (alternado ao acaso); o municiador não atira
+          // um foguete por tiro, de um atirador só (alternado ao acaso); o municiador não atira
           // Grande Guerra: fuzil antitanque, uma bala pesada na velocidade do fuzil
           // 1939: Panzerschreck, foguete de novo, com o sopro saindo lá atrás do tubo comprido
           if (w === WEAPON_PROFILES.schreck) this.effects.rocketShot(from, to, 0, 1.1);
@@ -2460,41 +2472,41 @@ export class GameRuntime {
   private flareRay = new THREE.Raycaster();
   private flareTerrain: THREE.Object3D[] | null = null;
   private readonly flareHits: THREE.Intersection[] = [];
-  private readonly flareCandidates: THREE.Object3D[] = [];
 
   /**
    * Oclusão do flare (VFX, 13/12): um raio da câmera até a fonte contra o chão do terreno (sem água nem decoração em
    * lote) e os prédios perto da linha. Poucas vezes por segundo, pelo `LensFlares`.
    */
   private flareBlocked(from: THREE.Vector3, to: THREE.Vector3): boolean {
-    if (!this.flareTerrain) {
-      const list: THREE.Object3D[] = [];
-      this.terrain.group.traverse((o) => {
-        if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o !== this.terrain.water) list.push(o);
-      });
-      this.flareTerrain = list;
-    }
     const dir = tmpFlareDir.subVectors(to, from);
     const far = dir.length() - 0.8;
     if (far <= 0) return false;
     dir.normalize();
     this.flareRay.set(from, dir);
     this.flareRay.far = far;
-    // os prédios têm sprites (brilhos, placas): o raio precisa da câmera para eles, e só o sólido tapa
-    this.flareRay.camera = this.camera;
-    // prédios: só os que passam perto da linha (distância do centro ao raio)
-    const cands = this.flareCandidates;
-    cands.length = 0;
-    for (const b of this.buildings.values()) {
-      const g = b.visual.group;
-      if (this.flareRay.ray.distanceSqToPoint(g.position) < (b.visual.footprint + 2) ** 2) cands.push(g);
+    // prédios: só os que passam perto da linha (distância do centro ao raio), pelo colisor do modelo (26/12: o raio contra a
+    // malha inteira do chão e dos prédios custava vários milissegundos, algumas vezes por segundo)
+    for (const b of this.buildings.values())
+      if (this.flareRay.ray.distanceSqToPoint(b.visual.group.position) < (b.visual.footprint + 2) ** 2 && b.visual.blocks(from, dir, far)) return true;
+    // chão do mapa: anda pela linha sobre a altura desenhada
+    const W = this.map.width * this.map.cellSize;
+    const H = this.map.height * this.map.cellSize;
+    const inside = (x: number, z: number): boolean => x >= 0 && z >= 0 && x <= W && z <= H;
+    if (inside(from.x, from.z) && inside(to.x, to.z)) {
+      for (let t = 0; t < far; t += 0.4) if (from.y + dir.y * t < this.terrain.heightAt(from.x + dir.x * t, from.z + dir.z * t)) return true;
+      return false;
     }
-    for (const list of [cands, this.flareTerrain]) {
-      this.flareHits.length = 0;
-      this.flareRay.intersectObjects(list, true, this.flareHits);
-      for (const h of this.flareHits) if (solidHit(h.object)) return true;
+    if (!this.flareTerrain) {
+      const list: THREE.Object3D[] = [];
+      const water = new Set<THREE.Object3D>(this.terrain.waterParts);
+      this.terrain.group.traverse((o) => {
+        if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && !water.has(o)) list.push(o);
+      });
+      this.flareTerrain = list;
     }
-    return false;
+    this.flareHits.length = 0;
+    this.flareRay.intersectObjects(this.flareTerrain, true, this.flareHits);
+    return this.flareHits.some((h) => solidHit(h.object));
   }
 
   /** Lançamentos do Programa Espacial: luz da chama (reserva do Effects) e tremor contínuo pela proximidade da câmera. */
@@ -2614,7 +2626,7 @@ export class GameRuntime {
    * Recorte da decoração pela vista (19/12, `render/decorView.ts`): árvores, arbustos e pedras fora da câmera, do reflexo
    * da água e do volume da sombra saem do buffer. Cada passe continua desenhando tudo o que enxerga.
    */
-  private cullDecor(): void {
+  private cullDecor(rest = false): void {
     this.camera.updateMatrixWorld();
     const sun = this.sun;
     let shadow: THREE.Frustum | null = null;
@@ -2624,7 +2636,7 @@ export class GameRuntime {
       sun.shadow.updateMatrices(sun);
       shadow = sun.shadow.getFrustum();
     }
-    this.terrain.cullDecor(this.camera, shadow, false, sun ? this.sunVec.subVectors(sun.position, sun.target.position).normalize() : null);
+    this.terrain.cullDecor(this.camera, shadow, rest, sun ? this.sunVec.subVectors(sun.position, sun.target.position).normalize() : null);
   }
 
   private updateFog(): void {
@@ -2684,20 +2696,82 @@ export class GameRuntime {
     }
     // a textura só volta para a placa quando alguma célula mudou (parado, a névoa fica igual)
     if (texChanged) this.fogTexture.needsUpdate = true;
-    // fronteiras só em terra já explorada (como no minimapa), redesenhadas no máximo 2× por segundo
-    const now = performance.now();
-    // no voo do drone a névoa se abre o tempo todo; as fronteiras esperam a volta ao mapa (reconstruir 2×/s engasgava)
-    if (this.bordersDirty && !this.fpv.active && now - this.bordersAt > 500) {
-      this.bordersDirty = false;
-      this.bordersAt = now;
-      this.territoryLayer.update(this.territory, this.fogState);
-    }
   }
 
   /** Células vistas agora (reaproveitado entre snapshots). */
   private fogVisible: Uint8Array | null = null;
   /** Há terra recém-explorada ou território novo: as fronteiras precisam ser redesenhadas. */
   private bordersDirty = false;
+  /** A cena do quadro numa volta só (26/12, `FrameScene`). */
+  private readonly frameScene: FrameScene;
+  /** Trabalhos pesados que esperam um quadro com folga (26/12, `perf/scheduler.ts`). */
+  private readonly agenda = new FrameScheduler();
+  private decorWide = false;
+
+  /** Orçamento do quadro (ms): o da meta ou, numa tela mais rápida que ela, o da tela. */
+  private frameBudget(): number {
+    const hz = this.kgps.refreshHz;
+    return Math.min(this.kgps.target.budgetMs, hz ? 1000 / hz : Infinity);
+  }
+
+  /** Sem água na vista, a exposição lê a imagem que o quadro acabou de desenhar; com água, a cena vai de novo, numa miniatura. */
+  private exposureFromFrame(): boolean {
+    return !!this.postFx && this.postFxOn && this.postFx.needed && !this.terrain.waterSeen();
+  }
+
+  /** Modelos que podem aparecer, montados antes da hora (`ModelQueue`). */
+  private readonly models = new ModelQueue();
+  private readonly modelEras = new Map<number, number>();
+
+  /** Pede os modelos de tropa e de prédio que um país pode pôr em campo na era dele (o que já existe não é refeito). */
+  private queueModels(slot: number, era: number): void {
+    this.modelEras.set(slot, era);
+    if (this.opts.battle || this.opts.preset === 'low') return;
+    const epoch = this.isEpoch ? (this.war39 ? 2 : 1) : 0;
+    const style = this.localStyle(slot);
+    for (const t of Object.keys(UNITS) as UnitType[])
+      if (unitEra(t, epoch) <= era && (epoch || !UNITS[t].epochOnly)) this.models.want(unitModelKey(t, era, slot), () => unitModel(t, era, slot));
+    for (const t of Object.keys(BUILDINGS) as BuildingType[]) {
+      // com arquitetura evolutiva o modelo depende do estágio e do estilo de cada prédio
+      if (buildingEra(t, epoch) > era || isArchType(t)) continue;
+      const war = epoch || era;
+      this.models.want(`${t}|${style}|${war}`, () => buildingModel(t, 1, null, style, null, war));
+    }
+  }
+
+  private setupAgenda(): void {
+    this.agenda.add({ id: 'models', maxWait: 4000, due: () => this.models.pending > 0 && !this.fpv.active, run: () => this.models.step() });
+    // pilotando o drone a câmera anda o tempo todo: sonda, exposição e fronteiras ficam congeladas no voo
+    const free = (): boolean => !this.fpv.active;
+    const probe = this.probe;
+    if (probe)
+      this.agenda.add({
+        id: 'probe',
+        maxWait: 250,
+        due: () => free() && probe.busy && (!probe.drawsScene || this.decorWide),
+        run: () => void probe.advance(this.terrain.waterParts),
+      });
+    const exposure = this.exposure;
+    if (exposure) {
+      this.agenda.add({
+        id: 'exposure',
+        maxWait: 400,
+        due: (now) => free() && this.exposureLive && exposure.due(now) && !this.exposureFromFrame(),
+        run: (now) => exposure.measure(this.scene, this.camera, now, this.terrain.waterParts),
+      });
+    }
+    this.agenda.add({
+      id: 'borders',
+      maxWait: 200,
+      // fronteiras só em terra já explorada (como no minimapa), redesenhadas no máximo 2× por segundo
+      due: (now) => free() && this.bordersDirty && now - this.bordersAt > 500,
+      run: (now) => {
+        this.bordersDirty = false;
+        this.bordersAt = now;
+        this.territoryLayer.update(this.territory, this.fogState);
+      },
+    });
+  }
   private bordersAt = 0;
 
   // ------------------------------------------------------------ laço de renderização
@@ -2925,7 +2999,11 @@ export class GameRuntime {
       // vento das folhas (movimento reduzido: parado)
       windUniforms.uWindTime.value = useSettingsStore.getState().reducedMotion || prefersReducedMotion() ? 0 : now / 1000;
       this.shadowFollow?.update(this.cameraCtl.target, this.cameraCtl.distance);
-      this.cullDecor();
+      if (this.probeLive && !this.fpv.active) this.probe?.begin(this.cameraCtl.target, now);
+      // a sonda olha em volta inteira: a decoração fora da vista fica no fim do buffer enquanto ela captura
+      const wide = !!this.probe?.busy && this.probe.drawsScene;
+      this.decorWide = wide;
+      this.cullDecor(wide);
       // tempo de GPU do quadro inteiro (sombra, cena, reflexo, pós-processamento), 1 a cada 10 quadros
       this.gpuTimer?.begin();
       if (this.opts.shadows && (this.shadowDirty || this.frameNo % this.shadowInterval === 0)) {
@@ -2940,26 +3018,20 @@ export class GameRuntime {
         this.effects.viewScale = 1 + 0.6 * Math.min(1, Math.max(0, (this.cameraCtl.distance - 12) / 36));
         this.postFx?.setEpoch(useSettingsStore.getState().reducedMotion || prefersReducedMotion() ? 0 : 1, this.jolt * this.jolt);
       }
-      if (this.postFx && this.postFxOn && this.postFx.needed) this.postFx.render();
-      else this.renderer.render(this.scene, this.camera);
+      this.frameScene.collect(this.camera);
+      this.frameScene.run(() => {
+        this.terrain.reflect(this.renderer, this.scene, this.camera);
+        if (this.postFx && this.postFxOn && this.postFx.needed) this.postFx.render();
+        else this.renderer.render(this.scene, this.camera);
+        // reflexos do cenário e medição da exposição: um por quadro, no quadro que tem folga (agenda do KGPS)
+        // enquanto os shaders compilam (abertura da partida), os modelos adiantam sem esperar folga
+        if (now < this.compilingUntil && this.models.pending) this.models.step();
+        else this.agenda.tick(now, performance.now() - workStart, this.frameBudget(), () => performance.now());
+      });
       this.programs.hold(this.renderer.info.programs);
       // ar quente: o pós-processamento já leu (ou não está ligado); o próximo quadro começa vazio
       heatSources.length = 0;
-      // medições extras depois do quadro principal (o mapa de sombra já existe e está atualizado)
-      // pilotando o drone: a câmera anda o tempo todo, e a sonda de reflexos (6 renderizações + filtro a cada 2,5 s) e a
-      // medição de exposição (cena inteira de novo a cada 0,6 s) davam engasgos periódicos; ficam congeladas no voo
-      if (this.probeLive && !this.fpv.active && this.probe?.due(this.cameraCtl.target, now)) {
-        // a sonda olha em volta inteira: a decoração fora da vista volta só para ela (o próximo quadro recorta de novo)
-        this.terrain.cullDecor(this.camera, null, true);
-        this.probe.update(this.cameraCtl.target, now, [this.terrain.water]);
-        // a primeira captura troca o mapa de ambiente (outro tamanho = outra variante dos shaders): os guardiões, que
-        // ficam ocultos, compilam de novo agora, em segundo plano, e não no primeiro tiro
-        if (!this.keepersRewarmed) {
-          this.keepersRewarmed = true;
-          for (const o of this.shaderKeepers) void this.precompile(o).catch(() => undefined);
-        }
-      }
-      if (this.exposureLive && !this.fpv.active) this.exposure?.update(this.scene, this.camera, now, dt, [this.terrain.water]);
+      if (this.exposureLive && !this.fpv.active) this.exposure?.adapt(dt);
       this.gpuTimer?.end();
     }
     if (this.gpuTimer)
@@ -3339,10 +3411,13 @@ export class GameRuntime {
    */
   /** Guardiões de shader e grupos com objetos ocultos que seguram programas (ver `prewarm`). */
   private shaderKeepers: THREE.Object3D[] = [];
-  private keepersRewarmed = false;
 
   private prewarm(): void {
     this.shaderKeepers = [this.effects.keepers(), damageKeeper(), this.projectiles.group, this.effects.flares.group];
+    const quads = new THREE.Group();
+    quads.visible = false;
+    quads.add(this.frameScene.quads.keeper());
+    this.scene.add(quads);
     this.scene.add(this.shaderKeepers[0]!, this.shaderKeepers[1]!);
     this.scene.add(this.rubble.mesh);
     // choque forte de um pedaço: baforada de pó e duas lascas (no máximo ~8 por segundo)
@@ -3656,6 +3731,7 @@ export class GameRuntime {
             ? { status: this.fieldTest.phase, batterySaver: this.fieldTest.batterySaver, troops: this.fieldTest.spawn?.troops ?? 0, phases: this.kgps.phases(performance.now()) }
             : null,
           prewarm: this.prewarmInfo,
+          agenda: this.agenda.stats(),
           firstMinute: this.firstMinute ? { hitches: this.firstMinute.hitches, stalls: this.firstMinute.stalls, done: this.firstMinute.done } : null,
         }),
     };
@@ -6501,6 +6577,11 @@ export class GameRuntime {
       cinematic: p.cinematic,
       finish,
       samples: 4,
+      frame: this.frameScene,
+    });
+    pfx.onScene((hdr) => {
+      const now = performance.now();
+      if (this.exposureLive && !this.fpv.active && this.exposure?.due(now) && this.exposureFromFrame()) this.exposure.sample(hdr, now);
     });
     const size = this.renderer.getSize(new THREE.Vector2());
     pfx.setSize(size.x, size.y, this.renderer.getPixelRatio());
@@ -6569,6 +6650,7 @@ export class GameRuntime {
     this.citizens.dispose();
     this.squads.dispose();
     this.solids.dispose();
+    this.frameScene.dispose();
     this.exposure?.dispose();
     this.probe?.dispose();
     this.selectionBox.remove();
@@ -6620,6 +6702,7 @@ export class GameRuntime {
       }
     });
     disposeSharedResources();
+    this.models.clear();
     disposeUnitModels();
     setSoldierTheater('default');
     setEpochArmies([]);

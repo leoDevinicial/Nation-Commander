@@ -1560,6 +1560,11 @@ export class UnitVisual {
   /** Tiros da esquadra (19/12): cada soldado armado dispara no seu tempo, da boca da própria arma. */
   private volley: { cb: SquadShot; age: number } | null = null;
 
+  /** Quantos da esquadra levam o lança-rojão ou o fuzil antitanque (os três, em 1939). */
+  get tubes(): number {
+    return this.squad?.men.filter((m) => m.def.weapon === WEAPON_PROFILES.at || m.def.weapon === WEAPON_PROFILES.schreck).length ?? 0;
+  }
+
   /**
    * Disparo da esquadra: igual a `onFire` (cada soldado dá o coice no seu tempo), e `cb` recebe a boca e a direção da
    * arma de cada soldado armado no quadro em que ele atira. `who` diz quem atira desta vez (quem fica de fora não dá

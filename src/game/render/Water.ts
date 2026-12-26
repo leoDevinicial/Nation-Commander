@@ -1,3 +1,4 @@
+import { drawMirror, type UvRect } from './water/mirror.ts';
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { FOG_GLSL, climateUniforms, epochUniforms, fogUniforms, gradeGlsl } from './materials.ts';
@@ -544,6 +545,12 @@ export interface WaterHandle {
    * `uWaves`). Null fora do Ultra. KAICS Adaptables+ · K-09.
    */
   waves: { readonly on: boolean; set(on: boolean): void } | null;
+  /** Desenha o reflexo do quadro, antes da cena (nada sem reflexo planar ou sem água à vista). */
+  reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void;
+  /** Tudo o que desenha a água: a malha e, com ondas, os blocos dela. */
+  parts: readonly THREE.Mesh[];
+  /** Onde a água aparece na tela (`WetBlocks.screenRect`): o reflexo só desenha esse pedaço (26/12). */
+  setSeen(f: ((pv: THREE.Matrix4) => UvRect | null) | null): void;
   /** Mapa de espuma e agitação (`FoamField`): esteiras, anéis e fervura presos à superfície. */
   setFoam(texture: THREE.Texture | null, width: number, height: number): void;
 }
@@ -559,22 +566,70 @@ export interface WaterOptions {
   shore?: THREE.DataTexture | null;
   /** Cores do mar (raso, médio, fundo); sem ela, as padrão. O Deserto usa o turquesa do Mediterrâneo de Alexandria. */
   palette?: { shallow: string; mid: string; deep: string };
+  /** Há água neste retângulo do mapa? Sem isso, todos os blocos da malha de ondas são desenhados. */
+  wetAt?: (x0: number, z0: number, x1: number, z1: number) => boolean;
 }
+
+/** Malha com esfera própria para a ordem dos transparentes (lida pelo `FrameScene`). */
+export type SortedMesh = THREE.Mesh & { sortSphere?: THREE.Sphere };
+
+/** Blocos por lado da malha de ondas. */
+const WAVE_BLOCKS = 12;
+/** Folga da caixa de cada bloco: ondas, coluna de explosão e onda de proa. */
+const WAVE_PAD = 2.5;
+
+function waveBlocks(full: THREE.PlaneGeometry, W: number, H: number, seg: number, wetAt: WaterOptions['wetAt'] | null): THREE.BufferGeometry[] {
+  const index = full.index!.array;
+  const out: THREE.BufferGeometry[] = [];
+  const edge = (i: number): number => Math.round((i * seg) / WAVE_BLOCKS);
+  for (let j = 0; j < WAVE_BLOCKS; j++)
+    for (let i = 0; i < WAVE_BLOCKS; i++) {
+      const [x0, x1, z0, z1] = [edge(i), edge(i + 1), edge(j), edge(j + 1)];
+      if (x1 <= x0 || z1 <= z0) continue;
+      const rect = [(x0 / seg) * W, (z0 / seg) * H, (x1 / seg) * W, (z1 / seg) * H] as const;
+      if (wetAt && !wetAt(...rect)) continue;
+      const idx = new Uint32Array((x1 - x0) * (z1 - z0) * 6);
+      let n = 0;
+      for (let z = z0; z < z1; z++) {
+        const from = (z * seg + x0) * 6;
+        for (let k = from; k < from + (x1 - x0) * 6; k++) idx[n++] = index[k]!;
+      }
+      const g = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(full.attributes)) g.setAttribute(name, a);
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      // o plano está deitado: x do mapa = x + W/2, z do mapa = H/2 − y
+      const box = new THREE.Box3(new THREE.Vector3(rect[0] - W / 2 - WAVE_PAD, H / 2 - rect[3] - WAVE_PAD, -WAVE_PAD), new THREE.Vector3(rect[2] - W / 2 + WAVE_PAD, H / 2 - rect[1] + WAVE_PAD, WAVE_PAD));
+      g.boundingBox = box;
+      g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      out.push(g);
+    }
+  return out;
+}
+
+/** Folga do plano próximo do reflexo na altura da água. */
+const CLIP_BIAS = 0.02;
 
 export function createWater(W: number, H: number, mode: WaterReflection, opts: WaterOptions = {}): WaterHandle {
   const seg = opts.waves ? Math.min(864, Math.round(Math.max(W, H) * 2)) : 1;
-  const geo = new THREE.PlaneGeometry(W, H, seg, seg);
+  const full = new THREE.PlaneGeometry(W, H, seg, seg);
+  // malha de ondas em blocos (26/12): os mesmos triângulos, mas só os blocos à vista e com água vão para a placa; a malha
+  // da água fica vazia e só dispara o reflexo
+  const blocks = opts.waves ? waveBlocks(full, W, H, seg, opts.wetAt ?? null) : null;
+  const geo = blocks ? new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3)) : full;
   // com ondas, um plano simples fica pronto para o KGPS trocar quando o quadro pesa
   const flat = opts.waves ? new THREE.PlaneGeometry(W, H, 1, 1) : null;
   let mesh: THREE.Mesh;
   let material: THREE.ShaderMaterial;
   let reflection: WaterHandle['reflection'] = null;
   let restart = () => {};
+  let reflect: WaterHandle['reflect'] = () => {};
+  const parts: THREE.Mesh[] = [];
+  let seen: ((pv: THREE.Matrix4) => UvRect | null) | null = null;
   if (mode === 'planar') {
     const reflector = new Reflector(geo, {
       textureWidth: opts.reflectionSize ?? 512,
       textureHeight: opts.reflectionSize ?? 512,
-      clipBias: 0.02,
+      clipBias: CLIP_BIAS,
       multisample: 0,
       shader: { name: 'NcWater', uniforms: uniforms(), vertexShader, fragmentShader },
     });
@@ -582,13 +637,20 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
     material.uniforms.uPlanar!.value = 1;
     mesh = reflector;
     // pular a atualização mantém textura e matriz do quadro anterior juntas: o reflexo só atrasa
-    const draw = reflector.onBeforeRender.bind(reflector);
+    const image = reflector.getRenderTarget();
+    const matrix = material.uniforms.textureMatrix!.value as THREE.Matrix4;
+    // com o reflexo pulando quadros (KGPS), a câmera anda sobre a textura velha: aí ela sai inteira
+    const draw = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void =>
+      drawMirror(renderer, scene, camera as THREE.PerspectiveCamera, reflector.getReflectionCamera(camera) as THREE.PerspectiveCamera, reflector, parts, image, matrix, CLIP_BIAS, interval === 1 ? seen : null);
     let interval = 1;
     let frame = 0;
     let sky = false;
     restart = () => (frame = 0);
-    reflector.onBeforeRender = (renderer, scene, camera, geometry, mat, group) => {
-      if (!sky && frame++ % interval === 0) draw(renderer, scene, camera, geometry, mat, group);
+    // o reflexo sai antes da cena, e não no meio dela (26/12): desenhar outro alvo no meio do passe obriga a placa (a do celular
+    // mais que todas) a guardar e reler a imagem pela metade, e o three.js trocava o estado das luzes duas vezes por quadro
+    reflector.onBeforeRender = () => {};
+    reflect = (renderer, scene, camera) => {
+      if (mesh.visible && !sky && frame++ % interval === 0) draw(renderer, scene, camera);
     };
     reflection = {
       get interval() {
@@ -642,6 +704,19 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(W / 2, -0.25, H / 2);
   mesh.renderOrder = 0;
+  if (blocks) {
+    mesh.frustumCulled = false;
+    // na ordem dos transparentes, os blocos valem como a malha única: o centro do mapa
+    const sort = new THREE.Sphere(new THREE.Vector3(), Math.hypot(W, H) / 2);
+    (mesh as SortedMesh).sortSphere = sort;
+    for (const g of blocks) {
+      const m = new THREE.Mesh(g, material) as SortedMesh;
+      m.matrixAutoUpdate = false;
+      m.sortSphere = sort;
+      parts.push(m);
+      mesh.add(m);
+    }
+  }
   const waves: WaterHandle['waves'] = flat
     ? {
         get on() {
@@ -649,6 +724,7 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
         },
         set: (on) => {
           mesh.geometry = on ? geo : flat;
+          for (const p of parts) p.visible = on;
           material.uniforms.uWaves!.value = on ? 1 : 0;
           waterField.wavesOn = on;
         },
@@ -662,11 +738,14 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
   };
   return {
     mesh,
+    parts,
     show: (on) => {
       if (on && !mesh.visible) restart();
       mesh.visible = on;
     },
     reflection,
+    reflect: (r, sc, c) => reflect(r, sc, c),
+    setSeen: (f) => (seen = f),
     waves,
     setFoam,
     update: (time) => {
@@ -675,6 +754,8 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
     },
     dispose: () => {
       geo.dispose();
+      full.dispose();
+      for (const g of blocks ?? []) g.dispose();
       flat?.dispose();
       material.dispose();
       if (mesh instanceof Reflector) mesh.dispose();

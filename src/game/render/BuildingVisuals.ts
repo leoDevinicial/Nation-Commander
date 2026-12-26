@@ -370,6 +370,11 @@ export class BuildingVisual {
     return (this.col = ModelCollider.from(this.parts));
   }
 
+  /** O modelo tapa a linha que sai de `from` na direção `dir` (unitária), até `far`? */
+  blocks(from: THREE.Vector3, dir: THREE.Vector3, far: number): boolean {
+    return this.collider.raycast(from, dir, far) !== null;
+  }
+
   /** Pontos do fogo (16/12): achados por raio contra o modelo; refeitos quando o modelo muda. */
   private anchors: FireAnchor[] | null = null;
 

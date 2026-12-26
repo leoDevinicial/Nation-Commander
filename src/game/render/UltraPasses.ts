@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
+import type { FrameScene } from './FrameScene.ts';
+import { copyShadowDepth } from './sunDepth.ts';
 
 /**
  * Passes do preset Ultra:
@@ -52,6 +54,10 @@ export class LightShaftsPass extends Pass {
     size = 1024,
     /** Amostras ao longo de cada raio (Ultra+: mais amostras, feixes sem faixas). */
     steps = SHAFT_STEPS,
+    /** Listas do quadro: o mapa de sombra já desenhado serve de profundidade do sol (26/12). */
+    private readonly frame: FrameScene | null = null,
+    /** Oclusão pronta: entra na mesma passada, em vez de duas a mais em tela cheia. */
+    ao: THREE.Texture | null = null,
   ) {
     super();
     this.sunTarget = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true });
@@ -60,6 +66,7 @@ export class LightShaftsPass extends Pass {
       uniforms: {
         tDiffuse: { value: null },
         tDepth: { value: null },
+        tAo: { value: ao },
         tSunDepth: { value: this.sunTarget.depthTexture },
         uInvProj: { value: new THREE.Matrix4() },
         uCamWorld: { value: new THREE.Matrix4() },
@@ -76,6 +83,7 @@ export class LightShaftsPass extends Pass {
       fragmentShader: /* glsl */ `
         uniform sampler2D tDiffuse;
         uniform sampler2D tDepth;
+        uniform sampler2D tAo;
         uniform sampler2D tSunDepth;
         uniform mat4 uInvProj;
         uniform mat4 uCamWorld;
@@ -95,6 +103,7 @@ export class LightShaftsPass extends Pass {
         }
         void main() {
           vec4 base = texture2D(tDiffuse, vUv);
+          ${ao ? 'base *= texture2D(tAo, vUv);' : ''}
           float d = texture2D(tDepth, vUv).x;
           vec4 vp = uInvProj * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
           vp /= vp.w;
@@ -132,8 +141,43 @@ export class LightShaftsPass extends Pass {
     this.quad = new FullScreenQuad(this.material);
   }
 
+  private sunVersion = -1;
+
+  /**
+   * Profundidade vista do sol tirada do mapa de sombra do quadro (26/12): quem faz sombra já está nele, só falta o que não faz
+   * (o chão). Antes a cena inteira era desenhada de novo daqui. Sem mapa novo, vale a profundidade que já está pronta.
+   */
+  private reuseSunDepth(renderer: THREE.WebGLRenderer): boolean {
+    const f = this.frame;
+    if (!f?.active || !f.shadowVersion || !this.sun.castShadow || !renderer.shadowMap.enabled) return false;
+    if (f.shadowVersion === this.sunVersion) return true;
+    const cam = this.sun.shadow.camera;
+    if (!copyShadowDepth(renderer, this.sun.shadow.map, this.sunTarget)) return false;
+    const prevOverride = this.scene.overrideMaterial;
+    const prevTarget = renderer.getRenderTarget();
+    const autoShadow = renderer.shadowMap.autoUpdate;
+    const autoClear = renderer.autoClear;
+    const background = this.scene.background;
+    this.scene.overrideMaterial = this.depthMat;
+    this.scene.background = null;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.autoClear = false;
+    renderer.setRenderTarget(this.sunTarget);
+    f.use('flat', () => renderer.render(this.scene, cam));
+    renderer.setRenderTarget(prevTarget);
+    renderer.autoClear = autoClear;
+    renderer.shadowMap.autoUpdate = autoShadow;
+    this.scene.background = background;
+    this.scene.overrideMaterial = prevOverride;
+    this.material.uniforms.uSunMatrix!.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    this.sunVersion = f.shadowVersion;
+    return true;
+  }
+
   /** Profundidade da cena vista do sol (só superfícies sólidas), usada para testar luz/sombra. */
   private renderSunDepth(renderer: THREE.WebGLRenderer): void {
+    if (this.reuseSunDepth(renderer)) return;
+    this.sunVersion = -1;
     const cam = this.sun.shadow.camera;
     this.sun.shadow.updateMatrices(this.sun);
     const prevOverride = this.scene.overrideMaterial;

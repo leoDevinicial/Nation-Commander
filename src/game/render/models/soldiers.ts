@@ -949,10 +949,8 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
       return def(kit === 'mg_gunner' ? 'vickers' : 'belt', 0, () => arms(GRIPS_POSE, () => [0.5, 0, 0]));
     case 'loader':
       if (u.war === 2)
-        // municiador do Panzerschreck: dois rojões em pé nas costas e o mesmo fuzil dos engenheiros
-        return def('semi', -0.42, garand, (b) => {
-          for (const dz of [-0.045, 0.045]) schreckRocket(b, [-0.165, 0.06, dz]);
-        });
+        // terceiro da equipe do Panzerschreck: o mesmo lança-rojão dos outros dois, com um rojão em pé nas costas
+        return def('schreck', 0.2, () => arms(SCHRECK_HANDS, (b) => panzerschreck(b)), (b) => schreckRocket(b, [-0.165, 0.06, 0]));
       return def('rifle', -0.42, rifle);
     case 'rifle':
       if (u.war === 2) return def('assault', -0.42, () => arms(STG_HANDS, (b) => stg44(b, RIFLE_BUTT)));

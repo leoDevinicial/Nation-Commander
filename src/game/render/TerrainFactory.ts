@@ -8,6 +8,7 @@ import { windUniforms, withFog } from './materials.ts';
 import { createWater, groundHeightTexture, groundTexel, shoreTexture, type WaterHandle, type WaterReflection } from './Water.ts';
 import { asphaltTexture, dirtTexture, grassTexture, rockTexture } from './textures.ts';
 import { C, PartBuilder } from './models/kit.ts';
+import { WATER } from './water/waves.ts';
 import { decorKept } from './decorThinning.ts';
 import { DecorView, compactInstances, countFor } from './decorView.ts';
 import { BACKDROP_ORDER, WetBlocks, chunkedMesh, disposeChunks } from './chunkedMesh.ts';
@@ -265,6 +266,12 @@ export interface TerrainHandle {
   upgrade: (prepare?: (obj: THREE.Object3D) => Promise<unknown>) => Promise<void>;
   /** Superfície da água (oculta durante a medição de exposição para não refletir duas vezes). */
   water: THREE.Mesh;
+  /** Tudo o que desenha a água: a malha acima e os blocos da malha de ondas. */
+  waterParts: readonly THREE.Object3D[];
+  /** Há água no quadro? (a exposição só pode ler a imagem pronta sem água nela) */
+  waterSeen: () => boolean;
+  /** Reflexo planar do quadro, desenhado antes da cena. */
+  reflect: (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) => void;
   /** Anima as ondulações da água (segundos). */
   update: (time: number) => void;
   /** Controle do reflexo planar da água (null sem reflexo planar). */
@@ -309,7 +316,7 @@ export interface TerrainHandle {
    * (matrizes atualizadas) e o volume da sombra do sol. `all` deixa tudo visível (sonda de ambiente). Devolve true se
    * os buffers mudaram.
    */
-  cullDecor: (camera: THREE.Camera, shadow: THREE.Frustum | null, all?: boolean, sun?: THREE.Vector3 | null) => boolean;
+  cullDecor: (camera: THREE.Camera, shadow: THREE.Frustum | null, rest?: boolean, sun?: THREE.Vector3 | null) => boolean;
   dispose: () => void;
 }
 
@@ -350,7 +357,7 @@ interface DecorTrack {
   /** Bloco da vista de cada instância (`DecorView`). */
   chunk: Uint16Array;
   /** Instâncias desenhadas pela câmera, pela câmera + reflexo e por todas as vistas (`countFor`). */
-  counts: [number, number, number];
+  counts: [number, number, number, number];
   /** A malha foi criada projetando sombra (o KGPS só desliga e religa o que o preset ligou). */
   shadow: boolean;
 }
@@ -445,12 +452,14 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   disposables.push(groundHeights.texture);
   const shore = shoreTexture(map, Terrain.Water);
   disposables.push(shore);
-  const water = createWater(W, H, reflection, { waves, ground: groundHeights, shore, reflectionSize: cinematic ? 1024 : ultra ? 768 : 512, palette: desert ? DESERT_SEA : undefined });
+  // onde há água (25/12): fora do quadro, nem ela nem o reflexo são desenhados; o reflexo desenha só o pedaço dela (26/12). Com
+  // ondas na malha (Ultra) a água sobe e avança sobre a margem: a caixa de cada bloco vai além
+  const wet = new WetBlocks(heights, map.width * sub + 1, map.height * sub + 1, map.cellSize / sub, WATER.level, 4 * sub, waves ? { up: 1, out: 3 } : null);
+  const water = createWater(W, H, reflection, { waves, ground: groundHeights, shore, reflectionSize: cinematic ? 1024 : ultra ? 768 : 512, palette: desert ? DESERT_SEA : undefined, wetAt: (x0, z0, x1, z1) => wet.touches(x0, z0, x1, z1) });
+  water.setSeen((pv) => wet.screenRect(pv));
   group.add(water.mesh);
   if (climate) group.add(outerSea(W, H, water.mesh.position.y, disposables));
   disposables.push(water);
-  // água só quando há algum trecho dela no quadro (25/12); com ondas na malha (Ultra) ela sobe acima da margem: sempre
-  const wet = waves ? null : new WetBlocks(heights, map.width * sub + 1, map.height * sub + 1, map.cellSize / sub, water.mesh.position.y, 4 * sub);
 
   // leito das estradas (16/12, 1.8.38): a malha guarda a altura original (`heights`) e a de agora (`live`); a estrada,
   // a poça de petróleo e o trânsito leem `live`, a mesma superfície desenhada
@@ -564,7 +573,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
     }
     const shadow = mesh.castShadow;
     mesh.castShadow = shadow && decorShadows;
-    const t: DecorTrack = { mesh, items, base, colors, hidden: new Uint8Array(n), chunk, counts: [n, n, n], shadow };
+    const t: DecorTrack = { mesh, items, base, colors, hidden: new Uint8Array(n), chunk, counts: [n, n, n, n], shadow };
     // cada passe desenha só o prefixo do buffer que enxerga (câmera, reflexo, sombra e outras vistas)
     mesh.onBeforeRender = (_r, _s, camera) => {
       mesh.count = countFor(camera, viewCam, mirrorCam, t.counts);
@@ -578,10 +587,11 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   /** Põe as instâncias visíveis no começo do buffer, na ordem das classes da vista (câmera, reflexo, o resto). */
   const compact = (t: DecorTrack): void => {
     const dstC = t.mesh.instanceColor ? (t.mesh.instanceColor.array as Float32Array) : null;
-    const [c0, c01, total] = compactInstances(t.base, t.colors, t.hidden, t.chunk, view.cls, t.mesh.instanceMatrix.array as Float32Array, dstC);
+    const [c0, c01, seen, total] = compactInstances(t.base, t.colors, t.hidden, t.chunk, view.cls, t.mesh.instanceMatrix.array as Float32Array, dstC, view.rest);
     t.counts[0] = c0;
     t.counts[1] = c01;
-    t.counts[2] = total;
+    t.counts[2] = seen;
+    t.counts[3] = total;
     // só a parte usada vai para a placa
     t.mesh.instanceMatrix.clearUpdateRanges();
     t.mesh.instanceMatrix.addUpdateRange(0, Math.max(1, total) * 16);
@@ -618,13 +628,15 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
     }
     return changed;
   };
-  const cullDecor = (camera: THREE.Camera, shadow: THREE.Frustum | null, all = false, sun: THREE.Vector3 | null = null): boolean => {
-    if (!all && wet) water.show(wet.inView(camera));
+  const cullDecor = (camera: THREE.Camera, shadow: THREE.Frustum | null, rest = false, sun: THREE.Vector3 | null = null): boolean => {
+    water.show(wet.inView(camera));
     const refl = water.reflection;
     const planar = !!refl && !refl.sky && water.mesh.visible;
     viewCam = camera;
     mirrorCam = planar ? (water.mesh as Reflector).getReflectionCamera(camera) : null;
-    if (!view.classify(camera, planar ? water.mesh.position.y : null, shadow, all, sun)) return false;
+    const wider = view.rest !== rest;
+    view.setRest(rest);
+    if (!view.classify(camera, planar ? water.mesh.position.y : null, shadow, false, sun) && !wider) return false;
     for (const t of tracks) compact(t);
     return true;
   };
@@ -846,6 +858,9 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
     group,
     upgrade,
     water: water.mesh,
+    waterParts: [water.mesh, ...water.parts],
+    waterSeen: () => water.mesh.visible,
+    reflect: (renderer, scene, camera) => water.reflect(renderer, scene, camera),
     update: water.update,
     reflection: water.reflection,
     waves: water.waves,

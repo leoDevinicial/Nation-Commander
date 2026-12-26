@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { UvRect } from './water/mirror.ts';
 
 /**
  * Malha grande dividida em blocos (25/12). O chão do mapa e o relevo em volta eram uma malha só cada: a placa processava
@@ -53,18 +54,22 @@ export class WetBlocks {
   private readonly frustum = new THREE.Frustum();
   private readonly pv = new THREE.Matrix4();
 
-  constructor(heights: ArrayLike<number>, nx: number, nz: number, step: number, level: number, blockSteps: number) {
+  /** `rise`: o quanto a água ainda pode subir acima do nível e quanto avança sobre a margem (malha de ondas). */
+  constructor(heights: ArrayLike<number>, nx: number, nz: number, step: number, level: number, blockSteps: number, rise: { up: number; out: number } | null = null) {
+    const wetBelow = level + (rise ? 0.15 : 0.02);
     for (let bz = 0; bz < nz - 1; bz += blockSteps)
       for (let bx = 0; bx < nx - 1; bx += blockSteps) {
         const box = new THREE.Box3();
         for (let z = bz; z <= Math.min(nz - 1, bz + blockSteps); z++)
           for (let x = bx; x <= Math.min(nx - 1, bx + blockSteps); x++)
             // o vértice molhado puxa os triângulos em volta: a caixa vai um passo além
-            if (heights[z * nx + x]! < level + 0.02) {
+            if (heights[z * nx + x]! < wetBelow) {
               box.expandByPoint(new THREE.Vector3((x - 1) * step, level, (z - 1) * step));
               box.expandByPoint(new THREE.Vector3((x + 1) * step, level, (z + 1) * step));
             }
-        if (!box.isEmpty()) this.boxes.push(box.expandByScalar(0.05));
+        if (box.isEmpty()) continue;
+        if (rise) box.expandByVector(new THREE.Vector3(rise.out, rise.up, rise.out));
+        this.boxes.push(box.expandByScalar(0.05));
       }
   }
 
@@ -77,6 +82,70 @@ export class WetBlocks {
     this.frustum.setFromProjectionMatrix(this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
     for (const b of this.boxes) if (this.frustum.intersectsBox(b)) return true;
     return false;
+  }
+
+  private readonly uv: UvRect = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  private readonly corner = new Float64Array(12);
+
+  /** Há água (com a folga) neste retângulo do mapa? */
+  touches(x0: number, z0: number, x1: number, z1: number): boolean {
+    for (const b of this.boxes) if (b.max.x >= x0 && b.min.x <= x1 && b.max.z >= z0 && b.min.z <= z1) return true;
+    return false;
+  }
+
+  /**
+   * Onde a água dos blocos cai na tela de `pv` (projeção × vista), em frações de 0 a 1; null sem nenhuma. A caixa vai um
+   * pouco além do bloco: a onda avança sobre a areia. O que fica atrás da câmera é cortado antes de projetar. Sem objeto
+   * novo nenhum: roda todo quadro.
+   */
+  screenRect(pv: THREE.Matrix4, spread = 1.5): UvRect | null {
+    const e = pv.elements;
+    const r = this.uv;
+    r.x0 = r.y0 = Infinity;
+    r.x1 = r.y1 = -Infinity;
+    const p = this.corner;
+    const W = 1e-3;
+    for (const b of this.boxes) {
+      // já cobre a tela inteira: nenhum bloco muda mais nada
+      if (r.x0 <= 0 && r.y0 <= 0 && r.x1 >= 1 && r.y1 >= 1) break;
+      const y = (b.min.y + b.max.y) / 2;
+      for (let i = 0; i < 4; i++) {
+        const x = i === 0 || i === 3 ? b.min.x - spread : b.max.x + spread;
+        const z = i < 2 ? b.min.z - spread : b.max.z + spread;
+        p[i * 3] = e[0]! * x + e[4]! * y + e[8]! * z + e[12]!;
+        p[i * 3 + 1] = e[1]! * x + e[5]! * y + e[9]! * z + e[13]!;
+        p[i * 3 + 2] = e[3]! * x + e[7]! * y + e[11]! * z + e[15]!;
+      }
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (let i = 0; i < 4; i++) {
+        const n = ((i + 1) % 4) * 3;
+        const c = i * 3;
+        const aw = p[c + 2]!;
+        const cut = aw > W !== p[n + 2]! > W;
+        // o canto e, se a aresta cruza o plano da câmera, o ponto do cruzamento
+        for (let k = 0; k < 2; k++) {
+          if (k === 0 ? !(aw > W) : !cut) continue;
+          const f = k === 0 ? 0 : (W - aw) / (p[n + 2]! - aw);
+          const w = k === 0 ? aw : W;
+          const u = ((p[c]! + (p[n]! - p[c]!) * f) / w) * 0.5 + 0.5;
+          const t = ((p[c + 1]! + (p[n + 1]! - p[c + 1]!) * f) / w) * 0.5 + 0.5;
+          if (u < x0) x0 = u;
+          if (u > x1) x1 = u;
+          if (t < y0) y0 = t;
+          if (t > y1) y1 = t;
+        }
+      }
+      // bloco inteiro fora da tela não conta
+      if (x1 < 0 || y1 < 0 || x0 > 1 || y0 > 1 || x1 < x0) continue;
+      r.x0 = Math.min(r.x0, Math.max(0, x0));
+      r.y0 = Math.min(r.y0, Math.max(0, y0));
+      r.x1 = Math.max(r.x1, Math.min(1, x1));
+      r.y1 = Math.max(r.y1, Math.min(1, y1));
+    }
+    return r.x1 > r.x0 && r.y1 > r.y0 ? r : null;
   }
 }
 

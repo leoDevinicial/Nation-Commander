@@ -45,10 +45,10 @@ A farda segue o **dono** da tropa: `setEpochArmies` recebe os países por vaga n
   automático contínuo** (`BAR_FIRE`: 7 tiros a cada 0,12 s, que enchem a cadência de 0,85 s; uma rajada emenda na outra). As balas nascem uma
   a uma (`Effects.autoFire`), para não tomar o limite de efeitos do celular. Dano, alcance e cadência da regra não mudam. Som próprio (`bar`, 26/12). **As Forças Especiais ainda não são produzidas no modo:** não estão no arsenal de 1914 e entram com o de 1939.
 - `garandRifle` (25/12): **M1 Garand** dos **engenheiros de 1939**, pela foto enviada pelo responsável. Ele escreveu "Carabina M1", que é outra
-  arma, menor; vale a foto até ele dizer o contrário. Semiautomático, perfil `semi`, 1 ou 2 tiros. Também é o fuzil do municiador do
-  Panzerschreck e o que vai nas costas do explorador, do observador e do sondador de minas. Som próprio (`garand`, 26/12).
+  arma, menor; vale a foto até ele dizer o contrário. Semiautomático, perfil `semi`, 1 ou 2 tiros. É também o que vai nas costas do explorador, do observador e do sondador de minas. Som próprio (`garand`, 26/12).
 - `panzerschreck` (25/12): **Infantaria Antitanque de 1939**, pela foto enviada e pelas medidas publicadas (1,64 m): escudo com janela, aro de
-  arame atrás. Dois atiradores e o municiador com dois rojões nas costas (`schreckRocket`). Perfil `schreck`; solta foguete
+  arame atrás. Desde 26/12 os três soldados levam o lança-rojão (pedido do responsável); o terceiro ainda carrega um
+  rojão nas costas (`schreckRocket`). Perfil `schreck`; solta foguete
   (`rocketShot`, sopro atrás do tubo) e o dano chega na velocidade do foguete (`Simulation.warOf`, `shotImpacts(..., war)`). O valor do
   dano não mudou. Descrição própria na tela (`UNIT_TEXT_1939`). Som próprio (`panzerschreck`, 26/12).
 - `mannlicherRifle`: Mannlicher M1895 com luneta do atirador de 1914, pelas duas fotos enviadas pelo responsável.
