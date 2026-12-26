@@ -1,6 +1,7 @@
 import { log } from './logger.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { KapPeriods } from '../shared/kap/report.ts';
+import { DROP_EVENTS_MAX, type CutDetail } from '../shared/kap/telemetry.ts';
 import { analyze, type KacRow } from './kap/analyze.ts';
 import { dayKey, dayStartIso, STATS_POLICY } from './stats.ts';
 
@@ -61,6 +62,15 @@ export interface PlayRow {
   player_id: string;
   ended_at: string;
 }
+function cutOf(detail: string): CutDetail | null {
+  try {
+    const j = JSON.parse(detail) as CutDetail;
+    return Number.isFinite(Date.parse(j.at)) ? j : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface DiagRow {
   kind: string;
   detail: string | null;
@@ -303,6 +313,14 @@ export function buildInsights(input: InsightsInput, nowMs: number, days = INSIGH
   const hitchAll: number[] = [];
   const fpsBuckets = FPS_BUCKETS.map(([label]) => ({ label, count: 0 }));
   const recentErrors: Insights['health']['recentErrors'] = [];
+  // quedas que o servidor registrou na hora (26/12) em partidas que não chegaram ao histórico; as outras já foram contadas
+  const counted = new Set(input.matches.flatMap((m) => (m.conn ?? []).flatMap((c) => (c.events ?? []).map((e) => e.at))));
+  for (const d of input.diags) {
+    if (d.kind !== 'perf' || d.in_match === false || !d.detail?.startsWith('{"ev":"cut"')) continue;
+    const c = cutOf(d.detail);
+    const i = c && c.n <= DROP_EVENTS_MAX && !counted.has(c.at) ? idx.get(dayKey(Date.parse(c.at))) : undefined;
+    if (i !== undefined) series[i]!.drops++;
+  }
   const sortedDiags = [...input.diags].sort((a, b) => b.created_at.localeCompare(a.created_at));
   for (const d of sortedDiags) {
     const t = Date.parse(d.created_at);

@@ -47,6 +47,10 @@ Prioridade: P1 = gravidade 4 ou 5, aberto, em mais de uma pessoa (ou 10% de quem
 P3 = acompanhar. Dentro de cada uma: gravidade × raiz das pessoas × fração atingida × repetição, com menos peso para o que
 parou e mais para o que é novo ou voltou.
 
+**Quedas na hora (26/12):** o servidor grava cada queda (`ev: 'cut'`) e cada volta (`ev: 'back'`) no instante em que acontecem. O motor junta a volta à
+última queda aberta da pessoa e não conta de novo a que também está no `report.connection` (mesma hora, `at`) ou no relato do navegador.
+"Sem volta à partida" passa a incluir quem nunca mais abriu o jogo.
+
 ## 3. Como consertar com ele
 
 1. Abra o **Diagnóstico** e o primeiro P1. Leia a causa, a certeza e o que sustenta.

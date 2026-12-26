@@ -16,6 +16,8 @@ export const config = {
   reconnectGraceMs: Number(process.env.RECONNECT_GRACE_MS ?? 60_000),
   /** O mesmo prazo nas partidas com dois ou mais humanos (20/11: quedas em partidas longas entre amigos). */
   reconnectGracePvpMs: Number(process.env.RECONNECT_GRACE_PVP_MS ?? 180_000),
+  /** Ninguém da partida conectado (26/12): ela espera pausada este tempo; quem volta entra direto, sem passar pelo menu. */
+  reconnectAwayMs: Number(process.env.RECONNECT_AWAY_MS ?? 10 * 60_000),
   /** Tempo que a vaga no lobby espera por quem caiu (24/12: antes a piscada da rede desfazia a sala). */
   lobbyGraceMs: Number(process.env.LOBBY_GRACE_MS ?? 90_000),
   maxRooms: Number(process.env.MAX_ROOMS ?? 200),

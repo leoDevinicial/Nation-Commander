@@ -1,5 +1,5 @@
 import type { KapArea, KapIncident, KapPeriods, KapReport, KapSegment, KapShare, KapVersion } from '../../shared/kap/report.ts';
-import { HITCH_CAUSES, type DiagContext, type DropDetail, type HitchCause, type PerfDetail, type PlayDetail } from '../../shared/kap/telemetry.ts';
+import { HITCH_CAUSES, type BackDetail, type CutDetail, type DiagContext, type DropDetail, type HitchCause, type PerfDetail, type PlayDetail } from '../../shared/kap/telemetry.ts';
 import { classifyGpu, gpuLabel, type GpuKind } from '../../shared/gpu.ts';
 import type { DiagRow, MatchRow, PlayerRow, ProfileRow } from '../insights.ts';
 import { dayKey } from '../stats.ts';
@@ -17,6 +17,8 @@ import { fisher, mannWhitney, quantile, round, silence } from './stats.ts';
 const DAY = 86_400_000;
 const CROWD_MS = 15_000;
 const MERGE_MS = 60_000;
+/** Volta registrada até este tempo depois da queda é a volta dela (o prazo para retomar a partida é de 10 min). */
+const BACK_MS = 15 * 60_000;
 
 export interface KacRow {
   category: string;
@@ -141,6 +143,22 @@ function isPerf(j: Record<string, unknown>): boolean {
 const isDrop = (j: Record<string, unknown>) => j.ev === 'drop' && isNum(j.off) && isNum(j.age) && typeof j.how === 'string';
 const isPlay = (j: Record<string, unknown>) => j.ev === 'play' && isNum(j.secs) && isNum(j.match) && typeof j.end === 'string';
 
+const isTime = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v));
+const isCut = (j: Record<string, unknown>) => j.ev === 'cut' && isTime(j.at) && typeof j.cause === 'string';
+const isBack = (j: Record<string, unknown>) => j.ev === 'back' && isTime(j.at);
+const numOr = (v: unknown) => (isNum(v) ? v : null);
+
+const clock = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
+
+/** Junta cada volta à última queda da pessoa que ainda não tinha volta. */
+function pairBacks(cuts: ServerDrop[], backs: { t: number; who: string }[]): void {
+  for (const b of backs.sort((x, y) => x.t - y.t)) {
+    let last: ServerDrop | null = null;
+    for (const c of cuts) if (c.who === b.who && c.off === null && c.t <= b.t && b.t - c.t <= BACK_MS && (!last || c.t > last.t)) last = c;
+    if (last) last.off = Math.round((b.t - last.t) / 1000);
+  }
+}
+
 interface ServerDrop {
   t: number;
   who: string;
@@ -151,6 +169,10 @@ interface ServerDrop {
   rtt: number | null;
   off: number | null;
   old: boolean;
+  /** Segundos de partida na queda, página escondida e se foi na sala de espera (registro na hora, 26/12). */
+  s?: number;
+  hid?: 'now' | 'recent';
+  lobby?: boolean;
   /** Início da partida, quando a hora da queda não foi guardada. */
   from?: number;
   /** Já contada pelo relato de quem caiu. */
@@ -218,7 +240,34 @@ function facts(input: KapInput): Facts {
     current: null,
     diagTotal: [],
   };
+  // quedas que o servidor registrou na hora (26/12): existem mesmo que a partida nunca termine e o jogador nunca volte
+  const cuts = new Map<string, Facts['server'][number]>();
+  const backs: { t: number; who: string }[] = [];
   for (const row of input.diags) {
+    if (row.kind === 'perf' && /^\{"ev":"(cut|back)"/.test(row.detail ?? '')) {
+      const j = parse(row.detail);
+      const who = row.user_id ?? `convidado:${row.display_name ?? '?'}`;
+      if (j && isBack(j)) backs.push({ t: Date.parse((j as unknown as BackDetail).at), who });
+      if (!j || !isCut(j)) continue;
+      const c = j as unknown as CutDetail;
+      cuts.set(`${who}|${c.at}`, {
+        t: Date.parse(c.at),
+        who,
+        version: row.game_version,
+        cause: c.cause,
+        code: numOr(c.code),
+        lag: numOr(c.lag),
+        rtt: numOr(c.rtt),
+        off: null,
+        old: false,
+        crowd: false,
+        slow: false,
+        ...(isNum(c.s) ? { s: c.s } : {}),
+        ...(c.hid === 'now' || c.hid === 'recent' ? { hid: c.hid } : {}),
+        ...(row.in_match === false ? { lobby: true } : {}),
+      });
+      continue;
+    }
     const device = row.device as (DiagRow['device'] & Extra) | null;
     const ctx = device?.ctx ?? {};
     const t = Date.parse(row.created_at) - (ctx.ago ?? 0) * 1000;
@@ -258,13 +307,21 @@ function facts(input: KapInput): Facts {
         },
       });
   }
+  pairBacks([...cuts.values()], backs);
+  f.server.push(...cuts.values());
   const seat = new Map<string, string>();
   for (const p of input.players) if (p.slot !== undefined && !p.is_ai) seat.set(`${p.match_id}:${p.slot}`, p.player_id ?? `partida:${p.match_id}:${p.slot}`);
   for (const m of input.matches)
     for (const c of m.conn ?? []) {
       const who = seat.get(`${m.id}:${c.slot}`) ?? `partida:${m.id}:${c.slot}`;
       if (c.events?.length)
-        for (const e of c.events)
+        for (const e of c.events) {
+          // a mesma queda já veio pelo registro da hora
+          const known = cuts.get(`${who}|${e.at}`);
+          if (known) {
+            known.off ??= e.off;
+            continue;
+          }
           f.server.push({
             t: Date.parse(e.at),
             who,
@@ -277,7 +334,9 @@ function facts(input: KapInput): Facts {
             old: false,
             crowd: false,
             slow: false,
+            s: e.s,
           });
+        }
       else
         for (const [cause, n] of Object.entries(c.causes ?? {}))
           for (let i = 0; i < n; i++)
@@ -383,14 +442,14 @@ function hitsOf(f: Facts, from: number, to: number): Hit[] {
       t: s.t,
       who: s.who,
       version: s.version,
-      inMatch: true,
+      inMatch: !s.lobby,
       device: null,
       ctx: {},
       gpu: 'unknown',
       v,
       area: areaOf(v),
       n: 1,
-      text: `${s.cause}${s.code ? ` (código ${s.code})` : ''}${s.off !== null ? ` · fora por ${s.off} s` : s.old ? '' : ' · não voltou'}`,
+      text: `${s.cause}${s.code ? ` (código ${s.code})` : ''}${s.off !== null ? ` · fora por ${s.off} s` : s.old ? '' : ' · não voltou'}${s.lobby ? ' · na sala de espera' : isNum(s.s) ? ` · com ${clock(s.s)} de partida` : ''}`,
     });
   }
   return hits;
@@ -873,7 +932,7 @@ function report(f: Facts, input: KapInput, now: number, days: number): KapReport
         ['15–60 s', 60],
         ['> 1 min', Infinity],
       ]),
-      neverBack: server.filter((s) => !s.old && s.off === null).length,
+      neverBack: server.filter((s) => !s.old && !s.lobby && s.off === null).length,
       ping: bucket(
         online.map((e) => e.r.pingP50!),
         [

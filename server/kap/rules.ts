@@ -423,14 +423,18 @@ export function explainServerDrop(
     code?: number | null;
     lag?: number | null;
     rtt?: number | null;
+    /** O navegador tinha avisado que a página estava escondida (26/12). */
+    hid?: 'now' | 'recent' | null;
   },
   ctx: { crowd: boolean; old: boolean; slow?: boolean },
 ): DropVerdict {
   const V = DROP_VERDICTS;
   if (/cliente saiu/i.test(e.cause)) return V.left;
   if (e.code === 4001 || /outro lugar/i.test(e.cause)) return V.otherTab;
-  if (ctx.slow) return V.starved;
+  if (e.code && RESTART.has(e.code)) return V.restart;
+  if (ctx.slow && !e.hid) return V.starved;
   if (ctx.crowd) return V.crowd;
+  if (e.hid) return V.hidden;
   if ((e.lag ?? 0) > 2000) return V.lag;
   if (ctx.old) return V.oldCut;
   if ((e.rtt ?? 0) > 400) return V.weak;

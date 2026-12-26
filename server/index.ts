@@ -18,6 +18,7 @@ import { RoomManager } from './RoomManager.ts';
 import { KNPS_DEFLATE } from './knps/transport.ts';
 import { noteRateLimited, rateLimited } from './knps/stats.ts';
 import { RegionTelemetry, regionFromEnv } from './knps/region.ts';
+import { DropNotes } from './kap/dropNotes.ts';
 import { getSupabase, kacSupabaseBackend, recordMatch, verifyAccessToken } from './supabase.ts';
 import { LeaderboardCache } from './leaderboard.ts';
 import { supabaseTournamentBackend, TournamentDesk } from './tournament.ts';
@@ -29,8 +30,10 @@ const sb = getSupabase();
 const store: MatchStore | null = sb ? new SupabaseMatchStore(sb) : config.matchStoreDir ? new FileMatchStore(config.matchStoreDir) : null;
 // torneio diário (07/12): o fim de cada partida do torneio vai para o cartão do menu na hora (o banco demora um pouco)
 let tournament: TournamentDesk | null = null;
+// 26/12: cada queda vai para o banco na hora, também a de quem nunca volta (Kaiser Analysis Panel)
+const dropNotes = new DropNotes(saveClientDiag);
 const rooms = new RoomManager(
-  { reconnectGraceMs: config.reconnectGraceMs, reconnectGracePvpMs: config.reconnectGracePvpMs, lobbyGraceMs: config.lobbyGraceMs, record: recordMatch, onTournamentEnd: (day, winners) => tournament?.recordResult(day, winners) },
+  { reconnectGraceMs: config.reconnectGraceMs, reconnectGracePvpMs: config.reconnectGracePvpMs, reconnectAwayMs: config.reconnectAwayMs, lobbyGraceMs: config.lobbyGraceMs, onDrop: (n) => dropNotes.push(n), record: recordMatch, onTournamentEnd: (day, winners) => tournament?.recordResult(day, winners) },
   config.maxRooms,
   store,
 );
@@ -356,7 +359,8 @@ const shutdown = async () => {
   // KAC-08: grava o que ainda estava na fila do diário
   if (kacStore) await Promise.race([kacStore.drain(), new Promise((r) => setTimeout(r, 2_000))]);
   wss.clients.forEach((c) => c.close(1012, 'Servidor reiniciando'));
-  http.close(() => process.exit(0));
+  // as quedas deste reinício ainda estão a caminho do banco
+  http.close(() => void Promise.race([dropNotes.drain(), new Promise((r) => setTimeout(r, 1_500))]).then(() => process.exit(0)));
   setTimeout(() => process.exit(0), 3000).unref();
 };
 process.on('SIGTERM', () => void shutdown());

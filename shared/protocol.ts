@@ -249,6 +249,8 @@ export type ClientMessage =
     }
   /** Área da câmera em coordenadas do mundo [x0, y0, x1, y1] (null: tudo); só muda a frequência do envio (21/11). */
   | { t: 'view'; rect: [number, number, number, number] | null }
+  /** A página foi escondida ou voltou (26/12): só para o registro de quedas. O navegador manda com `awayNotes` no `welcome`. */
+  | { t: 'away'; on: boolean }
   | { t: 'create_room'; mode: RoomMode; countryId: string; isPublic?: boolean }
   | { t: 'list_rooms' }
   | { t: 'community_join' }
@@ -353,7 +355,7 @@ export const EPOCH_TURN = { choiceMs: 45_000, showMs: 95_000 } as const;
 
 export type ServerMessage =
   /** `orderSeq`: o servidor numera as ordens e reenviadas não se repetem (KNPS Fase 3); ausente nos servidores antigos. */
-  | { t: 'welcome'; user: PublicUser; serverVersion: string; orderSeq?: true }
+  | { t: 'welcome'; user: PublicUser; serverVersion: string; orderSeq?: true; awayNotes?: true }
   /** Última ordem numerada recebida deste jogador na partida (na volta de uma queda); o navegador reenvia as seguintes. */
   | { t: 'orders_seen'; seq: number }
   /** KNPS: ping de rede medido pelo servidor (ms) e a região deste servidor (vazia sem configuração). */

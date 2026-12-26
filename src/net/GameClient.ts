@@ -214,6 +214,9 @@ export class GameClient {
   private openedAt = 0;
   private everConnected = false;
   private hiddenUntil = -Infinity;
+  /** O servidor desta conexão aceita o aviso de página escondida, e o último mandado nela. */
+  private awayNotes = false;
+  private awaySent = false;
   private noNetAt = -Infinity;
   private swapAt = -Infinity;
   private stall = { at: -Infinity, ms: 0 };
@@ -289,8 +292,20 @@ export class GameClient {
     });
     document.addEventListener('visibilitychange', () => {
       this.hiddenUntil = Date.now();
+      this.sendAway();
       if (document.visibilityState === 'visible') wake();
     });
+  }
+
+  /**
+   * Conta ao servidor que a página foi escondida ou voltou (26/12): se a conexão cair e o jogador não voltar mais, é a única
+   * forma de saber que ele trocou de aplicativo.
+   */
+  private sendAway(): void {
+    const on = typeof document !== 'undefined' && document.hidden;
+    if (!this.awayNotes || on === this.awaySent || this.ws?.readyState !== WebSocket.OPEN) return;
+    this.awaySent = on;
+    this.ws.send(JSON.stringify({ t: 'away', on } satisfies ClientMessage));
   }
 
   /** Avisa, na volta, como foi cada queda (KAP). */
@@ -546,6 +561,9 @@ export class GameClient {
       this.lastCloseCode = null;
       this.setStatus('connected');
       this.startPing();
+      this.awayNotes = msg.awayNotes === true && this.url !== LOCAL_URL;
+      this.awaySent = false;
+      this.sendAway();
       // KNPS Fase 3: com numeração, as ordens novas esperam o `orders_seen` (logo depois) para sair atrás das reenviadas
       const wasOn = this.orderSeqOn;
       this.orderSeqOn = msg.orderSeq === true;

@@ -27,6 +27,9 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**26/12 (depois da 3.0.3, NÃO publicado):** volta direta à partida em até 10 min e registro de cada queda na hora
+(`docs/QUEDAS_E_RECONEXAO.md`, última seção), na `claude/dazzling-curie-0q7db1`. Falta: subir a versão, a novidade nos quatro idiomas e publicar quando o usuário pedir.
+
 **26/12 (3.0.3):** publicada por ordem do responsável, a partir da branch `claude/dazzling-curie-0q7db1`. A intro virou uma mesa de radar em 3D com som, que se fecha no planeta do menu, agora
 cartográfico e nas mesmas cores, em todas as telas fora da partida (`docs/ABERTURA_RADAR.md`, `docs/PLANETA_CARTOGRAFICO.md`).
 

@@ -69,6 +69,9 @@ export class Connection {
   view: [number, number, number, number] | null = null;
   /** Ponto de retomada que o navegador tem (do `hello`); usado uma vez, na volta para a partida. */
   resume: { tick: number; key: string } | null = null;
+  /** O navegador avisou que a página está escondida, e quando ela voltou a aparecer (26/12, para o motivo da queda). */
+  away = false;
+  shownAt = -Infinity;
   /** Diagnósticos do navegador recebidos nesta conexão (teto `CLIENT_DIAG_PER_CONNECTION`). */
   diagCount = 0;
   /** Torneio diário (07/12): o jogador já pediu o estado; recebe as mudanças enquanto estiver no menu. */
@@ -130,6 +133,16 @@ export class Connection {
     if (now - this.violatedAt > VIOLATION_DECAY_MS) this.violations = 0;
     this.violatedAt = now;
     return ++this.violations;
+  }
+
+  setAway(on: boolean, now = Date.now()): void {
+    if (this.away && !on) this.shownAt = now;
+    this.away = on;
+  }
+
+  /** A página estava escondida (`now`) ou esteve há menos de 60 s (`recent`). */
+  hidden(now = Date.now()): 'now' | 'recent' | null {
+    return this.away ? 'now' : now - this.shownAt < 60_000 ? 'recent' : null;
   }
 
   /** Há quantos segundos a conexão está aberta. */

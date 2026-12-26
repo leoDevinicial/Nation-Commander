@@ -53,6 +53,7 @@ import { buildIntegrity, type IntegrityCounters, type MatchIntegrity } from './k
 import { DISCONNECT_POLICY, PAUSE_POLICY } from './kac/policy.ts';
 import { idCipher, newIdKey } from './kac/entityIds.ts';
 import type { MatchRecord } from './supabase.ts';
+import { DROP_EVENTS_MAX, type BackDetail, type CutDetail } from '../shared/kap/telemetry.ts';
 import { KnpsRoomStats } from './knps/stats.ts';
 import { TutorialDirector } from './tutorial/Director.ts';
 import type { TutorialFact } from '../shared/tutorial/script.ts';
@@ -124,6 +125,8 @@ interface RoomPlayer extends RoomPlayerInfo {
   pickedColor?: NationColorId;
   conn: Connection | null;
   disconnectedAt: number | null;
+  /** De quando conta o prazo para voltar, descontado o tempo em que a partida ficou vazia (26/12). */
+  graceFrom?: number;
   /** Caiu há instantes e ninguém foi avisado ainda (`DISCONNECT_POLICY.quietMs`). */
   quiet?: boolean;
   /** Estava pronto quando caiu no lobby: volta pronto. */
@@ -138,7 +141,10 @@ interface DropStats {
   /** Cada queda com o que se sabia na hora (KAP, 24/12; as primeiras `DROP_EVENTS_MAX`). */
   events: DropEvent[];
 }
-const DROP_EVENTS_MAX = 12;
+/** Quedas de um jogador com registro na hora (`RoomDeps.onDrop`), por sala: quem cai sem parar não enche o banco. */
+const DROP_NOTES_MAX = 40;
+/** Por que a conexão fechou, como o servidor viu. */
+const causeOf = (conn: Connection): string => conn.closeCause ?? `codigo ${conn.closeCode ?? '?'}`;
 interface DropEvent {
   /** Hora, segundos de partida e de conexão. */
   at: string;
@@ -154,10 +160,26 @@ interface DropEvent {
   off: number | null;
 }
 
+/** Queda ou volta de um jogador, no instante em que acontece. */
+export interface DropNote {
+  userId: string;
+  name: string;
+  room: string;
+  inMatch: boolean;
+  detail: CutDetail | BackDetail;
+}
+
 export interface RoomDeps {
   reconnectGraceMs: number;
   /** Prazo para voltar nas partidas com dois ou mais humanos (padrão: `reconnectGraceMs`). */
   reconnectGracePvpMs?: number;
+  /**
+   * Prazo quando não sobrou ninguém conectado na partida (26/12; ela espera pausada). Sem ele, valem os dois de cima. Com
+   * alguém ainda jogando, o prazo entre humanos continua: ninguém fica preso a quem sumiu.
+   */
+  reconnectAwayMs?: number;
+  /** Registra na hora cada queda e cada volta (26/12, para o KAP): quem nunca volta também conta. */
+  onDrop?: (note: DropNote) => void;
   /**
    * Tempo que a vaga no lobby espera por quem caiu (24/12); sem ele, a queda no lobby tira o jogador na hora. Sozinho na
    * sala, a espera é `LOBBY_ALONE_MS`.
@@ -283,6 +305,10 @@ export class Room {
   private readonly disconnectPauses = new Map<Slot, number>();
   /** Quedas de cada jogador na partida: vão para o log do servidor e para o histórico (`report.connection`). */
   private readonly drops = new Map<Slot, DropStats>();
+  /** Quedas já registradas na hora, por usuário (inclui a sala de espera). */
+  private readonly dropNotes = new Map<string, number>();
+  /** Desde quando não há ninguém conectado na partida (só com `reconnectAwayMs`; null: há alguém). */
+  private emptySince: number | null = null;
   /** Rodízio do envio por área da câmera, por jogador (`viewDefer`). */
   private readonly viewRound = new Map<Slot, number>();
   /** KAC-02: pausas já usadas por jogador, quem pausou e quando (partidas entre humanos). */
@@ -1031,6 +1057,7 @@ export class Room {
       room.pausedBy = 'Aguardando os comandantes';
       room.pausedForDisconnect = true;
     }
+    room.markEmpty();
     room.startLoop();
     return room;
   }
@@ -1893,6 +1920,7 @@ export class Room {
       p.conn = null;
       p.connected = false;
       p.disconnectedAt = this.now();
+      this.noteCut(p, conn);
       p.wasReady = p.ready;
       p.ready = false;
       if (this.voice.delete(p.slot)) this.broadcastVoice();
@@ -1907,7 +1935,8 @@ export class Room {
     if (this.voice.delete(p.slot)) this.broadcastVoice();
     if (this.status === 'playing') {
       const drop = this.drops.get(p.slot) ?? { count: 0, longestOfflineS: 0, causes: {}, events: [] };
-      const cause = conn.closeCause ?? `codigo ${conn.closeCode ?? '?'}`;
+      const cause = causeOf(conn);
+      this.noteCut(p, conn);
       drop.count++;
       drop.causes[cause] = (drop.causes[cause] ?? 0) + 1;
       this.drops.set(p.slot, drop);
@@ -1928,6 +1957,7 @@ export class Room {
       p.quiet = this.competitive;
       if (!this.activeHumans(p.slot).some((x) => x.connected)) {
         this.waitForHumans(p.name);
+        this.markEmpty();
         this.broadcastRoom();
       }
     }
@@ -1935,6 +1965,45 @@ export class Room {
       this.dispose();
       this.deps.onEmpty(this);
     }
+  }
+
+  /** Registro da queda na hora (26/12): `s` e `at` iguais aos do relatório da partida. */
+  private noteCut({ userId, name }: RoomPlayer, conn: Connection): void {
+    if (!this.deps.onDrop || !userId) return;
+    const n = (this.dropNotes.get(userId) ?? 0) + 1;
+    this.dropNotes.set(userId, n);
+    if (n > DROP_NOTES_MAX) return;
+    const now = this.now();
+    const inMatch = this.status === 'playing';
+    const hid = conn.hidden();
+    const detail: CutDetail = {
+      ev: 'cut',
+      at: new Date(now).toISOString(),
+      n,
+      ...(inMatch ? { s: Math.round((now - this.startedAt) / 1000) } : {}),
+      cause: causeOf(conn).slice(0, 80),
+      code: conn.closeCode,
+      age: conn.ageSeconds(),
+      rtt: conn.rtt.median === null ? null : Math.round(conn.rtt.median),
+      missed: conn.rtt.missed,
+      lag: inMatch ? Math.round(this.knps.loopLag.max()) : 0,
+      mode: this.mode,
+      ...(hid ? { hid } : {}),
+    };
+    this.deps.onDrop({ userId, name, room: this.code, inMatch, detail });
+  }
+
+  /** Não sobrou ninguém conectado: o prazo é o longo. O torneio tem hora para acabar, e lá ele não estica. */
+  private markEmpty(): void {
+    if (this.deps.reconnectAwayMs !== undefined && !this.tournament) this.emptySince ??= this.now();
+  }
+
+  /** Até quando quem caiu pode voltar, antes de a partida ser salva ou perdida. */
+  private returnBy(p: RoomPlayer, droppedAt: number): number {
+    const { reconnectGraceMs, reconnectGracePvpMs, reconnectAwayMs } = this.deps;
+    const by = (p.graceFrom ?? droppedAt) + (this.competitive ? (reconnectGracePvpMs ?? reconnectGraceMs) : reconnectGraceMs);
+    if (reconnectAwayMs === undefined || this.emptySince === null) return by;
+    return Math.max(by, this.emptySince + reconnectAwayMs);
   }
 
   /** Ninguém na disputa está conectado: a partida espera, sem teto (o prazo da queda continua valendo; 24/12). */
@@ -1980,6 +2049,15 @@ export class Room {
       if (ev && ev.off === null) ev.off = offlineS;
       log.info('Jogador reconectou', { room: this.code, slot: p.slot, offlineS });
     }
+    const userId = conn.user!.id;
+    if (offlineS !== null && (this.dropNotes.get(userId) ?? 0) <= DROP_NOTES_MAX)
+      this.deps.onDrop?.({ userId, name: p.name, room: this.code, inMatch: this.status === 'playing', detail: { ev: 'back', at: new Date(this.now()).toISOString() } });
+    // o tempo em que não havia ninguém não corre contra quem ainda está fora
+    if (this.emptySince !== null) {
+      for (const x of this.players) if (x.disconnectedAt !== null) x.graceFrom = (x.graceFrom ?? x.disconnectedAt) + this.now() - Math.max(this.emptySince, x.disconnectedAt);
+      this.emptySince = null;
+    }
+    p.graceFrom = undefined;
     // quem voltou em instantes não foi anunciado como caído: a volta também não é
     const unseen = p.quiet === true || p.connected;
     p.quiet = false;
@@ -2043,10 +2121,11 @@ export class Room {
     if (this.status !== 'playing' || this.awaitingAll) return;
     const now = this.now();
     if (now < this.graceUntil) return;
-    const grace = this.competitive ? (this.deps.reconnectGracePvpMs ?? this.deps.reconnectGraceMs) : this.deps.reconnectGraceMs;
     for (const p of this.players) {
-      if (!p.isAI && !p.connected && p.disconnectedAt !== null && now - p.disconnectedAt > grace) {
-        if (this.autoSave(p, now, p.disconnectedAt + grace)) return;
+      if (p.isAI || p.connected || p.disconnectedAt === null) continue;
+      const by = this.returnBy(p, p.disconnectedAt);
+      if (now > by) {
+        if (this.autoSave(p, now, by)) return;
         p.disconnectedAt = null;
         this.forfeit(p.slot, 'disconnect');
         return;

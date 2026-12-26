@@ -29,7 +29,7 @@ export function NetworkPanel({ kap }: { kap: KapReport }) {
         <Card
           title="Por que caiu"
           icon={Unplug}
-          note="Cada queda conta uma vez, juntando o que o jogador e o servidor viram."
+          note="Cada queda conta uma vez, na hora em que acontece, mesmo que o jogador nunca volte."
           action={
             <CsvButton
               onClick={() =>

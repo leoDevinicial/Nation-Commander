@@ -181,6 +181,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   (`collapseFloor`), `lib/domGuard.ts` + `ErrorBoundary` contra o tradutor do navegador (partida com `notranslate`).
   24/12 (seção do fim do doc): troca de servidor só com sondagem dos dois (`pickServer`), partida salva com dono (`RoomSave.host`, 4010),
   queda curta em silêncio (`quietMs`), vaga guardada na sala de espera (`sweepLobby`), `ConnectionAlert`. Aviso novo do servidor: traduzir também.
+  26/12 (última seção do doc): sem ninguém conectado a partida espera 10 min (`reconnectAwayMs`) e quem volta entra direto; cada queda é gravada na hora
+  (`Room.noteCut`, `server/kap/dropNotes.ts`, `ev` `cut`/`back` no `client_diagnostics`; só o servidor grava).
 - Lote de 23/11 (`docs/LOTE_23_11_ESPIAO_EVENTOS_RANKING.md`): espião (`UNITS.spy`, furtivo em `canSee`, sabotagem
   `spy_sabotage`, fila do inimigo por `spyIntel`), visão da rede elétrica (`PowerGridLayer`, `PlayerPower.nets`) e
   alerta de apagão (`PowerAlert`), eventos globais (`shared/strategic/globalEvents.ts`, opção da sala `globalEvents`),

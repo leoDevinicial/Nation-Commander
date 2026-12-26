@@ -145,6 +145,36 @@ export interface DropDetail {
   stall?: number;
 }
 
+/**
+ * Queda registrada pelo servidor na hora em que acontece (`ev: 'cut'`, 26/12): também conta quem nunca volta, que não manda
+ * `drop`. A volta é outro registro (`ev: 'back'`). Só o servidor grava os dois: vindos do navegador, são recusados.
+ */
+export interface CutDetail {
+  ev: 'cut';
+  /** Hora da queda (a mesma do `report.connection` da partida, para não contar duas vezes). */
+  at: string;
+  /** Quantas quedas do jogador nesta sala, contando esta. */
+  n: number;
+  /** Segundos desde o começo da partida; na sala de espera, não vai. */
+  s?: number;
+  cause: string;
+  code: number | null;
+  age: number;
+  rtt: number | null;
+  missed: number;
+  lag: number;
+  mode: string;
+  /** O navegador avisou que a página estava escondida (`now`) ou esteve há menos de 60 s (`recent`). */
+  hid?: 'now' | 'recent';
+}
+export interface BackDetail {
+  ev: 'back';
+  at: string;
+}
+/** Quedas de cada jogador com detalhe no relatório da partida (`report.connection`). */
+export const DROP_EVENTS_MAX = 12;
+export const SERVER_EVENTS: readonly string[] = ['cut', 'back'];
+
 /** Como foi a partida para quem jogou (`ev: 'play'`): mostra onde os novatos desistem. */
 export interface PlayDetail {
   ev: 'play';

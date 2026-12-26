@@ -1,4 +1,4 @@
-import { parseDiagContext } from '../shared/kap/telemetry.ts';
+import { parseDiagContext, SERVER_EVENTS } from '../shared/kap/telemetry.ts';
 import { TUTORIAL_FACTS, type TutorialFact } from '../shared/tutorial/script.ts';
 import { isDecreeId } from '../shared/strategic/policies.ts';
 import { isMapType } from '../shared/sim/matchMap.ts';
@@ -50,6 +50,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         ...(resume ? { resume } : {}),
       };
     }
+    case 'away':
+      return typeof data.on === 'boolean' ? { t: 'away', on: data.on } : null;
     case 'view': {
       if (data.rect === null) return { t: 'view', rect: null };
       const r = data.rect;
@@ -92,6 +94,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'client_diag': {
       if (!CLIENT_DIAG_KINDS.includes(data.kind as ClientDiagKind)) return null;
       const detail = diagText(data.detail, 600);
+      if (detail && isServerEvent(detail)) return null;
       const device = parseDevice(data.device);
       return { t: 'client_diag', kind: data.kind as ClientDiagKind, ...(detail ? { detail } : {}), ...(device ? { device } : {}), ...(data.inMatch === true ? { inMatch: true } : {}) };
     }
@@ -363,6 +366,16 @@ function parseNational(data: Record<string, unknown>): Extract<ClientMessage, { 
 }
 
 /** `seq` da ordem: ausente (undefined), inteiro de 1 a 2^31-1, ou inválido (null, a mensagem é recusada). */
+/** Registro que só o servidor pode gravar (queda e volta): o navegador não pode inventar um. */
+function isServerEvent(detail: string): boolean {
+  try {
+    const j = JSON.parse(detail) as { ev?: unknown } | null;
+    return SERVER_EVENTS.includes(String(j?.ev));
+  } catch {
+    return false;
+  }
+}
+
 function orderSeq(v: unknown): number | undefined | null {
   if (v === undefined) return undefined;
   return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 0x7fffffff ? v : null;

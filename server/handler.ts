@@ -132,7 +132,7 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
     if (deps.sessions.get(conn.user.id) !== conn) return;
     // KAC-05: o cliente conhece só o próprio id público (o mesmo que aparece para os outros na sala)
     // KNPS Fase 3 (13/12): anuncia que numera as ordens (o navegador antigo ignora o campo)
-    conn.send({ t: 'welcome', user: { ...conn.user, id: publicId(conn.user.id) }, serverVersion: GAME_VERSION, orderSeq: true });
+    conn.send({ t: 'welcome', user: { ...conn.user, id: publicId(conn.user.id) }, serverVersion: GAME_VERSION, orderSeq: true, awayNotes: true });
     if (room) room.reattach(conn);
     else {
       // a partida que a página dele ainda mostra acabou enquanto estava fora: o resultado vai antes do "sem sala"
@@ -152,6 +152,7 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
     // mensagem que chegou antes do hello terminar (o navegador manda a área da câmera assim que a conexão abre, e o
     // hello com conta espera o Supabase): a área é ignorada; o resto recebe um aviso neutro. Nunca o código 'auth',
     // que faz o navegador sair da conta: até a 1.5.3 isso tirava o jogador da conta a cada reconexão (22/11)
+    if (msg.t === 'away') return conn.setAway(msg.on);
     if (msg.t === 'view') return;
     conn.send({ t: 'error', code: 'not_ready', message: 'Conectando ao servidor, tente de novo em instantes.' });
     return;
@@ -160,6 +161,9 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
   const room = conn.roomCode ? deps.rooms.get(conn.roomCode) : undefined;
 
   switch (msg.t) {
+    case 'away':
+      conn.setAway(msg.on);
+      return;
     case 'view':
       // só muda a frequência com que as tropas longe da câmera são atualizadas; nunca o que o jogador vê (KAC)
       conn.view = msg.rect;

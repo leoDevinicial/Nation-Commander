@@ -106,7 +106,7 @@ Pedido dos jogadores no feedback ("save and load", "não ter que se render toda 
   `src/state/useSavedStore.ts`.
 - **Testes:** `server/savedMatches.test.ts` (contra a IA, votação, reabrir esperando todos, nova gravação depois de
   10 min, limites) e `server/local/LocalServer.test.ts` (servidor local novo reabrindo do aparelho).
-- **Salvamento automático (22/12, 2.6.1):** contra a IA, quem cai e não volta em 60 s não perde: a partida vai para as
+- **Salvamento automático (22/12, 2.6.1):** contra a IA, quem cai e não volta em 60 s (10 min desde 26/12, `RECONNECT_AWAY_MS`) não perde: a partida vai para as
   salvas e o jogador é avisado ao voltar (`suspended` com `auto: true`). Pode passar do limite em até 3
   (`SAVED_MATCHES.autoExtra`); com o banco fora do ar tenta a cada 30 s por 10 min; sem vaga, sem loja ou esgotado o
   tempo, vale a regra antiga (derrota). Não vale entre humanos, no tutorial nem no torneio.

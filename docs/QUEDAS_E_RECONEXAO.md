@@ -22,7 +22,7 @@ deles à frente no placar. O KAC não registrou nada (quedas comuns não vão pa
 `DISCONNECT_POLICY` (`server/kac/policy.ts`):
 - a queda pausa a partida por até 90 s, no máximo 3 vezes por jogador (os outros podem retomar antes);
 - o prazo para voltar antes de perder por abandono é `RECONNECT_GRACE_PVP_MS` (padrão 3 min); contra a IA continua
-  `RECONNECT_GRACE_MS` (60 s, com a partida pausada).
+  `RECONNECT_GRACE_MS` (60 s, com a partida pausada; desde 26/12, 10 min sem ninguém conectado, ver a última seção).
 
 ## Diagnóstico
 - Log do servidor: `Conexão encerrada` (código, motivo, ping, tempo de conexão), `Jogador caiu`, `Jogador reconectou`
@@ -221,3 +221,28 @@ inclusive no US East, sem causa confirmada por eles). Não dá para impedir: o q
 (~0,5 s). Falta uma configuração no painel, ver [`DEPLOY_RAILWAY.md`](DEPLOY_RAILWAY.md#tempo-para-salvar-ao-atualizar-2412).
 
 **Conferir depois de publicar:** `matches.report.connection` (motivos e segundos fora) e abandonos por semana.
+
+## 26/12: volta direta em até 10 minutos e registro de cada queda na hora
+
+**Por quê.** Numa partida no Sandbox de 26/12, o celular trocou de aplicativo aos 65 s, o sistema cortou a conexão e a pessoa voltou
+97 s depois: passava dos 60 s, a partida já tinha ido para as salvas e ela caiu no menu. E quem caía e desistia do jogo não
+deixava rastro (o relato do navegador só chega na volta; `report.connection` só existe se a partida termina).
+
+**1. Volta direta** (`RECONNECT_AWAY_MS`, 10 min; `RoomDeps.reconnectAwayMs`).
+- Sem ninguém conectado, a partida já ficava pausada; agora fica assim 10 min antes de ir para as salvas (ou, no tutorial, acabar). Quem volta
+  nesse tempo cai na partida, no mesmo ponto, mesmo com a página recarregada ou o servidor reiniciado.
+- Entre humanos com alguém ainda jogando nada mudou: 3 min (`RECONNECT_GRACE_PVP_MS`), para ninguém ficar preso a quem sumiu.
+- Todos caíram: o tempo em que não havia ninguém não conta contra quem ainda está fora (`RoomPlayer.graceFrom`,
+  `Room.emptySince`), e quem pisca a conexão não dá prazo novo ao outro.
+- Torneio: prazos de sempre. Partida contra a IA no aparelho: não usa rede, nada muda.
+
+**2. Registro na hora** (`Room.noteCut` → `RoomDeps.onDrop` → `server/kap/dropNotes.ts`).
+- Cada queda grava uma linha em `client_diagnostics` (`perf`, `{"ev":"cut",...}`: motivo, código, segundos de partida, ping, atraso do laço, modo) no
+  instante em que acontece, na partida e na sala de espera; a volta grava `{"ev":"back"}`. Sem migração, sem IP; até 40 por pessoa e sala.
+- O navegador avisa quando a página é escondida (`{t:'away'}`, só se o servidor anuncia `awayNotes`): é o que separa "trocou de
+  aplicativo" de "internet caiu" para quem nunca volta.
+- KAC: `cut` e `back` vindos do navegador são recusados. Banco fora do ar não atrapalha a partida; o desligamento espera até 1,5 s.
+
+Testes: `server/quedasRegistro.test.ts`. No navegador, com a página fechada no meio da partida e reaberta depois do prazo antigo: antes, menu; agora, a mesma partida.
+
+**Conferir depois de publicar:** no `/painel`, aba Rede, "sem volta à partida" e "Por que caiu".
