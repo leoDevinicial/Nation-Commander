@@ -27,6 +27,8 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**26/12 (3.1.2):** uma voz de cada vez: o aviso do assessor cala a fala do rádio (`AudioService.announce`).
+
 **26/12 (3.1.1):** publicada por ordem do responsável: zepelim com o dobro do tamanho no céu (`AIRSHIP_BIG` = 2) e abertura mais fluida (`docs/ABERTURA_RADAR.md`, seção "Fluidez").
 
 **26/12 (3.1.0):** publicada por ordem do responsável, a partir da `claude/dazzling-curie-0q7db1`. Volta direta em até 10 min e registro de cada queda

@@ -81,6 +81,23 @@ describe('áudio contextual (Fase 7)', () => {
     for (const l of ['pt', 'en', 'es', 'fr']) for (const f of files) expect(made.has(`/public/narration/${l}/${f}.mp3`), `${l}/${f}`).toBe(true);
   });
 
+  it('uma voz de cada vez: o aviso do Grande Projeto cala o rádio da obra, e o rádio espera o aviso', () => {
+    const a = new AudioService();
+    const started: string[] = [];
+    let stopped = 0;
+    const gain = { gain: { value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} } };
+    const source = () => ({ buffer: null as { id: string } | null, connect() {}, start() { started.push(this.buffer!.id); }, stop: () => void stopped++ });
+    Object.defineProperty(a, 'ready', { value: true });
+    Object.assign(a, { ctx: { currentTime: 100, createBufferSource: source }, useSamples: true, musicTheater: 'epoch', out: () => gain, loadEpochRadio() {}, narrationBuf: () => new Promise(() => undefined) });
+    (a as unknown as { epochRadio: { get: (k: string) => unknown } }).epochRadio = { get: (k) => ({ id: k, duration: 2 }) };
+    a.radio('built');
+    expect(started).toHaveLength(1);
+    a.announce('project_zeppelin');
+    expect(stopped).toBe(1);
+    a.radio('ready');
+    expect(started).toHaveLength(1);
+  });
+
   it('sem contexto de áudio (antes do primeiro gesto) nada quebra', () => {
     const a = new AudioService();
     expect(a.ready).toBe(false);

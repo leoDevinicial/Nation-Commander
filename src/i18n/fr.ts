@@ -5121,4 +5121,5 @@ export const FR: Dict = {
   "Quedas de conexão: quem volta em até 10 minutos entra direto na partida, sem passar pelo menu.": "Coupures de connexion : qui revient dans les 10 minutes retourne directement dans la partie, sans passer par le menu.",
   "Great Wars: o zepelim agora voa com o dobro do tamanho original.": "Great Wars : le zeppelin vole maintenant à deux fois sa taille d'origine.",
   "A abertura do jogo ficou mais fluida: tudo é preparado antes de ela começar e ela acompanha a taxa de atualização da sua tela.": "L'ouverture du jeu est plus fluide : tout est préparé avant son début et elle suit la fréquence de rafraîchissement de votre écran.",
+  "Vozes: ao concluir um Grande Projeto, o rádio da obra não fala mais por cima do aviso.": "Voix : à l'achèvement d'un Grand Projet, la radio du chantier ne parle plus par-dessus l'annonce.",
 };

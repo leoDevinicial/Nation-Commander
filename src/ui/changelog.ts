@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.1.2',
+    date: '26/12/2026',
+    items: [
+      "Vozes: ao concluir um Grande Projeto, o rádio da obra não fala mais por cima do aviso.",
+    ],
+  },
+  {
     version: '3.1.1',
     date: '26/12/2026',
     items: [

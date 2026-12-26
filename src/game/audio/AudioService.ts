@@ -4177,10 +4177,11 @@ export class AudioService {
     talking?.stop();
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
-    src.connect(this.out('ui', RADIO_GAIN, 0));
+    const out = this.out('ui', RADIO_GAIN, 0);
+    src.connect(out);
     src.start();
     this.lastRadio = pick;
-    this.radioVoice = { order, end: now + buf.duration, stop: () => src.stop() };
+    this.radioVoice = { order, end: now + buf.duration, stop: () => this.hush(src, out) };
   }
   private lastRadio: string | null = null;
 
@@ -4201,10 +4202,19 @@ export class AudioService {
     this.lastPlayed.set('tank_crew', now);
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
-    src.connect(this.out('ui', RADIO_GAIN, 0));
+    const out = this.out('ui', RADIO_GAIN, 0);
+    src.connect(out);
     src.start();
-    this.radioVoice = { order: true, end: now + buf.duration, stop: () => src.stop() };
+    this.radioVoice = { order: true, end: now + buf.duration, stop: () => this.hush(src, out) };
     return true;
+  }
+  /** Cala uma fala do rádio em 60 ms, sem estalo. */
+  private hush(src: AudioBufferSourceNode, out: GainNode): void {
+    const t = this.ctx!.currentTime;
+    out.gain.cancelScheduledValues(t);
+    out.gain.setValueAtTime(out.gain.value, t);
+    out.gain.linearRampToValueAtTime(0, t + 0.06);
+    src.stop(t + 0.07);
   }
   private radioVoice: { order: boolean; end: number; stop: () => void } | null = null;
 
@@ -4221,6 +4231,9 @@ export class AudioService {
     const wireless = this.musicTheater === 'epoch' && EPOCH_ANNOUNCE.has(id);
     const buf = this.narrationBuf(`${this.spokenLang}/${wireless ? '1914-' : ''}aviso-${id}`);
     this.announcing = true;
+    // uma voz de cada vez: o Grande Projeto pronto disparava "obra concluída" no rádio e, por cima dela, o aviso do assessor
+    if (this.radioVoice && this.ctx.currentTime < this.radioVoice.end) this.radioVoice.stop();
+    this.radioVoice = null;
     void buf.then((b) => {
       if (!b || !this.ctx || this.narration) {
         this.announcing = false;
