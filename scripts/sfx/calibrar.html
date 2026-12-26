@@ -10,6 +10,7 @@ async function render(useSamples, fn, dur) {
   window.AudioContext = function () { return ctx; };
   const a = new AudioService();
   a.unlock();
+  a.loadEpochSounds();
   Object.defineProperty(a, 'ready', { get: () => true });
   a.setVolumes({ master: 1, combat: 1, music: 0, ambient: 1, ui: 1, production: 1 }, false);
   a.useSamples = useSamples;
@@ -33,5 +34,6 @@ window.calibrate = async (cases) => {
   }
   return out;
 };
+window.render = render;
 window.ready = true;
 </script>

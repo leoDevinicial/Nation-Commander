@@ -12,7 +12,6 @@
  *
  * O contexto de áudio só nasce no primeiro gesto do jogador (exigência dos navegadores).
  */
-import { BAR_FIRE } from '../../../shared/sim/ballistics.ts';
 import { threatRank, type Threat } from './threat.ts';
 
 export type Channel = 'music' | 'ui' | 'ambient' | 'combat' | 'production';
@@ -70,7 +69,9 @@ export type Volumes = Record<Channel | 'master', number>;
 export const DEFAULT_VOLUMES: Volumes = { master: 0.8, music: 0.35, ui: 0.7, ambient: 0.5, combat: 0.8, production: 0.6 };
 
 export type UiSound = 'click' | 'confirm' | 'error' | 'alert' | 'success' | 'hold' | 'herald' | 'warning' | 'attack' | 'era';
-export type CombatSound = 'rifle' | 'bolt_rifle' | 'stg44' | 'bar' | 'garand' | 'panzerschreck' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'pershing_gun' | 'pershing_go' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'biplane' | 'biplane_takeoff' | 'epoch_bomber' | 'epoch_bomber_takeoff' | 'b17' | 'b17_takeoff' | 'zeppelin_pass' | 'epoch_recon' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'belleville_mg' | 'biplane_mg' | 'depth_launcher' | 'u35_hit' | 'vickers_mg' | 'browning_m2' | 'krupp_m1914' | 'mannlicher' | 'naval_gun' | 'coast_gun' | 'siege_howitzer' | 'battleship_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink';
+export type CombatSound = 'rifle' | 'bolt_rifle' | 'stg44' | 'bar' | 'garand' | 'panzerschreck' | 'heavy_rifle' | 'sniper' | 'cannon' | 'howitzer' | 'towed_d30' | 'towed_m777' | 'tower' | 'explosion' | 'explosion_big' | 'jet' | 'bomb' | 'flak' | 'missile_launch' | 'missile_impact' | 'intercept' | 'rocket' | 'aa_gun' | 'aa_twin' | 'mbt_gun' | 'tank_gun' | 'light_gun' | 'pershing_gun' | 'pershing_go' | 'vehicle_explosion' | 'vehicle_explosion_heavy' | 'nuclear_blast' | 'space_prelaunch' | 'space_liftoff' | 'dome_launch' | 'dome_intercept' | 'bomber' | 'biplane' | 'biplane_takeoff' | 'epoch_bomber' | 'epoch_bomber_takeoff' | 'b17' | 'b17_takeoff' | 'zeppelin_pass' | 'epoch_recon' | 'jet_cannon' | 'bomb_whistle' | 'carpet_rumble' | 'aam_launch' | 'agm_launch' | 'air_mg' | 'drone_pass' | 'apc_gun' | 'belleville_mg' | 'biplane_mg' | 'depth_launcher' | 'u35_hit' | 'vickers_mg' | 'browning_m2' | 'krupp_m1914' | 'mannlicher' | 'naval_gun' | 'coast_gun' | 'siege_howitzer' | 'battleship_gun' | 'torpedo' | 'torpedo_hit' | 'ship_sink'
+  // Segunda Guerra (26/12): gravações livres montadas por `scripts/sfx-segunda-guerra.py`
+  | 'mosin' | 'humber_gun' | 'lefh_gun' | 'yukikaze_gun' | 'king_george_gun' | 'coast_gun_16' | 'flak_quad' | 'warbird_mg' | 'zero' | 'zero_takeoff' | 'p38' | 'p38_takeoff' | 'whizbang' | 'v2_launch' | 'v2_impact';
 /**
  * Só os sons grandes abaixam a música, e pouco (fração do volume dela). Tiro de fuzil, metralhadora e canhão leve não
  * mexem nela. A música não passa por filtro nem compressor (2.0.2): o som dela é o da faixa, só o volume muda.
@@ -81,6 +82,7 @@ const DUCK: Partial<Record<CombatSound, number>> = {
   bomb: 0.18,
   carpet_rumble: 0.18,
   missile_impact: 0.2,
+  v2_impact: 0.2,
   nuclear_blast: 0.25,
   space_liftoff: 0.18,
 };
@@ -117,7 +119,7 @@ export type MissileCue = 'prepare' | 'armed' | 'authorize';
 
 /** Som de trabalho de cada edifício (os demais usam o zumbido genérico). */
 /** Laços de atividade no mapa: motores (lote 36: lagarta, rodas, navio) e obras em andamento (lote 38). */
-export type EngineClass = 'tracked' | 'wheeled' | 'epoch_wheeled' | 'epoch_tracked' | 'pershing' | 'pershing_idle' | 'destroyer' | 'uboat' | 'naval' | 'battleship' | 'zeppelin' | 'zeppelin_near' | 'construction';
+export type EngineClass = 'tracked' | 'wheeled' | 'epoch_wheeled' | 'epoch_tracked' | 'pershing' | 'pershing_idle' | 'destroyer' | 'uboat' | 'naval' | 'battleship' | 'zeppelin' | 'zeppelin_near' | 'construction' | 'tracks39' | 'lorry39' | 'uboat39' | 'destroyer39' | 'battleship39' | 'steamer39' | 'trawler39' | 'higgins';
 export type ProductionSound = 'saw' | 'quarry' | 'mine' | 'factory' | 'pump' | 'farm' | 'jet_idle' | 'port' | 'office' | 'hum';
 export const PRODUCTION_SOUND: Record<string, ProductionSound> = {
   sawmill: 'saw',
@@ -218,6 +220,21 @@ const PRIORITY: Record<CombatSound, number> = {
   depth_launcher: 2,
   u35_hit: 3,
   ship_sink: 5,
+  mosin: 2,
+  humber_gun: 2,
+  lefh_gun: 4,
+  yukikaze_gun: 3,
+  king_george_gun: 6,
+  coast_gun_16: 5,
+  flak_quad: 3,
+  warbird_mg: 2,
+  zero: 2,
+  zero_takeoff: 3,
+  p38: 2,
+  p38_takeoff: 3,
+  whizbang: 2,
+  v2_launch: 6,
+  v2_impact: 6,
 };
 
 /**
@@ -280,6 +297,35 @@ const SFX = {
   coastGun: ['epoca-canhao-costa'],
   siegeHowitzer: ['epoca-obuseiro-9-2'],
   engineBattleship: ['epoca-minas-geraes-motor'],
+  // Segunda Guerra (26/12, `assets/sfx/originais/segunda-guerra/`): gravações livres (CC0), montadas em camadas
+  browning: ['guerra2-browning-m2-1', 'guerra2-browning-m2-2', 'guerra2-browning-m2-3'],
+  garand: ['guerra2-garand-1', 'guerra2-garand-2'],
+  bar: ['guerra2-bar-1', 'guerra2-bar-2'],
+  stg44: ['guerra2-stg44-1', 'guerra2-stg44-2', 'guerra2-stg44-3'],
+  mosin: ['guerra2-mosin-1', 'guerra2-mosin-2'],
+  panzerschreck: ['guerra2-panzerschreck'],
+  humber: ['guerra2-humber-1', 'guerra2-humber-2'],
+  lefh: ['guerra2-obuseiro-105-1', 'guerra2-obuseiro-105-2'],
+  yukikazeGun: ['guerra2-canhao-127-1', 'guerra2-canhao-127-2'],
+  kingGeorgeGun: ['guerra2-canhao-356-1', 'guerra2-canhao-356-2'],
+  coastGun16: ['guerra2-canhao-406'],
+  flakQuad: ['guerra2-flak-quadruplo-1', 'guerra2-flak-quadruplo-2', 'guerra2-flak-quadruplo-3'],
+  warbirdMg: ['guerra2-caca-mg-1', 'guerra2-caca-mg-2'],
+  zero: ['guerra2-zero-passando'],
+  zeroTakeoff: ['guerra2-zero-decolando'],
+  p38: ['guerra2-p38-passando'],
+  p38Takeoff: ['guerra2-p38-decolando'],
+  whizbang: ['guerra2-whizbang-1', 'guerra2-whizbang-2', 'guerra2-whizbang-3'],
+  v2Launch: ['guerra2-v2-lancamento'],
+  v2Impact: ['guerra2-v2-impacto'],
+  engineTracks39: ['guerra2-motor-lagartas'],
+  engineLorry39: ['guerra2-motor-caminhao'],
+  engineTypeXXI: ['guerra2-motor-tipo-xxi'],
+  engineYukikaze: ['guerra2-motor-yukikaze'],
+  engineKingGeorge: ['guerra2-motor-king-george'],
+  engineThistlegorm: ['guerra2-thistlegorm'],
+  engineChangrila: ['guerra2-motor-changrila'],
+  engineHiggins: ['guerra2-motor-higgins'],
   mg: ['metralhadora-tiro-1', 'metralhadora-tiro-2', 'metralhadora-tiro-3', 'metralhadora-tiro-4'],
   burstShort: ['metralhadora-rajada-1', 'metralhadora-rajada-3'],
   burstLong: ['metralhadora-rajada-2', 'metralhadora-rajada-4'],
@@ -361,6 +407,8 @@ const SFX = {
   rain: ['chuva-1', 'chuva-2'],
   snowWind: ['vento-neve-1', 'vento-neve-2'],
 };
+/** Gravações que só a Grande Guerra usa (`loadEpochSounds`). */
+export const EPOCH_FILE = /^(epoca|guerra2)-/;
 /** Volumes das gravações fora do `SAMPLES` (vento: brisa e rajadas; ronco da salva; sirenes), calibrados no navegador. */
 export const LEVELS = { breeze: 3.2, gust: 0.95, salvo: 0.5, siren: 2.2, alert: 0.45 };
 /** Onde começa o loop de cada sirene (a parte antes é a subida do rotor; ver `LOOPS` em `scripts/sfx-preparar.py`). */
@@ -394,13 +442,12 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
   ],
   // Grande Guerra: fuzil de ferrolho (um tiro por soldado, espaçados, mais graves) e fuzil antitanque (um tiro pesado)
   bolt_rifle: { files: SFX.mg, gain: 0.5, rate: 0.82, rounds: [2, 3], interval: 0.13 },
-  // STG44 (infantaria de 1939): provisório, até a gravação própria; rajada mais lenta e grave que a do fuzil de hoje
-  stg44: { files: SFX.mg, gain: 0.44, rate: 0.9, rounds: [3, 4], interval: 0.11 },
-  // BAR (Forças Especiais de 1939): provisório, até a gravação própria; fogo contínuo, mais grave que a STG44 (`BAR_FIRE`)
-  bar: { files: SFX.mg, gain: 0.46, rate: 0.8, rounds: [BAR_FIRE.rounds, BAR_FIRE.rounds], interval: BAR_FIRE.gap },
-  // M1 (engenheiros de 1939) e Panzerschreck: provisórios, com gravações que o jogo já tinha
-  garand: { files: SFX.mg, gain: 0.5, rate: 0.86, rounds: [2, 3], interval: 0.24 },
-  panzerschreck: { files: SFX.rocket, gain: 0.55 },
+  // armas a pé de 1939: STG44 (rajada de 3 ou 4), BAR (os 7 tiros de `BAR_FIRE`), Garand, Panzerschreck e Mosin
+  stg44: { files: SFX.stg44, gain: 0.42 },
+  bar: { files: SFX.bar, gain: 0.32 },
+  garand: { files: SFX.garand, gain: 0.58, rounds: [2, 3], interval: 0.24 },
+  panzerschreck: { files: SFX.panzerschreck, gain: 1 },
+  mosin: { files: SFX.mosin, gain: 1.02 },
   heavy_rifle: { files: SFX.godsal, gain: 1.25 },
   // sniper: um disparo só, bem mais pesado que o tiro do fuzil (a cauda de campo aberto já vem gravada)
   sniper: { files: SFX.sniper, gain: 1.75 },
@@ -454,8 +501,8 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
   biplane_mg: { files: SFX.planeMg, gain: 0.6 },
   // metralhadora Vickers: rajada de 8 tiros, a mesma de `MG_BURST`
   vickers_mg: { files: SFX.vickers, gain: 0.45 },
-  // Browning M2 calibre .50 (provisório, até a gravação própria): os 8 tiros de `MG_BURST` montados com o tiro único, mais grave
-  browning_m2: { files: SFX.mg, gain: 0.5, rate: 0.74, rounds: [8, 8], interval: 0.115 },
+  // Browning M2 calibre .50: os 8 tiros de `MG_BURST`, no mesmo ritmo
+  browning_m2: { files: SFX.browning, gain: 0.43 },
   // blindado: rajada de 3 tiros a ~0,3 s montada com tiros únicos, ou a rajada embolada gravada
   apc_gun: [
     { files: SFX.apcShot, gain: 0.46, rounds: [3, 3], interval: 0.3, weight: 2 },
@@ -487,6 +534,21 @@ export const SAMPLES: Partial<Record<CombatSound, SampleSet | SampleSet[]>> = {
   // lançador em Y do contratorpedeiro de 1914: o disparo; a explosão submersa (`torpedo_hit`) vem no alvo
   depth_launcher: { files: SFX.depthLauncher, gain: 1.35 },
   ship_sink: { files: SFX.shipSink, gain: 1.2 },
+  // Segunda Guerra: no nível do som que cada um substituiu (`scripts/sfx-nivel-guerra2.py`)
+  humber_gun: { files: SFX.humber, gain: 0.59 },
+  lefh_gun: { files: SFX.lefh, gain: 4.45 },
+  yukikaze_gun: { files: SFX.yukikazeGun, gain: 1.28 },
+  king_george_gun: { files: SFX.kingGeorgeGun, gain: 2.6 },
+  coast_gun_16: { files: SFX.coastGun16, gain: 2.7 },
+  flak_quad: { files: SFX.flakQuad, gain: 5.4 },
+  warbird_mg: { files: SFX.warbirdMg, gain: 0.58 },
+  zero: { files: SFX.zero, gain: 1.4 },
+  zero_takeoff: { files: SFX.zeroTakeoff, gain: 1.4 },
+  p38: { files: SFX.p38, gain: 1.6 },
+  p38_takeoff: { files: SFX.p38Takeoff, gain: 2.2 },
+  whizbang: { files: SFX.whizbang, gain: 0.18 },
+  v2_launch: { files: SFX.v2Launch, gain: 1.3 },
+  v2_impact: { files: SFX.v2Impact, gain: 2.35 },
 };
 /** Gravações que não são sons de combate do `SAMPLES` (guerra ao longe, energia, sirene, vento, salva), carregadas junto. */
 /** Interface gravada (lotes 33 e 34): o sintetizado continua para 'attack' (sirene) e enquanto o arquivo não carregou. */
@@ -544,8 +606,10 @@ const DRONE_ONBOARD_GAIN = 1;
  * Laço de cada classe de motor e o volume com a mixagem cheia (`level` 1, uma coluna inteira perto da câmera): no
  * nível médio da chuva gravada, bem abaixo dos tiros (`calibrar.cjs`). O apito fica na energia de um tiro de tanque.
  */
-const ENGINE_SFX: Record<EngineClass, string[]> = { tracked: SFX.engineTracked, wheeled: SFX.engineWheeled, epoch_wheeled: SFX.engineEpoch, epoch_tracked: SFX.engineFt17, pershing: SFX.enginePershing, pershing_idle: SFX.enginePershingIdle, destroyer: SFX.engineWickes, uboat: SFX.engineU35, naval: SFX.shipUnderway, battleship: SFX.engineBattleship, zeppelin: SFX.engineZeppelin, zeppelin_near: SFX.engineZeppelinNear, construction: SFX.construction };
-const ENGINE_GAIN: Record<EngineClass, number> = { tracked: 0.45, wheeled: 0.45, epoch_wheeled: 0.55, epoch_tracked: 0.5, pershing: 0.5, pershing_idle: 0.2, destroyer: 0.45, uboat: 0.45, naval: 0.45, battleship: 0.6, zeppelin: 0.6, zeppelin_near: 0.5, construction: 0.4 };
+const ENGINE_SFX: Record<EngineClass, string[]> = { tracked: SFX.engineTracked, wheeled: SFX.engineWheeled, epoch_wheeled: SFX.engineEpoch, epoch_tracked: SFX.engineFt17, pershing: SFX.enginePershing, pershing_idle: SFX.enginePershingIdle, destroyer: SFX.engineWickes, uboat: SFX.engineU35, naval: SFX.shipUnderway, battleship: SFX.engineBattleship, zeppelin: SFX.engineZeppelin, zeppelin_near: SFX.engineZeppelinNear, construction: SFX.construction, tracks39: SFX.engineTracks39, lorry39: SFX.engineLorry39, uboat39: SFX.engineTypeXXI, destroyer39: SFX.engineYukikaze, battleship39: SFX.engineKingGeorge, steamer39: SFX.engineThistlegorm, trawler39: SFX.engineChangrila, higgins: SFX.engineHiggins };
+const ENGINE_GAIN: Record<EngineClass, number> = { tracked: 0.45, wheeled: 0.45, epoch_wheeled: 0.55, epoch_tracked: 0.5, pershing: 0.5, pershing_idle: 0.2, destroyer: 0.45, uboat: 0.45, naval: 0.45, battleship: 0.6, zeppelin: 0.6, zeppelin_near: 0.5, construction: 0.4, tracks39: 0.52, lorry39: 0.41, uboat39: 0.38, destroyer39: 0.5, battleship39: 0.62, steamer39: 0.32, trawler39: 0.38, higgins: 0.43 };
+/** Todas as classes de motor, para somar e misturar sem esquecer nenhuma. */
+export const ENGINE_CLASSES = Object.keys(ENGINE_GAIN) as EngineClass[];
 const SHIP_HORN_GAIN = 0.6;
 /** A onda do tsunami: forte, mas abaixo da explosão nuclear que vem logo antes. */
 const TSUNAMI_GAIN = 0.8;
@@ -606,7 +670,7 @@ export const EXTRA_SAMPLES = [
 ];
 
 /** Intervalo mínimo (s) entre dois sons iguais: vários fuzis no mesmo quadro viram um. */
-const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, towed_d30: 0.35, towed_m777: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, biplane: 0.6, biplane_takeoff: 0.6, epoch_bomber: 1.2, epoch_bomber_takeoff: 1.2, b17: 2, b17_takeoff: 2, zeppelin_pass: 12, epoch_recon: 2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, light_gun: 0.18, pershing_gun: 0.18, pershing_go: 3, apc_gun: 0.25, belleville_mg: 0.25, biplane_mg: 0.25, depth_launcher: 0.4, u35_hit: 0.2, vickers_mg: 0.3, browning_m2: 0.3, krupp_m1914: 0.12, naval_gun: 0.15, coast_gun: 0.2, siege_howitzer: 0.35, battleship_gun: 0.2, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3 };
+const MIN_GAP: Partial<Record<CombatSound, number>> = { rifle: 0.12, tower: 0.06, cannon: 0.08, howitzer: 0.35, towed_d30: 0.35, towed_m777: 0.35, rocket: 0.05, explosion: 0.06, flak: 0.05, jet: 0.4, bomber: 1.2, biplane: 0.6, biplane_takeoff: 0.6, epoch_bomber: 1.2, epoch_bomber_takeoff: 1.2, b17: 2, b17_takeoff: 2, zeppelin_pass: 12, epoch_recon: 2, jet_cannon: 0.12, aam_launch: 0.25, drone_pass: 3, agm_launch: 0.2, air_mg: 0.18, bomb_whistle: 0.4, carpet_rumble: 1.5, bomb: 0.07, aa_gun: 0.45, aa_twin: 0.4, mbt_gun: 0.18, vehicle_explosion: 0.1, vehicle_explosion_heavy: 0.15, nuclear_blast: 1, space_prelaunch: 2, space_liftoff: 2, dome_launch: 0.2, dome_intercept: 0.3, tank_gun: 0.18, light_gun: 0.18, pershing_gun: 0.18, pershing_go: 3, apc_gun: 0.25, belleville_mg: 0.25, biplane_mg: 0.25, depth_launcher: 0.4, u35_hit: 0.2, vickers_mg: 0.3, browning_m2: 0.3, krupp_m1914: 0.12, naval_gun: 0.15, coast_gun: 0.2, siege_howitzer: 0.35, battleship_gun: 0.2, torpedo: 0.2, torpedo_hit: 0.2, ship_sink: 0.3, mosin: 0.15, humber_gun: 0.25, lefh_gun: 0.35, yukikaze_gun: 0.15, king_george_gun: 0.2, coast_gun_16: 0.2, flak_quad: 0.45, warbird_mg: 0.25, zero: 2, zero_takeoff: 1, p38: 2, p38_takeoff: 1, whizbang: 0.05 };
 
 /**
  * Pós-processamento do combate (08/12, 1.8.8): o que muda num tiro ou explosão conforme a distância de quem ouve.
@@ -692,6 +756,21 @@ const POST: Partial<Record<CombatSound, PostClass>> = {
   epoch_recon: PASS,
   drone_pass: PASS,
   bomb_whistle: PASS,
+  mosin: { ...GUN, echo: 0.2, sub: 0.05 },
+  humber_gun: { ...GUN, echo: 0.2 },
+  lefh_gun: { ...CANNON, sub: 0.45, echo: 0.45 },
+  yukikaze_gun: { ...CANNON, sub: 0.45, echo: 0.42 },
+  king_george_gun: { ...CANNON, sub: 0.55, echo: 0.5 },
+  coast_gun_16: { ...CANNON, sub: 0.65, echo: 0.5 },
+  flak_quad: CANNON,
+  warbird_mg: GUN,
+  zero: PASS,
+  zero_takeoff: PASS,
+  p38: PASS,
+  p38_takeoff: PASS,
+  whizbang: LAUNCH,
+  v2_launch: { ...LAUNCH, sub: 0.3 },
+  v2_impact: { ...BLAST, sub: 1, echo: 0.5 },
 };
 
 export interface PostMix {
@@ -789,6 +868,8 @@ export class AudioService {
   private alarm: { stop: () => void; id: number } | null = null;
   /** Gravações decodificadas (nome → buffer); `null` = falhou (fica no sintetizado). */
   private readonly sampleBufs = new Map<string, AudioBuffer | null>();
+  private readonly sampleAsked = new Set<string>();
+  private epochSounds = false;
   private readonly lastVariant = new Map<CombatSound, number>();
   /** Idioma da tela (a contagem gravada do Programa Espacial é em inglês). */
   voiceLang = 'pt';
@@ -1237,7 +1318,8 @@ export class AudioService {
     if (!ctx || typeof fetch === 'undefined') return;
     const names = new Set([...Object.values(SAMPLES).flatMap((s) => (Array.isArray(s) ? s : [s]).flatMap((x) => x.files)), ...EXTRA_SAMPLES]);
     for (const name of names) {
-      if (this.sampleBufs.has(name)) continue;
+      if (this.sampleAsked.has(name) || (!this.epochSounds && EPOCH_FILE.test(name))) continue;
+      this.sampleAsked.add(name);
       fetch(`${import.meta.env.BASE_URL}sfx/${name}.mp3`)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
         .then((data) => ctx.decodeAudioData(data))
@@ -1252,6 +1334,12 @@ export class AudioService {
         })
         .catch(() => this.sampleBufs.set(name, null));
     }
+  }
+
+  /** Entrou numa partida da Grande Guerra: baixa também as gravações do modo (o jogo normal nunca as baixa). */
+  loadEpochSounds(): void {
+    this.epochSounds = true;
+    this.loadSamples();
   }
 
   /**
@@ -1671,6 +1759,8 @@ export class AudioService {
       case 'vickers_mg':
       case 'browning_m2':
       case 'mannlicher':
+      case 'mosin':
+      case 'warbird_mg':
       case 'rifle': {
         // rajada de metralhadora (~750 tiros/min): 3 a 5 disparos, cada um com o estalo supersônico,
         // o corpo do tiro, um soco grave curto e o clique do ferrolho; variação leve de tom e força
@@ -1705,6 +1795,7 @@ export class AudioService {
         end = burst('bandpass', 1200, 1.1, 0.002, 0.55, 0.12);
         thump(220, 90, 0.003, 0.25, 0.1);
         break;
+      case 'flak_quad':
       case 'aa_gun': {
         // canhão antiaéreo automático duplo (35 mm, tipo Gepard): rajada de 6 a 9 tiros alternando os
         // dois canos (~12 por segundo). Cada tiro: estalo supersônico seco, soco grave saturado (o
@@ -1819,6 +1910,9 @@ export class AudioService {
       case 'naval_gun':
       case 'coast_gun':
       case 'battleship_gun':
+      case 'yukikaze_gun':
+      case 'king_george_gun':
+      case 'coast_gun_16':
       case 'torpedo':
       case 'depth_launcher':
       case 'cannon':
@@ -1828,6 +1922,7 @@ export class AudioService {
       case 'towed_d30':
       case 'towed_m777':
       case 'siege_howitzer':
+      case 'lefh_gun':
       case 'howitzer': {
         // obus de 155 mm: estampido supersônico seco, onda de pressão subgrave saturada que "empurra"
         // o ar, jato lateral do freio de boca, estalos do recuo e do retorno do tubo, e o eco do
@@ -1874,6 +1969,7 @@ export class AudioService {
         break;
       }
       case 'panzerschreck':
+      case 'whizbang':
       case 'rocket': {
         // foguete da salva: estalo da ignição e um sopro que sobe de tom e some
         burst('highpass', 2200, 0.8, 0.002, 0.5, 0.08);
@@ -2165,6 +2261,10 @@ export class AudioService {
       case 'b17_takeoff':
       case 'zeppelin_pass':
       case 'epoch_recon':
+      case 'zero':
+      case 'zero_takeoff':
+      case 'p38':
+      case 'p38_takeoff':
       case 'bomber': {
         // passagem de avião, com a física de um sobrevoo de verdade:
         // - aproximação: o assobio agudo da turbina chega antes, mais alto em tom (Doppler);
@@ -2301,6 +2401,7 @@ export class AudioService {
         end = t + dur;
         break;
       }
+      case 'humber_gun':
       case 'apc_gun': {
         // canhão automático de 30 mm do blindado: rajada curta de três tiros (~200 por minuto), cada um com o estalo
         // seco do projétil, o "tum" médio do gás saindo do cano, um soco grave curto e o ferrolho; bem mais leve e
@@ -2392,6 +2493,7 @@ export class AudioService {
         end = t + shots * 0.055 + 0.3;
         break;
       }
+      case 'v2_launch':
       case 'missile_launch': {
         // ignição e rugido do motor (3 s): ruído grave que abre e um estalo inicial
         burst('highpass', 2500, 0.7, 0.002, 0.8, 0.12);
@@ -2808,6 +2910,7 @@ export class AudioService {
         end = burst('lowpass', 120, 0.5, 0.5, 0.35, 4.5, a + 9, mix);
         break;
       }
+      case 'v2_impact':
       case 'missile_impact': {
         // ogiva caindo no alvo, cinematográfica, em camadas:
         //   1. onda de choque: estalo duplo, seco e muito forte;
@@ -3987,7 +4090,7 @@ export class AudioService {
     if (!this.ready || !this.useSamples) return;
     const ctx = this.ctx!;
     const t = ctx.currentTime;
-    for (const k of ['tracked', 'wheeled', 'epoch_wheeled', 'epoch_tracked', 'pershing', 'pershing_idle', 'destroyer', 'uboat', 'naval', 'battleship', 'zeppelin', 'zeppelin_near', 'construction'] as EngineClass[]) {
+    for (const k of ENGINE_CLASSES) {
       const m = mix[k] ?? { level: 0, pan: 0 };
       let e = this.engines.get(k);
       if (!e) {

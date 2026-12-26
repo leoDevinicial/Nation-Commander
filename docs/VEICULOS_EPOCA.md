@@ -344,8 +344,7 @@ Testes em `src/test/veiculos39Epoca.test.ts`. Tintas lisas e a roda de campanha 
   porque a regra deixa a peça atirar em volta. Puxado por um caminhão de três toneladas de capô e lona (`fieldTruck`), movimento `field_truck`.
 - **U-boat Tipo XXI** (`epochSubmarineXXI.ts`): casco em malha de seções próprias (`loft`), costado inclinado, proa cheia, popa em ponta, torre
   fechada de frente em pé e costas em curva, sem canhão nem cabos. Viaja na superfície e mergulha para atacar, como o U-35.
-- **Sons provisórios** até chegarem gravações: motor dos veículos de 1914, tiro do blindado do jogo (`apc_gun`), tiro do obuseiro
-  clássico (`towed_d30`), motor e torpedo do U-35.
+- **Sons** (seção 29): `humber_gun` e `lefh_gun`, motores `lorry39` e `uboat39`; o torpedo segue o do U-35.
 
 ## 19. Caça e reconhecimento de 1939: Zero e P-38 (`render/models/epochWarbirds.ts`, 25/12)
 Pelas fotos enviadas pelo responsável (uma das do P-38 chegou toda preta; valeram as de lado e de cima). Um de cada para todos os países, nos
@@ -359,7 +358,7 @@ escala (1 m = 0,25), então o P-38 fica maior que o Zero na medida real. Círcul
   como nas versões de foto do avião real. Cor da nação: cones das hélices, pontas das derivas, cintas e faixa nas asas. Voo `lightning`.
 - Os números de cada avião a hélice (raio do disco, tamanho na pista, distância na fila) ficam numa tabela só, `PROPELLED`, no `AirLayer`.
 - Textos em 1939: "Caça" (não "Caça biplano") e a Aviação Militar fala em asa única.
-- **Sons provisórios**: os do Snipe e do R.E.8. ~4 a 5 mil triângulos; testes em `src/test/aviaoEpoca.test.ts`.
+- **Sons** (seção 29): `zero`, `p38` e `warbird_mg`. ~4 a 5 mil triângulos; testes em `src/test/aviaoEpoca.test.ts`.
 
 ## 20. Antiaérea de 1939: Flakpanzer IV Wirbelwind (`render/models/epochWirbelwind.ts`, 25/12)
 Pelas duas fotos do responsável. Igual para todos os países, nos países em 1939 ou de era 2 (`mobile_aa~w2`); regras iguais às do jogo.
@@ -371,7 +370,7 @@ Pelas duas fotos do responsável. Igual para todos os países, nos países em 19
   a esteira circula placa por placa (`WIRBELWIND_LOOP`) sob o para-lama reto. Cinza-azulado liso, sem símbolo nem letreiro.
 - Cor da nação: as faces do meio da torre, a lateral da caixa e a faixa no convés do motor.
 - **Contra o zepelim** a peça gira sem abaixar os canos (`UnitVisual.aimHigh`; vale também para a Krupp-Daimler) e os traçantes sobem até o casco.
-- Movimento `aa_tracked`. **Sons provisórios**: motor de lagartas e canhão antiaéreo que o jogo já tinha. Testes em `src/test/antiaereaEpoca.test.ts`.
+- Movimento `aa_tracked`. **Sons** (seção 29): `flak_quad` e o motor `tracks39`. Testes em `src/test/antiaereaEpoca.test.ts`.
 
 ## 21. Lança-foguetes de 1939: T40 Whizbang (`render/models/epochWhizbang.ts`, 25/12)
 Das cinco imagens enviadas pelo responsável, as duas últimas mostram o T40 Whizbang (caixa de 20 bocas, foguetes de 7,2 polegadas) e as três
@@ -384,7 +383,7 @@ primeiras, o T34 Calliope (tubos finos à vista). Vale o nome pedido: Whizbang. 
 - **Foguete** mais curto e verde (`RocketLayer.salvo({ old })`). Regras iguais às do jogo: salva de 12, por isso oito bocas ficam cheias.
 - Cor da nação: faixa no teto da caixa (lê de cima), laterais da caixa e do casco e faixa no convés do motor. Sem número, letreiro nem estrela.
 - **Só entra na partida com o arsenal de 1939** (em 1914 o lança-foguetes não existe, `epochArsenal.ts`), como as Forças Especiais.
-- Movimento `tank`. **Sons provisórios**: motor de lagartas e a salva do jogo. Testes em `src/test/lancaFoguetesEpoca.test.ts`.
+- Movimento `tank`. **Sons** (seção 29): `whizbang` por foguete, sobre a salva do jogo, e o motor `tracks39`. Testes em `src/test/lancaFoguetesEpoca.test.ts`.
 
 ## 22. Contratorpedeiro de 1939: Yukikaze (`render/models/epochYukikaze.ts`, 25/12)
 Pelas seis imagens enviadas pelo responsável (classe Kagero). Igual para todos os países, nos países em 1939 ou de era 2 (`frigate~w2`); regras
@@ -396,7 +395,7 @@ iguais às do Wickes, inclusive as cargas de profundidade. Letreiro do costado, 
 - Ponte em três andares com diretor de tiro e telêmetro, mastros em tripé, chaminés ovais inclinadas (`rakedFunnel`), dois reparos quádruplos de
   torpedo com escudo, holofote, duas antiaéreas duplas, baleeiras, cargas de profundidade na popa, eixos, hélices e leme. Só dois cabos.
 - Cor da nação: teto das torres, faixa das chaminés, lona da ponte e filete do costado.
-- **Só visual:** torpedos e antiaéreas. **Sons provisórios**: máquinas e lançador do Wickes e o canhão naval do jogo.
+- **Só visual:** torpedos e antiaéreas. **Sons** (seção 29): `yukikaze_gun` e as máquinas `destroyer39`; o lançador é o do Wickes.
 - Balanço `destroyer` (`ShipFloat`). ~6,3 mil triângulos; testes em `src/test/yukikazeEpoca.test.ts`.
 
 ## 23. Pesqueiro de 1939: Changri-lá (`render/models/epochChangrila.ts`, 25/12)
@@ -414,7 +413,7 @@ mortos. Igual para todos os países (`fishing_boat~w2`); regras iguais às do jo
   julho e o pesquisador que reabriu o caso, em 23. Nenhum texto do jogo pode dizer que ele causou a entrada na guerra. O Tribunal só reconheceu o
   ataque em 31 de julho de 2001.
 - Cor da nação: teto da casaria e boias da rede (as três cores do casco são do barco). Sem nome no casco nem bandeira.
-- **Sons provisórios** (motor naval do jogo). Testes em `src/test/changrilaEpoca.test.ts`.
+- **Som** (seção 29): motor de pesqueiro `trawler39`. Testes em `src/test/changrilaEpoca.test.ts`.
 
 ## 24. Cargueiro de 1939: Thistlegorm (`render/models/epochThistlegorm.ts`, 25/12)
 Escolha do responsável (SS Thistlegorm, Joseph L. Thompson, Sunderland, 1940; Albyn Line). Igual para todos os países (`cargo_ship~w2`); regras iguais às do
@@ -426,7 +425,7 @@ jogo. Afundado por aviões alemães no mar Vermelho em 6 de outubro de 1941, com
 - **Dedução nossa:** as fotos são de antes da montagem, então chaminé, mastros, paus de carga, baleeiras e ventiladores seguem os cargueiros da época;
   as cores também (as fotos são em preto e branco). A peça da popa vai coberta de lona, porque o cargueiro não tem arma no jogo.
 - Cor da nação: faixa da chaminé, lona da ponte e filete do costado. Sem nome, número nem bandeira. Solta fumaça pela chaminé (`funnels`).
-- **Sons provisórios** (motor naval do jogo). Testes em `src/test/thistlegormEpoca.test.ts`.
+- **Som** (seção 29): máquina a vapor `steamer39`. Testes em `src/test/thistlegormEpoca.test.ts`.
 
 ## 25. Encouraçado de 1939: King George V (`render/models/epochKingGeorgeV.ts`, 25/12)
 Escolha do responsável (HMS King George V, configuração de 1940, com catapulta e hidroavião; retirados em 1944). Igual para todos os países
@@ -437,7 +436,7 @@ Escolha do responsável (HMS King George V, configuração de 1940, com catapult
 - **Só visuais:** as oito torres duplas secundárias (as de dentro um degrau acima), as antiaéreas, os diretores, a catapulta e o hidroavião.
 - Cor da nação: teto das torres, faixa das chaminés e filete do costado. Cinza liso de 1940, tom escolhido por nós (fotos em preto e branco). Sem
   bandeira, número nem símbolo. Fumaça rala (`oilFired`): queimava óleo.
-- **Sons provisórios:** motor e canhões do Minas Geraes. Testes em `src/test/kingGeorgeEpoca.test.ts`.
+- **Sons** (seção 29): `king_george_gun` e as máquinas `battleship39`. Testes em `src/test/kingGeorgeEpoca.test.ts`.
 
 ## 26. Lancha de desembarque de 1939: LCVP Higgins (`render/models/epochHiggins.ts`, 25/12)
 Escolha do responsável; igual para todos os países (`transport_ship~w2`; em 1914 segue o X-Lighter). Na tela, "Lancha de Desembarque".
@@ -449,7 +448,7 @@ Escolha do responsável; igual para todos os países (`transport_ship~w2`; em 19
   6 de distância da terra, a lancha vira a proa para a praia (`findBeach`, só no desenho) e baixa a rampa; ao andar, recolhe. Nenhuma regra lê esse rumo, e ele não
   depende da carga (que só o dono vê). O desenho não aproxima o casco: quando a parada é longe, sobra água entre a rampa e a areia.
 - As metralhadoras são só visuais (o transporte não ataca). Cor da nação: borda do costado, lona do motor e topo da rampa. Sem número, letra nem símbolo.
-- **Som provisório:** o motor naval do jogo. Testes em `src/test/higginsEpoca.test.ts` (inclui desembarques de verdade na simulação).
+- **Som** (seção 29): motor a diesel `higgins`. Testes em `src/test/higginsEpoca.test.ts` (inclui desembarques de verdade na simulação).
 
 ## 27. Falta
 Todas as tropas, veículos, aviões e navios escolhidos para 1939 estão feitos. Faltam as gravações, as peças das melhorias dessa época e a abertura do arsenal
@@ -479,4 +478,15 @@ Pelas sete imagens do responsável (dois cortes cotados, carreta, lançamentos d
 - **Nomes:** `buildingName`, `isV2` (`src/ui/epoch/arsenal.ts`) e `ProjectDef.label`; a pesquisa vira "Foguetes de longo alcance".
 - **História:** o texto da base diz que os ataques mataram cerca de 9 mil pessoas e que 12 mil morreram no trabalho forçado da fabricação
   ([V-2 rocket, Wikipedia](https://en.wikipedia.org/wiki/V-2_rocket)). Manter o tom neutro e nunca tirar esse registro.
-- Sons provisórios (os do míssil de hoje). Teste: `src/test/foguete.test.ts`.
+- Sons (seção 29): `v2_launch` e `v2_impact`. Teste: `src/test/foguete.test.ts`.
+
+## 29. Sons da Segunda Guerra (26/12)
+Pedido do responsável: todos os sons que faltavam em 1939. São **gravações reais de licença livre (CC0)**, montadas em camadas por
+`scripts/sfx-segunda-guerra.py` (nada sintetizado): `public/sfx/guerra2-*.mp3`, com fontes e autores em `assets/sfx/CATALOGO.md`.
+- **Qual som toca:** `eventSound`, `EPOCH_ENGINES` e `war39` no `GameRuntime`; aviões em `fighterSound`/`reconSound` da `AirLayer`. 1914 e o jogo normal não mudam.
+- **Só baixam no modo:** os arquivos `epoca-*` e `guerra2-*` (`EPOCH_FILE`) só são pedidos numa partida da Grande Guerra (`audio.loadEpochSounds`).
+  Som novo do modo precisa de um desses prefixos.
+- **Aproximações** (a arma real não tinha gravação livre): STG44 com tiros de AK-47, BAR com o Garand (mesmo cartucho), Zero com o P-47, P-38 com o
+  Spitfire, os 20 mm do Wirbelwind e o Humber com calibre .50 e 37 mm, os canhões navais com o encouraçado e a artilharia da gravação.
+- **Volume:** cada um no nível percebido do som que substituiu (`python3 scripts/sfx-nivel-guerra2.py`), conferido no motor de áudio do jogo.
+  Falta o responsável ouvir. Teste em `src/test/audio.test.ts`.

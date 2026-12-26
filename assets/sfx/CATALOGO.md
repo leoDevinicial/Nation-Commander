@@ -951,3 +951,45 @@ Os recortes ficam em nível baixo (−21 a −28 dB médios) para o limitador n�
 `SAMPLES`, medido no motor de áudio do jogo contra o som que cada um substituiu. Ficam com som do jogo normal, sem
 gravação nova prevista: fuzil da infantaria (`bolt_rifle`), canhão do convés do Wickes, lançamento do torpedo do U-35 e
 motores dos navios civis.
+
+## Segunda Guerra (26/12) — gravações livres (CC0)
+
+Recortes originais em `originais/segunda-guerra/`; `scripts/sfx-segunda-guerra.py` monta os `guerra2-*.mp3` (as camadas de cada som estão nele). Só tocam na
+Grande Guerra. Todas as páginas foram conferidas em 26/12: domínio público pela [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), que
+permite uso comercial e não exige crédito (damos mesmo assim).
+
+| Original | Gravação | Autor |
+|---|---|---|
+| `m2-rajadas-239138` | [50 Cal MG](https://freesound.org/people/qubodup/sounds/239138/) | qubodup |
+| `m3-rajadas-160355` | [Air Defense Artillery Avenger Training .50cal](https://freesound.org/people/qubodup/sounds/160355/) | qubodup |
+| `garand-386842` | [M1 Garand Rifle](https://freesound.org/people/nioczkus/sounds/386842/) | nioczkus |
+| `garand-385785` | [Rifle Shot (M1 Garand)](https://freesound.org/people/Rijam/sounds/385785/) | Rijam |
+| `bazuca-438531` | [G33-25-Bazooka](https://freesound.org/people/craigsmith/sounds/438531/) | craigsmith |
+| `foguete-182794` | [Rocket Launch](https://freesound.org/people/qubodup/sounds/182794/) | qubodup |
+| `artilharia-182822` | [Artillery Shots](https://freesound.org/people/qubodup/sounds/182822/) | qubodup |
+| `anticarro-37mm-675587` | [S20-48 A squad firing 37mm anti tank guns](https://freesound.org/people/craigsmith/sounds/675587/) | craigsmith |
+| `encouracado-162365` | [Navy Battleship Soundscape](https://freesound.org/people/qubodup/sounds/162365/) | qubodup |
+| `canhoes-longe-675613` | [S20-12 Distant cannon fire](https://freesound.org/people/craigsmith/sounds/675613/) | craigsmith |
+| `v2-675751` | [S33-17 V2 rocket fires](https://freesound.org/people/craigsmith/sounds/675751/) | craigsmith |
+| `foguete-longe-613855` | [Rocket Launch Rumble at Canaveral](https://freesound.org/people/felix.blume/sounds/613855/) | felix.blume |
+| `p47-437795` | [G04-28 P-47 Fighters Pass Overhead](https://freesound.org/people/craigsmith/sounds/437795/) | craigsmith |
+| `caca-437796` | [G04-29 WWII Fighter By with Whoosh](https://freesound.org/people/craigsmith/sounds/437796/) | craigsmith |
+| `spitfire-160242` | [spitfire close 1](https://freesound.org/people/beerbelly38/sounds/160242/) | beerbelly38 |
+| `t26-329800` | [t26_moving_01](https://freesound.org/people/greatmganga/sounds/329800/) | greatmganga |
+| `caminhao-438079` | [G14-10 Loud Old Truck](https://freesound.org/people/craigsmith/sounds/438079/) | craigsmith |
+| `submarino-438721` | [G45-19 Submarine Motor Topside](https://freesound.org/people/craigsmith/sounds/438721/) | craigsmith |
+| `balsa-74914` | [ferry engine room1](https://freesound.org/people/mrmayo/sounds/74914/) | mrmayo |
+| `balsa-74915` | [ferry engine room2](https://freesound.org/people/mrmayo/sounds/74915/) | mrmayo |
+| `vapor-587171` | [Running ship steam engine](https://freesound.org/people/derplayer/sounds/587171/) | derplayer |
+| `pesqueiro-35499` | [Diesel motor on Fishing Boat](https://freesound.org/people/Bansemer/sounds/35499/) | Bansemer |
+| `diesel-264864` | [Marine diesel engine](https://freesound.org/people/AugustSandberg/sounds/264864/) | AugustSandberg |
+| `mosin-perto`, `mosin-medio`, `ak47-perto`, `ak47-medio` | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | Ben Jaszczak, Brian Nelson, Kevin Heras e Matthew Nanney |
+
+| Saída | Som no jogo |
+|---|---|
+| `guerra2-browning-m2-*`, `garand-*`, `bar-*`, `stg44-*`, `mosin-*`, `panzerschreck` | armas a pé (`browning_m2`, `garand`, `bar`, `stg44`, `mosin`, `panzerschreck`) |
+| `guerra2-humber-*`, `obuseiro-105-*`, `flak-quadruplo-*`, `whizbang-*` | `humber_gun`, `lefh_gun`, `flak_quad`, `whizbang` |
+| `guerra2-canhao-127-*`, `canhao-356-*`, `canhao-406` | Yukikaze (`yukikaze_gun`), King George V (`king_george_gun`), Canhão de Costa (`coast_gun_16`) |
+| `guerra2-zero-*`, `p38-*`, `caca-mg-*` | `zero`, `zero_takeoff`, `p38`, `p38_takeoff`, `warbird_mg` |
+| `guerra2-v2-lancamento`, `v2-impacto` | `v2_launch`, `v2_impact` |
+| `guerra2-motor-*`, `thistlegorm` | laços de motor (`tracks39`, `lorry39`, `uboat39`, `destroyer39`, `battleship39`, `steamer39`, `trawler39`, `higgins`) |

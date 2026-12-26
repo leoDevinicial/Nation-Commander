@@ -741,6 +741,14 @@ export class AirLayer {
   vintage(owner: number): boolean {
     return this.war(owner) !== null;
   }
+  /** Som do caça a hélice do dono: Snipe em 1914, Zero em 1939. */
+  fighterSound(owner: number, off: boolean): 'biplane' | 'biplane_takeoff' | 'zero' | 'zero_takeoff' {
+    return this.war(owner) === 2 ? (off ? 'zero_takeoff' : 'zero') : off ? 'biplane_takeoff' : 'biplane';
+  }
+  /** Som do reconhecimento a hélice do dono: R.E.8 em 1914, P-38 em 1939. */
+  reconSound(owner: number, off: boolean): 'epoch_recon' | 'p38' | 'p38_takeoff' {
+    return this.war(owner) === 2 ? (off ? 'p38_takeoff' : 'p38') : 'epoch_recon';
+  }
   /** Som do bombardeiro do dono: o jato, o Handley Page de 1914 ou o B-17 de 1939 (`off` = saindo da pista). */
   bomberSound(owner: number, off: boolean): 'bomber' | 'epoch_bomber' | 'epoch_bomber_takeoff' | 'b17' | 'b17_takeoff' {
     const w = this.war(owner);

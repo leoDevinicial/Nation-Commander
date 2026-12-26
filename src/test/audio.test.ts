@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AudioService, DEFAULT_VOLUMES, EXTRA_SAMPLES, MUSIC_CEIL, MUSIC_LEVEL, MUSIC_SETS, PRODUCTION_SOUND, SAMPLES, TRACKS, combatPost, musicPathGain, nextTrack, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
+import { AudioService, DEFAULT_VOLUMES, ENGINE_CLASSES, EPOCH_FILE, EXTRA_SAMPLES, MUSIC_CEIL, MUSIC_LEVEL, MUSIC_SETS, PRODUCTION_SOUND, SAMPLES, TRACKS, combatPost, musicPathGain, nextTrack, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
 import { parseSettings, type Settings } from '../state/useSettingsStore.ts';
 
 const L = { x: 50, y: 50, dist: 30, yaw: 0 };
@@ -54,6 +54,24 @@ describe('áudio contextual (Fase 7)', () => {
     // contagem falada em inglês, português e espanhol (lote 33), e a versão sem voz para os outros idiomas
     const space = SAMPLES.space_prelaunch;
     expect(Array.isArray(space) && space.map((x) => x.lang).sort()).toEqual(['en', 'es', 'outros', 'pt']);
+  });
+
+  it('Segunda Guerra: cada arma e motor tem gravação própria, e o jogo normal não baixa nenhuma', () => {
+    const own = ['browning_m2', 'garand', 'bar', 'stg44', 'mosin', 'panzerschreck', 'humber_gun', 'lefh_gun', 'yukikaze_gun', 'king_george_gun', 'coast_gun_16', 'flak_quad', 'warbird_mg', 'zero', 'zero_takeoff', 'p38', 'p38_takeoff', 'whizbang', 'v2_launch', 'v2_impact'] as const;
+    for (const k of own) {
+      const set = SAMPLES[k];
+      const files = (Array.isArray(set) ? set : [set!]).flatMap((x) => x.files);
+      expect(files.length, k).toBeGreaterThan(0);
+      for (const f of files) expect(f, k).toMatch(/^guerra2-/);
+      // tiro e motor passam pelo tratamento de distância, como os outros
+      expect(combatPost(k, 0.5), k).not.toBeNull();
+    }
+    for (const k of ['tracks39', 'lorry39', 'uboat39', 'destroyer39', 'battleship39', 'steamer39', 'trawler39', 'higgins'] as const) expect(ENGINE_CLASSES).toContain(k);
+    // sons do jogo normal nunca dependem de um arquivo do modo (que só baixa com `loadEpochSounds`)
+    for (const k of ['rifle', 'sniper', 'tank_gun', 'apc_gun', 'aa_gun', 'towed_d30', 'naval_gun', 'rocket', 'missile_launch', 'missile_impact', 'jet', 'bomber', 'explosion', 'torpedo', 'torpedo_hit'] as const) {
+      const set = SAMPLES[k]!;
+      for (const f of (Array.isArray(set) ? set : [set]).flatMap((x) => x.files)) expect(EPOCH_FILE.test(f), `${k}: ${f}`).toBe(false);
+    }
   });
 
   it('sem contexto de áudio (antes do primeiro gesto) nada quebra', () => {

@@ -398,7 +398,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Animações da época (24/12): ferrolho (`render/boltCycle.ts`), cavalos (`render/horseGait.ts`), escapamento, vapor da Vickers e roupa civil de 1914 (`civilianMotion('epoch')`); só visual, teste em `animacoesEpoca.test.ts`.
   Quedas e destruição da época (25/12): cada soldado cai no seu tempo (`soldierFall`), a carcaça cede no lugar (`slump`, `charredMaterial`) e as explosões são de terra (`shell`, `shell_big`, `wreck`; `Effects.epoch`).
   Equipe de Metralhadora (`UNITS.machine_gun`, só no modo; `MACHINE_GUN`): monta como o obuseiro (`deploys`, `layTicks`; nunca comparar só com `towed_artillery`), cobre ±40° e perde pelo lado; arma em `epochMachineGun.ts`, montagem em `render/mgRig.ts`.
-  Em 1939 (26/12), Browning M2 em `epochBrowning.ts` na equipe e no ninho (som provisório) e Explorador de gorro (`knit`); prédios de cidade e indústria ficam os de 1914.
+  Em 1939 (26/12), Browning M2 em `epochBrowning.ts` na equipe e no ninho e Explorador de gorro (`knit`); prédios de cidade e indústria ficam os de 1914.
   Ninho de Metralhadora (`BUILDINGS.mg_nest`, 24/12, só no modo): construção com a mesma arma, som e dupla (`render/NestCrews.ts`), atira para todos os lados.
   Arame Farpado (`barbed_wire`, 24/12, só no modo): ocupa a célula mas deixa passar devagar (`Grid.wire`, `WIRE`; tanque esmaga); `epochWire.ts` e `WireLayer.ts`.
   Canhão de Costa (`coast_gun`, 24/12, só no modo): 6 polegadas Mk VII, só atira em navios (`shipsOnly`); `epochCoastGun.ts`, peça em `render/CoastGuns.ts`.
@@ -407,13 +407,13 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Veículos da Grande Guerra (`docs/VEICULOS_EPOCA.md`, 23/12): um por tipo e por guerra, igual para todos os países (`EPOCH_VEHICLES` em `unitModels.ts`, chave `~w1`); tanque Renault FT-17 em
   `render/models/epochTank.ts`, com esteira que circula placa por placa (`trackLoop.ts`) e pintura de 1917 (`aCamo` ≥ 1,5 em `withCamo`).
   Segunda Guerra (25/12): T26 Pershing em `epochPershing.ts` (`tank~w2`; sons `pershing*`) e bombardeiro B-17 em `epochFortress.ts` (`airframe('b17')`, `AirLayer.bomberKind`; trem que recolhe, trilhas brancas).
-  Humber (`apc~w2`, `epochHumber.ts`), 10,5 cm leFH 18M (`epochFieldHowitzer.ts`; além do setor a guarnição gira a carreta, `TowedGun.shift`) e U-boat Tipo XXI (`epochSubmarineXXI.ts`); sons provisórios (seção 18).
-  Caça Zero e reconhecimento P-38 em `epochWarbirds.ts` (`airframe('zero')`, `airframe('p38')`; tabela `PROPELLED` na `AirLayer`; sons provisórios, seção 19).
-  Antiaérea Flakpanzer IV Wirbelwind em `epochWirbelwind.ts` (`mobile_aa~w2`; quatro canos, disparo `quad`, `aimHigh` contra o zepelim; sons provisórios, seção 20).
-  Contratorpedeiro Yukikaze em `epochYukikaze.ts` (`frigate~w2`; castelo de proa com degrau por cima do `shipHull`; sons provisórios, seção 22).
+  Humber (`apc~w2`, `epochHumber.ts`), 10,5 cm leFH 18M (`epochFieldHowitzer.ts`; além do setor a guarnição gira a carreta, `TowedGun.shift`) e U-boat Tipo XXI (`epochSubmarineXXI.ts`) (seção 18).
+  Caça Zero e reconhecimento P-38 em `epochWarbirds.ts` (`airframe('zero')`, `airframe('p38')`; tabela `PROPELLED` na `AirLayer`; seção 19).
+  Antiaérea Flakpanzer IV Wirbelwind em `epochWirbelwind.ts` (`mobile_aa~w2`; quatro canos, disparo `quad`, `aimHigh` contra o zepelim; seção 20).
+  Contratorpedeiro Yukikaze em `epochYukikaze.ts` (`frigate~w2`; castelo de proa com degrau por cima do `shipHull`; seção 22).
   Pesqueiro Changri-lá em `epochChangrila.ts` (`fishing_boat~w2`; homenagem, medidas e cores do acórdão 812/1943; foi afundado em 1943, depois de o Brasil entrar na guerra: nunca dizer que a causou; seção 23).
   Cargueiro Thistlegorm em `epochThistlegorm.ts` (`cargo_ship~w2`; carga ferroviária no convés, peça da popa sob lona; seção 24).
-  Encouraçado King George V em `epochKingGeorgeV.ts` (`battleship~w2`; torres quádrupla e dupla por `MainBattery.second`, sempre via `turretOf`; sons do Minas Geraes; seção 25).
+  Encouraçado King George V em `epochKingGeorgeV.ts` (`battleship~w2`; torres quádrupla e dupla por `MainBattery.second`, sempre via `turretOf`; seção 25).
   Lancha de desembarque LCVP Higgins em `epochHiggins.ts` (`transport_ship~w2`; rampa `UnitModel.ramp`: parada junto da costa, vira para a praia e baixa, só no desenho; seção 26).
   Lança-foguetes T40 Whizbang em `epochWhizbang.ts` (`rocket_artillery~w2`; só entra com o arsenal de 1939; seção 21); rodagem comum em `epochTracks39.ts`.
   Blindado Delaunay-Belleville em `epochArmoredCar.ts`; paleta, rebites e pintura comuns em `epochVehicleKit.ts`.
@@ -426,6 +426,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Melhorias de tropa da época (seção 14 do doc): nomes por `techLabel(id, epoch)` e `modText(id, epoch)`, mesmos efeitos do jogo; peças nos veículos em `epochEquipment.ts` (mastro nunca com travessa).
   Silo de Mísseis (25/12): Grande Projeto **só em 1939** (`projectOf(type, warOf(slot))`, `PROJECTS_1939` no `config.ts`; nunca ler só `BUILDINGS[t].project` em regra ou painel).
   Foguete V-2 (25/12, seção 28 do `VEICULOS_EPOCA.md`): em 1939 o silo é a Base de Foguetes V-2, 4×4 células, em `epochRocket.ts` e `render/RocketPads.ts` (a carreta ergue o foguete; em voo, `AirLayer` tipo `v2`). Nome de prédio na tela: `buildingName`.
+- Sons da Segunda Guerra (26/12, `docs/VEICULOS_EPOCA.md`, seção 29): `public/sfx/guerra2-*.mp3`, gravações CC0 montadas por `scripts/sfx-segunda-guerra.py`; arquivos
+  `epoca-*` e `guerra2-*` só baixam no modo (`EPOCH_FILE`, `loadEpochSounds`), então som novo do modo usa um desses prefixos.
 - IA da Grande Guerra (`shared/sim/warStaff.ts`, `docs/IA_GRANDE_GUERRA.md`, 26/12): ofensiva em fases (reunião, barragem, assalto, retirada), só com `sim.greatWar`; o jogo normal
   não muda (hash do `sim-escala` igual). Hora, tamanho e revezamento das ofensivas na tabela `PACE` (nunca nos campos de `DIFFICULTY`); medir com `sim-economia` e `npx tsx scripts/sim-sala.ts`.
 - Efeitos da Grande Guerra (`docs/EFEITOS_GRANDE_GUERRA.md`, 26/12): camadas em `render/vfx/epochBlast.ts`, crateras em `render/CraterField.ts`, tropa que se encolhe ou é jogada

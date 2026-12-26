@@ -27,8 +27,12 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**26/12 (Segunda Guerra: todos os sons; não publicar):** `docs/VEICULOS_EPOCA.md`, seção 29. Gravações CC0 em `guerra2-*.mp3`; ao preparar uma publicação só do
+jogo normal, procurar também `guerra2` no diff e no `dist/`. Falta o responsável ouvir e os testes em aparelho de verdade. Pendente antes do lançamento:
+conferir a licença dos sons antigos gerados em conta gratuita do ElevenLabs (lotes 33 em diante do catálogo).
+
 **26/12 (Segunda Guerra: Browning M2 e Explorador; não publicar):** `docs/INFANTARIA_EPOCA.md`, última seção. Com isso o responsável fechou os modelos de 1939
-(cidade e indústria ficam os de 1914). Falta: sons (vários provisórios) e os testes em aparelho de verdade.
+(cidade e indústria ficam os de 1914). Os sons vieram logo depois (acima).
 
 **26/12 (Grande Guerra: equilíbrio da IA e fim do zepelim; não publicar):** hora, tamanho e revezamento das ofensivas em `PACE` (`docs/IA_GRANDE_GUERRA.md`, "Ritmo e
 equilíbrio"), IAs de ilha e península que não atacavam corrigidas, e os zepelins saem de serviço na virada (`docs/VEICULOS_EPOCA.md`, seção 11). Falta: o

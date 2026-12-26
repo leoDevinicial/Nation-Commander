@@ -39,20 +39,18 @@ A farda segue o **dono** da tropa: `setEpochArmies` recebe os países por vaga n
   publicadas (sem foto de referência). Ferrolho próprio (`BOLT.scoped`). O som segue o do Mannlicher até haver gravação.
 - `stg44` (25/12): a arma da **Infantaria de 1939**, igual para todos os países, pelas duas fotos enviadas pelo responsável
   (medidas em pixels da foto, `STG`). Sem as marcações da arma real. Automática: sem ciclo de ferrolho, perfil `assault`, rajada
-  de 3 ou 4 tiros a cada 0,11 s (`GameRuntime`). Dano, alcance e cadência da regra não mudam. O som (`stg44`) é provisório, feito
-  com tiros que o jogo já tinha. Recrutas de 1939 também. 
+  de 3 ou 4 tiros a cada 0,11 s (`GameRuntime`). Dano, alcance e cadência da regra não mudam. Som próprio (`stg44`, 26/12). Recrutas de 1939 também. 
 - `barRifle` (25/12): **BAR**, das **Forças Especiais de 1939**, igual para todos os países, pelas três fotos enviadas pelo responsável
   (medidas em pixels da primeira, `BAR`). Sem o bipé da segunda foto e sem as marcações da arma real. Perfil `bar`, pesada. **Fogo
   automático contínuo** (`BAR_FIRE`: 7 tiros a cada 0,12 s, que enchem a cadência de 0,85 s; uma rajada emenda na outra). As balas nascem uma
-  a uma (`Effects.autoFire`), para não tomar o limite de efeitos do celular. Dano, alcance e cadência da regra não mudam. O som (`bar`) é provisório, feito com tiros que o jogo
-  já tinha. **As Forças Especiais ainda não são produzidas no modo:** não estão no arsenal de 1914 e entram com o de 1939.
+  a uma (`Effects.autoFire`), para não tomar o limite de efeitos do celular. Dano, alcance e cadência da regra não mudam. Som próprio (`bar`, 26/12). **As Forças Especiais ainda não são produzidas no modo:** não estão no arsenal de 1914 e entram com o de 1939.
 - `garandRifle` (25/12): **M1 Garand** dos **engenheiros de 1939**, pela foto enviada pelo responsável. Ele escreveu "Carabina M1", que é outra
   arma, menor; vale a foto até ele dizer o contrário. Semiautomático, perfil `semi`, 1 ou 2 tiros. Também é o fuzil do municiador do
-  Panzerschreck e o que vai nas costas do explorador, do observador e do sondador de minas. Som `garand` provisório.
+  Panzerschreck e o que vai nas costas do explorador, do observador e do sondador de minas. Som próprio (`garand`, 26/12).
 - `panzerschreck` (25/12): **Infantaria Antitanque de 1939**, pela foto enviada e pelas medidas publicadas (1,64 m): escudo com janela, aro de
   arame atrás. Dois atiradores e o municiador com dois rojões nas costas (`schreckRocket`). Perfil `schreck`; solta foguete
   (`rocketShot`, sopro atrás do tubo) e o dano chega na velocidade do foguete (`Simulation.warOf`, `shotImpacts(..., war)`). O valor do
-  dano não mudou. Descrição própria na tela (`UNIT_TEXT_1939`). Som `panzerschreck` provisório.
+  dano não mudou. Descrição própria na tela (`UNIT_TEXT_1939`). Som próprio (`panzerschreck`, 26/12).
 - `mannlicherRifle`: Mannlicher M1895 com luneta do atirador de 1914, pelas duas fotos enviadas pelo responsável.
 - `antiTankRifle`: fuzil antitanque Godsal pela foto enviada pelo responsável (cano comprido e nu, punho reto de madeira, boca em
   corneta com dois discos, sem bipé), no lugar do foguete, só em 1914. O dano chega na velocidade da bala
@@ -180,7 +178,7 @@ os países. Laje redonda de concreto aberta (sem o poço do de 1914), culatra la
 - `CoastSpec` (em `epochCoastGun.ts`) guarda o que muda de uma peça para a outra (munhão, boca, recuo, postos, giro e elevação);
   `render/CoastGuns.ts` monta a da guerra do dono e troca na virada.
 - **Regras iguais às do de 1914** (alcance, dano, só navios). ~5,6 mil triângulos com a peça.
-- **Som provisório:** o tiro ainda é a gravação do canhão de 6 polegadas.
+- **Som** próprio (`coast_gun_16`, 26/12).
 
 ## Espião de 1939 (26/12, foto e texto do responsável)
 `render/models/epochSpy.ts`, só na guerra de 1939; em 1914 o espião segue o do jogo. Agente à paisana, que passa por gente do lugar.
@@ -202,7 +200,7 @@ total, cano de 1,14 m, 450 a 600 tiros por minuto (a rajada do jogo, `MG_BURST`,
 - `MachineGunModel` ganhou `tripod`, `side`, `air` e `kick`: a `mgRig.ts` monta as duas armas com a mesma animação.
 - **Regras iguais** às da Vickers. Só mudam desenho, traçante (mais forte) e som. O tripé é mais alto que o de verdade, por causa da pose sentada.
 - No ninho, a lata de água sai e entram caixas de aço (`epochMgNest(2)`); na virada a dupla e o prédio são refeitos.
-- **Som provisório** (`browning_m2`): oito tiros únicos do acervo, mais graves. Falta a gravação própria.
+- **Som** próprio (`browning_m2`, 26/12): tiros de rajadas gravadas da arma. Todos os sons de 1939: `docs/VEICULOS_EPOCA.md`, seção 29; o atirador usa `mosin`.
 
 **Explorador** (desenho nosso, sem foto): farda do país com gorro de lã (`EpochHelmet` `knit`) no lugar do capacete, sem capote nem mochila, binóculo com
 estojo, porta-mapas, lenço liso na cor da nação e o M1 nas costas. Sem símbolo nem rosto; regras iguais.

@@ -98,7 +98,7 @@ import { DomeLayer } from './render/DomeLayer.ts';
 import { AIR, AIRCRAFT, AIRLIFT, CRUISE, FLIGHT_SIGHT, NUCLEAR, launcherRange, missileSpec } from '../../shared/sim/air.ts';
 import { ERAS, buildingEra, type Era } from '../../shared/sim/eras.ts';
 import { SPACE_PAD } from './render/models/projects.ts';
-import { PRODUCTION_SOUND, audio, spatialMix, type CombatSound, type EngineClass } from './audio/AudioService.ts';
+import { PRODUCTION_SOUND, ENGINE_CLASSES, audio, spatialMix, type CombatSound, type EngineClass } from './audio/AudioService.ts';
 import { useSettingsStore } from '../state/useSettingsStore.ts';
 import { AdaptiveExposure, EnvironmentProbe, ShadowFollow } from './render/Lighting.ts';
 import { springCenter, springGap } from '../../shared/sim/spring.ts';
@@ -244,13 +244,16 @@ const EPOCH_ENGINES: Partial<Record<string, EngineClass>> = {
   'towed_artillery~w1': 'epoch_wheeled',
   'frigate~w1': 'destroyer',
   'submarine~w1': 'uboat',
-  // blindado, caminhão, submarino, contratorpedeiro, antiaérea e lança-foguetes de 1939: som provisório, até chegarem as gravações
-  'apc~w2': 'epoch_wheeled',
-  'towed_artillery~w2': 'epoch_wheeled',
-  'submarine~w2': 'uboat',
-  'frigate~w2': 'destroyer',
-  'mobile_aa~w2': 'tracked',
-  'rocket_artillery~w2': 'tracked',
+  'apc~w2': 'lorry39',
+  'towed_artillery~w2': 'lorry39',
+  'submarine~w2': 'uboat39',
+  'frigate~w2': 'destroyer39',
+  'battleship~w2': 'battleship39',
+  'mobile_aa~w2': 'tracks39',
+  'rocket_artillery~w2': 'tracks39',
+  'cargo_ship~w2': 'steamer39',
+  'fishing_boat~w2': 'trawler39',
+  'transport_ship~w2': 'higgins',
 };
 /** Quanto o motor do T26 Pershing segue ligado depois de parar (um pátio cheio de tanques não ronca para sempre). */
 const PERSHING_IDLE_MS = 10_000;
@@ -550,6 +553,7 @@ export class GameRuntime {
     setEpochArmies(countriesBySlot(match.players));
     for (const p of match.players) this.epochStyles[p.slot] = epochStyleOf(p.countryId);
     // trilha própria da Grande Guerra (24/12) e do mapa Deserto (1.8.48); `isEpoch` lê os estilos da linha de cima
+    if (this.isEpoch) audio.loadEpochSounds();
     audio.setMusicTheater(this.isEpoch ? 'epoch' : this.map.kind === 'desert' ? 'desert' : 'default');
     this.climate = matchClimate(
       match.players.map((p) => p.countryId),
@@ -938,6 +942,10 @@ export class GameRuntime {
     return this.epochStyles[owner] ?? this.desertTradition(owner);
   }
   private epochStyles: (EpochStyle | null)[] = [];
+  /** Segunda Guerra em curso (a virada vale para todos os países ao mesmo tempo): decide os sons. */
+  private get war39(): boolean {
+    return this.isEpoch && unitModelKey('tank', 1, this.mySlot) === 'tank~w2';
+  }
   /** Partida da Grande Guerra: visual de época, com menos cor. */
   get isEpoch(): boolean {
     return this.epochStyles.some((e) => e);
@@ -1233,7 +1241,7 @@ export class GameRuntime {
           const old = this.airLayer.vintage(f.owner);
           // aviões de 1914 têm um som para a saída da pista e outro para o sobrevoo
           const off = last === undefined && this.airLayer.takingOff(f.id);
-          const sound = f.plane === 'bomber' ? this.airLayer.bomberSound(f.owner, off) : !old ? 'jet' : f.plane === 'recon' ? 'epoch_recon' : f.plane !== 'fighter' ? 'jet' : off ? 'biplane_takeoff' : 'biplane';
+          const sound = f.plane === 'bomber' ? this.airLayer.bomberSound(f.owner, off) : !old ? 'jet' : f.plane === 'recon' ? this.airLayer.reconSound(f.owner, off) : f.plane !== 'fighter' ? 'jet' : this.airLayer.fighterSound(f.owner, off);
           audio.playAt(sound, f.x, f.y);
         }
       }
@@ -2013,7 +2021,7 @@ export class GameRuntime {
         onLaunch: (i) => {
           this.units.get(e.attackerId)?.visual.rocketKick(i);
           this.closeUpRecoilShake(e.from, 'rocket_artillery');
-          audio.playAt('rocket', e.from.x, e.from.y);
+          audio.playAt(this.war39 ? 'whizbang' : 'rocket', e.from.x, e.from.y);
           // o ronco da salva inteira, por baixo dos lançamentos (gravado; sem a gravação, só os lançamentos)
           if (i === 0) audio.rocketSalvo(e.from.x, e.from.y, (e.salvo ?? 1) * RIPPLE);
         },
@@ -2094,7 +2102,7 @@ export class GameRuntime {
             this.projectiles.fire(big ? 'big_shell' : 'howitzer', { x: tp.x + (n ? spread() : 0), y: 0.5, z: tp.y + (n ? spread() : 0) }, (pos, dir) => {
               v.fireBattery(i, barrel, pos, dir);
               // uma a cada duas torres: a gravação já tem o peso e a cauda de um disparo inteiro
-              if (big && n && n % 2 === 0 && !barrel) audio.playAt('battleship_gun', pos.x, pos.z);
+              if (big && n && n % 2 === 0 && !barrel) audio.playAt(v.modelKey === 'battleship~w2' ? 'king_george_gun' : 'battleship_gun', pos.x, pos.z);
             }, n * 0.24 + barrel * 0.05);
         });
       } else {
@@ -2226,7 +2234,7 @@ export class GameRuntime {
         const big = e.destroyed || e.oilLost > 0;
         this.airLayer.strikeRun(e.pos, e.owner, {
           gun: (x, z) => {
-            if (this.airLayer.vintage(e.owner)) return audio.playAt('biplane_mg', x, z);
+            if (this.airLayer.vintage(e.owner)) return audio.playAt(this.war39 ? 'warbird_mg' : 'biplane_mg', x, z);
             audio.playAt('jet_cannon', x, z);
             audio.playAt('air_mg', x, z);
           },
@@ -5107,7 +5115,7 @@ export class GameRuntime {
    */
   private updateEngineSound(): void {
     const L = { x: this.cameraCtl.target.x, y: this.cameraCtl.target.z, dist: this.cameraCtl.distance, yaw: this.cameraCtl.yaw };
-    const sum: Record<EngineClass, { g: number; p: number }> = { tracked: { g: 0, p: 0 }, wheeled: { g: 0, p: 0 }, epoch_wheeled: { g: 0, p: 0 }, epoch_tracked: { g: 0, p: 0 }, pershing: { g: 0, p: 0 }, pershing_idle: { g: 0, p: 0 }, destroyer: { g: 0, p: 0 }, uboat: { g: 0, p: 0 }, naval: { g: 0, p: 0 }, battleship: { g: 0, p: 0 }, zeppelin: { g: 0, p: 0 }, zeppelin_near: { g: 0, p: 0 }, construction: { g: 0, p: 0 } };
+    const sum = Object.fromEntries(ENGINE_CLASSES.map((k) => [k, { g: 0, p: 0 }])) as Record<EngineClass, { g: number; p: number }>;
     if (!this.paused)
       for (const u of this.units.values()) {
         let k = EPOCH_ENGINES[u.visual.modelKey] ?? ENGINE_CLASS[u.visual.type];
@@ -5161,7 +5169,7 @@ export class GameRuntime {
     }
     for (const id of this.buildProgress.keys()) if (!this.buildings.has(id)) this.buildProgress.delete(id);
     const mix = (s: { g: number; p: number }) => ({ level: 1 - Math.exp(-s.g * 0.9), pan: s.g > 0 ? s.p / s.g : 0 });
-    audio.setEngines({ tracked: mix(sum.tracked), wheeled: mix(sum.wheeled), epoch_wheeled: mix(sum.epoch_wheeled), epoch_tracked: mix(sum.epoch_tracked), pershing: mix(sum.pershing), pershing_idle: mix(sum.pershing_idle), destroyer: mix(sum.destroyer), uboat: mix(sum.uboat), naval: mix(sum.naval), battleship: mix(sum.battleship), zeppelin: mix(sum.zeppelin), zeppelin_near: mix(sum.zeppelin_near), construction: mix(sum.construction) });
+    audio.setEngines(Object.fromEntries(ENGINE_CLASSES.map((k) => [k, mix(sum[k])])) as Record<EngineClass, { level: number; pan: number }>);
   }
 
   /** Sons de um evento da simulação (o serviço descarta o que está longe ou excede as vozes). */
@@ -5180,13 +5188,17 @@ export class GameRuntime {
                 ? 'towed_m777'
                 : attacker.visual.modelKey === 'towed_artillery~w1'
                   ? 'siege_howitzer'
-                  : 'towed_d30'
+                  : attacker.visual.modelKey === 'towed_artillery~w2'
+                    ? 'lefh_gun'
+                    : 'towed_d30'
               : attacker.visual.type === 'mobile_aa'
                 ? attacker.visual.modelKey === unitModelKey('mobile_aa', 4)
                   ? 'aa_twin'
                   : attacker.visual.model.shot === 'aa_shell'
                     ? 'krupp_m1914'
-                    : 'aa_gun'
+                    : attacker.visual.model.shot === 'quad'
+                      ? 'flak_quad'
+                      : 'aa_gun'
                 : attacker.visual.type === 'mbt'
                   ? 'mbt_gun'
                   : attacker.visual.type === 'tank'
@@ -5200,16 +5212,24 @@ export class GameRuntime {
                       : attacker.visual.type === 'apc'
                         ? attacker.visual.modelKey === 'apc~w1'
                           ? 'belleville_mg'
-                          : 'apc_gun'
+                          : attacker.visual.modelKey === 'apc~w2'
+                            ? 'humber_gun'
+                            : 'apc_gun'
                         : attacker.visual.type === 'frigate'
-                          ? 'naval_gun'
+                          ? attacker.visual.modelKey === 'frigate~w2'
+                            ? 'yukikaze_gun'
+                            : 'naval_gun'
                           : attacker.visual.type === 'battleship'
-                            ? 'battleship_gun'
+                            ? attacker.visual.modelKey === 'battleship~w2'
+                              ? 'king_george_gun'
+                              : 'battleship_gun'
                             : attacker.visual.type === 'submarine' || attacker.visual.type === 'missile_submarine'
                             ? 'torpedo'
                             : attacker.visual.type === 'sniper'
                               ? this.isEpoch
-                                ? 'mannlicher'
+                                ? this.war39
+                                  ? 'mosin'
+                                  : 'mannlicher'
                                 : 'sniper'
                               : attacker.visual.type === 'machine_gun'
                                 ? attacker.visual.modelKey.startsWith('machine_gun~w2')
@@ -5223,7 +5243,9 @@ export class GameRuntime {
               ? 'browning_m2'
               : 'vickers_mg'
             : this.buildings.get(e.attackerId)?.snap.type === 'coast_gun'
-              ? 'coast_gun'
+              ? this.war39
+                ? 'coast_gun_16'
+                : 'coast_gun'
               : 'tower';
         if (e.depth) {
           // carga de profundidade: o disparo do lançador e, no alvo, a explosão submersa (a gravação espera 1 s por conta própria)
@@ -5261,11 +5283,11 @@ export class GameRuntime {
         // bombardeio e ataque dos caças: o som sai com cada bomba, tiro e míssil (na camada aérea)
         break;
       case 'flak':
-        audio.playAt(this.quadAt(e.from) ? 'aa_gun' : 'krupp_m1914', e.from.x, e.from.y);
+        audio.playAt(this.quadAt(e.from) ? 'flak_quad' : 'krupp_m1914', e.from.x, e.from.y);
         break;
       case 'dogfight':
         if (this.airLayer.vintageFlight(e.missionId)) {
-          audio.playAt('biplane_mg', e.from.x, e.from.y);
+          audio.playAt(this.war39 ? 'warbird_mg' : 'biplane_mg', e.from.x, e.from.y);
           break;
         }
         audio.playAt('jet_cannon', e.from.x, e.from.y);
@@ -5367,7 +5389,7 @@ export class GameRuntime {
         else if (own && e.state === 'launching') audio.missileCue('authorize', e.launchId);
         else if (own && e.state === 'aborted') audio.stopAlarm(e.launchId);
         else if (e.state === 'flight') {
-          audio.playAt('missile_launch', e.from.x, e.from.y);
+          audio.playAt(this.war39 ? 'v2_launch' : 'missile_launch', e.from.x, e.from.y);
           // o pesado sai com um estrondo grave a mais
           if ((e.gen ?? 1) >= 2) audio.playAt('explosion_big', e.from.x, e.from.y);
           // o país-alvo ouve o alarme mesmo com a câmera longe
@@ -5376,8 +5398,9 @@ export class GameRuntime {
           // a detonação nuclear se ouve de longe em qualquer parte do mapa
           audio.play('nuclear_blast', 0.95);
         } else if (e.state === 'impact') {
-          if (own || mine(e.targetOwner)) audio.play('missile_impact', 0.55);
-          audio.playAt('missile_impact', e.target.x, e.target.y);
+          const hit = this.war39 ? 'v2_impact' : 'missile_impact';
+          if (own || mine(e.targetOwner)) audio.play(hit, 0.55);
+          audio.playAt(hit, e.target.x, e.target.y);
           if ((e.gen ?? 1) >= 2) audio.playAt('explosion_big', e.target.x, e.target.y);
         } else if (e.state === 'intercepted') {
           const at = this.domeBursts.get(e.launchId);
