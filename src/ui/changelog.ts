@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.0.1',
+    date: '26/12/2026',
+    items: [
+      "Great Wars no Sandbox: escolha Época → Grande Guerra (1914) na sala e teste tudo sem esperar. O botão “Ir para 1939”, nas ferramentas do Sandbox, passa para a Segunda Guerra na hora.",
+    ],
+  },
+  {
     version: '3.0.0',
     date: '26/12/2026',
     title: 'Great Wars',

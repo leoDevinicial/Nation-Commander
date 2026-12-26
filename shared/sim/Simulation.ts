@@ -8,7 +8,7 @@ import { prepTicks, type Difficulty } from './difficulty.ts';
 import type { IdCipher, IdSpace } from './ids.ts';
 import { RANKS, rankDamageMul, rankFor, rankHpMul } from './veterancy.ts';
 import { countryBonus, type CountryBonus } from './countryBonus.ts';
-import { type EpochWar, notInWar } from './epochArsenal.ts';
+import { type EpochWar, epochHasUnit, notInWar } from './epochArsenal.ts';
 import { ERA_CANCEL_REFUND, ERAS, NEVER, buildingEra, eraPhrase, type Era } from './eras.ts';
 import { ZONING, ZoneSystem, type ZoneSave, type ZoningHost } from './zoning.ts';
 import { MineSystem, type MineSave } from './mines.ts';
@@ -3283,6 +3283,7 @@ export class Simulation {
       }
       case 'sandbox_spawn': {
         if (UNITS[cmd.unitType].epochOnly && !this.greatWar) return `${UNITS[cmd.unitType].label} só existe na Grande Guerra`;
+        if (this.greatWar && !epochHasUnit(cmd.unitType, this.greatWar)) return notInWar(this.greatWar);
         const owner = cmd.enemy ? (this.players.find((p) => !sb.slots.includes(p.slot) && !p.defeated)?.slot ?? null) : slot;
         if (owner === null) return 'Não há um país inimigo nesta partida';
         const at = this.clampToMap({ x: cmd.x, y: cmd.y });

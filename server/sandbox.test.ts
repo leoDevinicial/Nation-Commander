@@ -21,7 +21,7 @@ function fakeConn() {
   return { conn: new Connection(ws), sent, last: <T extends ServerMessage['t']>(t: T) => sent.filter((m) => m.t === t).at(-1) as Extract<ServerMessage, { t: T }> | undefined };
 }
 
-async function sandboxRoom(mode: 'sandbox' | 'vs_ai' = 'sandbox') {
+async function sandboxRoom(mode: 'sandbox' | 'vs_ai' = 'sandbox', before?: object) {
   const now = { t: 0 };
   const records: MatchRecord[] = [];
   const rooms = new RoomManager({ reconnectGraceMs: 1000, record: async (r) => (records.push(r), true), autoLoop: false, seed: 5, now: () => now.t }, 10, new MemoryMatchStore(() => now.t));
@@ -31,6 +31,7 @@ async function sandboxRoom(mode: 'sandbox' | 'vs_ai' = 'sandbox') {
   const send = (raw: object) => handleMessage(a.conn, parseClientMessage(JSON.stringify(raw))!, deps);
   await send({ t: 'hello', protocol: PROTOCOL_VERSION, token: 'u1' });
   await send({ t: 'create_room', mode, countryId: 'BRA' });
+  if (before) await send(before);
   await send({ t: 'start' });
   const room = rooms.get(a.last('room')!.room!.code)!;
   const run = (seconds: number) => {
@@ -186,5 +187,19 @@ describe('modo Sandbox', () => {
     const national = (room as unknown as { national: { diplomacy: { atWar: (a: number, b: number) => boolean } } }).national;
     run(400);
     expect(national.diplomacy.atWar(0, 1)).toBe(true);
+  });
+
+  it('Grande Guerra no Sandbox (26/12): abre em 1914 e vai para 1939 quando o jogador pede', async () => {
+    const { room, sim, send } = await sandboxRoom('sandbox', { t: 'set_room', epoch: 1, maxPlayers: 4 });
+    expect([room.epoch, room.mapType, room.players.length, sim.greatWar]).toEqual([1, 'europe', 2, 1]);
+    const at = sim.hqOf(0)!.pos;
+    const spawn = (unitType: 'machine_gun' | 'rocket_artillery') => sim.applyCommand(0, { type: 'sandbox_spawn', unitType, count: 1, enemy: false, maxed: true, x: at.x + 14, y: at.y + 14 });
+    expect(spawn('machine_gun')).toBeNull();
+    expect(spawn('rocket_artillery')).toMatch(/Primeira/);
+    await send({ t: 'sandbox_epoch' });
+    await send({ t: 'epoch_ready' });
+    for (let i = 0; i < 3; i++) room.advance();
+    expect([sim.greatWar, sim.truce]).toEqual([2, false]);
+    expect(spawn('rocket_artillery')).toBeNull();
   });
 });

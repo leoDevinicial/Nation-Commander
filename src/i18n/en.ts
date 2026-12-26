@@ -5039,6 +5039,10 @@ export const EN: Dict = {
     "The AI plans offensives: it gathers its troops, opens with artillery, attacks together and falls back when it fails. Earth-throwing explosions that leave craters, a dedicated soundtrack and recorded sounds of weapons, engines and ships.",
   "Funciona contra a IA e no multijogador, com vitória só por eliminação. O jogo de sempre, da Guerra Fria ao futuro próximo, continua igual em Época → Hoje.":
     "Works against the AI and in multiplayer, with victory by elimination only. The usual game, from the Cold War to the near future, stays the same under Period → Today.",
+  "Great Wars no Sandbox: escolha Época → Grande Guerra (1914) na sala e teste tudo sem esperar. O botão “Ir para 1939”, nas ferramentas do Sandbox, passa para a Segunda Guerra na hora.": "Great Wars in the Sandbox: choose Period → Great War (1914) in the room and test everything without waiting. The “Go to 1939” button, in the Sandbox tools, moves on to the Second World War right away.",
+  "Começa em 1914, com tudo liberado para testar. O botão “Ir para 1939”, nas ferramentas do Sandbox, passa para a Segunda Guerra quando você quiser.": "Starts in 1914, with everything unlocked for testing. The “Go to 1939” button, in the Sandbox tools, moves on to the Second World War whenever you like.",
+  "Ir para 1939": "Go to 1939",
+  "Passa o filme e troca o arsenal, os prédios e as fronteiras pelos da Segunda Guerra. Não dá para voltar a 1914.": "Plays the film and switches the arsenal, buildings and borders to those of the Second World War. You can't go back to 1914.",
   "Celular deitado: o botão da mão (controles de toque) não fica mais escondido atrás da barra de cima e agora encosta na borda da tela.":
     "Phones in landscape: the hand button (touch controls) is no longer hidden behind the top bar and now sits at the edge of the screen.",
   "Cidades grandes mais leves, com a mesma imagem: prédios iguais e andaimes são desenhados juntos, a fumaça das chaminés gasta bem menos e as ruas vazias não pesam mais.":

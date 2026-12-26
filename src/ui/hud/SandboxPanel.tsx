@@ -5,6 +5,8 @@ import { UNITS, type UnitType } from '../../../shared/sim/config.ts';
 import { SANDBOX_MAX_SPAWN, type SandboxToggle } from '../../../shared/sim/commands.ts';
 import { upgradeTrack, type SpecId } from '../../../shared/sim/upgrades.ts';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
+import { epochHasUnit } from '../../../shared/sim/epochArsenal.ts';
+import { gameClient } from '../../net/client.ts';
 import { epochOf } from '../../../shared/data/greatWar.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
@@ -48,7 +50,7 @@ const TIPS = [
  * qualquer edifício selecionado, modernização instantânea, remoção e dicas de teste.
  */
 export function SandboxPanel({ runtime, onClose }: { runtime: GameRuntime; onClose: () => void }) {
-  const epoch = !!epochOf(useAppStore((s) => s.match?.players[0]?.countryId));
+  const epoch = epochOf(useAppStore((s) => s.match?.players[0]?.countryId));
   const opts = useHudStore((s) => s.sandbox);
   const thumbs = useHudStore((s) => s.thumbs);
   const building = useHudStore((s) => s.selectedBuilding);
@@ -91,6 +93,21 @@ export function SandboxPanel({ runtime, onClose }: { runtime: GameRuntime; onClo
         ))}
       </Section>
 
+      {epoch === 1 && (
+        <Section title="Época">
+          <button
+            className="btn btn-primary w-full"
+            onClick={() => {
+              onClose();
+              gameClient.send({ t: 'sandbox_epoch' });
+            }}
+          >
+            Ir para 1939
+          </button>
+          <div className="mt-1 text-[11px] text-ink-400">Passa o filme e troca o arsenal, os prédios e as fronteiras pelos da Segunda Guerra. Não dá para voltar a 1914.</div>
+        </Section>
+      )}
+
       <Section title="Criar tropas no centro da tela">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex overflow-hidden rounded border border-ink-700" role="radiogroup" aria-label="Lado">
@@ -122,7 +139,7 @@ export function SandboxPanel({ runtime, onClose }: { runtime: GameRuntime; onClo
           </label>
         </div>
         <div className="mt-2 grid grid-cols-3 gap-1.5">
-          {(Object.keys(UNITS) as UnitType[]).filter((u) => epoch || !UNITS[u].epochOnly).map((u) => (
+          {(Object.keys(UNITS) as UnitType[]).filter((u) => (epoch ? epochHasUnit(u, epoch) : !UNITS[u].epochOnly)).map((u) => (
             <button
               key={u}
               className="btn flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1 text-[11px] leading-tight"

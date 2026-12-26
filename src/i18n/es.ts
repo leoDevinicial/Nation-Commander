@@ -4794,6 +4794,10 @@ export const ES: Dict = {
     "La IA planea ofensivas: reúne las tropas, prepara con artillería, ataca en conjunto y retrocede cuando no sale bien. Explosiones de tierra que dejan cráteres, banda sonora propia y sonidos grabados de armas, motores y barcos.",
   "Funciona contra a IA e no multijogador, com vitória só por eliminação. O jogo de sempre, da Guerra Fria ao futuro próximo, continua igual em Época → Hoje.":
     "Funciona contra la IA y en multijugador, con victoria solo por eliminación. El juego de siempre, de la Guerra Fría al futuro próximo, sigue igual en Época → Hoy.",
+  "Great Wars no Sandbox: escolha Época → Grande Guerra (1914) na sala e teste tudo sem esperar. O botão “Ir para 1939”, nas ferramentas do Sandbox, passa para a Segunda Guerra na hora.": "Great Wars en el Sandbox: elige Época → Gran Guerra (1914) en la sala y prueba todo sin esperar. El botón “Ir a 1939”, en las herramientas del Sandbox, pasa a la Segunda Guerra al instante.",
+  "Começa em 1914, com tudo liberado para testar. O botão “Ir para 1939”, nas ferramentas do Sandbox, passa para a Segunda Guerra quando você quiser.": "Empieza en 1914, con todo desbloqueado para probar. El botón “Ir a 1939”, en las herramientas del Sandbox, pasa a la Segunda Guerra cuando quieras.",
+  "Ir para 1939": "Ir a 1939",
+  "Passa o filme e troca o arsenal, os prédios e as fronteiras pelos da Segunda Guerra. Não dá para voltar a 1914.": "Pasa la película y cambia el arsenal, los edificios y las fronteras por los de la Segunda Guerra. No se puede volver a 1914.",
   "Celular deitado: o botão da mão (controles de toque) não fica mais escondido atrás da barra de cima e agora encosta na borda da tela.":
     "Móvil en horizontal: el botón de la mano (controles táctiles) ya no queda oculto detrás de la barra superior y ahora está junto al borde de la pantalla.",
   "Cidades grandes mais leves, com a mesma imagem: prédios iguais e andaimes são desenhados juntos, a fumaça das chaminés gasta bem menos e as ruas vazias não pesam mais.":

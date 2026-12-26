@@ -5058,6 +5058,10 @@ export const FR: Dict = {
     "L'IA planifie des offensives : elle rassemble ses troupes, prépare le terrain à l'artillerie, attaque de concert et se replie en cas d'échec. Des explosions de terre qui laissent des cratères, une bande-son dédiée et des sons enregistrés d'armes, de moteurs et de navires.",
   "Funciona contra a IA e no multijogador, com vitória só por eliminação. O jogo de sempre, da Guerra Fria ao futuro próximo, continua igual em Época → Hoje.":
     "Jouable contre l'IA et en multijoueur, avec une victoire par élimination uniquement. Le jeu habituel, de la guerre froide au futur proche, reste identique avec Époque → Aujourd'hui.",
+  "Great Wars no Sandbox: escolha Época → Grande Guerra (1914) na sala e teste tudo sem esperar. O botão “Ir para 1939”, nas ferramentas do Sandbox, passa para a Segunda Guerra na hora.": "Great Wars dans le Sandbox : choisissez Époque → Grande Guerre (1914) dans le salon et testez tout sans attendre. Le bouton « Aller en 1939 », dans les outils du Sandbox, passe aussitôt à la Seconde Guerre.",
+  "Começa em 1914, com tudo liberado para testar. O botão “Ir para 1939”, nas ferramentas do Sandbox, passa para a Segunda Guerra quando você quiser.": "Commence en 1914, avec tout débloqué pour tester. Le bouton « Aller en 1939 », dans les outils du Sandbox, passe à la Seconde Guerre quand vous voulez.",
+  "Ir para 1939": "Aller en 1939",
+  "Passa o filme e troca o arsenal, os prédios e as fronteiras pelos da Segunda Guerra. Não dá para voltar a 1914.": "Lance le film et remplace l'arsenal, les bâtiments et les frontières par ceux de la Seconde Guerre. Impossible de revenir en 1914.",
   "Celular deitado: o botão da mão (controles de toque) não fica mais escondido atrás da barra de cima e agora encosta na borda da tela.":
     "Téléphone à l’horizontale : le bouton de la main (commandes tactiles) n’est plus caché derrière la barre du haut et se place maintenant au bord de l’écran.",
   "Cidades grandes mais leves, com a mesma imagem: prédios iguais e andaimes são desenhados juntos, a fumaça das chaminés gasta bem menos e as ruas vazias não pesam mais.":

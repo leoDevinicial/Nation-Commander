@@ -508,8 +508,8 @@ export class Room {
   /** Anfitrião: número de nações e tipo de mapa. */
   setRoom(conn: Connection, opts: { maxPlayers?: number; mapType?: MapType | 'random'; isPublic?: boolean; name?: string; victoryMode?: VictoryMode; globalEvents?: boolean; epoch?: RoomEpoch }): void {
     if (!this.hostCan(conn)) return;
-    // Sandbox (03/11): só o tipo de mapa muda (um inimigo fixo, sala privada)
-    if (this.mode === 'sandbox') opts = opts.mapType !== undefined ? { mapType: opts.mapType } : {};
+    // Sandbox (03/11): só o tipo de mapa e a época (26/12) mudam (um inimigo fixo, sala privada)
+    if (this.mode === 'sandbox') opts = { ...(opts.mapType !== undefined ? { mapType: opts.mapType } : {}), ...(opts.epoch !== undefined ? { epoch: opts.epoch } : {}) };
     if (opts.name !== undefined && opts.name !== this.name) {
       this.name = opts.name;
       this.system(`Sala renomeada: ${this.displayName()}.`);
@@ -1700,6 +1700,13 @@ export class Room {
     return null;
   }
 
+  /** Sandbox (26/12): o jogador leva a partida a 1939 quando quiser, sem esperar o armistício. */
+  sandboxEpoch(conn: Connection): void {
+    if (!this.playerOf(conn) || this.mode !== 'sandbox') return;
+    const reason = this.startEpochTurn();
+    if (reason) conn.send({ t: 'cmd_rejected', reason });
+  }
+
   private sendEpochChoice(p: RoomPlayer): void {
     const t = this.turn!;
     p.conn?.send({ t: 'epoch_choice', options: t.waiting.has(p.slot) ? turnOptions(p.countryId) : [], secondsLeft: Math.max(0, Math.ceil((t.until - this.now()) / 1000)) });
@@ -1770,7 +1777,7 @@ export class Room {
     // vinte anos de reconstrução; e a trégua segue até todos terem chegado a 1939 e se armado
     sim.rebuild();
     sim.retireAirships();
-    sim.startTruce(EPOCH_CLOCK.mobilizeTicks);
+    if (this.mode !== 'sandbox') sim.startTruce(EPOCH_CLOCK.mobilizeTicks);
     this.epochSince = national.day;
     this.turn = { phase: 'show', until: this.now() + EPOCH_TURN.showMs, waiting: new Set(this.players.filter((p) => !p.isAI && p.connected).map((p) => p.slot)), picks: new Map() };
     this.broadcast({ t: 'epoch_turn', players: this.players.map((p) => ({ slot: p.slot, countryId: p.countryId })), day: national.day });

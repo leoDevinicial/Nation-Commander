@@ -177,6 +177,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'epoch_path':
       // só as peças que a virada oferece passam; quem pode escolher é conferido na sala
       return data.key === 'AUT' || data.key === 'HUN' ? { t: 'epoch_path', key: data.key } : null;
+    case 'sandbox_epoch':
+      return { t: 'sandbox_epoch' };
     case 'epoch_ready':
       return { t: 'epoch_ready' };
     case 'saved_list':

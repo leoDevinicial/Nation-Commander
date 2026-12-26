@@ -306,6 +306,7 @@ export type ClientMessage =
   | { t: 'suspend'; action: 'request' | 'accept' | 'decline' }
   /** Virada de era da Grande Guerra (25/12): o caminho escolhido (`AUT` ou `HUN`) e o aviso de que a cena acabou. */
   | { t: 'epoch_path'; key: string }
+  | { t: 'sandbox_epoch' }
   | { t: 'epoch_ready' }
   | { t: 'saved_list' }
   | { t: 'saved_resume'; code: string }

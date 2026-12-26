@@ -169,3 +169,7 @@ partida e de novo em 1939. Qualquer toque ou tecla encerra; quem volta no meio d
 Moradias por região e tom acinzentado do mapa (23/12): `docs/ARQUITETURA_EPOCA.md`.
 
 **26/12:** IA em `docs/IA_GRANDE_GUERRA.md`; explosões e animações em `docs/EFEITOS_GRANDE_GUERRA.md`.
+
+## Sandbox (26/12, 3.0.1)
+A opção Época também vale no Sandbox (pedido do responsável, que testa por lá). Não há relógio (`turnsByTime`): o botão "Ir para 1939" do painel manda
+`sandbox_epoch` (`Room.sandboxEpoch`), que passa o filme e volta sem trégua. O painel só cria tropas que existem na guerra atual. Teste em `server/sandbox.test.ts`.

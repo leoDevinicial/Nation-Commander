@@ -323,7 +323,7 @@ export function LobbyScreen() {
                 </span>
               </span>
             </div>
-            {!sandbox && !tournament && (
+            {!tournament && (
               <div className="flex flex-col gap-1.5 border-b border-ink-700 pb-3">
                 <Kicker>Época</Kicker>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -331,7 +331,9 @@ export function LobbyScreen() {
                   <Pick name="epoch" on={!!epoch} disabled={!isHost} icon={Landmark} label="Grande Guerra (1914)" onPick={() => gameClient.send({ t: 'set_room', epoch: 1 })} />
                 </div>
                 <p className="text-xs text-ink-400">
-                  {epoch
+                  {epoch && sandbox
+                    ? 'Começa em 1914, com tudo liberado para testar. O botão “Ir para 1939”, nas ferramentas do Sandbox, passa para a Segunda Guerra quando você quiser.'
+                    : epoch
                     ? 'Começa em 1914, com os 24 países, o mapa e o jornal da época. Aos 26 minutos vem o armistício e a partida segue em 1939, com as tropas, os veículos e os navios da Segunda Guerra.'
                     : 'O mundo atual, da Guerra Fria ao futuro próximo.'}
                 </p>

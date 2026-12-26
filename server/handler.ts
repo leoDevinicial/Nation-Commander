@@ -362,6 +362,9 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
     case 'epoch_path':
       room?.epochPath(conn, msg.key);
       return;
+    case 'sandbox_epoch':
+      room?.sandboxEpoch(conn);
+      return;
     case 'epoch_ready':
       room?.epochReady(conn);
       return;
