@@ -148,7 +148,7 @@ reconecta vê o mesmo. Em desenvolvimento, `window.__epochTurn()` vira na hora e
    jogador. A cena do mapa, abaixo, ficou para quando o vídeo não toca, para movimento reduzido e para "Rever".
    **Cena do mapa** (`EpochTurn.tsx`, `turnFilm.ts`, roteiro em `turnScript.ts`, quatro línguas): 1914, 1918, 1922, 1923, 1929, 1937, junho de 1939
    e 1º/9/1939, com a câmera andando pelo mapa, fronteira que se redesenha, capital que muda de cidade e as duas bandeiras. Só fatos, sem
-   líder. "Pular", Esc ou Espaço, só da segunda vez em diante (26/12); com movimento reduzido, os planos trocam sem câmera. A partida volta quando todos terminam ou em 95 s.
+   líder. "Pular" (segurar o botão em película, Esc ou Espaço), só da segunda vez em diante (26/12); com movimento reduzido, os planos trocam sem câmera. A partida volta quando todos terminam ou em 95 s.
 4. **Sua nação em 1939**: bandeira e capital de antes e de agora, e "Ver o mundo de 1939" abre o mapa. Na ficha ficam a capital e a
    bandeira de 1914, e no próprio país o botão "Rever de 1914 a 1939".
 

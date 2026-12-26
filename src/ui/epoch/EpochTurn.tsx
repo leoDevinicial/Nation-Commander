@@ -10,6 +10,7 @@ import { markSceneSeen, prepareFilm } from './cinema.ts';
 import { EpochCinema } from './EpochCinema.tsx';
 import { EpochFacts } from './EpochFacts.tsx';
 import { EpochFlag, flagIdOf } from './EpochFlag.tsx';
+import { EpochSkip } from './EpochSkip.tsx';
 import { LAST, TURN_SECONDS, TurnFilm, stepAt } from './turnFilm.ts';
 import { say } from './historia.ts';
 import { TURN_LABELS, TURN_STEPS } from './turnScript.ts';
@@ -122,12 +123,9 @@ function Film() {
   }, [to]);
 
   const skip = useCallback(() => {
-    if (stepAt(clock.current).step === LAST) finish();
-    else if (maySkip) {
-      cut.current = true;
-      clock.current = TURN_SECONDS;
-    }
-  }, [finish, maySkip]);
+    cut.current = true;
+    clock.current = Math.max(clock.current, TURN_SECONDS);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -135,12 +133,13 @@ function Film() {
       e.stopPropagation();
       if (e.code === 'Escape' || (e.code === 'Space' && !(e.target instanceof HTMLButtonElement))) {
         e.preventDefault();
-        skip();
-      }
+        // na ficha do fim a tecla fecha; antes dela, quem cuida é o botão de pular
+        if (!e.repeat && stepAt(clock.current).step === LAST) finish();
+      } else if (e.repeat) e.preventDefault();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [skip]);
+  }, [finish]);
 
   useEffect(() => {
     let raf = 0;
@@ -216,11 +215,7 @@ function Film() {
               </div>
             </div>
           )}
-          {maySkip && (
-            <button className="ep-film-skip" onClick={skip}>
-              {say(TURN_LABELS.skip, lang)}
-            </button>
-          )}
+          {maySkip && <EpochSkip onSkip={skip} />}
         </>
       ) : (
         <OwnNation from={from} to={to} onGo={finish} />

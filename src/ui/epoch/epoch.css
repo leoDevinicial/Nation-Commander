@@ -372,9 +372,28 @@
 .ep-film-flags .is-new { display: flex; gap: 18px; animation: ep-rise 0.9s 2.1s ease-out backwards; }
 .ep-film-flags .is-old { animation: ep-fade-old 4s ease-in-out both; }
 .ep-film figcaption { margin-top: 9px; font: 500 14px/1.25 var(--font-sans); color: #cfc5ad; max-width: 150px; }
-.ep-film-skip { position: absolute; top: calc(6.5vh + 10px); right: clamp(14px, 3vw, 40px); min-height: 40px; padding: 0 16px; font: 500 15px/1 var(--font-sans); color: #cfc5ad; background: rgb(8 7 5 / 0.55); border-radius: 3px; cursor: pointer; }
-.ep-film-skip:hover { color: #fff6df; background: rgb(8 7 5 / 0.8); }
-.ep-film-skip:focus-visible { outline: 2px solid #f0c878; outline-offset: 2px; }
+/* pular o filme (EpochSkip): um pedaço de película; --held vai de 0 a 1 enquanto se segura, --run é quanto o filme andou */
+.ep-skip { --held: 0; --run: 0px; position: absolute; z-index: 1; top: calc(6.5vh + 10px); right: 0; display: flex; align-items: center; gap: 13px; height: 84px; padding: 0 clamp(18px, 3vw, 40px) 0 16px; color: #f3e6c4; text-align: left; background: linear-gradient(90deg, transparent, rgb(255 206 120 / calc(0.05 + 0.2 * var(--held)))) , #15110c; border-left: 2px solid #3a2f20; box-shadow: 0 6px 26px rgb(0 0 0 / 0.55); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; animation: ep-skip-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.ep-skip::before, .ep-skip::after { content: ""; position: absolute; left: 0; right: 0; height: 9px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9'%3E%3Crect x='4' width='12' height='9' rx='2.2' fill='%23ffe9bd'/%3E%3C/svg%3E") var(--run) 0 / 20px 9px repeat-x; opacity: calc(0.42 + 0.58 * var(--held)); }
+.ep-skip::before { top: 5px; }
+.ep-skip::after { bottom: 5px; }
+.ep-skip:hover::before, .ep-skip:hover::after { opacity: calc(0.7 + 0.3 * var(--held)); }
+.ep-skip:focus-visible { outline: 2px solid #f0c878; outline-offset: -4px; }
+/* a contagem dos rolos antigos: dois anéis, a cruz e o ponteiro que varre o quadro */
+.ep-skip-leader { position: relative; display: grid; place-items: center; width: 50px; height: 50px; overflow: hidden; color: #1b150d; background: conic-gradient(rgb(40 30 18 / 0.5) calc(var(--held) * 1turn), transparent 0), linear-gradient(#2a2015, #2a2015) 50% / 1px 100% no-repeat, linear-gradient(#2a2015, #2a2015) 50% / 100% 1px no-repeat, #d8c9a3; }
+.ep-skip-leader::before, .ep-skip-leader::after { content: ""; position: absolute; border: 1.5px solid #2a2015; border-radius: 50%; }
+.ep-skip-leader::before { inset: 3px; }
+.ep-skip-leader::after { inset: 7px; }
+.ep-skip-leader svg { width: 22px; height: 22px; fill: currentColor; }
+.ep-skip-leader b { display: none; font: 700 29px/1 Besley, Georgia, serif; font-variant-numeric: lining-nums; }
+.ep-skip-leader > * { position: relative; z-index: 1; }
+.ep-skip[data-hold] .ep-skip-leader svg { display: none; }
+.ep-skip[data-hold] .ep-skip-leader b { display: block; }
+.ep-skip-text b { display: block; font: 700 19px/1.1 Besley, Georgia, serif; }
+.ep-skip-text i { display: block; margin-top: 4px; font: 500 14px/1.1 var(--font-sans); font-style: normal; color: #cdbf9f; }
+@keyframes ep-skip-in { from { transform: translateX(100%); } }
+@media (max-height: 480px), (max-width: 480px) { .ep-skip { height: 72px; gap: 10px; padding-left: 12px; } .ep-skip-leader { width: 40px; height: 40px; } .ep-skip-leader b { font-size: 23px; } .ep-skip-text b { font-size: 17px; } }
+@media (prefers-reduced-motion: reduce) { .ep-skip { animation: none; } }
 .ep-own { position: absolute; isolation: isolate; left: clamp(18px, 5vw, 84px); right: clamp(18px, 5vw, 84px); bottom: calc(6.5vh + clamp(12px, 4vh, 44px)); display: grid; justify-items: start; gap: clamp(10px, 2.4vh, 24px); animation: ep-rise 1s 0.5s ease-out backwards; }
 .ep-own::before { content: ""; position: absolute; inset: -34px -100vw -30vh; z-index: -1; background: linear-gradient(transparent, rgb(5 4 3 / 0.86) 70px); }
 .ep-own h2 { font: 700 clamp(20px, min(3.8vh, 6vw), 36px)/1.1 Besley, Georgia, serif; }
@@ -392,7 +411,7 @@
 .ep-cinema canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ep-cinema-box { position: relative; width: min(100vw, 239vh); aspect-ratio: 16 / 9; flex: none; container-type: inline-size; }
 .ep-cinema-box video { display: block; width: 100%; height: 100%; }
-.ep-cinema .ep-film-skip { top: max(12px, env(safe-area-inset-top)); }
+.ep-cinema .ep-skip { top: max(14px, env(safe-area-inset-top)); padding-right: max(clamp(18px, 3vw, 40px), env(safe-area-inset-right)); }
 .ep-cinema-grain { position: absolute; inset: 0; overflow: hidden; opacity: 0.2; mix-blend-mode: overlay; }
 .ep-cinema-grain::before { content: ""; position: absolute; inset: -160px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.6' intercept='-.8'/%3E%3CfeFuncG type='linear' slope='2.6' intercept='-.8'/%3E%3CfeFuncB type='linear' slope='2.6' intercept='-.8'/%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)'/%3E%3C/svg%3E"); animation: ep-grain 0.5s steps(1) infinite; will-change: transform; }
 @keyframes ep-grain { 0% { transform: translate(0, 0); } 12% { transform: translate(-91px, 47px); } 25% { transform: translate(63px, -118px); } 37% { transform: translate(-37px, -72px); } 50% { transform: translate(122px, 86px); } 62% { transform: translate(-140px, 12px); } 75% { transform: translate(29px, 131px); } 87% { transform: translate(98px, -25px); } }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EPOCH_TURN } from '../../shared/protocol.ts';
+import { HOLD_SECONDS, reelCount, reelStep, type Reel } from '../ui/epoch/skipReel.ts';
 import { CUES, FACETS, FILM_END, STALL_MS, STILL, cueAt, facetAlpha, facetsFor } from '../ui/epoch/cinema.ts';
 
 describe('filme da virada (1914 → 1939)', () => {
@@ -83,5 +84,24 @@ describe('pular o filme da virada', () => {
     expect(sceneSeen('film')).toBe(false);
     markSceneSeen('film');
     expect(sceneSeen('film')).toBe(true);
+  });
+});
+
+describe('botão de pular em película', () => {
+  const hold = (r: Reel, seconds: number, down: boolean): Reel => {
+    for (let t = 0; t < seconds; t += 1 / 60) r = reelStep(r, 1 / 60, down, false);
+    return r;
+  };
+  it('segurar até o fim pula, contando 3, 2, 1', () => {
+    expect([0, 0.34, 0.67, 1].map(reelCount)).toEqual([3, 2, 1, 1]);
+    expect(hold({ held: 0, run: 0 }, HOLD_SECONDS * 0.8, true).held).toBeLessThan(1);
+    expect(hold({ held: 0, run: 0 }, HOLD_SECONDS + 0.05, true).held).toBe(1);
+  });
+  it('soltar antes rebobina, e um engasgo da página não pula sozinho', () => {
+    const half = hold({ held: 0, run: 0 }, HOLD_SECONDS / 2, true);
+    const back = hold(half, 0.5, false);
+    expect(back.held).toBe(0);
+    expect(back.run).toBeLessThan(half.run);
+    expect(reelStep({ held: 0, run: 0 }, 5, true, false).held).toBeLessThan(0.15);
   });
 });

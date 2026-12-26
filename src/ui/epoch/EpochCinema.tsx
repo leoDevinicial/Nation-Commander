@@ -3,6 +3,7 @@ import { audio } from '../../game/audio/AudioService.ts';
 import { useLangStore } from '../../i18n/index.ts';
 import { gameClient } from '../../net/client.ts';
 import { CUES, FACETS, FILM_SOUND, GRAIN_END, STALL_MS, STILL, cueAt, drawFacets, dropFilm, facetsFor, markSceneSeen, takeFilm, type Facet } from './cinema.ts';
+import { EpochSkip } from './EpochSkip.tsx';
 import { say } from './historia.ts';
 import { TURN_LABELS } from './turnScript.ts';
 import { endTurn, useMaySkip, useTurnStore } from './turnStore.ts';
@@ -34,17 +35,14 @@ export function EpochCinema({ onFail }: { onFail: () => void }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // com o jogo já aberto, as teclas são dele de novo
-      if (clock.current >= FACETS.full) return;
+      // com o jogo já aberto, as teclas são dele de novo; menos a que ainda está presa de quando pulou
+      if (clock.current >= FACETS.full && !e.repeat) return;
       e.stopPropagation();
-      if (e.code === 'Escape' || (e.code === 'Space' && !(e.target instanceof HTMLButtonElement))) {
-        e.preventDefault();
-        if (maySkip) skip();
-      }
+      if (e.code === 'Escape' || e.code === 'Space') e.preventDefault();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [skip, maySkip]);
+  }, []);
 
   useEffect(() => {
     const v = video.current!;
@@ -145,11 +143,7 @@ export function EpochCinema({ onFail }: { onFail: () => void }) {
         </div>
       )}
       <canvas ref={canvas} aria-hidden />
-      {maySkip && (part === 'grain' || part === 'clean') && (
-        <button className="ep-film-skip" onClick={skip}>
-          {say(TURN_LABELS.skip, lang)}
-        </button>
-      )}
+      {maySkip && (part === 'grain' || part === 'clean') && <EpochSkip onSkip={skip} />}
     </div>
   );
 }

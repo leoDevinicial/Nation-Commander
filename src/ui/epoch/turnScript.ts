@@ -179,6 +179,7 @@ export const TURN_LABELS = {
   wasFlag: ['Bandeira em 1914', 'Flag in 1914', 'Bandera en 1914', 'Drapeau en 1914'],
   capital: ['Capital', 'Capital', 'Capital', 'Capitale'],
   skip: ['Pular', 'Skip', 'Saltar', 'Passer'],
+  hold: ['segure', 'hold', 'mantén pulsado', 'maintenir'],
   go: ['Ver o mundo de 1939', 'See the world of 1939', 'Ver el mundo de 1939', 'Voir le monde de 1939'],
   replay: ['Rever de 1914 a 1939', 'Replay 1914 to 1939', 'Volver a ver de 1914 a 1939', 'Revoir de 1914 à 1939'],
   ask: ['Qual país você vai comandar?', 'Which country will you command?', '¿Qué país vas a comandar?', 'Quel pays allez-vous diriger ?'],
