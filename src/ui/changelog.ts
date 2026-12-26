@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.1.1',
+    date: '26/12/2026',
+    items: [
+      "Great Wars: o zepelim agora voa com o dobro do tamanho original.",
+    ],
+  },
+  {
     version: '3.1.0',
     date: '26/12/2026',
     items: [

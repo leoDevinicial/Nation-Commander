@@ -5119,4 +5119,5 @@ export const FR: Dict = {
   "Mapa da Europa: a terra e o mar agora continuam além da borda, com a mesma cor, sem o corte reto nos cantos. O mapa-múndi das duas guerras também ficou fluido ao arrastar e aproximar.": "Carte de l'Europe : la terre et la mer se prolongent maintenant au-delà du bord, dans les mêmes couleurs, sans la coupure droite dans les coins. La carte du monde des deux guerres est aussi devenue fluide au déplacement et au zoom.",
   "Prédios de frente para a estrada, em todos os modos, e desenho do jogo mais leve, com a mesma imagem.": "Bâtiments tournés vers la route, dans tous les modes, et un affichage du jeu plus léger, avec la même image.",
   "Quedas de conexão: quem volta em até 10 minutos entra direto na partida, sem passar pelo menu.": "Coupures de connexion : qui revient dans les 10 minutes retourne directement dans la partie, sans passer par le menu.",
+  "Great Wars: o zepelim agora voa com o dobro do tamanho original.": "Great Wars : le zeppelin vole maintenant à deux fois sa taille d'origine.",
 };
