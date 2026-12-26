@@ -173,3 +173,23 @@ de concreto da foto de 1943 (Forte Nepean) fica para a Segunda Guerra.
 - A peça é desenhada à parte (`render/CoastGuns.ts`): acompanha o navio de outra nação à vista, eleva pela distância, recua no tiro e
   tem três artilheiros que andam pelo degrau. Só usa o que o jogador já vê; nada novo no snapshot. Som: gravação enviada pelo responsável (`coast_gun`).
 - A IA faz até dois quando a guerra é por mar. Inventado por nós: números, custo e as granadas nos nichos.
+
+## Canhão de Costa de 1939 (26/12, fotos do responsável)
+`render/models/epochCoastGun16.ts`: peça de 16 polegadas (406 mm) M1919 em montagem de barbeta, como a do Fort Duvall, igual para todos
+os países. Laje redonda de concreto aberta (sem o poço do de 1914), culatra larga, cano longo e degrau de serviço da guarnição.
+- `CoastSpec` (em `epochCoastGun.ts`) guarda o que muda de uma peça para a outra (munhão, boca, recuo, postos, giro e elevação);
+  `render/CoastGuns.ts` monta a da guerra do dono e troca na virada.
+- **Regras iguais às do de 1914** (alcance, dano, só navios). ~5,6 mil triângulos com a peça.
+- **Som provisório:** o tiro ainda é a gravação do canhão de 6 polegadas.
+
+## Espião de 1939 (26/12, foto e texto do responsável)
+`render/models/epochSpy.ts`, só na guerra de 1939; em 1914 o espião segue o do jogo. Agente à paisana, que passa por gente do lugar.
+- Da foto: paletó aberto escuro, camisa clara, suéter de tricô com decote em V, calça larga com a barra virada, sapato, cachimbo e a mão
+  no bolso.
+- Do texto: a roupa precisa parecer do país. Cada país tem a sua combinação em `SPY_LOOKS`: chapéu de feltro, boina ou boné chato, cores,
+  gravata ou lenço, com ou sem cachimbo. As combinações por país são **escolha de jogo**, não documento histórico.
+- Escolha minha: a mala de couro na mão direita, no lugar da pasta do espião do jogo.
+- A cor da nação fica na fita do chapéu, na barra e no decote do suéter e na gravata ou lenço.
+- Rosto facetado de pele, sem olho, sobrancelha nem boca, como o do atirador de 1939 (`epochSmock.face`). É a segunda exceção à
+  regra (escolha minha, a confirmar com o responsável) dos soldados sem rosto: de máscara, um homem à paisana não passaria por ninguém.
+- Regras do espião iguais. O paletó e a calça usam o pano com molas (`TECIDO_DOS_TRAJES.md`).

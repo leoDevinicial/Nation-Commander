@@ -85,6 +85,8 @@ export interface BuildingVisualOptions {
   spec?: SpecId | null;
   /** Era da nação dona (aparência das construções). */
   era?: number;
+  /** Grande Guerra: a guerra do país do dono (1 = 1914, 2 = 1939), que escolhe o modelo no lugar da era. */
+  war?: number;
   /** Distância da câmera a partir da qual as peças pequenas dos módulos somem (LOD). */
   lodDistance?: number;
   /** Giro do modelo em torno de y (ex.: porto com o cais virado para a água). */
@@ -399,7 +401,7 @@ export class BuildingVisual {
     this.spec = opts.spec ?? null;
     this.era = opts.era ?? 1;
     this.archSel = opts.arch ?? null;
-    const def = buildingModel(type, this.level, this.spec, opts.tradition ?? null, this.archSel, this.era);
+    const def = buildingModel(type, this.level, this.spec, opts.tradition ?? null, this.archSel, this.modelEra);
     if (def.moving) {
       this.moving = new THREE.Group();
       this.moving.position.set(...def.moving.pivot);
@@ -514,6 +516,19 @@ export class BuildingVisual {
     return this.launch?.rumble ?? 0;
   }
 
+  /** O que escolhe o modelo: a guerra do país, na Grande Guerra (a era do jogador fica em 1), ou a era. */
+  private get modelEra(): number {
+    return this.opts.war ?? this.era;
+  }
+
+  /** Virada para 1939: o prédio tem outro modelo nessa guerra? (as peças móveis só nascem com o visual, então ele é refeito) */
+  outdated(war: number | undefined): boolean {
+    if (war === undefined || war === this.opts.war) return false;
+    if (buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel, war).base !== this.modelBase) return true;
+    this.opts.war = war;
+    return false;
+  }
+
   /** Troca a aparência quando a nação dona muda de era (com um brilho curto de transição). */
   setEra(era: number): void {
     if (era === this.era) return;
@@ -524,7 +539,7 @@ export class BuildingVisual {
       if (layer && (o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = eraLayerMaterial(layer, this.owner, era, (o.userData.tone as BodyTone | null) ?? null);
     });
     // modelo que muda com a era (Centro de Comando do Deserto no Futuro Próximo, 19/12)
-    const def = buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel, era);
+    const def = buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel, this.modelEra);
     if (def.base !== this.modelBase) this.applyModel(def);
     this.rebuildEraProps();
     if (!first) this.eraFlash = 1;
@@ -543,7 +558,7 @@ export class BuildingVisual {
     if (level === this.level && spec === this.spec) return;
     this.level = level;
     this.spec = spec;
-    this.applyModel(buildingModel(this.type, level, spec, this.opts.tradition ?? null, this.archSel, this.era));
+    this.applyModel(buildingModel(this.type, level, spec, this.opts.tradition ?? null, this.archSel, this.modelEra));
   }
 
   /** Estágio e estilo da arquitetura evolutiva (18/12) em uso, a reforma pendente e o tempo que falta dela. */
@@ -571,7 +586,7 @@ export class BuildingVisual {
     this.archPending = null;
     this.renovation = 0;
     this.archSel = { stage, style };
-    this.applyModel(buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel, this.era));
+    this.applyModel(buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel, this.modelEra));
   }
 
   /** Reforma em andamento (andaime). */
@@ -586,7 +601,7 @@ export class BuildingVisual {
     this.archSel = this.archPending;
     this.archPending = null;
     this.eraFlash = 1;
-    this.applyModel(buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel, this.era));
+    this.applyModel(buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, this.archSel, this.modelEra));
   }
 
   private applyModel(def: BuildingModel): void {
@@ -1029,7 +1044,7 @@ export class PlacementGhost {
   private readonly mats: THREE.MeshStandardMaterial[];
   private valid = true;
 
-  constructor(type: BuildingType, cellSize: number, owner: number, tradition: LocalStyle | null = null, size = BUILDINGS[type].size) {
+  constructor(type: BuildingType, cellSize: number, owner: number, tradition: LocalStyle | null = null, size = BUILDINGS[type].size, war = 1) {
     const s = size * cellSize;
     this.base = new THREE.Mesh(new THREE.BoxGeometry(s, 0.08, s), mat.ghostOk());
     this.base.position.y = 0.05;
@@ -1040,7 +1055,7 @@ export class PlacementGhost {
     const accent = new THREE.MeshStandardMaterial({ ...look, color: factionColor(owner), emissive: '#2f9a52' });
     const glass = new THREE.MeshStandardMaterial({ ...look, color: '#4d6270', emissive: '#2f9a52' });
     this.mats = [body, accent, glass];
-    const model = buildingModel(type, 1, null, tradition);
+    const model = buildingModel(type, 1, null, tradition, null, war);
     const parts: [ModelLayers, [number, number, number] | null][] = [[model.base, null]];
     if (model.detail) parts.push([model.detail, null]);
     if (model.ground) parts.push([model.ground, null]);

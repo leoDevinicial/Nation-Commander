@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { BUILDINGS, UNITS, type BuildingType, type UnitType } from '../../../shared/sim/config.ts';
 import { animRestPivot, buildingModel } from './models/buildingModels.ts';
 import { turretOf } from './models/epochBattleship.ts';
+import { epochArmyOf } from './models/epochSoldier.ts';
 import { stillSoldiers } from './models/soldiers.ts';
 import { citizenModel, recruitModel, unitModel, unitModelKey } from './models/unitModels.ts';
 import type { ModelLayers } from './models/kit.ts';
@@ -220,7 +221,7 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
     shots.push([
       type,
       () => {
-        const m = buildingModel(type, 1, null, epoch, epoch ? { stage: 2, style: { f: 0, r: 0, p: 0 } } : null);
+        const m = buildingModel(type, 1, null, epoch, epoch ? { stage: 2, style: { f: 0, r: 0, p: 0 } } : null, epoch ? (epochArmyOf(slot)?.war ?? 1) : 1);
         const g = new THREE.Group();
         add(g, m.base);
         if (m.detail) add(g, m.detail);

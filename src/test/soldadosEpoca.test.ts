@@ -4,6 +4,7 @@ import { BAR_FIRE, SHOT_SPEED, shotImpacts } from '../../shared/sim/ballistics.t
 import { TICK_RATE, UNITS, type UnitType } from '../../shared/sim/config.ts';
 import { GREAT_WAR_NATIONS, greatWarId, secondWarPaths } from '../../shared/data/greatWar.ts';
 import { barRifle, EPOCH_UNIFORMS, epochArmy, garandRifle, mosinRifle, panzerschreck, setEpochArmies, stg44, type EpochHelmet } from '../game/render/models/epochSoldier.ts';
+import { SPY_LOOKS } from '../game/render/models/epochSpy.ts';
 import { PartBuilder } from '../game/render/models/kit.ts';
 import { LEG, recruitMotion, stillSoldiers, WEAPON_PROFILES } from '../game/render/models/soldiers.ts';
 import { disposeUnitModels, recruitModel, unitModel, unitModelKey } from '../game/render/models/unitModels.ts';
@@ -45,7 +46,7 @@ describe('infantaria da Grande Guerra', () => {
     expect(epochArmy('BRA')).toBeNull();
   });
 
-  it('o jogo normal não muda; na época a farda segue o dono, menos no espião', () => {
+  it('o jogo normal não muda; na época a farda segue o dono, e o espião só tem a dele em 1939', () => {
     const before = FOOT.map((t) => unitModelKey(t, 1));
     expect(FOOT.map((t) => unitModelKey(t, 1, 0))).toEqual(before);
     setEpochArmies(['BRA', 'W1-DEU', 'W1-FRA']);
@@ -57,6 +58,24 @@ describe('infantaria da Grande Guerra', () => {
     expect(recruitModel(1)).not.toBe(recruitModel(2));
     expect(recruitMotion().soldiers.length).toBeGreaterThan(0);
   });
+
+  it('espião de 1939: roupa de cada país, sem camuflagem, com a cor da nação e no orçamento', () => {
+    const paths = GREAT_WAR_NATIONS.flatMap((n) => secondWarPaths(n).map((p) => p.key));
+    for (const k of paths) expect(SPY_LOOKS[k], k).toBeDefined();
+    expect(new Set(Object.values(SPY_LOOKS).map((l) => l.hat)).size).toBe(3);
+    setEpochArmies(paths.map((k) => greatWarId(2, k)));
+    expect(new Set(paths.map((_, o) => unitModelKey('spy', 1, o))).size).toBe(paths.length);
+    paths.forEach((k, o) => {
+      expect(total('spy', 1, o), k).toBeLessThanOrEqual(6300);
+      const m = unitModel('spy', 1, o).motion.soldiers!;
+      const all = stillSoldiers(m);
+      expect(all.reduce((n, p) => n + tris(p.layers.accent), 0), k).toBeGreaterThan(20);
+      for (const p of all) {
+        const camo = p.layers.body.getAttribute('aCamo');
+        if (camo) for (let i = 0; i < camo.count; i++) expect(camo.getX(i)).toBe(0);
+      }
+    });
+  }, 30_000);
 
   it('cabe no orçamento, tem a cor da nação, não é camuflada e pisa no chão', () => {
     setEpochArmies(['W1-FRA', 'W1-AUS', 'W1-RUS']);

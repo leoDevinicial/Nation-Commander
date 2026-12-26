@@ -77,8 +77,9 @@ em `EPOCH_SKY`. Fogo, tiros e aviões têm material próprio e não passam por a
 - Portão, fachada e laje usam `FACTORY_BAY`: a saída do veículo (`rollOutOfFactory`) é a de sempre.
 - Fumaça só com a fila andando (`BuildingModel.smokeWhenProducing`).
 - Melhorias com peças da época: nível 3 mais carga no pátio, 6 segunda chaminé, 9 caixa-d'água. Nada moderno.
-- Tom `epoch` (`BodyTone`): fosco nas duas eras e sem as peças modernas de era. A de 1939 só aparece na partida quando
-  existir a virada para a Segunda.
+- Tom `epoch` (`BodyTone`): fosco nas duas eras e sem as peças modernas de era. A de 1939 aparece na partida desde
+  26/12: na virada, `BuildingVisual.outdated` refaz os prédios que têm outro modelo na nova guerra (fábrica, Base Militar, porto, Centro de
+  Comando, Base Aérea e Canhão de Costa). Quem escolhe o modelo é a guerra do país (`opts.war`), porque a era do jogador fica em 1 no modo.
 
 ## Base Militar (23/12, imagem de exemplo do responsável)
 `render/models/epochBarracks.ts`, a mesma para todos os países, no **terreno de 3×3 células** (`EPOCH_SIZE`; no jogo
@@ -154,7 +155,14 @@ Sem asfalto, torre envidraçada, luz de pista, concreto ou radar.
 - **Inventado** (não estava nas fotos): a faixa da nação na lona, a disposição exata das construções e a casa de fazenda,
   que segue a recomendação do texto. A biruta e o telégrafo são da época, mas não vieram das fotos.
 - De 7,7 a 8,2 mil triângulos, acima dos ~6 mil de costume, pelo terreno grande; ~1,2 mil somem de longe.
-- A base de 1939 continua a do jogo normal até o responsável escolher os modelos da Segunda Guerra.
+
+## Base Aérea de 1939 (26/12, foto aérea do responsável)
+`render/models/epochAirbase39.ts`, igual para todos os países e só na guerra de 1939; mesmas vagas, pista e regras de sempre.
+- Da foto: hangar duplo de telhado claro sobre a laje, alojamentos compridos (um deles na diagonal), bloco branco de telhado plano,
+  galpão escuro, pista pavimentada com a volta de taxiamento e a língua de areia ao lado.
+- Escolhas minhas: tanques de combustível, caminhão, biruta e a flâmula na cor da nação. Nível 3 ganha caixa-d'água; nível 5, torre de
+  controle sobre o bloco branco e uma antiaérea em sacos de areia. Sem letras, números nem símbolos.
+- ~5,0 a 5,7 mil triângulos (limite do teste: 8,3 mil, o mesmo da de 1914).
 
 ## Hangar de Zepelins (23/12, duas fotos do responsável)
 `render/models/epochAirshipHangar.ts`, prédio `airship_hangar`: o primeiro Grande Projeto de 1914, 6×6 células, um por nação, o

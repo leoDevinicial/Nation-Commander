@@ -8,6 +8,7 @@ import { C, layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts'
 import { band, box, cyl, egg, eulerAlongX, finishSoldierPart, limb, paint, ring, slab, tube, type V3 } from './soldierPrims.ts';
 import { pilotArms, pilotHead, pilotLegs, pilotTorso, type VestKind } from './pilotSoldier.ts';
 import { antiTankRifle, barRifle, boltRifle, currentArmy, epochArms, epochHead, epochLegs, epochTorso, garandRifle, mannlicherRifle, mosinRifle, panzerschreck, SCHRECK_TUBE, schreckRocket, stg44, type EpochArmy, type EpochLoad } from './epochSoldier.ts';
+import { suitcase } from './epochSpy.ts';
 import { bren2, GUN_METAL, hk416, launcher, LENS, marksmanRifle, POLYMER, rocketCase, RPG_Y, RPG_Z } from './weapons.ts';
 
 /**
@@ -786,7 +787,7 @@ function onNeck(out: ModelLayers): ModelLayers {
 
 function kitDef(kit: Kit, slot: number): KitDef {
   const army = currentArmy();
-  if (army && kit !== 'spy') return { ...epochKit(army, kit, slot), head: SPY_LOOK };
+  if (army) return { ...epochKit(army, kit, slot), head: SPY_LOOK };
   return { ...kitBase(kit, slot), head: kit === 'spy' ? SPY_LOOK : lookFor(kit, slot).head };
 }
 
@@ -867,6 +868,14 @@ function epochKit(u: EpochArmy, kit: Kit, slot: number): Omit<KitDef, 'head'> {
       return [0.2, 0.11, 0];
     });
   switch (kit) {
+    case 'spy':
+      // à paisana (1939): a mala de couro na direita e a outra mão no bolso do paletó
+      return def('briefcase', 0, () =>
+        arms({ r: [0.03, -0.29, 0.172], l: [-0.008, -0.312, -0.094], er: [0.0, -0.15, 0.178], el: [-0.05, -0.14, -0.205] }, (b) => {
+          suitcase(b, [0.03, -0.4, 0.182]);
+          return [0.2, -0.1, 0];
+        }),
+      );
     case 'at':
       if (u.war === 2) return def('schreck', 0.2, () => arms(SCHRECK_HANDS, (b) => panzerschreck(b)));
       return def('at', -0.2, () => arms({ r: [0.24, -0.022, 0.07], l: [0.375, 0.006, 0.062], er: [0.06, -0.14, 0.2], el: [0.2, -0.11, -0.05] }, (b) => antiTankRifle(b, RIFLE_BUTT), true));
@@ -1139,7 +1148,7 @@ function kitBase(kit: Kit, slot: number): Omit<KitDef, 'head'> {
 export function soldier(l: { body: PartBuilder; accent: PartBuilder; glass: PartBuilder }, x: number, z: number, kit: Kit, delay = 0, slot = 0): V3 {
   const def = kitDef(kit, slot);
   // pernas do padrão novo (19/12) nos militares; o espião segue com calça social e sapato, só facetados
-  const army = kit === 'spy' ? null : currentArmy();
+  const army = currentArmy();
   const legsOf = () => (army ? (army.suit ? army.suit.legs(army, LEG) : epochLegs(army, LEG)) : def.uniform === 'spy' ? buildLegs(uniformOf('spy'), false) : pilotLegs(uniformOf(def.uniform), LEG));
   const hip: V3 = [x, HIP_Y, z];
   if (!collect) {

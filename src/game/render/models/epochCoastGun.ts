@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import type { BuildingModel } from './buildingModels.ts';
-import { layers, PartBuilder, type ModelLayers } from './kit.ts';
+import { layers, type ModelLayers, type PartBuilder } from './kit.ts';
 import { ALONG_X, ALONG_Z, bore, box, crate, cyl, lathe, prism } from './vehicleKit.ts';
 
 /**
- * Canhão de Costa da Grande Guerra (24/12, `docs/INFANTARIA_EPOCA.md`): peça naval britânica de 6 polegadas (152,4 mm) Mk VII em
- * reparo de costa, pelas fotos do responsável (Bateria de São David, nas Bermudas, e Forte Newhaven). A casamata de concreto de
- * 1943 fica para a Segunda Guerra. O que se reconhece de longe: o poço redondo com a mureta larga, o escudo curvo alto e o tubo
+ * Canhão de Costa de 1914 (24/12, `docs/INFANTARIA_EPOCA.md`): peça naval britânica de 6 polegadas (152,4 mm) Mk VII em
+ * reparo de costa, pelas fotos do responsável (Bateria de São David, nas Bermudas, e Forte Newhaven). O de 1939 é o
+ * de `epochCoastGun16.ts`. O que se reconhece de longe: o poço redondo com a mureta larga, o escudo curvo alto e o tubo
  * comprido. Igual para todos os países, sem símbolo nem número.
  *
  * O poço (com frente em +x) é a construção; a peça gira, eleva e recua à parte (`render/CoastGuns.ts`).
@@ -23,21 +23,33 @@ const GREEN_LT = '#566a5e';
 const STEEL = '#3b3f3e';
 const BRASS = '#9a7d45';
 
-/** Eixo dos munhões no referencial da peça (origem no centro do poço) e a altura do degrau onde fica a guarnição. */
-export const COAST_TRUNNION: [number, number, number] = [0.1, 1.06, 0];
-export const COAST_LEDGE = 0.32;
+/** O que o `CoastGuns` precisa saber de cada peça (uma por guerra). Origem no centro da construção, frente em +x. */
+export interface CoastSpec {
+  /** Partes: a que gira, a que eleva nos munhões e o tubo, que recua. */
+  upper(): ModelLayers;
+  cradle(): ModelLayers;
+  tube(): ModelLayers;
+  trunnion: [number, number, number];
+  /** Boca do tubo, a partir dos munhões. */
+  muzzle: [number, number, number];
+  recoil: number;
+  /** Altura do piso da guarnição e a distância mínima do centro ao andar em volta da peça. */
+  ledge: number;
+  keep: number;
+  /** Postos (x, z, rumo) no referencial que gira com a peça; o último é quem observa. */
+  stations: readonly [number, number, number][];
+  /** Giro (rad/s) seguindo o alvo, elevação parada e elevação pela distância. */
+  traverse: number;
+  rest: number;
+  lift(distance: number): number;
+}
+
+const TRUNNION: [number, number, number] = [0.1, 1.06, 0];
+const COAST_LEDGE = 0.32;
 const TUBE_END = 2.12;
-export const COAST_MUZZLE: [number, number, number] = [TUBE_END + 0.03, 0, 0];
-export const COAST_RECOIL = 0.24;
-/** Postos no degrau (x, z, rumo), no referencial que gira com a peça: dois carregadores atrás e quem observa de lado. */
-export const COAST_STATIONS: readonly [number, number, number][] = [
-  [-1.13, 0.34, -0.25],
-  [-1.08, -0.46, 0.35],
-  [-0.12, -1.18, 0.05],
-];
 
 /** Anel (ou setor) de seção dada em (raio, altura), de `from` a `to` radianos (0 = +x). */
-function ring(b: PartBuilder, profile: [number, number][], from: number, to: number, n: number, color: string): void {
+export function ring(b: PartBuilder, profile: [number, number][], from: number, to: number, n: number, color: string): void {
   const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), n, Math.PI / 2 + from, to - from);
   b.add(g, color);
 }
@@ -98,11 +110,11 @@ export function epochCoastGun(): BuildingModel {
   // cor da nação: faixa lisa na face de dentro da mureta e o rodapé da entrada
   ring(a, [[1.352, 0.54], [1.346, 0.485]], f + 0.02, t - 0.02, 22, '#ffffff');
   a.box(0.02, 0.05, 0.86, '#ffffff', [-1.915, 0.17, 0]);
-  return { base: l.build(), detail: null, moving: null, height: 1.5, ground: g.build(), still: coastGunStill() };
+  return { base: l.build(), detail: null, moving: null, height: 1.5, ground: g.build(), still: coastStill(COAST_1914, 0.1) };
 }
 
 /** Parte que gira: pedestal, mesa, escudo curvo e a plataforma de trás. Origem no centro do poço, no chão. */
-export function coastGunUpper(): ModelLayers {
+function coastGunUpper(): ModelLayers {
   const l = layers();
   const b = l.body;
   cyl(b, 0.3, 0.44, 0.4, GREEN_DK, [0, 0.25, 0], undefined, 12);
@@ -115,7 +127,7 @@ export function coastGunUpper(): ModelLayers {
   // cavalete: duas faces que sobem até os munhões
   for (const s of [-1, 1]) {
     prism(b, [[-0.26, 0.5], [0.34, 0.5], [0.22, 1.12], [0.0, 1.12]], s * 0.2, s * 0.26, GREEN_DK);
-    cyl(b, 0.085, 0.085, 0.05, GREEN_LT, [COAST_TRUNNION[0], COAST_TRUNNION[1], s * 0.28], ALONG_Z, 9);
+    cyl(b, 0.085, 0.085, 0.05, GREEN_LT, [TRUNNION[0], TRUNNION[1], s * 0.28], ALONG_Z, 9);
     // volantes de giro e de elevação
     b.add(new THREE.TorusGeometry(0.1, 0.012, 4, 12), STEEL, { pos: [-0.24, 0.84, s * 0.33] });
     for (let k = 0; k < 2; k++) box(b, 0.19, 0.018, 0.012, STEEL, [-0.24, 0.84, s * 0.33], [0, 0, k * (Math.PI / 2) + 0.4]);
@@ -152,7 +164,7 @@ export function coastGunUpper(): ModelLayers {
 }
 
 /** Berço (eleva em volta dos munhões): calha, cilindros do freio e da mola por baixo. */
-export function coastGunCradle(): ModelLayers {
+function coastGunCradle(): ModelLayers {
   const l = layers();
   const b = l.body;
   crate(b, 1.0, 0.13, 0.27, 0.02, GREEN_DK, [0, -0.09, 0]);
@@ -167,7 +179,7 @@ export function coastGunCradle(): ModelLayers {
 }
 
 /** Tubo (recua): longo, em três diâmetros, com o reforço da boca, a culatra de parafuso e a alavanca. */
-export function coastGunTube(): ModelLayers {
+function coastGunTube(): ModelLayers {
   const l = layers();
   const b = l.body;
   const X = TUBE_END;
@@ -203,14 +215,33 @@ export function coastGunTube(): ModelLayers {
   return l.build();
 }
 
-/** A peça parada, com o tubo um pouco erguido: miniatura do painel e fantasma da obra. */
-function coastGunStill(): ModelLayers {
+export const COAST_1914: CoastSpec = {
+  upper: coastGunUpper,
+  cradle: coastGunCradle,
+  tube: coastGunTube,
+  trunnion: TRUNNION,
+  ledge: COAST_LEDGE,
+  muzzle: [TUBE_END + 0.03, 0, 0],
+  recoil: 0.24,
+  keep: 1.08,
+  stations: [
+    [-1.13, 0.34, -0.25],
+    [-1.08, -0.46, 0.35],
+    [-0.12, -1.18, 0.05],
+  ],
+  traverse: 1.6,
+  rest: 0.06,
+  lift: (d) => THREE.MathUtils.clamp(0.04 + d * 0.0055, 0.04, 0.3),
+};
+
+/** A peça parada, com o tubo erguido `lift`: miniatura do painel e fantasma da obra. */
+export function coastStill(spec: CoastSpec, lift: number): ModelLayers {
   const out = layers();
-  const at = new THREE.Matrix4().makeTranslation(...COAST_TRUNNION).multiply(new THREE.Matrix4().makeRotationZ(0.1));
+  const at = new THREE.Matrix4().makeTranslation(...spec.trunnion).multiply(new THREE.Matrix4().makeRotationZ(lift));
   for (const [part, m] of [
-    [coastGunUpper(), new THREE.Matrix4()],
-    [coastGunCradle(), at],
-    [coastGunTube(), at],
+    [spec.upper(), new THREE.Matrix4()],
+    [spec.cradle(), at],
+    [spec.tube(), at],
   ] as const)
     for (const k of ['body', 'accent', 'glass'] as const) {
       out[k].merge(part[k], m);

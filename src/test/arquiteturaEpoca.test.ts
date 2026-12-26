@@ -4,6 +4,8 @@ import { GREAT_WAR_NATIONS } from '../../shared/data/greatWar.ts';
 import { ARCH_STYLE_COUNT } from '../../shared/sim/architecture.ts';
 import { FACTORY_BAY, buildingModel } from '../game/render/models/buildingModels.ts';
 import { EPOCH_STYLES, epochHome, epochLotModel, epochStyleOf } from '../game/render/models/europeHomes.ts';
+import { COAST_1914 } from '../game/render/models/epochCoastGun.ts';
+import { COAST_1939 } from '../game/render/models/epochCoastGun16.ts';
 import { AIRBASE_RUNWAY, AIRBASE_SLOTS } from '../game/render/models/military.ts';
 import { epochUniforms, gradeGlsl } from '../game/render/materials.ts';
 import { setModelDetail, type ModelLayers } from '../game/render/models/kit.ts';
@@ -217,6 +219,43 @@ describe('moradias da Grande Guerra (23/12)', () => {
     // o jogo normal segue com a base de sempre
     expect(buildingModel('airbase', 1).tone).toBeUndefined();
     expect(buildingModel('airbase', 1).ground).toBeUndefined();
+  });
+
+  it('Base Aérea de 1939: pista e vagas livres nas mesmas medidas, igual para todos e diferente da de 1914', () => {
+    setModelDetail('standard');
+    for (const level of [1, 3, 5]) {
+      const m = buildingModel('airbase', level, null, 'france', null, 2);
+      expect(m).not.toBe(buildingModel('airbase', level, null, 'france', null, 1));
+      for (const st of EPOCH_STYLES) expect(buildingModel('airbase', level, null, st, null, 2)).toBe(m);
+      expect(m.tone).toBe('epoch');
+      const all = [m.base, m.detail, m.ground].filter((l): l is ModelLayers => !!l);
+      expect(all.reduce((n, l) => n + tris(l), 0)).toBeLessThan(8300);
+      expect(all.some((l) => tris({ ...l, body: l.accent, glass: l.accent }) > 0)).toBe(true);
+      for (const l of all)
+        for (const g of [l.body, l.accent, l.glass]) {
+          const pos = g.getAttribute('position');
+          for (let i = 0; i < (pos?.count ?? 0); i++) {
+            const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+            expect(Math.max(Math.abs(x), Math.abs(z))).toBeLessThan(5.06);
+            if (Math.abs(z - AIRBASE_RUNWAY.z) < 1 && Math.abs(x) < 4.95) expect(y, `${level}: ${x} ${z}`).toBeLessThan(0.09);
+            for (const s of AIRBASE_SLOTS) if (Math.abs(x - s.x) < 0.9 && Math.abs(z - s.z) < 0.7) expect(y, `${level}: vaga ${x} ${z}`).toBeLessThan(0.14);
+          }
+        }
+    }
+  });
+
+  it('Canhão de Costa: uma peça por guerra, no orçamento e com a guarnição sobre a laje', () => {
+    setModelDetail('standard');
+    const [old, big] = [buildingModel('coast_gun', 1, null, 'france', null, 1), buildingModel('coast_gun', 1, null, 'japan', null, 2)];
+    expect(big).not.toBe(old);
+    expect(big).toBe(buildingModel('coast_gun', 1, null, 'france', null, 2));
+    for (const spec of [COAST_1914, COAST_1939]) {
+      expect(spec.muzzle[0]).toBeGreaterThan(1);
+      const gun = tris(spec.upper()) + tris(spec.cradle()) + tris(spec.tube());
+      const m = spec === COAST_1914 ? old : big;
+      expect(gun + tris(m.base) + (m.detail ? tris(m.detail) : 0)).toBeLessThan(6500);
+    }
+    expect(COAST_1939.muzzle[0]).toBeGreaterThan(COAST_1914.muzzle[0]);
   });
 
   it('cores envelhecidas em todas as regiões (nem vivas nem cinza), e o tom da época desligado no jogo normal', () => {

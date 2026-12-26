@@ -27,6 +27,11 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**26/12 (Segunda Guerra: espião, Base Aérea e Canhão de Costa; não publicar):** modelos escolhidos pelo responsável em `epochSpy.ts`, `epochAirbase39.ts` e
+`epochCoastGun16.ts`, só visual (regras iguais). Corrigido: depois da virada os prédios ficavam com a cara de 1914, porque o modelo lia a era do jogador (sempre 1
+no modo); agora lê a guerra do país (`BuildingVisual`, `opts.war`/`outdated`), e fábrica, Base Militar, porto e Centro de Comando de 1939 também aparecem.
+Provisório: o tiro do canhão de 16 polegadas usa o som do de 6. Falta: IA que ataca mais cedo e os sons.
+
 **26/12 (Grande Guerra: IA e efeitos):** ofensivas da IA em fases (`docs/IA_GRANDE_GUERRA.md`) e explosões, crateras, som e reação das tropas mais
 cinematográficos (`docs/EFEITOS_GRANDE_GUERRA.md`), só no modo. Não publicado. Falta: FPS em placa real e ouvir os sons novos.
 

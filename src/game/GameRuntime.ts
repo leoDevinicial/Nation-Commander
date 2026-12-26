@@ -808,7 +808,8 @@ export class GameRuntime {
   private countries: string;
   /**
    * Virada de era da Grande Guerra: as mesmas vagas com os países de 1939. Fardas, veículos e aviões trocam no próximo
-   * snapshot (a chave do modelo muda com o país) e as miniaturas são refeitas; terreno, prédios e casas ficam.
+   * snapshot (a chave do modelo muda com o país) e as miniaturas são refeitas; os prédios com modelo
+   * de 1939 também trocam (`BuildingVisual.outdated`). Terreno e casas ficam.
    */
   setCountries(players: readonly { slot: number; countryId: string }[]): void {
     const list = countriesBySlot(players);
@@ -1064,7 +1065,7 @@ export class GameRuntime {
     for (const b of buildings) {
       if (b.type !== 'coast_gun' || b.progress < 1 || b.remembered) continue;
       const at = this.buildings.get(b.id)?.visual.group.position;
-      if (at) this.coast.keep(b.id, b.owner, at, this.seaward(b.cx, b.cy));
+      if (at) this.coast.keep(b.id, b.owner, at, this.seaward(b.cx, b.cy), epochArmyOf(b.owner, this.airLayer.eras[b.owner] ?? 1)?.war ?? 1);
     }
     this.coast.end();
   }
@@ -1337,6 +1338,13 @@ export class GameRuntime {
         this.selection.delete(b.id);
         t = undefined;
       }
+      // virada para 1939: os prédios que têm outro modelo nessa guerra são refeitos (a seleção fica)
+      const war = this.isEpoch ? (epochArmyOf(b.owner)?.war ?? 1) : undefined;
+      if (t?.visual.outdated(war)) {
+        t.visual.dispose();
+        this.buildings.delete(b.id);
+        t = undefined;
+      }
       if (!t) {
         const size = sizeOf(b);
         const center = new THREE.Vector2((b.cx + size / 2) * this.map.cellSize, (b.cy + size / 2) * this.map.cellSize);
@@ -1354,6 +1362,7 @@ export class GameRuntime {
           level: b.level,
           spec: b.spec,
           era: s.players.find((p) => p.slot === b.owner)?.era ?? 1,
+          ...(war ? { war } : {}),
           tradition: this.localStyle(b.owner),
           arch: this.archOf(b),
           // celular: os detalhes pequenos das melhorias somem mais cedo ao afastar a câmera
@@ -1364,6 +1373,7 @@ export class GameRuntime {
           ...(b.type === 'barbed_wire' ? { facing: wireFacing(b.cx, b.cy) } : {}),
         });
         this.scene.add(visual.group, visual.rallyObject);
+        if (this.selection.has(b.id)) visual.setSelected(true);
         t = { visual, snap: b };
         this.buildings.set(b.id, t);
         // obra sobre mata (08/11): o servidor derrubou as árvores embaixo; aqui também (se o prédio cair, não voltam)
@@ -4301,7 +4311,7 @@ export class GameRuntime {
   startPlacement(type: BuildingType): void {
     this.setMode({ kind: 'place', buildingType: type, valid: false, reason: null, yield: null });
     this.ghost?.dispose();
-    this.ghost = new PlacementGhost(type, this.map.cellSize, this.mySlot, this.localStyle(this.mySlot), sizeIn(type, this.isEpoch));
+    this.ghost = new PlacementGhost(type, this.map.cellSize, this.mySlot, this.localStyle(this.mySlot), sizeIn(type, this.isEpoch), epochArmyOf(this.mySlot)?.war ?? 1);
     this.scene.add(this.ghost.group);
     this.showPowerArea(type);
     if (useHudStore.getState().touchUi || (this.ghostAt.x === 0 && this.ghostAt.y === 0)) {

@@ -8,7 +8,9 @@ import { epochHq } from './epochHq.ts';
 import { epochMarket, epochPolice, epochCoalPlant, epochRefinery, epochSchool, epochWarehouse } from './epochTrade.ts';
 import { epochMgNest } from './epochMgNest.ts';
 import { epochWire } from './epochWire.ts';
+import { epochAirbase39 } from './epochAirbase39.ts';
 import { epochCoastGun } from './epochCoastGun.ts';
+import { epochCoastGun16 } from './epochCoastGun16.ts';
 import { epochPort } from './epochPort.ts';
 import { epochFactory } from './epochFactory.ts';
 import { epochHome, isEpochStyle, type EpochStyle } from './europeHomes.ts';
@@ -195,7 +197,6 @@ const EPOCH_CIVIC: Partial<Record<BuildingType, (level: number) => BuildingModel
   tower: epochTower,
   mg_nest: epochMgNest,
   barbed_wire: epochWire,
-  coast_gun: epochCoastGun,
   research_center: epochResearch,
   city_hall: epochCityHall,
   hospital: epochHospital,
@@ -259,12 +260,20 @@ export function buildingModel(
       if (!m) variants.set('epoch|airship_hangar', (m = epochAirshipHangar()));
       return m;
     }
-    // campo de aviação: só o de 1914 por enquanto (o de 1939 segue o de sempre)
-    if (type === 'airbase' && era < 2) {
+    // campo de grama em 1914, base com pista e hangar duplo em 1939
+    if (type === 'airbase') {
+      const war = era >= 2 ? 2 : 1;
       const tier = level >= 5 ? 5 : level >= 3 ? 3 : 1;
-      const key = `epoch|airbase|1|${tier}`;
+      const key = `epoch|airbase|${war}|${tier}`;
       let m = variants.get(key);
-      if (!m) variants.set(key, (m = epochAirfield(tier)));
+      if (!m) variants.set(key, (m = war === 2 ? epochAirbase39(tier) : epochAirfield(tier)));
+      return m;
+    }
+    // Canhão de Costa: 6 polegadas em 1914, 16 polegadas em 1939
+    if (type === 'coast_gun') {
+      const key = `epoch|coast_gun|${era >= 2 ? 2 : 1}`;
+      let m = variants.get(key);
+      if (!m) variants.set(key, (m = era >= 2 ? epochCoastGun16() : epochCoastGun()));
       return m;
     }
     // base de foguetes V-2 (Grande Projeto só de 1939, `epochRocket.ts`)

@@ -4,6 +4,7 @@ import { typeXXI } from './epochSubmarineXXI.ts';
 import { disposeMachineGun, vickers, type MachineGunModel } from './epochMachineGun.ts';
 import { wickes } from './epochDestroyer.ts';
 import { higgins, type BowRamp } from './epochHiggins.ts';
+import { spyArmy } from './epochSpy.ts';
 import { sniperArmy } from './epochSniper.ts';
 import { kingGeorgeV } from './epochKingGeorgeV.ts';
 import { thistlegorm } from './epochThistlegorm.ts';
@@ -200,9 +201,10 @@ function eraVariant(type: UnitType, era: number): { from: number; build: () => B
   return (ERA_BUILDERS[type] ?? []).filter((v) => era >= v.from).at(-1);
 }
 
-/** Farda da Grande Guerra do dono (só tropa a pé; o espião segue de sobretudo). */
+/** Farda da Grande Guerra do dono (só tropa a pé). O espião de 1914 segue de sobretudo; o de 1939, à paisana (`epochSpy.ts`). */
 const armyFor = (type: UnitType, era: number, owner?: number): EpochArmy | null => {
-  const a = UNITS[type].armor === 'infantry' && type !== 'spy' ? epochArmyOf(owner, era) : null;
+  const a = UNITS[type].armor === 'infantry' ? epochArmyOf(owner, era) : null;
+  if (type === 'spy') return a?.war === 2 ? spyArmy(a) : null;
   // o atirador troca a farda pelo traje camuflado da sua guerra
   return a && type === 'sniper' ? sniperArmy(a) : a;
 };

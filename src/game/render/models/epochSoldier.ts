@@ -37,8 +37,8 @@ export interface EpochArmy {
   puttee: string;
   /** Capote comprido. */
   coat: boolean;
-  /** Traje camuflado do atirador no lugar da farda (`epochSniper.ts` em 1914, `epochSmock.ts` em 1939). */
-  suit?: SniperSuit;
+  /** Traje no lugar da farda: o do atirador (`epochSniper.ts` em 1914, `epochSmock.ts` em 1939) e a roupa civil do espião de 1939 (`epochSpy.ts`). */
+  suit?: EpochSuit;
 }
 
 export interface LegSizes {
@@ -50,7 +50,7 @@ export interface LegSizes {
 }
 
 /** As peças de um traje, nos mesmos pivôs da farda (`slot`: qual soldado da dupla). */
-export interface SniperSuit {
+export interface EpochSuit {
   /** Peso e movimento do pano (`drape.ts`). */
   fabric: Fabric;
   torso(slot: number): ModelLayers;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FABRICS } from '../drape.ts';
 import { alongX, bell, Cloth, foreSlack, PAINTED, round, sewn, SWAMP, table, upperSlack, type Slack, type Surf } from './epochCloth.ts';
-import { epochLegs, type ArmDress, type SniperSuit } from './epochSoldier.ts';
+import { epochLegs, type ArmDress, type EpochSuit } from './epochSoldier.ts';
 import { layers, type ModelLayers, type PartBuilder } from './kit.ts';
 import { egg, paint, tube, type V3 } from './soldierPrims.ts';
 
@@ -170,7 +170,7 @@ const COLLAR = table([
 
 /**
  * Rosto facetado, pelo volume da imagem do responsável (25/12): duas faces na testa, a quina do nariz no meio, a barba
- * por fazer em tom mais escuro e o queixo largo. Sem olho, sobrancelha nem boca: é a única tropa com o rosto à mostra.
+ * por fazer em tom mais escuro e o queixo largo. Sem olho, sobrancelha nem boca. Só o atirador e o espião de 1939 têm o rosto à mostra.
  */
 const SKIN = '#b28c62';
 const STUBBLE = '#7a583d';
@@ -182,10 +182,10 @@ const FACE: [mid: number, side: number, x0: number, z1: number, x1: number, z2: 
   [0.351, 0.355, 0.055, 0.03, 0.043, 0.044, 0.016],
   [0.345, 0.345, 0.02, 0.02, 0.012, 0.032, -0.01],
 ];
-function face(b: PartBuilder): void {
+export function face(b: PartBuilder, skin = SKIN, stubble = STUBBLE): void {
   for (const [rows, color] of [
-    [FACE.slice(0, 2), SKIN],
-    [FACE.slice(1), STUBBLE],
+    [FACE.slice(0, 2), skin],
+    [FACE.slice(1), stubble],
   ] as const) {
     const v: number[] = [];
     for (let i = 0; i < rows.length - 1; i++) {
@@ -331,7 +331,7 @@ const sleeves: ArmDress = {
 };
 
 /** Calça e bota da farda do país: a túnica cai por cima, empurrada pelas coxas (`drape.ts`). */
-const legs: SniperSuit['legs'] = (u, leg) => {
+const legs: EpochSuit['legs'] = (u, leg) => {
   const l = epochLegs({ ...u, coat: false }, leg);
   // a calça fica apertada debaixo da túnica: a parte coberta da coxa afina para não furar o pano
   const at = l.thigh.getAttribute('position');
@@ -342,4 +342,4 @@ const legs: SniperSuit['legs'] = (u, leg) => {
   return l;
 };
 
-export const SMOCK: SniperSuit = { fabric: FABRICS.cotton, torso, head, sleeves, legs };
+export const SMOCK: EpochSuit = { fabric: FABRICS.cotton, torso, head, sleeves, legs };

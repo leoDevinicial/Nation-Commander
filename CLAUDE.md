@@ -394,13 +394,15 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Atirador de 1914 (25/12): macacão camuflado francês com capuz, igual para todos os países, em `epochSniper.ts` (lona pintada pelo material, `aCamo = PAINTED`);
   o de 1939, a túnica Tarnhemd em Sumpfmuster 43 (`SWAMP`) com a calça de cada país, em `epochSmock.ts`; costura comum em `epochCloth.ts`. Nunca ghillie.
   Pano desses dois trajes (25/12, `docs/TECIDO_DOS_TRAJES.md`): molas por soldado em `render/drape.ts` (`FABRICS`, `SoldierDrape`) e costura por vértice (`aCloth`, `Cloth.slack`) deformada no
-  shader (`withDrape`); só visual, teste em `tecido.test.ts`. O atirador de 1939 é a única tropa com rosto: facetado, sem olho, sobrancelha nem boca (pedido do responsável).
+  shader (`withDrape`); só visual, teste em `tecido.test.ts`. O atirador e o espião de 1939 são as únicas tropas com rosto: facetado, sem olho, sobrancelha nem boca (atirador: pedido do responsável; espião: escolha nossa, a confirmar).
   Animações da época (24/12): ferrolho (`render/boltCycle.ts`), cavalos (`render/horseGait.ts`), escapamento, vapor da Vickers e roupa civil de 1914 (`civilianMotion('epoch')`); só visual, teste em `animacoesEpoca.test.ts`.
   Quedas e destruição da época (25/12): cada soldado cai no seu tempo (`soldierFall`), a carcaça cede no lugar (`slump`, `charredMaterial`) e as explosões são de terra (`shell`, `shell_big`, `wreck`; `Effects.epoch`).
   Equipe de Metralhadora (`UNITS.machine_gun`, só no modo; `MACHINE_GUN`): monta como o obuseiro (`deploys`, `layTicks`; nunca comparar só com `towed_artillery`), cobre ±40° e perde pelo lado; arma em `epochMachineGun.ts`, montagem em `render/mgRig.ts`.
   Ninho de Metralhadora (`BUILDINGS.mg_nest`, 24/12, só no modo): construção com a mesma arma, som e dupla (`render/NestCrews.ts`), atira para todos os lados.
   Arame Farpado (`barbed_wire`, 24/12, só no modo): ocupa a célula mas deixa passar devagar (`Grid.wire`, `WIRE`; tanque esmaga); `epochWire.ts` e `WireLayer.ts`.
   Canhão de Costa (`coast_gun`, 24/12, só no modo): 6 polegadas Mk VII, só atira em navios (`shipsOnly`); `epochCoastGun.ts`, peça em `render/CoastGuns.ts`.
+  1939 (26/12): canhão de 16 polegadas em `epochCoastGun16.ts` (`CoastSpec`), Base Aérea em `epochAirbase39.ts` e espião à paisana em `epochSpy.ts` (roupa por país,
+  `SPY_LOOKS`; rosto sem feições). Prédio com modelo por guerra: `BuildingVisual` escolhe por `opts.war` (nunca pela era do jogador, que fica em 1) e é refeito na virada (`outdated`).
 - Veículos da Grande Guerra (`docs/VEICULOS_EPOCA.md`, 23/12): um por tipo e por guerra, igual para todos os países (`EPOCH_VEHICLES` em `unitModels.ts`, chave `~w1`); tanque Renault FT-17 em
   `render/models/epochTank.ts`, com esteira que circula placa por placa (`trackLoop.ts`) e pintura de 1917 (`aCamo` ≥ 1,5 em `withCamo`).
   Segunda Guerra (25/12): T26 Pershing em `epochPershing.ts` (`tank~w2`; sons `pershing*`) e bombardeiro B-17 em `epochFortress.ts` (`airframe('b17')`, `AirLayer.bomberKind`; trem que recolhe, trilhas brancas).

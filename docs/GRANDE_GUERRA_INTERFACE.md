@@ -142,7 +142,7 @@ reconecta vê o mesmo. Em desenvolvimento, `window.__epochTurn()` vira na hora e
 1. **Escolha.** A partida para e a Áustria-Hungria escolhe Áustria ou Hungria (`epoch_choice`/`epoch_path`, 45 s; sem resposta, a
    primeira). O servidor só aceita as opções do país da própria conexão (KAC). Os bots escolhem na hora.
 2. **Troca.** `Room.applyEpochTurn`: país, capital e cidades (`citiesAfterTurn`: cidade que virou capital de outro perde o nome), nome
-   do bônus e a diplomacia. Exército, território, recursos e prédios continuam. O calendário recomeça em 1º/9/1939 (`epochSince`, salvo
+   do bônus e a diplomacia. Exército, território, recursos e prédios continuam (desde 26/12, os prédios com modelo de 1939 mudam de aparência). O calendário recomeça em 1º/9/1939 (`epochSince`, salvo
    com a partida). Pausar é recusado enquanto a virada corre; quem reconecta recebe a escolha de novo.
 3. **Filme de arquivo** (`EpochCinema.tsx`, `docs/FILME_DA_VIRADA.md`): 57 s de imagens de 1918 a 1939 que viram low poly e se abrem no jogo, na capital do
    jogador. A cena do mapa, abaixo, ficou para quando o vídeo não toca, para movimento reduzido e para "Rever".

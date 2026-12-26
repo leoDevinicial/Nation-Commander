@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FABRICS } from '../drape.ts';
 import { alongX, bell, Cloth, down, FACET, foreSlack, PAINTED, PINNED, round, sewn, table, TAU, upperSlack, type Slack, type Surf } from './epochCloth.ts';
 import { SMOCK } from './epochSmock.ts';
-import type { ArmDress, EpochArmy, LegSizes, SniperSuit } from './epochSoldier.ts';
+import type { ArmDress, EpochArmy, LegSizes, EpochSuit } from './epochSoldier.ts';
 import { layers, modelDetail, PartBuilder, type ModelLayers } from './kit.ts';
 import { box, cyl, egg, finishSoldierPart, paint, tube, type V3 } from './soldierPrims.ts';
 
@@ -396,7 +396,7 @@ function sniperLegs(leg: LegSizes): { thigh: THREE.BufferGeometry; shin: THREE.B
   return { thigh: t.build(), shin: s.build(), foot: finishSoldierPart(f.build(), FACET) };
 }
 
-const OVERALL: SniperSuit = { fabric: FABRICS.canvas, torso: sniperTorso, head: sniperHead, sleeves: SNIPER_SLEEVES, legs: (_u, leg) => sniperLegs(leg) };
+const OVERALL: EpochSuit = { fabric: FABRICS.canvas, torso: sniperTorso, head: sniperHead, sleeves: SNIPER_SLEEVES, legs: (_u, leg) => sniperLegs(leg) };
 
 /**
  * Exército "do atirador": em 1914, o macacão pintado, igual para todos os países (chave própria, um modelo só na
