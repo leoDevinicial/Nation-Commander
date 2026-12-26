@@ -5104,4 +5104,5 @@ export const EN: Dict = {
   "Great Wars: o zepelim agora voa com o dobro do tamanho original.": "Great Wars: the zeppelin now flies at twice its original size.",
   "A abertura do jogo ficou mais fluida: tudo é preparado antes de ela começar e ela acompanha a taxa de atualização da sua tela.": "The game's opening is smoother: everything is prepared before it starts, and it follows your screen's refresh rate.",
   "Vozes: ao concluir um Grande Projeto, o rádio da obra não fala mais por cima do aviso.": "Voices: when a Great Project is completed, the construction radio no longer talks over the announcement.",
+  "Fim do congelamento ao produzir o primeiro veículo da partida, em todas as qualidades gráficas.": "No more freeze when the first vehicle of a match is produced, at every graphics quality.",
 };

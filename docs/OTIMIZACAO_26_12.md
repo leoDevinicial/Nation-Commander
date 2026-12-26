@@ -70,3 +70,14 @@ até 2 níveis de 255. O resto são bichos, civis e fumaça, que andam por sorte
 instante congelado, com e sem lote: diferença máxima de 1 nível, com 209 desenhos a menos. O mapa Deserto não entrou nessa comparação.
 
 Testes: `src/test/agenda.test.ts`.
+
+## Travada na primeira tropa produzida (3.1.2)
+
+Relato do responsável: 1 a 2 s de congelamento ao produzir tropas. Reproduzido no sandbox, pondo uma tropa de cada tipo em campo: o primeiro
+**veículo** da partida parava o jogo (1.449 ms no Equilibrado, 593 ms no Alto e 516 ms no Baixo, sem placa de vídeo). Dois motivos:
+- o pré-aquecimento (`GameRuntime.prewarm`) só existia do Alto para cima. Agora vale para todas as qualidades; no Baixo e no Equilibrado, com um modelo por
+  conjunto de materiais (`WARM_LIGHT`; material novo de tropa entra ali);
+- compilar não bastava: a placa ainda preparava o primeiro desenho de cada peça. `rehearse` desenha cada modelo uma vez, um por quadro, com um milésimo
+  do tamanho e debaixo do chão, por todos os passes (sombra, reflexo, oclusão, cena).
+
+A tropa em produção também passa à frente na fila de modelos (`ModelQueue.first`). Só visual; nenhuma regra mudou.

@@ -189,6 +189,8 @@ const SHADOW_EVERY = [8, 2, 1];
 const FAR_ANIM_EVERY = [4, 2, 1];
 /** Tropa fora do quadro: anima a cada 3 quadros. */
 const OFFSCREEN_ANIM_EVERY = 3;
+/** Um tipo de tropa por conjunto de materiais: o que o Baixo e o Equilibrado preparam na entrada (`prewarm`). */
+const WARM_LIGHT: ReadonlySet<UnitType> = new Set<UnitType>(['infantry', 'apc', 'tank', 'rocket_artillery', 'towed_artillery', 'sniper', 'machine_gun', 'frigate', 'fishing_boat']);
 /** Folga do corte (raio em volta da tropa): cobre o tamanho do modelo, a sombra comprida e o reflexo na água. */
 const CULL_RADIUS = { land: 10, naval: 20 } as const;
 /** Ultra+: quanto as sombras de nuvens escurecem a luz direta do sol (0–1). */
@@ -1422,6 +1424,9 @@ export class GameRuntime {
       t.visual.setCity(b.city);
       t.visual.setUnpowered(b.owner === this.mySlot && b.unpowered === true);
       t.visual.setProducing(b.queue.length > 0);
+      // o modelo da tropa em produção passa à frente na fila: fica pronto antes de ela sair
+      const next = b.queue[0]?.unitType;
+      if (next && next in UNITS) this.models.first(unitModelKey(next as UnitType, this.modelEras.get(b.owner) ?? 1, b.owner));
       if (b.type === 'factory') slabs.push({ x: (b.cx + BUILDINGS.factory.size / 2) * this.map.cellSize, y: (b.cy + BUILDINGS.factory.size / 2) * this.map.cellSize });
       t.visual.setClaims(b.claims);
       // o modelo acompanha o nível e a especialização registrados na simulação
@@ -3012,6 +3017,7 @@ export class GameRuntime {
       }
       this.frameNo++;
       this.effects.flares.update(this.paused ? 0 : dt, this.camera, climateUniforms.uNight.value);
+      this.rehearse();
       this.cullUnits();
       if (this.isEpoch) {
         this.jolt = Math.max(0, this.jolt - dt * 2.4);
@@ -3404,9 +3410,11 @@ export class GameRuntime {
   /**
    * Pré-aquecimento de shaders (R-SHD-02). Sempre: os guardiões dos efeitos ficam na cena e seguram
    * os programas compilados (sem eles, a próxima explosão recompila depois que a última acaba).
-   * No Alto, Ultra e Ultra+: compila de uma vez, em paralelo quando o navegador permite
+   * Em todas as qualidades: compila de uma vez, em paralelo quando o navegador permite
    * (KHR_parallel_shader_compile), a cena, os guardiões e um modelo oculto de cada tropa — em vez
-   * de travar no primeiro tiro ou no primeiro tanque inimigo. Sob o portão `compilando`, nada é
+   * de travar no primeiro tiro ou no primeiro tanque. No Baixo e no Equilibrado vai só um modelo por conjunto de materiais
+   * (`WARM_LIGHT`), por memória. Depois cada um é desenhado uma vez, invisível (`rehearse`): compilar não basta, a placa ainda
+   * trava no primeiro desenho. Sob o portão `compilando`, nada é
    * medido nem ajustado. `localStorage['nc.perf.prewarm'] = 'off'` desliga (teste antes/depois).
    */
   /** Guardiões de shader e grupos com objetos ocultos que seguram programas (ver `prewarm`). */
@@ -3441,13 +3449,13 @@ export class GameRuntime {
     } catch {
       // sem armazenamento: segue o padrão
     }
-    if (!heavy || off) return;
+    if (off) return;
     const models = new THREE.Group();
     models.name = 'prewarm-models';
     models.visible = false;
     const visuals: UnitVisual[] = [];
     for (const type of Object.keys(UNITS) as UnitType[]) {
-      if (UNITS[type].epochOnly && !this.isEpoch) continue;
+      if ((UNITS[type].epochOnly && !this.isEpoch) || (!heavy && !WARM_LIGHT.has(type))) continue;
       try {
         const v = new UnitVisual(-1 - visuals.length, type, this.mySlot, true);
         visuals.push(v);
@@ -3495,9 +3503,10 @@ export class GameRuntime {
       if (finished || this.disposed) return;
       finished = true;
       const ms = Math.round(performance.now() - t0);
-      for (const v of visuals) v.dispose();
-      models.removeFromParent();
       rt.dispose();
+      models.visible = true;
+      for (const v of visuals) v.group.visible = false;
+      this.rehearsal = { left: visuals, group: models };
       const programs = this.renderer.info.programs?.length ?? 0;
       this.prewarmInfo = { enabled: true, materials: materials.size, programs, ms };
       this.compilingUntil = performance.now() + 500;
@@ -3509,6 +3518,31 @@ export class GameRuntime {
       clearTimeout(timeout);
       finish();
     });
+  }
+
+  /** Tropas do pré-aquecimento à espera do primeiro desenho de cada uma. */
+  private rehearsal: { left: UnitVisual[]; group: THREE.Group } | null = null;
+  private rehearsing: UnitVisual | null = null;
+
+  /**
+   * Um modelo por quadro, com um milésimo do tamanho e debaixo do chão no centro da vista: passa por todos os passes (sombra, reflexo,
+   * oclusão, cena) sem aparecer, e a placa prepara ali o que prepararia com a tropa saindo do quartel.
+   */
+  private rehearse(): void {
+    const r = this.rehearsal;
+    if (!r) return;
+    this.rehearsing?.dispose();
+    const v = (this.rehearsing = r.left.shift() ?? null);
+    if (!v) {
+      r.group.removeFromParent();
+      this.rehearsal = null;
+      return;
+    }
+    const at = this.cameraCtl.target;
+    v.group.position.set(at.x, this.surfaceHeight(at.x, at.z) - 0.3, at.z);
+    v.group.scale.setScalar(0.001);
+    v.group.visible = true;
+    if (this.opts.shadows) this.renderer.shadowMap.needsUpdate = true;
   }
 
   /**
@@ -3955,6 +3989,11 @@ export class GameRuntime {
       this.viewSphere.center.copy(v.group.position);
       this.viewSphere.radius = CULL_RADIUS.naval;
       if (this.viewFrustum.intersectsSphere(this.viewSphere)) solids.add(v.group);
+    }
+    if (this.rehearsing) {
+      const s = this.rehearsing.toBatch();
+      if (s) batch.add(s);
+      solids.add(this.rehearsing.group);
     }
     // prédios: só os que o quadro alcança; os de fora seguem com o desenho próprio, porque a sombra ou o reflexo deles
     // ainda pode aparecer e cada passe recorta os seus

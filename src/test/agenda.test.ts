@@ -61,6 +61,18 @@ describe('fila de modelos', () => {
     q.step();
     expect(made).toEqual(['a', 'b']);
   });
+
+  it('a tropa em produção passa à frente na fila de modelos', () => {
+    const q = new ModelQueue();
+    const made: string[] = [];
+    for (const k of ['a', 'b', 'c']) q.want(k, () => void made.push(k));
+    q.first('c');
+    q.first('não pedido');
+    q.step();
+    q.step();
+    q.step();
+    expect(made).toEqual(['c', 'a', 'b']);
+  });
 });
 
 describe('materiais dos efeitos', () => {

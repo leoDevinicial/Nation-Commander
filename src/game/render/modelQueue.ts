@@ -7,7 +7,7 @@
  */
 export class ModelQueue {
   private readonly wanted = new Set<string>();
-  private readonly queue: (() => void)[] = [];
+  private readonly queue: { key: string; build: () => void }[] = [];
 
   get pending(): number {
     return this.queue.length;
@@ -17,15 +17,21 @@ export class ModelQueue {
   want(key: string, build: () => void): void {
     if (this.wanted.has(key)) return;
     this.wanted.add(key);
-    this.queue.push(build);
+    this.queue.push({ key, build });
+  }
+
+  /** Passa um modelo para a frente (a tropa entrou em produção: aparece daqui a pouco). */
+  first(key: string): void {
+    const i = this.queue.findIndex((q) => q.key === key);
+    if (i > 0) this.queue.unshift(...this.queue.splice(i, 1));
   }
 
   /** Monta o próximo da fila. */
   step(): void {
-    const build = this.queue.shift();
-    if (!build) return;
+    const next = this.queue.shift();
+    if (!next) return;
     try {
-      build();
+      next.build();
     } catch {
       // modelo indisponível: quem precisar dele trata na hora
     }

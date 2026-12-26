@@ -4,6 +4,7 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
     version: '3.1.2',
     date: '26/12/2026',
     items: [
+      "Fim do congelamento ao produzir o primeiro veículo da partida, em todas as qualidades gráficas.",
       "Vozes: ao concluir um Grande Projeto, o rádio da obra não fala mais por cima do aviso.",
     ],
   },
