@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PROFILES, prefersReducedMotion } from '../../lib/graphics.ts';
 import { preferredCountry } from '../../app/session.ts';
+import { useAppStore } from '../../state/useAppStore.ts';
 import { useSettingsStore } from '../../state/useSettingsStore.ts';
 import type { GlobeLayout, GlobeView } from '../../globe/GlobeView.ts';
 
@@ -14,6 +15,7 @@ export function GlobeBackdrop({ layout, dim }: { layout: GlobeLayout; dim: boole
   const [ready, setReady] = useState(false);
   const quality = useSettingsStore((s) => s.quality);
   const reducedSetting = useSettingsStore((s) => s.reducedMotion);
+  const covered = useAppStore((s) => s.intro === 'play');
 
   useEffect(() => {
     const el = ref.current;
@@ -47,6 +49,17 @@ export function GlobeBackdrop({ layout, dim }: { layout: GlobeLayout; dim: boole
   useEffect(() => {
     viewRef.current?.setLayout(layout);
   }, [layout, ready]);
+
+  // atrás da abertura o globo só aquece (compila e desenha uns quadros) e para: a placa fica inteira para a mesa de radar
+  useEffect(() => {
+    if (!ready) return;
+    if (!covered) {
+      viewRef.current?.setActive(true);
+      return;
+    }
+    const warm = window.setTimeout(() => viewRef.current?.setActive(false), 300);
+    return () => window.clearTimeout(warm);
+  }, [covered, ready]);
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-ink-950">

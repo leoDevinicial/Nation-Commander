@@ -1,3 +1,4 @@
+import { globeFraming, type GlobeLayout } from './framing.ts';
 import { frameDt } from '../lib/frameDt.ts';
 import * as THREE from 'three';
 import type { Position } from 'geojson';
@@ -54,7 +55,7 @@ export interface GlobeArc {
 }
 
 export type GlobeLayer = 'borders' | 'coasts' | 'markers' | 'clouds' | 'political' | 'arcs' | 'labels';
-export type GlobeLayout = 'hero' | 'center';
+export { globeFraming, type GlobeLayout } from './framing.ts';
 
 const RADIUS = 1;
 const DEG = Math.PI / 180;
@@ -78,20 +79,6 @@ export function lonLatToVector(lon: number, lat: number, r = RADIUS, out = new T
 /** Rotação em Y que coloca a longitude dada de frente para a câmera (+Z). */
 export function facingRotation(lon: number): number {
   return -(lon + 90) * DEG;
-}
-
-/**
- * Enquadramento por formato de tela: em telas largas (hero) o globo fica à direita do menu;
- * em retrato estreito ele vira um horizonte planetário na parte de baixo; nos demais casos,
- * centralizado. Retorna o raio aparente em px e o deslocamento do centro em px.
- */
-export function globeFraming(layout: GlobeLayout, w: number, h: number): { radiusPx: number; offsetX: number; offsetY: number } {
-  const aspect = w / h;
-  if (layout === 'hero' && w >= 768 && aspect > 1.2) {
-    return { radiusPx: (w >= 1280 ? 0.4 : 0.36) * h, offsetX: w * (w >= 1280 ? 0.2 : 0.25), offsetY: 0 };
-  }
-  if (aspect < 0.87 && w < 900) return { radiusPx: 0.95 * w, offsetX: 0, offsetY: h * 0.5 };
-  return { radiusPx: 0.36 * Math.min(w, h), offsetX: 0, offsetY: 0 };
 }
 
 export class GlobeView {

@@ -2492,6 +2492,8 @@ export const FR: Dict = {
   "Só observando": "Observation seulement",
   "Só quem aplica sanções pode retirá-las": "Seul celui qui applique les sanctions peut les lever",
   "Só se constrói no próprio território. Tropas em terra inimiga perdem vida aos poucos — um Veículo Blindado por perto mantém o suprimento.": "Vous ne pouvez construire que sur votre propre territoire. Les troupes en terre ennemie perdent lentement de la vie — un Véhicule blindé à proximité les garde ravitaillées.",
+  "PULAR": "PASSER",
+  "TOQUE PARA LIGAR O SOM": "TOUCHEZ POUR ACTIVER LE SON",
   "TOQUE PARA PULAR": "TOUCHEZ POUR PASSER",
   "Tamanho de terreno inválido": "Taille de terrain invalide",
   "Tamanho do mercado do proponente": "Taille du marché de celui qui propose",

@@ -2492,6 +2492,8 @@ export const EN: Dict = {
   "Só observando": "Observing only",
   "Só quem aplica sanções pode retirá-las": "Only whoever applies sanctions can lift them",
   "Só se constrói no próprio território. Tropas em terra inimiga perdem vida aos poucos — um Veículo Blindado por perto mantém o suprimento.": "You can only build in your own territory. Troops on enemy land slowly lose health — an Armored Vehicle nearby keeps them supplied.",
+  "PULAR": "SKIP",
+  "TOQUE PARA LIGAR O SOM": "TAP TO TURN ON SOUND",
   "TOQUE PARA PULAR": "TAP TO SKIP",
   "Tamanho de terreno inválido": "Invalid terrain size",
   "Tamanho do mercado do proponente": "Proposer's market size",

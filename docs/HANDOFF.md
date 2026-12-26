@@ -27,6 +27,8 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**26/12 (abertura; não publicado):** a intro virou uma mesa de radar em 3D com som, que se transforma no globo do menu (`docs/ABERTURA_RADAR.md`).
+
 **26/12 (3.0.2):** publicada por ordem do responsável, a partir da branch `claude/dazzling-curie-0q7db1`. O filme da virada só pode ser pulado da segunda vez em
 diante, por um botão em película que se segura (`EpochSkip.tsx`; `docs/FILME_DA_VIRADA.md`), e a passagem do B-17 filmado para o low poly foi refeita (fusão
 contínua no lugar do mosaico de triângulos; `docs/filme_virada/passagem/`).
