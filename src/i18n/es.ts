@@ -4857,4 +4857,5 @@ export const ES: Dict = {
   "Prédios de frente para a estrada, em todos os modos, e desenho do jogo mais leve, com a mesma imagem.": "Edificios de frente a la carretera, en todos los modos, y un dibujado del juego más ligero, con la misma imagen.",
   "Quedas de conexão: quem volta em até 10 minutos entra direto na partida, sem passar pelo menu.": "Caídas de conexión: quien vuelve en un máximo de 10 minutos entra directo en la partida, sin pasar por el menú.",
   "Great Wars: o zepelim agora voa com o dobro do tamanho original.": "Great Wars: el zepelín ahora vuela al doble de su tamaño original.",
+  "A abertura do jogo ficou mais fluida: tudo é preparado antes de ela começar e ela acompanha a taxa de atualização da sua tela.": "La apertura del juego es más fluida: todo se prepara antes de empezar y sigue la frecuencia de actualización de tu pantalla.",
 };

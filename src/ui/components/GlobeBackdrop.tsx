@@ -41,6 +41,7 @@ export function GlobeBackdrop({ layout, dim }: { layout: GlobeLayout; dim: boole
       scene?.dispose();
       scene = null;
       stage.failed = true;
+      stage.ready = null;
       stage.onFail?.();
     };
     try {
@@ -49,6 +50,11 @@ export function GlobeBackdrop({ layout, dim }: { layout: GlobeLayout; dim: boole
       stop(err);
       return;
     }
+    if (useAppStore.getState().intro === 'play' && stage.start === null) {
+      stage.ready = scene.prepare(globeFraming(want.current, window.innerWidth, window.innerHeight)).catch((err: unknown) => {
+        if (scene) stop(err);
+      });
+    }
     const born = performance.now();
     // o planeta desliza de um lugar para o outro quando a tela muda de formato (menu ↔ demais telas)
     let at: ReturnType<typeof globeFraming> | null = null;
@@ -56,7 +62,12 @@ export function GlobeBackdrop({ layout, dim }: { layout: GlobeLayout; dim: boole
     const minStep = 1000 / profile.globe.maxFps;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      if (!scene || now - last < minStep * 0.9) return;
+      // na abertura, um quadro a cada atualização da tela, seja ela de 60, 75, 144 Hz…; no menu, o limite do perfil com folga, para
+      // que telas de 75 a 100 Hz não caiam para a metade
+      const phase = useAppStore.getState().intro;
+      if (!scene || (phase === 'off' && now - last < minStep * 0.55)) return;
+      // a abertura ainda não começou (`prepare`): a tela fica preta
+      if (phase === 'play' && stage.start === null) return;
       const dt = Math.max(0, now - last) / 1000;
       last = now;
       const goal = globeFraming(want.current, window.innerWidth, window.innerHeight);

@@ -4,13 +4,42 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { GAME_VERSION } from '../../../shared/version.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { useSettingsStore } from '../../state/useSettingsStore.ts';
-import { IntroSound } from '../intro/introSound.ts';
+import { IntroSound, warmIntroSound } from '../intro/introSound.ts';
 import { CONTACTS, OUT, PLAY, PLAY_REDUCED, START_AZ, TAU, letterTime, swept } from '../intro/radarScore.ts';
 import { stage } from '../intro/stage.ts';
 
 const TITLE = ['NATIONS', 'COMMANDER'];
 const LETTERS = TITLE.join('').length;
 const STATUS = ['Estabelecendo enlace seguro…', 'Sincronizando teatro de operações…', 'Carregando dados nacionais…', 'Comando pronto'];
+
+/** Quanto a abertura espera, no máximo, pela placa e pelas fontes (ms); numa rede lenta ela começa assim mesmo. */
+const HOLD = 1500;
+
+const introVolume = (): number => {
+  const { volumes, muted } = useSettingsStore.getState();
+  return muted ? 0 : volumes.master * Math.sqrt(volumes.ambient);
+};
+
+/**
+ * Segura o começo, com a tela preta, até a cena estar pronta (`RadarScene.prepare`) e a fonte do título carregada: assim nada compila,
+ * chega ou muda de tamanho com a abertura andando.
+ */
+export function IntroOverlay() {
+  const [go, setGo] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const start = () => live && setGo(true);
+    const limit = window.setTimeout(start, HOLD);
+    warmIntroSound(introVolume());
+    const font = document.fonts?.load('400 40px "Michroma"').catch(() => undefined);
+    void Promise.all([stage.ready, font]).then(start);
+    return () => {
+      live = false;
+      window.clearTimeout(limit);
+    };
+  }, []);
+  return go ? <IntroPlay /> : null;
+}
 
 /**
  * Abertura do jogo, antes da tela de login/registro (26/12, `docs/ABERTURA_RADAR.md`): uma mesa de radar em 3D, no low poly do jogo. O
@@ -21,7 +50,7 @@ const STATUS = ['Estabelecendo enlace seguro…', 'Sincronizando teatro de opera
  * deslocamentos. A preferência de movimento do sistema não a desliga: no Windows ela vem ligada sempre que "Mostrar animações" está
  * desativado, e a abertura ficava parada no PC. Sem WebGL 2, fica o radar simples em CSS.
  */
-export function IntroOverlay() {
+function IntroPlay() {
   const phase = useAppStore((s) => s.intro);
   const reduced = useSettingsStore((s) => s.reducedMotion);
   const [status, setStatus] = useState(0);
@@ -56,8 +85,7 @@ export function IntroOverlay() {
     const end = window.setTimeout(finish, total * 1000);
     const steps = STATUS.map((_, i) => window.setTimeout(() => setStatus(i), (total * 850 * i) / (STATUS.length - 1)));
 
-    const { volumes, muted } = useSettingsStore.getState();
-    const sound = new IntroSound(muted ? 0 : volumes.master * Math.sqrt(volumes.ambient), clock, reduced, setBlocked);
+    const sound = new IntroSound(introVolume(), clock, reduced, setBlocked);
     // onde o som é liberado o contexto começa a correr em poucos ms; só depois disso vale pedir o toque
     const ask = window.setTimeout(() => setBlocked(sound.blocked), 350);
 
@@ -99,6 +127,15 @@ export function IntroOverlay() {
       const text = `AZ ${String(deg).padStart(3, '0')}° · RNG 240 NM`;
       if (text !== shown && readout.current) readout.current.textContent = shown = text;
     };
+    // centro de cada letra na tela, medido uma vez: ler a posição no meio das trocas de cor refazia o cálculo da página 16 vezes por quadro
+    let centers: number[] = [];
+    const measure = () => {
+      const title = letters.current[0]?.closest('h1');
+      const left = title ? title.getBoundingClientRect().left : 0;
+      centers = letters.current.map((el) => (el ? left + el.offsetLeft + el.offsetWidth / 2 : 0));
+    };
+    measure();
+    window.addEventListener('resize', measure);
     stage.onFrame = (f) => {
       f.tags.forEach((tag, i) => {
         const el = tags.current[i];
@@ -108,9 +145,9 @@ export function IntroOverlay() {
       });
       if (reduced) return;
       // o feixe doura as letras quando volta a passar por trás delas
-      letters.current.forEach((el) => {
+      letters.current.forEach((el, i) => {
         if (!el) return;
-        const r = f.beamX === null ? 9 : (f.beamX * window.innerWidth - el.getBoundingClientRect().left - el.offsetWidth / 2) / window.innerWidth;
+        const r = f.beamX === null ? 9 : (f.beamX * window.innerWidth - centers[i]!) / window.innerWidth;
         // rastro mais longo atrás do feixe que à frente dele
         const hot = Math.exp(-((r / (r > 0 ? 0.16 : 0.035)) ** 2));
         const c = hot < 0.02 ? '' : `rgb(255 ${Math.round(255 - 38 * hot)} ${Math.round(255 - 130 * hot)})`;
@@ -128,6 +165,7 @@ export function IntroOverlay() {
       window.removeEventListener('keydown', key);
       window.removeEventListener('pointerup', gesture);
       window.removeEventListener('click', gesture);
+      window.removeEventListener('resize', measure);
       sound.dispose();
       stage.onFrame = stage.onFail = null;
     };

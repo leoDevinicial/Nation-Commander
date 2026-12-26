@@ -9,6 +9,25 @@ import { OUT, PLAY, hitTime, pings } from './radarScore.ts';
 /** Pico de saída com o volume geral em 100% (o jogo parte de volumes menores; ver `DEFAULT_VOLUMES`). */
 export const INTRO_LEVEL = 0.9;
 
+/** Sala e ruído já calculados (dependem só da taxa de amostragem): prontos quando o som é liberado, sem conta no meio da abertura. */
+let made: { rate: number; room: AudioBuffer; noise: AudioBuffer } | null = null;
+function buffers(ctx: BaseAudioContext): { room: AudioBuffer; noise: AudioBuffer } {
+  if (made?.rate !== ctx.sampleRate) made = { rate: ctx.sampleRate, room: room(ctx), noise: noiseBuffer(ctx) };
+  return made;
+}
+
+/** Contexto aberto durante a espera, com a tela ainda preta: abrir o áudio leva alguns quadros. */
+let early: AudioContext | null = null;
+export function warmIntroSound(volume: number): void {
+  if (early || volume <= 0 || typeof AudioContext === 'undefined') return;
+  try {
+    early = new AudioContext();
+    buffers(early);
+  } catch {
+    early = null;
+  }
+}
+
 /** Sala pequena e escura: a cauda perde os agudos enquanto apaga. */
 function room(ctx: BaseAudioContext): AudioBuffer {
   const len = Math.floor(ctx.sampleRate * 2.6);
@@ -43,11 +62,11 @@ export function playIntro(ctx: BaseAudioContext, dest: AudioNode, from: number, 
   const dry = ctx.createGain();
   dry.connect(dest);
   const verb = ctx.createConvolver();
-  verb.buffer = room(ctx);
+  verb.buffer = buffers(ctx).room;
   const wet = ctx.createGain();
   wet.gain.value = 0.55;
   verb.connect(wet).connect(dest);
-  const noise = noiseBuffer(ctx);
+  const noise = buffers(ctx).noise;
   const open: AudioScheduledSourceNode[] = [];
   /** Já agendados (início de cada um): os que ainda não soaram são cancelados se o jogador pular. */
   const ahead: { node: AudioScheduledSourceNode; at: number }[] = [];
@@ -199,10 +218,12 @@ export class IntroSound {
   ) {
     if (volume <= 0 || typeof AudioContext === 'undefined') return;
     try {
-      this.ctx = new AudioContext();
+      this.ctx = early ?? new AudioContext();
+      early = null;
     } catch {
       return;
     }
+    buffers(this.ctx);
     this.ctx.addEventListener('statechange', this.begin);
     this.begin();
   }

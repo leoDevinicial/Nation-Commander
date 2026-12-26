@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, startTransition, Suspense, useEffect, useState } from 'react';
 import { useAppStore } from '../state/useAppStore.ts';
 import { AuthScreen } from '../ui/screens/AuthScreen.tsx';
 import { CreditsScreen } from '../ui/screens/CreditsScreen.tsx';
@@ -23,7 +23,12 @@ export function App() {
   const screen = useAppStore((s) => s.screen);
   // durante a abertura as telas nem montam: o manual/menu entra junto com o fade da abertura
   const intro = useAppStore((s) => s.intro);
-  const show = intro !== 'play';
+  // a montagem da tela é repartida em pedaços curtos (transição do React): inteira, ela travava a mesa de radar bem quando se fecha no planeta
+  const [shown, setShown] = useState(intro !== 'play');
+  useEffect(() => {
+    if (intro !== 'play') startTransition(() => setShown(true));
+  }, [intro]);
+  const show = shown && intro !== 'play';
   return (
     <>
       {/* um único globo para todas as telas fora da partida: não é recriado ao navegar */}

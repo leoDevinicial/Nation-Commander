@@ -5,6 +5,7 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
     date: '26/12/2026',
     items: [
       "Great Wars: o zepelim agora voa com o dobro do tamanho original.",
+      "A abertura do jogo ficou mais fluida: tudo é preparado antes de ela começar e ela acompanha a taxa de atualização da sua tela.",
     ],
   },
   {

@@ -390,6 +390,11 @@ export class RadarScene {
   /** instante (relógio da cena) em que o mapa ficou pronto */
   private mapAt: number | null = null;
   private mapReady = false;
+  /** tudo o que chega depois do construtor: mapa com a malha do planeta e fonte dos números */
+  private readonly arriving: Promise<unknown>;
+  /** a placa já desenhou cada peça uma vez (`prepare`) */
+  private warm = false;
+  private readonly hits = new Float32Array(CONTACTS.length * 4);
   /** longitude do planeta no começo, em passos de 30° para os meridianos casarem com os raios da mesa */
   private readonly lon0: number;
   private width = 1;
@@ -432,13 +437,34 @@ export class RadarScene {
     this.map = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.map);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
-    void this.loadMap();
+    const map = this.loadMap();
     this.dial = gl.createTexture();
     this.drawDial();
     // a fonte dos números pode chegar depois do primeiro quadro
-    void document.fonts?.load('500 40px "JetBrains Mono"').then(() => !this.lost && this.drawDial(), () => undefined);
+    const font = document.fonts?.load('500 40px "JetBrains Mono"').then(() => !this.lost && this.drawDial(), () => undefined);
+    this.arriving = Promise.all([map, font]);
     host.appendChild(this.canvas);
     this.resize();
+  }
+
+  /**
+   * Deixa tudo pronto antes de a abertura começar: espera os programas compilarem (sem travar a página, onde o navegador permite), o
+   * mapa e a fonte, e desenha uma vez cada fase num quadro que não chega à tela. Depois disso nenhum quadro da abertura compila ou envia nada.
+   */
+  async prepare(land: Landing): Promise<void> {
+    const { gl } = this;
+    const pause = () => new Promise((done) => window.setTimeout(done, 8));
+    const ext = gl.getExtension('KHR_parallel_shader_compile');
+    if (ext) for (const { p } of this.programs.values()) while (!this.lost && !gl.isContextLost() && !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)) await pause();
+    await this.arriving;
+    if (this.lost) return;
+    for (const t of [2, OUT * 0.6 + 7]) this.render(t, 7, land);
+    // a leitura espera a placa terminar; em seguida o desenho é limpo, antes de ir para a tela
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    this.canvas.style.opacity = '';
+    this.mapAt = null;
+    this.warm = this.mapReady;
   }
 
   /** Mapa do mundo e malha do planeta; sem ele (rede falhou) o planeta fica só com a grade. */
@@ -638,7 +664,7 @@ export class RadarScene {
     }
     gl.disable(gl.BLEND);
     // o primeiro quadro com o mapa desenha o planeta mesmo escondido: a placa já deixa tudo pronto para a passagem
-    if (world >= 0 || (this.mapAt !== null && t - this.mapAt < 0.2)) {
+    if (world >= 0 || (!this.warm && this.mapAt !== null && t - this.mapAt < 0.2)) {
       const earth = common('earth');
       gl.bindTexture(gl.TEXTURE_2D, this.map);
       gl.uniform1f(earth('uLift'), mix(0.115, 0.06, k));
@@ -660,7 +686,13 @@ export class RadarScene {
     const spots = CONTACTS.map((c) => ({ c, ...contactAt(c, t), age: sinceHit(c, t) }));
     const disc = common('table');
     gl.bindTexture(gl.TEXTURE_2D, this.dial);
-    gl.uniform4fv(disc('uHits'), new Float32Array(spots.flatMap((s) => [s.x, s.z, Math.min(99, s.age), s.c.alt])));
+    spots.forEach((s, i) => {
+      this.hits[i * 4] = s.x;
+      this.hits[i * 4 + 1] = s.z;
+      this.hits[i * 4 + 2] = Math.min(99, s.age);
+      this.hits[i * 4 + 3] = s.c.alt;
+    });
+    gl.uniform4fv(disc('uHits'), this.hits);
     gl.uniform1f(disc('uLayer'), 2);
     gl.uniform1f(disc('uDrop'), -0.09);
     this.draw('rim');

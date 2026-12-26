@@ -940,6 +940,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
 }
 .intro-progress {
   width: 100%;
+  transform-origin: left;
   background: linear-gradient(90deg, #8a6a2c, #e0b44c, #fff3cf);
   animation-name: intro-progress;
   animation-timing-function: cubic-bezier(0.3, 0.1, 0.3, 1);
@@ -947,10 +948,10 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
 }
 @keyframes intro-progress {
   from {
-    width: 0;
+    transform: scaleX(0);
   }
   to {
-    width: 100%;
+    transform: none;
   }
 }
 /* etiquetas dos contatos e convite para ligar o som */

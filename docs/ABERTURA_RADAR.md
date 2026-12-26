@@ -24,3 +24,11 @@ passagem para o planeta do menu (`docs/PLANETA_CARTOGRAFICO.md`), com a tela de 
 - "Reduzir animações" do jogo: 2,6 s, sem movimento de câmera. Sem WebGL 2 ou se a placa falhar: volta o radar simples em CSS.
 - No GLSL, a escala usa a derivada da grandeza contínua (`every(…, f)`): a do `fract` salta e desenha círculos pontilhados falsos.
 - Teste em `src/test/abertura.test.ts` (toques no instante do contato, navios na água, letras em ordem).
+
+## Fluidez (26/12, 3.1.1)
+A imagem é a mesma (comparada pixel a pixel com a anterior em 14 instantes: nenhuma diferença). O que mudou:
+- **Preparo antes do começo** (`RadarScene.prepare`, `stage.ready`): programas, mapa, malha do planeta, fontes e som ficam prontos com a tela ainda preta, por no
+  máximo 1,5 s (`HOLD`). O relógio só parte depois. Trabalho novo e pesado entra ali, nunca no meio da abertura.
+- **Um quadro por atualização da tela** na abertura; o limite antigo pulava quadros em telas de 75, 90, 100 e 144 Hz (75 Hz virava 37 fps). O limite do menu ganhou folga.
+- **Nada de layout por quadro:** posição das letras medida uma vez (`measure`) e barra de progresso por `transform`.
+- **A tela do menu monta aos pedaços** (`startTransition` no `App`), para não travar a mesa enquanto ela se fecha no planeta.

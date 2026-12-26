@@ -27,7 +27,7 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
-**26/12 (3.1.1):** publicada por ordem do responsável: zepelim com o dobro do tamanho no céu (`AIRSHIP_BIG` = 2).
+**26/12 (3.1.1):** publicada por ordem do responsável: zepelim com o dobro do tamanho no céu (`AIRSHIP_BIG` = 2) e abertura mais fluida (`docs/ABERTURA_RADAR.md`, seção "Fluidez").
 
 **26/12 (3.1.0):** publicada por ordem do responsável, a partir da `claude/dazzling-curie-0q7db1`. Volta direta em até 10 min e registro de cada queda
 (`docs/QUEDAS_E_RECONEXAO.md`), mapa-múndi das duas guerras fluido, prédios de frente para a estrada, otimização (`docs/OTIMIZACAO_26_12.md`), três Panzerschreck, voz de rádio de
