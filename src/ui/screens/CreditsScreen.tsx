@@ -21,7 +21,7 @@ export function CreditsScreen() {
         </p>
         <p>
           Unidades, construções, terreno e efeitos são geometrias procedurais criadas no próprio projeto. Vegetação, rochas e penhascos: Nature Kit
-          da GoBKit (CC0). Globo: fronteiras simplificadas do Natural Earth 1:110m (domínio público), empacotadas pelo <code>world-atlas</code>{' '}
+          da GoBKit (CC0). Globo e planeta do menu: relevo ETOPO1 da NOAA e fronteiras simplificadas do Natural Earth (domínio público), empacotadas pelo <code>world-atlas</code>{' '}
           (ISC) — não são cartografia exata nem posição oficial sobre fronteiras disputadas.
         </p>
         <div className="space-y-2">

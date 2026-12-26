@@ -1,3 +1,13 @@
+/**
+ * Rotação automática do globo do menu (rad/s): a original (0,08) +5% e depois +10%, uma volta a
+ * cada ~68 s. Começa com aceleração suave (SPIN_RAMP) para não "dar um tranco" ao aparecer.
+ */
+export const SPIN = 0.08 * 1.05 * 1.1;
+/** Segundos até o globo atingir a velocidade de cruzeiro. */
+export const SPIN_RAMP = 1.6;
+/** Com "reduzir movimento" o globo continua girando, mas a 1/4 da velocidade (~5 min por volta). */
+export const REDUCED_SPIN_FACTOR = 0.25;
+
 export type GlobeLayout = 'hero' | 'center';
 
 /**

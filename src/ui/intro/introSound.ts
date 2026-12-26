@@ -1,4 +1,4 @@
-import { PLAY, hitTime, pings } from './radarScore.ts';
+import { OUT, PLAY, hitTime, pings } from './radarScore.ts';
 
 /**
  * Som da abertura (`docs/ABERTURA_RADAR.md`), todo sintetizado e sutil: um leito grave de sala de comando, o feixe que passa de um
@@ -34,7 +34,7 @@ function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
 
 /**
  * Agenda a abertura em `ctx` a partir do segundo `from` dela (o som pode chegar com ela já andando). Devolve a função de encerrar: o
- * leito some e, com `chime`, a nota final acompanha o fade para o menu.
+ * leito some e, com `chime`, o acorde final acompanha a passagem para o planeta do menu.
  */
 export function playIntro(ctx: BaseAudioContext, dest: AudioNode, from: number, reduced = false): (chime: boolean) => void {
   // `Infinity` = a abertura já acabou: nada dela soa, só a nota final
@@ -175,8 +175,10 @@ export function playIntro(ctx: BaseAudioContext, dest: AudioNode, from: number, 
     for (const o of open) o.stop(t + 2);
     for (const a of ahead) if (a.at > t) a.node.stop();
     if (!chime) return;
-    air(t, 1.3, 220, 700, 0.05, 0, 0);
-    for (const [f, v, d] of [[73.42, 0.11, 0], [146.8, 0.08, 0], [293.7, 0.06, 0.05], [369.99, 0.04, 0.12], [587.3, 0.022, 0.2]] as const) tone(t + d + 0.03, f, v, 0.09, 1.9, 0, 0.9);
+    // o grave sai com a mesa; as notas de cima chegam uma a uma e o acorde se completa quando a esfera se fecha
+    air(t, reduced ? 1.3 : OUT * 0.85, 220, 700, 0.05, 0, 0);
+    const k = reduced ? 0.12 : 1;
+    for (const [f, v, d] of [[73.42, 0.11, 0], [146.8, 0.08, 0.1], [293.7, 0.06, 0.75], [369.99, 0.04, 1.2], [587.3, 0.022, 1.65]] as const) tone(t + d * k + 0.03, f, v, 0.09, 2.2, 0, 0.9);
   };
 }
 
@@ -239,7 +241,7 @@ export class IntroSound {
     this.ended = true;
     this.stop?.(true);
     const ctx = this.ctx;
-    if (ctx) window.setTimeout(() => void ctx.close().catch(() => undefined), 3600);
+    if (ctx) window.setTimeout(() => void ctx.close().catch(() => undefined), OUT * 1000 + 2600);
   }
 
   /** Desmontada no meio: cala na hora. */

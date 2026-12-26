@@ -1,4 +1,4 @@
-import { globeFraming, type GlobeLayout } from './framing.ts';
+import { SPIN } from './framing.ts';
 import { frameDt } from '../lib/frameDt.ts';
 import * as THREE from 'three';
 import type { Position } from 'geojson';
@@ -9,7 +9,7 @@ import { TouchGestures } from '../game/input/TouchGestures.ts';
 import { buildSatellite, type SatelliteParts } from './satelliteModel.ts';
 
 /**
- * Globo 3D. A geografia (texturas e linhas) é gerada a partir dos dados de base; fronteiras,
+ * Globo 3D da diplomacia, dentro da partida (o planeta do menu é outro: `ui/intro/planet.ts`). A geografia (texturas e linhas) é gerada a partir dos dados de base; fronteiras,
  * litoral e marcadores ficam em camadas separadas para que estados políticos (névoa,
  * relações, guerras) possam ser ligados/desligados sem reconstruir a esfera.
  */
@@ -20,8 +20,8 @@ export interface GlobeOptions {
   reducedMotion: boolean;
   /** País em destaque (ISO alfa-3). */
   highlight?: string;
-  /** Modo interativo (globo diplomático da partida): arrastar, zoom, seleção e rótulos. */
-  interactive?: {
+  /** Arrastar, zoom, seleção e rótulos. */
+  interactive: {
     /** Elemento sobreposto ao canvas onde os rótulos HTML são posicionados. */
     labelHost: HTMLElement;
     /** País tocado/clicado (ISO numérico do Natural Earth) ou null no oceano. */
@@ -55,20 +55,9 @@ export interface GlobeArc {
 }
 
 export type GlobeLayer = 'borders' | 'coasts' | 'markers' | 'clouds' | 'political' | 'arcs' | 'labels';
-export { globeFraming, type GlobeLayout } from './framing.ts';
 
 const RADIUS = 1;
 const DEG = Math.PI / 180;
-/**
- * Rotação automática do globo do menu (rad/s): a original (0,08) +5% e depois +10%, uma volta a
- * cada ~68 s. Começa com aceleração suave (SPIN_RAMP) para não "dar um tranco" ao aparecer.
- */
-export const SPIN = 0.08 * 1.05 * 1.1;
-/** Segundos até o globo atingir a velocidade de cruzeiro. */
-export const SPIN_RAMP = 1.6;
-/** Com "reduzir movimento" o globo continua girando, mas a 1/4 da velocidade (~5 min por volta). */
-export const REDUCED_SPIN_FACTOR = 0.25;
-
 export function lonLatToVector(lon: number, lat: number, r = RADIUS, out = new THREE.Vector3()): THREE.Vector3 {
   // mesma convenção de UV da THREE.SphereGeometry (u = 0 em lon -180)
   const phi = (lon + 180) * DEG;
@@ -90,12 +79,9 @@ export class GlobeView {
   private readonly layers = new Map<GlobeLayer, THREE.Object3D>();
   private readonly disposables: { dispose: () => void }[] = [];
   private clouds: THREE.Mesh | null = null;
-  private layout: GlobeLayout = 'hero';
   private raf = 0;
   private last = 0;
   private accum = 0;
-  /** Tempo desde que o giro automático começou (para a aceleração inicial). */
-  private spinT = 0;
   private disposed = false;
   private readonly ro: ResizeObserver;
   private readonly onVisibility = () => this.syncRunning();
@@ -133,8 +119,7 @@ export class GlobeView {
     container.appendChild(canvas);
 
     // no globo diplomático o eixo fica reto: arrastar e centralizar países fica previsível
-    this.tilt.rotation.z = opts.interactive ? 0 : 0.32;
-    this.tilt.rotation.x = opts.interactive ? 0.3 : 0.18;
+    this.tilt.rotation.x = 0.3;
     this.tilt.add(this.earth);
     this.earth.add(this.arcs);
     this.earth.add(this.satellites);
@@ -154,7 +139,7 @@ export class GlobeView {
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(container);
     document.addEventListener('visibilitychange', this.onVisibility);
-    if (opts.interactive) this.bindInteraction(opts.interactive.onSelect);
+    this.bindInteraction(opts.interactive.onSelect);
     this.resize();
   }
 
@@ -322,8 +307,7 @@ export class GlobeView {
 
   /** Rótulos HTML (nomes dos países do cenário; capitais com zoom próximo). */
   setLabels(defs: GlobeLabel[]): void {
-    const host = this.opts.interactive?.labelHost;
-    if (!host) return;
+    const host = this.opts.interactive.labelHost;
     for (const l of this.labels) l.el.remove();
     this.labels = defs.map((def) => {
       const el = document.createElement('div');
@@ -477,11 +461,6 @@ export class GlobeView {
     if (obj) obj.visible = visible;
   }
 
-  setLayout(layout: GlobeLayout): void {
-    this.layout = layout;
-    this.resize();
-  }
-
   dispose(): void {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
@@ -523,28 +502,19 @@ export class GlobeView {
     if (this.accum < minStep * 0.9) return;
     const step = this.accum;
     this.accum = 0;
-    if (this.opts.interactive) {
-      const tw = this.tween;
-      if (tw) {
-        tw.t = Math.min(1, tw.t + step / tw.dur);
-        const e = 1 - (1 - tw.t) ** 3;
-        this.earth.rotation.y = tw.from.x + (tw.to.x - tw.from.x) * e;
-        this.tilt.rotation.x = tw.from.y + (tw.to.y - tw.from.y) * e;
-        if (tw.zoom) {
-          this.zoom = tw.zoom[0] + (tw.zoom[1] - tw.zoom[0]) * e;
-          this.resize();
-        }
-        if (tw.t >= 1) this.tween = null;
+    const tw = this.tween;
+    if (tw) {
+      tw.t = Math.min(1, tw.t + step / tw.dur);
+      const e = 1 - (1 - tw.t) ** 3;
+      this.earth.rotation.y = tw.from.x + (tw.to.x - tw.from.x) * e;
+      this.tilt.rotation.x = tw.from.y + (tw.to.y - tw.from.y) * e;
+      if (tw.zoom) {
+        this.zoom = tw.zoom[0] + (tw.zoom[1] - tw.zoom[0]) * e;
+        this.resize();
       }
-      if (this.clouds) this.clouds.rotation.y += SPIN * 0.05 * step;
-    } else {
-      // partida suave (smoothstep) até a velocidade de cruzeiro
-      this.spinT = Math.min(SPIN_RAMP, this.spinT + step);
-      const k = this.spinT / SPIN_RAMP;
-      const spin = (this.opts.reducedMotion ? SPIN * REDUCED_SPIN_FACTOR : SPIN) * k * k * (3 - 2 * k);
-      this.earth.rotation.y += spin * step;
-      if (this.clouds) this.clouds.rotation.y += spin * 0.35 * step;
+      if (tw.t >= 1) this.tween = null;
     }
+    if (this.clouds) this.clouds.rotation.y += SPIN * 0.05 * step;
     // fluxo das linhas: contínuo; com "Reduzir animações" corre devagar
     this.arcTime.value = (this.arcTime.value + step * (this.opts.reducedMotion ? 0.3 : 1)) % 1000;
     this.updateSatellites(step * (this.opts.reducedMotion ? 0.3 : 1));
@@ -557,14 +527,10 @@ export class GlobeView {
     const h = Math.max(1, this.container.clientHeight);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    const framing = this.opts.interactive ? { radiusPx: 0.4 * Math.min(w, h), offsetX: 0, offsetY: 0 } : globeFraming(this.layout, w, h);
-    const { offsetX, offsetY } = framing;
-    const radiusPx = framing.radiusPx * this.zoom;
+    const radiusPx = 0.4 * Math.min(w, h) * this.zoom;
     const halfH = h / 2;
     this.camera.position.set(0, 0, Math.max(1.15, halfH / (radiusPx * Math.tan((this.camera.fov / 2) * DEG)) + 0.15));
     this.camera.lookAt(0, 0, 0);
-    if (offsetX || offsetY) this.camera.setViewOffset(w, h, -offsetX, -offsetY, w, h);
-    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     if (!this.raf || document.hidden) this.renderer.render(this.scene, this.camera);
   }

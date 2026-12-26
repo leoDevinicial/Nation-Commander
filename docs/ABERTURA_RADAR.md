@@ -1,13 +1,14 @@
 # Abertura: a mesa de radar (26/12)
 
 Pedido do responsável: trocar o radar simples (anéis de CSS com um cone girando) por uma animação mais profissional, com profundidade e vida, e um som
-sutil. A abertura toca uma vez por sessão, antes do login ou do menu, e dura 7,2 s mais 1,1 s de saída.
+sutil. A abertura toca uma vez por sessão, antes do login ou do menu, e dura 7,2 s mais 2,7 s de
+passagem para o planeta do menu (`docs/PLANETA_CARTOGRAFICO.md`), com a tela de entrada já surgindo no meio dela.
 
 ## O que se vê
 - Uma mesa de radar em 3D, low poly como o jogo. O feixe ergue o relevo facetado na primeira volta; o brilho apaga atrás dele, como fósforo.
 - Contatos (quatro aviões e dois navios) que acendem na passagem do feixe, com haste, rastro e etiqueta. O lugar é inventado: nenhum país.
 - As letras de "NATIONS COMMANDER" nascem quando o feixe passa atrás delas e douram de novo a cada volta.
-- Na saída os textos somem primeiro, a mesa se curva e pousa no lugar e no tamanho do globo do menu (`globeFraming`, `src/globe/framing.ts`).
+- Na saída os textos somem primeiro e a mesa se fecha no planeta do menu, no lugar e no tamanho de `globeFraming` (`src/globe/framing.ts`).
 
 ## Código
 - `src/ui/intro/radarScore.ts`: a partitura. Um relógio só (funções puras do tempo) para imagem, letras e som. Mudar tempo é aqui.
@@ -15,7 +16,7 @@ sutil. A abertura toca uma vez por sessão, antes do login ou do menu, e dura 7,
 - `src/ui/intro/introSound.ts`: som sintetizado, com contexto próprio (o `AudioService` baixa as gravações do combate ao abrir). Obedece ao mudo e aos
   volumes geral e de ambiente. Cerca de −28 LUFS nos volumes de fábrica.
 - `src/ui/screens/IntroOverlay.tsx`: a tela. Estilos `.intro-*` no `index.css`.
-- `GlobeBackdrop`: o globo do menu aquece e pausa enquanto está escondido atrás da abertura.
+- `GlobeBackdrop`: dono da cena, da abertura ao menu; a `IntroOverlay` fica por cima só com os textos.
 
 ## Regras
 - **Som e navegador:** sem um gesto, o navegador só deixa tocar em sites que a pessoa já usa com som. Se estiver bloqueado, aparece "Toque para ligar o som":

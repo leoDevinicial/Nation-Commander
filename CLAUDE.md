@@ -435,7 +435,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Mapa Europa (`shared/sim/europeMap.ts`, `docs/MAPA_EUROPA.md`, 23/12): só na Grande Guerra, o maior do jogo (240 a 288); costa real gerada por
   `scripts/epoca-mapa-europa.py` (não editar `shared/data/europeShape.ts`), cada país na sua região (`europeStarts`), estreitos reservados, visual em `render/europeGround.ts`.
   Viagem longa (todos os mapas): a busca de caminho comum para em 6.000 células; `Simulation.longPath` vai até o fim e o grupo divide a rota (24/12).
-- Abertura do jogo (`src/ui/intro/`, `docs/ABERTURA_RADAR.md`, 26/12): mesa de radar em WebGL 2 direto; imagem, letras e som seguem a partitura `radarScore.ts`; na saída a mesa pousa no globo do menu.
+- Abertura do jogo (`src/ui/intro/`, `docs/ABERTURA_RADAR.md`, 26/12): mesa de radar em WebGL 2 direto; imagem, letras e som seguem a partitura `radarScore.ts`; a mesma cena se fecha no
+  planeta cartográfico do menu (`planet.ts`, `GlobeBackdrop`, `docs/PLANETA_CARTOGRAFICO.md`); o globo da diplomacia (`GlobeView`) é outro.
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886
   e SeaMan (nicks exatos); cívicas, uma de cada por nação; atraem casas/comércio e, na área (`Simulation.honorCovers`),
   quartel/fábrica/porto produzem 20% mais rápido, 30% mais barato e com +10% de vida (`ProduceContext.honor`).

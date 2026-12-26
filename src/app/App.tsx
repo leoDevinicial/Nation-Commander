@@ -28,22 +28,25 @@ export function App() {
     <>
       {/* um único globo para todas as telas fora da partida: não é recriado ao navegar */}
       {screen !== 'game' && <GlobeBackdrop layout={screen === 'menu' || screen === 'auth' ? 'hero' : 'center'} dim={screen !== 'menu' && screen !== 'auth'} />}
-      {screen === 'auth' && show && <AuthScreen />}
-      {screen === 'manual' && show && <ManualScreen />}
-      {screen === 'menu' && show && <MenuScreen />}
-      {screen === 'lobby' && show && <LobbyScreen />}
-      {screen === 'game' && (
-        <Suspense fallback={<div className="flex h-full items-center justify-center text-ink-400">Preparando o teatro de operações…</div>}>
-          <GameScreen />
-        </Suspense>
-      )}
-      {screen === 'profile' && show && <ProfileScreen />}
-      {screen === 'settings' && show && <SettingsScreen />}
-      {screen === 'credits' && show && <CreditsScreen />}
-      {screen === 'rooms' && show && <RoomsScreen />}
-      {screen === 'feedback' && show && <FeedbackScreen />}
-      {screen === 'community' && show && <CommunityScreen />}
-      {screen === 'ranking' && show && <RankingScreen />}
+      {/* na saída da abertura a tela entra quando a mesa de radar já se fechou no planeta */}
+      <div className={`h-full ${intro === 'out' ? 'menu-enter' : ''}`}>
+        {screen === 'auth' && show && <AuthScreen />}
+        {screen === 'manual' && show && <ManualScreen />}
+        {screen === 'menu' && show && <MenuScreen />}
+        {screen === 'lobby' && show && <LobbyScreen />}
+        {screen === 'game' && (
+          <Suspense fallback={<div className="flex h-full items-center justify-center text-ink-400">Preparando o teatro de operações…</div>}>
+            <GameScreen />
+          </Suspense>
+        )}
+        {screen === 'profile' && show && <ProfileScreen />}
+        {screen === 'settings' && show && <SettingsScreen />}
+        {screen === 'credits' && show && <CreditsScreen />}
+        {screen === 'rooms' && show && <RoomsScreen />}
+        {screen === 'feedback' && show && <FeedbackScreen />}
+        {screen === 'community' && show && <CommunityScreen />}
+        {screen === 'ranking' && show && <RankingScreen />}
+      </div>
       {intro !== 'off' && <IntroOverlay />}
       {(screen === 'game' || screen === 'lobby') && <ConnectionAlert />}
       <Toasts />

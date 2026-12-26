@@ -3,10 +3,10 @@
  * tempo (segundos desde o começo); a cena desenha, as letras nascem e os toques soam nos mesmos instantes.
  */
 export const TAU = Math.PI * 2;
-/** Duração da abertura antes do fade e do fade para a tela seguinte (s). */
+/** Duração da abertura antes da passagem para o planeta do menu, e da passagem (s). */
 export const PLAY = 7.2;
 export const PLAY_REDUCED = 2.6;
-export const OUT = 1.1;
+export const OUT = 2.7;
 
 /** Volta do feixe (s), quando ele começa a girar e quanto leva para embalar. */
 const PERIOD = 3.4;
@@ -18,6 +18,35 @@ const SPIN_UP = 0.3;
 export function swept(t: number): number {
   const u = t - SPIN_AT;
   return u <= 0 ? 0 : OMEGA * (u - SPIN_UP * (1 - Math.exp(-u / SPIN_UP)));
+}
+
+/** O feixe no menu: a mesma volta, só que calma (rad/s). */
+const OMEGA_MENU = TAU / 15;
+/** Quando o mapa do mundo começa a tomar o lugar do relevo, ainda com a mesa aberta; quem pula antes disso começa na hora. */
+export const WORLD_AT = 6.0;
+/** Parte da passagem em que o feixe completa a volta que revela o mundo. */
+const WORLD_DONE = 0.76 * OUT;
+
+/** Ângulo do feixe em que o mundo começa a aparecer atrás dele; `out` = instante em que a abertura saiu. */
+export const worldFrom = (out: number): number => swept(Math.min(WORLD_AT, out));
+
+/**
+ * O mesmo feixe, da abertura ao menu: na saída ele acelera um pouco, fecha uma volta inteira (é ela que troca o relevo pelo mundo)
+ * e se acalma, sem salto de posição nem de velocidade.
+ */
+export function beamAngle(t: number, out: number): number {
+  if (t <= out) return swept(t);
+  const u = t - out;
+  const a = swept(out);
+  const b = worldFrom(out) + TAU;
+  const va = Math.max(0, (swept(out + 0.01) - swept(out - 0.01)) / 0.02);
+  const vb = 1.2;
+  if (u < WORLD_DONE) {
+    const k = u / WORLD_DONE;
+    return a + va * WORLD_DONE * (k - 2 * k ** 2 + k ** 3) + (b - a) * (3 * k ** 2 - 2 * k ** 3) + vb * WORLD_DONE * (k ** 3 - k ** 2);
+  }
+  const v = u - WORLD_DONE;
+  return b + OMEGA_MENU * v + (vb - OMEGA_MENU) * 1.3 * (1 - Math.exp(-v / 1.3));
 }
 
 /** O feixe cruza o fundo da mesa, da esquerda para a direita, atrás do título: é aí que as letras nascem. */

@@ -2,13 +2,11 @@ import '@fontsource/michroma/latin-400.css';
 import { Volume2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { GAME_VERSION } from '../../../shared/version.ts';
-import { globeFraming } from '../../globe/framing.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { useSettingsStore } from '../../state/useSettingsStore.ts';
-import { PROFILES } from '../../lib/graphics.ts';
 import { IntroSound } from '../intro/introSound.ts';
 import { CONTACTS, OUT, PLAY, PLAY_REDUCED, START_AZ, TAU, letterTime, swept } from '../intro/radarScore.ts';
-import { RadarScene } from '../intro/radarScene.ts';
+import { stage } from '../intro/stage.ts';
 
 const TITLE = ['NATIONS', 'COMMANDER'];
 const LETTERS = TITLE.join('').length;
@@ -17,8 +15,8 @@ const STATUS = ['Estabelecendo enlace seguro…', 'Sincronizando teatro de opera
 /**
  * Abertura do jogo, antes da tela de login/registro (26/12, `docs/ABERTURA_RADAR.md`): uma mesa de radar em 3D, no low poly do jogo. O
  * feixe ergue o relevo na primeira volta, acende os contatos e, ao cruzar o fundo, escreve "NATIONS COMMANDER" (fonte Michroma); no fim
- * a câmera sobe, a mesa se curva como o planeta e o globo do menu entra por baixo. Imagem, letras e som seguem o mesmo relógio
- * (`radarScore`). Toque, clique ou tecla pula; se o navegador ainda não deixou o site tocar som, o primeiro toque liga o som e o
+ * o mundo aparece atrás do feixe e a mesa se fecha no planeta do menu. A cena é do `GlobeBackdrop`, que fica embaixo e segue sendo o
+ * fundo do menu: aqui só estão os textos, o som e os tempos (`stage`). Imagem, letras e som seguem o mesmo relógio (`radarScore`). Toque, clique ou tecla pula; se o navegador ainda não deixou o site tocar som, o primeiro toque liga o som e o
  * segundo pula (o botão "Pular" sempre pula). Toca uma vez por sessão; com a opção "Reduzir animações" do jogo, é curta e sem
  * deslocamentos. A preferência de movimento do sistema não a desliga: no Windows ela vem ligada sempre que "Mostrar animações" está
  * desativado, e a abertura ficava parada no PC. Sem WebGL 2, fica o radar simples em CSS.
@@ -29,17 +27,15 @@ export function IntroOverlay() {
   const [status, setStatus] = useState(0);
   const [flat, setFlat] = useState(false);
   const [blocked, setBlocked] = useState(false);
-  const stage = useRef<HTMLDivElement>(null);
   const readout = useRef<HTMLDivElement>(null);
   const skipButton = useRef<HTMLButtonElement>(null);
   const letters = useRef<(HTMLSpanElement | null)[]>([]);
   const tags = useRef<(HTMLSpanElement | null)[]>([]);
-  const outAt = useRef<number | null>(null);
   const total = reduced ? PLAY_REDUCED : PLAY;
 
   const finish = useCallback(() => {
     if (useAppStore.getState().intro !== 'play') return;
-    outAt.current = performance.now();
+    stage.out = performance.now();
     useAppStore.setState({ intro: 'out' });
     window.setTimeout(() => useAppStore.setState({ intro: 'off' }), OUT * 1000);
   }, []);
@@ -54,11 +50,13 @@ export function IntroOverlay() {
 
   useEffect(() => {
     const started = performance.now();
+    stage.start = started;
+    stage.out = null;
     const clock = () => (performance.now() - started) / 1000;
     const end = window.setTimeout(finish, total * 1000);
     const steps = STATUS.map((_, i) => window.setTimeout(() => setStatus(i), (total * 850 * i) / (STATUS.length - 1)));
 
-    const { volumes, muted, quality } = useSettingsStore.getState();
+    const { volumes, muted } = useSettingsStore.getState();
     const sound = new IntroSound(muted ? 0 : volumes.master * Math.sqrt(volumes.ambient), clock, reduced, setBlocked);
     // onde o som é liberado o contexto começa a correr em poucos ms; só depois disso vale pedir o toque
     const ask = window.setTimeout(() => setBlocked(sound.blocked), 350);
@@ -86,38 +84,22 @@ export function IntroOverlay() {
     window.addEventListener('pointerup', gesture);
     window.addEventListener('click', gesture);
 
-    let scene: RadarScene | null = null;
     let fallback = 0;
-    /** Roda algo da cena; se a placa falhar em qualquer ponto, entra o radar simples. */
-    const draw = <T,>(run: () => T): T | null => {
-      try {
-        return run();
-      } catch (err) {
-        console.warn('Abertura sem a mesa de radar', err);
-        scene?.dispose();
-        scene = null;
-        fallback = window.setTimeout(() => setFlat(true));
-        return null;
-      }
-    };
-    scene = draw(() => new RadarScene(stage.current!, Math.min(2, PROFILES[quality].pixelRatioCap)));
-    const resize = () => scene?.resize();
-    window.addEventListener('resize', resize);
+    // se a placa falhar em qualquer ponto, entra o radar simples
+    stage.onFail = () => (fallback = window.setTimeout(() => setFlat(true)));
+    if (stage.failed) stage.onFail();
     let raf = 0;
     let shown = '';
     const frame = () => {
       raf = requestAnimationFrame(frame);
       const t = clock();
-      const out = outAt.current === null ? 0 : Math.min(1, (performance.now() - outAt.current) / (OUT * 1000));
-      if (out > 0) sound.end();
-      const { screen } = useAppStore.getState();
-      const land = globeFraming(screen === 'menu' || screen === 'auth' ? 'hero' : 'center', window.innerWidth, window.innerHeight);
-      const f = scene && draw(() => scene!.render(t, out, reduced, land));
+      if (stage.out !== null) sound.end();
       // o azimute do feixe no canto, no lugar das coordenadas sorteadas de antes
       const deg = Math.floor((((((START_AZ + swept(t)) / TAU) * 360) % 360) + 360) % 360);
       const text = `AZ ${String(deg).padStart(3, '0')}° · RNG 240 NM`;
       if (text !== shown && readout.current) readout.current.textContent = shown = text;
-      if (!f) return;
+    };
+    stage.onFrame = (f) => {
       f.tags.forEach((tag, i) => {
         const el = tags.current[i];
         if (!el) return;
@@ -146,27 +128,26 @@ export function IntroOverlay() {
       window.removeEventListener('keydown', key);
       window.removeEventListener('pointerup', gesture);
       window.removeEventListener('click', gesture);
-      window.removeEventListener('resize', resize);
       sound.dispose();
-      scene?.dispose();
+      stage.onFrame = stage.onFail = null;
     };
   }, [finish, reduced, total]);
 
   let n = 0;
   return (
     <div
-      className={`intro-root fixed inset-0 z-[70] overflow-hidden bg-black text-white select-none ${phase === 'out' ? 'intro-out' : ''} ${reduced ? 'intro-reduced' : ''}`}
+      className={`intro-root fixed inset-0 z-[70] overflow-hidden text-white select-none ${phase === 'out' ? 'intro-out' : ''} ${reduced ? 'intro-reduced' : ''}`}
       style={{ ['--intro-out' as string]: `${OUT}s`, ['--intro-full' as string]: `${letterTime(1) + 0.25}s` } as CSSProperties}
     >
       {flat && (
         <>
+          <div className="absolute inset-0 bg-black" aria-hidden />
           <div className="intro-grid absolute inset-0" aria-hidden />
           <div className="intro-radar absolute" aria-hidden>
             <div className="intro-sweep absolute inset-0 rounded-full" />
           </div>
         </>
       )}
-      <div ref={stage} className="absolute inset-0" aria-hidden />
       <div className="intro-vignette absolute inset-0" aria-hidden />
       <div className="intro-tags absolute inset-0 hidden font-mono sm:block" translate="no" aria-hidden>
         {CONTACTS.map((c, i) => c.tag && (

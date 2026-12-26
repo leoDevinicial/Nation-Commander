@@ -2627,7 +2627,7 @@ export const FR: Dict = {
   "Uma ordem simples que funciona:": "Un ordre simple qui fonctionne :",
   "Unidade perdida: {0}": "Unité perdue : {0}",
   "Unidades inválidas": "Unités invalides",
-  "Unidades, construções, terreno e efeitos são geometrias procedurais criadas no próprio projeto. Vegetação, rochas e penhascos: Nature Kit da GoBKit (CC0). Globo: fronteiras simplificadas do Natural Earth 1:110m (domínio público), empacotadas pelo": "Unités, bâtiments, terrain et effets sont de la géométrie procédurale créée dans le projet lui-même. Végétation, rochers et falaises : Nature Kit de GoBKit (CC0). Globe : frontières simplifiées Natural Earth 1:110m (domaine public), empaquetées par",
+  "Unidades, construções, terreno e efeitos são geometrias procedurais criadas no próprio projeto. Vegetação, rochas e penhascos: Nature Kit da GoBKit (CC0). Globo e planeta do menu: relevo ETOPO1 da NOAA e fronteiras simplificadas do Natural Earth (domínio público), empacotadas pelo": "Unités, bâtiments, terrain et effets sont de la géométrie procédurale créée dans le projet lui-même. Végétation, rochers et falaises : Nature Kit de GoBKit (CC0). Globe et planète du menu : relief ETOPO1 de la NOAA et frontières simplifiées Natural Earth (domaine public), empaquetées par",
   "Universidade": "Université",
   "Universidade: muito mais conhecimento por dia que a escola": "Université : beaucoup plus de connaissance par jour que l'école",
   "Universidades públicas, bolsas e pós-graduação.": "Universités publiques, bourses et cycles supérieurs.",

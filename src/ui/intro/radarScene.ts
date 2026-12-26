@@ -1,9 +1,13 @@
-import { CONTACTS, START_AZ, TAU, contactAt, sinceHit, swept } from './radarScore.ts';
+import { COUNTRY_GEO } from '../../../shared/data/geography.ts';
+import { REDUCED_SPIN_FACTOR, SPIN, SPIN_RAMP } from '../../globe/framing.ts';
+import { CITY_FS, CITY_VS, EARTH_FS, EARTH_VS, HALO_FS, HALO_VS, PLANET_RADIUS, WORLD, WRAP, buildCities, buildEarth, loadPlanetMap, wrapOf, wrapPoint } from './planet.ts';
+import { CONTACTS, OUT, START_AZ, TAU, WORLD_AT, beamAngle, contactAt, sinceHit, swept, worldFrom } from './radarScore.ts';
 
 /**
  * Mesa de radar da abertura (`docs/ABERTURA_RADAR.md`), em WebGL 2 direto: o three.js ainda está sendo baixado quando ela toca.
  * Relevo facetado como o do jogo, que sobe do chão quando o feixe passa pela primeira vez; o brilho é o do fósforo (apaga aos
- * poucos atrás do feixe). Tudo é função do tempo recebido em `render`, sem estado: quadro perdido não atrasa nada.
+ * poucos atrás do feixe). Na saída a mesma mesa se fecha no planeta do menu (`planet.ts`), que continua sendo desenhado aqui: não há
+ * troca de cena. Tudo é função do tempo recebido em `render`, sem estado: quadro perdido não atrasa nada.
  */
 
 const PHOSPHOR = `
@@ -18,32 +22,36 @@ vec2 phosphor(vec2 p) {
 const HEAD = `#version 300 es
 precision highp float;
 uniform mat4 uVP;
-uniform float uTime, uCurve, uGrid;
-/* a mesa se curva como o planeta quando a abertura sai */
-vec3 bend(vec3 p) { return vec3(p.x, p.y - uCurve * dot(p.xz, p.xz), p.z); }
+uniform float uTime, uGrid;
+${WRAP}
+/* tudo o que está sobre a mesa acompanha o disco quando ele se fecha */
+vec3 bend(vec3 p) { return wrap(p.xz, p.y); }
 `;
 
 const FRAG = `#version 300 es
 precision highp float;
-uniform float uTime, uCurve, uGrid;
+uniform float uTime, uGrid;
 const vec3 BRASS = vec3(0.98, 0.72, 0.28);
 const vec3 STEEL = vec3(0.30, 0.47, 0.60);
 out vec4 o;
 `;
 
-const LAND_VS = `${HEAD}${PHOSPHOR}
+const LAND_VS = `${HEAD}${PHOSPHOR}${WORLD}
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec3 aBary;
 out vec3 vPos, vNormal, vBary;
-out float vRise, vDepth;
+uniform float uCalm; /* o que o feixe ainda não alcançou se deita enquanto a mesa se fecha */
+out float vRise, vDepth, vSeen;
 void main() {
   float d = phosphor(aPos.xz).y;
   /* sobe com um pequeno excesso e assenta */
   float k = clamp(d / 1.5, 0.0, 1.0);
   float rise = 1.0 - pow(1.0 - k, 3.0) * cos(k * 5.0);
   /* antes da primeira passagem o relevo está no fundo, debaixo da água */
-  vec3 p = vec3(aPos.x, mix(-0.05, aPos.y, rise), aPos.z);
+  vSeen = world(atan(aPos.x, -aPos.z));
+  /* na volta que revela o mundo, o relevo desce assim que o feixe passa */
+  vec3 p = vec3(aPos.x, mix(mix(-0.05, aPos.y, rise) * uCalm, -0.06, smoothstep(0.0, 0.55, vSeen)), aPos.z);
   vPos = vec3(aPos.x, aPos.y, aPos.z);
   vNormal = normalize(mix(vec3(0.0, 1.0, 0.0), aNormal, clamp(rise, 0.0, 1.0)));
   vBary = aBary;
@@ -54,12 +62,12 @@ void main() {
 
 const LAND_FS = `${FRAG}${PHOSPHOR}
 in vec3 vPos, vNormal, vBary;
-in float vRise, vDepth;
+in float vRise, vDepth, vSeen;
 uniform vec2 uFog;
 void main() {
   vec2 ph = phosphor(vPos.xz);
   float r = length(vPos.xz);
-  if (r > 0.985) discard;
+  if (r > 0.985 || vSeen > 0.55) discard;
   vec3 n = normalize(vNormal);
   /* luz fria de cima e a do feixe, rasante, vinda de onde ele está */
   float key = max(dot(n, normalize(vec3(-0.45, 0.75, -0.5))), 0.0);
@@ -84,21 +92,23 @@ void main() {
   /* o que ainda não foi varrido é só um fantasma; debaixo da água escurece */
   c *= mix(0.12, 1.0, vRise) * (vPos.y < 0.0 ? exp(vPos.y * 26.0) : 1.0);
   c *= uGrid * smoothstep(0.985, 0.90, r) * clamp((uFog.y - vDepth) / (uFog.y - uFog.x), 0.16, 1.0);
-  o = vec4(c, 1.0);
+  o = vec4(c * (1.0 - smoothstep(0.1, 0.55, vSeen)), 1.0);
 }`;
 
 const TABLE_VS = `${HEAD}
 layout(location = 0) in vec2 aPos;
-uniform float uDrop;
+uniform float uDrop, uLayer;
 out vec2 vP;
 out float vDepth;
 void main() {
   vP = aPos;
-  gl_Position = uVP * vec4(bend(vec3(aPos.x, uDrop, aPos.y)), 1.0);
+  /* o aro (camadas 1 e 2) não se curva: é ele que vira o anel do planeta */
+  gl_Position = uVP * vec4(uLayer > 0.5 ? vec3(aPos.x, uDrop, aPos.y) : bend(vec3(aPos.x, 0.0, aPos.y)), 1.0);
   vDepth = gl_Position.w;
 }`;
 
-const TABLE_FS = `${FRAG}${PHOSPHOR}
+const TABLE_FS = `${FRAG}${PHOSPHOR}${WORLD}
+uniform float uGlobe;
 in vec2 vP;
 in float vDepth;
 uniform vec2 uFog;
@@ -117,7 +127,7 @@ void main() {
   float fog = clamp((uFog.y - vDepth) / (uFog.y - uFog.x), 0.10, 1.0);
   /* a escala abre do centro para fora */
   float open = smoothstep(0.0, 0.12, uGrid * 1.5 - r);
-  if (uLayer > 0.5) {
+  if (uLayer > 1.5) {
     /* aro de baixo, girando devagar ao contrário: dá espessura à mesa */
     float a2 = az + uTime * 0.05;
     float t = every(a2, ${(TAU / 180).toFixed(6)}, 0.35, fa) * step(1.13, r) * step(r, 1.155);
@@ -128,6 +138,7 @@ void main() {
     return;
   }
   vec2 ph = phosphor(vP);
+  if (uLayer > 0.5 ? r < 0.982 : r >= 0.982 || world(az) > 0.0) discard;
   float inside = 1.0 - smoothstep(0.985, 0.995, r);
   /* lâmina de água: escura, com o reflexo do feixe quebrado em ondas facetadas */
   vec2 q = vP * 15.0;
@@ -145,7 +156,8 @@ void main() {
   float deg = every(az, ${(TAU / 360).toFixed(6)}, 0.15, fa) * step(1.012, r) * step(r, 1.024) * 0.35;
   deg += every(az, ${(TAU / 72).toFixed(6)}, 0.35, fa) * step(1.012, r) * step(r, 1.034) * 0.7;
   deg += every(az, ${(TAU / 12).toFixed(6)}, 0.9, fa) * step(1.012, r) * step(r, 1.046);
-  c += BRASS * (rim * (0.45 + 0.9 * ph.x) + deg * (0.32 + ph.x));
+  /* em volta do planeta o aro fica mais quieto, para não riscar o mapa */
+  c += BRASS * (rim * (0.45 + 0.9 * ph.x) * mix(1.0, 0.55, uGlobe) + deg * (0.32 + ph.x));
   /* graus, deitados na mesa */
   float v = (1.105 - r) / 0.05;
   if (v > 0.0 && v < 1.0) c += BRASS * texture(uDial, vec2(az / ${TAU.toFixed(6)} + 0.5, v)).r * (0.42 + 0.9 * ph.x);
@@ -167,22 +179,23 @@ void main() {
 
 const BEAM_VS = `${HEAD}${PHOSPHOR}
 layout(location = 0) in vec3 aPos; /* raio, altura 0..1, atraso */
+uniform float uGlobe;
 out vec3 vB;
 void main() {
   float a = uStart + uSwept - aPos.z * 0.34;
   vB = aPos;
-  vec3 p = vec3(sin(a) * aPos.x, aPos.y * 0.46 * (0.35 + 0.65 * aPos.x), -cos(a) * aPos.x);
+  vec3 p = vec3(sin(a) * aPos.x, aPos.y * mix(0.46 * (0.35 + 0.65 * aPos.x), 0.16, uGlobe), -cos(a) * aPos.x);
   gl_Position = uVP * vec4(bend(p), 1.0);
 }`;
 const BEAM_FS = `${FRAG}
 in vec3 vB;
-uniform float uSwept;
+uniform float uSwept, uGlobe;
 void main() {
   float up = pow(1.0 - vB.y, 2.2);
   float streak = 0.75 + 0.25 * sin(vB.x * 46.0 - uTime * 7.0) * sin(vB.x * 17.0 + uTime * 3.0);
   float lead = vB.z < 0.001 ? 0.40 : 0.075 * pow(1.0 - vB.z, 1.6);
   float core = vB.z < 0.001 ? exp(-vB.y * 26.0) * 0.8 : 0.0;
-  o = vec4(BRASS * (up * lead * streak + core) * smoothstep(0.0, 0.10, vB.x) * smoothstep(0.985, 0.90, vB.x) * smoothstep(0.0, 0.5, uSwept) * uGrid, 0.0);
+  o = vec4(BRASS * (up * lead * streak + core) * smoothstep(0.0, 0.10, vB.x) * smoothstep(0.985, 0.90, vB.x) * smoothstep(0.0, 0.5, uSwept) * uGrid * mix(1.0, 0.42, uGlobe), 0.0);
 }`;
 
 const FLAT_VS = `${HEAD}
@@ -194,16 +207,16 @@ const FLAT_FS = `${FRAG}in vec4 vC; void main() { o = vC; }`;
 
 const DUST_VS = `${HEAD}${PHOSPHOR}
 layout(location = 0) in vec4 aPos;
-uniform float uScale;
+uniform float uScale, uGlobe;
 out float vL;
 void main() {
   vec3 p = aPos.xyz;
   p.x += 0.03 * sin(uTime * 0.31 + aPos.w * 40.0);
   p.y = fract(p.y + uTime * 0.012 * (0.4 + aPos.w)) * 0.75;
   float ph = phosphor(p.xz).x;
-  gl_Position = uVP * vec4(bend(p), 1.0);
+  gl_Position = uVP * vec4(p, 1.0);
   gl_PointSize = uScale * (0.5 + 1.1 * aPos.w) / gl_Position.w;
-  vL = (0.06 + 0.6 * ph) * (0.4 + 0.6 * aPos.w) * sin(3.1416 * p.y / 0.75) * smoothstep(0.5, 1.1, gl_Position.w) * uGrid;
+  vL = (0.06 + 0.6 * ph) * (0.4 + 0.6 * aPos.w) * sin(3.1416 * p.y / 0.75) * smoothstep(0.5, 1.1, gl_Position.w) * uGrid * mix(1.0, 0.55, uGlobe);
 }`;
 const DUST_FS = `${FRAG}in float vL; void main() { float d = length(gl_PointCoord - 0.5); o = vec4(BRASS * vL * smoothstep(0.5, 0.1, d), 0.0); }`;
 
@@ -277,12 +290,11 @@ function buildLand(): Float32Array {
   return new Float32Array(out);
 }
 
-/** Disco em malha polar (precisa de vértices para se curvar). */
-function buildTable(radius: number): Float32Array {
+/** Coroa em malha polar (precisa de vértices para se curvar). */
+function buildTable(from: number, to: number, R: number): Float32Array {
   const out: number[] = [];
-  const R = 14;
-  const A = 72;
-  const p = (i: number, k: number) => [Math.sin((k / A) * TAU) * (i / R) * radius, Math.cos((k / A) * TAU) * (i / R) * radius];
+  const A = 96;
+  const p = (i: number, k: number) => [Math.sin((k / A) * TAU) * (from + (i / R) * (to - from)), Math.cos((k / A) * TAU) * (from + (i / R) * (to - from))];
   for (let i = 0; i < R; i++) for (let k = 0; k < A; k++) out.push(...p(i, k), ...p(i + 1, k), ...p(i + 1, k + 1), ...p(i, k), ...p(i + 1, k + 1), ...p(i, k + 1));
   return new Float32Array(out);
 }
@@ -290,7 +302,7 @@ function buildTable(radius: number): Float32Array {
 const SLICES = 14;
 function buildBeam(): Float32Array {
   const out: number[] = [];
-  const R = 12;
+  const R = 28;
   for (let s = SLICES - 1; s >= 0; s--) {
     const lag = s / SLICES;
     for (let i = 0; i < R; i++) {
@@ -304,16 +316,16 @@ function buildBeam(): Float32Array {
 // ------------------------------------------------------------------ câmera
 
 type Mat = Float32Array;
-function viewProjection(eye: number[], target: number[], fovY: number, aspect: number, shiftX: number, shiftY: number): Mat {
-  const norm = (v: number[]) => {
-    const l = Math.hypot(...v) || 1;
-    return v.map((k) => k / l);
-  };
-  const cross = (a: number[], b: number[]) => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+/** Câmera em volta da origem: `yaw` e `pitch` dizem de onde olha (pode ser de cima a pino); `roll` inclina a imagem. */
+function viewProjection(yaw: number, pitch: number, roll: number, dist: number, fovY: number, aspect: number, shiftX: number, shiftY: number): { vp: Mat; eye: number[] } {
   const dot = (a: number[], b: number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
-  const z = norm([eye[0]! - target[0]!, eye[1]! - target[1]!, eye[2]! - target[2]!]);
-  const x = norm(cross([0, 1, 0], z));
-  const y = cross(z, x);
+  const [sy, cy, sp, cp, sr, cr] = [Math.sin(yaw), Math.cos(yaw), Math.sin(pitch), Math.cos(pitch), Math.sin(roll), Math.cos(roll)];
+  const z = [sy * cp, sp, cy * cp];
+  const right = [cy, 0, -sy];
+  const up = [-sy * sp, cp, -cy * sp];
+  const x = right.map((v, i) => v * cr + up[i]! * sr);
+  const y = up.map((v, i) => v * cr - right[i]! * sr);
+  const eye = z.map((v) => v * dist);
   const f = 1 / Math.tan(fovY / 2);
   const [near, far] = [0.05, 14];
   const row = [
@@ -330,7 +342,7 @@ function viewProjection(eye: number[], target: number[], fovY: number, aspect: n
     m[c * 4 + 2] = ((far + near) / (near - far)) * vz + (c === 3 ? (2 * far * near) / (near - far) : 0);
     m[c * 4 + 3] = -vz;
   }
-  return m;
+  return { vp: m, eye };
 }
 
 const FOV = 0.72;
@@ -339,7 +351,10 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const easeOut = (k: number) => 1 - (1 - clamp01(k)) ** 3;
 const easeInOut = (k: number) => clamp01(k) ** 2 * (3 - 2 * clamp01(k));
 
-/** Onde a mesa pousa na saída: centro e raio do globo do menu (px do CSS, a partir do meio da tela). */
+/** Vista final do planeta: de onde a câmera olha (rad) e a inclinação do eixo. */
+const VIEW = { yaw: 0.25, pitch: 0.34, roll: 0.3 };
+
+/** Onde o planeta fica na tela: centro e raio (px do CSS, a partir do meio). */
 export interface Landing {
   radiusPx: number;
   offsetX: number;
@@ -353,31 +368,55 @@ export interface RadarFrame {
   beamX: number | null;
 }
 
+export interface RadarOptions {
+  maxRatio: number;
+  /** tamanho das facetas do planeta (graus) */
+  facet: number;
+  /** país do jogador (ISO alfa-3): marcado no planeta, que começa virado para ele */
+  home?: string;
+  /** "Reduzir animações" do jogo: abertura sem deslocamentos */
+  still: boolean;
+  /** planeta girando a 1/4 da velocidade (opção do jogo ou preferência do sistema) */
+  calm: boolean;
+}
+
 export class RadarScene {
   readonly canvas = document.createElement('canvas');
   private readonly gl: WebGL2RenderingContext;
   private readonly programs = new Map<string, { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }>();
   private readonly meshes = new Map<string, { vao: WebGLVertexArrayObject; buf: WebGLBuffer; count: number }>();
   private readonly dial: WebGLTexture;
+  private readonly map: WebGLTexture;
+  /** instante (relógio da cena) em que o mapa ficou pronto */
+  private mapAt: number | null = null;
+  private mapReady = false;
+  /** longitude do planeta no começo, em passos de 30° para os meridianos casarem com os raios da mesa */
+  private readonly lon0: number;
   private width = 1;
   private height = 1;
   private ratio = 1;
   private lost = false;
 
   /** Lança um erro sem WebGL 2: quem chama fica com o fundo simples. */
-  constructor(private readonly host: HTMLElement, private readonly maxRatio: number) {
-    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
+  constructor(private readonly host: HTMLElement, private readonly opts: RadarOptions) {
+    const gl = this.canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' });
     if (!gl) throw new Error('sem WebGL 2');
     this.gl = gl;
     this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     this.canvas.addEventListener('webglcontextlost', () => (this.lost = true));
+    const home = COUNTRY_GEO.find((g) => g.id === opts.home)?.capital.lon ?? -40;
+    this.lon0 = Math.round((home + 20 + 180) / 30) * (Math.PI / 6) - VIEW.yaw;
     this.program('land', LAND_VS, LAND_FS);
     this.program('table', TABLE_VS, TABLE_FS);
     this.program('beam', BEAM_VS, BEAM_FS);
     this.program('flat', FLAT_VS, FLAT_FS);
     this.program('dust', DUST_VS, DUST_FS);
+    this.program('earth', EARTH_VS(HEAD, PHOSPHOR), EARTH_FS(FRAG, PHOSPHOR));
+    this.program('city', CITY_VS(HEAD, PHOSPHOR), CITY_FS(FRAG));
+    this.program('halo', HALO_VS, HALO_FS(FRAG));
     this.mesh('land', buildLand(), [3, 3, 3]);
-    this.mesh('table', buildTable(1.3), [2]);
+    this.mesh('table', buildTable(0, 1, 22), [2]);
+    this.mesh('rim', buildTable(0.97, 1.3, 3), [2]);
     this.mesh('beam', buildBeam(), [3]);
     this.mesh('flat', new Float32Array(0), [3, 4]);
     const dust = new Float32Array(260 * 4);
@@ -387,12 +426,41 @@ export class RadarScene {
       dust.set([Math.sin(a) * r, hash(i, 3), Math.cos(a) * r, hash(i, 4)], i * 4);
     }
     this.mesh('dust', dust, [4]);
+    this.mesh('city', buildCities(opts.home), [3]);
+    // enquanto o mapa não chega, um planeta liso e grosseiro: a passagem nunca abre um buraco
+    this.mesh('earth', buildEarth(6, () => 0), [3]);
+    this.map = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.map);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+    void this.loadMap();
     this.dial = gl.createTexture();
     this.drawDial();
     // a fonte dos números pode chegar depois do primeiro quadro
     void document.fonts?.load('500 40px "JetBrains Mono"').then(() => !this.lost && this.drawDial(), () => undefined);
     host.appendChild(this.canvas);
     this.resize();
+  }
+
+  /** Mapa do mundo e malha do planeta; sem ele (rede falhou) o planeta fica só com a grade. */
+  private async loadMap(): Promise<void> {
+    try {
+      const { image, height } = await loadPlanetMap();
+      if (this.lost) return;
+      const { gl } = this;
+      gl.bindTexture(gl.TEXTURE_2D, this.map);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, image);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      image.close();
+      this.mapReady = true;
+      // a malha espera o próximo respiro para não somar com o envio da imagem no mesmo quadro
+      await new Promise((done) => window.setTimeout(done, 30));
+      if (!this.lost) this.mesh('earth', buildEarth(this.opts.facet, height), [3]);
+    } catch (err) {
+      console.warn('Planeta sem o mapa', err);
+    }
   }
 
   /** Faixa com os graus de 30 em 30 (000 = fundo da mesa), enrolada no aro pelo shader. */
@@ -457,6 +525,11 @@ export class RadarScene {
 
   private mesh(name: string, data: Float32Array, sizes: number[]): void {
     const { gl } = this;
+    const old = this.meshes.get(name);
+    if (old) {
+      gl.deleteVertexArray(old.vao);
+      gl.deleteBuffer(old.buf);
+    }
     const vao = gl.createVertexArray();
     const buf = gl.createBuffer();
     const stride = sizes.reduce((a, b) => a + b, 0);
@@ -483,72 +556,136 @@ export class RadarScene {
     const r = this.host.getBoundingClientRect();
     this.width = Math.max(1, r.width);
     this.height = Math.max(1, r.height);
-    this.ratio = Math.min(this.maxRatio, window.devicePixelRatio || 1);
+    this.ratio = Math.min(this.opts.maxRatio, window.devicePixelRatio || 1);
     this.canvas.width = Math.round(this.width * this.ratio);
     this.canvas.height = Math.round(this.height * this.ratio);
   }
 
-  /** `t` = segundos desde o começo; `out` = 0..1 da saída, em que a mesa se curva e vai para o lugar do globo (`land`); `still` = sem movimento. */
-  render(t: number, out: number, still: boolean, land: Landing): RadarFrame | null {
+  /**
+   * `t` = segundos desde o começo; `outAt` = instante em que a abertura sai (`Infinity` = ainda não): dali em diante a mesa se fecha no
+   * planeta e vai para o lugar dele na tela (`land`), onde fica girando enquanto houver menu.
+   */
+  render(t: number, outAt: number, land: Landing): RadarFrame | null {
     if (this.lost) return null;
     const { gl } = this;
+    const { still, calm } = this.opts;
     const aspect = this.width / this.height;
+    const since = Math.max(0, t - outAt);
+    const left = clamp01(since / OUT);
+    // movimento reduzido: a mesa apaga e o planeta acende já pronto, sem nada andar pela tela
+    this.canvas.style.opacity = still && left < 1 ? Math.abs(1 - 2 * left).toFixed(3) : '';
+    const out = still ? +(left >= 0.5) : left;
     const e = still ? 1 : easeOut(t / 5.4);
-    const x = still ? 0 : easeInOut(out * 1.45);
+    const x = easeInOut(out / 0.94);
+    // a esfera se fecha um pouco depois de a câmera começar a andar
+    const k = easeInOut((out - 0.04) / 0.9);
+    const globe = easeInOut((out - 0.3) / 0.6);
     // retrato: a mesa passa um pouco das laterais e fica mais de cima, para encher a altura
     const tall = clamp01((1.1 - aspect) / 0.5);
     const fit = Math.max(1, 0.98 / aspect);
-    const pitch = mix(mix(0.15, 0.47, e) + 0.3 * tall, 1.12, x);
-    const dist = mix(mix(1.8, 2.78, e) * fit, this.height / (2 * land.radiusPx * Math.tan(FOV / 2)), x);
-    const yaw = still ? 0 : mix(-0.42, 0, e) + 0.018 * Math.sin(t * 0.7) + x * 0.25;
-    const eye = [Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist];
-    const vp = viewProjection(eye, [0, 0.03, 0], FOV, aspect, mix(0, (2 * land.offsetX) / this.width, x), mix(-0.01 - 0.1 * tall, (-2 * land.offsetY) / this.height, x));
-    const curve = 0.5 * x;
+    const pitch = mix(mix(0.15, 0.47, e) + 0.3 * tall, VIEW.pitch, x);
+    const away = PLANET_RADIUS * Math.hypot(1, this.height / (2 * land.radiusPx * Math.tan(FOV / 2)));
+    // recua um pouco no meio do caminho, quando a mesa é uma cúpula alta
+    const dist = mix(mix(1.8, 2.78, e) * fit, away, x) + (still ? 0 : 0.42 * Math.sin(Math.PI * k));
+    const yaw = still ? VIEW.yaw * x : mix(-0.42, 0, e) + 0.018 * Math.sin(t * 0.7) * (1 - x) + x * VIEW.yaw;
+    const shift = [mix(0, (2 * land.offsetX) / this.width, x), mix(-0.01 - 0.1 * tall, (-2 * land.offsetY) / this.height, x)] as const;
+    const { vp, eye } = viewProjection(yaw, pitch, VIEW.roll * x, dist, FOV, aspect, ...shift);
+    const wrap = wrapOf(k);
     const grid = still ? 1 : easeOut((t - 0.05) / 1.6);
-    const sweep = swept(t);
+    // depois da passagem o ângulo volta para perto de zero: em horas de menu a placa perderia a precisão
+    const done = out >= 1;
+    const angle = still && since > 0 ? swept(outAt) + since * REDUCED_SPIN_FACTOR : beamAngle(t, outAt);
+    const sweep = done ? (angle % TAU) + 2 * TAU : angle;
+    const from = done || (still && out > 0) ? 0 : worldFrom(outAt);
+    const world = done || (still ? out > 0 : t > Math.min(WORLD_AT, outAt)) ? from : -1;
+    const spin = Math.max(0, since - SPIN_RAMP / 2 + (SPIN_RAMP / 2) * Math.exp((-2 * since) / SPIN_RAMP)) * SPIN * (calm ? REDUCED_SPIN_FACTOR : 1);
+    if (this.mapReady) this.mapAt ??= t;
     const common = (name: string) => {
       const u = this.use(name);
       gl.uniformMatrix4fv(u('uVP'), false, vp);
-      gl.uniform1f(u('uTime'), t);
-      gl.uniform1f(u('uCurve'), curve);
+      gl.uniform1f(u('uTime'), t % 3600);
+      gl.uniform4fv(u('uWrap'), wrap);
       gl.uniform1f(u('uGrid'), grid);
       gl.uniform1f(u('uSwept'), sweep);
       gl.uniform1f(u('uStart'), START_AZ);
+      gl.uniform1f(u('uWorld'), world);
+      gl.uniform1f(u('uGlobe'), globe);
+      gl.uniform1f(u('uLon'), (this.lon0 - spin) % TAU);
+      gl.uniform3f(u('uEye'), eye[0]!, eye[1]!, eye[2]!);
       gl.uniform2f(u('uFog'), dist - 0.7, dist + 1.9);
       return u;
     };
 
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(0, 0, 0, 1);
+    gl.clearColor(0, 0, 0, 0);
     gl.depthMask(true);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
+    if (globe > 0) {
+      gl.depthMask(false);
+      gl.disable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      const halo = common('halo');
+      const w = this.canvas.width / 2;
+      const h = this.canvas.height / 2;
+      gl.uniform3f(halo('uDisc'), w * (1 + shift[0]), h * (1 + shift[1]), (h * PLANET_RADIUS) / (Math.sqrt(dist * dist - PLANET_RADIUS ** 2) * Math.tan(FOV / 2)));
+      gl.uniform1f(halo('uGlow'), globe);
+      gl.bindVertexArray(null);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.depthMask(true);
+      gl.enable(gl.DEPTH_TEST);
+    }
     gl.disable(gl.BLEND);
-    common('land');
-    this.draw('land');
+    // o primeiro quadro com o mapa desenha o planeta mesmo escondido: a placa já deixa tudo pronto para a passagem
+    if (world >= 0 || (this.mapAt !== null && t - this.mapAt < 0.2)) {
+      const earth = common('earth');
+      gl.bindTexture(gl.TEXTURE_2D, this.map);
+      gl.uniform1f(earth('uLift'), mix(0.115, 0.06, k));
+      gl.uniform1f(earth('uMapOn'), this.mapAt === null ? 0 : clamp01((t - this.mapAt) / 0.6));
+      this.draw('earth');
+    }
+    // relevo inventado, mesa e contatos: só existem até a volta que revela o mundo
+    const table = out < 1;
+    if (table) {
+      const ground = common('land');
+      gl.uniform1f(ground('uCalm'), 1 - easeInOut(k / 0.42));
+      this.draw('land');
+    }
 
     // daqui em diante, cor já multiplicada: alfa 0 = só soma luz
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     const spots = CONTACTS.map((c) => ({ c, ...contactAt(c, t), age: sinceHit(c, t) }));
-    const table = common('table');
+    const disc = common('table');
     gl.bindTexture(gl.TEXTURE_2D, this.dial);
-    gl.uniform4fv(table('uHits'), new Float32Array(spots.flatMap((s) => [s.x, s.z, Math.min(99, s.age), s.c.alt])));
-    gl.uniform1f(table('uLayer'), 1);
-    gl.uniform1f(table('uDrop'), -0.09);
-    this.draw('table');
-    gl.uniform1f(table('uLayer'), 0);
-    gl.uniform1f(table('uDrop'), 0);
-    this.draw('table');
-
-    const flat = this.contacts(spots, eye);
-    const fm = this.meshes.get('flat')!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, fm.buf);
-    gl.bufferData(gl.ARRAY_BUFFER, flat, gl.DYNAMIC_DRAW);
-    fm.count = flat.length / 7;
-    common('flat');
-    this.draw('flat');
+    gl.uniform4fv(disc('uHits'), new Float32Array(spots.flatMap((s) => [s.x, s.z, Math.min(99, s.age), s.c.alt])));
+    gl.uniform1f(disc('uLayer'), 2);
+    gl.uniform1f(disc('uDrop'), -0.09);
+    this.draw('rim');
+    gl.uniform1f(disc('uLayer'), 1);
+    gl.uniform1f(disc('uDrop'), 0);
+    this.draw('rim');
+    if (table) {
+      gl.uniform1f(disc('uLayer'), 0);
+      this.draw('table');
+      const flat = this.contacts(spots, eye, 1 - clamp01(out * 3.5));
+      const fm = this.meshes.get('flat')!;
+      gl.bindBuffer(gl.ARRAY_BUFFER, fm.buf);
+      gl.bufferData(gl.ARRAY_BUFFER, flat, gl.DYNAMIC_DRAW);
+      fm.count = flat.length / 7;
+      common('flat');
+      this.draw('flat');
+    }
+    if (world >= 0) {
+      const city = common('city');
+      gl.uniform1f(city('uScale'), this.ratio * clamp01(land.radiusPx / 300 + 0.25));
+      // sem profundidade: o relevo encobriria as capitais de altitude; o lado oculto apaga no shader
+      gl.disable(gl.DEPTH_TEST);
+      this.draw('city', gl.POINTS);
+      gl.enable(gl.DEPTH_TEST);
+    }
     common('beam');
     this.draw('beam');
     const dust = common('dust');
@@ -557,9 +694,9 @@ export class RadarScene {
     gl.bindVertexArray(null);
 
     const project = (px: number, py: number, pz: number) => {
-      const y = py - curve * (px * px + pz * pz);
-      const w = vp[3]! * px + vp[7]! * y + vp[11]! * pz + vp[15]!;
-      return { x: ((vp[0]! * px + vp[4]! * y + vp[8]! * pz + vp[12]!) / w) * 0.5 + 0.5, y: 0.5 - ((vp[1]! * px + vp[5]! * y + vp[9]! * pz + vp[13]!) / w) * 0.5 };
+      const [qx, y, qz] = wrapPoint(wrap, px, pz, py);
+      const w = vp[3]! * qx + vp[7]! * y + vp[11]! * qz + vp[15]!;
+      return { x: ((vp[0]! * qx + vp[4]! * y + vp[8]! * qz + vp[12]!) / w) * 0.5 + 0.5, y: 0.5 - ((vp[1]! * qx + vp[5]! * y + vp[9]! * qz + vp[13]!) / w) * 0.5 };
     };
     const a = START_AZ + sweep;
     const far = Math.cos(a) > 0.1 && sweep > 0;
@@ -573,12 +710,12 @@ export class RadarScene {
   }
 
   /** Marcas dos contatos: dardo facetado (avião) ou casco (navio), haste até a mesa e rastro. */
-  private contacts(spots: { c: (typeof CONTACTS)[number]; x: number; z: number; age: number }[], eye: number[]): Float32Array {
+  private contacts(spots: { c: (typeof CONTACTS)[number]; x: number; z: number; age: number }[], eye: number[], fade: number): Float32Array {
     const out: number[] = [];
     for (const { c, x, z, age } of spots) {
-      if (age === Infinity) continue;
+      if (age === Infinity || fade <= 0) continue;
       const born = clamp01(age * 6);
-      const lit = (0.3 + 1.1 * Math.exp(-age * 1.5)) * born;
+      const lit = (0.3 + 1.1 * Math.exp(-age * 1.5)) * born * fade;
       const [s, k] = [Math.sin(c.heading), -Math.cos(c.heading)];
       // frente (f), lado (r) e altura (h) no rumo do contato
       const at = (f: number, r: number, h: number) => [x + s * f - k * r, c.alt + h, z + k * f + s * r];
@@ -616,6 +753,7 @@ export class RadarScene {
   }
 
   dispose(): void {
+    if (this.lost && !this.canvas.isConnected) return;
     this.lost = true;
     this.canvas.remove();
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();

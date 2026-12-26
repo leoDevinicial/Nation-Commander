@@ -2425,7 +2425,7 @@ export const ES: Dict = {
   "Uma jazida de petróleo a mais perto da base; em troca, menos solo fértil e floresta.": "Un yacimiento de petróleo más cerca de la base; a cambio, menos suelo fértil y bosque.",
   "Uma ordem simples que funciona:": "Un orden simple que funciona:",
   "Unidade perdida: {0}": "Unidad perdida: {0}",
-  "Unidades, construções, terreno e efeitos são geometrias procedurais criadas no próprio projeto. Vegetação, rochas e penhascos: Nature Kit da GoBKit (CC0). Globo: fronteiras simplificadas do Natural Earth 1:110m (domínio público), empacotadas pelo": "Las unidades, construcciones, terreno y efectos son geometrías procedurales creadas en el propio proyecto. Vegetación, rocas y acantilados: Nature Kit de GoBKit (CC0). Globo: fronteras simplificadas de Natural Earth 1:110m (dominio público), empaquetadas por",
+  "Unidades, construções, terreno e efeitos são geometrias procedurais criadas no próprio projeto. Vegetação, rochas e penhascos: Nature Kit da GoBKit (CC0). Globo e planeta do menu: relevo ETOPO1 da NOAA e fronteiras simplificadas do Natural Earth (domínio público), empacotadas pelo": "Las unidades, construcciones, terreno y efectos son geometrías procedurales creadas en el propio proyecto. Vegetación, rocas y acantilados: Nature Kit de GoBKit (CC0). Globo y planeta del menú: relieve ETOPO1 de la NOAA y fronteras simplificadas de Natural Earth (dominio público), empaquetadas por",
   "Universidade": "Universidad",
   "Universidade: muito mais conhecimento por dia que a escola": "Universidad: mucho más conocimiento por día que la escuela",
   "Universidades públicas, bolsas e pós-graduação.": "Universidades públicas, becas y posgrados.",
