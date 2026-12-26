@@ -25,6 +25,7 @@ import { contactsFor, FLAT_GROUND, VEHICLE_PROFILES, VehicleMotion, vehicleClass
 import { CargoChutes, SquadChutes } from './parachute.ts';
 import { MgRig } from './mgRig.ts';
 import { TowedRig, type TowedFrame } from './towedRig.ts';
+import { DriverRig } from './driverRig.ts';
 
 /** Corpo e arma durante o ferrolho: a arma tomba para o lado da mão, o cano cede e a cabeça levanta um pouco. */
 const BOLT_WORK = { cant: 0.13, dip: 0.05, pull: 0.012, nod: 0.05 };
@@ -928,22 +929,31 @@ export class UnitVisual {
     if (model.towed) {
       // Obuseiro Rebocado (19/12): a peça engatada atrás do caminhão, com a guarnição (`towedRig.ts`)
       const t = model.towed;
-      this.towed = new TowedRig(t.gun, t.pintle, t.tailgate, t.modern, owner, era, (l) => layerMeshes(l, owner, era, false, true));
+      this.towed = new TowedRig(t.gun, t.pintle, t.tailgate, t.modern, owner, era, (l) => layerMeshes(l, owner, era, false, true), model.size);
       this.group.add(this.towed.root);
     }
     this.muzzleLocal = new THREE.Vector3(...model.muzzle);
-    this.ring = selectionRing(UNITS[type].radius + 0.3, friendly ? '#8fe0a4' : '#ff8a7a');
+    this.ring = selectionRing(UNITS[type].radius * (model.size ?? 1) + 0.3, friendly ? '#8fe0a4' : '#ff8a7a');
     this.group.add(this.ring);
     // anel âmbar pulsante: unidade parada na instalação recebendo um pacote
-    this.refitRing = selectionRing(UNITS[type].radius + 0.55, '#f0b84a');
+    this.refitRing = selectionRing(UNITS[type].radius * (model.size ?? 1) + 0.55, '#f0b84a');
     this.group.add(this.refitRing);
     // ordem de giro: rolagem e arfagem no referencial do veículo, depois o rumo
     this.body.rotation.order = 'YZX';
     this.body.add(this.equipment);
     this.turret?.add(this.turretEquipment);
     this.buildMotion(model.motion);
+    const army = model.driver ? epochArmyOf(owner, era) : null;
+    if (model.driver && army) {
+      this.driver = new DriverRig(model.driver, army, id, (l) => layerMeshes(l, owner, tone, false, true));
+      this.body.add(this.driver.group);
+    }
+    // veículos da época ampliados (`enlarge.ts`): as peças de modernização, medidas no tamanho antigo, crescem junto
+    const size = model.size ?? 1;
+    this.equipment.scale.setScalar(size);
+    this.turretEquipment.scale.setScalar(size);
     const vehicle = UNITS[type].armor === 'vehicle';
-    this.hp = new HealthBar(vehicle ? 1.8 : 1.2, type === 'artillery' || type === 'towed_artillery' || type === 'rocket_artillery' ? 2.4 : type === 'mbt' ? 2.3 : vehicle ? 2.1 : 1.6);
+    this.hp = new HealthBar(vehicle ? 1.8 : 1.2, (type === 'artillery' || type === 'towed_artillery' || type === 'rocket_artillery' ? 2.4 : type === 'mbt' ? 2.3 : vehicle ? 2.1 : 1.6) * size);
     // a barra fina não aparece nas tropas (2.5.6): só anima por baixo da placa (`UnitPlate`)
     this.hp.suppressed = true;
     this.group.add(this.hp.group);
@@ -1943,6 +1953,7 @@ export class UnitVisual {
     this.death = { t: 0, tilt: 0.25 + Math.random() * 0.25, side: Math.random() < 0.5 ? -1 : 1 };
     this.ring.visible = false;
     this.refitRing.visible = false;
+    if (this.driver && !UNITS[this.type].naval) this.driver.group.visible = false;
     // a barra esvazia até o fim e some junto com a queda (`updateDeath`)
     this.hp.kill();
     if (this.reloadBar) this.reloadBar.group.visible = false;
@@ -2243,10 +2254,38 @@ export class UnitVisual {
         this.body.rotation.z = this.pitchTilt + rumble + this.hullPitch.x;
       }
     }
+    if (this.driver && dt > 0) this.updateDriver(dt, step);
     if (this.towed) this.updateTowed(dt, aimAngle, hpFraction);
     this.hp.set(hpFraction);
     this.hp.tick(dt, showHp, this.ring.visible);
     if (this.hp.group.visible) this.hp.face(camera);
+  }
+
+  /** Condutor à vista (veículo aberto da Grande Guerra). */
+  private driver: DriverRig | null = null;
+  private readonly driverIn = { steer: 0, speed: 0, jolt: 0 };
+  private lastLift = 0;
+  private lastLiftV = 0;
+  private lastYaw = Number.NaN;
+
+  /** O condutor vê o que o veículo faz: esterço (ou giro, nas esteiras e na lancha), velocidade e solavanco. */
+  private updateDriver(dt: number, step: number): void {
+    const f = this.driverIn;
+    const vp = this.vm?.pose;
+    f.speed = vp ? vp.speed : step / dt;
+    if (vp && !this.model.motion.treads) f.steer = vp.steer;
+    else {
+      const yaw = this.drawnFacing;
+      const rate = Number.isNaN(this.lastYaw) ? 0 : Math.atan2(Math.sin(yaw - this.lastYaw), Math.cos(yaw - this.lastYaw)) / dt;
+      this.lastYaw = yaw;
+      f.steer = THREE.MathUtils.clamp(rate * 0.9, -0.6, 0.6);
+    }
+    const y = this.group.position.y + Math.sin(this.body.rotation.z) * 0.4;
+    const v = (y - this.lastLift) / dt;
+    f.jolt = Math.abs(v) < 4 ? (v - this.lastLiftV) / dt : 0;
+    this.lastLift = y;
+    this.lastLiftV = Math.abs(v) < 4 ? v : 0;
+    this.driver!.update(dt, f);
   }
 
   /** Altura do chassi do veículo (chão + mola), mantida nos quadros sem animação. */

@@ -48,8 +48,8 @@ describe('T40 Whizbang (Segunda Grande Guerra)', () => {
     const ys = loop.path.pts.map((p) => p[1]);
     const thick = -boxOf(loop.plate).min.y;
     expect(Math.min(...ys)).toBeGreaterThan(0.03);
-    expect(Math.min(...ys)).toBeLessThan(0.06);
-    expect(Math.max(...ys) + thick).toBeLessThan(0.5);
+    expect(Math.min(...ys)).toBeLessThan(0.06 * m.size!);
+    expect(Math.max(...ys) + thick).toBeLessThan(0.5 * m.size!);
     expect(WHIZBANG_LOOP.count * WHIZBANG_LOOP.pitch).toBeCloseTo(WHIZBANG_LOOP.length, 9);
     // três truques de duas rodas por lado
     expect(m.motion.wheels.filter((w) => w.kind === 'road').map((w) => w.at.length)).toEqual([6, 6]);

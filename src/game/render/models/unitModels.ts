@@ -21,7 +21,7 @@ import { pilotMbt } from './pilotMbt.ts';
 import { pilotApc } from './pilotApc.ts';
 import { pilotArtillery, pilotMobileAa } from './pilotTracked.ts';
 import { pilotArtilleryFuture, pilotMobileAaFuture, pilotRocket, pilotRocketFuture } from './pilotTrucks.ts';
-import { PILOT_PITCH, tire, trackGear, trackIdler, trackLinks, trackRoadWheel, trackSprocket, type PilotGear, type TrackSpec } from './vehicleKit.ts';
+import { PILOT_PITCH, tire, trackGear, trackIdler, trackLinks, trackRoadWheel, trackSprocket, type DriverSeat, type PilotGear, type TrackSpec } from './vehicleKit.ts';
 import { pershing } from './epochPershing.ts';
 import { renaultFt17 } from './epochTank.ts';
 import { delaunayBelleville } from './epochArmoredCar.ts';
@@ -33,6 +33,8 @@ import { siegeHowitzer } from './epochSiegeGun.ts';
 import { fieldHowitzer, fieldTruck } from './epochFieldHowitzer.ts';
 import { minasGeraes, type MainBattery } from './epochBattleship.ts';
 import type { TrackLoop } from './trackLoop.ts';
+import { enlarge, EPOCH_VEHICLE_SIZE } from './enlarge.ts';
+import { disposeDriverModels } from '../driverRig.ts';
 import { towedClassic, towedModern, towTruckClassic, towTruckModern, disposeTowedGun, type TowedGun } from './towedGuns.ts';
 import { buildCarrier, buildCargoShip, buildFishingBoat, buildFrigateEra1, buildFrigateEra2, buildFrigateEra4, buildL402, buildMissileSubmarine, buildSubmarine } from './naval.ts';
 
@@ -80,6 +82,10 @@ export interface UnitModel {
   funnels?: V3[];
   /** Saída do escapamento no casco (motores de 1914): sopro de fumaça, forte na arrancada. */
   exhaust?: V3;
+  /** Condutor à vista de um veículo aberto (`render/driverRig.ts`). */
+  driver?: DriverSeat;
+  /** Quanto o modelo foi ampliado depois de montado (`enlarge.ts`); as peças de fora do modelo crescem junto. */
+  size?: number;
   /** Medidas do casco na água, quando o modelo tem peça que passa dele (a prancha do lanchão de desembarque). */
   waterline?: { length: number; beam: number };
   /** Caldeiras a óleo: fumaça rala. */
@@ -263,6 +269,7 @@ export function unitModel(type: UnitType, era = 1, owner?: number): UnitModel {
       throw err;
     }
     m = { ...built, motion: { ...finishRig(rig), soldiers: endSoldiers() } };
+    if (UNITS[type].armor === 'vehicle' && !UNITS[type].naval && key.includes('~w')) enlarge(m, EPOCH_VEHICLE_SIZE);
     rig = null;
     cache.set(key, m);
   }
@@ -283,6 +290,7 @@ export function disposeUnitModels(): void {
     if (m.mg) disposeMachineGun(m.mg);
   }
   cache.clear();
+  disposeDriverModels();
 }
 
 /** Roda de veículo sobre rodas, que gira inteira (pneu, cubo, porcas). */

@@ -476,6 +476,23 @@ export interface PilotGear {
   tires?: { at: V3[]; r: number; w: number }[];
 }
 
+/**
+ * Posto do condutor de um veículo aberto (26/12, `render/driverRig.ts`): onde o quadril assenta (ou fica, de pé), a escala
+ * do boneco e o que ele tem nas mãos. `wheel`: volante de centro `at`, raio `r` e aro inclinado `tilt` (0 = deitado,
+ * π/2 = em pé, de frente para quem dirige); `draw` = o volante é do rig (gira), senão já está no casco. `levers`: duas
+ * alavancas de direção com o pé em `at` (±z) e o comprimento `r`.
+ */
+export interface DriverSeat {
+  hip: V3;
+  scale: number;
+  stand?: boolean;
+  /** Inclinação do tronco para a frente, em repouso (rad). */
+  lean: number;
+  control: { kind: 'wheel' | 'levers'; at: V3; r: number; tilt: number };
+  /** Alavanca de marcha do lado direito (só com volante): o pé e o comprimento. */
+  gear?: { at: V3; r: number };
+}
+
 /** Um veículo no padrão novo: as peças do `UnitModel` (ver `unitModels.ts`) e a rodagem, que vai para o rig. */
 export interface PilotVehicle {
   hull: ModelLayers;
@@ -490,5 +507,6 @@ export interface PilotVehicle {
   launchers?: V3[];
   /** Saída do escapamento no casco (motores de 1914): sopro de fumaça, forte na arrancada. */
   exhaust?: V3;
+  driver?: DriverSeat;
   gear: PilotGear;
 }

@@ -993,3 +993,8 @@ permite uso comercial e não exige crédito (damos mesmo assim).
 | `guerra2-zero-*`, `p38-*`, `caca-mg-*` | `zero`, `zero_takeoff`, `p38`, `p38_takeoff`, `warbird_mg` |
 | `guerra2-v2-lancamento`, `v2-impacto` | `v2_launch`, `v2_impact` |
 | `guerra2-motor-*`, `thistlegorm` | laços de motor (`tracks39`, `lorry39`, `uboat39`, `destroyer39`, `battleship39`, `steamer39`, `trawler39`, `higgins`) |
+
+## Voz de rádio da Grande Guerra (26/12, 3.1.0)
+`originais/radio-1914/`: `enviadas/` são as 16 gravações do responsável (4 frases × 4 línguas, feitas no ElevenLabs); `tts-<língua>.mp3` são as demais linhas, geradas no
+ElevenLabs e recortadas pelos tempos de `cortes.json`. `python3 scripts/radio-1914.py` recorta, iguala o volume, aplica o mesmo tratamento de rádio e grava
+`public/narration/<língua>/1914-*.mp3`. Conferido por medição (volume, faixa e duração); falta o responsável ouvir. Teste em `src/test/audio.test.ts`.

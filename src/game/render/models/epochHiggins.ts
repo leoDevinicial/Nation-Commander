@@ -248,10 +248,8 @@ function well(b: PartBuilder, a: PartBuilder): void {
   a.add(new THREE.BoxGeometry(0.5, 0.022, 0.38), WHITE, { pos: [-0.64, f + 0.3, 0] });
   for (const x of [-0.8, -0.48]) box(b, 0.022, 0.028, 0.39, EDGE, [x, f + 0.301, 0]);
   for (const z of [-0.08, 0, 0.08]) box(b, 0.012, 0.12, 0.045, DARK, [-0.322, f + 0.14, z], [0, 0, 0.2]);
-  // timoneiro: console, roda e a manete
+  // timoneiro: console e a manete (a roda é dele, que a gira)
   box(b, 0.09, 0.3, 0.16, EDGE, [-0.62, f + 0.15, -0.33]);
-  b.add(new THREE.TorusGeometry(0.068, 0.009, 4, 12), IRON, { pos: [-0.685, f + 0.3, -0.33], rot: [0, PI / 2, 0.35] });
-  line(b, [-0.685, f + 0.24, -0.33], [-0.685, f + 0.36, -0.33], IRON, 0.006, 3);
   line(b, [-0.61, f + 0.3, -0.27], [-0.65, f + 0.38, -0.27], IRON, 0.008, 4);
   // guincho da rampa a boreste
   box(b, 0.15, 0.13, 0.1, EDGE, [-0.4, f + 0.2, 0.4]);
@@ -292,6 +290,8 @@ export function higgins(): HigginsModel {
     turret: null,
     turretPivot: [0, 0, 0],
     muzzle: [BOW, 0.4, 0],
+    // timoneiro de pé, com a roda do leme nas mãos
+    driver: { hip: [-0.8, FLOOR_Y + 0.27, -0.33], scale: 0.5, stand: true, lean: 0.06, control: { kind: 'wheel', at: [-0.69, FLOOR_Y + 0.31, -0.33], r: 0.068, tilt: 1.25 } },
     navLights: navLights([-0.99, 0.83, 0], -0.75, 0.44, 0.51, [-1.76, 0.43, 0]),
     // escapamento molhado, dos dois lados do espelho de popa
     funnels: [

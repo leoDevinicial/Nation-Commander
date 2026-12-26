@@ -490,3 +490,15 @@ Pedido do responsável: todos os sons que faltavam em 1939. São **gravações r
   Spitfire, os 20 mm do Wirbelwind e o Humber com calibre .50 e 37 mm, os canhões navais com o encouraçado e a artilharia da gravação.
 - **Volume:** cada um no nível percebido do som que substituiu (`python3 scripts/sfx-nivel-guerra2.py`), conferido no motor de áudio do jogo.
   Falta o responsável ouvir. Teste em `src/test/audio.test.ts`.
+
+## 30. Condutores, veículos maiores e zepelim imponente (26/12, 3.1.0)
+Pedido do responsável. Só visual: nenhuma regra, raio, alcance ou vida mudou.
+- **Condutor à vista** (`render/driverRig.ts`; peças em `driverParts`, `soldiers.ts`): Krupp-Daimler e caminhão do obuseiro (volante e alavanca de marcha), Renault FT-17
+  (duas alavancas), X-Lighter e LCVP (timoneiro de pé). Farda do país do dono, sem rosto. O modelo declara o assento em `driver` (`DriverSeat`: quadril, escala,
+  comando); veículo aberto novo entra ali, sem volante parado no desenho (o aro é da `DriverRig`, que o gira).
+  O volante segue o esterço das rodas por mola; cada mão vai com o aro até onde alcança, solta, passa por cima e pega de novo, uma de cada vez. Na arrancada a
+  direita engata a marcha. O tronco cede na curva, na arrancada e nos solavancos, e a cabeça olha para onde o carro vai (na ré, para trás).
+- **Tamanho:** `enlarge` (`models/enlarge.ts`) amplia em 1,3 (`EPOCH_VEHICLE_SIZE`) os veículos de terra da época, com todos os pontos (canos, rodas, esteiras, engate).
+  `UnitModel.size` diz a ampliação: código com medida fixa em veículo da época precisa multiplicar por ela. Navios e aviões não mudam.
+- **Zepelim:** `AIRSHIP_BIG` (1,9) no céu; a escala vem da altura (`airshipSize`), 1 no galpão e no mastro. Voa a 15,5, com volta maior sobre o alvo.
+- Testes: `src/test/motoristas.test.ts` e `zepelimEpoca.test.ts`.

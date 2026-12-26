@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AudioService, DEFAULT_VOLUMES, ENGINE_CLASSES, EPOCH_FILE, EXTRA_SAMPLES, MUSIC_CEIL, MUSIC_LEVEL, MUSIC_SETS, PRODUCTION_SOUND, SAMPLES, TRACKS, combatPost, musicPathGain, nextTrack, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
+import { AudioService, DEFAULT_VOLUMES, ENGINE_CLASSES, EPOCH_ANNOUNCE, epochRadioFiles, EPOCH_FILE, EXTRA_SAMPLES, MUSIC_CEIL, MUSIC_LEVEL, MUSIC_SETS, PRODUCTION_SOUND, SAMPLES, TRACKS, combatPost, musicPathGain, nextTrack, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
 import { parseSettings, type Settings } from '../state/useSettingsStore.ts';
 
 const L = { x: 50, y: 50, dist: 30, yaw: 0 };
@@ -72,6 +72,13 @@ describe('áudio contextual (Fase 7)', () => {
       const set = SAMPLES[k]!;
       for (const f of (Array.isArray(set) ? set : [set]).flatMap((x) => x.files)) expect(EPOCH_FILE.test(f), `${k}: ${f}`).toBe(false);
     }
+  });
+
+  it('Grande Guerra: toda fala do rádio e todo aviso do modo tem gravação nas quatro línguas', () => {
+    const files = [...(['move', 'attack', 'select', 'ready', 'built'] as const).flatMap(epochRadioFiles), ...[...EPOCH_ANNOUNCE].map((id) => `1914-aviso-${id}`)];
+    expect(files).toHaveLength(24);
+    const made = new Set(Object.keys(import.meta.glob('/public/narration/*/1914-*.mp3')));
+    for (const l of ['pt', 'en', 'es', 'fr']) for (const f of files) expect(made.has(`/public/narration/${l}/${f}.mp3`), `${l}/${f}`).toBe(true);
   });
 
   it('sem contexto de áudio (antes do primeiro gesto) nada quebra', () => {

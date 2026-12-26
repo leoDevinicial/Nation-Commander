@@ -4,7 +4,7 @@ import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { Terrain } from '../../../shared/sim/config.ts';
 import { Random } from '../../../shared/sim/Random.ts';
 import type { MapData } from '../../../shared/sim/types.ts';
-import { windUniforms, withFog } from './materials.ts';
+import { epochUniforms, gradeGlsl, windUniforms, withFog } from './materials.ts';
 import { createWater, groundHeightTexture, groundTexel, shoreTexture, type WaterHandle, type WaterReflection } from './Water.ts';
 import { asphaltTexture, dirtTexture, grassTexture, rockTexture } from './textures.ts';
 import { C, PartBuilder } from './models/kit.ts';
@@ -20,7 +20,7 @@ import { mergeOilPools, oilPoolGeometry, oilPoolMaterial } from './oilPool.ts';
 import { DESERT_GROUND_GLSL, DESERT_NOISE_GLSL, DESERT_SEA, desertDecor, desertNoiseTexture, oasisWeights, oilClearance } from './desertScape.ts';
 import { SAND_COLOR_GLSL, SAND_COMMON_GLSL, SAND_NORMAL_GLSL, SandField } from './sandField.ts';
 import { bedTargets, surfaceAt, type GroundGrid } from './roadBed.ts';
-import { climateSplat, edgeSea, groundClimate, outerSea, type GroundClimate } from './europeGround.ts';
+import { climateSplat, groundClimate, OUTER_EXT, OUTER_GLSL, outerFogRead, outerGround, type GroundClimate } from './europeGround.ts';
 import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModifier.js';
 
 /** Tom aplicado sobre a textura de cada terreno (1 = textura pura). */
@@ -156,8 +156,13 @@ function groundMaterial(
       .replace('#include <common>', '#include <common>\nattribute float aSand;\nvarying float vSand;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSand = aSand;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSand;');
+    // mapa Europa: o mesmo material cobre o chão de fora, que lê o solo e a névoa da borda mais próxima
+    if (climate)
+      shader.fragmentShader = outerFogRead(shader.fragmentShader)
+        .replace('#include <common>', '#include <common>\n' + OUTER_GLSL)
+        .replace('texture2D(uSplat, vFogXZ / uMapSize)', 'texture2D(uSplat, outerPoint(vFogXZ, uMapSize).xy / uMapSize)');
   };
-  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v8-desert' : 'nc-ground-v5');
+  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v8-desert' : climate ? 'nc-ground-v6-outer' : 'nc-ground-v5');
   // células que mudaram de terreno durante a partida (estradas construídas pelos jogadores)
   const repaint = (cells: readonly number[], look?: (i: number) => Terrain | undefined) => {
     for (const i of cells) paint(i, look?.(i));
@@ -170,7 +175,7 @@ function groundMaterial(
  * Relevo além dos limites do mapa: planície que sobe em morros e montanhas, desaparecendo na
  * neblina do horizonte. Só cenário — fora da área jogável.
  */
-function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispose: () => void }[], desert = false, climate: GroundClimate | null = null): THREE.Object3D {
+function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispose: () => void }[], desert = false): THREE.Object3D {
   const W = map.width * map.cellSize;
   const H = map.height * map.cellSize;
   const ext = 260;
@@ -201,11 +206,7 @@ function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispos
     const dz = Math.max(0, -z, z - H);
     const d = Math.hypot(dx, dz);
     const rise = THREE.MathUtils.smoothstep(d, 6, 120);
-    let h = d <= 0.01 ? -1.2 : rise * (8 + 60 * n(x, z) * n(x * 1.7, z * 1.7)) + (n(x * 4, z * 4) - 0.5) * 1.5 * rise - 0.3;
-    // mapa Europa: onde a borda é mar, o cenário continua o fundo d'água; onde é terra, morros baixos
-    // (a primeira fileira de dentro já sobe à altura da borda: senão a água de fora aparecia entre o mapa e a terra)
-    const inner = Math.max(-x, x - W, -z, z - H);
-    if (climate && inner > -(W + ext * 2) / seg - 1) h = THREE.MathUtils.lerp(d > 0.01 ? (h + 0.3) * 0.3 - 0.1 : -0.12, -3, THREE.MathUtils.smoothstep(edgeSea(map, x, z), 0.1, 0.6));
+    const h = d <= 0.01 ? -1.2 : rise * (8 + 60 * n(x, z) * n(x * 1.7, z * 1.7)) + (n(x * 4, z * 4) - 0.5) * 1.5 * rise - 0.3;
     pos.setY(i, h);
     const rocky = THREE.MathUtils.smoothstep(h, 14, 32);
     if (desert) {
@@ -218,25 +219,19 @@ function buildSkirt(map: MapData, quality: 'low' | 'high', disposables: { dispos
       colors[i * 3 + 1] = 0.6 + rocky * 0.3;
       colors[i * 3 + 2] = 0.48 + rocky * 0.44;
     }
-    if (climate) {
-      const c = new THREE.Color(colors[i * 3]!, colors[i * 3 + 1]!, colors[i * 3 + 2]!);
-      climate.tint(c, x, z, true);
-      // a textura daqui é só de grama: no sul, o tom puxa mais para a terra
-      const { dry } = climate.at(THREE.MathUtils.clamp(x, 0, W), THREE.MathUtils.clamp(z, 0, H));
-      c.lerp(new THREE.Color(1.78, 0.79, 0.82), dry * 0.9);
-      c.toArray(colors, i * 3);
-    }
     uv.setXY(i, x * 0.05, z * 0.05);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: desert ? dirtTexture(quality === 'high' ? 512 : 256) : grassTexture(quality === 'high' ? 512 : 256), roughness: 1, metalness: 0, envMapIntensity: 0.3 });
   // 20/12: a mesma grama de dentro do mapa, com 35% menos brilho do sol
-  if (!desert) {
-    mat.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.65; reflectedLight.indirectSpecular *= 0.65;');
-    };
-  }
+  mat.onBeforeCompile = (shader) => {
+    if (!desert) shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.65; reflectedLight.indirectSpecular *= 0.65;');
+    // 26/12: na Grande Guerra o cenário de fora perde cor junto com o mapa (no jogo normal nada muda)
+    shader.uniforms.uEpoch = epochUniforms.uEpoch;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uEpoch;').replace('#include <dithering_fragment>', `#include <dithering_fragment>\nif (uEpoch > 0.0) ${gradeGlsl()}`);
+  };
+  mat.customProgramCacheKey = () => (desert ? 'nc-skirt-v2-desert' : 'nc-skirt-v2');
   const mesh = chunkedMesh(geo, mat, 110, 0.5, (m) => {
     m.receiveShadow = true;
     m.renderOrder = BACKDROP_ORDER.skirt;
@@ -443,7 +438,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   ground.name = 'ground';
   group.add(ground);
   disposables.push(geo, groundMat, { dispose: () => disposeChunks(ground) });
-  group.add(buildSkirt(map, quality, disposables, desert, climate));
+  if (!climate) group.add(buildSkirt(map, quality, disposables, desert));
 
   // alturas do chão para a água: profundidade real, ondas calmas no raso e margem sem corte
   const heights = new Float32Array(pos.count);
@@ -454,11 +449,21 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   disposables.push(shore);
   // onde há água (25/12): fora do quadro, nem ela nem o reflexo são desenhados; o reflexo desenha só o pedaço dela (26/12). Com
   // ondas na malha (Ultra) a água sobe e avança sobre a margem: a caixa de cada bloco vai além
-  const wet = new WetBlocks(heights, map.width * sub + 1, map.height * sub + 1, map.cellSize / sub, WATER.level, 4 * sub, waves ? { up: 1, out: 3 } : null);
+  const wet = new WetBlocks(heights, map.width * sub + 1, map.height * sub + 1, map.cellSize / sub, WATER.level, 4 * sub, waves ? { up: 1, out: 3 } : null, climate ? 40 : 0);
   const water = createWater(W, H, reflection, { waves, ground: groundHeights, shore, reflectionSize: cinematic ? 1024 : ultra ? 768 : 512, palette: desert ? DESERT_SEA : undefined, wetAt: (x0, z0, x1, z1) => wet.touches(x0, z0, x1, z1) });
   water.setSeen((pv) => wet.screenRect(pv));
   group.add(water.mesh);
-  if (climate) group.add(outerSea(W, H, water.mesh.position.y, disposables));
+  if (climate) {
+    // além da borda: o mesmo chão e o mesmo mar, com o mesmo material (26/12)
+    const outGeo = outerGround(map, { nx: map.width * sub + 1, nz: map.height * sub + 1, step: map.cellSize / sub, heights, colors, sand }, quality === 'high');
+    const out = chunkedMesh(outGeo, groundMat, 110, 0.5, (m) => {
+      m.receiveShadow = true;
+      m.renderOrder = BACKDROP_ORDER.skirt;
+    });
+    out.name = 'outer-ground';
+    group.add(out, water.outer(OUTER_EXT));
+    disposables.push(outGeo, { dispose: () => disposeChunks(out) });
+  }
   disposables.push(water);
 
   // leito das estradas (16/12, 1.8.38): a malha guarda a altura original (`heights`) e a de agora (`live`); a estrada,

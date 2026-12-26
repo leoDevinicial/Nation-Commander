@@ -51,6 +51,8 @@ export default function EpochCountdown({ epoch, quiet, turning }: { epoch: 1 | 2
   // a volta da guerra só é anunciada a quem viu a trégua
   if (seen !== phase) {
     setSeen(phase);
+    if (seen === 'mobilize' && phase === 'war') queueMicrotask(() => audio.announce('war_back'));
+    if (seen === 'far' && phase === 'notice' && tick - EPOCH_CLOCK.noticeTick < 10 * TICK_RATE) queueMicrotask(() => audio.announce('armistice'));
     if (seen === 'mobilize' && phase === 'war') queueMicrotask(() => useHudStore.getState().pushWorldAlert({ icon: 'war', tone: 'bad', title: '1939', text: say(CLOCK_LABELS.back, lang) }));
   }
 

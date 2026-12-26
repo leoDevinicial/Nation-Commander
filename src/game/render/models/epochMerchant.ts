@@ -4,6 +4,7 @@ import { layers, type PartBuilder } from './kit.ts';
 import { bridgeWindows, done, navLights, type ShipModel } from './naval.ts';
 import { canvas, deckPaint, frustum, hullBand, hullPaint, line, shipHull, steel, type HullShape, type Lines, type V3 } from './navalKit.ts';
 import { box, cyl } from './soldierPrims.ts';
+import type { DriverSeat } from './vehicleKit.ts';
 
 /**
  * Navios de serviço da Primeira Grande Guerra (23/12, `docs/VEICULOS_EPOCA.md`, seção 13), iguais para todos os países:
@@ -14,7 +15,7 @@ import { box, cyl } from './soldierPrims.ts';
  *
  * A cor da nação fica em faixas de chaminé, filetes do costado e lona. Sem bandeira, nome, número nem símbolo.
  */
-export type ServiceShip = ShipModel & { funnels: V3[]; oilFired?: boolean; waterline: { length: number; beam: number } };
+export type ServiceShip = ShipModel & { funnels: V3[]; oilFired?: boolean; waterline: { length: number; beam: number }; driver?: DriverSeat };
 
 const PI = Math.PI;
 const WHITE = '#ffffff';
@@ -477,9 +478,8 @@ export function xLighter(): ServiceShip {
   }
   box(b, 0.012, 0.2, 0.31, PLATE, [-0.6, cy + 0.1, 0]);
   box(g, 0.006, 0.025, 0.2, WHITE, [-0.592, cy + 0.155, 0]);
-  // coluna do leme e a roda
-  cyl(b, 0.014, 0.02, 0.11, FIT, [-0.75, cy + 0.055, 0], undefined, 6);
-  b.add(new THREE.TorusGeometry(0.05, 0.007, 4, 10), TIMBER, { pos: [-0.72, cy + 0.12, 0], rot: [0, PI / 2, 0] });
+  // coluna do leme (a roda é do timoneiro, que a gira)
+  cyl(b, 0.011, 0.018, 0.17, FIT, [-0.715, cy + 0.085, 0], undefined, 6);
   // toldo na cor da nação sobre o porão, à frente do posto (a lona clara da foto)
   const ty = D + 0.25;
   for (const x of [-0.42, 0.04]) for (const s of [1, -1]) line(b, [x, D, s * 0.23], [x, ty, s * 0.23], FIT, 0.008, 4);
@@ -531,6 +531,8 @@ export function xLighter(): ServiceShip {
     turret: null,
     turretPivot: [0, 0, 0],
     muzzle: [1.8, D, 0],
+    // timoneiro de pé atrás das chapas, com a roda do leme
+    driver: { hip: [-0.8, cy + 0.151, 0], scale: 0.28, stand: true, lean: 0.05, control: { kind: 'wheel', at: [-0.735, cy + 0.17, 0], r: 0.042, tilt: 1.3 } },
     navLights: navLights([mx, D + 0.84, 0], -0.7, cy + 0.17, 0.17, [H.sternX - 0.13, D + 0.04, 0]),
     funnels: [[-0.98, ey + 0.23, 0]],
     oilFired: true,

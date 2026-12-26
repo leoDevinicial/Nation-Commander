@@ -1,0 +1,410 @@
+{
+ "pt": [
+  [
+   0.23,
+   1.56,
+   "Entendido, a caminho."
+  ],
+  [
+   2.72,
+   4.02,
+   "Positivo, movendo."
+  ],
+  [
+   5.12,
+   7.52,
+   "Copiado, em deslocamento."
+  ],
+  [
+   7.84,
+   10.12,
+   "Alvo confirmado, atacando!"
+  ],
+  [
+   10.72,
+   12.76,
+   "Entendido, abrindo fogo!"
+  ],
+  [
+   13.36,
+   14.92,
+   "Engajando o inimigo!"
+  ],
+  [
+   15.52,
+   17.16,
+   "Às ordens, comandante."
+  ],
+  [
+   17.669,
+   19.32,
+   "Tropa em posição."
+  ],
+  [
+   19.6,
+   21.16,
+   "Aguardando ordens."
+  ],
+  [
+   21.806,
+   23.96,
+   "Construção finalizada, comandante."
+  ],
+  [
+   24.48,
+   27.08,
+   "Grande projeto concluído, comandante!"
+  ],
+  [
+   27.6,
+   30.28,
+   "Grande projeto concluído, míssil vê-dois!"
+  ],
+  [
+   30.8,
+   32.52,
+   "Pesquisa concluída."
+  ],
+  [
+   33.097,
+   35.32,
+   "Comandante, estamos sob ataque!"
+  ],
+  [
+   36.034,
+   38.88,
+   "Contato estabelecido com uma nova nação."
+  ],
+  [
+   38.96,
+   41.2,
+   "Declararam guerra contra nós!"
+  ],
+  [
+   41.737,
+   43.88,
+   "Recebemos uma proposta de pacto."
+  ],
+  [
+   44.32,
+   46.72,
+   "O caixa do país está no vermelho."
+  ],
+  [
+   47.257,
+   49.88,
+   "Atenção, o armistício se aproxima."
+  ],
+  [
+   50.32,
+   53.12,
+   "A guerra recomeçou, todos aos seus postos!"
+  ]
+ ],
+ "en": [
+  [
+   0.086,
+   1.646,
+   "Understood, moving out."
+  ],
+  [
+   2.806,
+   4.286,
+   "Very good, on our way."
+  ],
+  [
+   5.366,
+   6.906,
+   "Affirmative, advancing."
+  ],
+  [
+   7.926,
+   9.833,
+   "Target confirmed, attacking!"
+  ],
+  [
+   10.646,
+   12.553,
+   "Understood, opening fire!"
+  ],
+  [
+   13.366,
+   14.526,
+   "Engaging the enemy!"
+  ],
+  [
+   15.526,
+   16.766,
+   "At your orders, Commander."
+  ],
+  [
+   17.766,
+   19.446,
+   "Troops in position."
+  ],
+  [
+   19.899,
+   20.766,
+   "Awaiting orders."
+  ],
+  [
+   21.686,
+   23.086,
+   "Building finished, Commander."
+  ],
+  [
+   24.006,
+   25.846,
+   "Great project complete, Commander!"
+  ],
+  [
+   26.846,
+   28.966,
+   "Great project complete, V-2 missile!"
+  ],
+  [
+   29.926,
+   31.193,
+   "Research complete."
+  ],
+  [
+   32.006,
+   33.633,
+   "Commander, we are under attack!"
+  ],
+  [
+   34.566,
+   36.713,
+   "Contact established with a new nation."
+  ],
+  [
+   37.686,
+   39.273,
+   "War has been declared on us!"
+  ],
+  [
+   40.113,
+   41.873,
+   "We have received a pact proposal."
+  ],
+  [
+   42.846,
+   44.873,
+   "The national treasury is in the red."
+  ],
+  [
+   45.966,
+   48.153,
+   "Attention, the armistice is approaching."
+  ],
+  [
+   49.086,
+   51.846,
+   "War has resumed, all men to their posts!"
+  ]
+ ],
+ "es": [
+  [
+   0.086,
+   1.646,
+   "Entendido, en camino."
+  ],
+  [
+   2.886,
+   4.366,
+   "Recibido, avanzando."
+  ],
+  [
+   5.446,
+   7.166,
+   "Afirmativo, nos movemos."
+  ],
+  [
+   8.139,
+   10.206,
+   "¡Objetivo confirmado, atacando!"
+  ],
+  [
+   11.206,
+   12.986,
+   "¡Recibido, abriendo fuego!"
+  ],
+  [
+   13.926,
+   15.146,
+   "¡Atacando al enemigo!"
+  ],
+  [
+   16.006,
+   17.406,
+   "A sus órdenes, comandante."
+  ],
+  [
+   18.246,
+   19.326,
+   "Tropa en posición."
+  ],
+  [
+   20.166,
+   21.306,
+   "Esperando órdenes."
+  ],
+  [
+   22.166,
+   24.286,
+   "Construcción finalizada, comandante."
+  ],
+  [
+   24.726,
+   26.846,
+   "¡Gran proyecto completado, comandante!"
+  ],
+  [
+   27.659,
+   30.326,
+   "¡Gran proyecto completado, misil uve dos!"
+  ],
+  [
+   30.726,
+   32.576,
+   "Investigación completada."
+  ],
+  [
+   32.646,
+   34.406,
+   "¡Comandante, nos atacan!"
+  ],
+  [
+   35.069,
+   37.455,
+   "Contacto establecido con una nueva nación."
+  ],
+  [
+   37.517,
+   39.126,
+   "¡Nos han declarado la guerra!"
+  ],
+  [
+   39.526,
+   41.866,
+   "Hemos recibido una propuesta de pacto."
+  ],
+  [
+   42.006,
+   44.656,
+   "La caja del país está en números rojos."
+  ],
+  [
+   44.726,
+   47.216,
+   "Atención, se acerca el armisticio."
+  ],
+  [
+   47.286,
+   49.766,
+   "¡La guerra ha vuelto, todos a sus puestos!"
+  ]
+ ],
+ "fr": [
+  [
+   0.163,
+   1.443,
+   "Bien reçu, en route."
+  ],
+  [
+   2.483,
+   3.863,
+   "Compris, nous avançons."
+  ],
+  [
+   4.963,
+   6.363,
+   "Affirmatif, en mouvement."
+  ],
+  [
+   7.443,
+   9.463,
+   "Cible confirmée, à l'attaque !"
+  ],
+  [
+   10.083,
+   11.943,
+   "Compris, ouvrons le feu !"
+  ],
+  [
+   12.35,
+   13.903,
+   "Nous engageons l'ennemi !"
+  ],
+  [
+   14.243,
+   15.603,
+   "À vos ordres, commandant."
+  ],
+  [
+   16.003,
+   17.483,
+   "Troupe en position."
+  ],
+  [
+   17.683,
+   19.123,
+   "En attente d'ordres."
+  ],
+  [
+   19.363,
+   21.323,
+   "Construction achevée, commandant."
+  ],
+  [
+   21.443,
+   23.613,
+   "Grand projet terminé, commandant !"
+  ],
+  [
+   23.683,
+   26.173,
+   "Grand projet terminé, missile V deux !"
+  ],
+  [
+   26.243,
+   27.693,
+   "Recherche terminée."
+  ],
+  [
+   27.763,
+   29.693,
+   "Commandant, nous sommes attaqués !"
+  ],
+  [
+   29.763,
+   32.093,
+   "Contact établi avec une nouvelle nation."
+  ],
+  [
+   32.163,
+   33.853,
+   "On nous a déclaré la guerre !"
+  ],
+  [
+   33.923,
+   36.173,
+   "Nous avons reçu une proposition de pacte."
+  ],
+  [
+   36.243,
+   38.253,
+   "Le trésor national est dans le rouge."
+  ],
+  [
+   38.323,
+   40.413,
+   "Attention, l'armistice approche."
+  ],
+  [
+   40.483,
+   42.563,
+   "La guerre a repris, tous à vos postes !"
+  ]
+ ]
+}

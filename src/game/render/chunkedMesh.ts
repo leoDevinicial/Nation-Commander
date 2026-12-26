@@ -55,7 +55,7 @@ export class WetBlocks {
   private readonly pv = new THREE.Matrix4();
 
   /** `rise`: o quanto a água ainda pode subir acima do nível e quanto avança sobre a margem (malha de ondas). */
-  constructor(heights: ArrayLike<number>, nx: number, nz: number, step: number, level: number, blockSteps: number, rise: { up: number; out: number } | null = null) {
+  constructor(heights: ArrayLike<number>, nx: number, nz: number, step: number, level: number, blockSteps: number, rise: { up: number; out: number } | null = null, rim = 0) {
     const wetBelow = level + (rise ? 0.15 : 0.02);
     for (let bz = 0; bz < nz - 1; bz += blockSteps)
       for (let bx = 0; bx < nx - 1; bx += blockSteps) {
@@ -66,6 +66,9 @@ export class WetBlocks {
             if (heights[z * nx + x]! < wetBelow) {
               box.expandByPoint(new THREE.Vector3((x - 1) * step, level, (z - 1) * step));
               box.expandByPoint(new THREE.Vector3((x + 1) * step, level, (z + 1) * step));
+              // mapa Europa: na borda, a água segue `rim` para fora
+              if (rim && (x === 0 || z === 0 || x === nx - 1 || z === nz - 1))
+                box.expandByPoint(new THREE.Vector3(x === 0 ? -rim : x === nx - 1 ? x * step + rim : x * step, level, z === 0 ? -rim : z === nz - 1 ? z * step + rim : z * step));
             }
         if (box.isEmpty()) continue;
         if (rise) box.expandByVector(new THREE.Vector3(rise.out, rise.up, rise.out));

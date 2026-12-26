@@ -87,8 +87,8 @@ describe('Flakpanzer IV Wirbelwind (Segunda Grande Guerra)', () => {
     const ys = loop.path.pts.map((p) => p[1]);
     const thick = -boxOf(loop.plate).min.y;
     expect(Math.min(...ys)).toBeGreaterThan(0.03);
-    expect(Math.min(...ys)).toBeLessThan(0.06);
-    expect(Math.max(...ys) + thick).toBeLessThan(0.501);
+    expect(Math.min(...ys)).toBeLessThan(0.06 * m.size!);
+    expect(Math.max(...ys) + thick).toBeLessThan(0.501 * m.size!);
     expect(WIRBELWIND_LOOP.count * WIRBELWIND_LOOP.pitch).toBeCloseTo(WIRBELWIND_LOOP.length, 9);
     // oito rodas de apoio por lado
     expect(m.motion.wheels.filter((w) => w.kind === 'road').map((w) => w.at.length)).toEqual([8, 8]);
@@ -108,7 +108,7 @@ describe('Flakpanzer IV Wirbelwind (Segunda Grande Guerra)', () => {
     for (let i = 0; i < 4; i++) {
       v.fireGun(at, dir);
       expect(Math.abs(dir.y)).toBeLessThan(0.1);
-      seen.add(`${at.z > 0},${at.y > 0.855}`);
+      seen.add(`${at.z > 0},${at.y > 0.855 * v.model.size!}`);
     }
     expect(seen.size).toBe(4);
     for (const g of v.model.guns!) expect(g.muzzle[0]).toBeGreaterThanOrEqual(boxOf(g.layers.body).max.x);

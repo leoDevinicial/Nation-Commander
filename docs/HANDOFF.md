@@ -27,10 +27,10 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
-**26/12 (depois da 3.0.3, NÃO publicado):** volta direta à partida em até 10 min e registro de cada queda na hora
-(`docs/QUEDAS_E_RECONEXAO.md`, última seção), na `claude/dazzling-curie-0q7db1`. Falta: subir a versão, a novidade nos quatro idiomas e publicar quando o usuário pedir.
-Também não publicados: mapa-múndi das duas guerras fluido (`docs/GRANDE_GUERRA_INTERFACE.md`, "Mapa fluido"; falta sentir em placa real e em celular) e prédios de frente para a
-estrada em todos os modos (`docs/ARQUITETURA_EPOCA.md`, última seção).
+**26/12 (3.1.0):** publicada por ordem do responsável, a partir da `claude/dazzling-curie-0q7db1`. Volta direta em até 10 min e registro de cada queda
+(`docs/QUEDAS_E_RECONEXAO.md`), mapa-múndi das duas guerras fluido, prédios de frente para a estrada, otimização (`docs/OTIMIZACAO_26_12.md`), três Panzerschreck, voz de rádio de
+1914, condutores nos veículos abertos, veículos 30% maiores, zepelim quase duas vezes maior (`docs/VEICULOS_EPOCA.md`, seção 30) e borda do mapa Europa
+(`docs/MAPA_EUROPA.md`). Falta conferir em placa de vídeo real e em celular, e o responsável ouvir as vozes.
 
 **26/12 (3.0.3):** publicada por ordem do responsável, a partir da branch `claude/dazzling-curie-0q7db1`. A intro virou uma mesa de radar em 3D com som, que se fecha no planeta do menu, agora
 cartográfico e nas mesmas cores, em todas as telas fora da partida (`docs/ABERTURA_RADAR.md`, `docs/PLANETA_CARTOGRAFICO.md`).

@@ -631,8 +631,18 @@ const RADIO_EVERY: Record<RadioReply, number> = { move: 0, attack: 0, select: 6,
  * Avisos falados do assessor (08/11, voz do narrador do tutorial) junto dos alertas grandes da tela:
  * `public/narration/<idioma>/aviso-<id>.mp3`. Cada um tem um intervalo mínimo (s) para não repetir em sequência.
  */
-export type AnnounceId = 'research' | 'attack' | 'era' | 'contact' | 'war_us' | 'nuclear_ours' | 'nuclear_other' | 'project' | 'satellite' | 'pact_offer' | 'cash' | 'tsunami';
-const ANNOUNCE_EVERY: Record<AnnounceId, number> = { research: 4, attack: 45, era: 10, contact: 8, war_us: 10, nuclear_ours: 10, nuclear_other: 30, project: 10, satellite: 10, pact_offer: 20, cash: 180, tsunami: 10 };
+export type AnnounceId = 'research' | 'attack' | 'era' | 'contact' | 'war_us' | 'nuclear_ours' | 'nuclear_other' | 'project' | 'satellite' | 'pact_offer' | 'cash' | 'tsunami' | EpochAnnounceId;
+/** Avisos que só a Grande Guerra tem: os Grandes Projetos dela e a passagem de 1918 para 1939. */
+export type EpochAnnounceId = 'project_zeppelin' | 'project_v2' | 'armistice' | 'war_back';
+const ANNOUNCE_EVERY: Record<AnnounceId, number> = { research: 4, attack: 45, era: 10, contact: 8, war_us: 10, nuclear_ours: 10, nuclear_other: 30, project: 10, satellite: 10, pact_offer: 20, cash: 180, tsunami: 10, project_zeppelin: 10, project_v2: 10, armistice: 60, war_back: 60 };
+/**
+ * Rádio da Grande Guerra (26/12, `scripts/radio-1914.py`): no modo, toda fala (resposta das tropas e avisos) sai pelo
+ * telégrafo sem fio de 1917, nas quatro línguas: `public/narration/<idioma>/1914-<fala>.mp3`. O que não está aqui
+ * (nuclear, satélite...) não existe no modo.
+ */
+export const EPOCH_ANNOUNCE: ReadonlySet<AnnounceId> = new Set<AnnounceId>(['research', 'attack', 'contact', 'war_us', 'project', 'project_zeppelin', 'project_v2', 'pact_offer', 'cash', 'armistice', 'war_back']);
+const EPOCH_RADIO: Record<RadioReply, number> = { move: 3, attack: 3, select: 3, ready: 2, built: 2 };
+export const epochRadioFiles = (kind: RadioReply): string[] => Array.from({ length: EPOCH_RADIO[kind] }, (_, i) => `1914-${RADIO_FILE[kind][0]}-${i + 1}`);
 // uns 3 dB acima da energia do anúncio mundial gravado (`calibrar.cjs`): a fala fica clara sem gritar
 const RADIO_GAIN = 0.3;
 /** Fala da tripulação do tanque sob ataque: intervalo mínimo (s) e chance em cada ataque depois dele. */
@@ -1316,6 +1326,7 @@ export class AudioService {
   private loadSamples(): void {
     const ctx = this.ctx;
     if (!ctx || typeof fetch === 'undefined') return;
+    if (this.epochSounds) this.loadEpochRadio();
     const names = new Set([...Object.values(SAMPLES).flatMap((s) => (Array.isArray(s) ? s : [s]).flatMap((x) => x.files)), ...EXTRA_SAMPLES]);
     for (const name of names) {
       if (this.sampleAsked.has(name) || (!this.epochSounds && EPOCH_FILE.test(name))) continue;
@@ -1334,6 +1345,36 @@ export class AudioService {
         })
         .catch(() => this.sampleBufs.set(name, null));
     }
+  }
+
+  /** Rádio da Grande Guerra no idioma da tela: as respostas das tropas já decodificadas (os avisos baixam ao tocar). */
+  private epochRadio = new Map<string, AudioBuffer>();
+  private loadEpochRadio(): void {
+    if (!this.ctx || typeof fetch === 'undefined') return;
+    for (const kind of Object.keys(EPOCH_RADIO) as RadioReply[])
+      for (const f of epochRadioFiles(kind)) {
+        const key = `${this.spokenLang}/${f}`;
+        if (this.narrationBufs.has(key)) continue;
+        void this.narrationBuf(key).then((b) => b && this.epochRadio.set(key, b));
+      }
+  }
+
+  private get spokenLang(): string {
+    return (VOICE_LANGS as readonly string[]).includes(this.voiceLang) ? this.voiceLang : 'en';
+  }
+
+  /** Fala gravada (`public/narration/<key>.mp3`), baixada uma vez só. */
+  private narrationBuf(key: string): Promise<AudioBuffer | null> {
+    let buf = this.narrationBufs.get(key);
+    if (!buf) {
+      const ctx = this.ctx!;
+      buf = fetch(`${import.meta.env.BASE_URL}narration/${key}.mp3`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((data) => ctx.decodeAudioData(data))
+        .catch(() => null);
+      this.narrationBufs.set(key, buf);
+    }
+    return buf;
   }
 
   /** Entrou numa partida da Grande Guerra: baixa também as gravações do modo (o jogo normal nunca as baixa). */
@@ -4123,10 +4164,15 @@ export class AudioService {
     // mover é o caso comum)
     if (talking && (!order || talking.order)) return;
     if (order ? !this.gap('radio', 2.5) : !this.gap(`radio_${kind}`, RADIO_EVERY[kind])) return;
+    const wireless = this.musicTheater === 'epoch';
+    // trocou de idioma no meio da partida: a primeira ordem baixa as falas novas
+    if (wireless) this.loadEpochRadio();
     const lang = (RADIO_LANGS as readonly string[]).includes(this.voiceLang) ? this.voiceLang : 'en';
-    const ready = radioFiles(lang, kind).filter((f) => f !== this.lastRadio && this.sampleBufs.get(f));
+    const bufs: { get(k: string): AudioBuffer | null | undefined } = wireless ? this.epochRadio : this.sampleBufs;
+    const files = wireless ? epochRadioFiles(kind).map((f) => `${this.spokenLang}/${f}`) : radioFiles(lang, kind);
+    const ready = files.filter((f) => f !== this.lastRadio && bufs.get(f));
     const pick = ready[Math.floor(Math.random() * ready.length)];
-    const buf = pick ? this.sampleBufs.get(pick) : undefined;
+    const buf = pick ? bufs.get(pick) : undefined;
     if (!pick || !buf) return;
     talking?.stop();
     const src = this.ctx.createBufferSource();
@@ -4172,17 +4218,8 @@ export class AudioService {
    */
   announce(id: AnnounceId): void {
     if (!this.ready || !this.ctx || this.narration || this.announcing || !this.gap(`announce_${id}`, ANNOUNCE_EVERY[id])) return;
-    const lang = (VOICE_LANGS as readonly string[]).includes(this.voiceLang) ? this.voiceLang : 'en';
-    const key = `${lang}/aviso-${id}`;
-    let buf = this.narrationBufs.get(key);
-    if (!buf) {
-      const ctx = this.ctx;
-      buf = fetch(`${import.meta.env.BASE_URL}narration/${key}.mp3`)
-        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-        .then((data) => ctx.decodeAudioData(data))
-        .catch(() => null);
-      this.narrationBufs.set(key, buf);
-    }
+    const wireless = this.musicTheater === 'epoch' && EPOCH_ANNOUNCE.has(id);
+    const buf = this.narrationBuf(`${this.spokenLang}/${wireless ? '1914-' : ''}aviso-${id}`);
     this.announcing = true;
     void buf.then((b) => {
       if (!b || !this.ctx || this.narration) {
@@ -4219,17 +4256,7 @@ export class AudioService {
     if (!id) return true;
     // áudio ainda travado (o navegador só libera depois de um toque): quem chamou tenta de novo depois
     if (!this.ready || !this.ctx) return false;
-    const lang = (VOICE_LANGS as readonly string[]).includes(this.voiceLang) ? this.voiceLang : 'en';
-    const key = `${lang}/${id}`;
-    let buf = this.narrationBufs.get(key);
-    if (!buf) {
-      const ctx = this.ctx;
-      buf = fetch(`${import.meta.env.BASE_URL}narration/${key}.mp3`)
-        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-        .then((data) => ctx.decodeAudioData(data))
-        .catch(() => null);
-      this.narrationBufs.set(key, buf);
-    }
+    const buf = this.narrationBuf(`${this.spokenLang}/${id}`);
     let cancelled = false;
     this.narration = { id, stop: () => (cancelled = true) };
     void buf.then((b) => {

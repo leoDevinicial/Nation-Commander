@@ -297,11 +297,10 @@ function buildHull(): ModelLayers {
     box(b, 0.036, 0.024, 0.5, BARE, [0.938, 0.632, 0]);
     rivets(b, [0.935, 0.4, -0.2], [0.935, 0.4, 0.2], 5, [1, 0, 0]);
     for (const s of [-1, 1]) rivets(b, [0.941, 0.47, s * 0.215], [0.948, 0.585, s * 0.215], 2, [1, 0, 0]);
-    // dentro: o fundo escuro sob a torre, o piso, o banco de lona e as duas alavancas
+    // dentro: o fundo escuro sob a torre, o piso, o banco de lona (as duas alavancas são do motorista, que as puxa)
     box(b, 0.02, 0.6, 0.45, VOID, [0.512, 0.52, 0]);
     box(b, 0.4, 0.02, 0.45, VOID, [0.72, 0.374, 0]);
     crate(b, 0.12, 0.05, 0.2, 0.012, WOOD, [0.6, 0.44, 0]);
-    for (const s of [-1, 1]) cyl(b, 0.01, 0.01, 0.2, HARD, [0.76, 0.48, s * 0.13], [0, 0, 0.3], 4);
   }
   // portas do motorista abertas para os lados, apoiadas sobre as esteiras
   door(b, [0.74, 0.86, 0.36], [-0.5, 0, -0.72], 0.3, 0.26);
@@ -538,6 +537,8 @@ export function renaultFt17(): PilotVehicle {
     guns: [{ layers: sized(buildGun()), pivot: v(GUN_PIVOT), elev: 0, muzzle: v([GUN_LEN + 0.01, 0, 0]), recoil: 0.1 }],
     shot: 'light_gun',
     exhaust: v([-0.99, 0.87, 0.315]),
+    // motorista sentado na frente, entre as duas portas abertas, com as alavancas das esteiras nas mãos
+    driver: { hip: v([0.655, 0.5, 0]), scale: 0.7 * K, lean: 0.04, control: { kind: 'levers', at: v([0.8, 0.385, 0]), r: 0.24 * K, tilt: 0.35 } },
     gear: {
       motion: {
         treads: { links: [], loop: { path: loop, plate: plate(loop.pitch / K).scale(K, K, K), z: TZ * K }, pitch: loop.pitch, gauge: TZ * K, width: TW * K, length: 2 },

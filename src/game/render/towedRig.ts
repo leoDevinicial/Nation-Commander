@@ -60,8 +60,8 @@ export class TowedCrewLayer {
     for (const b of this.batches.values()) b.batch.begin();
   }
 
-  draw(kit: Kit, slot: number, owner: number, s: WalkerState, x: number, y: number, z: number, heading: number, speed: number, dt: number): void {
-    const key = `${kit}:${slot}:${owner}`;
+  draw(kit: Kit, slot: number, owner: number, s: WalkerState, x: number, y: number, z: number, heading: number, speed: number, dt: number, size = 1): void {
+    const key = `${kit}:${slot}:${owner}:${size}`;
     let b = this.batches.get(key);
     if (!b) {
       beginSoldiers();
@@ -70,7 +70,7 @@ export class TowedCrewLayer {
       const merged = l.build();
       for (const g of [merged.body, merged.accent, merged.glass]) g.dispose();
       const motion = endSoldiers()!;
-      const batch = new WalkerBatch(motion, { body: walkerPartMaterial(), accent: accentMaterial(owner), glass: unitGlassMaterial() }, 24, 'drill', CREW_SCALE);
+      const batch = new WalkerBatch(motion, { body: walkerPartMaterial(), accent: accentMaterial(owner), glass: unitGlassMaterial() }, 24, 'drill', CREW_SCALE * size);
       this.group.add(batch.group);
       b = { batch, motion };
       this.batches.set(key, b);
@@ -181,6 +181,8 @@ export class TowedRig {
     private readonly owner: number,
     era: number,
     mesh: (l: ModelLayers) => THREE.Mesh[],
+    /** Ampliação do modelo (`enlarge.ts`): a guarnição e as distâncias da manobra crescem com a peça. */
+    private readonly size = 1,
   ) {
     this.variant = modern ? 'modern' : 'classic';
     this.root.matrixAutoUpdate = false;
@@ -342,7 +344,7 @@ export class TowedRig {
         if (this.turning) this.turned += THREE.MathUtils.clamp(over, -SHIFT_RATE * dt, SHIFT_RATE * dt);
       }
       this.phi = this.dropPhi + (wrap(aimPhi - this.dropPhi) + this.turned) * s1;
-      const p = smoothstep(PARK.from, PARK.to, d) * PARK.dist;
+      const p = smoothstep(PARK.from, PARK.to, d) * PARK.dist * this.size;
       const parkWas = this.park.length();
       this.park.set(Math.cos(this.dropTruck) * p, Math.sin(this.dropTruck) * p);
       this.parking = Math.abs(p - parkWas) > 1e-4;
@@ -489,13 +491,13 @@ export class TowedRig {
       const dx = gx - m.x;
       const dz = gz - m.z;
       const dist = Math.hypot(dx, dz);
-      const stepLen = CREW_SPEED * dt;
+      const stepLen = CREW_SPEED * this.size * dt;
       if (dist > 0.04) {
         const k = Math.min(1, stepLen / dist);
         m.x += dx * k;
         m.z += dz * k;
         m.heading = Math.atan2(dz, dx);
-        m.speed = dt > 0 ? (Math.min(dist, stepLen) / dt) * CREW_SCALE : 0;
+        m.speed = dt > 0 ? (Math.min(dist, stepLen) / dt / this.size) * CREW_SCALE : 0;
       } else {
         m.x = gx;
         m.z = gz;
@@ -506,7 +508,7 @@ export class TowedRig {
           continue;
         }
       }
-      layer.draw(m.kit, m.slot, this.owner, m.walk, m.x, f.ground.height(m.x, m.z), m.z, -m.heading, m.speed / CREW_SCALE, dt);
+      layer.draw(m.kit, m.slot, this.owner, m.walk, m.x, f.ground.height(m.x, m.z), m.z, -m.heading, m.speed / CREW_SCALE, dt, this.size);
     }
   }
 

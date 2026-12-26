@@ -1,6 +1,19 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.1.0',
+    date: '26/12/2026',
+    items: [
+      "Great Wars: o zepelim ficou quase duas vezes maior no céu, com sombra à altura. Ele sai do hangar na medida da porta e cresce enquanto sobe.",
+      "Great Wars: caminhões abertos, o Renault FT-17 e as lanchas agora têm quem os conduza. As mãos giram o volante, trocam a marcha e puxam as alavancas, e o corpo acompanha as curvas e os solavancos.",
+      "Great Wars: veículos de terra 30% maiores, com o mesmo desenho, e três soldados com Panzerschreck na infantaria antitanque de 1939.",
+      "Great Wars: avisos falados com voz de rádio da época nos quatro idiomas: tropas, obras, ataques, o zepelim, os foguetes V-2, o armistício e a volta da guerra.",
+      "Mapa da Europa: a terra e o mar agora continuam além da borda, com a mesma cor, sem o corte reto nos cantos. O mapa-múndi das duas guerras também ficou fluido ao arrastar e aproximar.",
+      "Prédios de frente para a estrada, em todos os modos, e desenho do jogo mais leve, com a mesma imagem.",
+      "Quedas de conexão: quem volta em até 10 minutos entra direto na partida, sem passar pelo menu.",
+    ],
+  },
+  {
     version: '3.0.3',
     date: '26/12/2026',
     items: [

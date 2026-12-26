@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AirView } from '../../shared/sim/snapshot.ts';
-import { AIRSHIP_ALT, Airships } from '../game/render/Airships.ts';
+import { AIRSHIP_ALT, AIRSHIP_BIG, Airships } from '../game/render/Airships.ts';
 import type { Effects } from '../game/render/Effects.ts';
 import { AIRSHIP, airshipModel } from '../game/render/models/epochAirship.ts';
 import { HANGAR_MOORS, SHED } from '../game/render/models/epochAirshipHangar.ts';
@@ -86,6 +86,8 @@ describe('zepelim no mapa', () => {
     expect(a.of(7)).toBe(ship);
     expect(ship.position.y).toBeGreaterThan(AIRSHIP_ALT - 1.5);
     expect(a.engines()[0]!.power).toBe(1);
+    // no céu é quase o dobro; no galpão, a medida da porta
+    expect(ship.scale.x).toBeGreaterThan(AIRSHIP_BIG * 0.95);
     run(16, () => [flight({ state: 'returning', x: Math.max(0, (x -= 0.33)), vx: -3.3, heading: Math.PI })], craft('mission'), watch);
     run(45, () => [], craft('maintenance'), watch);
     expect(a.count).toBe(1);
@@ -93,6 +95,7 @@ describe('zepelim no mapa', () => {
     const m = HANGAR_MOORS[0]!;
     expect(ship.position.y).toBeLessThan(m.alt + 0.4);
     expect(Math.hypot(ship.position.x - m.x, ship.position.z - m.z)).toBeLessThan(0.3);
+    expect(ship.scale.x).toBe(1);
     // de proa para a boca
     expect(ship.localToWorld(new THREE.Vector3(4, 0, 0)).z).toBeGreaterThan(m.z + 3.8);
     // nunca salta nem corre

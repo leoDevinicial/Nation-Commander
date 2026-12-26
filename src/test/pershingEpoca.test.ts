@@ -38,11 +38,11 @@ describe('T26 Pershing (Segunda Grande Guerra)', () => {
     expect(n).toBeLessThanOrEqual(6900);
     const ys = loop.path.pts.map((p) => p[1]);
     expect(Math.min(...ys)).toBeGreaterThan(0.03);
-    expect(Math.min(...ys)).toBeLessThan(0.06);
+    expect(Math.min(...ys)).toBeLessThan(0.06 * m.size!);
     expect(boxOf(m.hull.body).min.y).toBeGreaterThan(Math.min(...ys));
     // face de fora das placas (com a garra) abaixo do para-lama e atrás do arco dele
     const thick = -boxOf(loop.plate).min.y;
-    expect(Math.max(...ys) + thick).toBeLessThan(0.51);
+    expect(Math.max(...ys) + thick).toBeLessThan(0.51 * m.size!);
     expect(Math.max(...loop.path.pts.map((p) => p[0])) + thick).toBeLessThan(boxOf(m.hull.body).max.x);
     // cor da nação de cima (torre) e dos lados (casco)
     expect(tris(m.turret!.accent)).toBeGreaterThan(0);
@@ -66,8 +66,8 @@ describe('T26 Pershing (Segunda Grande Guerra)', () => {
     const at = new THREE.Vector3();
     const dir = new THREE.Vector3();
     v.fireGun(at, dir);
-    expect(at.x).toBeCloseTo(2.15, 1);
-    expect(at.y).toBeCloseTo(0.825, 1);
+    expect(at.x).toBeCloseTo(2.15 * v.model.size!, 1);
+    expect(at.y).toBeCloseTo(0.825 * v.model.size!, 1);
     expect(dir.x).toBeGreaterThan(0.99);
   });
 

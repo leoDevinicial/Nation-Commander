@@ -58,3 +58,8 @@ comando.
 Com a barra do topo aberta (nação, relógio e menus), a segunda linha cobria metade do botão da mão em telas de até 520 px de altura. Os
 controles agora começam em 108 px (a linha vai até 103) e a lista abre em quatro colunas, para não chegar na roda de ferramentas. Fechado, o
 botão ocupa uma coluna só e encosta na borda. Conferido em 915×411, 740×360 e 412×915.
+
+## Voz de rádio da Grande Guerra (26/12, 3.1.0)
+No modo, o assessor e a tropa falam com voz de rádio da época nas quatro línguas (`public/narration/<língua>/1914-*.mp3`, 24 por língua; `epochRadio`, `EPOCH_ANNOUNCE` no
+`AudioService`). Avisos só do modo: `project_zeppelin` (Hangar de Zepelins), `project_v2` (Base de Foguetes V-2, no lugar do zepelim em 1939), `armistice` e `war_back`
+(`EpochCountdown.tsx`). O jogo normal não muda.

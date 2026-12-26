@@ -3,7 +3,7 @@ import { finish1917, IRON, IRON_DK, rivets, tyreAndRim } from './epochVehicleKit
 import { layers, PartBuilder, type ModelLayers } from './kit.ts';
 import { paint, type V3 } from './soldierPrims.ts';
 import type { TowedTruck } from './towedGuns.ts';
-import { ALONG_X, ALONG_Z, bore, box, convex, crate, cyl, finishGear, lathe, mirrored, prism, VOID, type PilotVehicle } from './vehicleKit.ts';
+import { ALONG_X, ALONG_Z, bore, box, convex, crate, cyl, finishGear, lathe, mirrored, prism, VOID, type DriverSeat, type PilotVehicle } from './vehicleKit.ts';
 
 /**
  * Antiaérea móvel da Primeira Grande Guerra: canhão Krupp de 77 mm sobre caminhão Daimler (23/12, `docs/VEICULOS_EPOCA.md`),
@@ -137,6 +137,9 @@ function lamp(b: PartBuilder, glass: PartBuilder, x: number, y: number, z: numbe
   if (foot > 0) box(b, 0.022, foot, 0.022, GREY_DK, [x - 0.005, y - 0.06 * k - foot / 2, z]);
 }
 
+/** Motorista do lado direito, como nos caminhões da época: banco de couro, volante deitado e a alavanca de marcha por fora. */
+const DRIVER: DriverSeat = { hip: [0.27, BED + 0.275, 0.15], scale: 0.72, lean: 0.06, control: { kind: 'wheel', at: [0.41, 0.985, 0.15], r: 0.092, tilt: 0.65 }, gear: { at: [0.47, BED + 0.03, 0.275], r: 0.24 } };
+
 /** Ponta do cano de escape, embaixo do chassi. */
 const EXHAUST: V3 = [0.03, 0.36, -0.3];
 
@@ -203,8 +206,9 @@ function frontAndBed(hull: ReturnType<typeof layers>): void {
   cyl(b, 0.011, 0.011, 0.09, BRASS, [0.595, 1.09, 0], undefined, 5);
   // cabine aberta: caixa do banco, assento e encosto de couro
   box(b, 0.42, 0.03, HALF * 2 - 0.02, PLANK, [0.36, BED - 0.015, 0]);
-  crate(b, 0.36, 0.17, 0.66, 0.012, GREY, [0.36, BED + 0.085, 0]);
-  crate(b, 0.27, 0.05, 0.62, 0.016, LEATHER, [0.31, BED + 0.195, 0]);
+  // (26/12) o banco ficou mais curto: sobra o vão para as pernas do motorista até o painel
+  crate(b, 0.2, 0.17, 0.66, 0.012, GREY, [0.28, BED + 0.085, 0]);
+  crate(b, 0.22, 0.05, 0.62, 0.016, LEATHER, [0.285, BED + 0.195, 0]);
   box(b, 0.05, 0.2, 0.64, LEATHER, [0.17, BED + 0.29, 0], [0, 0, 0.16]);
   for (let k = 0; k < 5; k++) box(b, 0.012, 0.17, 0.008, VOID, [0.199, BED + 0.29, (k - 2) * 0.115], [0, 0, 0.16]);
   box(b, 0.02, 0.24, 0.68, GREY_DK, [0.14, BED + 0.28, 0], [0, 0, 0.16]);
@@ -235,15 +239,8 @@ function frontAndBed(hull: ReturnType<typeof layers>): void {
     // caixa do lado do motorista
     crate(b, 0.13, 0.19, 0.045, 0.008, GREY, [0.49, BED + 0.09, s * 0.35]);
   }
-  // volante: coluna inclinada, aro e raios
-  cyl(b, 0.012, 0.012, 0.36, IRON_DK, [0.49, BED + 0.3, 0.15], [0, 0, 0.65], 5);
-  {
-    const wheelAt: V3 = [0.385, BED + 0.44, 0.15];
-    const ring = new THREE.TorusGeometry(0.092, 0.0105, 4, 12);
-    ring.rotateX(Math.PI / 2);
-    b.add(ring, LEATHER, { pos: wheelAt, rot: [0, 0, 0.65] });
-    for (const a of [0, Math.PI / 2]) box(b, 0.17, 0.008, 0.013, IRON_DK, wheelAt, [0, a, 0.65]);
-  }
+  // coluna do volante; o aro e a alavanca de marcha são do motorista (`DRIVER`), que os move
+  cyl(b, 0.012, 0.012, 0.26, IRON_DK, [0.488, 0.88, 0.15], [0, 0, 0.65], 5);
   // plataforma: tábuas, a borda de chapa e as travessas
   for (let k = 0; k < 5; k++) box(b, 1.4, 0.028, 0.164, k % 2 ? PLANK : PLANK_DK, [-0.55, BED - 0.012, (k - 2) * 0.172]);
   for (const s of [-1, 1]) {
@@ -408,6 +405,7 @@ export function kruppDaimler(): PilotVehicle {
     turretSlew: 2.6,
     shot: 'aa_shell',
     exhaust: EXHAUST,
+    driver: DRIVER,
     gear: {
       motion: {
         treads: null,
@@ -478,6 +476,7 @@ export function daimlerLorry(): TowedTruck {
     turretPivot: [0, 0, 0],
     muzzle: [0, 0.6, 0],
     exhaust: EXHAUST,
+    driver: DRIVER,
     gear: { motion: { treads: null, wheels: roadWheels() } },
     pintle: [-1.31, 0.475, 0],
     tailgate: [-1.32, 0, 0],

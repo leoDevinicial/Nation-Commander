@@ -25,7 +25,13 @@ type Flight = AirView['flights'][number];
 type Craft = AirView['aircraft'][number];
 
 /** Altura do voo (os aviões cruzam a 10). */
-export const AIRSHIP_ALT = 14.5;
+export const AIRSHIP_ALT = 15.5;
+/**
+ * Tamanho no céu (26/12): quase o dobro do que cabe no galpão. Ele sai do hangar na medida da porta e cresce enquanto sobe, como o
+ * Handley Page na corrida (`HANDLEY_PAD`); na volta, encolhe na descida. Só o desenho: alcance, vida e mira são do servidor.
+ */
+export const AIRSHIP_BIG = 1.9;
+export const airshipSize = (alt: number): number => 1 + (AIRSHIP_BIG - 1) * smooth(4, AIRSHIP_ALT - 1.5, alt);
 /** Rumo na amarração: proa para a boca do hangar (+z). */
 const MOOR_HEADING = Math.PI / 2;
 /** Quanto o centro do dirigível anda da amarração de dentro até a cauda passar da boca. */
@@ -35,8 +41,8 @@ const laneAlt = (s: number): number => HANGAR_MOORS[0]!.alt + 1.25 * smooth(0.8,
 /** Curva máxima (rad/s): meia-volta em uns 8 s. */
 const TURN = 0.4;
 /** Volta sobre o alvo: raio e velocidade. */
-const ORBIT_R = 4.2;
-const ORBIT_V = 1.9;
+const ORBIT_R = 6.4;
+const ORBIT_V = 2.4;
 /** Queda: segundos até o chão e quanto o esqueleto fica nele. */
 const FALL_LIFE = 16;
 
@@ -56,6 +62,8 @@ interface Ship {
   ropes: THREE.Mesh[];
   pos: THREE.Vector3;
   heading: number;
+  /** Tamanho desenhado agora (`airshipSize`); na queda fica o do golpe final. */
+  size: number;
   turn: number;
   v: number;
   climb: number;
@@ -251,7 +259,7 @@ export class Airships {
     ropeMat ??= new THREE.MeshStandardMaterial({ color: '#4c4335', roughness: 0.95 });
     const ropes = [0, 1, 2].map(() => new THREE.Mesh(ropeGeo!, ropeMat!));
     this.group.add(group, shadow, ...ropes);
-    const s: Ship = { owner, group, skin, frame, mats: [body, accent], glass, burn, props, rudder, elevator, shadow, ropes, pos: new THREE.Vector3(), heading: 0, turn: 0, v: 0, climb: 0, pitch: { x: 0, v: 0 }, opacity: 1, seed: Math.random() * 10, t: 0, snap: null, at: { x: 0, y: 0, t: 0 }, orbit: 0, moor: null, lane: null, held: 0, low: AIRSHIP_ALT, loose: 0, hull: 1, smoke: 0, throttle: 0, fall: -1, vy: 0, grounded: 0 };
+    const s: Ship = { owner, group, skin, frame, mats: [body, accent], glass, burn, props, rudder, elevator, shadow, ropes, pos: new THREE.Vector3(), heading: 0, size: 1, turn: 0, v: 0, climb: 0, pitch: { x: 0, v: 0 }, opacity: 1, seed: Math.random() * 10, t: 0, snap: null, at: { x: 0, y: 0, t: 0 }, orbit: 0, moor: null, lane: null, held: 0, low: AIRSHIP_ALT, loose: 0, hull: 1, smoke: 0, throttle: 0, fall: -1, vy: 0, grounded: 0 };
     this.ships.push(s);
     return s;
   }
@@ -289,15 +297,15 @@ export class Airships {
     const s = this.ships.find((q) => q.snap?.id === missionId);
     if (!s) return;
     const p = this.onHull(s, -2.4 + Math.random() * 5, Math.random() * 1.6 - 0.8, tmp);
-    this.effects.flash(p.clone(), 0.5, '#ffb060', 0.18);
-    this.fire(p, 0.6);
+    this.effects.flash(p.clone(), 0.5 * s.size, '#ffb060', 0.18);
+    this.fire(p, 0.6 * s.size);
   }
 
   /** Fumaça preta da granada que explode ao lado do casco (tiro da antiaérea). */
   flak(missionId: number, to: { x: number; y: number }, hit: boolean): THREE.Vector3 {
     const s = this.ships.find((q) => q.snap?.id === missionId);
     const p = s ? this.onHull(s, -3.5 + Math.random() * 7, Math.random() * 3 - 1.5, new THREE.Vector3()) : new THREE.Vector3(to.x, AIRSHIP_ALT, to.y);
-    if (!hit && s) p.add(tmp.copy(p).sub(s.group.position).setX(0).normalize().multiplyScalar(0.9 + Math.random() * 1.6)).add(tmp.set(Math.random() - 0.5, 0, Math.random() - 0.5));
+    if (!hit && s) p.add(tmp.copy(p).sub(s.group.position).setX(0).normalize().multiplyScalar((0.9 + Math.random() * 1.6) * s.size)).add(tmp.set(Math.random() - 0.5, 0, Math.random() - 0.5));
     return p;
   }
 
@@ -421,6 +429,8 @@ export class Airships {
     spring(s.pitch, (Math.max(-0.2, Math.min(0.24, s.climb * 0.16)) + 0.018 * Math.sin(s.t * 0.42 + s.seed) * (1 - tied * 0.6)) * free, 1.1, 1, dt);
     const gy = this.ground(s.pos.x, s.pos.z);
     s.group.position.set(s.pos.x, s.pos.y + Math.max(0, gy) + 0.1 * free * Math.sin(s.t * 0.5 + s.seed * 2), s.pos.z);
+    s.size = airshipSize(s.pos.y);
+    s.group.scale.setScalar(s.size);
     s.group.rotation.set(0.02 * Math.sin(s.t * 0.33 + s.seed) - s.turn * 0.18, -s.heading, s.pitch.x, 'YZX');
     // leme e profundor trabalham a curva e a subida; as hélices param na amarração
     s.rudder.rotation.y = -Math.max(-0.5, Math.min(0.5, s.turn * 1.5));
@@ -445,7 +455,7 @@ export class Airships {
       s.group.updateMatrixWorld();
       const n = Math.floor(Math.random() * holes);
       const p = this.onHull(s, [-1.6, 1.4, -2.8, 0.2, 2.6][n]!, [0.5, -0.7, -0.3, 0.9, 0.2][n]!, tmp);
-      this.puff(p, 0.55, 0.16, 2.6, 0.55);
+      this.puff(p, 0.55 * s.size, 0.16, 2.6, 0.55);
       if (Math.random() < 0.35) this.fire(p, 0.4);
     }
   }
@@ -465,7 +475,7 @@ export class Airships {
       if (cam.y <= s.pos.y) continue;
       const k = (cam.y - s.pos.y) / cam.y;
       const [x, z] = [cam.x + (p.x - cam.x) * k - s.pos.x, cam.z + (p.z - cam.z) * k - s.pos.z];
-      if (Math.abs(x * c + z * n) < AIRSHIP.length / 2 + 0.8 && Math.abs(z * c - x * n) < 1.9) return true;
+      if (Math.abs(x * c + z * n) < (AIRSHIP.length / 2) * s.size + 0.8 && Math.abs(z * c - x * n) < 1.1 * s.size + 0.8) return true;
     }
     return false;
   }
@@ -483,7 +493,7 @@ export class Airships {
     const h = Math.max(0, s.group.position.y - gy);
     s.shadow.position.set(s.pos.x, gy + 0.08, s.pos.z);
     s.shadow.rotation.y = -s.heading;
-    s.shadow.scale.set(AIRSHIP.length * 1.12, 1, 2.5 + h * 0.05);
+    s.shadow.scale.set(AIRSHIP.length * 1.12 * s.size, 1, 2.5 * s.size + h * 0.05);
     (s.shadow.material as THREE.MeshBasicMaterial).opacity = (0.5 - h * 0.008) * k * Math.min(1, s.loose > 0 ? s.opacity : 1);
   }
 
@@ -529,20 +539,20 @@ export class Airships {
       s.pos.x += Math.cos(s.heading) * s.v * dt;
       s.pos.z += Math.sin(s.heading) * s.v * dt;
       spring(s.pitch, 0.5 * smooth(0.6, 3.2, t), 0.9, 1, dt);
-      const low = gy + 0.55 + Math.sin(Math.abs(s.pitch.x)) * AIRSHIP.length * 0.4;
+      const low = gy + (0.55 + Math.sin(Math.abs(s.pitch.x)) * AIRSHIP.length * 0.4) * s.size;
       if (s.pos.y <= low) {
         s.pos.y = low;
         s.grounded = t;
         for (const x of [-3, -0.6, 2]) {
           const p = s.group.localToWorld(new THREE.Vector3(x, 0, 0)).setY(gy);
-          this.effects.burst(p, x < -2 ? 'air_bomber' : 'air_crash', { scale: x < -2 ? 1.2 : 1 });
+          this.effects.burst(p, x < -2 ? 'air_bomber' : 'air_crash', { scale: (x < -2 ? 1.2 : 1) * (0.6 + 0.4 * s.size) });
         }
       }
     } else {
       // assenta: a proa cai e a armação afunda um pouco
       const k = t - s.grounded;
       spring(s.pitch, 0.03, 2.2, 0.7, dt);
-      s.pos.y += (gy + 0.42 - 0.9 * smooth(6, 9, k) - s.pos.y) * (1 - Math.exp(-dt * 2.4));
+      s.pos.y += (gy + (0.42 - 0.9 * smooth(6, 9, k)) * s.size - s.pos.y) * (1 - Math.exp(-dt * 2.4));
     }
     s.group.position.copy(s.pos);
     s.group.rotation.set(0.25 * smooth(0.5, 4, t) * (s.seed > 5 ? 1 : -1), -s.heading, s.pitch.x, 'YZX');
@@ -561,12 +571,12 @@ export class Airships {
       const x0 = s.burn.value.x;
       for (const side of [1, -1]) {
         const x = Math.max(-4.2, Math.min(4.2, x0 + side * front * (0.75 + Math.random() * 0.3)));
-        if (heat > 0.05) this.fire(this.onHull(s, x, Math.random() * 2.4 - 1.2, tmp), (1.1 + Math.random() * 0.6) * (0.4 + 0.6 * heat));
+        if (heat > 0.05) this.fire(this.onHull(s, x, Math.random() * 2.4 - 1.2, tmp), (1.1 + Math.random() * 0.6) * (0.4 + 0.6 * heat) * s.size);
       }
       const span = Math.min(front, 4);
       const p = this.onHull(s, Math.max(-4.2, Math.min(4.2, x0 + (Math.random() * 2 - 1) * span)), Math.random() * 1.6 - 0.8, tmp);
-      if (heat > 0.05) this.fire(p, 1.4 * heat);
-      this.puff(p, 1.5, 0.09, 4.5, 0.7 * (0.3 + 0.7 * heat));
+      if (heat > 0.05) this.fire(p, 1.4 * heat * s.size);
+      this.puff(p, 1.5 * s.size, 0.09, 4.5, 0.7 * (0.3 + 0.7 * heat));
     }
   }
 

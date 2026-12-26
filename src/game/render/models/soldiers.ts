@@ -1506,3 +1506,30 @@ export function recruitMotion(): SoldierMotion {
   for (const g of [merged.body, merged.accent, merged.glass]) g.dispose();
   return endSoldiers()!;
 }
+
+/** Peças de um condutor da Grande Guerra (26/12, `render/driverRig.ts`): a farda do país, sem mochila nem capote, e a mão solta. */
+export interface DriverParts {
+  torso: ModelLayers;
+  head: ModelLayers;
+  upper: [ModelLayers, ModelLayers];
+  fore: [ModelLayers, ModelLayers];
+  /** Mão fechada (origem no pulso, dedos para +x): segura o aro do volante ou a alavanca. */
+  hand: THREE.BufferGeometry;
+  legs: LegParts;
+  bones: [ArmBones, ArmBones];
+}
+
+export function driverParts(army: EpochArmy): DriverParts {
+  const u: EpochArmy = { ...army, coat: false };
+  // braços um pouco abertos, à frente do peito: só dão as medidas dos ossos
+  const reach = (s: number) => ({ el: [0.03, -0.155, s * 0.18] as V3, hand: [0.25, -0.12, s * 0.15] as V3 });
+  const [r, l] = [reach(1), reach(-1)];
+  const arms = epochArms(u, SHOULDER_JOINT, { r: r.hand, l: l.hand, er: r.el, el: l.el }, () => {});
+  for (const g of [arms.gun.body, arms.gun.accent, arms.gun.glass]) g.dispose();
+  const h = new PartBuilder();
+  const glove = paint('#4a3a2b', 'leather');
+  egg(h, [0.014, 0, 0], [0.03, 0.021, 0.026], glove, 5);
+  egg(h, [0.042, -0.012, 0], [0.018, 0.024, 0.027], glove, 5);
+  egg(h, [0.03, 0.014, 0.012], [0.022, 0.01, 0.01], glove, 4);
+  return { torso: epochTorso(u, 'none'), head: epochHeadPart(u, 0), upper: arms.upper, fore: arms.fore, hand: finishSoldierPart(h.build(), FACET), legs: epochLegs(u, LEG), bones: arms.bones };
+}

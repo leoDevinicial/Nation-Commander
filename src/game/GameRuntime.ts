@@ -2457,7 +2457,7 @@ export class GameRuntime {
         e.kind === 'war' ? (e.other === this.mySlot ? 'war_us' : null)
         : e.kind === 'era' ? (own ? 'era' : null)
         : e.kind === 'nuclear' ? (e.phase === 'started' ? null : own ? 'nuclear_ours' : 'nuclear_other')
-        : e.kind === 'project' ? (own && e.phase !== 'started' ? 'project' : null)
+        : e.kind === 'project' ? (own && e.phase !== 'started' ? (this.isEpoch && e.buildingType === 'airship_hangar' ? 'project_zeppelin' : this.isEpoch && e.buildingType === 'missile_silo' ? 'project_v2' : 'project') : null)
         : null;
       if (say) audio.announce(say);
       // a declaração de guerra já entra no registro pela camada nacional; os outros, aqui

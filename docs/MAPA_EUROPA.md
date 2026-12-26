@@ -72,3 +72,10 @@ Continental e 17 por mar no Arquipélago. `longPath` passou a valer em todos os 
 - `sim-escala.ts hash`: só muda "batalha 300" (`6f27f86907804ad1`), em que uma tropa tinha a ordem recusada e agora parte.
 
 Teste: `shared/test/viagemLonga.test.ts`.
+
+## Além da borda (26/12, 3.1.0)
+O relevo de fora usava outra cor e outro material: verde e azul vivos contra o mapa acinzentado, com um corte reto. Agora o chão de fora é um anel
+(`outerGround`, `render/europeGround.ts`) com o **mesmo material do chão**, que começa na altura exata da beira; o mar de fora (`WaterHandle.outer`) é o mesmo shader da água,
+com o espelho até 40 unidades da borda (`WetBlocks`, `rim`). Cada ponto lê a borda mais próxima com um desvio crescente (`outerPoint`, igual no processador e no shader),
+então a costa segue em curvas. A névoa de guerra continua para fora e vai virando "já visto". Os outros mapas seguem com o `buildSkirt`, que na época também
+perde cor. Teste: `src/test/bordaEuropa.test.ts`.

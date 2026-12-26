@@ -1,3 +1,4 @@
+import { OUTER_GLSL, outerFogRead } from './europeGround.ts';
 import { drawMirror, type UvRect } from './water/mirror.ts';
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
@@ -329,8 +330,17 @@ const fragmentShader = /* glsl */ `
     } else {
       refl = mix(uHorizon, uZenith, pow(clamp(r.y, 0.0, 1.0), 0.55));
     }
+    float mirrorK = uPlanar > 0.5 ? 0.3 : 0.16;
     // degradê pela distância até a costa: turquesa na beira, azul-médio, azul-profundo em mar aberto
+    #ifdef OUTER_SEA
+    // mar além do mapa: segue a cor da borda e vira mar aberto com a distância
+    vec3 edgeP = outerPoint(vWorld.xz, uFogSize);
+    // o espelho só cobre a faixa junto da borda (WetBlocks): dali em diante, só o céu
+    refl = mix(refl, mix(uHorizon, uZenith, pow(clamp(r.y, 0.0, 1.0), 0.55)), smoothstep(6.0, 38.0, edgeP.z));
+    float off = mix(texture2D(uShore, edgeP.xy / uFogSize).r, 0.8, smoothstep(0.0, 40.0, edgeP.z));
+    #else
     float off = uHasShore > 0.5 ? texture2D(uShore, vWorld.xz / uFogSize).r : 0.6;
+    #endif
     vec3 base;
     if (uNatural > 0.5) {
       // quanto mais longe da costa (mais fundo), mais escuro: turquesa, azul-médio, azul-profundo e quase marinho
@@ -352,7 +362,7 @@ const fragmentShader = /* glsl */ `
     // reflexo bem presente mesmo na câmera alta do RTS (planar mais forte), e quase espelho
     // rente ao horizonte (Fresnel)
     // a água crespa espelha menos o céu (o reflexo se parte nas ondulações)
-    vec3 col = mix(base, refl, clamp(((uPlanar > 0.5 ? 0.3 : 0.16) + fres * (uNatural > 0.5 ? 1.0 : 0.85)) * mix(1.03, 0.8, gust), 0.0, 0.9));
+    vec3 col = mix(base, refl, clamp((mirrorK + fres * (uNatural > 0.5 ? 1.0 : 0.85)) * mix(1.03, 0.8, gust), 0.0, 0.9));
     float sd = max(dot(r, uSunDir), 0.0);
     if (uNatural > 0.5) {
       // cáusticas macias só no raso: duas camadas de ruído cruzadas, sem o mosaico de células
@@ -403,7 +413,11 @@ const fragmentShader = /* glsl */ `
     // espuma: branca de dia, cinza-azulada à noite (não acende sozinha no escuro)
     vec3 foamW = mix(vec3(1.0), vec3(0.34, 0.4, 0.5), uNight);
     // profundidade real até o solo neste ponto (a margem é onde ela chega a zero)
+    #ifdef OUTER_SEA
+    float depth = mix(vWorld.y - groundHeight(edgeP.xy), 2.0, smoothstep(0.0, 18.0, edgeP.z));
+    #else
     float depth = vWorld.y - groundHeight(vWorld.xz);
+    #endif
     float shallow = 1.0 - smoothstep(0.0, 0.3, depth);
     col = mix(col, col * vec3(1.02, 1.08, 1.05) + vec3(0.01, 0.025, 0.02), shallow * 0.5);
     if (uNatural > 0.5) {
@@ -547,6 +561,8 @@ export interface WaterHandle {
   waves: { readonly on: boolean; set(on: boolean): void } | null;
   /** Desenha o reflexo do quadro, antes da cena (nada sem reflexo planar ou sem água à vista). */
   reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void;
+  /** Mar além da borda do mapa, até `ext`: o mesmo shader, sem ondas nem espuma, com o espelho só junto da borda. */
+  outer(ext: number): THREE.Group;
   /** Tudo o que desenha a água: a malha e, com ondas, os blocos dela. */
   parts: readonly THREE.Mesh[];
   /** Onde a água aparece na tela (`WetBlocks.screenRect`): o reflexo só desenha esse pedaço (26/12). */
@@ -624,6 +640,8 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
   let restart = () => {};
   let reflect: WaterHandle['reflect'] = () => {};
   const parts: THREE.Mesh[] = [];
+  /** Fora do espelho: tudo o que lê a imagem dele (desenhar um desses no reflexo leria a textura que está sendo escrita). */
+  const masked: THREE.Object3D[] = [];
   let seen: ((pv: THREE.Matrix4) => UvRect | null) | null = null;
   if (mode === 'planar') {
     const reflector = new Reflector(geo, {
@@ -641,7 +659,7 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
     const matrix = material.uniforms.textureMatrix!.value as THREE.Matrix4;
     // com o reflexo pulando quadros (KGPS), a câmera anda sobre a textura velha: aí ela sai inteira
     const draw = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void =>
-      drawMirror(renderer, scene, camera as THREE.PerspectiveCamera, reflector.getReflectionCamera(camera) as THREE.PerspectiveCamera, reflector, parts, image, matrix, CLIP_BIAS, interval === 1 ? seen : null);
+      drawMirror(renderer, scene, camera as THREE.PerspectiveCamera, reflector.getReflectionCamera(camera) as THREE.PerspectiveCamera, reflector, masked, image, matrix, CLIP_BIAS, interval === 1 ? seen : null);
     let interval = 1;
     let frame = 0;
     let sky = false;
@@ -714,6 +732,7 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
       m.matrixAutoUpdate = false;
       m.sortSphere = sort;
       parts.push(m);
+      masked.push(m);
       mesh.add(m);
     }
   }
@@ -736,9 +755,32 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
     u.uFoamOn!.value = texture ? 1 : 0;
     (u.uFoamTexel!.value as THREE.Vector2).set(1 / Math.max(1, width), 1 / Math.max(1, height));
   };
+  const extra: { dispose(): void }[] = [];
+  const outer = (ext: number): THREE.Group => {
+    const g = new THREE.Group();
+    g.name = 'outer-sea';
+    const u = material.uniforms;
+    const mat = new THREE.ShaderMaterial({ defines: { OUTER_SEA: 1 }, vertexShader, fragmentShader: outerFogRead(fragmentShader).replace('#include <common>', '#include <common>\n' + OUTER_GLSL), transparent: true, fog: true, depthWrite: false });
+    mat.uniforms = { ...u, uWaves: { value: 0 }, uFoamOn: { value: 0 } };
+    extra.push(mat);
+    const sort = new THREE.Sphere(new THREE.Vector3(W / 2, mesh.position.y, H / 2), 1);
+    for (const [x0, z0, x1, z1] of [[-ext, -ext, W + ext, 0], [-ext, H, W + ext, H + ext], [-ext, 0, 0, H], [W, 0, W + ext, H]] as const) {
+      const plane = new THREE.PlaneGeometry(x1 - x0, z1 - z0).translate((x0 + x1) / 2 - W / 2, H / 2 - (z0 + z1) / 2, 0);
+      extra.push(plane);
+      const m = new THREE.Mesh(plane, mat) as SortedMesh;
+      m.sortSphere = sort;
+      masked.push(m);
+      g.add(m);
+    }
+    // no mesmo referencial da água de dentro: é dele que sai a posição no espelho
+    g.rotation.copy(mesh.rotation);
+    g.position.copy(mesh.position);
+    return g;
+  };
   return {
     mesh,
     parts,
+    outer,
     show: (on) => {
       if (on && !mesh.visible) restart();
       mesh.visible = on;
@@ -757,6 +799,7 @@ export function createWater(W: number, H: number, mode: WaterReflection, opts: W
       full.dispose();
       for (const g of blocks ?? []) g.dispose();
       flat?.dispose();
+      for (const e of extra) e.dispose();
       material.dispose();
       if (mesh instanceof Reflector) mesh.dispose();
     },
