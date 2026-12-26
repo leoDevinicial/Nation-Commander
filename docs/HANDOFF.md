@@ -27,7 +27,7 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
-**26/12 (abertura; não publicado):** a intro virou uma mesa de radar em 3D com som, que se fecha no planeta do menu, agora
+**26/12 (3.0.3):** publicada por ordem do responsável, a partir da branch `claude/dazzling-curie-0q7db1`. A intro virou uma mesa de radar em 3D com som, que se fecha no planeta do menu, agora
 cartográfico e nas mesmas cores, em todas as telas fora da partida (`docs/ABERTURA_RADAR.md`, `docs/PLANETA_CARTOGRAFICO.md`).
 
 **26/12 (3.0.2):** publicada por ordem do responsável, a partir da branch `claude/dazzling-curie-0q7db1`. O filme da virada só pode ser pulado da segunda vez em

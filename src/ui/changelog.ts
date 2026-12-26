@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.0.3',
+    date: '26/12/2026',
+    items: [
+      "Abertura nova: uma mesa de radar em 3D, com som, em que o feixe ergue o relevo, acende aviões e navios e escreve o nome do jogo. O botão Pular continua no canto da tela.",
+      "Planeta do menu refeito como mapa de radar, em grafite e latão, com litoral, fronteiras e relevo reais. A mesa da abertura se fecha nele sem corte, e o feixe continua girando e acendendo as capitais.",
+    ],
+  },
+  {
     version: '3.0.2',
     date: '26/12/2026',
     items: [
