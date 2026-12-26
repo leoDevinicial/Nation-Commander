@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.0.2',
+    date: '26/12/2026',
+    items: [
+      "Filme da virada de 1914 para 1939: a passagem do B-17 filmado para o avião do jogo ficou contínua, do nariz à cauda, sem cortes nem triângulos na tela, com a luz mudando aos poucos e as hélices girando.",
+      "Da segunda vez em diante, dá para pular o filme da virada: segure o botão em forma de película, ou Esc, até a contagem 3, 2, 1 terminar.",
+    ],
+  },
+  {
     version: '3.0.1',
     date: '26/12/2026',
     items: [
