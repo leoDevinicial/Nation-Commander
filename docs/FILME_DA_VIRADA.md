@@ -41,7 +41,7 @@ Tudo do Arquivo Nacional dos EUA (NARA), exceto os dois mapas, o low poly e o jo
 | 36,6 | Biplanos | 24691 |
 | 38,7 | 1º/9/1939: a brasa nasce na fronteira oeste da Polônia | mapa do jogo (`m39.py`) |
 | 48 | B-17 decolando, em cores, por volta de 1943 | 65930 (342-USAF-19510) |
-| 51,4 | B-17 em low poly, no mesmo lugar da tela | modelo do jogo |
+| 49,5–52 | O B-17 filmado vira o B-17 do jogo, no mesmo lugar da tela | filmagem + modelo do jogo |
 
 **Direitos (conferidos em 26/12, antes de publicar; não é parecer de advogado).** O catálogo marca quase tudo como "Restricted – Possibly", um aviso geral
 ("pode haver direitos de terceiros"), não uma restrição concreta. Os filmes de 1918–1919 são do Exército dos EUA e passam de 95 anos. Os da Ford (7418986, 93466,
@@ -53,7 +53,19 @@ ninguém garante o uso. No lugar entrou o mapa de 1939 do jogo, com a Áustria j
 **Cuidados:** nenhuma suástica, nenhum morto, nenhum líder em destaque. A letra e a estrela do B-17 foram apagadas, e as marcas dos biplanos, escurecidas. A
 rua de 1918 e o B-17 de 1943 nunca levam data própria (há teste). Música e efeitos são os do próprio jogo.
 
+## Da filmagem ao low poly (26/12, pedido do responsável)
+Antes, triângulos soltos cobriam a tela em 1 s, com clarão, e a cor mudava de uma vez; as hélices ficavam paradas no ar por 1 s. Agora a passagem dura 2,5 s,
+sem mosaico, sem clarão e sem corte (quadros 1188 a 1250; o avião em low poly foi refeito até o fim do filme, 1367):
+1. **49,5–50,2:** o avião filmado assenta sobre o modelo. Quinze pontos (motores, rodas, pontas, deriva, nariz) são seguidos em cada quadro, e a diferença some aos
+   poucos; com ela some o tremor da câmera de mão. Depois do último quadro limpo (1208), a filmagem segue o movimento do modelo enquanto se apaga.
+2. **49,7–50,9:** do nariz para a cauda, cada plano do modelo recebe a cor média do que foi filmado ali, e só então dá lugar ao modelo.
+3. **50,45–52:** a cena do jogo começa com a luz da filmagem (céu creme, névoa azul nas árvores, prata no avião) e ela vira a luz do jogo, sem pressa.
+4. **51,4:** a câmera parada da filmagem vira a que acompanha o avião sem soltar o embalo (`embalo` na cena); antes o fundo freava de um quadro para o outro.
+
+As hélices giram borradas do começo ao fim (obturador de 180°, 15 instantes por quadro). O som, as legendas e os tempos não mudaram.
+
 ## Refazer
 Os programas da montagem estão em `docs/filme_virada/` (restauração `rest.py`, cor `cor.py`/`limpa.py`, câmera do B-17 `cam.py`/`linha.py`, cena low poly
-`pal.cjs.txt` + `cena-b17.ts.txt`, mapa `mapa.cjs.txt` + `cena-mapa.ts.txt`, som `som.py`, montagem `comp.py`, 1939 no mapa `m39.py`, que troca só os quadros 929 a 1151). `JOGO=1` no `comp.py` tira letras, grão e facetas. Os
+`pal.cjs.txt` + `cena-b17.ts.txt`, mapa `mapa.cjs.txt` + `cena-mapa.ts.txt`, som `som.py`, montagem `comp.py`, 1939 no mapa `m39.py`, que troca só os quadros 929 a 1151). A passagem do B-17 é feita sobre o filme pronto,
+sem precisar da filmagem de origem: `passagem/` (ver o LEIA.md de lá). A função `passagem` do `comp.py` é a antiga. `JOGO=1` no `comp.py` tira letras, grão e facetas. Os
 filmes de origem e os quadros intermediários não estão no repositório: baixar do catálogo pelos números acima. Os caminhos são os da máquina em que foi feito.

@@ -28,7 +28,8 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 limpa.
 
 **26/12 (filme da virada; não publicado):** na branch `claude/dazzling-curie-0q7db1`, a partir da 3.0.1 (`ead5719`): o filme só pode ser pulado da segunda vez em
-diante, por um botão em película que se segura (`EpochSkip.tsx`; `docs/FILME_DA_VIRADA.md`). Falta o changelog e a versão, na hora de publicar.
+diante, por um botão em película que se segura (`EpochSkip.tsx`; `docs/FILME_DA_VIRADA.md`), e a passagem do B-17 filmado para o low poly foi refeita (fusão
+contínua no lugar do mosaico de triângulos; `docs/filme_virada/passagem/`). Falta o changelog e a versão, na hora de publicar.
 
 **26/12 (3.0.0, "Great Wars"):** Grande Guerra **lançada**, por ordem do responsável. A branch publicada foi juntada à de trabalho (os sete commits limpos já
 estavam aqui), então publicar volta a ser fast-forward. Antes de subir, os três planos de 1939 do filme saíram por direitos incertos (`docs/FILME_DA_VIRADA.md`).
