@@ -222,6 +222,8 @@ export const ZEPPELIN = {
   gunKill: 0.08,
   /** Caças prontos decolam sozinhos contra um zepelim à vista a até esta distância da base. */
   scrambleRadius: 42,
+  /** Na virada para 1939 ele sai de serviço: parte do custo que volta (o que ainda estava em construção volta inteiro). */
+  retireRefund: 0.5,
 };
 
 /** Prédios que guardam aeronaves: a Base Aérea e, na Grande Guerra, o Hangar de Zepelins (projeto; só zepelins). */
@@ -811,6 +813,23 @@ export class AirSystem {
   }
 
   // -------------------------------------------------------------- zepelim (Grande Guerra)
+
+  /** Virada para 1939 (26/12): todos os zepelins do país saem de serviço, voando ou não. Devolve quantos eram e o que volta. */
+  retireAirships(slot: Slot): { count: number; cost: Cost; usd: number } {
+    const mine = this.aircraft.filter((a) => a.owner === slot && a.type === 'zeppelin');
+    const cost: Cost = {};
+    let usd = 0;
+    const def = this.aircraftCost(slot, 'zeppelin');
+    for (const a of mine) {
+      const part = a.state === 'building' ? 1 : ZEPPELIN.retireRefund;
+      for (const r of Object.keys(def.cost) as (keyof Cost)[]) cost[r] = (cost[r] ?? 0) + Math.floor((def.cost[r] ?? 0) * part);
+      usd += Math.floor(def.usd * part);
+    }
+    const gone = new Set(mine.map((a) => a.id));
+    this.missions = this.missions.filter((m) => !m.aircraft.some((id) => gone.has(id)));
+    this.aircraft = this.aircraft.filter((a) => !gone.has(a.id));
+    return { count: mine.length, cost, usd };
+  }
 
   /** Zepelim da missão (nulo se ela é de aviões). */
   private airshipOf(m: AirMission): Aircraft | null {

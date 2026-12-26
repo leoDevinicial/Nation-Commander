@@ -139,7 +139,10 @@ export class NationalAI {
       const saving = sim.greatWar && this.militaryFirst && n.research.done.length >= AI_1914_BASE_TECHS && !n.research.done.includes('military_aviation');
       // 1939 (25/12): pelo mesmo motivo, guarda o conhecimento para a Base de Foguetes V-2
       const rocket = (['steelmaking', 'guided_munitions', 'ballistic_missiles'] as const).find((t) => !n.research.done.includes(t));
-      if (saving) research = ready('military_aviation') ? 'military_aviation' : null;
+      // país cercado de mar (26/12): o Porto antes de tudo. No Difícil o conhecimento ia para as pesquisas de tropa e depois para a
+      // aviação, e a IA passava a partida com 25 tropas em casa e nenhum navio
+      if (sim.greatWar && this.naval && !n.research.done.includes('naval_logistics')) research = ready('naval_logistics') ? 'naval_logistics' : null;
+      else if (saving) research = ready('military_aviation') ? 'military_aviation' : null;
       else if (sim.greatWar === 2 && this.militaryFirst && rocket) research = ready(rocket) ? rocket : null;
       else
         research =

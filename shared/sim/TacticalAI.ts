@@ -18,7 +18,7 @@ import { MARKET, MARKET_RESOURCES, marketPrice, type MarketResource } from './ma
 import { POWER, POWER_GEN, POWER_USE, powerUse } from './power.ts';
 import { SPRING, springCounts } from './spring.ts';
 import type { Difficulty } from './difficulty.ts';
-import { STAFF, isGun, landOperation, navalGunfire, openOperation, stepOperation, type Operation, type StaffContext } from './warStaff.ts';
+import { STAFF, isGun, landOperation, navalGunfire, openOperation, stepOperation, type Operation, type StaffContext, markFront, PACE, underAttack, waveCap } from './warStaff.ts';
 
 /** A IA começa a zonear depois da arrancada da economia (6 min): os primeiros lotes vêm entre 8 e 12. */
 export const AI_ZONING_FROM_TICK = 6 * 60 * TICK_RATE;
@@ -46,6 +46,8 @@ export const AI_FIRST_UPGRADE_TICK = TICK_RATE * 120;
 /** Sem crescimento do exército por este tempo, a IA ataca com o que tem (mínimo AI_MIN_WAVE). */
 export const AI_STALL_TICKS = TICK_RATE * 300;
 export const AI_MIN_WAVE = 8;
+/** Grande Guerra: por este tempo depois de um recuo, a IA prefere outro alvo (se houver um não muito mais longe). */
+const AI_REPELLED_TICKS = TICK_RATE * 60 * 8;
 /** Prefeituras que a IA ergue quando sobra madeira ou pedra (sem sobra, duas). */
 const AI_MAX_CITIES = 6;
 /**
@@ -194,6 +196,10 @@ export interface TacticalAISave {
   lastRoadTick?: number | null;
   lastMarketTick?: number | null;
   scoutLeg?: number;
+  /** Ofensivas já abertas (Grande Guerra: o limite de tropas cresce com elas). */
+  offensives?: number;
+  /** Último país que a fez recuar, e quando (Grande Guerra). */
+  repelled?: { slot: Slot; tick: number };
   amphib?: Amphib | null;
   /** Grande Guerra: ofensiva em curso (`warStaff.ts`). */
   op?: Operation | null;
@@ -218,6 +224,8 @@ export class TacticalAI {
   private waveSize: number | null = null;
   /** Próximo ponto da ronda do explorador. */
   private scoutLeg = 0;
+  private offensives = 0;
+  private repelled: { slot: Slot; tick: number } | null = null;
   /** Último incidente de fronteira provocado. */
   private lastHarassTick = -Infinity;
   /** Incidente de fronteira pedido (o servidor abre antes de aplicar as ordens). */
@@ -275,6 +283,8 @@ export class TacticalAI {
       lastRoadTick: Number.isFinite(this.lastRoadTick) ? this.lastRoadTick : null,
       lastMarketTick: Number.isFinite(this.lastMarketTick) ? this.lastMarketTick : null,
       scoutLeg: this.scoutLeg,
+      ...(this.repelled ? { repelled: { ...this.repelled } } : {}),
+      ...(this.offensives ? { offensives: this.offensives } : {}),
       amphib: this.amphib ? { ...this.amphib, units: [...this.amphib.units], ships: [...this.amphib.ships], target: { ...this.amphib.target } } : null,
       ...(this.op ? { op: { ...this.op, units: [...this.op.units], flankers: [...this.op.flankers], stage: { ...this.op.stage }, flank: this.op.flank ? { ...this.op.flank } : null, target: { ...this.op.target } } } : {}),
     };
@@ -297,6 +307,8 @@ export class TacticalAI {
     this.lastRoadTick = s.lastRoadTick ?? -Infinity;
     this.lastMarketTick = s.lastMarketTick ?? -Infinity;
     this.scoutLeg = s.scoutLeg ?? 0;
+    this.offensives = s.offensives ?? 0;
+    this.repelled = s.repelled ? { ...s.repelled } : null;
     this.amphib = s.amphib ? { ...s.amphib, units: [...s.amphib.units], ships: [...s.amphib.ships], target: { ...s.amphib.target } } : null;
     this.op = s.op ? { ...s.op, units: [...s.op.units], flankers: [...s.op.flankers], stage: { ...s.op.stage }, flank: s.op.flank ? { ...s.op.flank } : null, target: { ...s.op.target } } : null;
   }
@@ -348,6 +360,7 @@ export class TacticalAI {
     const spots = new Map<BuildingType, Cell | null>();
     // depósito a alcançar com uma torre (definido junto com o gargalo, mais abaixo)
     let expandTo: Cell | null = null;
+    let toCoast = false;
     const spotFor = (type: BuildingType): Cell | null => {
       if (!spots.has(type))
         spots.set(
@@ -357,7 +370,7 @@ export class TacticalAI {
             : type === 'oil_tank'
               ? this.tankSpot(sim, mine)
               : type === 'tower' && expandTo
-                ? this.expansionSpot(sim, hq, expandTo)
+                ? this.expansionSpot(sim, hq, expandTo, toCoast)
                 : this.findBuildSpot(sim, hq, type, true, mine),
         );
       return spots.get(type)!;
@@ -594,10 +607,33 @@ export class TacticalAI {
           ? 'wind_farm'
           : 'coal_plant';
     // Grande Guerra (26/12): além-mar, o material dos dois primeiros lanchões sai antes das obras (a madeira ia toda para elas)
-    const shipHold: Cost | null =
-      sim.greatWar && overseas && done('port') && done('factory') && ships.length < 2 && army.length >= (ships.length ? 8 : 4) ? UNITS.transport_ship.cost : null;
+    // (na hora da primeira ofensiva, o primeiro lanchão sai mesmo sem a fábrica)
+    const shipDue = done('factory') || (ships.length === 0 && sim.tick >= (PACE[sim.difficulty].firstAttackMinutes - 1.5) * 60 * TICK_RATE);
+    // só se guarda o que há: reservar o petróleo que falta deixava o saldo negativo, e nenhuma compra passava, nem a casa ou o tanque
+    let shipHold: Cost | null = null;
+    if (sim.greatWar && overseas && done('port') && shipDue && ships.length < 2 && army.length >= (ships.length ? 8 : 4)) {
+      shipHold = {};
+      for (const r of RESOURCE_TYPES) if (UNITS.transport_ship.cost[r]) shipHold[r] = Math.max(0, Math.min(budget[r], UNITS.transport_ship.cost[r]!));
+    }
     if (shipHold) for (const r of RESOURCE_TYPES) budget[r] -= shipHold[r] ?? 0;
+    // e o próprio Porto: perto da hora da primeira ofensiva, passa na frente das outras obras (havia IA com 27 tropas e nenhum porto)
+    const portFirst = !!sim.greatWar && overseas && count('port') === 0 && done('barracks') && sim.tick >= (PACE[sim.difficulty].firstAttackMinutes - 5) * 60 * TICK_RATE;
+    if (sim.greatWar && overseas && count('port') === 0) {
+      if (!this.portKeep || sim.tick % (10 * TICK_RATE) < AI_THINK_TICKS) this.portKeep = spotFor('port');
+    } else this.portKeep = null;
+    // país cercado de mar com a capital longe da praia (Itália, Império Otomano): torres levam a fronteira até a costa, senão não
+    // há onde erguer o Porto
+    if (sim.greatWar && overseas && count('port') === 0 && done('barracks') && sim.tick >= (PACE[sim.difficulty].firstAttackMinutes - 6) * 60 * TICK_RATE && count('tower') < 3 && !mine.some((b) => b.type === 'tower' && b.progress < 1) && !spotFor('port')) {
+      const coast = this.nearestCoast(sim, hq);
+      if (coast) {
+        expandTo = coast;
+        toCoast = true;
+        spots.delete('tower');
+      }
+    }
     const plan: [BuildingType, boolean][] = [
+      ['tower', toCoast],
+      ['port', portFirst],
       [plantType, powerShort],
       // a primeira usina solar entra logo na Era Digital (energia limpa, sem depender do carvão)
       ['solar_farm', !!power && era >= 3 && count('solar_farm') === 0 && !plantInProgress && budget.iron > 250 && budget.supplies > 300],
@@ -636,7 +672,7 @@ export class TacticalAI {
       ['tower', expandTo !== null && count('tower') < 3],
       ['research_center', count('research_center') === 0 && done('barracks') && sim.tick >= AI_RESEARCH_TICK],
       // inimigo noutra ilha (03/11): um Porto no mar aberto para os navios de transporte
-      ['port', overseas && count('port') === 0 && done('barracks')],
+      ['port', overseas && count('port') === 0 && done('barracks') && !portFirst],
       // fábrica depois da era 2 e do Centro de Pesquisa (ou sem eras)
       ['factory', count('factory') === 0 && done('barracks') && !savingCore],
       ['tower', count('tower') < 1 && done('factory') && !saving],
@@ -922,15 +958,21 @@ export class TacticalAI {
     // primeira ofensiva na hora da dificuldade, com o que tiver (pelo menos minFirstWave); depois, ondas cheias
     const firstOffensive = !Number.isFinite(this.lastWaveTick);
     const rested = this.op === null && sim.greatWar ? STAFF[sim.difficulty].restMul : 1;
-    const ready = sim.tick >= Math.max(prep, firstAttackTicks(sim.difficulty)) && sim.tick - this.lastWaveTick >= level.waveCooldownMinutes * (firstOffensive ? 1 : rested) * 60 * TICK_RATE;
+    const ready = sim.tick >= Math.max(prep, sim.greatWar ? Math.round(PACE[sim.difficulty].firstAttackMinutes * 60 * TICK_RATE) : firstAttackTicks(sim.difficulty)) && sim.tick - this.lastWaveTick >= level.waveCooldownMinutes * (firstOffensive ? 1 : rested) * 60 * TICK_RATE;
     // exército parado de crescer (recursos esgotados ao alcance): ataca com o que tem
     if (army.length > this.armyPeak) {
       this.armyPeak = army.length;
       this.peakTick = sim.tick;
     }
     const stalled = sim.tick - this.peakTick >= AI_STALL_TICKS && idle.length >= AI_MIN_WAVE;
-    const timed = firstOffensive && idle.length >= level.minFirstWave;
+    // Grande Guerra: quem descansou demais também ataca com o que tem em casa, em vez de passar a partida parada
+    const overdue = !!sim.greatWar && sim.tick - this.lastWaveTick >= PACE[sim.difficulty].maxRestMinutes * 60 * TICK_RATE && idle.length >= PACE[sim.difficulty].smallWave;
+    const timed = (firstOffensive && idle.length >= level.minFirstWave) || overdue;
     // Grande Guerra (26/12): por terra, a ofensiva é uma operação do estado-maior (reunião, barragem, assalto, retirada)
+    if (sim.greatWar && (this.op || this.amphib)) {
+      const target = this.op?.slot ?? objectiveNow?.slot;
+      if (target !== undefined) markFront(sim, this.slot, target);
+    }
     if (sim.greatWar && !overseas && !this.amphib) {
       this.planOffensive(sim, hq, idle, committed, ready && (idle.length >= this.waveSize || stalled || timed), cmds);
       return cmds;
@@ -947,7 +989,7 @@ export class TacticalAI {
       const objective = this.enemyObjective(sim);
       // sem guerra formal não há ofensiva: pede a declaração e espera
       if (objective && !sim.formalWar(this.slot, objective.slot)) this.wantsWarWith = objective.slot;
-      const target = objective && sim.formalWar(this.slot, objective.slot) ? objective.pos : null;
+      const target = objective && sim.formalWar(this.slot, objective.slot) && !this.waitTurn(sim, objective.slot) ? objective.pos : null;
       if (target && overseas) {
         // além-mar: embarca a onda nos navios (o desembarque sai na próxima fase)
         this.launchAmphib(sim, idle, ships, target, cmds);
@@ -958,6 +1000,8 @@ export class TacticalAI {
           if (escorts.length && coast) cmds.push({ type: 'attack_move', unitIds: escorts.map((u) => u.id), x: coast.x, y: coast.y });
           this.attacking = true;
           this.lastWaveTick = sim.tick;
+          this.offensives++;
+          if (sim.greatWar) markFront(sim, this.slot, objective!.slot);
           if (this.amphib.units.length >= this.waveSize) this.waveSize = Math.min(this.waveSize + level.waveStep, level.maxWave);
           this.armyPeak = 0;
           this.peakTick = sim.tick;
@@ -987,6 +1031,11 @@ export class TacticalAI {
     return cmds;
   }
 
+  /** Fácil e Normal (Grande Guerra): outra IA já está em cima deste país, então esta espera a vez. */
+  private waitTurn(sim: Simulation, target: Slot): boolean {
+    return !!sim.greatWar && PACE[sim.difficulty].turnSeconds > 0 && underAttack(sim, this.slot, target);
+  }
+
   /**
    * Ofensiva terrestre da Grande Guerra (26/12, `warStaff.ts`): abre a operação quando a onda está pronta, ou antes, quando a força
    * parada na base é bem maior que a do inimigo à vista, e a conduz até o fim. Fora dela, as tropas se reúnem à frente do QG.
@@ -999,22 +1048,28 @@ export class TacticalAI {
     const fresh = idle.filter((u) => !inOp.has(u.id) && u.type !== 'engineer' && u.type !== 'spy');
     const spare = fresh.length > AI_HOME_GUARD ? fresh.slice(0, fresh.length - AI_HOME_GUARD) : [];
     if (this.op) {
+      const last = this.op;
       this.op = stepOperation(ctx, this.op, spare, cmds, () => {
         // a força aérea ataca junto com a barragem
         this.lastStrikeTick = -Infinity;
-      });
+      }, waveCap(sim.difficulty, Math.max(0, this.offensives - 1)));
       this.attacking = this.op !== null;
       // o descanso conta do fim da operação
-      if (!this.op) this.lastWaveTick = sim.tick;
+      if (!this.op) {
+        this.lastWaveTick = sim.tick;
+        if (last.phase === 'withdraw') this.repelled = { slot: last.slot, tick: sim.tick };
+      }
       return;
     }
     if (ready && !sim.truce) {
       const objective = this.enemyObjective(sim);
       if (objective && !sim.formalWar(this.slot, objective.slot)) this.wantsWarWith = objective.slot;
-      else if (objective) {
-        const wave = fresh.length > AI_HOME_GUARD + AI_MIN_WAVE ? spare : fresh;
+      else if (objective && !this.waitTurn(sim, objective.slot)) {
+        const wave = (fresh.length > AI_HOME_GUARD + AI_MIN_WAVE ? spare : fresh).slice(0, waveCap(sim.difficulty, this.offensives));
         if (wave.length) {
           this.op = openOperation(ctx, wave, objective, cmds);
+          this.offensives++;
+          markFront(sim, this.slot, objective.slot);
           this.attacking = true;
           this.lastWaveTick = sim.tick;
           if (wave.length >= this.waveSize!) this.waveSize = Math.min(this.waveSize! + level.waveStep, level.maxWave);
@@ -1789,7 +1844,14 @@ export class TacticalAI {
       if (!spawn) return;
       const pos = sim.grid.cellCenter(spawn);
       const busy = sim.players.some((o) => o.slot !== p.slot && o.slot !== this.slot && !o.defeated && sim.formalWar(o.slot, p.slot));
-      const d = dist(pos, hq.pos) * (busy ? 0.75 : 1) * (sim.formalWar(this.slot, p.slot) ? 0.85 : 1);
+      let d = dist(pos, hq.pos) * (busy ? 0.75 : 1) * (sim.formalWar(this.slot, p.slot) ? 0.85 : 1);
+      if (sim.greatWar) {
+        // (26/12) no Fácil e no Normal, quem já está em guerra não atrai mais um; quem dá para alcançar por terra vem antes de quem
+        // pede navio; e depois de um recuo a IA olha para outro lado por um tempo
+        if (busy && PACE[sim.difficulty].turnSeconds > 0) d *= 1.6;
+        if (this.overseas(sim, pos)) d *= 1.5;
+        if (this.repelled?.slot === p.slot && sim.tick - this.repelled.tick < AI_REPELLED_TICKS) d *= 1.5;
+      }
       if (d < bestD) {
         bestD = d;
         best = { pos, slot: p.slot };
@@ -1871,7 +1933,8 @@ export class TacticalAI {
   private launchAmphib(sim: Simulation, idle: Unit[], ships: Unit[], target: Vec2, cmds: Command[]): void {
     const free = ships.filter((s) => s.order.kind === 'idle' && !(s.cargo?.length ?? 0));
     if (!free.length) return;
-    const pool = idle.length > AI_HOME_GUARD + AI_MIN_WAVE ? idle.slice(0, idle.length - AI_HOME_GUARD) : idle;
+    let pool = idle.length > AI_HOME_GUARD + AI_MIN_WAVE ? idle.slice(0, idle.length - AI_HOME_GUARD) : idle;
+    if (sim.greatWar) pool = pool.slice(0, waveCap(sim.difficulty, this.offensives));
     const units: number[] = [];
     const groups: { shipId: number; ids: number[] }[] = [];
     let k = 0;
@@ -1889,7 +1952,7 @@ export class TacticalAI {
       units.push(...group);
     }
     // só embarca uma onda de verdade (a ordem sai uma vez; o resto fica para a próxima)
-    if (units.length < AI_MIN_WAVE) return;
+    if (units.length < (sim.greatWar ? PACE[sim.difficulty].smallWave : AI_MIN_WAVE)) return;
     for (const g of groups) cmds.push({ type: 'embark', unitIds: g.ids, shipId: g.shipId });
     const used = groups.map((g) => g.shipId);
     this.amphib = { phase: 'boarding', units, ships: used, tick: sim.tick, target: { ...target } };
@@ -2070,7 +2133,28 @@ export class TacticalAI {
   }
 
   /** Posição de torre dentro do território, a mais perto do depósito a alcançar. */
-  private expansionSpot(sim: Simulation, hq: Building, target: Cell): Cell | null {
+  /** Lugar guardado para o Porto (Grande Guerra): sem isso, uma casa ou um silo tomava a única praia do território. */
+  private portKeep: Cell | null = null;
+
+  /** Praia do mar aberto mais perto da capital, alcançável por terra e ainda fora do próprio território (Grande Guerra). */
+  private nearestCoast(sim: Simulation, hq: Building): Cell | null {
+    const land = (this.landReach ??= reachable(sim.map, sim.map.spawns[this.slot]!));
+    const W = sim.map.width;
+    let best: Cell | null = null;
+    let bestD = Infinity;
+    for (const i of land) {
+      const cell = { cx: i % W, cy: Math.floor(i / W) };
+      const d = Math.hypot(cell.cx - hq.cell.cx, cell.cy - hq.cell.cy);
+      if (d < bestD && sim.territory[i] !== this.slot && sim.map.terrain[i] !== Terrain.Water && this.touchesSea(sim, cell, 1)) {
+        best = cell;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  /** `far`: aceita um lugar que ainda não alcança o alvo (a próxima torre continua dali). */
+  private expansionSpot(sim: Simulation, hq: Building, target: Cell, far = false): Cell | null {
     const reach = 18;
     const candidates: { cell: Cell; d: number }[] = [];
     for (let dy = -reach; dy <= reach; dy++)
@@ -2081,7 +2165,7 @@ export class TacticalAI {
       }
     candidates.sort((a, b) => a.d - b.d || a.cell.cy - b.cell.cy || a.cell.cx - b.cell.cx);
     for (const { cell, d } of candidates.slice(0, 60)) {
-      if (d > BUILDINGS.tower.territoryRadius - 1) break;
+      if (!far && d > BUILDINGS.tower.territoryRadius - 1) break;
       const err = sim.placementError(this.slot, 'tower', cell);
       if ((err === null || err === 'Recursos insuficientes') && this.hasClearance(sim, cell, BUILDINGS.tower.size)) return cell;
     }
@@ -2135,8 +2219,11 @@ export class TacticalAI {
     const n = sizeIn(type, sim.greatWar);
     // prefeitura em terra neutra (colônia) e obstáculo de engenheiro podem sair do território: quem decide é a regra completa
     const inside = type !== 'city_hall' && !BUILDINGS[type].engineerOutside;
+    const keep = type === 'port' ? null : this.portKeep;
+    const keepSize = keep ? sizeIn('port', sim.greatWar) : 0;
     const groundFits = (cell: Cell): boolean => {
       if (cell.cx < 0 || cell.cy < 0 || cell.cx + n > W || cell.cy + n > sim.map.height) return false;
+      if (keep && cell.cx < keep.cx + keepSize && keep.cx < cell.cx + n && cell.cy < keep.cy + keepSize && keep.cy < cell.cy + n) return false;
       for (let y = cell.cy; y < cell.cy + n; y++)
         for (let x = cell.cx; x < cell.cx + n; x++) {
           const i = y * W + x;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { AIR, FLIGHT_SIGHT, ZEPPELIN } from '../sim/air.ts';
+import { AIR, AIRCRAFT, FLIGHT_SIGHT, ZEPPELIN } from '../sim/air.ts';
 import { parseCommand } from '../sim/commands.ts';
 import { BUILDINGS, TICK_RATE } from '../sim/config.ts';
-import { NOT_1914 } from '../sim/epochArsenal.ts';
+import { NOT_1914, notInWar } from '../sim/epochArsenal.ts';
 import { Simulation } from '../sim/Simulation.ts';
 import { airView } from '../sim/snapshot.ts';
 import type { SimEvent } from '../sim/types.ts';
@@ -192,5 +192,35 @@ describe('zepelim', () => {
     expect(airView(sim, 0).flights[0]!.hull).toBe(0.6);
     expect(parseCommand({ type: 'air_mission', buildingId: 1, aircraftIds: [1], mission: 'intercept', x: 1, y: 1 })).toBeNull();
     expect(AIR.hangarPerBase).toBe(4);
+  });
+
+  it('1939: os zepelins saem de serviço com parte do custo de volta, o hangar fica de pé sem produzir e não dá para erguer outro', () => {
+    const { sim, base, events, run, ship } = match();
+    ship();
+    const away = ship();
+    expect(sim.air.launchMission(0, base.id, [away.id], 'recon', { x: base.pos.x + 30, y: base.pos.y })).toBeNull();
+    run(3);
+    const works = sim.addBuilding('airship_hangar', 1, { cx: 70, cy: 20 }, 0.5);
+    const p = sim.players[0]!;
+    p.resources.iron = p.resources.oil = p.resources.supplies = 0;
+    const pilots = p.recruits;
+    sim.changeCountry(0, 'W2-GBR');
+    sim.changeCountry(1, 'W2-DEU');
+    sim.retireAirships();
+    expect(sim.air.aircraft).toEqual([]);
+    expect(sim.air.missions).toEqual([]);
+    expect(p.recruits).toBe(pilots + 2);
+    expect(p.resources.iron).toBe(2 * Math.floor(AIRCRAFT.zeppelin.cost.iron! * ZEPPELIN.retireRefund));
+    run(1);
+    expect(events.filter((e) => e.type === 'airships_retired')).toMatchObject([
+      { owner: 0, count: 2, works: false },
+      { owner: 1, count: 0, works: true },
+    ]);
+    // o hangar pronto continua, sem gente e sem produzir; a obra pela metade saiu
+    expect(sim.entities.get(base.id)).toMatchObject({ workers: 0, workerTarget: 0 });
+    expect(sim.entities.get(works.id)).toBeUndefined();
+    expect(sim.air.buildBlocker(0, base.id, 'zeppelin')).toBe(notInWar(2));
+    expect(sim.placementError(1, 'airship_hangar', { cx: 40, cy: 20 })).toBe(notInWar(2));
+    expect(sim.demolishBuilding(0, base.id)).toBeNull();
   });
 });

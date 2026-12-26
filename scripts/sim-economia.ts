@@ -199,6 +199,7 @@ function run(seed: number, difficulty: Difficulty): Result {
           if (n.slot < 2) sim.changeCountry(n.slot, n.countryId);
         }
         sim.rebuild();
+        sim.retireAirships();
         sim.startTruce(EPOCH_CLOCK.mobilizeTicks);
         const alive = (s: number) => `${sim.units.filter((u) => u.owner === s).length} tropas, ${sim.buildings.filter((b) => b.owner === s).length} prédios`;
         console.log(`  ${fmt(t)} virada para 1939 (seed ${seed}) | P0 ${alive(0)} | P1 ${alive(1)}`);

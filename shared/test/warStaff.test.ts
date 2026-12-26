@@ -3,7 +3,7 @@ import type { Command } from '../sim/commands.ts';
 import { TICK_RATE, type UnitType } from '../sim/config.ts';
 import { Simulation } from '../sim/Simulation.ts';
 import type { Unit, Vec2 } from '../sim/types.ts';
-import { landOperation, openOperation, STAFF, stepOperation, type Operation, type StaffContext } from '../sim/warStaff.ts';
+import { landOperation, markFront, openOperation, PACE, STAFF, stepOperation, underAttack, waveCap, type Operation, type StaffContext } from '../sim/warStaff.ts';
 import { TacticalAI } from '../sim/TacticalAI.ts';
 import { flatMap } from './helpers.ts';
 
@@ -84,5 +84,41 @@ describe('estado-maior da IA (Grande Guerra)', () => {
     const again = new TacticalAI(0) as unknown as typeof ai;
     again.load(saved);
     expect(again.op).toEqual(ai.op);
+  });
+
+  it('ritmo: quanto mais difícil, mais cedo e mais forte; cada ofensiva cresce só um pouco', () => {
+    const order = ['easy', 'normal', 'hard', 'brutal'] as const;
+    for (let i = 1; i < order.length; i++) {
+      const [a, b] = [PACE[order[i - 1]!], PACE[order[i]!]];
+      expect(b.firstAttackMinutes).toBeLessThan(a.firstAttackMinutes);
+      expect(b.firstCap).toBeGreaterThan(a.firstCap);
+      expect(b.maxRestMinutes).toBeLessThan(a.maxRestMinutes);
+    }
+    expect(PACE.easy.firstAttackMinutes).toBeGreaterThanOrEqual(15);
+    expect([0, 1, 2].map((n) => waveCap('normal', n))).toEqual([6, 9, 12]);
+  });
+
+  it('reforço respeita o limite da ofensiva: o ataque pequeno do começo não vira uma fila sem fim', () => {
+    const { sim, foe, home, wave, c } = field(INF(6));
+    const op = openOperation(c, wave, { pos: foe.pos, slot: 1 }, []);
+    op.phase = 'assault';
+    place(wave, { x: 60, y: 60 });
+    (sim as { tick: number }).tick += TICK_RATE * 300;
+    const more = INF(10).map((t, i) => sim.addUnit(t, 0, { x: home.x + 10 + i, y: home.y + 14 }));
+    // a primeira do Normal vai sozinha: o que caberia (2) é menos que um grupo de reforço
+    expect(stepOperation(c, op, more, [], () => undefined, waveCap('normal', 0))!.sent).toBe(6);
+    sim.difficulty = 'hard';
+    expect(stepOperation(c, op, more, [], () => undefined, 8)!.sent).toBe(8 * PACE.hard.reinforced);
+  });
+
+  it('no Fácil e no Normal as IAs se revezam contra o mesmo país, com um respiro; no Difícil, não', () => {
+    const { sim } = field([]);
+    markFront(sim, 1, 0);
+    expect(underAttack(sim, 1, 0)).toBe(false);
+    expect(underAttack(sim, 2, 0)).toBe(true);
+    expect(underAttack(sim, 2, 1)).toBe(false);
+    (sim as { tick: number }).tick += TICK_RATE * (PACE.normal.turnSeconds + 1);
+    expect(underAttack(sim, 2, 0)).toBe(false);
+    expect([PACE.easy.turnSeconds > 0, PACE.hard.turnSeconds, PACE.brutal.turnSeconds]).toEqual([true, 0, 0]);
   });
 });

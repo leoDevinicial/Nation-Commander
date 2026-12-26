@@ -208,6 +208,10 @@ Referência: só a pintura mandada pelo responsável (dirigível cinza-arroxeado
 - **Queda:** o fogo corre pelo tecido (`airshipMaterial`, `uBurn`), sobra o esqueleto, que bate no chão e fica fumegando.
 - **Som** (gravações do responsável): motores em voo em laço, casa de máquinas quando a câmera chega perto e uma passagem que
   anuncia o inimigo ao ser avistado. Amarrado ou caindo, os motores calam. O tiro contra ele é o do Krupp-Daimler.
+- **Só na Primeira (26/12, pedido do responsável):** o zepelim é o projeto de 1914 e o V-2, o de 1939. Na virada (`Simulation.retireAirships`, durante o filme) os
+  zepelins saem de serviço, voando ou não: metade do custo volta (`ZEPPELIN.retireRefund`; o que ainda estava em construção volta inteiro) e o piloto volta à
+  reserva. O hangar pronto fica de pé, vazio e sem gente, e pode ser demolido; a obra pela metade é cancelada com tudo de volta. Em 1939 o hangar
+  some do menu e a Base de Foguetes V-2 entra no lugar.
 - IA: ergue o hangar depois da base aérea, com folga de material, e mantém um zepelim. Testes: `shared/test/zeppelin.test.ts` e `src/test/zepelimEpoca.test.ts`.
 
 ## 12. Reconhecimento R.E.8 (23/12)

@@ -1769,6 +1769,7 @@ export class Room {
     }
     // vinte anos de reconstrução; e a trégua segue até todos terem chegado a 1939 e se armado
     sim.rebuild();
+    sim.retireAirships();
     sim.startTruce(EPOCH_CLOCK.mobilizeTicks);
     this.epochSince = national.day;
     this.turn = { phase: 'show', until: this.now() + EPOCH_TURN.showMs, waiting: new Set(this.players.filter((p) => !p.isAI && p.connected).map((p) => p.slot)), picks: new Map() };

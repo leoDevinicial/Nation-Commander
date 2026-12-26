@@ -33,6 +33,10 @@ const UNITS_1939: ReadonlySet<UnitType> = new Set(['rocket_artillery', 'special_
 const BUILDINGS_1939: ReadonlySet<BuildingType> = new Set(['missile_silo']);
 const TECHS_1939: ReadonlySet<TechId> = new Set(['ballistic_missiles']);
 
+/** O que ficou na Primeira (26/12): o zepelim é o projeto de 1914 e o V-2, o de 1939. O hangar já erguido fica de pé, sem produzir. */
+const AIRCRAFT_ONLY_1914: ReadonlySet<AircraftType> = new Set(['zeppelin']);
+const BUILDINGS_ONLY_1914: ReadonlySet<BuildingType> = new Set(['airship_hangar']);
+
 /** Guerra da partida: 1 (ou `true`) = 1914, 2 = 1939, 0 (ou `false`) = jogo normal. */
 export type EpochWar = boolean | 0 | 1 | 2;
 
@@ -75,8 +79,8 @@ const TECHS_OUT: ReadonlySet<TechId> = new Set([
 ]);
 
 export const epochHasUnit = (u: UnitType, war: EpochWar): boolean => UNITS_1914.has(u) || (war === 2 && UNITS_1939.has(u));
-export const epochHasAircraft = (a: AircraftType): boolean => AIRCRAFT_1914.has(a);
-export const epochHasBuilding = (b: BuildingType, war: EpochWar): boolean => !BUILDINGS_OUT.has(b) || (war === 2 && BUILDINGS_1939.has(b));
+export const epochHasAircraft = (a: AircraftType, war: EpochWar): boolean => AIRCRAFT_1914.has(a) && !(war === 2 && AIRCRAFT_ONLY_1914.has(a));
+export const epochHasBuilding = (b: BuildingType, war: EpochWar): boolean => (!BUILDINGS_OUT.has(b) && !(war === 2 && BUILDINGS_ONLY_1914.has(b))) || (war === 2 && BUILDINGS_1939.has(b));
 export const epochHasTech = (t: TechId, war: EpochWar): boolean => !TECHS_OUT.has(t) || (war === 2 && TECHS_1939.has(t));
 /** O que a virada abre, na ordem em que a tela mostra. */
 export const NEW_IN_1939 = { units: [...UNITS_1939], buildings: [...BUILDINGS_1939] };

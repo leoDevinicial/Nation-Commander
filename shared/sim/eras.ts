@@ -130,7 +130,7 @@ export const NEVER = 9;
 
 /** Era exigida. `epoch` = partida da Grande Guerra: tudo o que existe naquela guerra é da era 1 e o resto nunca (`epochArsenal.ts`). */
 export const unitEra = (u: UnitType, epoch: EpochWar = false): number => (epoch ? (epochHasUnit(u, epoch) ? 1 : NEVER) : UNIT_ERA[u]);
-export const aircraftEra = (a: AircraftType, epoch: EpochWar = false): number => (epoch ? (epochHasAircraft(a) ? 1 : NEVER) : AIRCRAFT_ERA[a]);
+export const aircraftEra = (a: AircraftType, epoch: EpochWar = false): number => (epoch ? (epochHasAircraft(a, epoch) ? 1 : NEVER) : AIRCRAFT_ERA[a]);
 export const buildingEra = (t: BuildingType, epoch: EpochWar = false): number => (epoch ? (epochHasBuilding(t, epoch) ? 1 : NEVER) : (BUILDING_ERA[t] ?? 1));
 
 /** Era da pesquisa militar: a da primeira tropa que ela libera (na Grande Guerra, a primeira que existe em 1914). */

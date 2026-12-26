@@ -388,6 +388,8 @@ export type SimEvent =
   | { type: 'shipment_delivered'; tick: number; shipmentId: number; contractId: number; seller: number; buyer: number; resource: string; quantity: number; usd: number }
   | { type: 'shipment_lost'; tick: number; shipmentId: number; contractId: number; seller: number; buyer: number; resource: string; quantity: number; reason: string; pos: Vec2; mode: 'road' | 'sea' | 'air' }
   | { type: 'air_mission'; tick: number; owner: Slot; missionId: number; kind: 'strike' | 'recon' | 'paradrop' | 'intercept'; phase: 'launched' | 'result'; text: string; pos: Vec2 }
+  /** Virada para 1939: os zepelins saíram de serviço e parte do custo voltou (`works`: o hangar ainda em obra também). */
+  | { type: 'airships_retired'; tick: number; owner: Slot; count: number; works: boolean }
   /** `air`: abatida em combate aéreo (a explosão é no ar, longe do alvo). */
   | { type: 'aircraft_lost'; tick: number; owner: Slot; aircraftType: string; pos: Vec2; air?: boolean }
   /** Tiro da antiaérea num zepelim em voo (`hit`: abriu o casco). */

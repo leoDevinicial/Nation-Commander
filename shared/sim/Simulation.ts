@@ -1069,6 +1069,31 @@ export class Simulation {
     this.roadHp.clear();
   }
 
+  /**
+   * Virada para 1939 (26/12): o zepelim é o projeto de 1914 e o V-2, o de 1939. Os zepelins saem de serviço (o piloto volta à
+   * reserva e parte do custo volta), a obra do hangar é cancelada com tudo de volta e o hangar pronto fica de pé, vazio.
+   */
+  retireAirships(): void {
+    for (const p of this.players) {
+      const out = this.air.retireAirships(p.slot);
+      let works = false;
+      let usd = out.usd;
+      this.refund(p.slot, out.cost);
+      p.recruits += out.count;
+      for (const b of this.buildings.filter((x) => x.owner === p.slot && x.type === 'airship_hangar')) {
+        if (b.progress < 1) {
+          this.refund(p.slot, BUILDINGS.airship_hangar.cost);
+          usd += this.projectUsd(p.slot, b.type);
+          this.removeEntity(b);
+          works = true;
+        } else b.workerTarget = b.workers = 0;
+      }
+      this.staff(p.slot);
+      if (usd > 0) this.national?.refundWorks(p.slot, usd, 'Zepelins fora de serviço');
+      if (out.count || works) this.emit({ type: 'airships_retired', tick: this.tick, owner: p.slot, count: out.count, works });
+    }
+  }
+
   /** Durante a trégua: fica onde está quem ia atacar ou entrar em terra inimiga (sair dela pode). */
   private truceHold(u: Unit): boolean {
     const o = u.order;

@@ -107,11 +107,12 @@ const BUILDING_TEXT_1939: Partial<Record<BuildingType, Partial<Text>>> = {
     description:
       'Oficinas e campo de provas: pesquisa o que libera tropas novas (tanque, antitanque, engenheiro, antiaérea, lança-foguetes, Forças Especiais, franco atirador e espião). A pesquisa anda com os 3 pesquisadores e acelera com o orçamento nacional de P&D.',
   },
-  airbase: { description: 'Pista pavimentada, hangar duplo e alojamentos para 4 aeronaves. Produz caças, aviões de reconhecimento e bombardeiros; com um zepelim inimigo à vista, os caças prontos decolam sozinhos. Cada aeronave exige um piloto (recruta) e consome petróleo por missão e manutenção.' },
+  airbase: { description: 'Pista pavimentada, hangar duplo e alojamentos para 4 aeronaves. Produz caças, aviões de reconhecimento e bombardeiros. Cada aeronave exige um piloto (recruta) e consome petróleo por missão e manutenção.' },
   coast_gun: {
     description:
       'Canhão de 16 polegadas (406 mm) sobre uma laje redonda de concreto à beira da água. Só atira em navios, e de mais longe que o contratorpedeiro; o encouraçado ainda alcança mais que ele, então use dois ou mais juntos. Não atinge submarinos, tropas nem aviões: proteja a retaguarda.',
   },
+  airship_hangar: { description: 'Hangar desativado: os zepelins saíram de serviço. Pode ficar de pé ou ser demolido.' },
   missile_silo: {
     label: projectOf('missile_silo', 2)!.label!,
     description:

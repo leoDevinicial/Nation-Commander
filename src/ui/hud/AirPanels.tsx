@@ -138,6 +138,7 @@ export function AirbaseButtons({ b, runtime }: { b: SelectedBuildingInfo; runtim
   const shed = b.type === 'airship_hangar';
   const airships = ready('zeppelin');
   const airshipBlock = airships.length === 0 ? 'nenhum zepelim pronto' : null;
+  const retired = shed && aircraftEra('zeppelin', greatWar) >= NEVER;
   const drones = ready('drone');
   const hasDrones = planes.some((a) => a.type === 'drone');
   return (
@@ -167,6 +168,7 @@ export function AirbaseButtons({ b, runtime }: { b: SelectedBuildingInfo; runtim
           </CardButton>
         );
       })}
+      {retired && <p className="max-w-56 self-center px-2 text-[12px] leading-snug text-ink-300">Hangar desativado: os zepelins saíram de serviço. Pode ficar de pé ou ser demolido.</p>}
       {reconExists && !shed && (
       <CardButton
         icon={<Telescope size={20} />}

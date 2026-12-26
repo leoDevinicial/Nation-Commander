@@ -869,6 +869,7 @@ function eventVisible(sim: Simulation, e: SimEvent, slot: Slot): boolean {
     case 'blackout':
       return e.owner === slot;
     case 'air_mission':
+    case 'airships_retired':
       return e.owner === slot;
     case 'aircraft_lost':
       return e.owner === slot || sim.isVisibleTo(slot, e.pos);

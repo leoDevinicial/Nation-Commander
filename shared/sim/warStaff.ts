@@ -33,6 +33,48 @@ export interface Operation {
   /** Prazo da reunião (tick). */
   deadline: number;
   lastReinforce: number;
+  /** Tropas já enviadas, contando os reforços (as que caem não abrem vaga). */
+  sent?: number;
+}
+
+/**
+ * Ritmo das ofensivas da Grande Guerra (26/12, pedido do responsável: "realmente equilibrada"). Por terra a IA atacava cedo demais
+ * (Brutal aos 6:00, Normal aos 10:00, com tudo o que tinha) e pelo mar tarde demais; agora a hora é a mesma para as duas, a primeira
+ * ofensiva é pequena no Fácil e no Normal e cada uma pode ser um pouco maior que a anterior.
+ */
+interface PaceDef {
+  /** Primeira ofensiva (min de partida). */
+  firstAttackMinutes: number;
+  /** Tropas da primeira ofensiva e quanto o limite cresce a cada uma. */
+  firstCap: number;
+  capStep: number;
+  /** Descanso máximo (min): passado isto, a IA ataca com o que tiver em casa (pelo menos `smallWave`). */
+  maxRestMinutes: number;
+  smallWave: number;
+  /** As IAs se revezam: ninguém abre ofensiva contra um país até tantos segundos depois da ofensiva de outra IA (0 = não esperam). */
+  turnSeconds: number;
+  /** Com os reforços, uma ofensiva leva até isto vezes o limite dela. */
+  reinforced: number;
+}
+export const PACE: Record<Difficulty, PaceDef> = {
+  easy: { firstAttackMinutes: 15.5, firstCap: 5, capStep: 2, maxRestMinutes: 9, smallWave: 4, turnSeconds: 180, reinforced: 1 },
+  normal: { firstAttackMinutes: 12, firstCap: 6, capStep: 3, maxRestMinutes: 7, smallWave: 4, turnSeconds: 100, reinforced: 1.2 },
+  hard: { firstAttackMinutes: 10, firstCap: 14, capStep: 5, maxRestMinutes: 5, smallWave: 5, turnSeconds: 0, reinforced: 1.5 },
+  brutal: { firstAttackMinutes: 8, firstCap: 24, capStep: 8, maxRestMinutes: 4, smallWave: 6, turnSeconds: 0, reinforced: 1.5 },
+};
+/** Limite de tropas da ofensiva de número `n` (0 = a primeira). */
+export const waveCap = (d: Difficulty, n: number): number => PACE[d].firstCap + PACE[d].capStep * n;
+/** Quem está atacando quem agora (só entre as IAs da mesma partida; refeito a cada segundo enquanto a ofensiva dura, não vai no salvamento). */
+const fronts = new WeakMap<Simulation, Map<Slot, { target: Slot; tick: number }>>();
+export function markFront(sim: Simulation, slot: Slot, target: Slot): void {
+  let m = fronts.get(sim);
+  if (!m) fronts.set(sim, (m = new Map()));
+  m.set(slot, { target, tick: sim.tick });
+}
+/** Outra IA está em ofensiva contra este país, ou acabou de sair de uma. */
+export function underAttack(sim: Simulation, slot: Slot, target: Slot): boolean {
+  for (const [s, f] of fronts.get(sim) ?? []) if (s !== slot && f.target === target && sim.tick - f.tick <= TICK_RATE * PACE[sim.difficulty].turnSeconds) return true;
+  return false;
 }
 
 interface StaffDef {
@@ -50,7 +92,7 @@ interface StaffDef {
 }
 export const STAFF: Record<Difficulty, StaffDef> = {
   easy: { flankFrom: 0, withdrawBelow: 0, reinforce: 5, reinforceSeconds: 60, barrageSeconds: 14, restMul: 1 },
-  normal: { flankFrom: 12, withdrawBelow: 0.35, reinforce: 4, reinforceSeconds: 40, barrageSeconds: 18, restMul: 0.75 },
+  normal: { flankFrom: 12, withdrawBelow: 0.35, reinforce: 4, reinforceSeconds: 40, barrageSeconds: 18, restMul: 1 },
   hard: { flankFrom: 9, withdrawBelow: 0.45, reinforce: 3, reinforceSeconds: 25, barrageSeconds: 22, restMul: 0.6 },
   brutal: { flankFrom: 7, withdrawBelow: 0.5, reinforce: 3, reinforceSeconds: 18, barrageSeconds: 24, restMul: 0.5 },
 };
@@ -145,6 +187,7 @@ export function openOperation(c: StaffContext, wave: readonly Unit[], objective:
     // o mais lento anda a ~2,6 por segundo; mais que isto, a onda segue sem os atrasados
     deadline: sim.tick + Math.round(TICK_RATE * (15 + (length / 2.6) * 1.2)),
     lastReinforce: sim.tick,
+    sent: units.length,
   };
 }
 
@@ -162,6 +205,7 @@ export function landOperation(c: StaffContext, landed: readonly Unit[], target: 
     slot: foe,
     deadline: c.sim.tick + TICK_RATE * 12,
     lastReinforce: c.sim.tick,
+    sent: landed.length,
   };
 }
 
@@ -209,7 +253,7 @@ export function enemyPower(c: StaffContext, at: Vec2, radius: number): number {
  * Um passo da operação (uma vez por segundo). `fresh`: tropas paradas na base que podem reforçar. Devolve null quando a
  * operação acaba (tropas perdidas, retirada completa ou inimigo eliminado).
  */
-export function stepOperation(c: StaffContext, op: Operation, fresh: readonly Unit[], cmds: Command[], barrage: () => void): Operation | null {
+export function stepOperation(c: StaffContext, op: Operation, fresh: readonly Unit[], cmds: Command[], barrage: () => void, cap = Infinity): Operation | null {
   const { sim } = c;
   const def = STAFF[sim.difficulty];
   const alive = op.units.map((id) => sim.entities.get(id)).filter((u): u is Unit => !!u && u.kind === 'unit' && u.owner === c.slot && u.hp > 0 && !u.refit);
@@ -250,8 +294,11 @@ export function stepOperation(c: StaffContext, op: Operation, fresh: readonly Un
   }
 
   // reforços: grupos que saem da base e alcançam a operação
+  // (até o limite da ofensiva: sem ele, o ataque pequeno do começo virava uma fila sem fim)
+  fresh = fresh.slice(0, Math.max(0, Math.ceil(cap * PACE[sim.difficulty].reinforced) - (op.sent ?? op.units.length)));
   if (fresh.length >= def.reinforce && sim.tick - op.lastReinforce >= def.reinforceSeconds * TICK_RATE) {
     op.lastReinforce = sim.tick;
+    op.sent = (op.sent ?? op.units.length) + fresh.length;
     op.units.push(...fresh.map((u) => u.id));
     send(fresh, op.phase === 'assault' ? lead.pos : op.stage);
   }

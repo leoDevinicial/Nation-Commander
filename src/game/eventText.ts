@@ -165,6 +165,10 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
         : null;
     case 'air_mission':
       return e.owner === mySlot ? { text: e.phase === 'launched' ? e.text : `Missão aérea: ${e.text}`, tone: e.phase === 'launched' ? 'info' : 'good' } : null;
+    case 'airships_retired':
+      return e.owner === mySlot
+        ? { text: e.count ? 'Os zepelins saíram de serviço: metade do custo voltou para o país' : 'A obra do Hangar de Zepelins foi cancelada: o material voltou para o país', tone: 'info' }
+        : null;
     case 'sabotage':
       return e.owner === mySlot
         ? { text: `Sabotagem concluída: ${buildingName(e.buildingType)} inimiga parada por ${SPY.outageSeconds} s`, tone: 'good' }
