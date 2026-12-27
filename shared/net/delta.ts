@@ -1,3 +1,4 @@
+import { applyJson, diffJson, type JsonPatch } from './patch.ts';
 import type { Snapshot } from '../sim/snapshot.ts';
 
 /**
@@ -22,6 +23,8 @@ export interface SnapshotDelta {
   events: Snapshot['events'];
   /** Campos persistentes que mudaram (valor novo inteiro). */
   set?: Record<string, unknown>;
+  /** Campos persistentes que mudaram por dentro (27/12, só para quem disse `wire: 2`): a diferença sobre o valor anterior. */
+  n?: Record<string, JsonPatch>;
   /** Campos persistentes que deixaram de existir. */
   rm?: string[];
   /**
@@ -51,6 +54,8 @@ type Patch = Rec & { _x?: string[] };
 const TRANSIENT = new Set(['tick', 'events', 'territory', 'roads', 'highways']);
 /** Listas diferenciadas item a item: campo do snapshot → [mudados, saíram, ordem, chave]. */
 const LISTS = { units: ['u', 'ug', 'uo', 'id'], buildings: ['b', 'bg', 'bo', 'id'], players: ['p', 'pg', 'po', 'slot'] } as const;
+/** Campo menor que isto (caracteres) vai inteiro: a diferença não compensa. */
+const NESTED_MIN = 120;
 type ListKey = keyof typeof LISTS;
 
 export const isDelta = (s: Snapshot | SnapshotDelta): s is SnapshotDelta => (s as SnapshotDelta).d === 1;
@@ -125,9 +130,10 @@ export class SnapshotDeltaEncoder {
 
   /**
    * Snapshot completo ou a diferença sobre o último enviado. `defer` (só unidades já conhecidas do cliente): a mudança
-   * dessa unidade pode esperar o próximo envio; ela continua no snapshot do cliente como estava.
+   * dessa unidade pode esperar o próximo envio; ela continua no snapshot do cliente como estava. `nested`: o cliente
+   * entende a diferença por dentro dos campos (`n`).
    */
-  encode(s: Snapshot, defer?: DeferFn): Snapshot | SnapshotDelta {
+  encode(s: Snapshot, defer?: DeferFn, nested = false): Snapshot | SnapshotDelta {
     this.deferred = 0;
     if (this.sinceFull >= this.keyframeEvery) {
       this.remember(s);
@@ -147,9 +153,14 @@ export class SnapshotDeltaEncoder {
       }
       if (k in LISTS) continue;
       const j = JSON.stringify(v);
-      if (this.top.get(k) !== j) {
-        set[k] = v;
-        anySet = true;
+      const old = this.top.get(k);
+      if (old !== j) {
+        const p = nested && old && j.length >= NESTED_MIN && v !== null ? diffJson(JSON.parse(old), JSON.parse(j)) : undefined;
+        if (p) (out.n ??= {})[k] = p;
+        else {
+          set[k] = v;
+          anySet = true;
+        }
         this.top.set(k, j);
       }
     }
@@ -270,6 +281,7 @@ export class SnapshotDeltaDecoder {
     const out: Rec = {};
     for (const [k, v] of Object.entries(this.base as unknown as Rec)) if (!TRANSIENT.has(k) && !(k in LISTS)) out[k] = v;
     if (s.set) Object.assign(out, s.set);
+    for (const [k, p] of Object.entries(s.n ?? {})) out[k] = applyJson(out[k], p);
     for (const k of s.rm ?? []) delete out[k];
     out.tick = s.tick;
     out.events = s.events;

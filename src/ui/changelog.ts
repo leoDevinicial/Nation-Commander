@@ -5,6 +5,7 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
     date: '27/12/2026',
     items: [
       "Se você largar uma das primeiras partidas no meio, o menu pergunta uma única vez o motivo. É um toque só, e dá para fechar sem responder.",
+      "Partidas gastam bem menos internet: cerca de um terço a menos nas grandes batalhas e quase metade no dia a dia da partida. Ajuda mais em celular e conexão fraca.",
     ],
   },
   {

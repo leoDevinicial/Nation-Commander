@@ -10,6 +10,10 @@
  * Registro: u32 id | u8 campos (1 x, 2 y, 4 facing, 8 hp) | u16 x·100 | u16 y·100 | i16 facing·100 | u16 hp
  * (cada campo só se o bit estiver ligado; tudo little-endian).
  *
+ * Versão 2 (27/12, `hello.wire: 2`): os mesmos dados em colunas, todos os campos, todos os ids, todos os x..., cada número com os bytes
+ * baixos antes dos altos. Valores parecidos ficam juntos e a compressão os reduz bem mais. Colunas: campos u8 | id u32 |
+ * x | y | facing | hp (16 bits, só de quem tem o campo).
+ *
  * Só entra no bloco a atualização que cabe exatamente (posição com 2 casas, vida inteira, nada além desses campos);
  * o resto continua no JSON. O cliente remonta os registros como patches comuns: o delta e o resto do jogo não mudam.
  * Só vai binário para quem pediu no `hello` (`bin`); navegador antigo segue recebendo texto.
@@ -17,11 +21,19 @@
 
 export const WIRE_MARK = 0x00;
 export const WIRE_VERSION = 1;
+export const WIRE_COLUMNS = 2;
 /** Abaixo disso não compensa: a mensagem vai em texto. */
 export const WIRE_MIN_HOT = 8;
 
 const HOT_KEYS = new Set(['id', 'x', 'y', 'facing', 'hp']);
 const BIT = { x: 1, y: 2, facing: 4, hp: 8 } as const;
+
+const COLUMNS = [
+  [BIT.x, 'x'],
+  [BIT.y, 'y'],
+  [BIT.facing, 'f'],
+  [BIT.hp, 'hp'],
+] as const;
 
 type Rec = Record<string, unknown>;
 
@@ -67,7 +79,7 @@ const recordBytes = (mask: number) => 5 + (mask & 1 ? 2 : 0) + (mask & 2 ? 2 : 0
  * Servidor: quadro binário de uma mensagem de snapshot delta, ou null quando não compensa (snapshot completo, poucas
  * tropas andando). `msg.s.u` sai do JSON para o bloco só com os patches que cabem.
  */
-export function encodeSnapshotFrame(msg: { t: 'snapshot'; s: unknown } & Rec): Uint8Array | null {
+export function encodeSnapshotFrame(msg: { t: 'snapshot'; s: unknown } & Rec, columns = false): Uint8Array | null {
   const s = msg.s as Rec;
   const u = s?.d === 1 ? (s.u as Rec[] | undefined) : undefined;
   if (!u || u.length < WIRE_MIN_HOT) return null;
@@ -88,12 +100,28 @@ export function encodeSnapshotFrame(msg: { t: 'snapshot'; s: unknown } & Rec): U
   const buf = new Uint8Array(size);
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   buf[0] = WIRE_MARK;
-  buf[1] = WIRE_VERSION;
+  buf[1] = columns ? WIRE_COLUMNS : WIRE_VERSION;
   dv.setUint32(2, json.length, true);
   buf.set(json, 6);
   let o = 6 + json.length;
   dv.setUint32(o, hot.length, true);
   o += 4;
+  if (columns) {
+    for (const h of hot) buf[o++] = h.mask;
+    for (const h of hot) {
+      dv.setUint32(o, h.id, true);
+      o += 4;
+    }
+    for (const [bit, key] of COLUMNS) {
+      const have = hot.filter((h) => h.mask & bit);
+      have.forEach((h, i) => {
+        buf[o + i] = h[key]! & 0xff;
+        buf[o + have.length + i] = (h[key]! >> 8) & 0xff;
+      });
+      o += have.length * 2;
+    }
+    return buf;
+  }
   for (const h of hot) {
     dv.setUint32(o, h.id, true);
     buf[o + 4] = h.mask;
@@ -119,7 +147,7 @@ export function encodeSnapshotFrame(msg: { t: 'snapshot'; s: unknown } & Rec): U
 }
 
 /** É um quadro deste formato (e não texto JSON)? */
-export const isWireFrame = (bytes: Uint8Array): boolean => bytes.length >= 10 && bytes[0] === WIRE_MARK && bytes[1] === WIRE_VERSION;
+export const isWireFrame = (bytes: Uint8Array): boolean => bytes.length >= 10 && bytes[0] === WIRE_MARK && (bytes[1] === WIRE_VERSION || bytes[1] === WIRE_COLUMNS);
 
 /** Cliente: remonta a mensagem, com os registros do bloco de volta em `s.u` como patches comuns. */
 export function decodeSnapshotFrame<T = unknown>(bytes: Uint8Array): T {
@@ -131,6 +159,24 @@ export function decodeSnapshotFrame<T = unknown>(bytes: Uint8Array): T {
   const n = dv.getUint32(o, true);
   o += 4;
   const u = ((msg.s.u as Rec[] | undefined) ?? []).slice();
+  if (bytes[1] === WIRE_COLUMNS) {
+    const masks = bytes.subarray(o, o + n);
+    o += n;
+    const list: Rec[] = [];
+    for (let i = 0; i < n; i++, o += 4) list.push({ id: dv.getUint32(o, true) });
+    for (const [bit, key] of COLUMNS) {
+      const have = list.filter((_, i) => masks[i]! & bit);
+      have.forEach((p, i) => {
+        const v = bytes[o + i]! | (bytes[o + have.length + i]! << 8);
+        if (key === 'hp') p.hp = v;
+        else if (key === 'f') p.facing = (v > 0x7fff ? v - 0x10000 : v) / 100;
+        else p[key] = v / 100;
+      });
+      o += have.length * 2;
+    }
+    msg.s.u = u.concat(list);
+    return msg as T;
+  }
   for (let i = 0; i < n; i++) {
     const p: Rec = { id: dv.getUint32(o, true) };
     const mask = bytes[o + 4]!;

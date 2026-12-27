@@ -1,5 +1,6 @@
 import { deflateRawSync } from 'node:zlib';
 import type { WebSocket } from 'ws';
+import { NationalEncoder } from '../shared/net/patch.ts';
 import type { PublicUser, ServerMessage } from '../shared/protocol.ts';
 import { KNPS_SEND_QUEUE_LIMIT } from './knps/transport.ts';
 import { RttTracker } from './knps/region.ts';
@@ -65,6 +66,9 @@ export class Connection {
   closeCode: number | null = null;
   /** O navegador lê o formato binário dos snapshots (`hello.bin`, 21/11). */
   binary = false;
+  /** Lê tropas em colunas e diferenças por dentro dos campos (`hello.wire`, 27/12). */
+  wire2 = false;
+  private readonly national = new NationalEncoder();
   /** Área da câmera (mundo): unidades fora dela recebem atualização com menos frequência (21/11). Null: tudo. */
   view: [number, number, number, number] | null = null;
   /** Ponto de retomada que o navegador tem (do `hello`); usado uma vez, na volta para a partida. */
@@ -80,7 +84,9 @@ export class Connection {
   constructor(readonly ws: WebSocket) {}
 
   send(msg: ServerMessage): void {
-    this.sendRaw(JSON.stringify(msg));
+    // conexão que já caiu não recebe: a numeração do estado do país não pode andar sem o navegador
+    if (this.ws.readyState !== this.ws.OPEN) return;
+    this.sendRaw(msg.t === 'national' && this.wire2 ? this.national.encode(msg) : JSON.stringify(msg));
   }
 
   sendRaw(json: string): void {

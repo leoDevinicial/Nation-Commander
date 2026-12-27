@@ -47,6 +47,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         guestName,
         ...(data.inflate === true ? { inflate: true as const } : {}),
         ...(data.bin === true ? { bin: true as const } : {}),
+        ...(data.wire === 2 ? { wire: 2 as const } : {}),
         ...(resume ? { resume } : {}),
       };
     }

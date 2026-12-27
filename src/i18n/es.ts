@@ -4988,6 +4988,7 @@ export const ES: Dict = {
   "Baixar a qualidade gráfica costuma resolver.": "Bajar la calidad gráfica suele resolverlo.",
   "Abrir Configurações": "Abrir Configuración",
   "Se você largar uma das primeiras partidas no meio, o menu pergunta uma única vez o motivo. É um toque só, e dá para fechar sem responder.": "Si dejas a medias una de tus primeras partidas, el menú te pregunta el motivo una sola vez. Es un toque, y puedes cerrarlo sin responder.",
+  "Partidas gastam bem menos internet: cerca de um terço a menos nas grandes batalhas e quase metade no dia a dia da partida. Ajuda mais em celular e conexão fraca.": "Las partidas gastan mucho menos internet: cerca de un tercio menos en las grandes batallas y casi la mitad en el día a día. Ayuda más en el móvil y con conexión débil.",
   "Música do menu": "Música del menú",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "Música propia en el menú, compuesta para Nations Commander: piano, violonchelo y una percusión lenta que marca las iniciales N C en código Morse.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "Botón en la parte superior del menú para activar y desactivar la música. El volumen es el mismo de la música en Configuración.",

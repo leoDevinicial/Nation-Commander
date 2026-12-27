@@ -249,6 +249,8 @@ export type ClientMessage =
       inflate?: true;
       /** O navegador lê snapshots no formato binário (`shared/net/wire.ts`, 21/11). */
       bin?: true;
+      /** Lê também as tropas em colunas e as diferenças por dentro dos campos (`shared/net/patch.ts`, 27/12). */
+      wire?: 2;
       /** Reconexão: último ponto de retomada montado (`tick`) da partida `key` (seed); o servidor manda só a diferença. */
       resume?: { tick: number; key: string };
     }

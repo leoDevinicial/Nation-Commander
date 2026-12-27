@@ -3,6 +3,7 @@ import type { ClientMessage, ServerMessage } from '../../shared/protocol.ts';
 import { PROTOCOL_VERSION } from '../../shared/version.ts';
 import { NetStats } from './netStats.ts';
 import { createWireDecoder, decodeData, type WireDecoder } from './wireDecode.ts';
+import { NationalDecoder } from '../../shared/net/patch.ts';
 import { SnapshotDeltaDecoder, type SnapshotDelta } from '../../shared/net/delta.ts';
 import type { Snapshot } from '../../shared/sim/snapshot.ts';
 import { LOCAL_URL, LocalSocket } from './localSocket.ts';
@@ -166,6 +167,8 @@ export class GameClient {
    * snapshot inteiro, como antes.
    */
   resumeKey: (() => string | null) | null = null;
+  /** Estado do país: remonta a mensagem inteira a partir das diferenças (`shared/net/patch.ts`). */
+  private readonly national = new NationalDecoder();
   /** Snapshots delta (15/11): remonta o snapshot completo antes de entregar (`shared/net/delta.ts`). */
   private readonly delta = new SnapshotDeltaDecoder();
   private statusListeners = new Set<StatusListener>();
@@ -598,6 +601,10 @@ export class GameClient {
       const full = this.delta.apply(msg.s as Snapshot | SnapshotDelta);
       if (!full) return;
       return this.deliverSnapshot({ ...msg, s: full });
+    } else if (msg.t === 'national') {
+      const full = this.national.apply(msg);
+      if (!full) return;
+      msg = full;
     }
     // a ordem de chegada continua valendo: o snapshot guardado sai antes de qualquer outra mensagem
     if (msg.t !== 'snapshot') this.flushHeld();
@@ -691,6 +698,7 @@ export class GameClient {
     ws.onopen = async () => {
       // conexão nova: o servidor manda o snapshot completo, ou só a diferença desde o último ponto de retomada que
       // temos desta partida (21/11)
+      this.national.reset();
       const cpTick = this.delta.rewind();
       const key = this.resumeKey?.() ?? null;
       const resume = cpTick !== null && key ? { tick: cpTick, key } : undefined;
@@ -716,6 +724,7 @@ export class GameClient {
         guestName: this.creds!.guestName,
         ...(inflate ? { inflate: true as const } : {}),
         bin: true,
+        wire: 2,
         ...(resume ? { resume } : {}),
       });
     };

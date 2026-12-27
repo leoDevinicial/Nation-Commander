@@ -5230,6 +5230,7 @@ export const EN: Dict = {
   "Baixar a qualidade gráfica costuma resolver.": "Lowering the graphics quality usually fixes it.",
   "Abrir Configurações": "Open Settings",
   "Se você largar uma das primeiras partidas no meio, o menu pergunta uma única vez o motivo. É um toque só, e dá para fechar sem responder.": "If you leave one of your first matches midway, the menu asks why, just once. It takes one tap, and you can close it without answering.",
+  "Partidas gastam bem menos internet: cerca de um terço a menos nas grandes batalhas e quase metade no dia a dia da partida. Ajuda mais em celular e conexão fraca.": "Matches use much less data: about a third less in big battles and almost half in everyday play. It helps most on phones and weak connections.",
   "Música do menu": "Menu music",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "The menu has its own music, composed for Nations Commander: piano, cello and slow percussion that taps out the initials N C in Morse code.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "A button at the top of the menu turns the music on and off. It uses the same music volume as in Settings.",

@@ -89,6 +89,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   frequência, nunca a névoa) e reconexão com a diferença desde o último ponto de retomada (`hello.resume`). Interpolação em
   `src/game/net/interp.ts` (no ritmo real de chegada); mísseis e aviões pela trajetória (`at/dur`, `vx/vy`) no relógio
   estimado do servidor (22/11, `docs/knps/KNPS_TRAJETORIAS.md`). Banda de partida pesada: `npx tsx scripts/knps-banda.ts`; ver `docs/knps/KNPS_DELTA_E_FLUIDEZ.md`.
+  27/12 (3.3.1, `docs/knps/KNPS_COLUNAS_E_DIFERENCAS.md`): diferença por dentro dos campos (`shared/net/patch.ts`: `national` e `n` do delta) e tropas em colunas,
+  só para quem diz `hello.wire: 2`; formato novo pede outro número, nunca mudar o 1 nem o 2.
   Fase 0 de 13/12 (`docs/knps/KNPS_FASE0_13_12.md`): 5 problemas com evidência (ordens perdidas nas quedas curtas,
   salvamento que trava o laço, `national` só na virada do dia, laço por sondagem, medições que faltam) e o plano;
   linha de base em `npx tsx scripts/knps-fase0.ts ordem|nacional|trafego|salvamento`.

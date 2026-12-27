@@ -126,6 +126,7 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
     }
     deps.sessions.set(conn.user.id, conn);
     conn.binary = msg.bin === true;
+    conn.wire2 = msg.wire === 2;
     conn.resume = msg.resume ?? null;
     // em memória ou, depois de um reinício do servidor, retomada do salvamento. Antes do `welcome` (24/12): o navegador só
     // manda ordens depois dele, e quem entrava por um convite era tirado do lobby pelo "sem sala" que chegava atrasado

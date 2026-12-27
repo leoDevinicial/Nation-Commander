@@ -2450,7 +2450,7 @@ export class Room {
     return {
       t: 'snapshot',
       // o cliente (GameClient) remonta o snapshot completo antes de entregar ao jogo
-      s: (sim.ended ? full : enc.encode(full, defer)) as Snapshot,
+      s: (sim.ended ? full : enc.encode(full, defer, this.playerBySlot(slot)?.conn?.wire2)) as Snapshot,
       paused: this.paused || this.turn !== null,
       speed: this.speed,
       pausedBy: this.turn ? EPOCH_TURN_LABEL : this.pausedBy,
@@ -2461,7 +2461,7 @@ export class Room {
   private deliver(conn: Connection, msg: SnapshotMsg | null): number {
     if (!msg) return 0;
     if (conn.binary) {
-      const frame = encodeSnapshotFrame(msg);
+      const frame = encodeSnapshotFrame(msg, conn.wire2);
       if (frame) return conn.sendBinary(frame);
     }
     const json = JSON.stringify(msg);

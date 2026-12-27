@@ -37,7 +37,7 @@ const send = async (raw: object) => {
   const m = parseClientMessage(JSON.stringify(raw));
   if (m) await handleMessage(conn, m, deps);
 };
-await send({ t: 'hello', protocol: PROTOCOL_VERSION, token: 'qa', bin: true });
+await send({ t: 'hello', protocol: PROTOCOL_VERSION, token: 'qa', bin: true, ...(process.env.WIRE === '1' ? {} : { wire: 2 }) });
 await send({ t: 'create_room', mode: 'vs_ai', countryId: 'BRA' });
 await send({ t: 'set_room', maxPlayers: 4 });
 for (let i = 1; i < 4; i++) await send({ t: 'add_bot' });
