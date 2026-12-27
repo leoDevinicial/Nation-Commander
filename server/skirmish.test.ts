@@ -5,10 +5,7 @@ import type { WebSocket } from 'ws';
 import type { ServerMessage } from '../shared/protocol.ts';
 import { PROTOCOL_VERSION } from '../shared/version.ts';
 import { TICK_RATE, UNITS } from '../shared/sim/config.ts';
-import { SKIRMISH, SKIRMISH_TEXT } from '../shared/skirmish/script.ts';
-import { EN } from '../src/i18n/en.ts';
-import { ES } from '../src/i18n/es.ts';
-import { FR } from '../src/i18n/fr.ts';
+import { SKIRMISH } from '../shared/skirmish/script.ts';
 import { Connection } from './Connection.ts';
 import { handleMessage, type HandlerDeps } from './handler.ts';
 import { MemoryMatchStore } from './matchStore.ts';
@@ -81,10 +78,4 @@ describe('Batalha Rápida', () => {
     expect(view().phase).toBe('push');
     expect(sim.air.missions.filter((m) => m.owner === 0 && m.kind === 'strike').length).toBeGreaterThan(0);
   }, 30_000);
-
-  it('todo texto da batalha tem tradução', () => {
-    const texts: string[] = [T.ready, ...T.wave, T.rest, T.push, T.finish].flatMap((t): string[] => [t.title, t.text]).concat(Object.values(T.news));
-    for (const t of texts) for (const d of [EN, ES, FR]) expect(d[t], t).toBeTruthy();
-  });
 });
-const T = SKIRMISH_TEXT;

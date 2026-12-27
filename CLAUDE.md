@@ -22,7 +22,8 @@ Supabase para contas e histórico). O jogo é todo em português.
 - Responder em português.
 - Nunca expor `SUPABASE_SERVICE_ROLE_KEY` no cliente nem em commits.
 - Não abrir pull request sem pedido explícito.
-- Antes de entregar: `npm test`, `npm run lint`, `npm run typecheck`. Nunca rodar o prettier no arquivo inteiro
+- Antes de entregar: `npm test`, `npm run lint`, `npm run typecheck`. Nada em `server/`, `shared/` ou `scripts/` usados pelo servidor
+  importa de `src/` (nem teste): a montagem do Railway não tem essa pasta e falha (27/12). Nunca rodar o prettier no arquivo inteiro
   (`src/game/GameRuntime.ts` vira milhares de linhas de diff); formatar só o trecho alterado.
 
 ## Diretriz visual (low poly) — vale para todo trabalho gráfico
