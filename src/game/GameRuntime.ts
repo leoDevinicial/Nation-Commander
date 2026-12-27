@@ -176,6 +176,12 @@ interface TrackedBuilding {
 }
 
 const HUD_INTERVAL_MS = 150;
+/** Depois de uma ordem que muda painel, cada estado novo do servidor vai direto para a tela durante este tempo (ms). */
+const HUD_EAGER_MS = 800;
+/** Ordens que não mudam painel nenhum: não valem uma atualização fora de hora. */
+const MAP_ORDERS: ReadonlySet<Command['type']> = new Set<Command['type']>(['move', 'attack', 'attack_move', 'drone_steer', 'drone_detonate']);
+/** Tempo máximo da prévia de uma obra pedida à espera do servidor (ms). */
+const PLACED_MS = 2500;
 /** Ids das caravanas internas na camada de cargas (separados dos embarques do comércio). */
 const CARAVAN_ID_BASE = 1_000_000;
 /** Painel de desempenho: atualização mais lenta (as janelas do KGPS são de ~2 s). */
@@ -795,6 +801,7 @@ export class GameRuntime {
           perfProbe.state(performance.now() - t0);
         }
       } else if (msg.t === 'cmd_rejected' && this.hudActive) {
+        this.settlePlaced(Infinity);
         useHudStore.getState().pushEvent({ tick: this.snapshot?.tick ?? 0, text: msg.reason, tone: 'warn' });
         audio.ui('error');
       }
@@ -1300,6 +1307,7 @@ export class GameRuntime {
     this.speed = msg.speed;
     this.effects.shotRate = msg.speed;
     this.clock.arrive(this.snapshotAt, this.snapshotInterval, this.speed);
+    if (this.snapshotAt < this.hudEagerUntil) this.hudFresh = true;
 
     const seen = new Set<number>();
     for (const u of s.units) {
@@ -2816,6 +2824,7 @@ export class GameRuntime {
       this.cameraCtl.distance = this.intro.from + (this.intro.to - this.intro.from) * e;
       if (this.intro.t >= 1) this.intro = null;
     }
+    if (this.placed.length) this.settlePlaced(now);
     this.updateFollow(dt);
     this.reportView(now);
     this.cameraCtl.tick(dt);
@@ -3065,7 +3074,8 @@ export class GameRuntime {
       this.frames = 0;
       this.fpsTime = now;
     }
-    if (now - this.lastHud >= HUD_INTERVAL_MS) {
+    if (now - this.lastHud >= HUD_INTERVAL_MS || this.hudFresh || this.selectionChanged()) {
+      this.hudFresh = false;
       this.lastHud = now;
       this.publishHud();
     }
@@ -3839,9 +3849,40 @@ export class GameRuntime {
 
   private lastSelectionIds = new Set<number>();
 
+  // Tempo de resposta (27/12): o painel sai no quadro do clique ou da resposta do servidor, sem esperar a cadência
+  private hudEagerUntil = 0;
+  private hudFresh = false;
+  /** Seleção mostrada no painel. */
+  private shownSelection = new Set<number>();
+  private shownCitizens = new Set<number>();
+
+  private selectionChanged(): boolean {
+    const same = (a: ReadonlySet<number>, b: ReadonlySet<number>) => {
+      if (a.size !== b.size) return false;
+      for (const id of a) if (!b.has(id)) return false;
+      return true;
+    };
+    return this.hudActive && !(same(this.selection, this.shownSelection) && same(this.citizens.selected, this.shownCitizens));
+  }
+
+  /** Prévias de obras pedidas: ficam no lugar até a obra aparecer (ou o servidor recusar), sem o vazio da ida e volta da rede. */
+  private readonly placed: { ghost: PlacementGhost; cx: number; cy: number; until: number }[] = [];
+
+  /** Tira as prévias já atendidas ou vencidas; com `now` infinito, todas. */
+  private settlePlaced(now: number): void {
+    for (let i = this.placed.length - 1; i >= 0; i--) {
+      const g = this.placed[i]!;
+      if (now < g.until && !this.snapshot?.buildings.some((b) => b.cx === g.cx && b.cy === g.cy)) continue;
+      g.ghost.dispose();
+      this.placed.splice(i, 1);
+    }
+  }
+
   private publishHud(): void {
     const s = this.snapshot;
     if (!s || !this.hudActive) return;
+    this.shownSelection = new Set(this.selection);
+    this.shownCitizens = new Set(this.citizens.selected);
     const selectedUnits = [];
     let selectedBuilding = null;
     let inspected = null;
@@ -4040,6 +4081,7 @@ export class GameRuntime {
   // ------------------------------------------------------------ comandos (HUD e entrada)
 
   send(cmd: Command): void {
+    if (!MAP_ORDERS.has(cmd.type)) this.hudEagerUntil = performance.now() + HUD_EAGER_MS;
     this.client.send(this.battleOp !== null ? { t: 'cmd', cmd, scope: 'battle' } : { t: 'cmd', cmd });
   }
 
@@ -4504,7 +4546,7 @@ export class GameRuntime {
 
   zoomBy(factor: number): void {
     this.intro = null;
-    this.cameraCtl.zoom(factor);
+    this.cameraCtl.zoomStep(factor);
   }
 
   rotateBy(delta: number): void {
@@ -5616,7 +5658,8 @@ export class GameRuntime {
       'wheel',
       (e) => {
         e.preventDefault();
-        this.cameraCtl.zoom(e.deltaY > 0 ? 1.12 : 1 / 1.12);
+        // na aproximação de abertura quem manda na distância é ela
+        if (!this.intro) this.cameraCtl.zoomStep(e.deltaY > 0 ? 1.12 : 1 / 1.12);
       },
       { passive: false },
     );
@@ -6626,6 +6669,11 @@ export class GameRuntime {
       if (this.mouse) this.wireStroke = { ...this.ghostCell };
       return;
     }
+    // a prévia fica no lugar até a obra aparecer
+    if (this.ghost) {
+      this.placed.push({ ghost: this.ghost, cx: this.ghostCell.cx, cy: this.ghostCell.cy, until: performance.now() + PLACED_MS });
+      this.ghost = null;
+    }
     this.cancelMode();
   }
 
@@ -6679,6 +6727,7 @@ export class GameRuntime {
 
   dispose(): void {
     this.setTutorialMarks([]);
+    this.settlePlaced(Infinity);
     // saindo no meio da pilotagem: devolve o cursor e desliga a marca do HUD antes de desmontar
     if (this.fpv.active) this.exitFpv();
     this.disposed = true;

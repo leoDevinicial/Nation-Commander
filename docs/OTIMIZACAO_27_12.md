@@ -38,3 +38,21 @@ desta rodada foi o trabalho que caía inteiro num quadro só.
 ## Tentado e descartado
 
 Guardar as matrizes de mundo entre quadros (só refazer o que se mexeu): não ganhou nada medível e saiu.
+
+## Tempo de resposta (27/12)
+
+Medido no jogo com servidor local, do comando até a tela (mediana / pior):
+
+| Ação | Antes | Agora |
+|---|---|---|
+| Selecionar tropa → painel e som | 90 / 146 ms | 13 / 30 ms |
+| Produzir ou cancelar → fila no painel | 125 / 176 ms | 41 / 58 ms (mais a rede, em partida online) |
+| Pedir uma obra → algo no lugar (120 ms de rede simulados) | 167 / 177 ms | no mesmo quadro |
+| Passo da roda do mouse: maior salto num quadro | 12% | 4% |
+
+- **Painel** (`GameRuntime.publishHud`): a cadência de 150 ms continua, mas o painel também sai no quadro em que a seleção muda
+  (`selectionChanged`) e a cada estado novo do servidor por 0,8 s depois de uma ordem que mexe em painel (`hudEagerUntil`; as de `MAP_ORDERS` não contam).
+- **Obra pedida** (`placed`): a prévia fica no lugar até a obra chegar no snapshot, o servidor recusar ou passarem 2,5 s. É só desenho: não
+  reserva a célula nem gasta recurso.
+- **Zoom** (`CameraController.zoomStep`): mesma distância final, percorrida em ~0,1 s. A pinça segue direta no dedo (`zoom`).
+- Servidor e simulação não mudaram: a ordem segue esperando o próximo tick (até 50 ms), igual para todos.

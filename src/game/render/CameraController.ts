@@ -50,6 +50,8 @@ export class CameraController {
   private blend = 0;
   /** Distância para onde o zoom está indo (aproximação suave). */
   private goal: number | null = null;
+  /** Destino do passo de zoom em curso (`zoomStep`). */
+  private wheel: number | null = null;
   private readonly bounds: { w: number; h: number };
   /** Tremor (0..1), que decai sozinho; o deslocamento cresce com o quadrado (pancadas secas). */
   private trauma = 0;
@@ -96,11 +98,22 @@ export class CameraController {
 
   zoom(factor: number): void {
     this.goal = null;
+    this.wheel = null;
     this.distance = THREE.MathUtils.clamp(this.distance * factor, this.minDistance, this.maxDistance);
+  }
+
+  /**
+   * Um passo de zoom (roda do mouse, botão): mesma distância final de `zoom`, percorrida em ~0,1 s em vez de um salto. Passos seguidos
+   * somam sobre o destino, e o movimento já começa no quadro do clique.
+   */
+  zoomStep(factor: number): void {
+    this.goal = null;
+    this.wheel = THREE.MathUtils.clamp((this.wheel ?? this.distance) * factor, this.minDistance, this.maxDistance);
   }
 
   /** Aproxima (ou afasta) suavemente até `d`. */
   zoomTo(d: number): void {
+    this.wheel = null;
     this.goal = THREE.MathUtils.clamp(d, this.minDistance, this.maxDistance);
   }
 
@@ -123,6 +136,13 @@ export class CameraController {
       if (Math.abs(this.goal - this.distance) < 0.02) {
         this.distance = this.goal;
         this.goal = null;
+      }
+    }
+    if (this.wheel !== null) {
+      this.distance += (this.wheel - this.distance) * (1 - Math.exp(-dt * 26));
+      if (Math.abs(this.wheel / this.distance - 1) < 0.002) {
+        this.distance = this.wheel;
+        this.wheel = null;
       }
     }
     // saindo da visão aproximada, o zoom volta ao mínimo normal

@@ -7,6 +7,7 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
       "Se você largar uma das primeiras partidas no meio, o menu pergunta uma única vez o motivo. É um toque só, e dá para fechar sem responder.",
       "Partidas gastam bem menos internet: cerca de um terço a menos nas grandes batalhas e quase metade no dia a dia da partida. Ajuda mais em celular e conexão fraca.",
       "Menos travadas: erguer e reformar prédios, abrir o globo da diplomacia e plantar lavouras não concentram mais o trabalho num instante só. Os gráficos são os mesmos.",
+      "Resposta mais rápida: painéis e som aparecem no instante em que você seleciona ou dá a ordem, a obra pedida fica marcada no lugar na mesma hora e o zoom da roda do mouse desliza em vez de pular.",
     ],
   },
   {
