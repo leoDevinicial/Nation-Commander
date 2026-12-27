@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.3.0',
+    date: '27/12/2026',
+    title: 'Música do menu',
+    items: [
+      "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.",
+      "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.",
+    ],
+  },
+  {
     version: '3.2.1',
     date: '27/12/2026',
     items: [

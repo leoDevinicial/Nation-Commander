@@ -14,6 +14,7 @@ import { ProfileScreen } from '../ui/screens/ProfileScreen.tsx';
 import { SettingsScreen } from '../ui/screens/SettingsScreen.tsx';
 import { Toasts } from '../ui/components/Toasts.tsx';
 import { ConnectionAlert } from '../ui/components/ConnectionAlert.tsx';
+import { watchMenuMusic } from '../ui/menuMusic.ts';
 import { GlobeBackdrop } from '../ui/components/GlobeBackdrop.tsx';
 
 // Three.js e a cena 3D só são carregados ao entrar numa partida
@@ -29,6 +30,7 @@ export function App() {
   useEffect(() => {
     if (intro !== 'play') startTransition(() => setShown(true));
   }, [intro]);
+  useEffect(watchMenuMusic, []);
   const show = shown && intro !== 'play';
   return (
     <>

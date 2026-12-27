@@ -27,6 +27,9 @@ export function CreditsScreen() {
         <div className="space-y-2">
           <h2 className="label">Trilha sonora original do jogo</h2>
           <p>
+            Menu: Nations Commander, tocada com os sons do MuseScore General (MIT, © Frank Wen, Michael Cowgill e S. Christian Collins, com partes CC0 e em domínio público) e gravações CC0.
+          </p>
+          <p>
             Todos os mapas: Architect of the Horizon e The Last Perimeter (construção), The War Board (combate) e Strike at Zero (ataque massivo e
             guerra nuclear).
           </p>

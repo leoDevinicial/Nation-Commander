@@ -141,3 +141,16 @@ Relato do responsável: no celular, as músicas e o filme da virada estalavam. O
 - **Som do filme cortado seco:** `syncFilm` parava e recomeçava o som a cada desvio de 0,12 s ou falta de imagem de um quadro. Agora só um desvio de mais de
   0,18 s que dure 0,35 s é corrigido, com fade de 40 ms (`FILM_SYNC`).
 - O estalo não se reproduz no Chromium sem placa de som: a confirmação é no aparelho.
+
+## Música do menu (27/12, 3.3.0)
+
+"Nations Commander", laço de 2:36 (74 bpm, ré menor, −16 LUFS), aprovado pelo responsável. Toca em todas as telas fora da partida.
+
+- **Origem:** composta por código. Instrumentos do MuseScore General (MIT, partes CC0/domínio público; aviso nos Créditos), cordas do alaúde
+  sintetizadas e percussão feita das gravações CC0 da Segunda Guerra (ferrolho, esteira, motores). A batida de madeira é "N C" em Morse.
+- **Arquivos:** `public/music/menu/menu-01..12.flac`, cortes secos do mesmo WAV, sem perda. Trocar a música: cortar outro laço em 12
+  pedaços de 48 kHz (`MENU_CHUNKS`, `MENU_RATE`), sem fade nas pontas.
+- **Tocador:** `src/ui/menuMusic.ts`, com contexto próprio (o `AudioService` baixaria os sons do combate). Agenda cada pedaço na amostra em
+  que o anterior acaba; ~11 MB de memória, contra 60 MB do laço inteiro. Rede lenta: o pedaço termina em fade, sem estalo.
+- **Quando toca:** 3,6 s depois da abertura (o acorde final dela é ré maior e brigaria com o ré menor); sai em ~1 s ao entrar na partida; para com
+  a aba escondida. Se o navegador exigir um gesto, começa no primeiro toque. Volume e mudo são os da música; botão `MusicButton` no menu.

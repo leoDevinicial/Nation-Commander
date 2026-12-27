@@ -1,3 +1,4 @@
+import { MENU_CHUNKS, placeChunk } from '../ui/menuMusic.ts';
 import { describe, expect, it } from 'vitest';
 import { AudioService, DEFAULT_VOLUMES, ENGINE_CLASSES, EPOCH_ANNOUNCE, epochRadioFiles, EPOCH_FILE, EXTRA_SAMPLES, FILM_SYNC, MUSIC_CEIL, MUSIC_LEVEL, MUSIC_SETS, PRODUCTION_SOUND, SAMPLES, TRACKS, audioLatency, combatPost, musicPathGain, nextTrack, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
 import { parseSettings, type Settings } from '../state/useSettingsStore.ts';
@@ -222,5 +223,18 @@ describe('áudio contextual (Fase 7)', () => {
       expect(TRACKS[id].tail).toBeGreaterThan(0);
       expect(TRACKS[id].tail).toBeLessThanOrEqual(3);
     }
+  });
+});
+
+describe('música do menu', () => {
+  it('todos os pedaços do laço existem', () => {
+    const files = Object.keys(import.meta.glob('../../public/music/menu/*.flac'));
+    expect(files).toHaveLength(MENU_CHUNKS);
+  });
+  it('cada pedaço começa onde o anterior termina; atrasado, entra logo e com fade', () => {
+    expect(placeChunk(12.5, 3)).toEqual({ at: 12.5, late: false });
+    const late = placeChunk(12.5, 14);
+    expect(late.late).toBe(true);
+    expect(late.at).toBeGreaterThan(14);
   });
 });

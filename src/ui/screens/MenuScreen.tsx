@@ -15,6 +15,7 @@ import { ConnectionBadge } from '../components/ConnectionBadge.tsx';
 import { RegionPicker } from '../components/RegionPicker.tsx';
 import { prepareJoin, prepareNewRoom } from '../../net/regionFlow.ts';
 import { ensureRemote, goLocal, wantsLocal } from '../../net/localMode.ts';
+import { MusicButton } from '../components/MusicButton.tsx';
 import { Frame } from '../components/Frame.tsx';
 import { NationBadge } from '../components/NationBadge.tsx';
 import { CHANGELOG } from '../changelog.ts';
@@ -174,6 +175,7 @@ export function MenuScreen() {
                 </span>
               </span>
             </button>
+            <MusicButton />
             <button className="nc-icon-btn" onClick={() => void signOut()} title="Sair da conta" aria-label="Sair da conta">
               <LogOut size={15} aria-hidden />
             </button>
