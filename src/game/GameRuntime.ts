@@ -23,7 +23,9 @@ import { perfProbe } from '../lib/perfProbe.ts';
 import { gfxEvents } from '../lib/clientDiag.ts';
 import { layerMeshes, BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
 import { releaseThumbnails, renderThumbnails, unitIcon } from './render/Thumbnails.ts';
-import { UnitPlate } from './render/UnitPlate.ts';
+import { CONSOLE_SKIN, UnitPlate } from './render/UnitPlate.ts';
+import { BRASS_SKIN, STEEL_SKIN } from './render/plateEpoch.ts';
+import { healthBarEra } from './render/HealthBar.ts';
 import { factionColor } from './render/palette.ts';
 import { CameraController, blastShakeAmount, epochShakeAmount } from './render/CameraController.ts';
 import { Effects } from './render/Effects.ts';
@@ -518,6 +520,8 @@ export class GameRuntime {
   private mouse = false;
   /** Placas das tropas (2.5.5): a do cursor e a seleção pequena; `updatePlates`. */
   private plates: UnitPlate[] = [];
+  /** Guerra das placas e das barras de vida (0 = jogo normal); na virada de 1939 elas trocam de instrumento. */
+  private plateWar = 0;
   private hoverUnit: number | null = null;
   private hoverAt = 0;
   private drag: { x: number; y: number; active: boolean; button: number } | null = null;
@@ -6139,6 +6143,15 @@ export class GameRuntime {
    * animando escondida e dá à placa o preenchimento, o rastro e o pulso. Some na visão aproximada e na primeira pessoa.
    */
   private updatePlates(dt: number, now: number): void {
+    const war = this.isEpoch ? (this.war39 ? 2 : 1) : 0;
+    healthBarEra.value = war;
+    if (war !== this.plateWar) {
+      this.plateWar = war;
+      for (const p of this.plates.splice(0)) {
+        this.scene.remove(p.mesh);
+        p.dispose();
+      }
+    }
     // a foto do jornal da partida sai sem placa nenhuma, nem a que ainda estava sumindo
     const photo = this.photoAt > 0;
     if (photo) for (const p of this.plates) p.alpha = 0;
@@ -6169,7 +6182,7 @@ export class GameRuntime {
       let p = plates.find((q) => !q.wanted && q.alpha === 0);
       if (!p && plates.length < 4) {
         const w = this.renderer.domElement.clientWidth || 1;
-        p = new UnitPlate(w < 700 ? 196 : 246, Math.min(2.5, window.devicePixelRatio || 1));
+        p = new UnitPlate(w < 700 ? 196 : 246, Math.min(2.5, window.devicePixelRatio || 1), war === 1 ? BRASS_SKIN : war === 2 ? STEEL_SKIN : CONSOLE_SKIN);
         plates.push(p);
         this.scene.add(p.mesh);
       }

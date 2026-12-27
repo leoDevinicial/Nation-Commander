@@ -8,6 +8,9 @@ const CHIP = new THREE.Color('#f3e6c8');
 const WHITE = new THREE.Color('#ffffff');
 const tmpQ = new THREE.Quaternion();
 
+/** Época das barras (0 = jogo normal, 1 = 1914, 2 = 1939); uma só para todas, como a pele do HUD (`plateEpoch.ts`). */
+export const healthBarEra = { value: 0 };
+
 /** Cor da vida pela fração, em gradiente contínuo (verde → âmbar → vermelho), sem degraus. */
 function hpColor(f: number, out: THREE.Color): THREE.Color {
   if (f >= 0.6) return out.copy(HP_MID).lerp(HP_HIGH, Math.min(1, (f - 0.6) / 0.25));
@@ -36,6 +39,7 @@ const fragmentShader = /* glsl */ `
   uniform float uPulse;
   uniform float uAlpha;
   uniform float uTicks;
+  uniform float uEra;
   uniform vec3 uColor;
   uniform vec3 uChip;
   varying vec2 vUv;
@@ -45,14 +49,17 @@ const fragmentShader = /* glsl */ `
   }
   void main() {
     vec2 p = (vUv - 0.5) * uSize;
-    float dOut = sdRound(p, uSize * 0.5, uSize.y * 0.5);
+    // 1914: tubo de vidro com aro de latão; 1939: janelas acesas numa calha de aço
+    bool tube = uEra > 0.5 && uEra < 1.5;
+    bool lamps = uEra > 1.5;
+    float dOut = sdRound(p, uSize * 0.5, uSize.y * (lamps ? 0.16 : 0.5));
     float aa = fwidth(dOut) + 1e-5;
     float outer = 1.0 - smoothstep(-aa, aa, dOut);
     if (outer <= 0.0) discard;
     // trilha interna (o vão entre a borda e o preenchimento é o contorno escuro)
     float inset = uSize.y * 0.2;
     vec2 ib = max(uSize * 0.5 - inset, vec2(1e-4));
-    float dIn = sdRound(p, ib, ib.y);
+    float dIn = sdRound(p, ib, lamps ? ib.y * 0.2 : ib.y);
     float inner = 1.0 - smoothstep(-aa, aa, dIn);
     float len = 2.0 * ib.x;
     float u = (p.x + ib.x) / len;
@@ -61,13 +68,23 @@ const fragmentShader = /* glsl */ `
     float trailM = inner * smoothstep(uFill - au, uFill + au, u) * (1.0 - smoothstep(uTrail - au, uTrail + au, u)) * uTrailA;
     vec3 track = vec3(0.035, 0.042, 0.055);
     vec3 col = mix(track, vec3(0.1, 0.11, 0.13), inner * 0.55);
+    if (uEra > 0.5) col = mix(tube ? vec3(0.36, 0.235, 0.1) * (0.8 + 0.7 * vUv.y) : vec3(0.13, 0.14, 0.135) * (0.8 + 0.6 * vUv.y), track, inner);
     // preenchimento: claro em cima, mais fundo embaixo (volume sem textura) e o pulso do golpe clareando
     float vy = clamp(p.y / ib.y * 0.5 + 0.5, 0.0, 1.0);
     vec3 fc = uColor * (0.78 + 0.34 * vy) + vec3(uPulse * 0.28);
+    if (tube) {
+      float r = sqrt(max(0.0, 1.0 - pow(vy * 2.0 - 1.0, 2.0) * 0.9));
+      fc = uColor * (0.42 + 0.72 * r) + vec3(0.34, 0.32, 0.26) * smoothstep(0.14, 0.0, abs(vy - 0.76)) + vec3(uPulse * 0.22);
+    }
     col = mix(col, uChip, trailM);
     col = mix(col, fc, fillM);
+    if (lamps) {
+      float cells = max(6.0, floor(uSize.x / uSize.y * 0.8));
+      float g = abs(fract(u * cells + 0.5) - 0.5) / cells * len;
+      col = mix(track, col, max(smoothstep(uSize.y * 0.03, uSize.y * 0.03 + aa * 1.5, g), 1.0 - inner));
+    }
     // marcas a cada quarto: só dentro do preenchimento, finas e discretas (contam a vida sem números)
-    if (uTicks > 0.5) {
+    if (uTicks > 0.5 && !lamps) {
       float t = fract(u * uTicks);
       float d = min(t, 1.0 - t) / uTicks * len;
       float tick = 1.0 - smoothstep(0.0, aa * 1.5 + uSize.y * 0.035, d);
@@ -76,7 +93,7 @@ const fragmentShader = /* glsl */ `
     // brilho macio na ponta do preenchimento (a vida "anda" ali)
     float edge = exp(-abs(u - uFill) * len / (uSize.y * 0.45)) * inner * step(0.0005, uFill);
     col += uColor * edge * (0.12 + 0.35 * uPulse);
-    float a = max(outer * 0.62, max(fillM, trailM));
+    float a = max(outer * (uEra > 0.5 ? 0.88 : 0.62), max(fillM, trailM));
     gl_FragColor = vec4(col, a * uAlpha);
     #include <colorspace_fragment>
   }
@@ -130,6 +147,7 @@ export class HealthBar {
         uPulse: { value: 0 },
         uAlpha: { value: 1 },
         uTicks: { value: color ? 0 : 4 },
+        uEra: healthBarEra,
         uColor: { value: new THREE.Color(color ?? '#5cc47a') },
         uChip: { value: CHIP.clone() },
       },

@@ -5261,6 +5261,7 @@ export const FR: Dict = {
   "O anúncio do V-2 foi regravado, com a fala mais clara e pausada.": "L’annonce du V-2 a été réenregistrée, plus claire et moins précipitée.",
   "Mostrar o jornal da partida ao lado do minimapa": "Afficher le journal de la partie près de la mini-carte",
   "Diário da Partida": "Journal de la partie",
+  "Great Wars: a placa de vida das tropas ganhou o instrumento de cada época. Em 1914, latão gravado e um tubo de vidro com líquido que balança no golpe; em 1939, painel de aço com lâmpadas que queimam e se apagam.": "Great Wars : la plaque de vie des unités prend l’instrument de chaque époque. En 1914, laiton gravé et tube de verre dont le liquide s’agite sous le coup ; en 1939, panneau d’acier aux lampes qui brûlent et s’éteignent.",
   "Música do menu": "Musique du menu",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "Le menu a sa propre musique, composée pour Nations Commander : piano, violoncelle et une percussion lente qui frappe les initiales N C en code Morse.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "Un bouton en haut du menu active ou coupe la musique. Le volume est celui de la musique dans les Paramètres.",

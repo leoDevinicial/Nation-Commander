@@ -1115,20 +1115,20 @@ function ModeHint({ title, text, bad }: { title: string; text: string; bad?: boo
 function HpLine({ hp, max }: { hp: number; max: number }) {
   const f = Math.max(0, Math.min(1, hp / max));
   const color = f > 0.6 ? 'var(--color-signal-green)' : f > 0.3 ? '#e0b44c' : '#e05a4c';
-  // vida em 10 segmentos (Sala de Situação): lê de longe quanto falta
+  // vida em 10 segmentos (Sala de Situação): lê de longe quanto falta; na Grande Guerra vira o instrumento da placa (`epoch.css`)
   return (
     <div className="mt-1.5 flex items-center gap-2 text-xs">
-      <div className="flex h-2 w-40 gap-[2px]" role="meter" aria-valuenow={hp} aria-valuemin={0} aria-valuemax={max} aria-label="Vida">
+      <div className="hp-gauge flex h-2 w-40 gap-[2px]" data-level={f > 0.6 ? 'high' : f > 0.3 ? 'mid' : 'low'} role="meter" aria-valuenow={hp} aria-valuemin={0} aria-valuemax={max} aria-label="Vida">
         {Array.from({ length: 10 }, (_, i) => {
           const part = Math.max(0, Math.min(1, f * 10 - i));
           return (
-            <span key={i} className="relative flex-1 bg-white/[0.08]">
-              <span className="absolute inset-y-0 left-0" style={{ width: `${part * 100}%`, background: color }} />
+            <span key={i} className="hp-cell relative flex-1 bg-white/[0.08]">
+              <span className="absolute inset-y-0 left-0" style={{ width: `${part * 100}%`, background: `var(--hp-era, ${color})` }} />
             </span>
           );
         })}
       </div>
-      <span className="nc-num text-ink-200">
+      <span className="hp-count nc-num text-ink-200">
         {Math.ceil(hp)}/{max}
       </span>
     </div>

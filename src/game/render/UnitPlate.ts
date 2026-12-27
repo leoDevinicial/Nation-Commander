@@ -29,6 +29,21 @@ export type PlateInfo = {
   icon: HTMLCanvasElement | null;
 };
 
+/** Desenho de uma placa: medidas, quadro estático e a barra. O jogo normal usa o `CONSOLE_SKIN`; a Grande Guerra, os de `plateEpoch.ts`. */
+export type PlateSkin = {
+  w: number;
+  h: number;
+  tip: { x: number; y: number };
+  bar: { x0: number; y0: number; x1: number; y1: number };
+  draw: (ctx: CanvasRenderingContext2D, scale: number, info: PlateInfo, shown: number) => void;
+  fragment: string;
+  /** Cor do rastro do golpe. */
+  chip: string;
+  color: (f: number, out: THREE.Color) => THREE.Color;
+  /** Fontes e imagens prontas (muda uma vez; a placa é refeita quando muda). */
+  ready: () => boolean;
+};
+
 const vertexShader = /* glsl */ `
   uniform vec3 uAnchor;
   uniform vec2 uPx;
@@ -275,6 +290,18 @@ export function drawPlate(ctx: CanvasRenderingContext2D, scale: number, info: Pl
   ctx.stroke();
 }
 
+export const CONSOLE_SKIN: PlateSkin = {
+  w: W,
+  h: H,
+  tip: TIP,
+  bar: BAR,
+  draw: drawPlate,
+  fragment: fragmentShader,
+  chip: '#f3e6c8',
+  color: plateColor,
+  ready: () => fontsReady,
+};
+
 /** Uma placa: quad em espaço de tela com o canvas do quadro e a barra no shader. */
 export class UnitPlate {
   readonly mesh: THREE.Mesh;
@@ -292,7 +319,8 @@ export class UnitPlate {
   alpha = 0;
   private readonly color = new THREE.Color();
 
-  constructor(px: number, pixelRatio: number) {
+  constructor(px: number, pixelRatio: number, private readonly skin: PlateSkin = CONSOLE_SKIN) {
+    const { w: W, h: H, tip: TIP, bar: BAR } = skin;
     this.scale = (px / W) * pixelRatio;
     this.canvas = document.createElement('canvas');
     this.canvas.width = Math.ceil(W * this.scale);
@@ -319,10 +347,11 @@ export class UnitPlate {
         uPulse: { value: 0 },
         uAlpha: { value: 0 },
         uColor: { value: new THREE.Color() },
-        uChip: { value: new THREE.Color('#f3e6c8') },
+        uChip: { value: new THREE.Color(skin.chip) },
+        uTime: { value: 0 },
       },
       vertexShader,
-      fragmentShader,
+      fragmentShader: skin.fragment,
       transparent: true,
       depthTest: false,
       depthWrite: false,
@@ -348,6 +377,7 @@ export class UnitPlate {
     const e = 1 - this.alpha;
     u.uLift!.value = -e * e * 8;
     u.uAlpha!.value = this.alpha;
+    u.uTime!.value = ((u.uTime!.value as number) + dt) % 1000;
     const b = this.bar;
     if (b) {
       const fill = b.fill;
@@ -356,14 +386,14 @@ export class UnitPlate {
       u.uTrail!.value = trail;
       u.uTrailA!.value = trail - fill > 1e-3 ? Math.min(0.92, (trail - fill) * 30) : 0;
       u.uPulse!.value = b.pulseLevel;
-      plateColor(fill, u.uColor!.value as THREE.Color).lerp(this.color.set('#ffffff'), b.pulseLevel * 0.15);
+      this.skin.color(fill, u.uColor!.value as THREE.Color).lerp(this.color.set('#ffffff'), b.pulseLevel * 0.15);
     }
     if (info) {
       const shown = plateNumber(b ? b.fill : info.hp / info.maxHp, info.hp, info.maxHp);
-      const key = `${info.name}|${shown}|${Math.ceil(info.maxHp)}|${info.color}|${info.icon ? 1 : 0}|${fontsReady ? 1 : 0}`;
+      const key = `${info.name}|${shown}|${Math.ceil(info.maxHp)}|${info.color}|${info.icon ? 1 : 0}|${this.skin.ready() ? 1 : 0}`;
       if (key !== this.drawnKey) {
         this.drawnKey = key;
-        drawPlate(this.ctx, this.scale, info, shown);
+        this.skin.draw(this.ctx, this.scale, info, shown);
         this.tex.needsUpdate = true;
       }
     }

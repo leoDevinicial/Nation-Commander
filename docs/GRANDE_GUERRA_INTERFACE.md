@@ -187,3 +187,17 @@ inteira (sombra borrada do litoral, recorte da terra, papel, nuvens) e a miniatu
   "Reduzir movimento" desliga a suavização.
 - **Medida** (navegador sem placa de vídeo, 1440×810 em densidade 2, mesmo roteiro): bloqueios acima de 50 ms no arraste, de 60 para 1; na roda, de 12 para 1;
   quadro de 95% no arraste, de 100 ms para 33 ms. Teste do movimento em `src/test/mapaFluido.test.ts`.
+
+## Placa da tropa e vida (27/12, 3.4.0)
+
+Pedido do responsável: a informação de vida e dano com a aparência de cada guerra. Cada uma tem o próprio instrumento, na mesma posição e largura da placa normal
+(`PlateSkin` em `render/UnitPlate.ts`; desenhos em `render/plateEpoch.ts`):
+
+- **1914:** chapa de latão gravada com cantos recortados, retrato da tropa como gravura num mostrador esmaltado (o anel é a cor da nação), vida como líquido num tubo
+  de vidro com escala (nível de caldeira), número numa plaqueta esmaltada e um fio de prumo como ponteiro. No golpe o líquido balança e solta bolhas; o que se perdeu escorre no vidro.
+- **1939:** painel de aço pintado e lascado, letreiro preto gravado, retrato num visor escuro, vida em doze janelas acesas, número num contador de tambores e uma
+  agulha luminosa como ponteiro. No golpe as lâmpadas tremem; as perdidas queimam em laranja e se apagam.
+
+A cor continua dizendo a vida (verde, âmbar, vermelho). A barra dos prédios segue a época por um uniforme só (`healthBarEra`) e a do painel, por CSS (`.hp-gauge`, `.hp-count`).
+Na virada, `GameRuntime.updatePlates` refaz as placas. O quadro parado fica guardado por tropa (`Still`); cada golpe só redesenha o número. Nunca símbolo de país; o jogo normal não muda.
+Teste em `src/test/placaEpoca.test.ts`.
