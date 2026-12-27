@@ -160,6 +160,9 @@ interface Site {
 }
 
 const NO_LOTS: ReadonlySet<number> = new Set();
+/** Tempo por quadro para refazer caminhos depois de uma obra (ms); pelo menos um cidadão por quadro. */
+const REROUTE_MS = 1;
+
 function lotsHash(lots: ReadonlySet<number>): number {
   let h = 0;
   for (const c of lots) h = (h + Math.imul(c + 1, 2654435761)) | 0;
@@ -452,12 +455,43 @@ export class CitizenLayer {
     a.wait = 1.5 + Math.random() * 2;
   }
 
-  /** A grade mudou (prédio ou lote novo): quem estava andando refaz o caminho até o mesmo destino. */
+  /** Quem ainda vai conferir o caminho depois de uma mudança na grade. */
+  private readonly recheck = new Set<CitizenAgent>();
+
+  /**
+   * A grade mudou (prédio ou lote novo): quem estava andando confere o caminho. 27/12: só refaz a rota quem de fato ficou com
+   * algo na frente, e aos poucos (`stepRoutes`); antes todos buscavam caminho no mesmo instante e o jogo engasgava a cada obra.
+   */
   private rerouteAll(): void {
-    for (const a of [...this.civilians(), ...this.recruits.values()]) {
-      if (a.inside || !a.path.length) continue;
+    for (const a of [...this.civilians(), ...this.recruits.values()]) if (!a.inside && a.path.length) this.recheck.add(a);
+  }
+
+  private stepRoutes(): void {
+    if (!this.recheck.size) return;
+    const until = performance.now() + REROUTE_MS;
+    for (const a of this.recheck) {
+      this.recheck.delete(a);
+      if (a.inside || !a.path.length || this.clear(a)) continue;
       this.route(a, a.path[a.path.length - 1]!.clone());
+      if (performance.now() >= until) return;
     }
+  }
+
+  /** O caminho que falta segue livre? (a mesma regra da busca: na diagonal, as duas quinas também) */
+  private clear(a: CitizenAgent): boolean {
+    const cs = this.map.cellSize;
+    let cx = Math.floor(a.pos.x / cs);
+    let cy = Math.floor(a.pos.y / cs);
+    if (!this.grid.isPassable(cx, cy)) return false;
+    for (const p of a.path) {
+      const nx = Math.floor(p.x / cs);
+      const ny = Math.floor(p.y / cs);
+      if (!this.grid.isPassable(nx, ny)) return false;
+      if (nx !== cx && ny !== cy && !(this.grid.isPassable(nx, cy) && this.grid.isPassable(cx, ny))) return false;
+      cx = nx;
+      cy = ny;
+    }
+    return true;
   }
 
   /**
@@ -617,6 +651,7 @@ export class CitizenLayer {
 
   update(dt: number): void {
     this.time += dt;
+    this.stepRoutes();
     let s = 0;
     this.civil.begin();
     this.drill.begin();

@@ -497,8 +497,8 @@ export class BuildingVisual {
       this.hatch.push({ group, side: h.side });
     }
     this.claimKey = (opts.claims ?? []).join(',');
-    if (opts.claims?.length) this.fields = buildClaimMarkers(type, opts, this.group.position);
-    if (this.fields) this.group.add(this.fields);
+    this.claims = opts.claims ?? [];
+    this.fieldsDue = this.claims.length > 0 && BUILDINGS[type].gather?.terrain !== null;
     this.scaffold = buildScaffold(this.size, def.height);
     this.group.add(this.scaffold);
     this.ring = selectionRing(this.size * 0.72, friendly ? '#8fe0a4' : '#ff8a7a');
@@ -737,15 +737,56 @@ export class BuildingVisual {
     const key = (claims ?? []).join(',');
     if (key === this.claimKey) return;
     this.claimKey = key;
-    if (this.fields) {
-      this.fields.removeFromParent();
-      this.fields.geometry.dispose();
-      this.fields = null;
-    }
-    if (claims?.length) {
-      this.fields = buildClaimMarkers(this.type, { ...this.opts, claims }, this.group.position);
-      if (this.fields) this.group.add(this.fields);
-    }
+    // os campos antigos ficam até os novos estarem prontos
+    this.claims = claims ?? [];
+    this.fieldsWork = null;
+    this.fieldsDue = this.claims.length > 0 && BUILDINGS[this.type].gather?.terrain !== null;
+    if (!this.fieldsDue) this.dropFields();
+  }
+
+  private claims: readonly number[] = [];
+  private fieldsDue = false;
+  /** Campos em montagem: um canteiro por vez (uma lavoura inteira levava dezenas de milissegundos num quadro só, 27/12). */
+  private fieldsWork: { b: PartBuilder; next: number } | null = null;
+
+  /**
+   * Próximo canteiro a montar com antecedência: os campos só aparecem com a obra pronta, então nascem na folga dos quadros durante
+   * ela (`ModelQueue`). Devolve a chave do pedido, ou null.
+   */
+  get fieldsKey(): string | null {
+    return this.fieldsDue ? `campos|${this.id}|${this.claimKey}|${this.fieldsWork?.next ?? 0}` : null;
+  }
+
+  /** Monta mais um canteiro; no último, os campos novos entram no lugar dos antigos. */
+  stepFields(): void {
+    if (!this.fieldsDue) return;
+    const w = (this.fieldsWork ??= { b: new PartBuilder(), next: 0 });
+    if (w.next < this.claims.length) claimMarker(w.b, this.type, this.opts, this.group.position, this.claims[w.next++]!);
+    if (w.next < this.claims.length) return;
+    this.fieldsDue = false;
+    this.fieldsWork = null;
+    this.dropFields();
+    if (w.b.isEmpty) return;
+    this.fields = new THREE.Mesh(w.b.build(), buildingBodyMaterial());
+    this.fields.receiveShadow = true;
+    this.fields.visible = false;
+    this.group.add(this.fields);
+  }
+
+  private dropFields(): void {
+    this.fields?.removeFromParent();
+    this.fields?.geometry.dispose();
+    this.fields = null;
+  }
+
+  /** Modelo da reforma em andamento, para ficar pronto antes de o andaime sair (27/12). */
+  get nextModel(): { key: string; build: () => void } | null {
+    const a = this.archPending;
+    if (!a) return null;
+    return {
+      key: `reforma|${this.type}|${this.level}|${this.spec}|${a.stage}|${a.style.f}|${a.style.r}|${a.style.p}|${this.modelEra}|${this.opts.tradition}`,
+      build: () => buildingModel(this.type, this.level, this.spec, this.opts.tradition ?? null, a, this.modelEra),
+    };
   }
 
   setUnpowered(on: boolean): void {
@@ -824,6 +865,11 @@ export class BuildingVisual {
     this.model.scale.y = done ? 1 : 0.12 + progress * 0.88;
     // LOD: peças pequenas só de perto
     this.detail.visible = camera.position.distanceTo(this.group.position) < this.lod;
+    if (done && this.fieldsDue) {
+      const until = performance.now() + FIELDS_MS;
+      do this.stepFields();
+      while (this.fieldsDue && performance.now() < until);
+    }
     if (this.fields) this.fields.visible = done;
     if (this.smoke) {
       this.smoke.group.visible = done && !this.remembered && this.workRate > 0.05 && (!this.smokeWhenProducing || this.producing);
@@ -1032,34 +1078,26 @@ function buildCrane(size: number, height: number): THREE.Group {
   return g;
 }
 
-/** Marcas nas células exploradas: lavouras (fazenda), tocos (serraria), cortes (pedreira). */
-function buildClaimMarkers(type: BuildingType, opts: BuildingVisualOptions, origin: THREE.Vector3): THREE.Mesh | null {
-  const claims = opts.claims ?? [];
-  if (!claims.length || BUILDINGS[type].gather?.terrain === null) return null;
-  const b = new PartBuilder();
+/** Tempo por quadro para montar os campos de uma obra já pronta (ms). */
+const FIELDS_MS = 5;
+
+/** Marca numa célula explorada: lavoura (fazenda), tocos (serraria), corte (pedreira). */
+function claimMarker(b: PartBuilder, type: BuildingType, opts: BuildingVisualOptions, origin: THREE.Vector3, i: number): void {
   const cs = opts.cellSize;
-  for (const i of claims) {
-    const cx = (i % opts.mapWidth) + 0.5;
-    const cy = Math.floor(i / opts.mapWidth) + 0.5;
-    const x = cx * cs - origin.x;
-    const z = cy * cs - origin.z;
-    if (type === 'farm') {
-      cropCell(b, x, z, cs, i);
-    } else if (type === 'sawmill') {
-      b.cyl(0.13, 0.15, 0.16, C.woodDark, [x + 0.3, 0.08, z - 0.2], undefined, 6);
-      b.cyl(0.11, 0.13, 0.14, C.woodDark, [x - 0.35, 0.07, z + 0.3], undefined, 6);
-    } else if (type === 'quarry') {
-      b.box(0.5, 0.3, 0.4, C.stone, [x, 0.15, z]);
-    } else if (type === 'mine') {
-      b.box(0.4, 0.25, 0.35, '#7b4630', [x, 0.55, z]);
-    } else if (type === 'eucalyptus_forest') {
-      eucalyptusCell(b, x, z, cs, i);
-    }
+  const x = ((i % opts.mapWidth) + 0.5) * cs - origin.x;
+  const z = (Math.floor(i / opts.mapWidth) + 0.5) * cs - origin.z;
+  if (type === 'farm') {
+    cropCell(b, x, z, cs, i);
+  } else if (type === 'sawmill') {
+    b.cyl(0.13, 0.15, 0.16, C.woodDark, [x + 0.3, 0.08, z - 0.2], undefined, 6);
+    b.cyl(0.11, 0.13, 0.14, C.woodDark, [x - 0.35, 0.07, z + 0.3], undefined, 6);
+  } else if (type === 'quarry') {
+    b.box(0.5, 0.3, 0.4, C.stone, [x, 0.15, z]);
+  } else if (type === 'mine') {
+    b.box(0.4, 0.25, 0.35, '#7b4630', [x, 0.55, z]);
+  } else if (type === 'eucalyptus_forest') {
+    eucalyptusCell(b, x, z, cs, i);
   }
-  if (b.isEmpty) return null;
-  const m = new THREE.Mesh(b.build(), buildingBodyMaterial());
-  m.receiveShadow = true;
-  return m;
 }
 
 function buildScaffold(size: number, height: number): THREE.Group {

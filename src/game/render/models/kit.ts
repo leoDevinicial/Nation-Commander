@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 
 /**
@@ -25,6 +24,66 @@ const ROUND_MIN = 0.08;
 const ROUND_MIN_CINEMATIC = 0.05;
 
 type V3 = [number, number, number];
+
+/** Molde da caixa de aresta redonda: para cada vértice, o canto a que ele pertence (sinais) e a normal. */
+const roundMolds = new Map<number, { corner: Int8Array; normal: Float64Array }>();
+
+function roundMold(segments: number): { corner: Int8Array; normal: Float64Array } {
+  let m = roundMolds.get(segments);
+  if (m) return m;
+  const total = segments * 2 + 1;
+  const p = loose(new THREE.BoxGeometry(1, 1, 1, total, total, total)).getAttribute('position').array;
+  const half = 0.5 / total;
+  m = { corner: Int8Array.from(p, Math.sign), normal: new Float64Array(p.length) };
+  const n = new THREE.Vector3();
+  for (let i = 0; i < p.length; i += 3) {
+    n.set(p[i]! - m.corner[i]! * half, p[i + 1]! - m.corner[i + 1]! * half, p[i + 2]! - m.corner[i + 2]! * half).normalize();
+    n.toArray(m.normal, i);
+  }
+  roundMolds.set(segments, m);
+  return m;
+}
+
+/**
+ * A `RoundedBoxGeometry` do three.js, vértice por vértice, sem as coordenadas de textura (27/12): elas custam um arco-cosseno por vértice
+ * e eram jogadas fora em seguida, e as caixas são a maior parte de qualquer modelo no Ultra.
+ */
+function roundedBox(w: number, h: number, d: number, segments: number, radius: number): THREE.BufferGeometry {
+  const { corner, normal } = roundMold(segments);
+  const r = Math.min(w / 2, h / 2, d / 2, radius);
+  const half = [w / 2 - r, h / 2 - r, d / 2 - r];
+  const pos = new Float32Array(normal.length);
+  for (let i = 0; i < pos.length; i++) pos[i] = half[i % 3]! * corner[i]! + normal[i]! * r;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(normal), 3));
+  return g;
+}
+
+/** Posições e normais sem índice, numa geometria nova: o que o `toNonIndexed` faria, sem copiar o resto (27/12). */
+function loose(source: THREE.BufferGeometry): THREE.BufferGeometry {
+  const out = new THREE.BufferGeometry();
+  const index = source.index;
+  for (const name of ['position', 'normal']) {
+    const a = source.getAttribute(name) as THREE.BufferAttribute | undefined;
+    if (!a) continue;
+    const src = a.array;
+    if (!index) {
+      out.setAttribute(name, new THREE.BufferAttribute(Float32Array.from(src), 3));
+      continue;
+    }
+    const n = index.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const k = index.getX(i) * 3;
+      arr[i * 3] = src[k]!;
+      arr[i * 3 + 1] = src[k + 1]!;
+      arr[i * 3 + 2] = src[k + 2]!;
+    }
+    out.setAttribute(name, new THREE.BufferAttribute(arr, 3));
+  }
+  return out;
+}
 
 export interface PartOpts {
   pos?: V3;
@@ -58,9 +117,7 @@ export class PartBuilder {
   }
 
   add(source: THREE.BufferGeometry, color: THREE.ColorRepresentation, o: PartOpts = {}): this {
-    const g = source.index ? source.toNonIndexed() : source.clone();
-    g.deleteAttribute('uv');
-    g.deleteAttribute('uv1');
+    const g = loose(source);
     const m = new THREE.Matrix4().compose(
       new THREE.Vector3(...(o.pos ?? [0, 0, 0])),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.rot ?? [0, 0, 0]))),
@@ -98,9 +155,9 @@ export class PartBuilder {
     const m = Math.min(w, h, d);
     const geo =
       detail === 'cinematic' && m >= ROUND_MIN_CINEMATIC
-        ? new RoundedBoxGeometry(w, h, d, 2, Math.min(0.09, m * 0.26))
+        ? roundedBox(w, h, d, 2, Math.min(0.09, m * 0.26))
         : detail === 'ultra' && m >= ROUND_MIN
-          ? new RoundedBoxGeometry(w, h, d, 1, Math.min(0.06, m * 0.18))
+          ? roundedBox(w, h, d, 1, Math.min(0.06, m * 0.18))
           : new THREE.BoxGeometry(w, h, d);
     return this.add(geo, color, { pos, rot });
   }

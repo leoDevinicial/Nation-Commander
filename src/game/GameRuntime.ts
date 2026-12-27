@@ -571,6 +571,8 @@ export class GameRuntime {
     this.tickMs = 1000 / match.tickRate;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: opts.profile.antialias, powerPreference: 'high-performance' });
+    // a conferência de erros de cada programa obriga a página a esperar a placa de vídeo: só no desenvolvimento (27/12)
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.profile.pixelRatioCap));
     this.renderer.shadowMap.enabled = opts.shadows;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -1434,6 +1436,7 @@ export class GameRuntime {
       // arquitetura evolutiva (18/12): estágio público, estilo do dono (ou o sorteado pela posição)
       const arch = this.archOf(b);
       if (arch) t.visual.setArch(arch.stage, arch.style);
+      this.queueVisual(t.visual);
       // e a era da nação dona (pública: aparece nas construções)
       t.visual.setEra(s.players.find((p) => p.slot === b.owner)?.era ?? 1);
       if (b.type === 'space_center') t.visual.setLaunch(b.launch, !!s.players.find((p) => p.slot === b.owner)?.satellite);
@@ -2742,6 +2745,14 @@ export class GameRuntime {
       const war = epoch || era;
       this.models.want(`${t}|${style}|${war}`, () => buildingModel(t, 1, null, style, null, war));
     }
+  }
+
+  /** O que um prédio já à vista vai mostrar daqui a pouco: campos da fazenda em obra e o modelo da reforma (27/12). */
+  private queueVisual(v: BuildingVisual): void {
+    const fields = v.fieldsKey;
+    if (fields) this.models.want(fields, () => v.stepFields());
+    const next = v.nextModel;
+    if (next) this.models.want(next.key, next.build);
   }
 
   private setupAgenda(): void {
@@ -6585,6 +6596,21 @@ export class GameRuntime {
     if (b && (b.snap.type === 'hq' || b.snap.type === 'city_hall')) this.send({ type: 'produce', buildingId: b.snap.id, unitType: 'citizen' });
   }
 
+  /** Casa, fazenda e escola têm modelo próprio do lugar: adianta o dela enquanto a ordem vai e volta do servidor (27/12). */
+  private expectBuilding(type: BuildingType, cell: { cx: number; cy: number }): void {
+    if (!isArchType(type)) return;
+    const mine = [...this.buildings.values()].filter((t) => t.snap.owner === this.mySlot && t.snap.type === type).at(-1);
+    const war = this.isEpoch ? (epochArmyOf(this.mySlot)?.war ?? 1) : (this.modelEras.get(this.mySlot) ?? 1);
+    const tradition = this.localStyle(this.mySlot);
+    // o prédio nasce no estágio 2 até a simulação dizer o dele
+    for (const stage of new Set([2, mine?.snap.arch ?? 1])) {
+      const style = archEffectiveStyle(cell.cx, cell.cy, stage, undefined);
+      const key = `obra|${type}|${stage}|${style.f}|${style.r}|${style.p}|${tradition}|${war}`;
+      this.models.want(key, () => buildingModel(type, 1, null, tradition, { stage, style }, war));
+      this.models.first(key);
+    }
+  }
+
   private tryPlace(): void {
     if (this.mode.kind !== 'place' || !this.ghostCell) return;
     this.updateGhost();
@@ -6594,6 +6620,7 @@ export class GameRuntime {
       return;
     }
     this.send({ type: 'build', buildingType: this.mode.buildingType, cx: this.ghostCell.cx, cy: this.ghostCell.cy });
+    this.expectBuilding(this.mode.buildingType, this.ghostCell);
     // arame farpado: segue no modo (Esc ou botão direito sai) e, com o botão apertado, faz uma linha
     if (BUILDINGS[this.mode.buildingType].wire) {
       if (this.mouse) this.wireStroke = { ...this.ghostCell };

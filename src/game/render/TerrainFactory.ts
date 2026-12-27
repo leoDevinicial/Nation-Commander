@@ -10,6 +10,7 @@ import { asphaltTexture, dirtTexture, grassTexture, rockTexture } from './textur
 import { C, PartBuilder } from './models/kit.ts';
 import { WATER } from './water/waves.ts';
 import { decorKept } from './decorThinning.ts';
+import { rectGrid } from './rectGrid.ts';
 import { DecorView, compactInstances, countFor } from './decorView.ts';
 import { BACKDROP_ORDER, WetBlocks, chunkedMesh, disposeChunks } from './chunkedMesh.ts';
 import { detailedTrees } from './Trees.ts';
@@ -618,11 +619,11 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   /** Recalcula o que fica visível e compacta as instâncias visíveis no começo do buffer. */
   const refresh = (force = false): boolean => {
     let changed = false;
+    const covered = rectGrid(lastRects, DECOR_MARGIN, map.cellSize, map.width, map.height);
     for (const t of tracks) {
       let dirty = force;
       t.items.forEach((it, i) => {
-        const under = lastRects.some((r) => it.x > r.x0 - DECOR_MARGIN && it.x < r.x1 + DECOR_MARGIN && it.z > r.z0 - DECOR_MARGIN && it.z < r.z1 + DECOR_MARGIN);
-        const hide = under || !decorKept(it.x, it.z, density) ? 1 : 0;
+        const hide = covered(it.x, it.z) || !decorKept(it.x, it.z, density) ? 1 : 0;
         if (hide === t.hidden[i]) return;
         t.hidden[i] = hide;
         dirty = true;

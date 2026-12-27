@@ -59,11 +59,17 @@ export function Minimap({ runtime }: { runtime: GameRuntime }) {
     bg.height = SIZE;
     const bctx = bg.getContext('2d')!;
     const cellPx = SIZE / map.width;
-    for (let cy = 0; cy < map.height; cy++)
-      for (let cx = 0; cx < map.width; cx++) {
-        bctx.fillStyle = MINIMAP_COLORS[map.terrain[cy * map.width + cx]!];
-        bctx.fillRect(cx * cellPx, cy * cellPx, cellPx + 0.5, cellPx + 0.5);
+    for (let cy = 0; cy < map.height; cy++) {
+      // células iguais em seguida viram um traço só (são dezenas de milhares, e o minimapa volta sempre que um painel fecha)
+      let end: number;
+      for (let cx = 0; cx < map.width; cx = end) {
+        const color = MINIMAP_COLORS[map.terrain[cy * map.width + cx]!];
+        end = cx + 1;
+        while (end < map.width && MINIMAP_COLORS[map.terrain[cy * map.width + end]!] === color) end++;
+        bctx.fillStyle = color;
+        bctx.fillRect(cx * cellPx, cy * cellPx, (end - cx) * cellPx + 0.5, cellPx + 0.5);
       }
+    }
     // Grande Guerra: o mesmo tom apagado do mapa (as nações continuam na cor delas)
     if (runtime.isEpoch) {
       bctx.globalCompositeOperation = 'saturation';

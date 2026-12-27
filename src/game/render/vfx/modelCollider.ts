@@ -44,7 +44,16 @@ export class ModelCollider {
     this.lum = lum;
     const n = (this.triangles = tri.length / 9);
     const box = new THREE.Box3();
-    for (let i = 0; i < tri.length; i += 3) box.expandByPoint(new THREE.Vector3(tri[i], tri[i + 1], tri[i + 2]));
+    const lo = [Infinity, Infinity, Infinity];
+    const hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < tri.length; i++) {
+      const v = tri[i]!;
+      const k = i % 3;
+      if (v < lo[k]!) lo[k] = v;
+      if (v > hi[k]!) hi[k] = v;
+    }
+    box.min.fromArray(lo);
+    box.max.fromArray(hi);
     if (n === 0) box.set(new THREE.Vector3(), new THREE.Vector3(1, 1, 1));
     box.expandByScalar(0.01);
     this.min.copy(box.min);
@@ -57,50 +66,57 @@ export class ModelCollider {
     this.count = new Uint32Array(cells);
     this.start = new Uint32Array(cells);
     this.stamp = new Uint32Array(n);
-    // duas passadas: conta e depois preenche (cada triângulo em todas as células da sua caixa)
-    const range = (i: number, out: number[]) => {
-      const o = i * 9;
-      for (let a = 0; a < 3; a++) {
-        const lo = Math.min(tri[o + a]!, tri[o + 3 + a]!, tri[o + 6 + a]!);
-        const hi = Math.max(tri[o + a]!, tri[o + 3 + a]!, tri[o + 6 + a]!);
-        const m = this.min.getComponent(a);
-        const c = this.cell.getComponent(a);
-        out[a * 2] = Math.max(0, Math.min(this.dims[a]! - 1, Math.floor((lo - m) / c)));
-        out[a * 2 + 1] = Math.max(0, Math.min(this.dims[a]! - 1, Math.floor((hi - m) / c)));
-      }
+    // duas passadas: conta e depois preenche (cada triângulo em todas as células da sua caixa, guardada entre uma e outra)
+    const [X, Y, Z] = this.dims;
+    const reach = new Uint8Array(n * 6);
+    const [lx, ly, lz] = [this.min.x, this.min.y, this.min.z];
+    const [sx, sy, sz] = [this.cell.x, this.cell.y, this.cell.z];
+    const at = (v: number, low: number, step: number, dim: number): number => {
+      const c = Math.floor((v - low) / step);
+      return c < 0 ? 0 : c >= dim ? dim - 1 : c;
     };
-    const r = [0, 0, 0, 0, 0, 0];
-    const [X, Y] = this.dims;
+    const count = this.count;
     for (let i = 0; i < n; i++) {
-      range(i, r);
-      for (let z = r[4]!; z <= r[5]!; z++) for (let y = r[2]!; y <= r[3]!; y++) for (let x = r[0]!; x <= r[1]!; x++) this.count[(z * Y + y) * X + x]!++;
+      const o = i * 9;
+      const r = i * 6;
+      const x0 = (reach[r] = at(Math.min(tri[o]!, tri[o + 3]!, tri[o + 6]!), lx, sx, X));
+      const x1 = (reach[r + 1] = at(Math.max(tri[o]!, tri[o + 3]!, tri[o + 6]!), lx, sx, X));
+      const y0 = (reach[r + 2] = at(Math.min(tri[o + 1]!, tri[o + 4]!, tri[o + 7]!), ly, sy, Y));
+      const y1 = (reach[r + 3] = at(Math.max(tri[o + 1]!, tri[o + 4]!, tri[o + 7]!), ly, sy, Y));
+      const z0 = (reach[r + 4] = at(Math.min(tri[o + 2]!, tri[o + 5]!, tri[o + 8]!), lz, sz, Z));
+      const z1 = (reach[r + 5] = at(Math.max(tri[o + 2]!, tri[o + 5]!, tri[o + 8]!), lz, sz, Z));
+      for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) count[(z * Y + y) * X + x]!++;
     }
     let acc = 0;
     for (let c = 0; c < cells; c++) {
       this.start[c] = acc;
-      acc += this.count[c]!;
+      acc += count[c]!;
     }
-    this.items = new Uint32Array(acc);
-    const fill = new Uint32Array(cells);
+    const items = (this.items = new Uint32Array(acc));
+    const next = this.start.slice();
     for (let i = 0; i < n; i++) {
-      range(i, r);
-      for (let z = r[4]!; z <= r[5]!; z++)
-        for (let y = r[2]!; y <= r[3]!; y++)
-          for (let x = r[0]!; x <= r[1]!; x++) {
-            const c = (z * Y + y) * X + x;
-            this.items[this.start[c]! + fill[c]!++] = i;
-          }
+      const r = i * 6;
+      for (let z = reach[r + 4]!; z <= reach[r + 5]!; z++)
+        for (let y = reach[r + 2]!; y <= reach[r + 3]!; y++)
+          for (let x = reach[r]!; x <= reach[r + 1]!; x++) items[next[(z * Y + y) * X + x]!++] = i;
     }
   }
 
   /** Junta os triângulos de todas as malhas de `root` no espaço do mundo (atualiza as matrizes antes). */
   static from(root: THREE.Object3D): ModelCollider {
     root.updateWorldMatrix(true, true);
-    const tris: number[] = [];
-    const lums: number[] = [];
+    // conta antes para reservar o espaço certo (27/12: as listas que cresciam custavam a maior parte da montagem)
+    let count = 0;
+    root.traverse((o) => {
+      const mesh = o as THREE.InstancedMesh;
+      const pos = mesh.isMesh && mesh.geometry ? mesh.geometry.getAttribute('position') : null;
+      if (pos) count += Math.floor((mesh.geometry.index?.count ?? pos.count) / 3) * (mesh.isInstancedMesh ? mesh.count : 1);
+    });
+    const tri = new Float32Array(count * 9);
+    const lums = new Float32Array(count);
+    let n = 0;
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();
-    const c = new THREE.Vector3();
     root.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh || !mesh.geometry) return;
@@ -117,20 +133,23 @@ export class ModelCollider {
       for (let k = 0; k < copies; k++) {
         m.copy(mesh.matrixWorld);
         if (inst) m.multiply((inst.getMatrixAt(k, im), im));
+        const e = m.elements;
         for (let i = 0; i + 2 < total; i += 3) {
           const ia = index ? index.getX(i) : i;
-          const ib = index ? index.getX(i + 1) : i + 1;
-          const ic = index ? index.getX(i + 2) : i + 2;
-          a.fromBufferAttribute(pos, ia).applyMatrix4(m);
-          b.fromBufferAttribute(pos, ib).applyMatrix4(m);
-          c.fromBufferAttribute(pos, ic).applyMatrix4(m);
-          tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-          lums.push(col ? 0.3 * col.getX(ia) + 0.59 * col.getY(ia) + 0.11 * col.getZ(ia) : 0.5);
+          for (let k3 = 0; k3 < 3; k3++) {
+            const v = index ? index.getX(i + k3) : i + k3;
+            const x = pos.getX(v);
+            const y = pos.getY(v);
+            const z = pos.getZ(v);
+            const o = n * 9 + k3 * 3;
+            tri[o] = e[0]! * x + e[4]! * y + e[8]! * z + e[12]!;
+            tri[o + 1] = e[1]! * x + e[5]! * y + e[9]! * z + e[13]!;
+            tri[o + 2] = e[2]! * x + e[6]! * y + e[10]! * z + e[14]!;
+          }
+          lums[n++] = col ? 0.3 * col.getX(ia) + 0.59 * col.getY(ia) + 0.11 * col.getZ(ia) : 0.5;
         }
       }
     });
-    const tri = new Float32Array(tris);
-    const n = tri.length / 9;
     const nrm = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       const o = i * 9;
@@ -141,7 +160,7 @@ export class ModelCollider {
       nrm[i * 3 + 1] = a.y;
       nrm[i * 3 + 2] = a.z;
     }
-    return new ModelCollider(tri, nrm, new Float32Array(lums));
+    return new ModelCollider(tri, nrm, lums);
   }
 
   /** Primeiro triângulo no raio (origem e direção no mundo; a direção precisa ser unitária), até `far`. */

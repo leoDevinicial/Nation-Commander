@@ -57,6 +57,8 @@ export interface GlobeArc {
 export type GlobeLayer = 'borders' | 'coasts' | 'markers' | 'clouds' | 'political' | 'arcs' | 'labels';
 
 const RADIUS = 1;
+/** Tempo por quadro para calcular as nuvens (ms). */
+const CLOUD_SLICE_MS = 5;
 const DEG = Math.PI / 180;
 export function lonLatToVector(lon: number, lat: number, r = RADIUS, out = new THREE.Vector3()): THREE.Vector3 {
   // mesma convenção de UV da THREE.SphereGeometry (u = 0 em lon -180)
@@ -86,6 +88,8 @@ export class GlobeView {
   private readonly ro: ResizeObserver;
   private readonly onVisibility = () => this.syncRunning();
   private geo: WorldGeo | null = null;
+  /** Montando por partes: ainda não desenha. */
+  private building = false;
   private active = true;
   /** Zoom do modo interativo (1 = enquadramento padrão). */
   private zoom = 1;
@@ -109,6 +113,7 @@ export class GlobeView {
     private readonly opts: GlobeOptions,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: opts.antialias, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // só no desenvolvimento: espera a placa de vídeo
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.pixelRatioCap));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(0x000000, 0);
@@ -448,11 +453,31 @@ export class GlobeView {
     const geo = await loadWorldGeo();
     if (this.disposed) return;
     this.geo = geo;
-    this.buildEarth(geo);
+    // 27/12: uma parte por quadro, para a tela não parar enquanto o globo é montado
+    this.building = true;
+    const textures = this.buildEarth(geo);
+    for (const t of textures) {
+      if (!(await this.nextFrame())) return;
+      this.renderer.initTexture(t);
+    }
+    if (!(await this.nextFrame())) return;
     this.buildLines(geo);
     this.buildMarkers();
-    if (this.opts.profile.clouds) this.buildClouds();
+    if (this.opts.profile.clouds && !(await this.buildClouds())) return;
+    this.building = false;
     this.syncRunning();
+  }
+
+  /** Espera o próximo quadro (ou 50 ms, com a aba escondida); falso se o globo foi fechado. */
+  private async nextFrame(): Promise<boolean> {
+    await new Promise<void>((ok) => {
+      const t = setTimeout(ok, 50);
+      requestAnimationFrame(() => {
+        clearTimeout(t);
+        ok();
+      });
+    });
+    return !this.disposed;
   }
 
   setLayerVisible(layer: GlobeLayer, visible: boolean): void {
@@ -532,12 +557,12 @@ export class GlobeView {
     this.camera.position.set(0, 0, Math.max(1.15, halfH / (radiusPx * Math.tan((this.camera.fov / 2) * DEG)) + 0.15));
     this.camera.lookAt(0, 0, 0);
     this.camera.updateProjectionMatrix();
-    if (!this.raf || document.hidden) this.renderer.render(this.scene, this.camera);
+    if (!this.building && (!this.raf || document.hidden)) this.renderer.render(this.scene, this.camera);
   }
 
   // ------------------------------------------------------------ construção
 
-  private buildEarth(geo: WorldGeo): void {
+  private buildEarth(geo: WorldGeo): THREE.Texture[] {
     const W = this.opts.profile.textureWidth;
     const H = W / 2;
     const color = document.createElement('canvas');
@@ -588,6 +613,7 @@ export class GlobeView {
     );
     this.earth.add(sphere);
     this.sphere = sphere;
+    return [map, specularMap];
   }
 
   private buildLines(geo: WorldGeo): void {
@@ -620,7 +646,7 @@ export class GlobeView {
     this.layers.set('markers', group);
   }
 
-  private buildClouds(): void {
+  private async buildClouds(): Promise<boolean> {
     const W = 512;
     const H = 256;
     const canvas = document.createElement('canvas');
@@ -629,7 +655,12 @@ export class GlobeView {
     const ctx = canvas.getContext('2d')!;
     const img = ctx.createImageData(W, H);
     const v = new THREE.Vector3();
+    let until = performance.now() + CLOUD_SLICE_MS;
     for (let y = 0; y < H; y++) {
+      if (performance.now() > until) {
+        if (!(await this.nextFrame())) return false;
+        until = performance.now() + CLOUD_SLICE_MS;
+      }
       const lat = 90 - ((y + 0.5) / H) * 180;
       for (let x = 0; x < W; x++) {
         // amostra o ruído na superfície da esfera: textura sem emenda na longitude 180
@@ -648,6 +679,7 @@ export class GlobeView {
     this.earth.add(clouds);
     this.clouds = clouds;
     this.layers.set('clouds', clouds);
+    return true;
   }
 
   private addAtmosphere(): void {
