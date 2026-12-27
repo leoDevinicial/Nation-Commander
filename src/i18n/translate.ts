@@ -22,6 +22,8 @@ interface Mold {
   holes: number;
   /** Letras fixas do molde: os mais específicos são testados primeiro. */
   weight: number;
+  /** O maior trecho fixo: sem ele no texto, a expressão não casa (procurar um trecho custa muito menos que a expressão). */
+  fixed: string;
 }
 
 export class Translator {
@@ -31,6 +33,8 @@ export class Translator {
   private loose: Mold[] = [];
   /** Prefixos (chaves de 4+ letras), do maior para o menor. */
   private prefixes: [string, string][] = [];
+  /** Os mesmos prefixos, na mesma ordem, pela primeira letra. */
+  private starts = new Map<string, [string, string][]>();
   private cache = new Map<string, string>();
 
   constructor(dict: Dict) {
@@ -44,6 +48,7 @@ export class Translator {
       }
     }
     this.prefixes.sort((a, b) => b[0].length - a[0].length);
+    for (const p of this.prefixes) (this.starts.get(p[0].charAt(0)) ?? this.starts.set(p[0].charAt(0), []).get(p[0].charAt(0))!).push(p);
     for (const list of this.molds.values()) list.sort((a, b) => b.weight - a.weight);
     this.loose.sort((a, b) => b.weight - a.weight);
   }
@@ -69,7 +74,8 @@ export class Translator {
     // a saída usa os índices originais; a captura n corresponde a order[n]
     let o = out;
     order.forEach((idx, n) => (o = o.split(`{${idx}}`).join(`\u0000${n}\u0000`)));
-    const mold: Mold = { re: new RegExp(src), src, out: o, holes, weight };
+    const fixed = parts.filter((p) => !/^\{\d+\}$/.test(p)).reduce((a, b) => (b.length > a.length ? b : a), '');
+    const mold: Mold = { re: new RegExp(src), src, out: o, holes, weight, fixed };
     const first = firstWord(parts[0] ?? '');
     if (first) (this.molds.get(first) ?? this.molds.set(first, []).get(first)!).push(mold);
     else this.loose.push(mold);
@@ -120,11 +126,13 @@ export class Translator {
     const ex = this.exact.get(s);
     if (ex !== undefined) return ex;
     if (depth > 4) return null;
-    const list = [...(this.molds.get(firstWord(s)) ?? []), ...this.loose];
-    for (const m of list) {
-      const r = m.re.exec(s);
-      if (!r) continue;
-      return this.fill(m, r, depth);
+    for (const list of [this.molds.get(firstWord(s)), this.loose]) {
+      if (!list) continue;
+      for (const m of list) {
+        if (!s.includes(m.fixed)) continue;
+        const r = m.re.exec(s);
+        if (r) return this.fill(m, r, depth);
+      }
     }
     // lista separada por " · " (custos, resumos) " + " (recursos mais US$) ou " — " (nome e descrição): traduz cada parte
     for (const sep of [' · ', ' + ', ' — ']) {
@@ -152,7 +160,7 @@ export class Translator {
       if (tr !== null) return num[1] + tr;
     }
     // prefixo conhecido seguido de pontuação ou número: traduz o prefixo e tenta o resto
-    for (const [k, v] of this.prefixes) {
+    for (const [k, v] of this.starts.get(s.charAt(0)) ?? []) {
       if (s.length <= k.length || !s.startsWith(k)) continue;
       const next = s.charAt(k.length);
       if (/[A-Za-zÀ-ÿ]/.test(next) && !/[:.·—–(]$/.test(k)) continue;

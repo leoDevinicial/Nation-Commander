@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.3.2',
+    date: '27/12/2026',
+    items: [
+      "Cidades cheias e batalhas grandes pesam um pouco menos no processador, com a mesma imagem.",
+      "Câmera mais macia no teclado e na borda da tela: ela arranca e para sem tranco, na mesma velocidade.",
+      "Ao dar uma ordem às tropas, o anel de seleção pulsa na hora, sem esperar o servidor.",
+    ],
+  },
+  {
     version: '3.3.1',
     date: '27/12/2026',
     items: [

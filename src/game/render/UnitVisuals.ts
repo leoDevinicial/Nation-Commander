@@ -450,6 +450,9 @@ const towedFrame: TowedFrame = { truck: new THREE.Matrix4(), parent: new THREE.M
 /** Tempo (s) que o submarino de 1914 segue mergulhado depois do último alvo ou torpedo. */
 const SUB_ALARM = 5;
 
+/** Duração do pulso do anel ao receber uma ordem (s). */
+const ACK_S = 0.28;
+
 export class UnitVisual {
   readonly group = new THREE.Group();
   readonly body = new THREE.Group();
@@ -1540,6 +1543,13 @@ export class UnitVisual {
     }
   }
 
+  /** Ordem dada pelo jogador: o anel de seleção abre e volta (1 → 0 em `ACK_S`). */
+  private ack = 0;
+
+  ackOrder(): void {
+    this.ack = 1;
+  }
+
   setSelected(v: boolean): void {
     this.ring.visible = v;
     this.towed?.setSelected(v);
@@ -2257,6 +2267,10 @@ export class UnitVisual {
     if (this.driver && dt > 0) this.updateDriver(dt, step);
     if (this.towed) this.updateTowed(dt, aimAngle, hpFraction);
     this.hp.set(hpFraction);
+    if (this.ack > 0) {
+      this.ack = Math.max(0, this.ack - dt / ACK_S);
+      this.ring.scale.setScalar(1 + 0.22 * this.ack * this.ack);
+    }
     this.hp.tick(dt, showHp, this.ring.visible);
     if (this.hp.group.visible) this.hp.face(camera);
   }
@@ -2328,6 +2342,8 @@ export class UnitVisual {
 
   /** Pé que pousou: carimba a pisada no lugar do pé no mundo (matriz da peça × posição do pé) e solta a areia. */
   private footfall(body: THREE.Object3D, local: THREE.Matrix4, speed: number): void {
+    // fora do quadro a tropa não entra na volta das matrizes (`updateVisibleWorld`)
+    if (this.offscreen) body.updateWorldMatrix(true, false);
     footW.setFromMatrixPosition(local).applyMatrix4(body.matrixWorld);
     this.sand!.step(footW.x, footW.z, 0.13);
     if (this.kick && speed > 0.25 && Math.random() < 0.3) this.kick(footW.x, footW.y, footW.z, Math.min(1, speed / 2));

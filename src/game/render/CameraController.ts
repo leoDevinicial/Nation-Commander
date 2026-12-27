@@ -5,6 +5,10 @@ const RTS_PITCH = 0.95;
 const LOW_PITCH = 0.3;
 /** Zoom mínimo normal e o da visão aproximada (bem rente às tropas). */
 const RTS_MIN = 16;
+/** Teclado e borda da tela: unidades por segundo (no zoom 48), giro em rad/s e o quanto a velocidade se aproxima da pedida. */
+const PAN_SPEED = 40;
+const SPIN_SPEED = 1.6;
+const DRIVE_RATE = 24;
 
 /**
  * Tremor de uma explosão a `dist` da câmera (08/12, 1.8.9). Alcance e força na escala da câmera: na visão aproximada
@@ -82,7 +86,9 @@ export class CameraController {
     return RTS_PITCH + (low - RTS_PITCH) * this.blend;
   }
 
-  lookAt(x: number, z: number): void {
+  /** Leva a câmera a um lugar; nada do deslize do teclado sobra (a não ser acompanhando uma tropa, `chasing`). */
+  lookAt(x: number, z: number, chasing = false): void {
+    if (!chasing) this.vel.x = this.vel.z = 0;
     this.target.set(x, 0, z);
     this.clamp();
   }
@@ -94,6 +100,24 @@ export class CameraController {
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     this.target.addScaledVector(right, dx * s).addScaledVector(fwd, dz * s);
     this.clamp();
+  }
+
+  /** Velocidade atual da câmera pelo teclado e pela borda da tela (referencial da tela, giro em rad/s). */
+  private readonly vel = { x: 0, z: 0, spin: 0 };
+
+  /**
+   * Teclado e borda da tela (27/12): `dx`, `dz` e `spin` são as direções pedidas (−1 a 1). A velocidade é a de sempre; ela só
+   * arranca e para em ~0,1 s em vez de num salto. O movimento começa no quadro da tecla.
+   */
+  drive(dx: number, dz: number, spin: number, dt: number): void {
+    const v = this.vel;
+    const k = 1 - Math.exp(-dt * DRIVE_RATE);
+    const to = (a: number, b: number): number => (Math.abs(b - a) < 0.004 * Math.max(1, Math.abs(b)) ? b : a + (b - a) * k);
+    v.x = to(v.x, dx * PAN_SPEED);
+    v.z = to(v.z, dz * PAN_SPEED);
+    v.spin = to(v.spin, spin * SPIN_SPEED);
+    if (v.x || v.z) this.pan(v.x * dt, v.z * dt);
+    if (v.spin) this.rotate(v.spin * dt);
   }
 
   zoom(factor: number): void {

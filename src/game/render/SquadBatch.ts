@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { DrapeData } from './drape.ts';
+import { LaneBounds } from './laneBounds.ts';
 import { drapeDepthMaterial, unitPartMaterial } from './materials.ts';
 
 /**
@@ -19,15 +20,19 @@ export interface SquadSource {
 }
 
 const START = 128;
+/** Alcance de uma peça da esquadra a partir do corpo da tropa, com folga (a esquadra cabe em ~2 unidades; jogada por uma explosão, ~4). */
+const REACH = 8;
 
 class Lane {
   mesh: THREE.InstancedMesh;
   used = 0;
   private cap = START;
   private readonly geo = new THREE.BufferGeometry();
-  private rows: THREE.InstancedBufferAttribute[] = [];
+  /** `aPartX/Y/Z` (e o pano) num buffer só por grupo: um envio à placa por quadro em vez de três. */
+  private rows: THREE.InstancedInterleavedBuffer | null = null;
   /** Movimento do pano (`drape.ts`), só nas peças com `aCloth`. */
-  private cloth: THREE.InstancedBufferAttribute[] = [];
+  private cloth: THREE.InstancedInterleavedBuffer | null = null;
+  readonly bounds = new LaneBounds();
   private readonly drape: boolean;
 
   constructor(
@@ -48,18 +53,18 @@ class Lane {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
+    mesh.boundingSphere = this.bounds.sphere;
     mesh.matrixAutoUpdate = false;
     mesh.count = 0;
     mesh.visible = false;
-    const row = (name: string) => {
-      const a = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
-      this.geo.setAttribute(name, a);
-      return a;
+    const rows = (names: string[]): THREE.InstancedInterleavedBuffer => {
+      const b = new THREE.InstancedInterleavedBuffer(new Float32Array(this.cap * 4 * names.length), 4 * names.length).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedInterleavedBuffer;
+      names.forEach((n, i) => this.geo.setAttribute(n, new THREE.InterleavedBufferAttribute(b, 4, i * 4)));
+      return b;
     };
-    if (this.part) this.rows = ['aPartX', 'aPartY', 'aPartZ'].map(row);
+    if (this.part) this.rows = rows(['aPartX', 'aPartY', 'aPartZ']);
     if (this.drape) {
-      this.cloth = ['aSway', 'aLag'].map(row);
+      this.cloth = rows(['aSway', 'aLag']);
       mesh.customDepthMaterial = drapeDepthMaterial();
     }
     this.parent.add(mesh);
@@ -68,11 +73,13 @@ class Lane {
 
   private grow(need: number): void {
     const old = this.mesh;
-    const oldRows = [...this.rows, ...this.cloth];
+    const oldRows = this.rows;
+    const oldCloth = this.cloth;
     while (this.cap < need) this.cap *= 2;
     this.mesh = this.make();
     this.mesh.instanceMatrix.array.set(old.instanceMatrix.array);
-    [...this.rows, ...this.cloth].forEach((r, i) => r.array.set(oldRows[i]!.array));
+    if (oldRows) this.rows!.array.set(oldRows.array);
+    if (oldCloth) this.cloth!.array.set(oldCloth.array);
     old.removeFromParent();
     old.dispose();
   }
@@ -81,7 +88,8 @@ class Lane {
   add(w: ArrayLike<number>, src: ArrayLike<number>, n: number, drape?: DrapeData): void {
     if (this.used + n > this.cap) this.grow(this.used + n);
     const out = this.mesh.instanceMatrix.array as Float32Array;
-    const [rx, ry, rz] = this.rows.map((r) => r.array as Float32Array);
+    const rows = this.rows?.array as Float32Array | undefined;
+    this.bounds.add(w[12]!, w[13]!, w[14]!, REACH);
     for (let i = 0; i < n; i++) {
       const s = i * 16;
       const o = (this.used + i) * 16;
@@ -94,17 +102,21 @@ class Lane {
         out[o + c * 4 + 1] = w[1]! * x + w[5]! * y + w[9]! * z + w[13]! * k;
         out[o + c * 4 + 2] = w[2]! * x + w[6]! * y + w[10]! * z + w[14]! * k;
         out[o + c * 4 + 3] = k;
-        if (rx) {
-          const p = (this.used + i) * 4 + c;
-          rx[p] = x;
-          ry![p] = y;
-          rz![p] = z;
+        if (rows) {
+          const p = (this.used + i) * 12 + c;
+          rows[p] = x;
+          rows[p + 4] = y;
+          rows[p + 8] = z;
         }
       }
     }
     if (this.drape && drape) {
-      (this.cloth[0]!.array as Float32Array).set(drape.sway, this.used * 4);
-      (this.cloth[1]!.array as Float32Array).set(drape.lag, this.used * 4);
+      const cloth = this.cloth!.array as Float32Array;
+      for (let i = 0; i < drape.sway.length; i += 4)
+        for (let c = 0; c < 4; c++) {
+          cloth[(this.used * 4 + i) * 2 + c] = drape.sway[i + c]!;
+          cloth[(this.used * 4 + i) * 2 + 4 + c] = drape.lag[i + c]!;
+        }
     }
     this.used += n;
   }
@@ -117,9 +129,11 @@ class Lane {
     m.instanceMatrix.clearUpdateRanges();
     m.instanceMatrix.addUpdateRange(0, this.used * 16);
     m.instanceMatrix.needsUpdate = true;
-    for (const r of [...this.rows, ...this.cloth]) {
+    this.bounds.end();
+    for (const r of [this.rows, this.cloth]) {
+      if (!r) continue;
       r.clearUpdateRanges();
-      r.addUpdateRange(0, this.used * 4);
+      r.addUpdateRange(0, this.used * r.stride);
       r.needsUpdate = true;
     }
   }
@@ -156,7 +170,11 @@ export class SquadBatch {
   }
 
   begin(): void {
-    for (const by of this.lanes.values()) for (const l of by.values()) l.used = 0;
+    for (const by of this.lanes.values()) 
+      for (const l of by.values()) {
+        l.used = 0;
+        l.bounds.begin();
+      }
   }
 
   /** Tropa visível neste quadro, já posada. */

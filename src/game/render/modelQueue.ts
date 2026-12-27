@@ -26,15 +26,18 @@ export class ModelQueue {
     if (i > 0) this.queue.unshift(...this.queue.splice(i, 1));
   }
 
-  /** Monta o próximo da fila. */
-  step(): void {
-    const next = this.queue.shift();
-    if (!next) return;
-    try {
-      next.build();
-    } catch {
-      // modelo indisponível: quem precisar dele trata na hora
-    }
+  /** Monta o próximo da fila. Os que já existem não custam nada: passa por eles até achar um de verdade (ou gastar 1 ms). */
+  step(clock: () => number = () => performance.now()): void {
+    const t0 = clock();
+    do {
+      const next = this.queue.shift();
+      if (!next) return;
+      try {
+        next.build();
+      } catch {
+        // modelo indisponível: quem precisar dele trata na hora
+      }
+    } while (clock() - t0 < 1);
   }
 
   clear(): void {

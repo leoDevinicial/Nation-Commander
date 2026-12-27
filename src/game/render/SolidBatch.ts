@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LaneBounds } from './laneBounds.ts';
 
 /**
  * Peças sólidas em lote (25/12). Um veículo tem ~17 malhas (casco, torre, canhão, elos, rodas) e cada uma era uma
@@ -18,6 +19,12 @@ class Lane {
   used = 0;
   idle = 0;
   private cap = START;
+  /** Trecho (em números) que mudou desde o último envio à placa. */
+  private from = Infinity;
+  private to = 0;
+  readonly bounds = new LaneBounds();
+  /** Esfera da peça, no modelo. */
+  readonly shape: THREE.Sphere;
 
   constructor(
     private readonly geo: THREE.BufferGeometry,
@@ -25,7 +32,10 @@ class Lane {
     private readonly cast: boolean,
     private readonly receive: boolean,
     private readonly parent: THREE.Object3D,
+    private readonly trash: THREE.InstancedMesh[],
   ) {
+    if (!geo.boundingSphere) geo.computeBoundingSphere();
+    this.shape = geo.boundingSphere!;
     this.mesh = this.make();
   }
 
@@ -34,7 +44,7 @@ class Lane {
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.castShadow = this.cast;
     m.receiveShadow = this.receive;
-    m.frustumCulled = false;
+    m.boundingSphere = this.bounds.sphere;
     m.matrixAutoUpdate = false;
     m.count = 0;
     m.visible = false;
@@ -42,16 +52,29 @@ class Lane {
     return m;
   }
 
-  reserve(n: number): Float32Array {
+  reserve(n: number): void {
     if (this.used + n > this.cap) {
       const old = this.mesh;
+      old.visible = false;
       while (this.cap < this.used + n) this.cap *= 2;
       this.mesh = this.make();
       (this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array);
       old.removeFromParent();
-      old.dispose();
+      this.trash.push(old);
     }
-    return this.mesh.instanceMatrix.array as Float32Array;
+  }
+
+  /** Escreve uma matriz e guarda o trecho que mudou (prédio parado e tanque parado não são reenviados). */
+  write(o: number, m: ArrayLike<number>): void {
+    const out = this.mesh.instanceMatrix.array as Float32Array;
+    for (let k = 0; k < 16; k++) {
+      const x = Math.fround(m[k]!);
+      if (out[o + k] === x) continue;
+      out[o + k] = x;
+      if (o + k < this.from) this.from = o + k;
+      if (o + k >= this.to) this.to = o + k + 1;
+    }
+    this.bounds.addSphere(this.shape, m);
   }
 
   flush(): void {
@@ -63,16 +86,24 @@ class Lane {
       return;
     }
     this.idle = 0;
-    m.instanceMatrix.clearUpdateRanges();
-    m.instanceMatrix.addUpdateRange(0, this.used * 16);
+    this.bounds.end();
+    if (this.to <= this.from) return;
+    // o three.js limpa os trechos ao enviar; se um quadro não foi desenhado, o trecho dele continua na lista
+    m.instanceMatrix.addUpdateRange(this.from, this.to - this.from);
     m.instanceMatrix.needsUpdate = true;
+    this.from = Infinity;
+    this.to = 0;
   }
 
-  dispose(): void {
+  /** Sai de cena; a memória da placa é devolvida aos poucos (`SolidBatch.end`). */
+  retire(): void {
     this.mesh.removeFromParent();
-    this.mesh.dispose();
+    this.trash.push(this.mesh);
   }
 }
+
+const joined = new THREE.Matrix4();
+const local = new THREE.Matrix4();
 
 const noop = THREE.Object3D.prototype.onBeforeRender;
 
@@ -91,6 +122,8 @@ export function batchable(o: THREE.Object3D): o is THREE.Mesh {
 export class SolidBatch {
   readonly group = new THREE.Group();
   private readonly lanes = new Map<THREE.BufferGeometry, Lane[]>();
+  /** Lotes aposentados. Devolver um percorre todas as geometrias do jogo: um por quadro, nunca os 17 de um tanque de uma vez. */
+  private readonly trash: THREE.InstancedMesh[] = [];
 
   constructor() {
     this.group.name = 'solids';
@@ -101,7 +134,7 @@ export class SolidBatch {
     let by = this.lanes.get(m.geometry);
     if (!by) this.lanes.set(m.geometry, (by = []));
     for (const l of by) if (l.mesh.material === mat && l.mesh.castShadow === m.castShadow && l.mesh.receiveShadow === m.receiveShadow) return l;
-    const l = new Lane(m.geometry, mat, m.castShadow, m.receiveShadow, this.group);
+    const l = new Lane(m.geometry, mat, m.castShadow, m.receiveShadow, this.group, this.trash);
     by.push(l);
     return l;
   }
@@ -115,7 +148,10 @@ export class SolidBatch {
   }
 
   begin(): void {
-    for (const by of this.lanes.values()) for (const l of by) l.used = 0;
+    for (const by of this.lanes.values()) for (const l of by) {
+      l.used = 0;
+      l.bounds.begin();
+    }
   }
 
   /** Peças visíveis de `o` e dos filhos, com as matrizes de mundo já atualizadas neste quadro. */
@@ -143,23 +179,15 @@ export class SolidBatch {
     const n = inst.isInstancedMesh ? inst.count : 1;
     if (!n) return;
     const l = this.lane(m);
-    const out = l.reserve(n);
+    l.reserve(n);
     let o = l.used * 16;
     l.used += n;
     if (!inst.isInstancedMesh) {
-      for (let k = 0; k < 16; k++) out[o + k] = w[k]!;
+      l.write(o, w);
       return;
     }
     const src = inst.instanceMatrix.array;
-    for (let i = 0; i < n; i++, o += 16)
-      for (let c = 0; c < 4; c++) {
-        const s = i * 16 + c * 4;
-        const x = src[s]!;
-        const y = src[s + 1]!;
-        const z = src[s + 2]!;
-        const k = src[s + 3]!;
-        for (let r = 0; r < 4; r++) out[o + c * 4 + r] = w[r]! * x + w[4 + r]! * y + w[8 + r]! * z + w[12 + r]! * k;
-      }
+    for (let i = 0; i < n; i++, o += 16) l.write(o, joined.multiplyMatrices(m.matrixWorld, local.fromArray(src, i * 16)).elements);
   }
 
   end(): void {
@@ -168,12 +196,13 @@ export class SolidBatch {
         const l = by[i]!;
         l.flush();
         if (l.idle > IDLE_FRAMES) {
-          l.dispose();
+          l.retire();
           by.splice(i, 1);
         }
       }
       if (!by.length) this.lanes.delete(geo);
     }
+    this.trash.shift()?.dispose();
   }
 
   /** Chamadas de desenho do último quadro (diagnóstico). */
@@ -185,7 +214,9 @@ export class SolidBatch {
 
   /** As geometrias são dos modelos (compartilhadas); aqui só saem os lotes. */
   dispose(): void {
-    for (const by of this.lanes.values()) for (const l of by) l.dispose();
+    for (const by of this.lanes.values()) for (const l of by) l.retire();
     this.lanes.clear();
+    for (const m of this.trash) m.dispose();
+    this.trash.length = 0;
   }
 }

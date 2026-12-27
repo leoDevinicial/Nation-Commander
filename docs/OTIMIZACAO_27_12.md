@@ -37,7 +37,8 @@ desta rodada foi o trabalho que caía inteiro num quadro só.
 
 ## Tentado e descartado
 
-Guardar as matrizes de mundo entre quadros (só refazer o que se mexeu): não ganhou nada medível e saiu.
+- Guardar as matrizes de mundo entre quadros (só refazer o que se mexeu): não ganhou nada medível e saiu.
+- Ordenar os sólidos por programa de vídeo (27/12): 130 → 123 trocas por quadro, dentro do ruído, e mexia na ordem de desenho. Saiu.
 
 ## Tempo de resposta (27/12)
 
@@ -56,3 +57,32 @@ Medido no jogo com servidor local, do comando até a tela (mediana / pior):
   reserva a célula nem gasta recurso.
 - **Zoom** (`CameraController.zoomStep`): mesma distância final, percorrida em ~0,1 s. A pinça segue direta no dedo (`zoom`).
 - Servidor e simulação não mudaram: a ordem segue esperando o próximo tick (até 50 ms), igual para todos.
+
+## Quadro leve (3.3.2, 27/12)
+
+Medido numa partida avançada de verdade (24 min, 144 prédios; Grande Guerra aos 18 min), no build de produção. O que se achou: aplicar o
+snapshot custa pouco (1 a 4 ms); o peso está nas ~300 chamadas de desenho por passe, em 4 ou 5 passes.
+
+| O quê | Antes | Agora |
+|---|---|---|
+| Matrizes de mundo (`render/worldMatrices.ts`) | a árvore inteira, com o que está escondido (mais da metade) | só o visível; quem reaparece é recalculado |
+| Lotes de veículos e prédios (`SolidBatch`) | todas as matrizes reenviadas à placa em todo quadro | só o trecho que mudou |
+| Lotes de esquadras (`SquadBatch`) | 3 envios por peça para `aPartX/Y/Z` | 1 (buffer intercalado) |
+| Lotes nos passes (`render/laneBounds.ts`) | desenhados sempre, também no reflexo e na sonda | descartados onde nada deles aparece |
+| Lotes aposentados | os 17 de um tanque devolvidos no mesmo quadro | um por quadro |
+| Tradução do painel (`i18n/translate.ts`; só fora do português) | ~97 µs por texto novo | ~14 µs, resultado idêntico em 77 mil textos |
+| `ModelQueue.step` | um item por quadro, mesmo já pronto | passa direto pelos prontos |
+| Painel e agenda | podiam cair no quadro que aplica o snapshot | cedem até 50 ms (`HUD_YIELD_MS`); a agenda conta o snapshot no orçamento |
+
+- **Ganho no quadro comum: pequeno.** Tempo de processador por quadro, três pares de rodadas simultâneas: 11,4 → 10,8 ms no jogo normal
+  (−5%) e 14,1 → 13,9 ms na Grande Guerra (−1%, dentro do ruído). Não prometer mais FPS.
+- **Como medir:** rodadas separadas oscilam ±30% nesta máquina e o p95 do relógio de parede engana. Usar pares simultâneos e o tempo de
+  processador da linha principal (`Performance.enable({ timeDomain: 'threadTicks' })`).
+- **Mesma imagem:** no mesmo instante congelado, o caminho novo e o antigo (tudo recalculado, reenviado e sem descarte) diferem tanto quanto
+  dois desenhos seguidos do mesmo caminho (granulado do acabamento, até 3 em 255), em 8 vistas, com e sem água.
+- **Câmera** (`CameraController.drive`): teclado e borda da tela arrancam e param em ~0,1 s, com a mesma velocidade e a mesma distância.
+- **Ordem dada** (`UnitVisual.ackOrder`): o anel de seleção pulsa no quadro do clique. A tropa segue andando só quando o servidor confirma.
+- Teste em `src/test/quadroLeve.test.ts`.
+
+Sobra para o futuro: menos chamadas de desenho (127 lotes usam só 13 materiais). Pediria desenho múltiplo (`BatchedMesh`), que muda os shaders de
+todos os modelos e só dá para julgar em placa de vídeo de verdade.

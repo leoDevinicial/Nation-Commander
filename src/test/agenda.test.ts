@@ -46,6 +46,9 @@ describe('agenda de quadros do KGPS', () => {
 describe('fila de modelos', () => {
   it('monta cada modelo uma vez, um por passo, e um defeito não para a fila', () => {
     const q = new ModelQueue();
+    // cada montagem custa: o relógio anda 5 ms a cada consulta
+    let t = 0;
+    const step = (): void => q.step(() => (t += 5));
     const made: string[] = [];
     q.want('a', () => void made.push('a'));
     q.want('a', () => void made.push('a de novo'));
@@ -54,12 +57,27 @@ describe('fila de modelos', () => {
     });
     q.want('b', () => void made.push('b'));
     expect(q.pending).toBe(3);
-    q.step();
+    step();
     expect(made).toEqual(['a']);
-    q.step();
-    q.step();
-    q.step();
+    step();
+    step();
+    step();
     expect(made).toEqual(['a', 'b']);
+  });
+
+  it('passa num passo só pelos que já existem (não custam nada) até achar um de verdade', () => {
+    const q = new ModelQueue();
+    const made: string[] = [];
+    let t = 0;
+    for (const k of ['pronto 1', 'pronto 2', 'pronto 3']) q.want(k, () => void made.push(k));
+    q.want('pesado', () => {
+      made.push('pesado');
+      t += 12;
+    });
+    q.want('depois', () => void made.push('depois'));
+    q.step(() => t);
+    expect(made).toEqual(['pronto 1', 'pronto 2', 'pronto 3', 'pesado']);
+    expect(q.pending).toBe(1);
   });
 
   it('a tropa em produção passa à frente na fila de modelos', () => {

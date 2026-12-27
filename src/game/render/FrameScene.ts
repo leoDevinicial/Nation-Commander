@@ -32,8 +32,9 @@ const v = new THREE.Vector4();
 const pv = new THREE.Matrix4();
 const noRender = THREE.Object3D.prototype.onBeforeRender;
 
-const byMaterial = (a: Item, b: Item): number => a.order - b.order || a.material - b.material || a.variant - b.variant || a.z - b.z || a.id - b.id;
-const byDepth = (a: Item, b: Item): number => a.order - b.order || b.z - a.z || a.id - b.id;
+// a profundidade entra como −1/0/1: devolver a diferença criava um número novo na memória a cada comparação
+const byMaterial = (a: Item, b: Item): number => a.order - b.order || a.material - b.material || a.variant - b.variant || (a.z < b.z ? -1 : a.z > b.z ? 1 : a.id - b.id);
+const byDepth = (a: Item, b: Item): number => a.order - b.order || (b.z < a.z ? -1 : b.z > a.z ? 1 : a.id - b.id);
 
 /** Nada a desenhar: transparente comum com opacidade zero. */
 function unseen(o: Drawable, m: THREE.Material): boolean {
@@ -116,6 +117,8 @@ export class FrameScene {
 
   private visit(o: Drawable, overlay: boolean): void {
     if (!o.visible) return;
+    // apareceu depois da volta das matrizes deste quadro (`updateVisibleWorld`): recalcula agora
+    if (o.matrixWorldNeedsUpdate) o.updateMatrixWorld();
     const lod = o as unknown as THREE.LOD;
     if (lod.isLOD && lod.autoUpdate) lod.update(this.camera!);
     const kids = o.children;

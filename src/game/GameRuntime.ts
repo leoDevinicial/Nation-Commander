@@ -83,6 +83,7 @@ import { FACES_ROAD, roadFacing } from './render/roadFacing.ts';
 import { RocketPads } from './render/RocketPads.ts';
 import { SquadBatch } from './render/SquadBatch.ts';
 import { SolidBatch } from './render/SolidBatch.ts';
+import { updateVisibleWorld } from './render/worldMatrices.ts';
 import './render/lightCost.ts';
 import { FrameScene } from './render/FrameScene.ts';
 import { PostFx } from './render/PostFx.ts';
@@ -178,6 +179,8 @@ interface TrackedBuilding {
 const HUD_INTERVAL_MS = 150;
 /** Depois de uma ordem que muda painel, cada estado novo do servidor vai direto para a tela durante este tempo (ms). */
 const HUD_EAGER_MS = 800;
+/** Quanto a cadência do painel pode ceder para não cair no mesmo quadro de outro trabalho (ms). */
+const HUD_YIELD_MS = 50;
 /** Ordens que não mudam painel nenhum: não valem uma atualização fora de hora. */
 const MAP_ORDERS: ReadonlySet<Command['type']> = new Set<Command['type']>(['move', 'attack', 'attack_move', 'drone_steer', 'drone_detonate']);
 /** Tempo máximo da prévia de uma obra pedida à espera do servidor (ms). */
@@ -798,7 +801,9 @@ export class GameRuntime {
         if (this.battleOp === null ? !msg.scope : msg.scope === 'battle' && msg.opId === this.battleOp) {
           const t0 = performance.now();
           this.onSnapshot(msg);
-          perfProbe.state(performance.now() - t0);
+          const ms = performance.now() - t0;
+          this.appliedMs += ms;
+          perfProbe.state(ms);
         }
       } else if (msg.t === 'cmd_rejected' && this.hudActive) {
         this.settlePlaced(Infinity);
@@ -2800,11 +2805,17 @@ export class GameRuntime {
 
   // ------------------------------------------------------------ laço de renderização
 
+  /** Tempo gasto aplicando snapshots desde o último quadro: conta no orçamento da agenda e adia o painel (27/12). */
+  private appliedMs = 0;
+
   private frame = (now: number): void => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
     const workStart = performance.now();
     const interval = Math.max(0, now - this.lastFrame);
+    const applied = this.appliedMs;
+    this.appliedMs = 0;
+    let busyFrame = applied > 0;
     this.renderer.info.reset();
     const dt = frameDt(now, this.lastFrame); // nunca negativo; limitado após perder o foco
     this.lastFrame = now;
@@ -3052,7 +3063,7 @@ export class GameRuntime {
         // reflexos do cenário e medição da exposição: um por quadro, no quadro que tem folga (agenda do KGPS)
         // enquanto os shaders compilam (abertura da partida), os modelos adiantam sem esperar folga
         if (now < this.compilingUntil && this.models.pending) this.models.step();
-        else this.agenda.tick(now, performance.now() - workStart, this.frameBudget(), () => performance.now());
+        else if (this.agenda.tick(now, applied + performance.now() - workStart, this.frameBudget(), () => performance.now())) busyFrame = true;
       });
       this.programs.hold(this.renderer.info.programs);
       // ar quente: o pós-processamento já leu (ou não está ligado); o próximo quadro começa vazio
@@ -3074,7 +3085,8 @@ export class GameRuntime {
       this.frames = 0;
       this.fpsTime = now;
     }
-    if (now - this.lastHud >= HUD_INTERVAL_MS || this.hudFresh || this.selectionChanged()) {
+    // a cadência do painel espera um quadro sem dados do servidor nem trabalho da agenda; seleção e resposta a ordem, nunca
+    if (now - this.lastHud >= HUD_INTERVAL_MS + (busyFrame ? HUD_YIELD_MS : 0) || this.hudFresh || this.selectionChanged()) {
       this.hudFresh = false;
       this.lastHud = now;
       this.publishHud();
@@ -3822,7 +3834,7 @@ export class GameRuntime {
 
   private updateCameraFromKeys(dt: number): void {
     const k = this.keys;
-    const speed = 40 * dt;
+    const speed = 1;
     let dx = 0;
     let dz = 0;
     if (k.has('KeyW') || k.has('ArrowUp')) dz += speed;
@@ -3837,12 +3849,8 @@ export class GameRuntime {
       if (this.pointer.y < r.top + m) dz += speed;
       if (this.pointer.y > r.bottom - m) dz -= speed;
     }
-    if (dx || dz) {
-      this.cameraCtl.pan(dx, dz);
-      this.follow = null;
-    }
-    if (k.has('KeyQ')) this.cameraCtl.rotate(dt * 1.6);
-    if (k.has('KeyE')) this.cameraCtl.rotate(-dt * 1.6);
+    if (dx || dz) this.follow = null;
+    this.cameraCtl.drive(dx, dz, (k.has('KeyQ') ? 1 : 0) - (k.has('KeyE') ? 1 : 0), dt);
   }
 
   // ------------------------------------------------------------ HUD
@@ -4016,7 +4024,7 @@ export class GameRuntime {
       // selecionada: o anel e o leque de tiro podem alcançar o quadro; descendo de paraquedas: a cúpula fica bem acima
       v.setOffscreen(!this.selection.has(t.snap.id) && t.snap.descent === undefined && !this.viewFrustum.intersectsSphere(this.viewSphere));
     }
-    this.scene.updateMatrixWorld();
+    updateVisibleWorld(this.scene);
     // soldados: peças iguais de todas as tropas numa chamada só (as que estão caindo também)
     const batch = this.squads;
     const solids = this.solids;
@@ -4081,6 +4089,7 @@ export class GameRuntime {
   // ------------------------------------------------------------ comandos (HUD e entrada)
 
   send(cmd: Command): void {
+    if ('unitIds' in cmd && cmd.unitIds) this.ackOrder(cmd.unitIds);
     if (!MAP_ORDERS.has(cmd.type)) this.hudEagerUntil = performance.now() + HUD_EAGER_MS;
     this.client.send(this.battleOp !== null ? { t: 'cmd', cmd, scope: 'battle' } : { t: 'cmd', cmd });
   }
@@ -4135,7 +4144,7 @@ export class GameRuntime {
     }
     const k = 1 - Math.exp(-dt * 6);
     const t = this.cameraCtl.target;
-    this.cameraCtl.lookAt(t.x + (p.x - t.x) * k, t.z + (p.y - t.z) * k);
+    this.cameraCtl.lookAt(t.x + (p.x - t.x) * k, t.z + (p.y - t.z) * k, true);
   }
 
   /** Geração do míssil que sai deste silo (2 no nível 2). */
@@ -6254,6 +6263,11 @@ export class GameRuntime {
     if (this.citizens.orderMove(p)) this.effects.flash(new THREE.Vector3(p.x, 0.1, p.y), 0.35, '#8fe0a4', 0.35);
     else warn('Quem já está indo trabalhar segue para o posto: mande-o a outro edifício com vagas');
     return true;
+  }
+
+  /** Ordem recebida: o anel das tropas pulsa no quadro do clique, sem esperar o servidor (elas só andam quando ele confirma). */
+  private ackOrder(ids: readonly number[]): void {
+    for (const id of ids) this.units.get(id)?.visual.ackOrder();
   }
 
   private flashTarget(id: number): void {
