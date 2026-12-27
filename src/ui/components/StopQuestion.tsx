@@ -12,7 +12,7 @@ const OPTIONS: [StopWhy, string][] = [
 ];
 
 /** Uma pergunta, um toque, uma vez só: por que a pessoa largou a primeira partida. Fica na página, sem cobrir nada. */
-export function StopQuestion({ canTutorial, onTutorial, onSettings, onOpen }: { canTutorial: boolean; onTutorial: () => void; onSettings: () => void; onOpen: (open: boolean) => void }) {
+export function StopQuestion({ canTutorial, canBattle, onTutorial, onBattle, onSettings, onOpen }: { canTutorial: boolean; canBattle: boolean; onBattle: () => void; onTutorial: () => void; onSettings: () => void; onOpen: (open: boolean) => void }) {
   const [ask, setAsk] = useState<StopPending | null>(null);
   const [said, setSaid] = useState<StopWhy | null>(null);
   // espera um pouco: ao recarregar no meio da partida, o jogo passa pelo menu antes de voltar para ela
@@ -67,6 +67,14 @@ export function StopQuestion({ canTutorial, onTutorial, onSettings, onOpen }: { 
           <span className="min-w-0 flex-1">O tutorial mostra o caminho passo a passo, em uns 15 minutos.</span>
           <button className="btn btn-primary min-h-9 px-3 text-xs" disabled={!canTutorial} onClick={onTutorial}>
             Começar o tutorial
+          </button>
+        </div>
+      )}
+      {said === 'dull' && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-300">
+          <span className="min-w-0 flex-1">A Primeira Batalha já começa com base e tropas prontas.</span>
+          <button className="btn btn-primary min-h-9 px-3 text-xs" disabled={!canBattle} onClick={onBattle}>
+            Entrar na batalha
           </button>
         </div>
       )}

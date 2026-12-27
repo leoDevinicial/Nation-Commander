@@ -59,6 +59,8 @@ import type { RankDesk } from './ranks.ts';
 import { DROP_EVENTS_MAX, type BackDetail, type CutDetail } from '../shared/kap/telemetry.ts';
 import { KnpsRoomStats } from './knps/stats.ts';
 import { TutorialDirector } from './tutorial/Director.ts';
+import { SkirmishDirector } from './skirmish/Director.ts';
+import { SKIRMISH } from '../shared/skirmish/script.ts';
 import type { TutorialFact } from '../shared/tutorial/script.ts';
 
 export const SNAPSHOT_EVERY = 2; // 10 snapshots/s
@@ -338,6 +340,8 @@ export class Room {
   private kacEvents = 0;
   /** Diretor do tutorial (só no modo `tutorial`). */
   private tutorial: TutorialDirector | null = null;
+  /** Diretor da Primeira Batalha (só no modo `skirmish`). */
+  private skirmish: SkirmishDirector | null = null;
   /** KAC-06: chave secreta da permutação dos ids desta partida (nunca vai para o cliente). */
   private idKey: string | null = null;
 
@@ -355,7 +359,7 @@ export class Room {
     if (!host) return;
     const countryId = this.countryHere(host.countryId);
     this.hostUserId = host.conn.user!.id;
-    this.nationLimit = mode === 'sandbox' ? 2 : mode === 'tutorial' ? 3 : host.conn.user!.subscriber ? MAX_NATIONS_SUBSCRIBER : MAX_NATIONS_FREE;
+    this.nationLimit = mode === 'sandbox' || mode === 'skirmish' ? 2 : mode === 'tutorial' ? 3 : host.conn.user!.subscriber ? MAX_NATIONS_SUBSCRIBER : MAX_NATIONS_FREE;
     this.addHuman(host.conn, countryId);
     if (mode === 'tutorial') {
       // tutorial (07/11): o aliado e a Força Vermelha, ambos parados até o diretor mandar
@@ -372,7 +376,7 @@ export class Room {
       this.players.push({
         slot: 1,
         userId: null,
-        name: 'IA Tática',
+        name: mode === 'skirmish' ? 'Força Vermelha' : 'IA Tática',
         countryId: randomFreeCountry([countryId], this.rand, this.epoch),
         ready: true,
         isAI: true,
@@ -380,6 +384,7 @@ export class Room {
         conn: null,
         disconnectedAt: null,
       });
+      if (mode === 'skirmish') this.mapType = 'continental';
     }
   }
 
@@ -778,9 +783,14 @@ export class Room {
     return null;
   }
 
-  /** Tutorial: a partida começa na hora, sem lobby. */
-  beginTutorial(): void {
-    if (this.mode !== 'tutorial' || this.status !== 'lobby') return;
+  /** Partida conduzida por um diretor (tutorial, Primeira Batalha): não se salva, não conta e a IA fica parada. */
+  private get scripted(): boolean {
+    return this.mode === 'tutorial' || this.mode === 'skirmish';
+  }
+
+  /** Tutorial e Primeira Batalha: a partida começa na hora, sem lobby. */
+  beginScripted(): void {
+    if (!this.scripted || this.status !== 'lobby') return;
     this.beginMatch();
   }
 
@@ -810,7 +820,7 @@ export class Room {
 
   private beginMatch(): void {
     // tutorial: sempre o mesmo mapa (base com solo fértil, floresta, rocha e minério por perto; ver docs/TUTORIAL.md)
-    this.seed = this.deps.seed ?? (this.mode === 'tutorial' ? TUTORIAL_SEED : (Math.random() * 0xffffffff) >>> 0);
+    this.seed = this.deps.seed ?? (this.mode === 'tutorial' ? TUTORIAL_SEED : this.mode === 'skirmish' ? SKIRMISH.seed : (Math.random() * 0xffffffff) >>> 0);
     // slots contínuos (0..n-1) na ordem do lobby: a simulação indexa nações por slot
     this.players.sort((a, b) => a.slot - b.slot).forEach((p, i) => (p.slot = i));
     // a cor fica fixa na partida (quem sair depois não muda a cor de ninguém)
@@ -820,7 +830,8 @@ export class Room {
     const type = this.mapType === 'random' ? types[this.seed % types.length]! : this.mapType;
     const map = generateMatchMap(this.seed, { nations: this.players.length, type, countries: this.players.map((p) => p.countryId) });
     this.idKey = newIdKey();
-    this.sim = new Simulation({ map, playerCount: this.players.length, idCipher: idCipher(this.idKey) });
+    // Primeira Batalha: sem rede elétrica nem combustível (ali só importam as tropas)
+    this.sim = new Simulation({ map, playerCount: this.players.length, idCipher: idCipher(this.idKey), ...(this.mode === 'skirmish' ? { power: false, fuel: false } : {}) });
     this.sim.difficulty = this.difficulty;
     // progressão por eras (no Sandbox tudo fica liberado, mas o visual pode avançar)
     this.sim.eras = true;
@@ -833,7 +844,7 @@ export class Room {
       this.balanceMode,
     );
     this.nationalAIs = this.players.filter((p) => p.isAI).map((p) => new NationalAI(p.slot, DIFFICULTY[this.difficulty].missiles, DIFFICULTY[this.difficulty].defenseBudgetMul, navalStart(map, p.slot)));
-    if (this.mode === 'sandbox') this.national.policiesActive = false;
+    if (this.mode === 'sandbox' || this.mode === 'skirmish') this.national.policiesActive = false;
     if (this.mode === 'sandbox') this.sim.sandbox = { slots: this.players.filter((p) => !p.isAI).map((p) => p.slot), instant: true, aiActive: false, reveal: false };
     this.wire();
     const sim = this.sim;
@@ -855,13 +866,20 @@ export class Room {
       this.tutorial = new TutorialDirector(sim, national, 0, 1, 2, (view) => this.playerBySlot(0)?.conn?.send({ t: 'tutorial', view }));
       this.tutorial.setup();
     }
+    if (this.mode === 'skirmish') {
+      // `sim.tutorial`: obras e treinos mais rápidos e sem vitória territorial ou política
+      sim.tutorial = { slot: 0, timeDiv: SKIRMISH.timeDiv };
+      sim.groundRule = false;
+      this.skirmish = new SkirmishDirector(sim, national, 0, 1, (view) => this.playerBySlot(0)?.conn?.send({ t: 'skirmish', view }));
+      this.skirmish.setup();
+    }
     // eventos globais (23/11): só nas partidas normais, se o anfitrião deixou ligados
     national.globalEvents.on = this.globalEvents && (this.mode === 'pvp' || this.mode === 'vs_ai');
     // operações expedicionárias contra governos fora do teatro (Fase 8)
     this.ops = new OperationsSystem(sim, national, this.seed);
     for (const n of this.national.nations) this.gdpStart.set(n.slot, n.gdpUsd);
     this.reportSamples = [this.sampleReport()];
-    if (!this.tutorial) this.chronicle = new Chronicle(sim, this.seed ^ 0x4a0);
+    if (!this.scripted) this.chronicle = new Chronicle(sim, this.seed ^ 0x4a0);
     this.applyNationalModifiers();
     this.status = 'playing';
     this.orderSeq.clear();
@@ -870,6 +888,7 @@ export class Room {
     this.speed = 1;
     for (const p of this.players) if (p.conn) this.sendMatchStart(p);
     this.tutorial?.publish(true);
+    this.skirmish?.publish(true);
     this.broadcastRoom();
     this.broadcastSnapshot();
     this.broadcastNational(true);
@@ -976,8 +995,8 @@ export class Room {
 
   /** Estado completo da partida em andamento (null fora da partida). */
   toSave(): RoomSave | null {
-    // o tutorial não é retomado (o diretor não vai no salvamento): curto, recomeça do menu
-    if (this.status !== 'playing' || !this.sim || !this.national || this.mode === 'tutorial') return null;
+    // o tutorial e a Primeira Batalha não são retomados (o diretor não vai no salvamento): curto, recomeça do menu
+    if (this.status !== 'playing' || !this.sim || !this.national || this.scripted) return null;
     const colors = this.colors();
     return {
       format: 1,
@@ -1213,7 +1232,7 @@ export class Room {
     // voz: as alianças mudam na partida (pacto, rompimento); a lista de quem se ouve é refeita a cada 5 s
     if (this.voice.size && sim.tick % (TICK_RATE * 5) === 0) this.broadcastVoice();
     // Sandbox: a IA inimiga só age quando o jogador liga (senão a base fica parada como alvo)
-    if (sim.tick % AI_THINK_TICKS === 0 && !this.tutorial && (!sim.sandbox || sim.sandbox.aiActive)) {
+    if (sim.tick % AI_THINK_TICKS === 0 && !this.scripted && (!sim.sandbox || sim.sandbox.aiActive)) {
       for (const ai of this.ais) {
         const cmds = ai.think(sim);
         // incidente de fronteira (assédio no preparo): abre antes das ordens, para as tropas entrarem
@@ -1271,7 +1290,7 @@ export class Room {
     for (const e of tickEvents) if (e.type === 'nations_met' && this.national) this.national.meetInTheater(e.a, e.b);
     // depois de uma eliminação, se só sobraram nações com pacto entre si (sem times), os pactos caem e a guerra
     // continua (06/11). Fora disso, um pacto entre os dois últimos vale até alguém romper.
-    const last = !this.tutorial && tickEvents.some((e) => e.type === 'player_defeated') ? sim.lastPactPairs() : null;
+    const last = !this.scripted && tickEvents.some((e) => e.type === 'player_defeated') ? sim.lastPactPairs() : null;
     if (last && this.national) {
       const nations = [...new Set(last.flat())];
       this.national.diplomacy.dissolvePacts(nations, this.national.day);
@@ -1289,6 +1308,7 @@ export class Room {
       sim.winner = this.tutorial.human;
       sim.winners = [this.tutorial.human, this.tutorial.ally];
     }
+    this.skirmish?.tick();
     if (!sim.ended) this.epochClock();
     if (sim.tick % SNAPSHOT_EVERY === 0 || sim.ended) this.broadcastSnapshot();
     else for (const slot of commanded) this.sendQuickSnapshot(slot);
@@ -1447,7 +1467,7 @@ export class Room {
     }
     // Sandbox com a IA pausada: o governo inimigo também não mexe em orçamento nem diplomacia
     // (senão poderia propor paz e desligar o combate no meio do teste)
-    if (national.day % 30 === 0 && !this.tutorial && (!sim.sandbox || sim.sandbox.aiActive)) {
+    if (national.day % 30 === 0 && !this.scripted && (!sim.sandbox || sim.sandbox.aiActive)) {
       for (const ai of this.nationalAIs) {
         // governo de nação derrotada não decide mais nada (antes declarava guerra e propunha tratados depois de cair)
         if (sim.players[ai.slot]?.defeated) continue;
@@ -1633,7 +1653,7 @@ export class Room {
     if (!p || this.status !== 'playing' || !this.sim || this.suspending) return;
     const reject = (reason: string) => conn.send({ t: 'cmd_rejected', reason });
     if (action === 'request') {
-      if (this.mode === 'tutorial') return reject('O tutorial não pode ser salvo.');
+      if (this.scripted) return reject(this.mode === 'tutorial' ? 'O tutorial não pode ser salvo.' : 'A Primeira Batalha não pode ser salva.');
       if (!this.deps.onSuspend) return reject('Este servidor não guarda partidas.');
       if (this.suspendVote) return reject('Já há um pedido para salvar em votação.');
       if (this.awaitingAll) return reject('Aguardando os comandantes voltarem.');
@@ -2165,6 +2185,7 @@ export class Room {
       this.deliver(conn, this.snapshotMsg([], p.slot));
       if (this.national) conn.send(this.nationalMessage(p.slot, [], true));
       if (this.tutorial && p.slot === this.tutorial.human) this.tutorial.publish(true);
+      if (this.skirmish && p.slot === this.skirmish.human) this.skirmish.publish(true);
       // operação em combate: o cliente reabre a batalha local
       const battle = this.ops?.battleOf(p.slot);
       if (battle) {
@@ -2201,7 +2222,7 @@ export class Room {
   private autoSave(p: RoomPlayer, now: number, dueAt: number): boolean {
     const save = this.deps.onAutoSuspend;
     // entre humanos: só quando não sobrou ninguém conectado (24/12, queda do lado do servidor ou da borda da rede)
-    if (!save || (this.competitive && this.activeHumans().some((x) => x.connected)) || this.mode === 'tutorial' || this.tournament || this.sim?.players[p.slot]?.defeated) return false;
+    if (!save || (this.competitive && this.activeHumans().some((x) => x.connected)) || this.scripted || this.tournament || this.sim?.players[p.slot]?.defeated) return false;
     if (this.suspending || now < this.autoSaveRetryAt) return true;
     if (now - dueAt > SAVED_MATCHES.autoGiveUpMs) return false;
     this.suspending = true;
@@ -2307,7 +2328,7 @@ export class Room {
       }),
     };
     // o Sandbox não conta no histórico nem no ranking
-    const practice = this.mode === 'sandbox' || this.mode === 'tutorial';
+    const practice = this.mode === 'sandbox' || this.scripted;
     const realUsers = practice ? [] : this.players.filter((p) => !p.isAI && p.userId && !p.userId.startsWith('guest:'));
     // painel de números (06/11): conta toda partida de verdade, inclusive só de convidados (o banco grava só as com conta)
     if (!practice) {

@@ -4594,6 +4594,16 @@ export class GameRuntime {
     this.cameraCtl.rotate(delta);
   }
 
+  /** Seleciona todas as tropas de terra armadas do jogador (Primeira Batalha, 27/12). */
+  selectArmy(): void {
+    const mine = [...this.units.values()].filter((u) => u.snap.owner === this.mySlot && UNITS[u.snap.type].weapon && !UNITS[u.snap.type].naval);
+    if (!mine.length) return;
+    this.cancelMode();
+    this.clearSelection();
+    for (const u of mine) this.selection.add(u.snap.id);
+    audio.ui('click');
+  }
+
   /** Limpa a seleção de entidades e de cidadãos. */
   clearSelection(): void {
     this.selection.clear();

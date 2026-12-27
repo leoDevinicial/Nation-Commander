@@ -19,6 +19,7 @@ import { TopBar } from '../hud/TopBar.tsx';
 import { TouchToolbar } from '../hud/TouchToolbar.tsx';
 import { RouteInspector } from '../hud/RouteInspector.tsx';
 import { UpgradePanel } from '../hud/UpgradePanel.tsx';
+import { SkirmishOverlay } from '../hud/SkirmishOverlay.tsx';
 import { TutorialOverlay } from '../hud/TutorialOverlay.tsx';
 import { GlobePanel } from '../geo/GlobePanel.tsx';
 import { useEpoch } from '../epoch/epoch.ts';
@@ -393,8 +394,8 @@ export function GameScreen() {
               <EpochTurn />
             </Suspense>
           )}
-          {match.mode !== 'tutorial' && <MatchPaper epoch={epoch} quiet={globeOpen || nationalOpen || battleActive || turning || matchEnd !== null} />}
-          <EventLog />
+          {match.mode !== 'tutorial' && match.mode !== 'skirmish' && <MatchPaper epoch={epoch} quiet={globeOpen || nationalOpen || battleActive || turning || matchEnd !== null} />}
+          <EventLog low={match.mode === 'skirmish'} />
           <WorldAlerts />
           <SuspendVote />
           {!globeOpen && (
@@ -462,6 +463,7 @@ export function GameScreen() {
             </div>
           )}
           {match.mode === 'tutorial' && !matchEnd && !battleActive && <TutorialOverlay runtime={runtime} />}
+          {match.mode === 'skirmish' && !matchEnd && !battleActive && <SkirmishOverlay runtime={runtime} />}
           {menuOpen && !matchEnd && <PauseMenu runtime={runtime} onClose={() => setMenuOpen(false)} />}
         </>
       )}

@@ -458,6 +458,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Viagem longa (todos os mapas): a busca de caminho comum para em 6.000 células; `Simulation.longPath` vai até o fim e o grupo divide a rota (24/12).
 - Abertura do jogo (`src/ui/intro/`, `docs/ABERTURA_RADAR.md`, 26/12): mesa de radar em WebGL 2 direto; imagem, letras e som seguem a partitura `radarScore.ts`; a mesma cena se fecha no
   planeta cartográfico do menu (`planet.ts`, `GlobeBackdrop`, `docs/PLANETA_CARTOGRAFICO.md`); o globo da diplomacia (`GlobeView`) é outro.
+- Primeira Batalha (27/12, 3.5.0, `docs/PRIMEIRA_BATALHA.md`): modo de sala `skirmish`, no navegador como a partida contra a IA; base e tropas prontas, 4 ondas, contra-ataque.
+  Números e textos em `shared/skirmish/script.ts`, diretor em `server/skirmish/Director.ts` (a IA fica desligada). Sem patente, histórico, diário nem salvamento.
+  Ao mexer nos números ou no combate, rodar `npx tsx scripts/sim-primeira-batalha.ts atento|distraido|parado`.
 - Diário da partida (27/12, 3.4.0, `docs/DIARIO_DA_PARTIDA.md`): `shared/sim/chronicle.ts` no servidor anota fatos e manda (`news`, `legends`, `match_end.chronicle`); nunca escreve na simulação.
   Notícia sai 1 a 2 min depois, diz o quê e nunca onde nem quantos; o que decide a partida (`SECRET`) só o dono lê até o fim. Frases à mão nas quatro línguas em `src/ui/chronicle/headlines.ts`
   (em português nunca "de {A}"/"em {A}"). Tropas com história: nome, feitos e flâmula, sem bônus; história real separada em `records.ts`, só com fonte. Reações da cidade (rua vazia, janelas, fila, fogos) são só visuais.

@@ -5,6 +5,7 @@ import type { NationColorId } from './colors.ts';
 import type { GemNode } from './sim/types.ts';
 import type { TournamentInfo } from './tournament.ts';
 import type { RankGain, RankView } from './rank.ts';
+import type { SkirmishView } from './skirmish/script.ts';
 import type { TutorialFact, TutorialView } from './tutorial/script.ts';
 import type { Command } from './sim/commands.ts';
 import type { MatchReport } from './sim/report.ts';
@@ -22,7 +23,8 @@ import type { DecreeId } from './strategic/policies.ts';
 
 /** `sandbox`: modo livre contra uma IA (recursos ilimitados, tudo liberado, ferramentas de teste). */
 /** `tutorial` (07/11): partida roteirizada e narrada para quem joga pela primeira vez (`server/tutorial/`). */
-export type RoomMode = 'pvp' | 'vs_ai' | 'sandbox' | 'tutorial';
+/** `skirmish` (27/12): a Primeira Batalha, pronta e curta, para quem acabou de chegar (`server/skirmish/`). */
+export type RoomMode = 'pvp' | 'vs_ai' | 'sandbox' | 'tutorial' | 'skirmish';
 
 /** Mensagem do chat da Comunidade (menu). */
 export interface CommunityMessage {
@@ -419,6 +421,7 @@ export type ServerMessage =
   | { t: 'national'; day: number; date: string; nations: NationView[]; events: NationalEvent[]; diplomacy: DiplomacyView }
   | { t: 'cmd_rejected'; reason: string }
   | { t: 'tutorial'; view: TutorialView }
+  | { t: 'skirmish'; view: SkirmishView }
   | { t: 'chat'; from: string; text: string; system?: boolean; channel?: ChatChannel }
   /** Quem está em cada canal de voz que o jogador pode ver (o canal dos aliados só aparece para os aliados). */
   | { t: 'voice_state'; members: VoiceMember[] }

@@ -10,6 +10,7 @@ import { Journey, stepOf, Trail } from './kapTrail.ts';
 import { forgetStop, noteStop } from './stopAsk.ts';
 import { useHudStore } from '../state/useHudStore.ts';
 import { useNationalStore } from '../state/useNationalStore.ts';
+import { useSkirmishStore } from '../state/useSkirmishStore.ts';
 import { useTutorialStore } from '../state/useTutorialStore.ts';
 import { perfProbe, watchLongFrames } from './perfProbe.ts';
 import { PROFILES, type GraphicsPreset } from './graphics.ts';
@@ -109,6 +110,8 @@ function whereNow(): string {
               : hud.selectedCitizens
                 ? 'cidadãos selecionados'
                 : 'nada aberto';
+  const fight = useSkirmishStore.getState().view;
+  if (fight) return `${place}, batalha ${fight.phase} ${fight.wave}/${fight.waves}`;
   return tut ? `${place}, tutorial ${tut.index + 1}/${tut.total}` : place;
 }
 /** Quando a tela da partida foi pedida (0: não foi). */

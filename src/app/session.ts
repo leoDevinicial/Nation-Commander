@@ -12,6 +12,7 @@ import { applyNationalMessage, useNationalStore } from '../state/useNationalStor
 import { applyOpsMessage, useOpsStore } from '../state/useOpsStore.ts';
 import { onRankMessage, useRankStore } from '../state/useRankStore.ts';
 import { useChronicleStore } from '../state/useChronicleStore.ts';
+import { useSkirmishStore } from '../state/useSkirmishStore.ts';
 import { useTutorialStore } from '../state/useTutorialStore.ts';
 import { useSavedStore } from '../state/useSavedStore.ts';
 import { onTournamentInfo, serverKnowsTournament, useTournamentStore } from '../state/useTournamentStore.ts';
@@ -106,6 +107,7 @@ export function wireGameClient(): void {
           useRankStore.setState({ gain: null });
         }
         if (msg.match.mode !== 'tutorial') useTutorialStore.getState().set(null);
+        if (msg.match.mode !== 'skirmish') useSkirmishStore.getState().set(null);
         // mesma partida (reconexão): mantém o objeto, e com ele a cena 3D montada
         const same = isSameMatch(currentMatch(), msg.match);
         // cores das nações (2.4.0): antes de a cena montar os materiais
@@ -124,6 +126,9 @@ export function wireGameClient(): void {
         break;
       case 'tutorial':
         useTutorialStore.getState().set(msg.view);
+        break;
+      case 'skirmish':
+        useSkirmishStore.getState().set(msg.view);
         break;
       case 'national':
         applyNationalMessage(msg.day, msg.date, msg.nations, msg.events, msg.diplomacy);

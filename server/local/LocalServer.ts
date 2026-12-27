@@ -41,8 +41,8 @@ export interface LocalServerOptions {
   seed?: number;
 }
 
-/** Só as partidas contra a IA rodam aqui. */
-const LOCAL_MODES = new Set(['vs_ai']);
+/** Só as partidas contra a IA (e a Primeira Batalha, 27/12) rodam aqui. */
+const LOCAL_MODES = new Set(['vs_ai', 'skirmish']);
 
 export class LocalServer {
   readonly rooms: RoomManager;

@@ -1,4 +1,5 @@
 import { nationBadgeStyle } from '../components/NationBadge.tsx';
+import { useSkirmishStore } from '../../state/useSkirmishStore.ts';
 import { useTutorialStore } from '../../state/useTutorialStore.ts';
 import { GAME_SPEEDS } from '../../../shared/protocol.ts';
 import { DIFFICULTY, prepTicks } from '../../../shared/sim/difficulty.ts';
@@ -31,6 +32,7 @@ import { EpochOr, EpochPlate } from '../epoch/EpochHud.tsx';
 const EMPTY: never[] = [];
 
 const NO_LOCKS: readonly string[] = [];
+const ALL_LOCKS: readonly string[] = ['nation', 'globe'];
 
 export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRuntime; onMenu: () => void; canControlSpeed: boolean }) {
   const mySlot = useHudStore((s) => s.mySlot);
@@ -53,7 +55,8 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
   const togglePanel = useNationalStore((s) => s.setPanelOpen);
   const globeOpen = useNationalStore((s) => s.globeOpen);
   // tutorial (07/11): Nação e Globo aparecem no capítulo que os ensina
-  const locked = useTutorialStore((s) => s.view?.locked ?? NO_LOCKS);
+  const taught = useTutorialStore((s) => s.view?.locked ?? NO_LOCKS);
+  const locked = useSkirmishStore((s) => s.view !== null) ? ALL_LOCKS : taught;
   const openGlobe = useNationalStore((s) => s.openGlobe);
   const closeGlobe = useNationalStore((s) => s.closeGlobe);
   // modo Grande Guerra (22/12): mesma barra, em metal de época (src/ui/epoch); nada muda de lugar nem de função
@@ -298,6 +301,7 @@ function ResourceStrip({ pop, toggle }: { pop: TopBarPopover; toggle: (p: Exclud
   const sandbox = useAppStore((s) => s.match?.mode === 'sandbox');
   const difficulty = useAppStore((s) => s.match?.difficulty ?? 'normal');
   const prep = prepTicks(difficulty);
+  const skirmish = useSkirmishStore((s) => s.view !== null);
   const me = players.find((p) => p.slot === mySlot);
   return (
     <ScrollStrip className="h-full flex-1" innerClassName="flex h-full items-center gap-0 pr-3 pl-1.5">
@@ -373,7 +377,7 @@ function ResourceStrip({ pop, toggle }: { pop: TopBarPopover; toggle: (p: Exclud
         </BarItem>
       );
     })}
-    {!sandbox && secs * TICK_RATE < prep && (
+    {!sandbox && !skirmish && secs * TICK_RATE < prep && (
       <BarItem
         label="Preparo"
         icon={<EpochOr name="shield"><ShieldCheck size={15} className="text-emerald-300" aria-hidden /></EpochOr>}

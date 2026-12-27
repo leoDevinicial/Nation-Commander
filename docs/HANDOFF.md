@@ -27,7 +27,9 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
-**27/12 (3.4.0, diário da partida):** pronta na `claude/dazzling-curie-0q7db1`, **ainda não publicada**. Jornalzinho ao lado do minimapa, edição do fim, tropas com história e
+**27/12 (3.5.0, Primeira Batalha):** pronta na `claude/dazzling-curie-0q7db1`, **ainda não publicada**. Batalha curta de entrada (`docs/PRIMEIRA_BATALHA.md`).
+
+**27/12 (3.4.0, diário da partida):** publicada (e a 3.4.1, placa menor no celular deitado). Jornalzinho ao lado do minimapa, edição do fim, tropas com história e
 reações da cidade (`docs/DIARIO_DA_PARTIDA.md`), mais a voz do V-2 regravada.
 
 **27/12 (3.2.0, patentes):** publicada por ordem do responsável. Sistema de patentes (`docs/PATENTES.md`): conta no servidor, placa no menu, tela, fim da

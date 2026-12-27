@@ -67,7 +67,7 @@ export function PauseMenu({ runtime, onClose }: { runtime: GameRuntime; onClose:
             <Settings size={16} aria-hidden /> Opções
           </button>
           {mode === 'pvp' && <p className="text-xs text-ink-400">Em partidas multijogador, qualquer jogador pode pausar ou retomar.</p>}
-          {mode && mode !== 'tutorial' && (
+          {mode && mode !== 'tutorial' && mode !== 'skirmish' && (
             <>
               <button
                 className="btn w-full"

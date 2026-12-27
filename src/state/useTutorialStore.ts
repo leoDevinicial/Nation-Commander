@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useSkirmishStore } from './useSkirmishStore.ts';
 import type { TutorialView } from '../../shared/tutorial/script.ts';
 
 /** Passo atual do tutorial (07/11), como o servidor manda; null fora do tutorial. */
@@ -12,9 +13,9 @@ export const useTutorialStore = create<TutorialState>((set) => ({
   set: (view) => set({ view }),
 }));
 
-/** Parte da interface escondida pelo tutorial agora? */
+/** Parte da interface escondida pelo tutorial agora? Na Primeira Batalha (27/12), Nação e Globo ficam fora: só há tropas. */
 export function tutorialLocked(feature: 'nation' | 'globe'): boolean {
-  return !!useTutorialStore.getState().view?.locked.includes(feature);
+  return useSkirmishStore.getState().view !== null || !!useTutorialStore.getState().view?.locked.includes(feature);
 }
 
 const KEY = 'nc.tutorial.v1';

@@ -1137,6 +1137,21 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   }
 }
 
+/* Primeira Batalha (27/12): letreiro de cada virada, some sozinho */
+.skirmish-title {
+  animation: skirmish-title 3s ease-out both;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.75);
+}
+@keyframes skirmish-title {
+  0% { opacity: 0; transform: translateY(6px); }
+  12% { opacity: 1; transform: none; }
+  70% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+.reduce-motion .skirmish-title {
+  display: none;
+}
+
 /* tutorial (07/11): moldura de latão pulsando em volta do botão do passo */
 .tutorial-spot {
   box-shadow: 0 0 0 2px rgb(10 14 20 / 0.6), 0 0 18px 4px rgb(224 180 76 / 0.55);

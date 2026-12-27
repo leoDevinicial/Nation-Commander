@@ -63,7 +63,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return { t: 'view', rect: [x0!, y0!, x1!, y1!] };
     }
     case 'create_room':
-      if ((data.mode !== 'pvp' && data.mode !== 'vs_ai' && data.mode !== 'sandbox' && data.mode !== 'tutorial') || !isCountryId(data.countryId)) return null;
+      if ((data.mode !== 'pvp' && data.mode !== 'vs_ai' && data.mode !== 'sandbox' && data.mode !== 'tutorial' && data.mode !== 'skirmish') || !isCountryId(data.countryId)) return null;
       return { t: 'create_room', mode: data.mode, countryId: data.countryId, ...(data.isPublic === true && data.mode === 'pvp' ? { isPublic: true } : {}) };
     case 'list_rooms':
       return { t: 'list_rooms' };

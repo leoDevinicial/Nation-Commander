@@ -51,6 +51,7 @@ import type { BuildingStatus } from '../../../shared/sim/types.ts';
 import { CostLabel, ResourceIcon } from '../components/Resources.tsx';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
 import { factionColor } from '../../game/render/palette.ts';
+import { useSkirmishStore } from '../../state/useSkirmishStore.ts';
 import { useHudStore, type ZoneBrush } from '../../state/useHudStore.ts';
 import { ZONING, type ZoneKind } from '../../../shared/sim/zoning.ts';
 import { CardButton, usdDay } from './CardButton.tsx';
@@ -154,6 +155,8 @@ const ACTIVITY: Record<string, string> = {
 
 export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
   const units = useHudStore((s) => s.selectedUnits);
+  // Primeira Batalha: poucas ordens, painel só da altura delas
+  const skirmish = useSkirmishStore((s) => s.view !== null);
   const building = useHudStore((s) => s.selectedBuilding);
   const inspected = useHudStore((s) => s.inspected);
   const citizens = useHudStore((s) => s.selectedCitizens);
@@ -192,7 +195,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
   return (
     <Frame
       tour="command-panel"
-      className="pointer-events-auto min-w-0 flex-1 sm:h-[222px] lg:max-w-[980px] [@media(max-height:520px)]:h-auto [@media(max-height:520px)]:max-h-[150px]"
+      className={`pointer-events-auto min-w-0 flex-1 ${skirmish ? 'sm:max-h-[222px]' : 'sm:h-[222px]'} lg:max-w-[980px] [@media(max-height:520px)]:h-auto [@media(max-height:520px)]:max-h-[150px]`}
       innerClassName="flex min-w-0 flex-col gap-2 p-2 sm:flex-row sm:gap-3 sm:p-3 [@media(max-height:520px)]:flex-row [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:p-2"
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -1202,7 +1205,8 @@ function ModernizeButtons({ runtime }: { runtime: GameRuntime }) {
   useHudStore((s) => s.tick);
   const units = useHudStore((s) => s.selectedUnits);
   const me = useHudStore((s) => s.players.find((p) => p.slot === s.mySlot));
-  const options = runtime.modernizeOptions();
+  // Primeira Batalha (27/12): só ordens; modernizar tropa por tropa fica para a partida completa
+  const options = useSkirmishStore((s) => s.view !== null) ? [] : runtime.modernizeOptions();
   const epoch = useGreatWarMatch();
   const refitting = units.filter((u) => u.refit).length;
   return (
@@ -1350,13 +1354,25 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
   return (
     <div>
       <div className="text-sm font-semibold">{units.length} unidades</div>
-      <div className="mt-1 text-xs text-ink-400">{[...counts].map(([t, n]) => `${n}× ${unitName(t)}`).join(' · ')}</div>
+      <div className="mt-1 text-xs text-ink-400">
+        {/* nome em nó de texto próprio: é assim que o tradutor da interface o encontra */}
+        {[...counts].map(([t, n], i) => (
+          <span key={t}>
+            {i > 0 && ' · '}
+            {n}× <span>{unitName(t)}</span>
+          </span>
+        ))}
+      </div>
       <div className="mt-0.5 text-[10px] text-ink-400">
         Equipamento:{' '}
         {[...gens]
           .sort((a, b) => a[0] - b[0])
-          .map(([g, n]) => `${n}× ${g === 0 ? 'padrão inicial' : `ger. ${g}`}`)
-          .join(' · ')}
+          .map(([g, n], i) => (
+            <span key={g}>
+              {i > 0 && ' · '}
+              {n}× <span>{g === 0 ? 'padrão inicial' : `ger. ${g}`}</span>
+            </span>
+          ))}
         {refitting > 0 && <span className="text-brass-400"> · {refitting} em modernização</span>}
       </div>
       <div className="mt-2 flex max-h-24 flex-wrap gap-1 overflow-hidden">

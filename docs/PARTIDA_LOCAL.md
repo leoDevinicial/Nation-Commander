@@ -24,7 +24,7 @@ se a internet cair depois de começar) e o servidor fica livre para as partidas 
 - O `GameClient` usa o endereço `local:` (`LOCAL_URL`) para abrir um `LocalSocket` em vez de um WebSocket. Todo o resto
   (hello, reconexão, delta, formato binário, retomada) é o mesmo. Sem compressão (não há rede).
 - "Jogar contra a IA" troca para o local se o aparelho suporta e a opção **Partida contra a IA no seu aparelho**
-  (Configurações, `localAi`, ligada por padrão) está ligada. Multijogador, Sandbox, Tutorial e entrar por código usam
+  (Configurações, `localAi`, ligada por padrão) está ligada; a Primeira Batalha (`docs/PRIMEIRA_BATALHA.md`) segue o mesmo caminho. Multijogador, Sandbox, Tutorial e entrar por código usam
   sempre o remoto. Sair da sala local volta ao remoto.
 - Recarregar ou abrir o jogo de novo com partida local em andamento (`nc.local.active.v1`, até 12 h) conecta direto ao
   local, que retoma do IndexedDB (perde no máximo os últimos segundos).

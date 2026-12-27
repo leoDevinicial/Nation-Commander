@@ -16,7 +16,8 @@ const TONE: Record<'info' | 'good' | 'warn' | 'bad', { color: string; text: stri
 /** Emoji no começo do texto (alguns avisos antigos trazem): o ícone da linha já diz o tipo. */
 const LEADING_EMOJI = /^(?:\p{Extended_Pictographic}\uFE0F?\s*)+/u;
 
-export function EventLog() {
+/** `low`: começa abaixo da faixa da Primeira Batalha (no celular deitado não cabe e fica escondido). */
+export function EventLog({ low = false }: { low?: boolean }) {
   const events = useHudStore((s) => s.events);
   const expire = useHudStore((s) => s.expireEvents);
   useEffect(() => {
@@ -25,7 +26,7 @@ export function EventLog() {
   }, [expire]);
   return (
     <div
-      className="pointer-events-none absolute top-15 left-2 w-[min(21rem,calc(100vw-5.5rem))] space-y-1 [@media(min-height:521px)_and_(max-height:900px)]:w-[min(21rem,calc(100vw-9.25rem))] sm:top-16 sm:left-3 max-sm:[&>*:nth-last-child(n+4)]:hidden [@media(max-height:520px)]:[&>*:nth-last-child(n+3)]:hidden"
+      className={`pointer-events-none absolute left-2 w-[min(21rem,calc(100vw-5.5rem))] space-y-1 [@media(min-height:521px)_and_(max-height:900px)]:w-[min(21rem,calc(100vw-9.25rem))] ${low ? 'top-[15.5rem] [@media(max-height:520px)]:hidden' : 'top-15 sm:top-16'} sm:left-3 max-sm:[&>*:nth-last-child(n+4)]:hidden [@media(max-height:520px)]:[&>*:nth-last-child(n+3)]:hidden`}
       aria-live="polite"
       aria-label="Eventos da operação"
     >

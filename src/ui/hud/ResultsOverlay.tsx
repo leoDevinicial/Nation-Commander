@@ -7,6 +7,7 @@ import { techLabel } from '../../../shared/strategic/technologies.ts';
 import { isGreatWarMatch } from '../epoch/arsenal.ts';
 import { factionColor } from '../../game/factions.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
+import { leaveMatch } from '../../app/nextMatch.ts';
 import { preferredCountry } from '../../app/session.ts';
 import { MEDALS, type MedalId } from '../../../shared/sim/report.ts';
 import { ReportCharts } from './ReportCharts.tsx';
@@ -51,10 +52,8 @@ export function ResultsOverlay() {
   const title = me?.result === 'win' ? 'Vitória' : me?.result === 'loss' ? 'Derrota' : 'Empate';
 
   const tutorial = useAppStore.getState().match?.mode === 'tutorial';
-  const back = () => {
-    gameClient.send({ t: 'leave_room' });
-    useAppStore.setState({ screen: 'menu', match: null, matchEnd: null, room: null, chat: [] });
-  };
+  const skirmish = useAppStore.getState().match?.mode === 'skirmish';
+  const back = () => leaveMatch();
 
   return (
     <div className={`absolute inset-0 z-50 flex items-center justify-center p-4 ${me?.result === 'win' ? 'bg-ink-950/45' : 'bg-ink-950/80'}`}>
@@ -82,7 +81,7 @@ export function ResultsOverlay() {
               <tr key={p.slot} className="border-t border-ink-800">
                 <td className="py-1.5 font-sans">
                   <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm" style={{ background: factionColor(p.slot) }} aria-hidden />
-                  {p.name} <span className="text-xs text-ink-400">({countryName(p.countryId)})</span>
+                  {p.name} {!(skirmish && p !== me) && <span className="text-xs text-ink-400">({countryName(p.countryId)})</span>}
                   <Medals ids={end.report?.medals.find((m) => m.slot === p.slot)?.medals ?? []} />
                 </td>
                 <td>{p.stats.unitsProduced}</td>
@@ -94,8 +93,8 @@ export function ResultsOverlay() {
             ))}
           </tbody>
         </table>
-        {end.report && <ReportCharts report={end.report} names={new Map(end.players.map((p) => [p.slot, p.name]))} />}
-        {end.players.some((p) => p.national) && (
+        {!skirmish && end.report && <ReportCharts report={end.report} names={new Map(end.players.map((p) => [p.slot, p.name]))} />}
+        {!skirmish && end.players.some((p) => p.national) && (
           <>
             <h3 className="mt-5 text-xs font-semibold tracking-wider text-ink-400 uppercase">Desempenho nacional (linha histórica alternativa)</h3>
             <table className="mt-1 w-full text-left text-sm">
@@ -135,6 +134,10 @@ export function ResultsOverlay() {
         )}
         {tutorial ? (
           <p className="mt-4 text-center text-sm text-ink-200">Tutorial concluído. A próxima é de verdade: contra a IA, com oito minutos de preparo.</p>
+        ) : skirmish ? (
+          <p className="mt-4 text-center text-sm text-ink-200">
+            {me?.result === 'win' ? 'Esta base já veio pronta. Na partida completa, você ergue o país inteiro.' : 'Foi por pouco. Mantenha as tropas juntas e perto das torres.'}
+          </p>
         ) : (
           <p className="mt-4 text-center text-xs text-ink-400">
             {end.recorded ? 'Partida registrada no seu perfil.' : guest ? 'Partida de convidado: estatísticas não são salvas.' : 'Não foi possível registrar esta partida.'}
@@ -157,7 +160,17 @@ export function ResultsOverlay() {
               Primeira partida contra a IA
             </button>
           )}
-          <button className={tutorial ? 'btn' : 'btn btn-primary'} onClick={back}>
+          {skirmish && (
+            <>
+              <button className={me?.result === 'win' ? 'btn btn-primary' : 'btn'} onClick={() => leaveMatch('vs_ai')}>
+                Jogar a partida completa
+              </button>
+              <button className={me?.result === 'win' ? 'btn' : 'btn btn-primary'} onClick={() => leaveMatch('skirmish')}>
+                Lutar de novo
+              </button>
+            </>
+          )}
+          <button className={tutorial || skirmish ? 'btn' : 'btn btn-primary'} onClick={back}>
             Voltar ao Menu
           </button>
         </div>

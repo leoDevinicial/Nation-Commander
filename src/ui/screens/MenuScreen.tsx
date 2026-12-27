@@ -1,6 +1,8 @@
 import { takeInvite } from '../../lib/invite.ts';
 import { LanguagePicker } from '../components/LanguagePicker.tsx';
-import { ArrowRight, BookOpen, Bot, Check, FileDown, Flag, FlaskConical, Globe, GraduationCap, Info, LogOut, Megaphone, MessagesSquare, Play, Settings, Trophy, Users, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BookOpen, Bot, Check, FileDown, Flag, FlaskConical, Globe, GraduationCap, Info, LogOut, Megaphone, MessagesSquare, Play, Settings, Swords, Trophy, Users, type LucideIcon } from 'lucide-react';
+import { whenNext } from '../../app/nextMatch.ts';
+import { skirmishSeen } from '../../state/useSkirmishStore.ts';
 import { markTutorial, tutorialSeen } from '../../state/useTutorialStore.ts';
 import { useEffect, useState } from 'react';
 import { gameClient } from '../../net/client.ts';
@@ -53,13 +55,15 @@ export function MenuScreen() {
 
   // primeira visita (07/11): convite para o tutorial, até jogar ou dispensar
   const [invite, setInvite] = useState(() => !tutorialSeen());
+  // quem ainda não jogou a Primeira Batalha (27/12) é chamado para ela; depois, para o tutorial
+  const [fresh] = useState(() => !skirmishSeen());
   const [asking, setAsking] = useState(false);
   const [changelogClosed, setChangelogClosed] = useState(false);
   const keys = playerKeys(profile, guest, user);
-  const create = async (mode: 'pvp' | 'vs_ai' | 'sandbox' | 'tutorial') => {
+  const create = async (mode: 'pvp' | 'vs_ai' | 'sandbox' | 'tutorial' | 'skirmish') => {
     autoFullscreen();
     // 22/11: contra a IA, a partida roda no próprio aparelho (servidor local num Web Worker); se não der, no remoto
-    if (mode === 'vs_ai' && wantsLocal() && (await goLocal())) {
+    if ((mode === 'vs_ai' || mode === 'skirmish') && wantsLocal() && (await goLocal())) {
       gameClient.send({ t: 'create_room', mode, countryId: country });
       return;
     }
@@ -68,6 +72,11 @@ export function MenuScreen() {
     if (!(await prepareNewRoom())) return;
     gameClient.send({ t: 'create_room', mode, countryId: country });
   };
+  // partida pedida na tela de resultado (27/12): nasce assim que o menu volta ao servidor remoto
+  useEffect(() => {
+    return whenNext((mode) => void create(mode));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const join = async () => {
     const c = code.trim().toUpperCase();
     if (c.length !== 5) return;
@@ -211,7 +220,7 @@ export function MenuScreen() {
             </button>
             <RankPlaque />
           </div>
-          <StopQuestion canTutorial={online} onTutorial={() => void create('tutorial')} onSettings={() => setScreen('settings')} onOpen={setAsking} />
+          <StopQuestion canTutorial={online} canBattle={aiReady} onBattle={() => void create('skirmish')} onTutorial={() => void create('tutorial')} onSettings={() => setScreen('settings')} onOpen={setAsking} />
           {invite && !asking && (
             <div
               className="mt-4 flex max-w-[560px] flex-wrap items-center gap-2 border border-brass-400/50 bg-brass-400/[0.07] px-3 py-2"
@@ -220,9 +229,14 @@ export function MenuScreen() {
               }}
             >
               <GraduationCap size={16} className="text-brass-400" aria-hidden />
-              <span className="min-w-0 flex-1 text-sm text-ink-200">Primeira vez no comando? Um tutorial narrado de uns 15 minutos.</span>
-              <button className="btn btn-primary min-h-8 px-3 text-xs" disabled={!online} title={offlineHint} onClick={() => void create('tutorial')}>
-                Começar o tutorial
+              <span className="min-w-[180px] flex-1 text-sm text-ink-200">{fresh ? 'Primeira vez no comando? Entre numa batalha já montada, de menos de 10 minutos.' : 'Primeira vez no comando? Um tutorial narrado de uns 15 minutos.'}</span>
+              {fresh && (
+                <button className="btn btn-primary min-h-8 px-3 text-xs" disabled={!aiReady} title={aiReady ? undefined : offlineHint} onClick={() => void create('skirmish')}>
+                  Entrar na batalha
+                </button>
+              )}
+              <button className={`btn min-h-8 px-3 text-xs ${fresh ? '' : 'btn-primary'}`} disabled={!online} title={offlineHint} onClick={() => void create('tutorial')}>
+                {fresh ? 'Tutorial' : 'Começar o tutorial'}
               </button>
               <button
                 className="btn min-h-8 px-3 text-xs"
@@ -250,7 +264,8 @@ export function MenuScreen() {
 
         {/* modos e novidades */}
         <section className="grid gap-3 lg:grid-cols-[1fr_360px] lg:items-end">
-          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-5">
+            <ModeCard className="max-md:col-span-2" icon={Swords} title="Primeira Batalha" text="Base e tropas prontas: segure o ataque e contra-ataque, em menos de 10 minutos." disabled={!aiReady} onClick={() => void create('skirmish')} />
             <ModeCard main icon={Bot} title="Contra a IA" text="Você contra governos da IA, do Fácil ao Brutal." disabled={!online} onClick={() => void create('vs_ai')} />
             <Frame className="min-w-0" innerClassName="flex h-full flex-col gap-1.5 p-3 sm:p-3.5">
               <button className="flex flex-col items-start gap-1.5 text-left disabled:opacity-60" disabled={!online} title={offlineHint} onClick={() => {
@@ -380,9 +395,9 @@ function ModeIcon({ icon: Icon, main }: { icon: LucideIcon; main?: boolean }) {
   );
 }
 
-function ModeCard({ icon, title, text, onClick, disabled, main }: { icon: LucideIcon; title: string; text: string; onClick: () => void; disabled?: boolean; main?: boolean }) {
+function ModeCard({ icon, title, text, onClick, disabled, main, className = '' }: { className?: string; icon: LucideIcon; title: string; text: string; onClick: () => void; disabled?: boolean; main?: boolean }) {
   return (
-    <Frame className="min-w-0" innerClassName={`h-full ${main ? 'bg-[linear-gradient(180deg,rgb(226_181_77/0.16),rgb(10_14_20/0.92))]' : ''}`}>
+    <Frame className={`min-w-0 ${className}`} innerClassName={`h-full ${main ? 'bg-[linear-gradient(180deg,rgb(226_181_77/0.16),rgb(10_14_20/0.92))]' : ''}`}>
       <button
         className="flex h-full w-full flex-col items-start gap-1.5 p-3 text-left disabled:opacity-60 sm:p-3.5"
         disabled={disabled}
