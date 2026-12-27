@@ -1,6 +1,18 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.4.0',
+    date: '27/12/2026',
+    title: 'Diário da Partida',
+    items: [
+      "Jornal da partida: 1 a 2 minutos depois, uma manchete curta conta o que cada país fez, sem dizer onde nem quantos. Clique para ler as anteriores, ou desligue nas Configurações.",
+      "Edição do fim: quando a partida acaba, a primeira página conta a história toda, com a foto do campo e os segredos de cada lado. Dá para salvar como imagem.",
+      "Tropas com história: a unidade que faz algo raro ganha nome, uma flâmula e o registro do que viveu. É memória, sem vantagem. Nas Great Wars, um toque mostra também a história real do veículo.",
+      "O mundo reage: ruas se esvaziam perto do combate, as janelas se apagam com o inimigo na porta, falta de comida vira fila, o chão guarda as marcas da batalha e a vitória tem festa.",
+      "O anúncio do V-2 foi regravado, com a fala mais clara e pausada.",
+    ],
+  },
+  {
     version: '3.3.2',
     date: '27/12/2026',
     items: [

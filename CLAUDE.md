@@ -457,6 +457,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Viagem longa (todos os mapas): a busca de caminho comum para em 6.000 células; `Simulation.longPath` vai até o fim e o grupo divide a rota (24/12).
 - Abertura do jogo (`src/ui/intro/`, `docs/ABERTURA_RADAR.md`, 26/12): mesa de radar em WebGL 2 direto; imagem, letras e som seguem a partitura `radarScore.ts`; a mesma cena se fecha no
   planeta cartográfico do menu (`planet.ts`, `GlobeBackdrop`, `docs/PLANETA_CARTOGRAFICO.md`); o globo da diplomacia (`GlobeView`) é outro.
+- Diário da partida (27/12, 3.4.0, `docs/DIARIO_DA_PARTIDA.md`): `shared/sim/chronicle.ts` no servidor anota fatos e manda (`news`, `legends`, `match_end.chronicle`); nunca escreve na simulação.
+  Notícia sai 1 a 2 min depois, diz o quê e nunca onde nem quantos; o que decide a partida (`SECRET`) só o dono lê até o fim. Frases à mão nas quatro línguas em `src/ui/chronicle/headlines.ts`
+  (em português nunca "de {A}"/"em {A}"). Tropas com história: nome, feitos e flâmula, sem bônus; história real separada em `records.ts`, só com fonte. Reações da cidade (rua vazia, janelas, fila, fogos) são só visuais.
 - Patentes do jogador (`docs/PATENTES.md`, 27/12): 26, só prestígio, nunca caem; só partida online entre contas (`shared/rank.ts`, `server/ranks.ts`, sem migração; valor gravado em `matches.report.rank`).
   Placa no menu, tela, fim da partida e salas em `src/ui/ranks/`. Regra de cuidado: nada de missão, sequência, horário de bônus, sorteio, compra ou contagem regressiva; o descanso (3 + 1 partidas em 18 h)
   e o `showRank` ficam. Insígnias feitas com os modelos do jogo por `scripts/patentes/` (Blender).
