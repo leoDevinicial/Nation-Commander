@@ -111,6 +111,8 @@ describe('trilha e jornada (KAP)', () => {
       orders: 3,
       secs: 60,
       end: 'closed',
+      idle: 60,
+      gap: 60,
     });
   });
 });
