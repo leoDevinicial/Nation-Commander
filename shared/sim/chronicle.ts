@@ -237,7 +237,9 @@ export class Chronicle {
   private add(k: FactKind, s: Slot, more: Partial<Fact> = {}, weight = WEIGHT[k]): void {
     const { sim } = this;
     if (!sim.players[s]) return;
-    const f: Fact = { id: this.nextId++, day: this.day, k, s, c: this.country(s), ...more };
+    // número com saltos sorteados: em sequência, um buraco contaria a quem lê a rede que houve um segredo
+    this.nextId += 1 + Math.floor(this.rand() * 6);
+    const f: Fact = { id: this.nextId, day: this.day, k, s, c: this.country(s), ...more };
     if (f.o !== undefined) f.oc = this.country(f.o);
     if (this.war) f.e = this.war;
     if (SECRET.has(k)) f.own = true;

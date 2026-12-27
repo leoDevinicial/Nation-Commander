@@ -14,7 +14,7 @@ com e sem ele. Custo medido em partida de IAs: ~2 µs por tick; o salvamento cre
   mais fraca, se passar de 2 minutos sem vez, não sai (mas pode entrar na edição do fim).
 - **O que diz:** o quê, nunca onde nem quantos. `Chronicle.open` tira os números e o prédio atingido antes de mandar.
 - **Segredos** (`SECRET`): silo ou base de foguetes, caixa vazio, falta de comida, luz e combustível, sabotagem e tropas com nome
-  só vão para o dono. No fim da partida todos leem.
+  só vão para o dono. No fim da partida todos leem. O número da notícia tem saltos sorteados: em sequência, um buraco denunciaria um segredo.
 - Mensagens: `news` e `legends` (com `all` = arquivo de quem volta de uma queda), `match_end.chronicle` = edição do fim.
 
 Fato novo: acrescentar em `FactKind` e `WEIGHT` (e em `SECRET`, se decide a partida) e a frase em `headlines.ts`.
@@ -60,4 +60,4 @@ polegadas ([Wikipedia](https://en.wikipedia.org/wiki/BL_9.2-inch_howitzer), [IWM
 - **Marcas que ficam:** onde um veículo morreu o chão fica marcado até o fim (`Effects.scar`, no `CraterField`, um desenho só; agora também no jogo normal).
 - **Festa:** na vitória, 45 s de fogos na cor da nação sobre a cidade (`Effects.firework`, `GameRuntime.fete`).
 
-Testes: `src/test/diario.test.ts` e `src/test/mundoReage.test.ts`.
+Testes: `src/test/diario.test.ts`, `src/test/mundoReage.test.ts` e `server/diario.test.ts` (o caminho pelo servidor: atraso, segredo só do dono, volta de queda).

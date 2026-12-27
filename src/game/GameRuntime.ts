@@ -6139,7 +6139,10 @@ export class GameRuntime {
    * animando escondida e dá à placa o preenchimento, o rastro e o pulso. Some na visão aproximada e na primeira pessoa.
    */
   private updatePlates(dt: number, now: number): void {
-    const off = this.cameraCtl.closeUp || this.fpv.active || this.battleOp !== null;
+    // a foto do jornal da partida sai sem placa nenhuma, nem a que ainda estava sumindo
+    const photo = this.photoAt > 0;
+    if (photo) for (const p of this.plates) p.alpha = 0;
+    const off = photo || this.cameraCtl.closeUp || this.fpv.active || this.battleOp !== null;
     if (now - this.hoverAt > 90) {
       this.hoverAt = now;
       this.hoverUnit = null;
