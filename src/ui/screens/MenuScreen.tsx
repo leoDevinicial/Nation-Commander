@@ -23,7 +23,6 @@ import { useLangStore } from '../../i18n/index.ts';
 import { ChangelogPopup, changelogPending, playerKeys } from '../components/ChangelogPopup.tsx';
 import { DISCORD_URL, DiscordInvite, DiscordLogo } from '../components/DiscordInvite.tsx';
 import { SupportCard } from '../components/SupportCard.tsx';
-import { CommsNotice } from '../components/CommsNotice.tsx';
 import { SavedMatches } from '../components/SavedMatches.tsx';
 import { TournamentCard } from '../components/TournamentCard.tsx';
 import { RankPlaque } from '../ranks/RankPlaque.tsx';
@@ -231,9 +230,6 @@ export function MenuScreen() {
               </button>
             </div>
           )}
-          <div className="mt-3 max-w-[560px]">
-            <CommsNotice />
-          </div>
           <div className="mt-3 max-w-[560px]">
             <PresetAdvice />
           </div>

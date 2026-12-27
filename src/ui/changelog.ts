@@ -1,6 +1,19 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.2.0',
+    date: '27/12/2026',
+    title: 'Patentes',
+    items: [
+      "26 patentes, de Sentinela I a Nations Commander, cada uma com a própria insígnia. A sua fica no menu, ao lado do Multijogador.",
+      "As patentes sobem nas partidas online entre jogadores com conta: ficar até o fim já conta, e vencer alguém mais forte conta mais. A patente nunca cai, e as partidas antigas também contaram.",
+      "Feitas para jogar com calma: depois de quatro partidas em 18 horas a experiência descansa. É só prestígio, sem vantagem na partida, e dá para esconder nas Configurações.",
+      "Lista de salas: as do seu nível aparecem primeiro. Todas continuam abertas a todos.",
+      "Ranking da temporada: os três primeiros do mês agora são Campeão, Vice-campeão e Terceiro da Temporada, para não confundir com a patente Marechal.",
+      "Configurações: a opção \"Partida contra a IA no seu aparelho\" agora fica guardada.",
+    ],
+  },
+  {
     version: '3.1.2',
     date: '26/12/2026',
     items: [

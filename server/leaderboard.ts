@@ -18,7 +18,7 @@ export interface Leaderboard {
   last: { label: string; champions: (LeaderRow & { title: string })[] };
 }
 
-export const LEADERBOARD = { cacheMs: 5 * 60_000, top: 50, titles: ['Marechal da Temporada', 'General da Temporada', 'Coronel da Temporada'] };
+export const LEADERBOARD = { cacheMs: 5 * 60_000, top: 50, titles: ['Campeão da Temporada', 'Vice-campeão da Temporada', 'Terceiro da Temporada'] };
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 

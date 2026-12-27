@@ -3834,9 +3834,9 @@ export const EN: Dict = {
   "Vitórias de quem joga com conta, no multijogador e contra a IA no servidor (a partida contra a IA no aparelho não conta). Os três primeiros do mês ganham o título da temporada.": "Wins by players with an account, in multiplayer and against the AI on the server (AI matches on your device don't count). The top three of the month get the season title.",
   "Ninguém venceu ainda neste mês. A primeira vitória abre o ranking.": "Nobody has won this month yet. The first win opens the ranking.",
   "partida(s) ·": "match(es) ·",
-  "Marechal da Temporada": "Season Marshal",
-  "General da Temporada": "Season General",
-  "Coronel da Temporada": "Season Colonel",
+  "Campeão da Temporada": "Season Champion",
+  "Vice-campeão da Temporada": "Season Runner-up",
+  "Terceiro da Temporada": "Season Third Place",
   "Energia gerada": "Power generated",
   // novidades 1.6.4 (23/11)
   "Espião (quartel, era 3): o inimigo só o vê bem de perto. Parado perto das construções dele, mostra o que está sendo produzido; em guerra, sabota uma usina por um minuto.": "Spy (barracks, era 3): the enemy only sees it up close. Standing near their buildings, it shows what they are producing; at war, it sabotages a power plant for a minute.",
@@ -5220,4 +5220,10 @@ export const EN: Dict = {
   "O servidor não conseguiu gravar esta partida: a patente ficou como estava.": "The server could not save this match: your rank stayed as it was.",
   "Experiência ganha nesta partida": "Experience earned in this match",
   "A experiência de hoje está completa. Boa hora para um descanso.": "Today's experience is complete. A good time for a break.",
+  "26 patentes, de Sentinela I a Nations Commander, cada uma com a própria insígnia. A sua fica no menu, ao lado do Multijogador.": "26 ranks, from Sentinel I to Nations Commander, each with its own insignia. Yours is in the menu, next to Multiplayer.",
+  "As patentes sobem nas partidas online entre jogadores com conta: ficar até o fim já conta, e vencer alguém mais forte conta mais. A patente nunca cai, e as partidas antigas também contaram.": "Ranks rise in online matches between players with accounts: staying to the end already counts, and beating someone stronger counts more. Your rank never drops, and past matches counted too.",
+  "Feitas para jogar com calma: depois de quatro partidas em 18 horas a experiência descansa. É só prestígio, sem vantagem na partida, e dá para esconder nas Configurações.": "Made to be played calmly: after four matches in 18 hours, experience takes a rest. It is prestige only, with no advantage in matches, and you can hide it in Settings.",
+  "Lista de salas: as do seu nível aparecem primeiro. Todas continuam abertas a todos.": "Room list: rooms at your level come first. All of them stay open to everyone.",
+  "Ranking da temporada: os três primeiros do mês agora são Campeão, Vice-campeão e Terceiro da Temporada, para não confundir com a patente Marechal.": "Season ranking: the month's top three are now Season Champion, Runner-up and Third Place, so they are not confused with the Marshal rank.",
+  "Configurações: a opção \"Partida contra a IA no seu aparelho\" agora fica guardada.": "Settings: the option to play matches against the AI on your own device is now remembered.",
 };

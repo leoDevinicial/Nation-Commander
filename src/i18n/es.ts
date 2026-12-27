@@ -3577,9 +3577,9 @@ export const ES: Dict = {
   "Vitórias de quem joga com conta, no multijogador e contra a IA no servidor (a partida contra a IA no aparelho não conta). Os três primeiros do mês ganham o título da temporada.": "Victorias de quien juega con cuenta, en multijugador y contra la IA en el servidor (la partida contra la IA en el dispositivo no cuenta). Los tres primeros del mes ganan el título de la temporada.",
   "Ninguém venceu ainda neste mês. A primeira vitória abre o ranking.": "Nadie ha ganado todavía este mes. La primera victoria abre el ranking.",
   "partida(s) ·": "partida(s) ·",
-  "Marechal da Temporada": "Mariscal de la Temporada",
-  "General da Temporada": "General de la Temporada",
-  "Coronel da Temporada": "Coronel de la Temporada",
+  "Campeão da Temporada": "Campeón de la Temporada",
+  "Vice-campeão da Temporada": "Subcampeón de la Temporada",
+  "Terceiro da Temporada": "Tercero de la Temporada",
   "Energia gerada": "Energía generada",
   // novidades 1.6.4 (23/11)
   "Espião (quartel, era 3): o inimigo só o vê bem de perto. Parado perto das construções dele, mostra o que está sendo produzido; em guerra, sabota uma usina por um minuto.": "Espía (cuartel, era 3): el enemigo solo lo ve de cerca. Parado cerca de sus construcciones, muestra lo que está produciendo; en guerra, sabotea una central por un minuto.",
@@ -4978,4 +4978,10 @@ export const ES: Dict = {
   "O servidor não conseguiu gravar esta partida: a patente ficou como estava.": "El servidor no pudo guardar esta partida: el rango quedó como estaba.",
   "Experiência ganha nesta partida": "Experiencia ganada en esta partida",
   "A experiência de hoje está completa. Boa hora para um descanso.": "La experiencia de hoy está completa. Buen momento para un descanso.",
+  "26 patentes, de Sentinela I a Nations Commander, cada uma com a própria insígnia. A sua fica no menu, ao lado do Multijogador.": "26 rangos, de Centinela I a Nations Commander, cada uno con su propia insignia. El tuyo está en el menú, junto a Multijugador.",
+  "As patentes sobem nas partidas online entre jogadores com conta: ficar até o fim já conta, e vencer alguém mais forte conta mais. A patente nunca cai, e as partidas antigas também contaram.": "Los rangos suben en las partidas en línea entre jugadores con cuenta: quedarse hasta el final ya cuenta, y vencer a alguien más fuerte cuenta más. El rango nunca baja, y las partidas antiguas también contaron.",
+  "Feitas para jogar com calma: depois de quatro partidas em 18 horas a experiência descansa. É só prestígio, sem vantagem na partida, e dá para esconder nas Configurações.": "Hechos para jugar con calma: tras cuatro partidas en 18 horas, la experiencia descansa. Es solo prestigio, sin ventaja en la partida, y puedes ocultarlos en la Configuración.",
+  "Lista de salas: as do seu nível aparecem primeiro. Todas continuam abertas a todos.": "Lista de salas: las de tu nivel aparecen primero. Todas siguen abiertas para todos.",
+  "Ranking da temporada: os três primeiros do mês agora são Campeão, Vice-campeão e Terceiro da Temporada, para não confundir com a patente Marechal.": "Ranking de la temporada: los tres primeros del mes ahora son Campeón, Subcampeón y Tercero de la Temporada, para no confundirlos con el rango Mariscal.",
+  "Configurações: a opção \"Partida contra a IA no seu aparelho\" agora fica guardada.": "Configuración: la opción de jugar contra la IA en tu dispositivo ahora queda guardada.",
 };

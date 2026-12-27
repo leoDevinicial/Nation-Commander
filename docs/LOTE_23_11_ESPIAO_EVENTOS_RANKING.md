@@ -48,7 +48,7 @@ Pedido do usuário (sugestões 4, 5, 6, 7, 9, 10, 12 e 13 da conversa de 23/11).
 ## Ranking e temporada mensal
 - Servidor: `GET /leaderboard` (só origens do jogo, cache de 5 min; `server/leaderboard.ts`): soma, no mês (UTC), as
   participações de quem tem conta; partida local (`verdict = 'local'`) e IA ficam de fora. Ordem: vitórias,
-  aproveitamento, menos partidas. Os três primeiros do mês passado ganham o título (Marechal, General, Coronel da
+  aproveitamento, menos partidas. Os três primeiros do mês passado ganham o título (desde 27/12 Campeão, Vice-campeão e Terceiro; antes Marechal, General, Coronel da
   Temporada).
 - Cliente: tela "Ranking" no menu (`RankingScreen`), do servidor remoto atual (na partida local, o principal).
 

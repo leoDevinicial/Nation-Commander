@@ -1,6 +1,6 @@
 # Patentes do jogador (27/12)
 
-**Estado: no jogo, na branch de trabalho; ainda não publicado.** Pranchas em `docs/patentes/` (`00-quadro.jpg` tem todas).
+**Estado: publicado na 3.2.0 (27/12).** Pranchas em `docs/patentes/` (`00-quadro.jpg` tem todas).
 
 ## Como funciona
 Quem conta é o servidor, sempre. Os números estão em `RANK_RULES` (`shared/rank.ts`); do primeiro ao último degrau são 8.470 de experiência, umas 120 partidas.
@@ -34,7 +34,7 @@ Não há fila de partidas (a comunidade ainda é pequena): "adversários do seu 
 - `server/ranks.ts`: `RankBook` (lê as partidas do banco e refaz a conta) e `rankDesk` (o que a sala usa). Sem migração. Testes em `server/ranks.test.ts`.
 - `Room.settleRanks` calcula antes de gravar; mensagem `rank` leva só a patente da própria conexão. Partida que o banco não gravou volta com `unsaved`.
 - `src/ui/ranks/` (textos em `lore.ts`), `src/state/useRankStore.ts`, imagens em `public/patentes/`. Teste em `src/test/patentes.test.ts`.
-- Falta ver com o banco de verdade depois de publicar: a leitura das partidas (`supabaseRankBackend`) só foi testada com um banco de mentira.
+- Conferido em 27/12 com as 29 partidas reais do banco (12 contas): os três jogadores mais assíduos começam em Baluarte. Falta ver uma partida nova entre duas contas.
 
 ## As 26 patentes
 | Nº | Patente | Metal | Do jogo | O que muda no grau |

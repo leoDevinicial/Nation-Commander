@@ -27,8 +27,8 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
-**27/12 (patentes, na branch `claude/dazzling-curie-0q7db1`; não publicado):** sistema de patentes pronto (`docs/PATENTES.md`): conta no servidor, placa no menu, tela, fim da
-partida, lobby e salas. Falta o responsável aprovar e mandar publicar; ao publicar, pôr nas novidades e conferir a leitura das partidas no banco. Junto foi corrigida a opção
+**27/12 (3.2.0, patentes):** publicada por ordem do responsável. Sistema de patentes (`docs/PATENTES.md`): conta no servidor, placa no menu, tela, fim da
+partida, lobby e salas. Títulos do ranking mensal viraram Campeão, Vice-campeão e Terceiro, e o cartão da 1.8.0 saiu do menu. Falta ver uma partida real entre duas contas. Junto foi corrigida a opção
 "Partida contra a IA no seu aparelho" (`localAi`), que não ficava guardada no aparelho.
 
 **26/12 (3.1.2):** uma voz de cada vez: o aviso do assessor cala a fala do rádio (`AudioService.announce`); fim da travada do primeiro veículo (`docs/OTIMIZACAO_26_12.md`, última seção).
