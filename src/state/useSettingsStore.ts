@@ -36,6 +36,8 @@ export interface Settings {
   localAi: boolean;
   /** Mostrar as patentes no menu, nas salas e no fim da partida (27/12); escondidas, a experiência segue contando. */
   showRank: boolean;
+  /** Jornalzinho da partida (27/12): notícias novas ao lado do minimapa; desligado, elas ficam só no arquivo. */
+  matchNews: boolean;
   /** Efeitos de imagem trocados pelo jogador (06/12); o que não está aqui segue o preset (`resolveFx`). */
   imageFx: Partial<ImageFx>;
 }
@@ -53,7 +55,7 @@ function defaults(): Settings {
   } catch {
     // ambiente sem navigator/screen (testes): mantém equilibrado
   }
-  return { quality, shadows: true, adaptiveQuality: true, fpsTarget: 'auto', panSpeed: 1, edgeScroll: false, showFps: false, reducedMotion: false, autoFullscreen: touch, lockLandscape: false, volumes: { ...DEFAULT_VOLUMES }, muted: false, musicMuted: false, localAi: true, showRank: true, imageFx: {} };
+  return { quality, shadows: true, adaptiveQuality: true, fpsTarget: 'auto', panSpeed: 1, edgeScroll: false, showFps: false, reducedMotion: false, autoFullscreen: touch, lockLandscape: false, volumes: { ...DEFAULT_VOLUMES }, muted: false, musicMuted: false, localAi: true, showRank: true, matchNews: true, imageFx: {} };
 }
 
 /** Lê configurações salvas; aceita o formato antigo ('low' | 'high'). */
@@ -77,6 +79,7 @@ export function parseSettings(raw: string | null, base: Settings): Settings {
       musicMuted: Boolean(p.musicMuted),
       localAi: typeof p.localAi === 'boolean' ? p.localAi : base.localAi,
       showRank: typeof p.showRank === 'boolean' ? p.showRank : base.showRank,
+      matchNews: typeof p.matchNews === 'boolean' ? p.matchNews : base.matchNews,
       imageFx: parseImageFx(p.imageFx),
     };
   } catch {
@@ -122,9 +125,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   ...load(),
   update: (patch) => {
     set(patch);
-    const { quality, shadows, adaptiveQuality, fpsTarget, panSpeed, edgeScroll, showFps, reducedMotion, autoFullscreen, lockLandscape, volumes, muted, musicMuted, localAi, showRank, imageFx } = get();
+    const { quality, shadows, adaptiveQuality, fpsTarget, panSpeed, edgeScroll, showFps, reducedMotion, autoFullscreen, lockLandscape, volumes, muted, musicMuted, localAi, showRank, matchNews, imageFx } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ quality, shadows, adaptiveQuality, fpsTarget, panSpeed, edgeScroll, showFps, reducedMotion, autoFullscreen, lockLandscape, volumes, muted, musicMuted, localAi, showRank, imageFx }));
+      localStorage.setItem(KEY, JSON.stringify({ quality, shadows, adaptiveQuality, fpsTarget, panSpeed, edgeScroll, showFps, reducedMotion, autoFullscreen, lockLandscape, volumes, muted, musicMuted, localAi, showRank, matchNews, imageFx }));
     } catch {
       // armazenamento indisponível: mantém apenas em memória
     }

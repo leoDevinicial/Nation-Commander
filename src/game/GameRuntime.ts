@@ -86,6 +86,9 @@ import { SolidBatch } from './render/SolidBatch.ts';
 import { updateVisibleWorld } from './render/worldMatrices.ts';
 import './render/lightCost.ts';
 import { FrameScene } from './render/FrameScene.ts';
+import { newsPhoto } from '../ui/chronicle/photo.ts';
+import { legendName } from '../ui/chronicle/headlines.ts';
+import { legendOf, useChronicleStore } from '../state/useChronicleStore.ts';
 import { PostFx } from './render/PostFx.ts';
 import { CitizenLayer } from './render/CitizenLayer.ts';
 import { CargoLayer, disposeCargoModels } from './render/CargoLayer.ts';
@@ -295,6 +298,13 @@ export class GameRuntime {
   gpuName = '';
   private readonly renderer: THREE.WebGLRenderer;
   private postFx: PostFx | null = null;
+  /** Janelas apagadas com o inimigo na porta: valor pedido (`climateUniforms.uAlarm` segue devagar). */
+  private alarmWant = 0;
+  /** Vitória (27/12): até quando há fogos sobre as cidades próprias, e quando sai o próximo. */
+  private feteUntil = 0;
+  private feteNext = 0;
+  /** Edição do fim (27/12): um quadro logo depois do fim vira a foto do jornal (hora em ms; 0 = nenhuma). */
+  private photoAt = 0;
   private sun: THREE.DirectionalLight | null = null;
   private citizens!: CitizenLayer;
   private exposure: AdaptiveExposure | null = null;
@@ -737,9 +747,10 @@ export class GameRuntime {
     this.scene.add(this.towedCrew.group);
     this.projectiles = new Projectiles(this.effects, opts.profile.maxEffects > 60 ? 80 : 40, opts.profile.maxEffects > 60 ? 140 : 60);
     this.scene.add(this.projectiles.group);
+    // no jogo normal o campo guarda só as marcas que ficam (`Effects.scar`); na época, também as crateras das granadas
+    this.effects.craters = new CraterField(opts.profile.maxEffects > 100 ? (this.isEpoch ? 240 : 120) : this.isEpoch ? 90 : 50, (x, z) => this.surfaceHeight(x, z), SKY.sunDir);
+    this.scene.add(this.effects.craters.mesh);
     if (this.isEpoch) {
-      this.effects.craters = new CraterField(opts.profile.maxEffects > 100 ? 240 : 90, (x, z) => this.surfaceHeight(x, z), SKY.sunDir);
-      this.scene.add(this.effects.craters.mesh);
       this.projectiles.onIncoming = (to, seconds) => audio.incoming(to.x, to.z, seconds);
     }
 
@@ -1463,6 +1474,8 @@ export class GameRuntime {
     }
     this.factorySlabs = slabs;
     const me = s.players.find((p) => p.slot === this.mySlot);
+    // crise: sem comida, os ociosos fazem fila diante da prefeitura
+    this.citizens.crisis = !!me?.resources && me.resources.food < 1 && s.tick > 1200;
     this.citizens.sync(
       s.buildings,
       s.buildings.filter((b) => b.owner === this.mySlot && !b.remembered),
@@ -1896,6 +1909,9 @@ export class GameRuntime {
     const level = this.threat.level(now);
     audio.setThreat(level);
     this.fights = this.fights.filter((f) => now - f.t < 8);
+    // a cidade reage (27/12): a rua se esvazia perto do combate e, com inimigo na porta, as janelas se apagam
+    this.traffic.setDanger(this.fights);
+    this.alarmWant = near > 0 && level !== 'calm' ? 1 : 0;
     const rumble = audio.warAt(this.fights, level === 'massive', this.isEpoch ? 0.7 : 0);
     if (this.isEpoch) this.epochFront(rumble);
   }
@@ -2254,7 +2270,11 @@ export class GameRuntime {
           const def = (BUILDINGS as Record<string, { size?: number }>)[e.entityType];
           const size = this.buildings.get(e.id)?.visual.footprint ?? (def?.size ?? 2) * this.map.cellSize;
           this.effects.burst(at, buildingExplosion(size));
-        } else if ((UNITS as Record<string, { armor: string }>)[e.entityType]?.armor === 'vehicle') this.effects.burst(at, this.isEpoch ? 'wreck' : vehicleExplosion(e.entityType));
+        } else if ((UNITS as Record<string, { armor: string }>)[e.entityType]?.armor === 'vehicle') {
+          this.effects.burst(at, this.isEpoch ? 'wreck' : vehicleExplosion(e.entityType));
+          // o lugar onde um veículo morreu fica marcado até o fim da partida
+          this.effects.scar(e.pos.x, e.pos.y, 0.95 + Math.random() * 0.35);
+        }
         else if (this.isEpoch && e.entity === 'unit') this.effects.dust(e.pos.x, e.pos.y, 0.7, { strength: 0.4 }); // quem cai é o soldado: nada explode
         else this.effects.explosion(at, heavy);
       }
@@ -2877,6 +2897,7 @@ export class GameRuntime {
       v.update(dt, t.snap.activity === 'moving' || t.snap.activity === 'chasing', aim, frac, (selected || frac < 0.999) && !this.cameraCtl.closeUp, this.camera, t.snap.activity === 'attacking', animate);
       v.setReload(t.snap.reload !== undefined && !this.cameraCtl.closeUp ? t.snap.reload : null, this.camera);
       v.setRank(t.snap.rank ?? 0, !this.cameraCtl.closeUp, this.camera);
+      if (t.snap.owner === this.mySlot) v.setHonours(legendOf(t.snap.id)?.feats.length ?? 0, now, this.cameraCtl.yaw);
       v.setEra(t.snap.era ?? 1);
       v.setCamo(t.snap.camo === true);
     }
@@ -3002,6 +3023,8 @@ export class GameRuntime {
       }
     }
     this.citizens.update(this.paused ? 0 : dt * this.speed);
+    climateUniforms.uAlarm.value += (this.alarmWant - climateUniforms.uAlarm.value) * Math.min(1, dt * 0.5);
+    if (this.feteUntil) this.fete(performance.now());
     if (!this.suspended) {
       // clima e hora: o relógio anda com a velocidade do jogo entre um snapshot e outro
       if (!this.paused) this.clockSeconds += dt * this.speed;
@@ -3065,6 +3088,11 @@ export class GameRuntime {
         if (now < this.compilingUntil && this.models.pending) this.models.step();
         else if (this.agenda.tick(now, applied + performance.now() - workStart, this.frameBudget(), () => performance.now())) busyFrame = true;
       });
+      if (this.photoAt && this.hudActive && performance.now() >= this.photoAt) {
+        // só neste ponto o canvas ainda tem o quadro desenhado
+        this.photoAt = 0;
+        useChronicleStore.setState({ photo: newsPhoto(this.renderer.domElement) });
+      }
       this.programs.hold(this.renderer.info.programs);
       // ar quente: o pós-processamento já leu (ou não está ligado); o próximo quadro começa vazio
       heatSources.length = 0;
@@ -4709,6 +4737,33 @@ export class GameRuntime {
    */
   matchOver(): void {
     if (this.fpv.active) this.exitFpv();
+    // a foto sai sem anel, placa nem barra de seleção (a placa leva uma fração de segundo para sumir)
+    this.clearSelection();
+    this.photoAt = performance.now() + 900;
+    const mine = useAppStore.getState().matchEnd?.players.find((p) => p.slot === this.mySlot);
+    if (mine?.result === 'win') this.feteUntil = performance.now() + 45_000;
+  }
+
+  /** Festa da vitória: fogos sobre a cidade do vencedor. */
+  private fete(now: number): void {
+    if (now > this.feteUntil || now < this.feteNext || !this.hudActive) return;
+    this.feteNext = now + 420 + Math.random() * 900;
+    // a cidade própria mais perto da câmera; longe de todas, a tropa em volta é que solta
+    const cam = { x: this.cameraCtl.target.x, y: this.cameraCtl.target.z };
+    let p = cam;
+    let best = 45 * 45;
+    for (const b of this.buildings.values()) {
+      if (b.snap.owner !== this.mySlot || (b.snap.type !== 'hq' && b.snap.type !== 'city_hall') || b.snap.progress < 1) continue;
+      const at = this.positionOf(b.snap.id);
+      const d2 = at ? (at.x - cam.x) ** 2 + (at.y - cam.y) ** 2 : Infinity;
+      if (at && d2 < best) [p, best] = [at, d2];
+    }
+    const a = Math.random() * Math.PI * 2;
+    const d = 3 + Math.random() * 6;
+    const x = p.x + Math.cos(a) * d;
+    const z = p.y + Math.sin(a) * d;
+    const c = Math.random() < 0.6 ? new THREE.Color(factionColor(this.mySlot)) : new THREE.Color('#ffd9a0');
+    this.effects.firework(x, this.surfaceHeight(x, z), z, c);
   }
 
   private exitFpv(): void {
@@ -6135,7 +6190,7 @@ export class GameRuntime {
         dt,
         snap
           ? {
-              name: tr(unitName(snap.type)),
+              name: this.plateName(snap),
               hp: snap.hp,
               maxHp: snap.maxHp,
               color: factionColor(snap.owner),
@@ -6151,6 +6206,12 @@ export class GameRuntime {
         p.anchor = null;
       }
     }
+  }
+
+  /** Tropa com história leva o próprio nome na placa. */
+  private plateName(snap: UnitSnapshot): string {
+    const l = legendOf(snap.id);
+    return l ? legendName(l, useLangStore.getState().lang) : tr(unitName(snap.type));
   }
 
   /** Ícone da placa: renderizado uma vez por tipo (um por quadro, para não pesar). */

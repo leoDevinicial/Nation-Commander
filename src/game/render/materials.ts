@@ -44,6 +44,8 @@ export const climateUniforms = {
   uSnow: { value: 0 },
   uWet: { value: 0 },
   uNight: { value: 0 },
+  /** Combate à vista (27/12): quase todas as janelas se apagam. */
+  uAlarm: { value: 0 },
 };
 
 let cloudShadows = false;
@@ -159,6 +161,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
     shader.uniforms.uSnow = climateUniforms.uSnow;
     shader.uniforms.uWet = climateUniforms.uWet;
     shader.uniforms.uNight = climateUniforms.uNight;
+    shader.uniforms.uAlarm = climateUniforms.uAlarm;
     shader.uniforms.uEpoch = epochUniforms.uEpoch;
     if (clouds) {
       shader.uniforms.uCloudMap = cloudUniforms.uCloudMap;
@@ -208,7 +211,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
     shader.vertexShader = vs;
     let fs = shader.fragmentShader.replace(
       '#include <common>',
-      '#include <common>\nuniform sampler2D uFogMap;\nuniform vec2 uFogSize;\nvarying vec2 vFogXZ;\nuniform float uSnow;\nuniform float uWet;\nuniform float uNight;\nuniform float uEpoch;' +
+      '#include <common>\nuniform sampler2D uFogMap;\nuniform vec2 uFogSize;\nvarying vec2 vFogXZ;\nuniform float uSnow;\nuniform float uWet;\nuniform float uNight;\nuniform float uAlarm;\nuniform float uEpoch;' +
         (weather ? '\nuniform sampler2D uGrime;\nuniform float uGrimeScale;\nuniform vec3 uRimColor;\nvarying vec3 vObjPos;\nvarying vec3 vObjNormal;\nfloat vGrimeV = 1.0;' : '') +
         (panes ? '\nuniform sampler2D uPanes;\nvarying vec3 vObjPos;\nvarying vec3 vObjNormal;' : '') +
         (clouds ? '\nuniform sampler2D uCloudMap;\nuniform vec2 uCloudOffset;\nuniform float uCloudStrength;' : ''),
@@ -241,7 +244,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
         if (uNight > 0.0) {
           // à noite, parte das janelas acende (luz quente), escolhidas por vidraça
           vec3 cellP = floor(vObjPos * 1.6 * 4.0);
-          float lit = step(0.45, fract(sin(dot(cellP, vec3(12.99, 78.23, 37.71))) * 43758.55));
+          float lit = step(0.45 + 0.45 * uAlarm, fract(sin(dot(cellP, vec3(12.99, 78.23, 37.71))) * 43758.55));
           float paneL = dot(pane, vec3(0.333));
           totalEmissiveRadiance += vec3(1.0, 0.72, 0.38) * uNight * lit * smoothstep(0.45, 0.8, paneL) * 1.6;
         }`,

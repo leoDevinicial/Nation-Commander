@@ -52,6 +52,12 @@ export default function EpochPaper({ epoch, quiet }: { epoch: 1 | 2; quiet: bool
     return () => clearTimeout(id);
   }, [fresh, waiting]);
 
+  const showing = !!fresh && !quiet && !open;
+  useEffect(() => {
+    usePaperStore.setState({ showing });
+    return () => usePaperStore.setState({ showing: false });
+  }, [showing]);
+
   if (open) return <Archive epoch={epoch} day={day} lang={lang} notify={notify} setNotify={setNotify} onClose={() => setOpen(false)} />;
   if (!fresh || quiet) return null;
   return (

@@ -366,6 +366,9 @@ export type MissionKind = 'strike' | 'recon' | 'paradrop' | 'intercept';
 /** `over`: zepelim sobre o alvo ou sobre o ponto da patrulha. */
 export type MissionState = 'outbound' | 'over' | 'returning' | 'done';
 
+/** Resultado da missão do zepelim que caiu (o diário da partida reconhece por ele). */
+export const AIRSHIP_DOWN = 'Zepelim abatido';
+
 export interface MissionResult {
   shotDown: number;
   damage: number;
@@ -852,7 +855,7 @@ export class AirSystem {
     m.aircraft = [];
     m.state = 'done';
     this.sim.emitTrade({ type: 'aircraft_lost', tick: this.sim.tick, owner: a.owner, aircraftType: a.type, pos, air: true });
-    m.result = { shotDown: 1, damage: m.result?.damage ?? 0, oilLost: m.result?.oilLost ?? 0, destroyed: false, revealed: 0, text: 'Zepelim abatido' };
+    m.result = { shotDown: 1, damage: m.result?.damage ?? 0, oilLost: m.result?.oilLost ?? 0, destroyed: false, revealed: 0, text: AIRSHIP_DOWN };
     return true;
   }
 

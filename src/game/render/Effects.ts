@@ -1151,6 +1151,36 @@ export class Effects {
   }
 
   /** Marca escura de queimado no chão, que esmaece devagar. */
+  /** Marca de batalha que fica até o fim da partida (27/12): onde um veículo morreu ou uma ogiva caiu. */
+  scar(x: number, z: number, radius: number): void {
+    if (this.craters && !this.water?.isWater(x, z)) this.craters.add(x, z, radius, 7200);
+  }
+
+  /** Fogos da vitória (27/12): um foguete que sobe e abre em `color`. */
+  firework(x: number, y: number, z: number, color: { r: number; g: number; b: number }): void {
+    const top = y + 7 + Math.random() * 4;
+    const rise = 0.9;
+    const v = (top - y) / rise;
+    for (let i = 0; i < 9; i++) this.fire.emit({ x, y: y + v * i * 0.09, z, vy: 0.4, life: 0.34, delay: i * 0.09, s0: 0.16, s1: 0.03, r: 1, g: 0.72, b: 0.36, r1: 0.8, g1: 0.35, b1: 0.1, alpha: 0.9 });
+    const n = Math.round(30 * Math.min(1.2, this.density));
+    const speed = 6 + Math.random() * 1.8;
+    // cor cheia: a soma de luz sobre o chão claro lavaria um tom suave até o branco
+    const sat = (c: number) => c ** 2.6 * 0.95;
+    const [r0, g0, b0] = [sat(color.r), sat(color.g), sat(color.b)];
+    for (let i = 0; i < n; i++) {
+      // direções espalhadas por igual na esfera
+      const cy = 1 - (2 * (i + 0.5)) / n;
+      const r = Math.sqrt(1 - cy * cy);
+      const a = i * 2.39996;
+      const s = speed * (0.88 + Math.random() * 0.16);
+      const life = 1.5 + Math.random() * 0.6;
+      // cada estrela e o rastro dela: as mesmas partidas, uma atrás da outra
+      for (let k = 0; k < 4; k++)
+        this.fire.emit({ x, y: top, z, vx: Math.cos(a) * r * s, vy: cy * s, vz: Math.sin(a) * r * s, delay: rise + k * 0.045, life: life - k * 0.12, s0: 0.4 - k * 0.07, s1: 0.16 - k * 0.03, drag: 1.5, lift: -1.7, r: r0, g: g0, b: b0, alpha: 0.95 - k * 0.24, fadeIn: 0.02, h0: 1.7, h1: 1.5 });
+    }
+    this.fire.emit({ x, y: top, z, delay: rise, life: 0.22, s0: 3.4, s1: 1.2, r: 1, g: 0.95, b: 0.85, alpha: 0.7, h0: 1.4, h1: 1 });
+  }
+
   scorch(at: { x: number; y: number }, radius: number, life: number): void {
     // água não queima: sem marca no mar
     if (this.wet({ x: at.x, z: at.y })) return;

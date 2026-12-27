@@ -28,6 +28,7 @@ import { Simulation } from '../shared/sim/Simulation.ts';
 import { FogMemory, makeSnapshot, type Snapshot } from '../shared/sim/snapshot.ts';
 import { SnapshotDeltaEncoder, type DeferFn } from '../shared/net/delta.ts';
 import { encodeSnapshotFrame } from '../shared/net/wire.ts';
+import { Chronicle, type ChronicleSave } from '../shared/sim/chronicle.ts';
 import { REPORT_EVERY_TICKS, medalsFor, pushSample, reportSample, type MatchReport, type ReportSample } from '../shared/sim/report.ts';
 import { AI_THINK_TICKS, AI_HARASS_SECONDS, TacticalAI, type TacticalAISave } from '../shared/sim/TacticalAI.ts';
 import { DIFFICULTY, type Difficulty, difficultyText } from '../shared/sim/difficulty.ts';
@@ -104,6 +105,8 @@ export interface RoomSave {
   fogRoads?: [Slot, [number, boolean, boolean][]][];
   /** Relatório pós-partida em construção (amostras e maior patente por jogador). */
   report?: { samples: ReportSample[]; bestRank: [Slot, number][] };
+  /** Diário da partida (27/12). */
+  chronicle?: ChronicleSave;
   /** KAC-06: chave da permutação dos ids (só no servidor). Salvamentos antigos não têm: ids seguem sequenciais. */
   idKey?: string;
   /** Partida salva reaberta, ainda esperando todos os comandantes (24/11). */
@@ -260,6 +263,9 @@ export class Room {
   private gdpStart = new Map<Slot, number>();
   /** Relatório pós-partida: amostras do teatro e a maior patente alcançada por jogador. */
   private reportSamples: ReportSample[] = [];
+  /** Diário da partida (27/12, `shared/sim/chronicle.ts`); nulo no tutorial. */
+  private chronicle: Chronicle | null = null;
+  private chronicleNational: NationalEvent[] = [];
   private bestRank = new Map<Slot, number>();
   private fogMemory = new Map<Slot, FogMemory>();
   /** Snapshots delta (15/11): último estado enviado a cada jogador (`shared/net/delta.ts`). */
@@ -855,6 +861,7 @@ export class Room {
     this.ops = new OperationsSystem(sim, national, this.seed);
     for (const n of this.national.nations) this.gdpStart.set(n.slot, n.gdpUsd);
     this.reportSamples = [this.sampleReport()];
+    if (!this.tutorial) this.chronicle = new Chronicle(sim, this.seed ^ 0x4a0);
     this.applyNationalModifiers();
     this.status = 'playing';
     this.orderSeq.clear();
@@ -992,6 +999,7 @@ export class Room {
       fog: [...this.fogMemory].map(([slot, m]) => [slot, [...m.known]]),
       fogRoads: [...this.fogMemory].map(([slot, m]) => [slot, [...m.roads].map(([i, r]) => [i, r.hw, r.own])]),
       report: { samples: this.reportSamples, bestRank: [...this.bestRank] },
+      ...(this.chronicle ? { chronicle: this.chronicle.toSave() } : {}),
       ...(this.idKey ? { idKey: this.idKey } : {}),
       ...(this.awaitingAll ? { suspendWait: true as const } : {}),
       ...(this.tournament ? { tournament: this.tournament.day } : {}),
@@ -1053,6 +1061,8 @@ export class Room {
     room.nationalAIs = room.players.filter((p) => p.isAI).map((p) => new NationalAI(p.slot, DIFFICULTY[room.difficulty].missiles, DIFFICULTY[room.difficulty].defenseBudgetMul, !!room.sim && navalStart(room.sim.map, p.slot)));
     for (const [slot, usd] of save.gdpStart) room.gdpStart.set(slot, usd);
     room.reportSamples = save.report?.samples ?? [];
+    // salvamento de antes do diário: ele começa agora
+    room.chronicle = save.chronicle ? Chronicle.load(room.sim, save.chronicle) : new Chronicle(room.sim, save.seed ^ 0x4a0);
     for (const [slot, r] of save.report?.bestRank ?? []) room.bestRank.set(slot, r);
     for (const [slot, seq] of save.orderSeq ?? []) room.orderSeq.set(slot, seq);
     for (const [slot, tick] of save.quitAt ?? []) room.quitAt.set(slot, tick);
@@ -1128,6 +1138,7 @@ export class Room {
       ticksPerDay: TICKS_PER_DAY,
     };
     p.conn?.send({ t: 'match_start', match });
+    this.sendChronicle(p);
   }
 
   /** Laço com acumulador: mantém exatamente TICK_RATE ticks/s × velocidade. */
@@ -1270,6 +1281,7 @@ export class Room {
     for (const e of tickEvents) if (e.type === 'unit_promoted' && e.rank > (this.bestRank.get(e.owner) ?? 0)) this.bestRank.set(e.owner, e.rank);
     if (sim.tick % REPORT_EVERY_TICKS === 0) this.reportSamples = pushSample(this.reportSamples, this.sampleReport());
     this.advanceNational(tickEvents);
+    this.stepChronicle(tickEvents);
     this.tutorial?.tick(tickEvents);
     if (this.tutorial?.done && !sim.ended) {
       // tutorial concluído: vitória do jogador e do aliado
@@ -1282,6 +1294,23 @@ export class Room {
     else for (const slot of commanded) this.sendQuickSnapshot(slot);
     if (sim.ended) void this.finish(this.endReason ?? sim.victory ?? (sim.winner === null ? 'draw' : 'hq_destroyed'));
     else if (this.humansOut()) void this.finish(this.endReason ?? 'hq_destroyed');
+  }
+
+  /** Diário da partida (27/12): anota os fatos do tick e entrega as notícias que venceram o atraso. */
+  private stepChronicle(events: SimEvent[]): void {
+    const out = this.chronicle?.tick(events, this.chronicleNational.splice(0));
+    if (!out) return;
+    for (const { to, fact } of out.news)
+      if (to === 'all') this.broadcast({ t: 'news', facts: [fact] });
+      else this.playerBySlot(to)?.conn?.send({ t: 'news', facts: [fact] });
+    for (const l of out.legends) this.playerBySlot(l.s)?.conn?.send({ t: 'legends', list: [l] });
+  }
+
+  /** O jornal e as tropas com história até agora (entrada, reconexão e retomada). */
+  private sendChronicle(p: RoomPlayer): void {
+    if (!this.chronicle) return;
+    p.conn?.send({ t: 'news', facts: this.chronicle.archiveFor(p.slot), all: true });
+    p.conn?.send({ t: 'legends', list: this.chronicle.legendsOf(p.slot), all: true });
   }
 
   /** Operações: viagem, batalhas locais (snapshots só para o dono), reconciliação e volta. */
@@ -1478,7 +1507,9 @@ export class Room {
   /** Relatório nacional por jogador: cada um recebe só a própria nação e o que conhece das outras. */
   private broadcastNational(fullHistory = false): void {
     if (!this.national) return;
-    this.nationalEvents.push(...this.national.drainEvents());
+    const fresh = this.national.drainEvents();
+    this.nationalEvents.push(...fresh);
+    if (this.chronicle) this.chronicleNational.push(...fresh);
     const events = this.nationalEvents.splice(0, this.nationalEvents.length);
     const withHistory = fullHistory || this.national.day % HISTORY_EVERY_DAYS === 0;
     for (const p of this.players) p.conn?.send(this.nationalMessage(p.slot, events, withHistory));
@@ -1831,6 +1862,7 @@ export class Room {
     sim.retireAirships();
     if (this.mode !== 'sandbox') sim.startTruce(EPOCH_CLOCK.mobilizeTicks);
     this.epochSince = national.day;
+    this.chronicle?.turned();
     this.turn = { phase: 'show', until: this.now() + EPOCH_TURN.showMs, waiting: new Set(this.players.filter((p) => !p.isAI && p.connected).map((p) => p.slot)), picks: new Map() };
     this.broadcast({ t: 'epoch_turn', players: this.players.map((p) => ({ slot: p.slot, countryId: p.countryId })), day: national.day });
     this.broadcastRoom();
@@ -2340,6 +2372,7 @@ export class Room {
       durationSeconds,
       recorded,
       report,
+      ...(this.chronicle ? { chronicle: this.chronicle.final() } : {}),
       players: this.players.map((p) => ({
         ...publicPlayer(p, p.pickedColor),
         stats: { ...sim.players[p.slot]!.stats },

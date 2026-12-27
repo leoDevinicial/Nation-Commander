@@ -1,3 +1,5 @@
+import { useChronicleStore } from '../../state/useChronicleStore.ts';
+import { LegendFeats, LegendName, RealHistory } from '../chronicle/LegendCard.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { Bomb, Cloudy, Crosshair, Fuel, type LucideIcon, OctagonX, Package, PersonStanding, Plane, Radiation, Rocket, Send, Target, Telescope } from 'lucide-react';
 import { UNITS, canAfford, emptyStockpile } from '../../../shared/sim/config.ts';
@@ -76,8 +78,14 @@ export function AirbaseInfo({ b }: { b: SelectedBuildingInfo }) {
     .filter((m) => m.baseId === b.id && m.result)
     .slice(-2)
     .reverse();
+  const named = useChronicleStore((s) => s.legends.has(b.id));
   return (
     <div className="mt-1.5 text-xs">
+      {named && (
+        <div className="mb-0.5 text-sm font-semibold">
+          <LegendName id={b.id}>{null}</LegendName>
+        </div>
+      )}
       <div className="text-ink-400">
         Hangar: <span className="font-mono text-ink-100">{planes.length}</span>/{b.type === 'airship_hangar' ? ZEPPELIN.maxPerNation : AIR.hangarPerBase}
         {air && air.transports > 0 && <span> · {air.transports} cargueiro(s) no comércio aéreo</span>}
@@ -101,6 +109,8 @@ export function AirbaseInfo({ b }: { b: SelectedBuildingInfo }) {
           <span className="text-ink-400"> · {m.fuel} de petróleo</span>
         </div>
       ))}
+      <LegendFeats id={b.id} />
+      <RealHistory aircraft={planes.map((a) => a.type)} />
     </div>
   );
 }

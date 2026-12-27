@@ -1,3 +1,5 @@
+import { lazy, Suspense, useState } from 'react';
+import { Newspaper } from 'lucide-react';
 import { countryName } from '../../../shared/data/countries.ts';
 import { gameClient } from '../../net/client.ts';
 import { formatDuration, formatPct, formatSigned, formatUsd } from '../../lib/format.ts';
@@ -8,6 +10,9 @@ import { useAppStore } from '../../state/useAppStore.ts';
 import { preferredCountry } from '../../app/session.ts';
 import { MEDALS, type MedalId } from '../../../shared/sim/report.ts';
 import { ReportCharts } from './ReportCharts.tsx';
+import { useLangStore } from '../../i18n/index.ts';
+import { LABELS } from '../chronicle/headlines.ts';
+import { say } from '../epoch/quad.ts';
 import { RankResult } from '../ranks/RankResult.tsx';
 
 const REASON = {
@@ -33,7 +38,11 @@ function Medals({ ids }: { ids: MedalId[] }) {
   );
 }
 
+const FinalEdition = lazy(() => import('../chronicle/FinalEdition.tsx'));
+
 export function ResultsOverlay() {
+  const [paper, setPaper] = useState(false);
+  const lang = useLangStore((s) => s.lang);
   const end = useAppStore((s) => s.matchEnd);
   const mySlot = useAppStore((s) => s.match?.yourSlot);
   const guest = useAppStore((s) => s.guest);
@@ -48,7 +57,7 @@ export function ResultsOverlay() {
   };
 
   return (
-    <div className="absolute inset-0 z-50 flex items-center justify-center bg-ink-950/80 p-4">
+    <div className={`absolute inset-0 z-50 flex items-center justify-center p-4 ${me?.result === 'win' ? 'bg-ink-950/45' : 'bg-ink-950/80'}`}>
       <div className="panel scroll-thin max-h-full w-full max-w-2xl overflow-y-auto p-6" role="dialog" aria-label="Resultado da partida">
         <div className="text-center">
           <div className={`text-4xl font-black tracking-wide ${me?.result === 'win' ? 'text-signal-green' : me?.result === 'loss' ? 'text-red-300' : ''}`}>{title}</div>
@@ -131,7 +140,12 @@ export function ResultsOverlay() {
             {end.recorded ? 'Partida registrada no seu perfil.' : guest ? 'Partida de convidado: estatísticas não são salvas.' : 'Não foi possível registrar esta partida.'}
           </p>
         )}
-        <div className="mt-4 flex justify-center gap-2">
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {!!end.chronicle?.facts.length && (
+            <button className="btn inline-flex items-center gap-2" onClick={() => setPaper(true)} translate="no">
+              <Newspaper size={16} aria-hidden /> {say(LABELS.read, lang)}
+            </button>
+          )}
           {tutorial && (
             <button
               className="btn btn-primary"
@@ -148,6 +162,11 @@ export function ResultsOverlay() {
           </button>
         </div>
       </div>
+      {paper && (
+        <Suspense fallback={null}>
+          <FinalEdition end={end} onClose={() => setPaper(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

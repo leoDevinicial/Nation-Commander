@@ -503,6 +503,8 @@ export class Simulation {
   readonly entities: EntityMap = new EntityMap();
   /** Eventos acumulados desde a última chamada a `drainEvents`. */
   private events: SimEvent[] = [];
+  /** Quem abateu quem desde a última leitura, para o diário da partida (`chronicle.ts`); nulo sem diário. Não vai no salvamento. */
+  feats: { by: Entity; victim: { id: EntityId; type: string; kind: 'unit' | 'building'; owner: Slot } }[] | null = null;
   private nextId = 1;
   /** KAC-06: permutação secreta dos ids (definida pelo servidor; sem ela, o id é o contador). Não vai no salvamento. */
   idCipher: IdCipher | null = null;
@@ -5016,7 +5018,7 @@ export class Simulation {
         }
         if (e.hp <= 0) {
           this.markDestroyed(e, v.owner);
-          this.creditKill(this.entities.get(v.attackerId));
+          this.creditKill(this.entities.get(v.attackerId), e);
         }
       }
       this.emit({ type: 'salvo_impact', tick: this.tick, owner: v.owner, attackerId: v.attackerId, pos: { ...v.at }, radius, rockets: v.rockets ?? w.salvo ?? 1 });
@@ -5060,7 +5062,7 @@ export class Simulation {
       }
       if (target.hp <= 0) {
         this.markDestroyed(target, v.owner);
-        this.creditKill(this.entities.get(v.attackerId));
+        this.creditKill(this.entities.get(v.attackerId), target);
       }
     }
   }
@@ -5098,7 +5100,7 @@ export class Simulation {
         e.hp -= dmg;
         if (e.hp <= 0) {
           this.markDestroyed(e, attacker.owner);
-          this.creditKill(attacker);
+          this.creditKill(attacker, e);
         }
       }
     }
@@ -5119,7 +5121,9 @@ export class Simulation {
   }
 
   /** Abate creditado a uma unidade: conta para a patente (veterania), com mais dano e vida. */
-  private creditKill(attacker: Entity | undefined): void {
+  private creditKill(attacker: Entity | undefined, victim: Entity): void {
+    // prédio que sobreviveu à queda (capital, cidade) não é abate para o diário: ele tem o próprio aviso
+    if (attacker && victim.hp <= 0) this.feats?.push({ by: attacker, victim: { id: victim.id, type: victim.type, kind: victim.kind, owner: victim.owner } });
     if (!attacker || attacker.kind !== 'unit' || attacker.hp <= 0) return;
     attacker.kills = (attacker.kills ?? 0) + 1;
     const before = attacker.rank ?? 0;

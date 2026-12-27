@@ -1,3 +1,4 @@
+import type { Fact, Legend, MatchChronicle } from './sim/chronicle.ts';
 import type { DiagContext } from './kap/telemetry.ts';
 import type { RoomEpoch } from './data/countries.ts';
 import type { NationColorId } from './colors.ts';
@@ -233,6 +234,8 @@ export interface MatchEndInfo {
   recorded: boolean;
   /** Relatório pós-partida: séries do teatro e medalhas (ausente em versões antigas). */
   report?: MatchReport;
+  /** Jornal do fim da partida (27/12): os fatos marcantes, já com os segredos, e as tropas com história. */
+  chronicle?: MatchChronicle;
 }
 
 export type ClientMessage =
@@ -408,6 +411,10 @@ export type ServerMessage =
   /** Operações expedicionárias do jogador: setores dos países em guerra e operações. */
   | { t: 'operations'; ops: OperationsView }
   | { t: 'match_end'; end: MatchEndInfo }
+  /** Jornal da partida (27/12): notícia nova, ou (`all`) o arquivo de quem entrou ou voltou. */
+  | { t: 'news'; facts: Fact[]; all?: true }
+  /** Tropas com história deste jogador que nasceram ou mudaram (`all`: a lista inteira). */
+  | { t: 'legends'; list: Legend[]; all?: true }
   /** `nations` traz só a nação do próprio jogador; as demais vêm filtradas em `diplomacy`. */
   | { t: 'national'; day: number; date: string; nations: NationView[]; events: NationalEvent[]; diplomacy: DiplomacyView }
   | { t: 'cmd_rejected'; reason: string }

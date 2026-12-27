@@ -98,11 +98,11 @@ describe('patentes no cliente', () => {
   });
 
   it('esconder as patentes fica guardado no aparelho', () => {
-    useSettingsStore.getState().update({ showRank: false, localAi: false });
+    useSettingsStore.getState().update({ showRank: false, matchNews: true, localAi: false });
     expect(JSON.parse([...disk.values()][0]!)).toMatchObject({
-      showRank: false,
+      showRank: false, matchNews: true,
       localAi: false,
     });
-    useSettingsStore.getState().update({ showRank: true, localAi: true });
+    useSettingsStore.getState().update({ showRank: true, matchNews: true, localAi: true });
   });
 });

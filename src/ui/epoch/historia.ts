@@ -12,9 +12,9 @@ import type { Lang } from '../../i18n/translate.ts';
  * Harrison, tabela A7). Espanha: censo de 1910 e Harrison, tabela 1-4 (1938), a mesma de Portugal. Datas do jornal: cronologias das duas guerras na Wikipédia, conferidas em 23/12.
  * Changri-lá: acórdão 812/1943 do Tribunal Marítimo (a noite de 5 de julho vem do diário de guerra do U-199; os prisioneiros falaram em dia 22).
  */
-export type Quad = readonly [pt: string, en: string, es: string, fr: string];
-const AT: Record<Lang, number> = { pt: 0, en: 1, es: 2, fr: 3 };
-export const say = (q: Quad, lang: Lang): string => q[AT[lang]]!;
+import { say, type Quad } from './quad.ts';
+
+export { say, type Quad };
 
 export { GREAT_WAR_FIGURES as FIGURES } from '../../../shared/data/greatWar.ts';
 

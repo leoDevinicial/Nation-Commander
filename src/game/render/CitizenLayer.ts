@@ -94,6 +94,8 @@ export interface FormationSlot {
 
 /** Recrutas em forma por quartel (8 fileiras de 5); passando disso, os lugares se repetem. */
 const FORMATION_MAX = 40;
+/** Fila de crise diante da prefeitura: quantos cabem e a distância entre eles. */
+const QUEUE = { max: 12, step: 0.36 };
 const FORMATION_COLS = 5;
 
 /**
@@ -260,6 +262,7 @@ export class CitizenLayer {
       const lotSet = new Set(lots);
       this.grid.blocker = (cx, cy) => lotSet.has(cy * this.map.width + cx);
       this.formations.clear();
+      this.queues.clear();
       this.rerouteAll();
     }
     const jobs = citizenRoster(own, idle, recruits);
@@ -563,6 +566,18 @@ export class CitizenLayer {
       a.wait = 2;
       return;
     }
+    if (a.job.kind === 'idle' && this.crisis) {
+      // crise (27/12): em vez de passear, quem está sem trabalho faz fila diante da prefeitura
+      const place = this.queuePlace(a, anchor);
+      if (place) {
+        if (a.pos.distanceTo(place.pos) > 0.15) this.route(a, place.pos);
+        else {
+          a.heading = place.heading;
+          a.wait = 4 + Math.random() * 5;
+        }
+        return;
+      }
+    }
     if (a.job.kind === 'idle') {
       // ociosos espalhados (13/12): cada um tem o seu canto num anel em volta de casa (ângulo e raio pelo id), e passeia
       // só um pouco em volta dele, sem amontoar na porta
@@ -579,6 +594,33 @@ export class CitizenLayer {
     }
     // ocioso: passeio curto em volta de casa; recruta: em volta do quartel
     this.route(a, this.doorPoint(anchor, { x: anchor.x + (Math.random() - 0.5) * 8, y: anchor.y + (Math.random() - 0.5) * 8 }));
+  }
+
+  /** Falta comida ou dinheiro no país: os ociosos fazem fila. Só visual. */
+  crisis = false;
+  private queues = new Map<number, FormationSlot[]>();
+
+  /** Lugar na fila: ao longo do lado da prefeitura que tem mais chão livre, um atrás do outro; sem lugar, null. */
+  private queuePlace(a: CitizenAgent, site: Site): FormationSlot | null {
+    let q = this.queues.get(site.id);
+    if (!q) {
+      q = [];
+      const cs = this.map.cellSize;
+      const r = (site.size / 2 + 0.32) * cs;
+      for (const [nx, ny] of [[0, 1], [1, 0], [-1, 0], [0, -1]] as const) {
+        const line: FormationSlot[] = [];
+        for (let i = 0; i < QUEUE.max; i++) {
+          const along = i * QUEUE.step - (site.size / 2) * cs * 0.4;
+          const pos = new THREE.Vector2(site.x + nx * r + ny * along, site.y + ny * r + nx * along);
+          if (!this.grid.isPassable(Math.floor(pos.x / cs), Math.floor(pos.y / cs))) break;
+          // todos olham para o começo da fila
+          line.push({ pos, heading: Math.atan2(nx, -ny) });
+        }
+        if (line.length > q.length) q = line;
+      }
+      this.queues.set(site.id, q);
+    }
+    return q[this.idle.indexOf(a)] ?? null;
   }
 
   // ------------------------------------------------------------ seleção e ordens

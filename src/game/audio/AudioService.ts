@@ -58,6 +58,8 @@ export const MUSIC_SETS: Record<MusicTheater, { calm: [TrackId, ...TrackId[]]; c
 };
 /** Duração dos crossfades (s): subir de tensão é mais rápido que voltar à calma; entre faixas calmas, o meio-termo. */
 const MUSIC_FADE = { up: 3, down: 5, calm: 4 };
+/** Silêncio entre a música calma e a de combate: a calma some em `out` s e a outra começa em `ms`. */
+const MUSIC_HUSH = { out: 1.4, ms: 2300 };
 /**
  * Folga do bloco de som. No celular, o bloco mínimo (`'interactive'`, ~10 ms) acaba antes de o aparelho calcular o seguinte
  * quando o jogo ou o vídeo ocupam o processador, e cada falta é um estalo em tudo o que toca. Com 100 ms ele aguenta o engasgo;
@@ -3678,7 +3680,17 @@ export class AudioService {
       if (last.stoppedAt && last.el.paused && performance.now() - last.stoppedAt > 60_000) o.combatNow = nextTrack(set.combat, o.combatNow);
     }
     if (level === 'calm') this.musicTo(o.calmNext, MUSIC_FADE.down, true);
-    else this.musicTo(level === 'combat' ? o.combatNow : set.massive, up ? MUSIC_FADE.up : MUSIC_FADE.down);
+    else if (level === 'combat' && up && o.current) {
+      // o silêncio antes do combate (27/12): a faixa calma some e a de guerra só entra depois de um respiro
+      const prev = o.current;
+      this.fadeOutDeck(prev, o.side[prev] ?? 0, MUSIC_HUSH.out);
+      o.current = null;
+      window.setTimeout(() => {
+        if (this.ost !== o || o.current) return;
+        if (o.threat === 'calm') this.musicTo(o.calmNext, MUSIC_FADE.calm, true);
+        else this.musicTo(o.threat === 'combat' ? o.combatNow : MUSIC_SETS[this.musicTheater].massive, MUSIC_FADE.up);
+      }, MUSIC_HUSH.ms);
+    } else this.musicTo(level === 'combat' ? o.combatNow : set.massive, up ? MUSIC_FADE.up : MUSIC_FADE.down);
   }
 
   /** Desce uma cópia da faixa e pausa depois do fade, a menos que ela tenha voltado a tocar nesse meio-tempo. */

@@ -1,0 +1,61 @@
+/* Jornal da partida (27/12): boletim da Sala de Situação no jogo normal, papel na Grande Guerra (`.is-paper`). */
+.mp-new, .mp-archive, .mp-tab { --ink: var(--color-ink-100); --fade: var(--color-ink-400); --rule: rgb(200 212 226 / 0.2); --sheet: linear-gradient(170deg, rgb(24 30 38 / 0.97), rgb(13 17 22 / 0.97)); --head: var(--font-display); color: var(--ink); }
+.is-paper { --ink: #241c12; --fade: #6a5a3f; --rule: rgb(36 28 18 / 0.32); --sheet: linear-gradient(168deg, #e2d6b6, #d9cba8 55%, #c9b98f); --head: Besley, Rockwell, Georgia, serif; }
+.mp-new { position: absolute; z-index: 15; left: 14px; bottom: 232px; width: 274px; background: var(--sheet); border-left: 5px solid var(--nation); box-shadow: 0 8px 22px rgb(0 0 0 / 0.5); pointer-events: auto; animation: mp-in 0.36s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes mp-in { from { opacity: 0; transform: translateX(-26px); } }
+.mp-hit { display: block; width: 100%; padding: 9px 12px 11px; text-align: left; cursor: pointer; }
+.mp-mast { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-right: 20px; padding-bottom: 5px; border-bottom: 1px solid var(--rule); }
+.mp-mast b { font: 600 13px/1.2 var(--font-sans); }
+.mp-mast i { font: 500 12px/1.2 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--fade); white-space: nowrap; }
+.mp-hit strong { display: block; margin-top: 8px; font: 700 20px/1.12 var(--head); text-wrap: balance; }
+.is-paper .mp-hit strong { font-size: 17px; line-height: 1.16; }
+.mp-sec { display: block; margin-top: 6px; font: 500 12px/1.2 var(--font-sans); color: var(--fade); }
+.mp-x { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 30px; height: 30px; color: inherit; cursor: pointer; }
+.mp-hit:focus-visible, .mp-x:focus-visible, .mp-tab:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+.mp-tab { position: absolute; z-index: 14; left: 14px; bottom: 232px; display: grid; place-items: center; width: 34px; height: 30px; background: var(--sheet); border: 1px solid var(--rule); opacity: 0.82; pointer-events: auto; cursor: pointer; }
+.mp-tab:hover { opacity: 1; }
+.mp-veil { position: absolute; inset: 0; z-index: 45; display: grid; place-items: center; padding: 66px 14px 14px; background: rgb(8 9 11 / 0.55); pointer-events: auto; }
+.mp-archive { position: relative; width: min(560px, 100%); max-height: 100%; overflow-y: auto; padding: 20px 24px 14px; background: var(--sheet); box-shadow: 0 12px 34px rgb(0 0 0 / 0.55); }
+.mp-archive .mp-x { top: 8px; right: 8px; width: 38px; height: 38px; }
+.mp-archive h2 { padding-right: 40px; font: 700 28px/1.1 var(--head); }
+.mp-note { margin-top: 6px; max-width: 58ch; font: 500 13.5px/1.42 var(--font-sans); color: var(--fade); }
+.mp-archive ol { margin-top: 14px; }
+.mp-archive li { padding: 10px 0 11px 12px; border-top: 1px solid var(--rule); border-left: 4px solid var(--nation); }
+.mp-archive time { font: 500 12px/1.2 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--fade); }
+.mp-archive h3 { margin-top: 2px; font: 700 19px/1.16 var(--head); text-wrap: balance; }
+.mp-archive.is-paper h3 { font-size: 16.5px; }
+.mp-opt { display: flex; align-items: center; gap: 8px; min-height: 44px; border-top: 1px solid var(--rule); font: 500 13px/1.3 var(--font-sans); cursor: pointer; }
+.mp-opt input { accent-color: var(--ink); width: 16px; height: 16px; }
+
+/* edição do fim: sempre papel, a folha é o que se guarda e se mostra */
+.fe-veil { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; padding: 14px; background: rgb(8 9 11 / 0.82); }
+.fe-wrap { display: flex; flex-direction: column; max-height: 100%; width: min(860px, 100%); }
+.fe-bar { display: flex; justify-content: flex-end; gap: 8px; padding-bottom: 8px; }
+.fe-sheet { --ink: #1f1a14; --fade: #61543f; --rule: rgb(31 26 20 / 0.36); overflow-y: auto; padding: 26px 34px 24px; color: var(--ink); background: linear-gradient(172deg, #e9e0c8, #ded2b3 60%, #d0c199); box-shadow: 0 18px 50px rgb(0 0 0 / 0.6); }
+.fe-sheet h1 { font: 700 clamp(28px, 6vw, 50px)/1 Besley, Rockwell, Georgia, serif; text-align: center; }
+.fe-line { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 5px 0; border-top: 1px solid var(--ink); border-bottom: 3px double var(--ink); font: 500 13px/1.3 var(--font-sans); }
+.fe-lead { font: 700 clamp(24px, 4.6vw, 38px)/1.08 Besley, Rockwell, Georgia, serif; margin: 18px 0 14px; text-wrap: balance; }
+.fe-photo { display: block; width: 100%; height: auto; }
+.fe-cap { margin: 5px 0 16px; font: 500 12.5px/1.3 var(--font-sans); color: var(--fade); }
+.fe-cols { columns: 3 210px; column-gap: 24px; column-rule: 1px solid var(--rule); }
+.fe-cols article { break-inside: avoid; padding-bottom: 14px; }
+.fe-cols time { font: 500 12px/1.2 var(--font-sans); color: var(--fade); }
+.fe-cols h3 { font: 700 17px/1.16 Besley, Rockwell, Georgia, serif; text-wrap: balance; }
+.fe-cols p, .fe-troops p { margin-top: 3px; font: 500 13.5px/1.4 var(--font-sans); }
+.fe-troops { margin-top: 8px; padding-top: 12px; border-top: 3px double var(--ink); }
+.fe-troops h2 { font: 700 21px/1.15 Besley, Rockwell, Georgia, serif; margin-bottom: 10px; }
+.fe-troops ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 24px; }
+.fe-troops li { border-left: 4px solid var(--nation); padding-left: 10px; }
+.fe-troops b { font: 700 16px/1.2 Besley, Rockwell, Georgia, serif; }
+
+@media (max-width: 1023px), (max-height: 520px) {
+  .mp-new { left: 8px; bottom: 154px; width: 226px; }
+  .mp-hit { padding: 6px 9px 8px; }
+  .mp-hit strong { font-size: 16px; margin-top: 5px; }
+  .is-paper .mp-hit strong { font-size: 14px; }
+  .mp-new .mp-sec { display: none; }
+  .mp-tab { left: 8px; bottom: 154px; width: 40px; height: 36px; }
+  .mp-veil { padding: 54px 8px 8px; }
+  .fe-sheet { padding: 16px 16px 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .mp-new { animation: none; } }

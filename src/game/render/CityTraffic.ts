@@ -20,6 +20,8 @@ import { PartBuilder } from './models/kit.ts';
 
 const LANE = 0.24;
 const LIFT = 0.07;
+/** Raio (m) em volta de um combate em que a rua se esvazia. */
+const DANGER = 24;
 const SPEED_ROAD = 1.6;
 const SPEED_HIGHWAY = 2.8;
 /** Cores comuns de carro de rua (branco, prata, cinza, preto, vermelho, azul, verde-escuro, bege). */
@@ -56,6 +58,8 @@ interface Car {
   run: number;
   gait: number;
   coat: THREE.Color;
+  /** Fugindo do combate: 1 → 0 enquanto some da rua (27/12). */
+  leaving?: number;
 }
 
 const TIRE = '#1b1c1e';
@@ -236,6 +240,8 @@ export class CityTraffic {
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly s = new THREE.Vector3(1, 1, 1);
+  private readonly shrink = new THREE.Vector3();
+  private scan = 0;
   private readonly p = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
   /** Rodas (borracha e ferro) e cavalos da Grande Guerra, em lote; null no jogo normal. */
@@ -299,6 +305,19 @@ export class CityTraffic {
     this.target = Math.min(this.max, Math.round(roads * 0.08 + homes * 0.35 + lots * 0.5));
   }
 
+  /** Lugares com combate (27/12): os carros dali somem da rua e nenhum novo aparece até o perigo passar. */
+  private danger: readonly { x: number; y: number }[] = [];
+
+  setDanger(at: readonly { x: number; y: number }[]): void {
+    this.danger = at;
+  }
+
+  private unsafe(i: number): boolean {
+    if (!this.danger.length) return false;
+    const c = this.center(i, this.a);
+    return this.danger.some((d) => (d.x - c.x) ** 2 + (d.y - c.y) ** 2 < DANGER * DANGER);
+  }
+
   private exits(i: number): number[] {
     const W = this.width;
     const x = i % W;
@@ -318,6 +337,7 @@ export class CityTraffic {
   private spawn(): void {
     if (!this.roads.length) return;
     const from = this.roads[Math.floor(this.rng.next() * this.roads.length)]!;
+    if (this.unsafe(from)) return;
     const ex = this.exits(from);
     const to = ex[Math.floor(this.rng.next() * ex.length)]!;
     const r = this.rng.next();
@@ -349,7 +369,7 @@ export class CityTraffic {
   /** Rodas girando com o caminho andado e o cavalo a trote (`horseGait.ts`), a partir da matriz do carro no chão. */
   private drawRig(c: Car, rig: StreetRig, dist: number, v: number): void {
     const st = this.street!;
-    const K = this.scale;
+    const K = this.scale * (c.leaving === undefined ? 1 : Math.max(0.01, c.leaving));
     const kind = rig.iron ? 1 : 0;
     c.run += dist / K;
     this.root.compose(this.p, this.q, this.k.set(K, K, K));
@@ -388,9 +408,17 @@ export class CityTraffic {
     if (this.cars.length < this.target) this.spawn();
     else if (this.cars.length > this.target) this.cars.pop();
     const counts = [0, 0, 0, 0];
+    if (this.danger.length) {
+      // um por quadro sai da conta: a verificação é de um carro só, não de todos
+      const k = this.scan++ % Math.max(1, this.cars.length);
+      const c = this.cars[k];
+      if (c && !c.leaving && this.unsafe(c.from)) c.leaving = 1;
+    }
+    if (this.cars.some((c) => c.leaving !== undefined && c.leaving <= 0)) this.cars = this.cars.filter((c) => c.leaving === undefined || c.leaving > 0);
     for (const c of this.cars) {
+      if (c.leaving !== undefined) c.leaving -= dt * 1.6;
       const hw = this.highways.has(c.from) && this.highways.has(c.to);
-      const v = c.speed * (hw ? SPEED_HIGHWAY : SPEED_ROAD);
+      const v = (c.leaving === undefined ? 1 : 1.7) * c.speed * (hw ? SPEED_HIGHWAY : SPEED_ROAD);
       c.t += (dt * v) / c.len;
       while (c.t >= 1) {
         c.t -= 1;
@@ -421,7 +449,7 @@ export class CityTraffic {
       const mesh = this.meshes[k]!;
       this.p.set(x, this.heightAt(x, z) + LIFT, z);
       this.q.setFromAxisAngle(this.up, c.heading);
-      this.m.compose(this.p, this.q, this.s);
+      this.m.compose(this.p, this.q, c.leaving === undefined ? this.s : this.shrink.setScalar(Math.max(0.01, c.leaving)));
       mesh.paint.setMatrixAt(n, this.m);
       mesh.trim.setMatrixAt(n, this.m);
       mesh.glass.setMatrixAt(n, this.m);

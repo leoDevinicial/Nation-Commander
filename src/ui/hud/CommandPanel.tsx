@@ -1,3 +1,4 @@
+import { LegendFeats, LegendName, RealHistory } from '../chronicle/LegendCard.tsx';
 import { epochOf } from '../../../shared/data/greatWar.ts';
 import { useState } from 'react';
 import { SPRING } from '../../../shared/sim/spring.ts';
@@ -1261,10 +1262,12 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
     return (
       <div>
         <div className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
-          {unitName(u.type)}
+          <LegendName id={u.id}>{unitName(u.type)}</LegendName>
           {def.crew !== 0 && <span className="text-[10px] font-normal text-ink-400">{equipmentTag(u.type, u.mods, isGreatWarMatch())}</span>}
         </div>
         <HpLine hp={u.hp} max={u.maxHp} />
+        <LegendFeats id={u.id} />
+        <RealHistory unit={u.type} />
         {u.refit && (
           <div className="mt-1 text-xs text-brass-400">
             Em modernização: {modText(u.refit.mod, isGreatWarMatch()).label} — {Math.round(u.refit.progress * 100)}% (parada na instalação)

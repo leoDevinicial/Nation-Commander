@@ -11,6 +11,7 @@ import { screenAfterLogin } from '../ui/manual.ts';
 import { applyNationalMessage, useNationalStore } from '../state/useNationalStore.ts';
 import { applyOpsMessage, useOpsStore } from '../state/useOpsStore.ts';
 import { onRankMessage, useRankStore } from '../state/useRankStore.ts';
+import { useChronicleStore } from '../state/useChronicleStore.ts';
 import { useTutorialStore } from '../state/useTutorialStore.ts';
 import { useSavedStore } from '../state/useSavedStore.ts';
 import { onTournamentInfo, serverKnowsTournament, useTournamentStore } from '../state/useTournamentStore.ts';
@@ -101,6 +102,7 @@ export function wireGameClient(): void {
         if (app.match?.seed !== msg.match.seed) {
           useNationalStore.getState().reset();
           useOpsStore.getState().reset();
+          useChronicleStore.getState().reset();
           useRankStore.setState({ gain: null });
         }
         if (msg.match.mode !== 'tutorial') useTutorialStore.getState().set(null);
@@ -114,6 +116,12 @@ export function wireGameClient(): void {
         useAppStore.setState({ match: turned ? withCountries(app.match!, msg.match.players, msg.match.epochSince) : same ? app.match : msg.match, matchEnd: null, screen: 'game' });
         break;
       }
+      case 'news':
+        useChronicleStore.getState().onNews(msg.facts, msg.all === true);
+        break;
+      case 'legends':
+        useChronicleStore.getState().onLegends(msg.list, msg.all === true);
+        break;
       case 'tutorial':
         useTutorialStore.getState().set(msg.view);
         break;

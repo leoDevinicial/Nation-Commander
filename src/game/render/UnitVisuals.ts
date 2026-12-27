@@ -15,6 +15,7 @@ import { bend, DrapeData, LOOSE, plumbAngle, SoldierDrape, thighAngle } from './
 import { BOLT_DELAY, boltGrip, boltHand, boltOpen } from './boltCycle.ts';
 import { footAt, gaitFor, hipReach, smoothstep, solveLeg, spring, type FootPose, type Gait, type LegAngles } from './squadGait.ts';
 import type { ModId } from '../../../shared/sim/modernization.ts';
+import { Pennant } from './pennant.ts';
 import { factionColor, sharedGeometry, sharedMaterial } from './palette.ts';
 import type { TrackMarks } from './TrackMarks.ts';
 import type { SandField } from './sandField.ts';
@@ -697,6 +698,21 @@ export class UnitVisual {
     badge.quaternion.copy(camera.quaternion);
     this.group.getWorldQuaternion(tmpQ);
     badge.quaternion.premultiply(tmpQ.invert());
+  }
+
+  /** Tropa com história (27/12, `docs/DIARIO_DA_PARTIDA.md`): flâmula com uma faixa por feito. */
+  private pennant: Pennant | null = null;
+
+  setHonours(feats: number, now: number, camYaw: number): void {
+    if (!feats && !this.pennant) return;
+    if (!this.pennant) {
+      const def = UNITS[this.type];
+      if (def.armor !== 'vehicle' && !def.naval) return;
+      this.pennant = new Pennant(this.modelKey, this.model, this.owner, !!def.naval);
+      this.body.add(this.pennant.group);
+    }
+    this.pennant.setFeats(feats);
+    this.pennant.wave(now, this.drawnFacing, camYaw);
   }
 
   /** Casulo de foguetes articulado (lança-foguetes) e sua elevação atual. */

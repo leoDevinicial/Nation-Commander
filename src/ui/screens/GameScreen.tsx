@@ -7,6 +7,7 @@ import { turnsByTime } from '../../../shared/sim/epochClock.ts';
 import { useSettingsStore } from '../../state/useSettingsStore.ts';
 import { PROFILES, resolveFx } from '../../lib/graphics.ts';
 import { CommandPanel } from '../hud/CommandPanel.tsx';
+import { MatchPaper } from '../chronicle/MatchPaper.tsx';
 import { EventLog } from '../hud/EventLog.tsx';
 import { Minimap } from '../hud/Minimap.tsx';
 import { WorldAlerts } from '../hud/WorldAlerts.tsx';
@@ -392,6 +393,7 @@ export function GameScreen() {
               <EpochTurn />
             </Suspense>
           )}
+          {match.mode !== 'tutorial' && <MatchPaper epoch={epoch} quiet={globeOpen || nationalOpen || battleActive || turning || matchEnd !== null} />}
           <EventLog />
           <WorldAlerts />
           <SuspendVote />
