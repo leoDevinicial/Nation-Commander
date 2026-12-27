@@ -91,7 +91,7 @@ export const SKIRMISH_TEXT = {
     { title: 'Última onda', text: 'É tudo o que eles têm. Não deixe passar.' },
   ],
   rest: { title: 'Linha mantida', text: 'Reagrupe. A próxima onda já está a caminho.' },
-  push: { title: 'Contra-ataque', text: 'Os caças abriram caminho. Tome o posto avançado.' },
+  push: { title: 'Contra-ataque', text: 'Os caças abrem caminho. Tome o posto avançado.' },
   finish: { title: 'Ataque final', text: 'O caminho está aberto. Derrube o Centro de Comando deles.' },
   news: { reward: 'Reforços chegaram', column: 'Uma coluna blindada chegou', rescue: 'Socorro chegou à base' },
 } as const;

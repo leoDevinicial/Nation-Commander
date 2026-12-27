@@ -5257,7 +5257,7 @@ export const EN: Dict = {
   "Linha mantida": "Line held",
   "Reagrupe. A próxima onda já está a caminho.": "Regroup. The next wave is already on its way.",
   "Contra-ataque": "Counterattack",
-  "Os caças abriram caminho. Tome o posto avançado.": "Fighters opened the way. Take the outpost.",
+  "Os caças abrem caminho. Tome o posto avançado.": "Your fighters are clearing the way. Take the outpost.",
   "Ataque final": "Final assault",
   "O caminho está aberto. Derrube o Centro de Comando deles.": "The way is open. Bring down their Command Center.",
   "Reforços chegaram": "Reinforcements have arrived",

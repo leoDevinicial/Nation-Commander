@@ -5015,7 +5015,7 @@ export const ES: Dict = {
   "Linha mantida": "Línea mantenida",
   "Reagrupe. A próxima onda já está a caminho.": "Reagrúpate. La próxima oleada ya está en camino.",
   "Contra-ataque": "Contraataque",
-  "Os caças abriram caminho. Tome o posto avançado.": "Los cazas abrieron el camino. Toma el puesto avanzado.",
+  "Os caças abrem caminho. Tome o posto avançado.": "Los cazas abren camino. Toma el puesto avanzado.",
   "Ataque final": "Asalto final",
   "O caminho está aberto. Derrube o Centro de Comando deles.": "El camino está abierto. Derriba su Centro de Mando.",
   "Reforços chegaram": "Llegaron refuerzos",

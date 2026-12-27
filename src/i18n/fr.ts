@@ -5275,7 +5275,7 @@ export const FR: Dict = {
   "Linha mantida": "Ligne tenue",
   "Reagrupe. A próxima onda já está a caminho.": "Regroupez-vous. La prochaine vague est déjà en route.",
   "Contra-ataque": "Contre-attaque",
-  "Os caças abriram caminho. Tome o posto avançado.": "Les chasseurs ont ouvert la voie. Prenez l'avant-poste.",
+  "Os caças abrem caminho. Tome o posto avançado.": "Les chasseurs ouvrent la voie. Prenez l'avant-poste.",
   "Ataque final": "Assaut final",
   "O caminho está aberto. Derrube o Centro de Comando deles.": "La voie est libre. Abattez leur Centre de commandement.",
   "Reforços chegaram": "Des renforts sont arrivés",
