@@ -1,6 +1,11 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.4.1',
+    date: '27/12/2026',
+    items: ["No celular deitado, a placa de vida das tropas ficou menor e sobra mais mapa."],
+  },
+  {
     version: '3.4.0',
     date: '27/12/2026',
     title: 'Diário da Partida',

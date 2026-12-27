@@ -302,6 +302,9 @@ export const CONSOLE_SKIN: PlateSkin = {
   ready: () => fontsReady,
 };
 
+/** Largura da placa em px: menor no celular, em pé ou deitado (a tela deitada é larga, mas baixa). */
+export const plateWidth = (w: number, h: number): number => (w < 700 || h < 500 ? 196 : 246);
+
 /** Uma placa: quad em espaço de tela com o canvas do quadro e a barra no shader. */
 export class UnitPlate {
   readonly mesh: THREE.Mesh;

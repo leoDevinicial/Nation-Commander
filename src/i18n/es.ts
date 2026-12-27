@@ -5001,6 +5001,7 @@ export const ES: Dict = {
   "Mostrar o jornal da partida ao lado do minimapa": "Mostrar el periódico de la partida junto al minimapa",
   "Diário da Partida": "Diario de la Partida",
   "Great Wars: a placa de vida ganhou o instrumento de cada época. Veículos e navios mostram a vida num velocímetro antigo, com ponteiro e hodômetro; as tropas a pé, num tubo de vidro em 1914 e em lâmpadas em 1939.": "Great Wars: la placa de vida usa ahora un instrumento de cada época. Los vehículos y barcos muestran la vida en un velocímetro antiguo, con aguja y odómetro; las tropas a pie, en un tubo de vidrio en 1914 y en lámparas en 1939.",
+  "No celular deitado, a placa de vida das tropas ficou menor e sobra mais mapa.": "En el móvil en horizontal, la placa de vida de las tropas es más pequeña y deja ver más mapa.",
   "Música do menu": "Música del menú",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "Música propia en el menú, compuesta para Nations Commander: piano, violonchelo y una percusión lenta que marca las iniciales N C en código Morse.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "Botón en la parte superior del menú para activar y desactivar la música. El volumen es el mismo de la música en Configuración.",

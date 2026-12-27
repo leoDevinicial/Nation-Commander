@@ -5243,6 +5243,7 @@ export const EN: Dict = {
   "Mostrar o jornal da partida ao lado do minimapa": "Show the match newspaper beside the minimap",
   "Diário da Partida": "Match Dispatch",
   "Great Wars: a placa de vida ganhou o instrumento de cada época. Veículos e navios mostram a vida num velocímetro antigo, com ponteiro e hodômetro; as tropas a pé, num tubo de vidro em 1914 e em lâmpadas em 1939.": "Great Wars: the health plate now uses an instrument from each era. Vehicles and ships show health on an old speedometer, with a needle and an odometer; troops on foot, on a glass tube in 1914 and on lamps in 1939.",
+  "No celular deitado, a placa de vida das tropas ficou menor e sobra mais mapa.": "On phones held sideways, the unit health plate is smaller, leaving more of the map in view.",
   "Música do menu": "Menu music",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "The menu has its own music, composed for Nations Commander: piano, cello and slow percussion that taps out the initials N C in Morse code.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "A button at the top of the menu turns the music on and off. It uses the same music volume as in Settings.",

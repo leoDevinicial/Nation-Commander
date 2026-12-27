@@ -23,7 +23,7 @@ import { perfProbe } from '../lib/perfProbe.ts';
 import { gfxEvents } from '../lib/clientDiag.ts';
 import { layerMeshes, BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
 import { releaseThumbnails, renderThumbnails, unitIcon } from './render/Thumbnails.ts';
-import { CONSOLE_SKIN, UnitPlate } from './render/UnitPlate.ts';
+import { CONSOLE_SKIN, UnitPlate, plateWidth } from './render/UnitPlate.ts';
 import { epochPlate } from './render/plateDial.ts';
 import { healthBarEra } from './render/HealthBar.ts';
 import { factionColor } from './render/palette.ts';
@@ -6183,8 +6183,8 @@ export class GameRuntime {
       const same = plates.filter((q) => q.skin === skin);
       let p = same.find((q) => !q.wanted && q.alpha === 0);
       if (!p && same.length < 4) {
-        const w = this.renderer.domElement.clientWidth || 1;
-        p = new UnitPlate(w < 700 ? 196 : 246, Math.min(2.5, window.devicePixelRatio || 1), skin);
+        const el = this.renderer.domElement;
+        p = new UnitPlate(plateWidth(el.clientWidth, el.clientHeight), Math.min(2.5, window.devicePixelRatio || 1), skin);
         plates.push(p);
         this.scene.add(p.mesh);
       }

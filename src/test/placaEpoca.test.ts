@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BRASS_SKIN, STEEL_SKIN } from '../game/render/plateEpoch.ts';
 import { DIAL_1914, DIAL_1939, epochPlate } from '../game/render/plateDial.ts';
-import { CONSOLE_SKIN } from '../game/render/UnitPlate.ts';
+import { CONSOLE_SKIN, plateWidth } from '../game/render/UnitPlate.ts';
 
 /** Placas da Grande Guerra (27/12): cada guerra com o próprio instrumento, na mesma leitura da placa normal. */
 describe('placas da Grande Guerra', () => {
@@ -21,6 +21,13 @@ describe('placas da Grande Guerra', () => {
       expect(s.bar.y0).toBeGreaterThan(0);
       expect(s.bar.y1).toBeLessThan(s.h);
     }
+  });
+
+  it('no celular a placa é menor, em pé e deitado', () => {
+    expect(plateWidth(390, 844)).toBe(196);
+    expect(plateWidth(844, 390)).toBe(196);
+    expect(plateWidth(1280, 720)).toBe(246);
+    expect(plateWidth(1024, 768)).toBe(246);
   });
 
   it('veículos e navios usam o velocímetro; quem anda a pé fica com o instrumento da época', () => {
