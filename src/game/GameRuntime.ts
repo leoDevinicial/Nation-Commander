@@ -1,5 +1,6 @@
 import { buildingName, isGreatWarMatch, unitName } from '../ui/epoch/arsenal.ts';
 import { APC_BURST, BAR_FIRE, DEPTH_CHARGE, MG_BURST, SHOT_SPEED, TORPEDO_SECONDS } from '../../shared/sim/ballistics.ts';
+import { keepSame } from './keepSame';
 import { lotStrideOf } from './render/ZoneLayers.ts';
 import * as THREE from 'three';
 import type { GameSpeed, MatchStartInfo, ServerMessage } from '../../shared/protocol.ts';
@@ -4004,30 +4005,32 @@ export class GameRuntime {
       ownCounts[t.snap.type] = (ownCounts[t.snap.type] ?? 0) + 1;
       if (t.snap.launch) spaceLaunch = { id: t.snap.id, ...t.snap.launch };
     }
-    const prevTypes = useHudStore.getState().ownBuildingTypes;
-    const prevCounts = useHudStore.getState().ownBuildingCounts;
+    // o que não mudou volta com a mesma referência: só o painel que tem novidade se refaz (3.5.1)
+    const hud = useHudStore.getState();
+    const prevTypes = hud.ownBuildingTypes;
+    const prevCounts = hud.ownBuildingCounts;
     const countKeys = Object.keys(ownCounts) as BuildingType[];
     const sameCounts = countKeys.length === Object.keys(prevCounts).length && countKeys.every((k) => prevCounts[k] === ownCounts[k]);
     useHudStore.getState().set({
       tick: s.tick,
       players: s.players,
-      production,
+      production: keepSame(hud.production, production),
       // o conjunto só troca quando muda (o menu de construção não renderiza à toa)
       ownBuildingTypes: prevTypes.size === ownTypes.size && [...ownTypes].every((t) => prevTypes.has(t)) ? prevTypes : ownTypes,
       ownBuildingCounts: sameCounts ? prevCounts : ownCounts,
-      spaceLaunch,
+      spaceLaunch: keepSame(hud.spaceLaunch, spaceLaunch),
       paused: this.paused,
       pausedBy: this.pausedBy,
       speed: this.speed,
-      selectedUnits,
-      selectedBuilding,
-      inspected,
-      selectedCitizens: this.citizens.selectionInfo(),
+      selectedUnits: keepSame(hud.selectedUnits, selectedUnits),
+      selectedBuilding: keepSame(hud.selectedBuilding, selectedBuilding),
+      inspected: keepSame(hud.inspected, inspected),
+      selectedCitizens: keepSame(hud.selectedCitizens, this.citizens.selectionInfo()),
       mode: this.mode,
       fps: this.fps,
       sandbox: s.sandbox ?? null,
       closeUp: this.cameraCtl.closeUp,
-      spring: s.spring ?? null,
+      spring: keepSame(hud.spring, s.spring ?? null),
       truceUntil: s.truceUntil ?? null,
     });
   }

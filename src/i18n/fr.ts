@@ -5299,6 +5299,8 @@ export const FR: Dict = {
   "unidades": "unités",
   "Batalha Rápida: uma batalha curta com a base e as tropas já prontas. Segure quatro ondas, contra-ataque e derrube o Centro de Comando inimigo, em menos de 10 minutos. Está no menu e não conta para patente nem ranking.": "Bataille rapide : une bataille courte, base et troupes déjà prêtes. Tenez face à quatre vagues, ripostez et abattez le Centre de commandement ennemi, en moins de 10 minutes. Elle est dans le menu et ne compte ni pour le grade ni pour le classement.",
   "Em inglês, espanhol e francês, os nomes das tropas selecionadas agora aparecem traduzidos no painel.": "En anglais, espagnol et français, les noms des troupes sélectionnées sont maintenant traduits dans le panneau.",
+  "Com tropas ou um prédio selecionado, o painel pesa menos no processador: ele só se refaz quando algo muda.":
+    "Avec des troupes ou un bâtiment sélectionné, le panneau sollicite moins le processeur : il ne se met à jour que lorsque quelque chose change.",
   "Música do menu": "Musique du menu",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "Le menu a sa propre musique, composée pour Nations Commander : piano, violoncelle et une percussion lente qui frappe les initiales N C en code Morse.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "Un bouton en haut du menu active ou coupe la musique. Le volume est celui de la musique dans les Paramètres.",

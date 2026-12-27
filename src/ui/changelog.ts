@@ -1,6 +1,11 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.5.1',
+    date: '27/12/2026',
+    items: ["Com tropas ou um prédio selecionado, o painel pesa menos no processador: ele só se refaz quando algo muda."],
+  },
+  {
     version: '3.5.0',
     date: '27/12/2026',
     title: 'Batalha Rápida',

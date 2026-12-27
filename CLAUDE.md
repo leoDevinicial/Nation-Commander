@@ -388,6 +388,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Tempo de resposta: painel no quadro da seleção e da resposta à ordem (`selectionChanged`, `hudEagerUntil`), prévia da obra pedida até ela chegar (`placed`), roda em `zoomStep`.
   3.3.2 ("Quadro leve" no doc): matrizes só do que está visível (`render/worldMatrices.ts`; de objeto escondido, ler `matrixWorld` só depois de `updateWorldMatrix`), lotes que reenviam só o que mudou
   e têm esfera própria (`laneBounds.ts`), câmera do teclado com arranque macio (`CameraController.drive`) e anel que pulsa na ordem (`ackOrder`).
+  3.5.1: o que vai para os painéis passa por `keepSame` (mesma referência se nada mudou); painel que lê o runtime assina o `tick`.
 - Grande Guerra (1914–1945, `docs/GRANDE_GUERRA_INTERFACE.md`, 22/12): publicado em 26/12 (3.0.0, "Great Wars"); 23/12: opção **Época** na sala, com os 24 países
   de 1914 jogáveis (`Room.epoch`; código por etapa `W1-DEU`/`W2-SUN`, `greatWarId`; dados em `shared/data/greatWarPlay.ts`; sem avanço de era, `Simulation.maxEra`);
   tropas e prédios ainda são os de hoje. Interface em (`src/ui/epoch/`, pele em `epoch.css` sob `[data-epoch]`, mapa-múndi de 1914/1939, 24 países em `shared/data/greatWar.ts`, capitais em `CAPITALS`; ninguém começa anexado, `FREE_IN_GAME`). Nunca símbolo em tropa,

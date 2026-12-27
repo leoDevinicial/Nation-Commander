@@ -1,6 +1,6 @@
 import { LegendFeats, LegendName, RealHistory } from '../chronicle/LegendCard.tsx';
 import { epochOf } from '../../../shared/data/greatWar.ts';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { SPRING } from '../../../shared/sim/spring.ts';
 import { ARCH, ARCH_LABEL, ARCH_STYLE_LABEL, ARCH_STYLE_UNLOCK, archCap, type ArchStage } from '../../../shared/sim/architecture.ts';
 import { RANK_DAMAGE, RANK_HP, RANKS } from '../../../shared/sim/veterancy.ts';
@@ -154,6 +154,8 @@ const ACTIVITY: Record<string, string> = {
 };
 
 export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
+  // o corpo do painel também lê o runtime (planos de melhoria, ogivas): acompanha cada atualização do servidor
+  useHudStore((s) => s.tick);
   const units = useHudStore((s) => s.selectedUnits);
   // Batalha Rápida: poucas ordens, painel só da altura delas
   const skirmish = useSkirmishStore((s) => s.view !== null);
@@ -276,7 +278,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
           )}
           {mode.kind === 'attack_road' && <ModeHint title="Atacar estrada" text={`${touch ? 'Toque' : 'Clique'} numa célula de estrada ou rodovia inimiga à vista. As tropas vão até lá e destroem o asfalto (estrada: ${ROAD.hp} de vida; rodovia: ${HIGHWAY.hp}).`} />}
           {mode.kind === 'attack_move' && <ModeHint title="Avançar atacando" text={`${touch ? 'Toque' : 'Clique'} no destino. As unidades atacam o que encontrarem pelo caminho.`} />}
-          {mode.kind === 'normal' && units.length > 0 && <UnitsInfo units={units} />}
+          {mode.kind === 'normal' && units.length > 0 && <UnitsInfo units={units} war={greatWar} />}
           {mode.kind === 'normal' && units.length === 0 && building && <BuildingInfo b={building} runtime={runtime} />}
           {mode.kind === 'normal' && units.length === 0 && !building && citizens && <CitizensInfo sel={citizens} touch={touch} />}
           {mode.kind === 'normal' && units.length === 0 && !building && !citizens && inspected && (
@@ -1282,7 +1284,8 @@ function CargoInfo({ cargo, capacity }: { cargo: UnitType[]; capacity: { infantr
   );
 }
 
-function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['selectedUnits'] }) {
+/** Só se refaz quando a seleção muda (3.5.1). `war`: na virada de 1914 para 1939 os nomes mudam com a mesma seleção. */
+const UnitsInfo = memo(function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['selectedUnits']; war: number }) {
   if (units.length === 1) {
     const u = units[0]!;
     const def = UNITS[u.type];
@@ -1399,7 +1402,7 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
       </div>
     </div>
   );
-}
+});
 
 /** Linha de atributo: valor atual, base e de onde veio a diferença. */
 function FragmentStat({ label, base, value, unit, sources }: { label: string; base: number; value: number; unit: string; sources: { label: string; tech: string; text: string }[] }) {

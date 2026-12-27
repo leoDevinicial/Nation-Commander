@@ -86,3 +86,11 @@ snapshot custa pouco (1 a 4 ms); o peso está nas ~300 chamadas de desenho por p
 
 Sobra para o futuro: menos chamadas de desenho (127 lotes usam só 13 materiais). Pediria desenho múltiplo (`BatchedMesh`), que muda os shaders de
 todos os modelos e só dá para julgar em placa de vídeo de verdade.
+
+## Painel sem trabalho à toa (3.5.1)
+
+- `publishHud` entregava listas e objetos novos a cada atualização, mesmo iguais, e os painéis se refaziam. Agora `keepSame` (`src/game/keepSame.ts`)
+  devolve a referência antiga quando o conteúdo é o mesmo, e a ficha das tropas (`UnitsInfo`) é `memo`.
+- O corpo do `CommandPanel` lê o runtime (planos de melhoria, ogivas) e por isso assina o `tick`: painel novo que leia o runtime precisa do mesmo.
+- Medida (versão de desenvolvimento, 150 atualizações por rodada): com tropas selecionadas, de 1,3–1,9 ms para 1,0–1,5 ms por atualização. Sem seleção, igual (~0,57 ms).
+- Não muda o FPS médio nem a imagem. Teste em `src/test/painelSemRefazer.test.ts`.
