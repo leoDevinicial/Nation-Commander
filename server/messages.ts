@@ -188,6 +188,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return { t: 'saved_list' };
     case 'tournament':
       return { t: 'tournament' };
+    case 'rank':
+      return { t: 'rank' };
     case 'tournament_signup':
       return typeof data.on === 'boolean' ? { t: 'tournament_signup', on: data.on } : null;
     case 'tournament_enter':

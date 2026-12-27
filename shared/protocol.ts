@@ -3,6 +3,7 @@ import type { RoomEpoch } from './data/countries.ts';
 import type { NationColorId } from './colors.ts';
 import type { GemNode } from './sim/types.ts';
 import type { TournamentInfo } from './tournament.ts';
+import type { RankGain, RankView } from './rank.ts';
 import type { TutorialFact, TutorialView } from './tutorial/script.ts';
 import type { Command } from './sim/commands.ts';
 import type { MatchReport } from './sim/report.ts';
@@ -131,6 +132,8 @@ export interface RoomPlayerInfo {
   color?: NationColorId;
   /** A cor foi escolhida (não é a automática): as outras nações não podem pegá-la. */
   colorPicked?: true;
+  /** Patente da conta (27/12, `shared/rank.ts`, 0 a 25). Ausente para bots e convidados. */
+  rank?: number;
 }
 
 export interface RoomInfo {
@@ -176,6 +179,8 @@ export interface PublicRoomSummary {
   epoch?: RoomEpoch;
   /** Países já escolhidos (bandeiras na lista). */
   countries: string[];
+  /** Patentes dos jogadores com conta que já estão na sala (27/12). */
+  ranks?: number[];
 }
 
 export interface MatchStartInfo {
@@ -319,7 +324,9 @@ export type ClientMessage =
    */
   | { t: 'tournament' }
   | { t: 'tournament_signup'; on: boolean }
-  | { t: 'tournament_enter'; countryId: string };
+  | { t: 'tournament_enter'; countryId: string }
+  /** Patente (27/12): pede a própria, em dia (o servidor também a manda sozinho na entrada e no fim da partida). */
+  | { t: 'rank' };
 
 /** Partida salva para continuar depois (lista do menu). */
 export interface SavedMatchInfo {
@@ -380,6 +387,8 @@ export type ServerMessage =
   | { t: 'saved_invite'; code: string; by: string }
   /** Torneio diário (07/12): o estado para este jogador (pedido, mudança na lista ou abertura da sala). */
   | { t: 'tournament'; info: TournamentInfo }
+  /** Patente do próprio jogador (27/12); `view` nulo para convidado. `gain`: o que a partida que acabou rendeu. */
+  | { t: 'rank'; view: RankView | null; gain?: RankGain }
   | { t: 'feedback_ok' }
   /** Resultado da partida local recebido (o navegador apaga a cópia guardada). */
   | { t: 'local_match_ok'; id: string }

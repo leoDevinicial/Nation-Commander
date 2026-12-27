@@ -1,6 +1,40 @@
-# Patentes do jogador (conceito, 27/12)
+# Patentes do jogador (27/12)
 
-**Estado: só desenho. Nada disto está no jogo.** Imagens em `docs/patentes/` (`00-quadro.jpg` tem todas).
+**Estado: no jogo, na branch de trabalho; ainda não publicado.** Pranchas em `docs/patentes/` (`00-quadro.jpg` tem todas).
+
+## Como funciona
+Quem conta é o servidor, sempre. Os números estão em `RANK_RULES` (`shared/rank.ts`); do primeiro ao último degrau são 8.470 de experiência, umas 120 partidas.
+- **Conta:** partida online de 5 minutos ou mais entre pessoas com conta em lados opostos, com jogo de verdade dos dois lados (5 obras ou tropas). Contra a IA,
+  local, tutorial e Sandbox não contam.
+- **Presença:** 40, ganhando ou perdendo. Quem sai antes leva pela parte que ficou (cheio aos 20 min). Quem foi derrotado leva tudo.
+- **Vitória:** 120 × (1 − chance de vencer). Num duelo igual são 60; contra alguém muito mais forte, perto de 120; contra iniciante, quase nada. A chance vem de um
+  nível de habilidade só do servidor (`skillAfter`), que nunca aparece nem vai ao cliente. Vencer sempre a mesma pessoa rende cada vez menos.
+- **Nunca cai.** O valor de cada partida fica gravado com ela (`matches.report.rank`): mudar uma regra depois não tira nada de ninguém.
+- **Partidas antigas contam:** o servidor refaz a conta das que já estavam no banco.
+
+## Cuidado com quem tem dificuldade de parar
+- **Descanso:** em 18 horas, três partidas valem inteiras, a quarta metade e as outras nada. Jogar sem parar não adianta, e a tela diz isso com calma.
+- Sem missão diária, sequência de dias, horário de bônus, sorteio, compra, contagem regressiva, "falta pouco" ou aviso para voltar. Faltar não custa nada.
+- O único bônus é o do torneio diário (metade a mais, fora da conta do descanso).
+- **Esconder:** `showRank` nas Configurações (e na tela da patente) tira as patentes do menu, das salas e do fim da partida. A experiência segue contando.
+- A estrada acaba em Nations Commander: não há contagem infinita depois do topo.
+
+## Na tela
+| Onde | O quê |
+|---|---|
+| Menu, ao lado do Multijogador (`RankPlaque`) | Insígnia, nome e barra. Fica junto do botão onde a patente se ganha e aparece sem rolar no computador e no celular |
+| Tela Patente (`RankScreen`) | Insígnia grande, próxima, estado do descanso, as 26, regras e últimas partidas |
+| Fim da partida (`RankResult`) | Quanto rendeu e por quê; a barra corre e a insígnia nova aparece. Quando não conta, uma frase diz o motivo |
+| Lobby e lista de salas (`RankIcon`) | Ícone pequeno próprio (a insígnia vira borrão abaixo de 40 px). Salas do nível do jogador vêm antes; nenhuma é fechada a ninguém |
+
+Não há fila de partidas (a comunidade ainda é pequena): "adversários do seu nível" é a ordem e a marca nas salas públicas. As salas do torneio não mudaram.
+
+## Onde está no código
+- `shared/rank.ts`: patentes, regras e contas puras (`awardFor`, `rankProgress`, `roomFit`). Testes em `shared/test/rank.test.ts`.
+- `server/ranks.ts`: `RankBook` (lê as partidas do banco e refaz a conta) e `rankDesk` (o que a sala usa). Sem migração. Testes em `server/ranks.test.ts`.
+- `Room.settleRanks` calcula antes de gravar; mensagem `rank` leva só a patente da própria conexão. Partida que o banco não gravou volta com `unsaved`.
+- `src/ui/ranks/` (textos em `lore.ts`), `src/state/useRankStore.ts`, imagens em `public/patentes/`. Teste em `src/test/patentes.test.ts`.
+- Falta ver com o banco de verdade depois de publicar: a leitura das partidas (`supabaseRankBackend`) só foi testada com um banco de mentira.
 
 ## As 26 patentes
 | Nº | Patente | Metal | Do jogo | O que muda no grau |
@@ -27,8 +61,8 @@ O furo aparece aberto na Sentinela, no Guardião, na Vestfália, no Soberano e n
 - A patente não cai. Nomes sérios, ligados ao jogo, às músicas e à diplomacia; não homenageiam jogadores.
 - O grau muda a insígnia de forma singela (mesma silhueta, um detalhe) e aparece nos frisos da plaqueta.
 - Quanto maior a patente, mais experientes os adversários.
-- Sugerido, ainda sem confirmação: patente só de prestígio (sem vantagem na partida), medalhas para o jogo solo, nível de habilidade
-  escondido para escolher adversários e quantas partidas cada patente pede.
+- Patente só de prestígio, sem vantagem na partida.
+- Ideia guardada, sem decisão: medalhas para o jogo solo.
 
 ## Como refazer as imagens
 Os modelos vêm do próprio código do jogo; o metal e a luz são do Blender (Cycles, em Python).
@@ -38,6 +72,6 @@ Os modelos vêm do próprio código do jogo; o metal e a luz são do Blender (Cy
    (~20 min em 4 núcleos, dividindo os ids em 4 processos; prévia: `460 16`).
 4. `python scripts/patentes/brilho.py <saida> <pronto>` (halo da brasa) e `node scripts/patentes/pranchas.mjs <pronto> <pranchas>`.
 
-As insígnias soltas, com fundo transparente (960 px), estão em `docs/patentes/insignias/`.
+As insígnias soltas, com fundo transparente (960 px), estão em `docs/patentes/insignias/`; as do jogo (`public/patentes/`, 560 e 176 px em WebP) saem delas.
 
 Sem bandeira nem símbolo de exército real, como no resto do jogo.

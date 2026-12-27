@@ -6,6 +6,11 @@ import { MAP_TYPE_INFO } from '../../../shared/sim/matchMap.ts';
 import { gameClient } from '../../net/client.ts';
 import { preferredCountry } from '../../app/session.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
+import { useRankStore } from '../../state/useRankStore.ts';
+import { useSettingsStore } from '../../state/useSettingsStore.ts';
+import { rankProgress, roomFit } from '../../../shared/rank.ts';
+import { FIT } from '../ranks/lore.ts';
+import { RankIcon } from '../ranks/RankIcon.tsx';
 import { Shell } from '../components/Shell.tsx';
 import { autoFullscreen } from '../components/FullscreenButton.tsx';
 import { REGIONS, multiRegion } from '../../net/regionState.ts';
@@ -48,6 +53,10 @@ export function RoomsScreen() {
   const [selected, setSelected] = useState<string | null>(null);
   const [remote, setRemote] = useState<PublicRoomSummary[]>([]);
 
+  // patentes (27/12): as salas do nível do jogador vêm primeiro; nenhuma fica fechada a ninguém
+  const showRank = useSettingsStore((s) => s.showRank);
+  const mine = useRankStore((s) => (s.view ? rankProgress(s.view.exp).rank.index : null));
+
   const ask = () => gameClient.send({ t: 'list_rooms' });
   useEffect(() => {
     if (!online) return;
@@ -74,12 +83,15 @@ export function RoomsScreen() {
 
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();
-    return (all ?? []).filter(
+    const list = (all ?? []).filter(
       (r) =>
         (!onlyEmpty || r.maxPlayers - r.players >= 2) &&
         (!f || r.name.toLowerCase().includes(f) || r.hostName.toLowerCase().includes(f) || r.code.toLowerCase().includes(f) || r.countries.some((c) => countryName(c).toLowerCase().includes(f))),
     );
-  }, [all, filter, onlyEmpty]);
+    if (mine === null) return list;
+    const far = (r: PublicRoomSummary) => (roomFit(mine, r.ranks ?? []).fit === 'near' ? 0 : roomFit(mine, r.ranks ?? []).distance);
+    return list.sort((a, b) => far(a) - far(b));
+  }, [all, filter, onlyEmpty, mine]);
 
   const join = async (c: string) => {
     autoFullscreen();
@@ -140,6 +152,15 @@ export function RoomsScreen() {
                   <span className="block truncate font-semibold text-ink-100">{r.name}</span>
                   <span className="text-[11px] text-ink-400">
                     <Star size={11} className="inline-block align-[-2px]" aria-hidden /> {r.hostName} · <span className="font-mono">{r.code}</span>
+                    {showRank && r.ranks?.length ? (
+                      <>
+                        {' · '}
+                        {r.ranks.map((k, i) => (
+                          <RankIcon key={i} index={k} size={17} />
+                        ))}
+                        {mine !== null && <span className="ml-1 text-ink-300">{FIT[roomFit(mine, r.ranks).fit]}</span>}
+                      </>
+                    ) : null}
                     {r.epoch ? <> · <span className="text-brass-400">Grande Guerra</span></> : null}
                     {multiRegion && regionForCode(REGIONS, r.code) ? ` · ${regionForCode(REGIONS, r.code)!.label}` : ''}
                   </span>

@@ -11,6 +11,7 @@ import { kacJournal } from './kac/journal.ts';
 import { networkGuard, type NetworkGuard } from './kac/network.ts';
 import { CommunityChat } from './communityChat.ts';
 import type { TournamentDesk } from './tournament.ts';
+import type { RankDesk } from './ranks.ts';
 import { log } from './logger.ts';
 
 export interface HandlerDeps {
@@ -36,6 +37,18 @@ export interface HandlerDeps {
   localMatches?: Map<string, number>;
   /** Torneio diário (07/12). Sem ele (partida local no navegador, testes antigos), o torneio não existe. */
   tournament?: TournamentDesk;
+  /** Patentes (27/12). Sem elas (partida local no navegador, servidor sem banco), a tela não as mostra. */
+  ranks?: RankDesk;
+}
+
+/** Manda ao jogador a própria patente (nulo: convidado). */
+async function sendRank(conn: Connection, deps: HandlerDeps): Promise<void> {
+  if (!deps.ranks || !conn.user) return;
+  const { id } = conn.user;
+  const view = await deps.ranks.view(id);
+  // sem resposta do banco ainda: melhor não mostrar nada do que mostrar a patente errada
+  if (!view && !conn.user.guest) return;
+  conn.send({ t: 'rank', view });
 }
 
 /** Resultados de partidas locais aceitos por usuário: no máximo um a cada tanto (ms). */
@@ -145,6 +158,7 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
     }
     // o ponto de retomada vale só para esta volta (depois o navegador já montou outros snapshots)
     conn.resume = null;
+    void sendRank(conn, deps);
     return;
   }
 
@@ -375,6 +389,8 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
     case 'saved_list':
       conn.send({ t: 'saved_list', items: await deps.rooms.listSaved(conn.user.id) });
       return;
+    case 'rank':
+      return sendRank(conn, deps);
     case 'tournament':
       if (deps.tournament) await deps.tournament.send(conn);
       return;

@@ -8,6 +8,7 @@ import { useAppStore } from '../../state/useAppStore.ts';
 import { preferredCountry } from '../../app/session.ts';
 import { MEDALS, type MedalId } from '../../../shared/sim/report.ts';
 import { ReportCharts } from './ReportCharts.tsx';
+import { RankResult } from '../ranks/RankResult.tsx';
 
 const REASON = {
   hq_destroyed: 'Quartel-general destruído',
@@ -55,6 +56,7 @@ export function ResultsOverlay() {
             {REASON[end.reason]} · duração {formatDuration(end.durationSeconds)}
           </div>
         </div>
+        {useAppStore.getState().match?.mode === 'pvp' && !guest && <RankResult />}
         <table className="mt-5 w-full text-left text-sm">
           <thead className="text-xs text-ink-400">
             <tr>

@@ -22,6 +22,7 @@ import { DropNotes } from './kap/dropNotes.ts';
 import { getSupabase, kacSupabaseBackend, recordMatch, verifyAccessToken } from './supabase.ts';
 import { LeaderboardCache } from './leaderboard.ts';
 import { supabaseTournamentBackend, TournamentDesk } from './tournament.ts';
+import { RankBook, rankDesk, supabaseRankBackend } from './ranks.ts';
 import { DbDetailsCache, DbStatsCache, DETAILS_KEY_SHA256, PROVISIONAL_STATS_TOKEN, StatsGate, matchTally, recentMatches } from './stats.ts';
 import { DbInsightsCache } from './insights.ts';
 
@@ -32,8 +33,12 @@ const store: MatchStore | null = sb ? new SupabaseMatchStore(sb) : config.matchS
 let tournament: TournamentDesk | null = null;
 // 26/12: cada queda vai para o banco na hora, também a de quem nunca volta (Kaiser Analysis Panel)
 const dropNotes = new DropNotes(saveClientDiag);
+// patentes (27/12): refeitas das partidas gravadas; sem banco não existem
+const rankBook = sb ? new RankBook(supabaseRankBackend(getSupabase)) : null;
+const ranks = rankBook ? rankDesk(rankBook) : undefined;
+void rankBook?.sync();
 const rooms = new RoomManager(
-  { reconnectGraceMs: config.reconnectGraceMs, reconnectGracePvpMs: config.reconnectGracePvpMs, reconnectAwayMs: config.reconnectAwayMs, lobbyGraceMs: config.lobbyGraceMs, onDrop: (n) => dropNotes.push(n), record: recordMatch, onTournamentEnd: (day, winners) => tournament?.recordResult(day, winners) },
+  { reconnectGraceMs: config.reconnectGraceMs, reconnectGracePvpMs: config.reconnectGracePvpMs, reconnectAwayMs: config.reconnectAwayMs, lobbyGraceMs: config.lobbyGraceMs, onDrop: (n) => dropNotes.push(n), record: recordMatch, onTournamentEnd: (day, winners) => tournament?.recordResult(day, winners), ...(ranks ? { ranks, onRank: (userId, msg) => deps.sessions.get(userId)?.send(msg) } : {}) },
   config.maxRooms,
   store,
 );
@@ -42,6 +47,7 @@ const deps: HandlerDeps = {
   allowGuests: config.allowGuests,
   verify: verifyAccessToken,
   sessions: new Map(),
+  ...(ranks ? { ranks } : {}),
 };
 tournament = new TournamentDesk({ rooms, sessions: deps.sessions, backend: sb ? supabaseTournamentBackend(getSupabase) : null });
 deps.tournament = tournament;

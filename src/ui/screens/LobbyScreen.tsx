@@ -58,6 +58,8 @@ import { EuropePreview } from '../components/EuropePreview.tsx';
 import { MAP_TYPE_INFO, mapTypesOf, type MapType, MAX_NATIONS_FREE, MAX_NATIONS_SUBSCRIBER, REGION_INFO, mapSizeFor, regionOf } from '../../../shared/sim/matchMap.ts';
 import { ChatBox } from '../components/ChatBox.tsx';
 import { CountrySelect } from '../components/CountrySelect.tsx';
+import { RankIcon } from '../ranks/RankIcon.tsx';
+import { useSettingsStore } from '../../state/useSettingsStore.ts';
 import { CountryCard } from '../components/CountryCard.tsx';
 import { Frame } from '../components/Frame.tsx';
 import { autoFullscreen, FullscreenButton } from '../components/FullscreenButton.tsx';
@@ -535,6 +537,7 @@ function seatColor(p: Player): string {
 /** Uma vaga ocupada: nação, jogador, país, time, ficha resumida (e a completa ao abrir) e o estado. */
 function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Player; room: RoomInfo; isMe: boolean; isHost: boolean; canTeam: boolean; open: boolean; onToggle: () => void; ready: boolean }) {
   const sandbox = room.mode === 'sandbox';
+  const showRank = useSettingsStore((s) => s.showRank);
   const color = seatColor(p);
   const ref = countryReference(p.countryId);
   const old = greatWarOf(p.countryId)?.stage;
@@ -559,6 +562,7 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
             <span className="truncate font-semibold" translate="no">
               {p.name}
             </span>
+            {p.rank !== undefined && showRank && <RankIcon index={p.rank} size={20} />}
             {p.isAI && <span className="text-[10px] font-semibold tracking-wider text-ink-400">BOT</span>}
             {p.ping !== undefined && <Ping ms={p.ping} />}
           </div>

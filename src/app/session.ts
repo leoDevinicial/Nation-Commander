@@ -10,6 +10,7 @@ import { useAppStore } from '../state/useAppStore.ts';
 import { screenAfterLogin } from '../ui/manual.ts';
 import { applyNationalMessage, useNationalStore } from '../state/useNationalStore.ts';
 import { applyOpsMessage, useOpsStore } from '../state/useOpsStore.ts';
+import { onRankMessage, useRankStore } from '../state/useRankStore.ts';
 import { useTutorialStore } from '../state/useTutorialStore.ts';
 import { useSavedStore } from '../state/useSavedStore.ts';
 import { onTournamentInfo, serverKnowsTournament, useTournamentStore } from '../state/useTournamentStore.ts';
@@ -43,6 +44,7 @@ export function wireGameClient(): void {
     switch (msg.t) {
       case 'welcome':
         useAppStore.setState({ serverUser: msg.user });
+        useRankStore.setState({ serverHas: false });
         useTournamentStore.getState().set({ serverHas: serverKnowsTournament(msg.serverVersion) });
         break;
       // partidas salvas (24/11)
@@ -80,6 +82,10 @@ export function wireGameClient(): void {
       case 'tournament':
         onTournamentInfo(msg.info);
         break;
+      // patentes (27/12)
+      case 'rank':
+        onRankMessage(msg);
+        break;
       case 'room': {
         useAppStore.setState({ room: msg.room });
         if (msg.room) useSavedStore.getState().set({ invite: null });
@@ -95,6 +101,7 @@ export function wireGameClient(): void {
         if (app.match?.seed !== msg.match.seed) {
           useNationalStore.getState().reset();
           useOpsStore.getState().reset();
+          useRankStore.setState({ gain: null });
         }
         if (msg.match.mode !== 'tutorial') useTutorialStore.getState().set(null);
         // mesma partida (reconexão): mantém o objeto, e com ele a cena 3D montada

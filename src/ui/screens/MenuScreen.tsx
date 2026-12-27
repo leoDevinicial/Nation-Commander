@@ -26,6 +26,7 @@ import { SupportCard } from '../components/SupportCard.tsx';
 import { CommsNotice } from '../components/CommsNotice.tsx';
 import { SavedMatches } from '../components/SavedMatches.tsx';
 import { TournamentCard } from '../components/TournamentCard.tsx';
+import { RankPlaque } from '../ranks/RankPlaque.tsx';
 import { autoFullscreen, FullscreenButton } from '../components/FullscreenButton.tsx';
 
 /**
@@ -205,6 +206,7 @@ export function MenuScreen() {
               }}>
               <Users size={18} aria-hidden /> Multijogador
             </button>
+            <RankPlaque />
           </div>
           {invite && (
             <div

@@ -8,6 +8,7 @@ import { config } from './config.ts';
 import { log } from './logger.ts';
 import type { CommunityReport } from './communityChat.ts';
 import type { MatchIntegrity } from './kac/integrity.ts';
+import type { RankRecord } from './ranks.ts';
 import type { KacStoreBackend } from './kac/store.ts';
 
 let client: SupabaseClient | null = null;
@@ -219,6 +220,8 @@ export interface MatchRecord {
     tech?: Record<string, string | number | null>;
     /** Partida do torneio diário (07/12): o dia em Washington ('AAAA-MM-DD'). */
     tournament?: string;
+    /** Patentes (27/12): times, tempo na disputa e a experiência que cada conta ganhou. */
+    rank?: RankRecord;
   };
 }
 

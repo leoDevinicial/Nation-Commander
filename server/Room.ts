@@ -53,6 +53,8 @@ import { buildIntegrity, type IntegrityCounters, type MatchIntegrity } from './k
 import { DISCONNECT_POLICY, PAUSE_POLICY } from './kac/policy.ts';
 import { idCipher, newIdKey } from './kac/entityIds.ts';
 import type { MatchRecord } from './supabase.ts';
+import type { RankGain, RankMatch } from '../shared/rank.ts';
+import type { RankDesk } from './ranks.ts';
 import { DROP_EVENTS_MAX, type BackDetail, type CutDetail } from '../shared/kap/telemetry.ts';
 import { KnpsRoomStats } from './knps/stats.ts';
 import { TutorialDirector } from './tutorial/Director.ts';
@@ -112,6 +114,8 @@ export interface RoomSave {
   epochSince?: number;
   /** KNPS Fase 3: última ordem numerada recebida de cada jogador (24/12; sem ela, a volta reaplicava ordens já feitas). */
   orderSeq?: [Slot, number][];
+  /** Patentes (27/12): tick em que cada um saiu da disputa por conta própria ou por queda. */
+  quitAt?: [Slot, number][];
   /**
    * Servidor que tem a partida viva (24/12, `RoomManager.serverId`): o principal e a reserva usam o mesmo banco, e sem
    * dono os dois abriam a mesma partida. `released`: ele a gravou ao desligar e não a tem mais.
@@ -210,6 +214,10 @@ export interface RoomDeps {
   onAutoSuspend?: (room: Room) => Promise<'saved' | 'back' | 'full'>;
   /** Torneio diário (07/12): fim de uma partida do torneio, com os nomes dos vencedores ("IA" para bot). */
   onTournamentEnd?: (day: string, winners: string[]) => void;
+  /** Patentes (27/12): conta a experiência no fim da partida entre jogadores e diz a patente de cada um. */
+  ranks?: RankDesk;
+  /** Entrega a patente nova ao dono, onde ele estiver (na tela de resultado ou já no menu). */
+  onRank?: (userId: string, msg: Extract<ServerMessage, { t: 'rank' }>) => void;
 }
 
 /** Quem aparece como autor da pausa enquanto a virada de era está na tela. */
@@ -294,6 +302,8 @@ export class Room {
   private lastLoopTime = 0;
   private accumulator = 0;
   private endReason: EndReason | null = null;
+  /** Tick em que cada um se rendeu, saiu ou caiu de vez (patentes: a presença conta até ali). */
+  private readonly quitAt = new Map<Slot, number>();
   private readonly now: () => number;
   /** Até quando ninguém perde por abandono (partida retomada após reinício do servidor). */
   private graceUntil = 0;
@@ -396,7 +406,17 @@ export class Room {
     if (!this.isPublic || this.mode !== 'pvp' || this.status !== 'lobby' || this.players.length >= this.maxPlayers) return null;
     const host = this.players.find((p) => p.userId === this.hostUserId);
     if (!host?.connected) return null;
-    return { code: this.code, name: this.displayName(), hostName: host.name, players: this.players.length, maxPlayers: this.maxPlayers, mapType: this.mapType, countries: this.players.map((p) => p.countryId), ...(this.epoch ? { epoch: this.epoch } : {}) };
+    return { code: this.code, name: this.displayName(), hostName: host.name, players: this.players.length, maxPlayers: this.maxPlayers, mapType: this.mapType, countries: this.players.map((p) => p.countryId), ...(this.epoch ? { epoch: this.epoch } : {}), ...this.publicRanks() };
+  }
+
+  /** Patentes de quem já está na sala, para a lista pôr perto as do nível de quem procura. */
+  private publicRanks(): { ranks?: number[] } {
+    const ranks = this.players.map((p) => this.rankOf(p)).filter((r) => r !== null);
+    return ranks.length ? { ranks } : {};
+  }
+
+  private rankOf(p: RoomPlayer): number | null {
+    return p.isAI || !p.userId ? null : (this.deps.ranks?.rankOf(p.userId) ?? null);
   }
 
   /** Nome mostrado: o escolhido pelo anfitrião ou "Sala de <anfitrião>". */
@@ -653,7 +673,10 @@ export class Room {
 
   publicPlayers(): RoomPlayerInfo[] {
     const colors = this.colors();
-    return this.players.map((p) => publicPlayer(p, colors.get(p.slot)));
+    return this.players.map((p) => {
+      const rank = this.rankOf(p);
+      return { ...publicPlayer(p, colors.get(p.slot)), ...(rank !== null ? { rank } : {}) };
+    });
   }
 
   /** Cor de cada vaga nesta sala (escolhidas primeiro, depois a primeira livre pela ordem das vagas). */
@@ -974,6 +997,7 @@ export class Room {
       ...(this.tournament ? { tournament: this.tournament.day } : {}),
       ...(this.epochSince !== null ? { epochSince: this.epochSince } : {}),
       ...(this.orderSeq.size ? { orderSeq: [...this.orderSeq] } : {}),
+      ...(this.quitAt.size ? { quitAt: [...this.quitAt] } : {}),
     };
   }
 
@@ -1031,6 +1055,7 @@ export class Room {
     room.reportSamples = save.report?.samples ?? [];
     for (const [slot, r] of save.report?.bestRank ?? []) room.bestRank.set(slot, r);
     for (const [slot, seq] of save.orderSeq ?? []) room.orderSeq.set(slot, seq);
+    for (const [slot, tick] of save.quitAt ?? []) room.quitAt.set(slot, tick);
     for (const [slot, known] of save.fog) {
       const m = new FogMemory();
       for (const [id, b] of known) m.known.set(id, b);
@@ -1878,6 +1903,7 @@ export class Room {
       return;
     }
     this.endReason = reason;
+    this.quitAt.set(slot, this.sim.tick);
     const p = this.players.find((x) => x.slot === slot);
     if (reason === 'disconnect') {
       log.warn('Abandono por queda', { room: this.code, slot, tick: this.sim.tick, drops: this.drops.get(slot) ?? null });
@@ -2268,6 +2294,8 @@ export class Room {
       });
     }
     let recorded = false;
+    // patentes (27/12): só entre jogadores; o que cada um ganhou vai gravado junto da partida
+    const ranked = this.mode === 'pvp' && realUsers.length > 0 ? await this.settleRanks(result, durationSeconds, endedAt) : null;
     if (realUsers.length > 0) {
       try {
         // a gravação nunca segura o fim da partida: sem resposta do banco em 8 s, o resultado sai assim mesmo
@@ -2294,7 +2322,7 @@ export class Room {
             })),
             balance_mode: this.balanceMode,
             // KAC: integridade da partida vai junto no histórico (não vai para a tela dos jogadores)
-            report: { ...report, integrity: this.integrityReport(sim), connection: this.connectionReport(), tech: this.techReport(), ...(this.tournament ? { tournament: this.tournament.day } : {}) },
+            report: { ...report, integrity: this.integrityReport(sim), connection: this.connectionReport(), tech: this.techReport(), ...(this.tournament ? { tournament: this.tournament.day } : {}), ...(ranked ? { rank: ranked.record } : {}) },
           }),
           RECORD_TIMEOUT_MS,
           false,
@@ -2323,6 +2351,49 @@ export class Room {
     for (const p of this.players) if (!p.isAI && p.userId && !p.conn) this.deps.onMissedEnd?.(p.userId, this.seed, end);
     this.broadcastRoom();
     log.info('Partida encerrada', { room: this.code, reason, winnerSlot, recorded, durationSeconds });
+    if (ranked) await this.sendRanks(ranked.gains, recorded);
+  }
+
+  /** Quanto cada conta ganha de patente (nulo sem o livro das patentes). Um erro aqui nunca segura o fim da partida. */
+  private async settleRanks(result: (slot: Slot) => 'win' | 'loss' | 'draw', seconds: number, endedAt: number): Promise<Awaited<ReturnType<RankDesk['settle']>> | null> {
+    if (!this.deps.ranks || !this.sim) return null;
+    const sim = this.sim;
+    const match: RankMatch = {
+      seconds,
+      tournament: !!this.tournament,
+      seats: this.players.map((p) => {
+        const { structuresBuilt, unitsProduced } = sim.players[p.slot]!.stats;
+        const quitAt = this.quitAt.get(p.slot);
+        return {
+          slot: p.slot,
+          userId: p.isAI || !p.userId || p.userId.startsWith('guest:') ? null : p.userId,
+          isAI: p.isAI,
+          team: p.team ?? null,
+          result: result(p.slot),
+          activity: structuresBuilt + unitsProduced,
+          stay: quitAt === undefined ? seconds : quitAt / TICK_RATE,
+          quit: quitAt !== undefined,
+        };
+      }),
+    };
+    try {
+      return await this.deps.ranks.settle(match, endedAt);
+    } catch (err) {
+      log.error('Patentes: conta da partida falhou', { room: this.code, err: String(err) });
+      return null;
+    }
+  }
+
+  private async sendRanks(gains: Map<Slot, RankGain>, recorded: boolean): Promise<void> {
+    for (const p of this.players) {
+      const gain = gains.get(p.slot);
+      if (!gain || !p.userId) continue;
+      const view = await this.deps.ranks!.after(p.userId).catch(() => null);
+      if (!view) continue;
+      if (!recorded) this.deps.onRank?.(p.userId, { t: 'rank', view, gain: { ...gain, exp: 0, parts: [], unsaved: true } });
+      // gravada, mas a releitura falhou: a experiência já é do jogador e entra na conta na próxima leitura
+      else this.deps.onRank?.(p.userId, { t: 'rank', view: { ...view, exp: Math.max(view.exp, gain.before + gain.exp) }, gain });
+    }
   }
 
   private sampleReport(): ReportSample {

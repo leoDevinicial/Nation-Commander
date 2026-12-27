@@ -17,6 +17,7 @@ import { ConnectionAlert } from '../ui/components/ConnectionAlert.tsx';
 import { GlobeBackdrop } from '../ui/components/GlobeBackdrop.tsx';
 
 // Three.js e a cena 3D só são carregados ao entrar numa partida
+const RankScreen = lazy(() => import('../ui/ranks/RankScreen.tsx').then((m) => ({ default: m.RankScreen })));
 const GameScreen = lazy(() => import('../ui/screens/GameScreen.tsx').then((m) => ({ default: m.GameScreen })));
 
 export function App() {
@@ -51,6 +52,11 @@ export function App() {
         {screen === 'feedback' && show && <FeedbackScreen />}
         {screen === 'community' && show && <CommunityScreen />}
         {screen === 'ranking' && show && <RankingScreen />}
+        {screen === 'ranks' && show && (
+          <Suspense fallback={null}>
+            <RankScreen />
+          </Suspense>
+        )}
       </div>
       {intro !== 'off' && <IntroOverlay />}
       {(screen === 'game' || screen === 'lobby') && <ConnectionAlert />}

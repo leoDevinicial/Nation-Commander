@@ -1194,3 +1194,64 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
 .tool-wheel-label kbd { margin-left: 6px; font: 600 10px var(--font-mono, monospace); color: var(--color-ink-400); }
 @keyframes tool-wheel-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .tool-wheel-slot { animation: none; } .tool-wheel { transition: none; } }
+
+/* ---------- patentes (27/12, docs/PATENTES.md; src/ui/ranks) ---------- */
+.rk-bar { display: block; position: relative; height: 4px; overflow: hidden; background: rgb(200 212 226 / 0.13); }
+.rk-bar i { position: absolute; inset: 0; background: linear-gradient(90deg, #a97b25, var(--color-brass-400) 70%, #f7dc94); transform-origin: 0 50%; transition: transform 1100ms cubic-bezier(0.22, 0.8, 0.2, 1); }
+.rk-bar-lg { height: 7px; }
+.rk-plaque {
+  display: flex; align-items: center; gap: 10px; min-width: 172px; min-height: 56px; padding: 0 16px 0 6px; cursor: pointer;
+  background: linear-gradient(90deg, rgb(10 14 20 / 0.82), rgb(18 24 33 / 0.55)); border-bottom: 1px solid rgb(226 181 77 / 0.28);
+  clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%, 0 9px); transition: background-color 180ms ease, border-color 180ms ease;
+}
+.rk-plaque:hover { background-color: rgb(226 181 77 / 0.1); border-color: var(--color-brass-400); }
+.rk-plaque:focus-visible { outline: 2px solid var(--color-brass-400); outline-offset: -3px; }
+.rk-plaque-img { display: grid; place-items: center; width: 56px; height: 56px; flex: none; }
+.rk-plaque-img img { max-width: none; transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1); filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.5)); }
+.rk-plaque:hover .rk-plaque-img img { transform: scale(1.05); }
+.rk-plaque-kicker { display: block; font-size: 11px; line-height: 1.1; color: var(--color-ink-400); white-space: nowrap; }
+.rk-plaque.is-fresh .rk-plaque-kicker, .rk-plaque-kicker.is-new { color: var(--color-brass-400); font-weight: 600; }
+.rk-plaque-name { display: block; font-family: var(--font-display); font-weight: 700; font-size: 18px; line-height: 1.15; letter-spacing: 0.03em; color: var(--color-ink-100); white-space: nowrap; }
+@media (max-height: 520px) {
+  .rk-plaque { min-width: 0; min-height: 40px; gap: 4px; padding: 0 6px 0 0; }
+  .rk-plaque-img { width: 38px; height: 38px; }
+  .rk-plaque-img img { width: 42px; height: 42px; }
+  .rk-plaque-name { font-size: 14px; }
+  .rk-plaque-kicker { font-size: 10px; }
+}
+/* no celular a placa cabe na mesma linha do Multijogador */
+@media (max-width: 640px) {
+  .rk-plaque { flex: 1 1 0; min-width: max-content; max-width: 240px; gap: 5px; padding: 0 8px 0 0; }
+}
+/* a mesa de radar das pranchas, bem de leve, atrás da insígnia */
+.rk-stage {
+  position: relative; display: grid; place-items: center; aspect-ratio: 1.12; overflow: hidden;
+  background:
+    repeating-radial-gradient(circle at 50% 50%, transparent 0 57px, rgb(169 188 207 / 0.07) 57px 58px),
+    radial-gradient(58% 58% at 50% 46%, #27303b 0, #151b23 55%, #0b0f15 100%);
+}
+.rk-stage > span, .rk-stage-sm { position: relative; display: grid; place-items: center; }
+.rk-stage img { width: min(320px, 86%); height: auto; filter: drop-shadow(0 16px 16px rgb(0 0 0 / 0.55)); }
+.rk-stage-sm { width: 104px; height: 104px; flex: none; }
+.rk-stage-sm img { max-width: none; filter: drop-shadow(0 8px 8px rgb(0 0 0 / 0.5)); }
+img.rk-ahead { filter: grayscale(0.85) brightness(0.55); }
+.rk-in { animation: rk-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes rk-in { from { opacity: 0; transform: scale(0.97); } }
+/* patente nova: a insígnia sai do calor da forja e um aro de luz se abre uma vez */
+.rk-forge img { animation: rk-forge 1500ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.rk-forge::after {
+  content: ""; position: absolute; inset: 8%; border: 1.5px solid #f7dc94; border-radius: 50%; opacity: 0; pointer-events: none;
+  animation: rk-ring 1400ms cubic-bezier(0.15, 0.7, 0.3, 1) 120ms;
+}
+@keyframes rk-forge { from { opacity: 0; transform: scale(0.9); filter: brightness(3) saturate(0.6) sepia(0.5); } 30% { opacity: 1; } }
+@keyframes rk-ring { from { opacity: 0.8; transform: scale(0.55); } to { opacity: 0; transform: scale(1.25); } }
+.rk-result { display: flex; align-items: center; gap: 16px; margin-top: 18px; padding: 10px 16px 10px 10px; background: rgb(8 12 17 / 0.55); clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%, 0 9px); }
+.rk-ladder { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+@media (max-width: 640px) { .rk-ladder { justify-content: center; } }
+.rk-step { position: relative; display: grid; place-items: center; width: 62px; height: 62px; cursor: pointer; }
+.rk-step img { max-width: none; transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 220ms ease; }
+.rk-step:hover img { transform: scale(1.08); }
+.rk-step:hover img.rk-ahead { filter: grayscale(0.3) brightness(0.85); }
+.rk-step.is-on::after, .rk-step.is-mine::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; background: rgb(200 212 226 / 0.5); }
+.rk-step.is-mine::after { background: var(--color-brass-400); }
+.rk-step:focus-visible { outline: 2px solid var(--color-brass-400); outline-offset: -2px; }
