@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.3.1',
+    date: '27/12/2026',
+    items: [
+      "Se você largar uma das primeiras partidas no meio, o menu pergunta uma única vez o motivo. É um toque só, e dá para fechar sem responder.",
+    ],
+  },
+  {
     version: '3.3.0',
     date: '27/12/2026',
     title: 'Música do menu',

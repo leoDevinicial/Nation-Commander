@@ -189,6 +189,26 @@ export interface PlayDetail {
   orders: number;
   /** Segundos de partida até sair ou acabar. */
   secs: number;
-  /** `win`/`loss`/`draw`: acabou; `left`: saiu pelo menu; `closed`: fechou a página. */
-  end: 'win' | 'loss' | 'draw' | 'left' | 'closed';
+  /**
+   * `win`/`loss`/`draw`: acabou; `left`: saiu pelo menu ou se rendeu; `saved`: salvou e saiu; `closed`: fechou a página; `gone`: a página sumiu
+   * sem avisar (o celular encerra abas assim).
+   */
+  end: 'win' | 'loss' | 'draw' | 'left' | 'saved' | 'closed' | 'gone';
+  /** Os últimos momentos (28/12): o que estava aberto, segundos sem tocar em nada na saída, a maior pausa da partida e os quadros por segundo. */
+  at?: string;
+  idle?: number;
+  gap?: number;
+  fps?: number;
+}
+
+/** Resposta de quem largou uma das primeiras partidas (`ev: 'why'`, 28/12); `skip` = fechou sem responder. */
+export const STOP_WHY = ['lost', 'slow', 'dull', 'busy', 'skip'] as const;
+export type StopWhy = (typeof STOP_WHY)[number];
+export interface WhyDetail {
+  ev: 'why';
+  why: StopWhy;
+  match: number;
+  secs: number;
+  end: PlayDetail['end'];
+  mode?: string;
 }

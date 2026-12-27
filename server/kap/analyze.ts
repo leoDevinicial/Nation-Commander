@@ -1,5 +1,5 @@
 import type { KapArea, KapIncident, KapPeriods, KapReport, KapSegment, KapShare, KapVersion } from '../../shared/kap/report.ts';
-import { HITCH_CAUSES, type BackDetail, type CutDetail, type DiagContext, type DropDetail, type HitchCause, type PerfDetail, type PlayDetail } from '../../shared/kap/telemetry.ts';
+import { HITCH_CAUSES, type BackDetail, type CutDetail, type DiagContext, type DropDetail, type HitchCause, type PerfDetail, type PlayDetail, type StopWhy, type WhyDetail } from '../../shared/kap/telemetry.ts';
 import { classifyGpu, gpuLabel, type GpuKind } from '../../shared/gpu.ts';
 import type { DiagRow, MatchRow, PlayerRow, ProfileRow } from '../insights.ts';
 import { dayKey } from '../stats.ts';
@@ -141,8 +141,16 @@ function isPerf(j: Record<string, unknown>): boolean {
   return true;
 }
 const isDrop = (j: Record<string, unknown>) => j.ev === 'drop' && isNum(j.off) && isNum(j.age) && typeof j.how === 'string';
+const isWhy = (j: Record<string, unknown>) => j.ev === 'why' && typeof j.why === 'string' && j.why in WHY_TEXT && isNum(j.secs);
 const isPlay = (j: Record<string, unknown>) => j.ev === 'play' && isNum(j.secs) && isNum(j.match) && typeof j.end === 'string';
 
+const WHY_TEXT: Record<StopWhy, string> = {
+  lost: 'Não entendi o que fazer',
+  slow: 'Estava lento',
+  dull: 'Achei parado',
+  busy: 'Só precisei sair',
+  skip: 'Fechou sem responder',
+};
 const isTime = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v));
 const isCut = (j: Record<string, unknown>) => j.ev === 'cut' && isTime(j.at) && typeof j.cause === 'string';
 const isBack = (j: Record<string, unknown>) => j.ev === 'back' && isTime(j.at);
@@ -185,6 +193,7 @@ interface Facts {
   perf: (Ev & { r: PerfDetail })[];
   drops: (Ev & { d: DropDetail; lag: number | null; crowd: boolean; slow: boolean })[];
   plays: (Ev & { p: PlayDetail })[];
+  whys: (Ev & { a: WhyDetail })[];
   other: (Ev & { kind: string; detail: string })[];
   server: (ServerDrop & { crowd: boolean; slow: boolean })[];
   /** Partidas em que o FPS foi caindo. */
@@ -233,6 +242,7 @@ function facts(input: KapInput): Facts {
     perf: [],
     drops: [],
     plays: [],
+    whys: [],
     other: [],
     server: [],
     decays: [],
@@ -298,6 +308,7 @@ function facts(input: KapInput): Facts {
         slow: false,
       });
     else if (isPlay(j)) f.plays.push({ ...e, p: j as unknown as PlayDetail });
+    else if (isWhy(j)) f.whys.push({ ...e, a: j as unknown as WhyDetail });
     else if (isPerf(j))
       f.perf.push({
         ...e,
@@ -793,17 +804,32 @@ const END_TEXT: Record<PlayDetail['end'], string> = {
   win: 'Venceu',
   loss: 'Perdeu',
   draw: 'Empatou',
-  left: 'Saiu pelo menu',
+  left: 'Saiu pelo menu ou se rendeu',
+  saved: 'Salvou e saiu',
   closed: 'Fechou a página',
+  gone: 'A página sumiu sem avisar',
 };
+/** Largou no meio (salvar e sair não conta: a pessoa pretende voltar). */
+const QUIT: readonly string[] = ['left', 'closed', 'gone'];
+/** Partidas que ainda são "de novato", as mesmas em que o menu pergunta. */
+const NEW_MATCHES = 3;
+/** Pausa que já parece dúvida, não leitura do mapa (s), e quadros por segundo em que o jogo incomoda. */
+const STUCK_S = 40;
+const SLOW_FPS = 25;
 
 function journeyOf(f: Facts, from: number): KapReport['journey'] {
   const all = f.plays.filter((e) => e.t >= from).map((e) => e.p);
   const first = all.filter((p) => p.match === 1);
   const n = (t: (p: PlayDetail) => boolean) => first.filter(t).length;
-  const quit = first.filter((p) => p.end === 'left' || p.end === 'closed');
+  const quit = first.filter((p) => QUIT.includes(p.end));
   const ends = new Map<string, number>();
   for (const p of first) ends.set(END_TEXT[p.end] ?? p.end, (ends.get(END_TEXT[p.end] ?? p.end) ?? 0) + 1);
+  const whys = f.whys.filter((e) => e.t >= from);
+  // quem recarregou e voltou à partida, ou começou outra em seguida, não parou de jogar
+  const wentOn = (e: Facts['plays'][number]) => f.plays.some((o) => o !== e && o.who === e.who && o.t > e.t && o.t - o.p.secs * 1000 - e.t < BACK_MS);
+  const lasts = f.plays
+    .filter((e) => e.t >= from && e.p.match <= NEW_MATCHES && e.ctx.mode !== 'sandbox' && QUIT.includes(e.p.end) && !wentOn(e))
+    .sort((a, b) => b.t - a.t);
   const nums = (k: 'load' | 'order' | 'build') => all.map((p) => p[k]).filter(isNum);
   return {
     matches: all.length,
@@ -833,6 +859,23 @@ function journeyOf(f: Facts, from: number): KapReport['journey'] {
         ['> 40', Infinity],
       ],
     ),
+    answers: (Object.keys(WHY_TEXT) as StopWhy[]).map((w) => ({ label: WHY_TEXT[w], n: whys.filter((e) => e.a.why === w).length })).filter((x) => x.n > 0),
+    stuck: lasts.filter((e) => numOr(e.p.gap) !== null && e.p.gap! >= STUCK_S).length,
+    slow: lasts.filter((e) => numOr(e.p.fps) !== null && e.p.fps! < SLOW_FPS).length,
+    quits: lasts.length,
+    lasts: lasts.slice(0, 15).map((e) => ({
+      at: new Date(e.t).toISOString(),
+      match: e.p.match,
+      secs: e.p.secs,
+      end: END_TEXT[e.p.end],
+      mode: e.ctx.mode ?? null,
+      touch: e.device?.touch === true,
+      open: typeof e.p.at === 'string' ? e.p.at.slice(0, 60) : null,
+      idle: numOr(e.p.idle),
+      gap: numOr(e.p.gap),
+      fps: numOr(e.p.fps),
+      steps: (e.ctx.trail ?? []).filter((s) => !/ (tela|entra) /.test(s)).slice(-5),
+    })),
     loadP50: round(quantile(nums('load'))),
     loadP95: round(quantile(nums('load'), 0.95)),
     firstOrderP50: round(quantile(nums('order')), 0),

@@ -7,6 +7,10 @@ import { GAME_VERSION } from '../../shared/version.ts';
 import type { DiagContext, PlayDetail } from '../../shared/kap/telemetry.ts';
 import { FrameMeter } from './frameMeter.ts';
 import { Journey, stepOf, Trail } from './kapTrail.ts';
+import { forgetStop, noteStop } from './stopAsk.ts';
+import { useHudStore } from '../state/useHudStore.ts';
+import { useNationalStore } from '../state/useNationalStore.ts';
+import { useTutorialStore } from '../state/useTutorialStore.ts';
 import { perfProbe, watchLongFrames } from './perfProbe.ts';
 import { PROFILES, type GraphicsPreset } from './graphics.ts';
 import { VerySlowWatch } from './slowGpu.ts';
@@ -72,9 +76,47 @@ const session = Math.random().toString(36).slice(2, 10);
 const trail = new Trail();
 const COUNT_KEY = 'nc.kapcount.v1';
 let journey: Journey | null = null;
+/** A partida em andamento como estava no último batimento: se a página sumir sem avisar, é o que se sabe dela. */
+const PLAY_KEY = 'nc.kapplay.v1';
+/** Marca mais nova que isto pode ser de outra aba ainda aberta (s de batimento com folga). */
+const PLAY_STALE_MS = 25_000;
+interface PlayMark {
+  at: number;
+  rep: PlayDetail;
+  trail: string[];
+  mode?: string;
+}
+/** Média móvel do quadro (ms), para saber se estava lento na hora de sair. */
+let frameMs = 0;
+
+/** O que está aberto na partida agora, em poucas palavras fixas (nada do que a pessoa escreveu ou escolheu). */
+function whereNow(): string {
+  const tut = useTutorialStore.getState().view;
+  const nat = useNationalStore.getState();
+  const hud = useHudStore.getState();
+  const place = nat.globeOpen
+    ? 'globo'
+    : nat.panelOpen
+      ? 'painel da nação'
+      : hud.mode.kind === 'place'
+        ? `posicionando ${hud.mode.buildingType}`
+        : hud.mode.kind !== 'normal'
+          ? `ferramenta ${hud.mode.kind}`
+          : hud.selectedBuilding
+            ? `prédio ${hud.selectedBuilding.type}`
+            : hud.selectedUnits.length
+              ? 'tropas selecionadas'
+              : hud.selectedCitizens
+                ? 'cidadãos selecionados'
+                : 'nada aberto';
+  return tut ? `${place}, tutorial ${tut.index + 1}/${tut.total}` : place;
+}
 /** Quando a tela da partida foi pedida (0: não foi). */
 let gameAskedAt = 0;
 let outcome: PlayDetail['end'] | null = null;
+/** Pediu para se render ou para salvar e sair: o fim da partida que vem depois é a pessoa saindo. */
+let leaving: 'left' | 'saved' | null = null;
+let playMode: string | undefined;
 /** Página fechando: a conexão já não entrega; vai pelo último aviso. */
 let closing = false;
 /** Endereço http do servidor remoto, para o último aviso ao fechar a página (`main.tsx` informa). */
@@ -176,9 +218,8 @@ export function deviceInfo(): ClientDevice {
 }
 
 /** Manda um diagnóstico ao servidor (ou guarda até a conexão voltar, que é justamente quando ele mais importa). */
-export function reportDiag(kind: ClientDiagKind, detail?: string): void {
-  const at = Date.now();
-  const item: Item = { kind, ...(detail ? { detail: detail.slice(0, 600) } : {}), device: { ...deviceInfo(), ctx: context(at) }, inMatch, at };
+export function reportDiag(kind: ClientDiagKind, detail?: string, ctx?: DiagContext, at = Date.now()): void {
+  const item: Item = { kind, ...(detail ? { detail: detail.slice(0, 600) } : {}), device: { ...deviceInfo(), ctx: { ...context(at), ...ctx } }, inMatch, at };
   if (!closing && gameClient.status === 'connected' && gameClient.send(wireOf(item))) return;
   if (queue.length < MAX_QUEUE) queue.push(item);
   write(QUEUE_KEY, queue);
@@ -212,12 +253,20 @@ function lastWords(): void {
   }
 }
 
+function reportNow(end: PlayDetail['end']): PlayDetail | null {
+  return journey && journey.report(Date.now(), perfProbe.firstFrameAt ? performance.timeOrigin + perfProbe.firstFrameAt : 0, end, frameMs ? 1000 / frameMs : 0);
+}
+
 function endJourney(end: PlayDetail['end']): void {
   if (!journey) return;
+  write(PLAY_KEY, null);
   // partida aberta e fechada na hora não diz nada
-  const rep = journey.report(Date.now(), perfProbe.firstFrameAt ? performance.timeOrigin + perfProbe.firstFrameAt : 0, outcome ?? end);
+  const rep = reportNow(outcome ?? (end === 'left' && leaving === 'saved' ? 'saved' : end))!;
   journey = null;
-  if (rep.secs >= 5) reportDiag('perf', JSON.stringify(rep));
+  if (rep.secs >= 5) {
+    reportDiag('perf', JSON.stringify(rep));
+    noteStop({ match: rep.match, secs: rep.secs, end: rep.end, ...(playMode ? { mode: playMode } : {}) });
+  }
   else {
     // partida aberta e fechada na hora não vale como partida do jogador
     const n = read<{ visits: number; matches: number }>(COUNT_KEY);
@@ -265,6 +314,8 @@ export function exitSafeMode(): void {
 
 function mark(): void {
   if (!inMatch) return write(SESSION_KEY, null);
+  const rep = reportNow('gone');
+  if (rep) write(PLAY_KEY, { at: Date.now(), rep, trail: trail.list(Date.now()), ...(playMode ? { mode: playMode } : {}) } satisfies PlayMark);
   write(SESSION_KEY, { at: Date.now(), inMatch, visible: document.visibilityState === 'visible', quality: useSettingsStore.getState().quality } satisfies SessionMark);
 }
 
@@ -287,6 +338,7 @@ let perfSent = 0;
 
 function perfFrame(t: number): void {
   if (perfLast) {
+    if (t - perfLast < 1000) frameMs = frameMs ? frameMs + (t - perfLast - frameMs) * 0.02 : t - perfLast;
     meter.add(t - perfLast);
     // a poucos quadros por segundo a página não dá conta nem da rede (22/12): modo leve a partir da próxima cena. No
     // preset mínimo não há para onde ir: aí quem alivia é o ajuste durante a partida (KGPS)
@@ -332,6 +384,10 @@ export function setInMatch(v: boolean): void {
     const n = read<{ visits: number; matches: number }>(COUNT_KEY) ?? { visits: 1, matches: 0 };
     write(COUNT_KEY, { ...n, matches: n.matches + 1 });
     outcome = null;
+    leaving = null;
+    frameMs = 0;
+    playMode = useAppStore.getState().room?.mode;
+    forgetStop();
     // conta desde que a tela da partida foi pedida: baixar e montar a cena faz parte do carregamento
     const now = Date.now();
     journey = new Journey(gameAskedAt && now - gameAskedAt < 180_000 ? gameAskedAt : now, n.visits, n.matches + 1);
@@ -420,9 +476,15 @@ export function installClientDiag(): void {
     const step = stepOf(m);
     if (step) trail.add(step, Date.now());
     journey?.note(m, Date.now());
+    if (m.t === 'surrender') leaving = 'left';
+    else if (m.t === 'suspend') leaving = m.action === 'decline' ? null : 'saved';
   });
   gameClient.on((m) => {
     if (m.t !== 'match_end') return;
+    if (leaving === 'left') {
+      outcome = leaving;
+      return;
+    }
     const me = useAppStore.getState().match?.yourSlot;
     const mine = m.end.players.find((p) => p.slot === me)?.result;
     if (mine === 'win' || mine === 'loss' || mine === 'draw') outcome = mine;
@@ -438,10 +500,27 @@ export function installClientDiag(): void {
     reportDiag('abrupt_end', `página anterior terminou no meio da partida (qualidade ${prev!.quality})`);
     enterSafeMode('a página anterior caiu no meio da partida');
   }
+  const lost = read<PlayMark>(PLAY_KEY);
+  // a partida de outra aba ainda aberta continua batendo: fica para ela
+  if (lost?.rep && Date.now() - lost.at > PLAY_STALE_MS) {
+    write(PLAY_KEY, null);
+    const mode = typeof lost.mode === 'string' ? { mode: lost.mode } : {};
+    reportDiag('perf', JSON.stringify(lost.rep), { trail: lost.trail, ...mode }, lost.at);
+    noteStop({ match: lost.rep.match, secs: lost.rep.secs, end: 'gone', ...mode });
+  }
+  const touched = () => {
+    if (!journey) return;
+    const j = journey;
+    // depois do clique: conta o que ele abriu
+    setTimeout(() => j === journey && j.input(Date.now(), whereNow()), 0);
+  };
+  window.addEventListener('pointerdown', touched, { capture: true, passive: true });
+  window.addEventListener('keydown', touched, { capture: true, passive: true });
   gameClient.onStatus((st) => st === 'connected' && flush());
   setInterval(mark, BEAT_MS);
   document.addEventListener('visibilitychange', () => {
     perfProbe.pause();
+    if (!document.hidden) journey?.back(Date.now());
     trail.add(document.hidden ? 'esconde a aba' : 'volta para a aba', Date.now());
     mark();
   });

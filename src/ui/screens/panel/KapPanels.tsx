@@ -1,8 +1,8 @@
-import { Clock, Cpu, DoorOpen, Footprints, Gauge, Globe, Monitor, Server, Timer, Unplug, Wifi } from 'lucide-react';
+import { Clock, Cpu, DoorOpen, Footprints, MessageCircleQuestion, Gauge, Globe, Monitor, Server, Timer, Unplug, Wifi } from 'lucide-react';
 import type { KapReport } from '../../../../shared/kap/report.ts';
 import type { HitchCause } from '../../../../shared/kap/telemetry.ts';
 import { BarChart, BarList, LineChart, SERIES } from './charts.tsx';
-import { Card, CsvButton, dayLabel, dec, downloadCsv, Kpi, num, pct, sum } from './ui.tsx';
+import { Card, CsvButton, dayLabel, dec, downloadCsv, duration, Kpi, num, pct, sum } from './ui.tsx';
 
 /** Abas Rede, Desempenho e jornada do jogador do Kaiser Analysis Panel. */
 type Side = KapReport['network']['causes'][number]['side'];
@@ -189,6 +189,65 @@ export function JourneyPanel({ kap }: { kap: KapReport }) {
       <Card title="Quando desistem (minutos)" icon={DoorOpen} note={j.ends.map((e) => `${e.label}: ${e.n}`).join(' · ')}>
         <BarChart labels={j.leaveAt.map((l) => l.label)} values={j.leaveAt.map((l) => l.count)} color={SERIES[1]} labelEvery={1} height={190} />
       </Card>
+      {j.lasts && <WhyTheyStop j={j} />}
     </div>
+  );
+}
+
+/** Por que param (28/12): o que responderam no menu e os últimos momentos de quem largou uma das três primeiras partidas. */
+function WhyTheyStop({ j }: { j: KapReport['journey'] }) {
+  const replied = sum(j.answers.map((a) => a.n));
+  return (
+    <>
+      <Card title="Por que pararam (resposta do jogador)" icon={MessageCircleQuestion} note="Pergunta de um toque no menu, uma vez por aparelho, a quem larga uma das três primeiras partidas.">
+        <BarList rows={j.answers.map((a) => ({ label: a.label, value: a.n, note: pct(a.n, replied) }))} color={SERIES[1]} empty="Ninguém respondeu ainda." wide />
+      </Card>
+      <Card title="Sinais antes de sair" icon={Timer} note="Só partidas largadas no meio, entre as três primeiras de cada aparelho.">
+        <BarList
+          rows={[
+            { label: 'Largaram a partida', value: j.quits },
+            { label: 'Ficaram 40 s ou mais sem tocar em nada', value: j.stuck, note: pct(j.stuck, j.quits) },
+            { label: 'Jogo abaixo de 25 quadros por segundo', value: j.slow, note: pct(j.slow, j.quits) },
+          ]}
+          color={SERIES[1]}
+          wide
+        />
+      </Card>
+      <div className="lg:col-span-2">
+        <Card title="Últimos momentos de quem largou" icon={Footprints} note="Do mais recente ao mais antigo, sem nomes. “Maior pausa”: o maior tempo sem tocar em nada, com a aba aberta.">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[46rem] text-left text-xs">
+              <thead className="text-ink-400">
+                <tr className="border-b border-white/[0.07]">
+                  {['Dia', 'Partida', 'Jogou', 'Como saiu', 'O que estava aberto', 'Maior pausa', 'FPS', 'Últimos passos'].map((h) => (
+                    <th key={h} className="py-2 pr-3 font-semibold">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {j.lasts.map((l, i) => (
+                  <tr key={i} className="border-b border-white/[0.04] align-top text-ink-200">
+                    <td className="py-2 pr-3 whitespace-nowrap">{dayLabel(l.at)}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap">
+                      {l.match}ª{l.mode ? ` · ${l.mode}` : ''}
+                      {l.touch ? ' · toque' : ''}
+                    </td>
+                    <td className="py-2 pr-3 whitespace-nowrap">{duration(l.secs)}</td>
+                    <td className="py-2 pr-3">{l.end}</td>
+                    <td className="py-2 pr-3">{l.open ?? '—'}</td>
+                    <td className="py-2 pr-3 whitespace-nowrap">{dec(l.gap, ' s')}</td>
+                    <td className="py-2 pr-3">{dec(l.fps)}</td>
+                    <td className="py-2 font-mono text-[11px] text-ink-300">{l.steps.join(' → ') || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!j.lasts.length && <p className="py-2 text-xs text-ink-400">Nenhuma partida largada no período.</p>}
+          </div>
+        </Card>
+      </div>
+    </>
   );
 }

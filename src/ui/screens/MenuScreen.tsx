@@ -24,6 +24,7 @@ import { useLangStore } from '../../i18n/index.ts';
 import { ChangelogPopup, changelogPending, playerKeys } from '../components/ChangelogPopup.tsx';
 import { DISCORD_URL, DiscordInvite, DiscordLogo } from '../components/DiscordInvite.tsx';
 import { SupportCard } from '../components/SupportCard.tsx';
+import { StopQuestion } from '../components/StopQuestion.tsx';
 import { SavedMatches } from '../components/SavedMatches.tsx';
 import { TournamentCard } from '../components/TournamentCard.tsx';
 import { RankPlaque } from '../ranks/RankPlaque.tsx';
@@ -52,6 +53,7 @@ export function MenuScreen() {
 
   // primeira visita (07/11): convite para o tutorial, até jogar ou dispensar
   const [invite, setInvite] = useState(() => !tutorialSeen());
+  const [asking, setAsking] = useState(false);
   const [changelogClosed, setChangelogClosed] = useState(false);
   const keys = playerKeys(profile, guest, user);
   const create = async (mode: 'pvp' | 'vs_ai' | 'sandbox' | 'tutorial') => {
@@ -209,7 +211,8 @@ export function MenuScreen() {
             </button>
             <RankPlaque />
           </div>
-          {invite && (
+          <StopQuestion canTutorial={online} onTutorial={() => void create('tutorial')} onSettings={() => setScreen('settings')} onOpen={setAsking} />
+          {invite && !asking && (
             <div
               className="mt-4 flex max-w-[560px] flex-wrap items-center gap-2 border border-brass-400/50 bg-brass-400/[0.07] px-3 py-2"
               style={{

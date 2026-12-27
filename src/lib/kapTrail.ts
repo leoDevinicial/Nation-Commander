@@ -37,6 +37,9 @@ export function stepOf(msg: ClientMessage): string | null {
 export class Journey {
   private first: { order?: number; build?: number; unit?: number } = {};
   private orders = 0;
+  private touched = 0;
+  private gap = 0;
+  private at: string | undefined;
   constructor(
     private readonly startedAt: number,
     private readonly visit: number,
@@ -54,11 +57,24 @@ export class Journey {
     if (msg.cmd.type === 'produce' && msg.cmd.unitType !== 'citizen') this.first.unit ??= s;
   }
 
+  /** O jogador mexeu em algo (toque, clique, tecla); `at` = o que está aberto. Só a hora e o nome do painel, nunca o que foi digitado. */
+  input(now: number, at?: string): void {
+    this.gap = Math.max(this.gap, now - (this.touched || this.startedAt));
+    this.touched = now;
+    if (at) this.at = at;
+  }
+
+  /** Voltou para a aba: o tempo fora dela não é indecisão. */
+  back(now: number): void {
+    this.touched = now;
+  }
+
   secs(now: number): number {
     return Math.max(0, Math.round((now - this.startedAt) / 1000));
   }
 
-  report(now: number, firstFrameAt: number, end: PlayDetail['end']): PlayDetail {
+  report(now: number, firstFrameAt: number, end: PlayDetail['end'], fps = 0): PlayDetail {
+    const idle = Math.max(0, now - (this.touched || this.startedAt));
     return {
       ev: 'play',
       visit: this.visit,
@@ -72,6 +88,10 @@ export class Journey {
       orders: this.orders,
       secs: this.secs(now),
       end,
+      ...(this.at ? { at: this.at } : {}),
+      idle: Math.round(idle / 1000),
+      gap: Math.round(Math.max(this.gap, idle) / 1000),
+      ...(fps > 0 ? { fps: Math.round(fps) } : {}),
     };
   }
 }

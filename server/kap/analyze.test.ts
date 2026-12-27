@@ -346,6 +346,29 @@ describe('KAP: jornada, contexto e entrada', () => {
     expect(j.leaveAt.find((x) => x.label === '1–3')!.count).toBe(1);
   });
 
+  it('por que param: respostas, sinais e últimos momentos, sem nome e sem sandbox', () => {
+    let n = 0;
+    const ev = (d: object, ctx: object = {}) => row({ user_id: `p${n++}`, detail: JSON.stringify(d), device: { ctx } as DiagRow['device'] });
+    const play = { ev: 'play', visit: 1, match: 1, orders: 2, secs: 90, end: 'gone', at: 'prédio hq', idle: 50, gap: 62, fps: 18 };
+    const j = analyze(
+      base([
+        ev(play, { mode: 'vs_ai', trail: ['-90s tela game', '-60s ordem build'] }),
+        ev({ ...play, end: 'saved' }),
+        ev(play, { mode: 'sandbox' }),
+        ev({ ev: 'why', why: 'lost', match: 1, secs: 90, end: 'gone' }),
+        // recarregou no meio e seguiu na mesma partida: não largou
+        row({ detail: JSON.stringify(play), user_id: 'b', created_at: iso(NOW - H) }),
+        row({ detail: JSON.stringify({ ...play, match: 2, secs: 600, end: 'win' }), user_id: 'b', created_at: iso(NOW - H + 660_000) }),
+        ev({ ev: 'why', why: 'inventado', match: 1, secs: 90, end: 'gone' }),
+      ]),
+      NOW,
+    )[7].journey;
+    expect(j.answers).toEqual([{ label: 'Não entendi o que fazer', n: 1 }]);
+    expect(j).toMatchObject({ quits: 1, stuck: 1, slow: 1 });
+    expect(j.lasts).toHaveLength(1);
+    expect(j.lasts[0]).toMatchObject({ open: 'prédio hq', gap: 62, fps: 18, steps: ['-60s ordem build'] });
+  });
+
   it('a visita de um convidado que depois entra na conta é a mesma pessoa', () => {
     const r = analyze(
       base([

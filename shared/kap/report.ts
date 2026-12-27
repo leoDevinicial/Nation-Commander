@@ -153,6 +153,24 @@ export interface KapReport {
     funnel: { label: string; n: number }[];
     ends: { label: string; n: number }[];
     leaveAt: { label: string; count: number }[];
+    /** Respostas à pergunta do menu e os últimos momentos de quem largou uma das três primeiras partidas (28/12; sem nomes). */
+    answers: { label: string; n: number }[];
+    quits: number;
+    stuck: number;
+    slow: number;
+    lasts: {
+      at: string;
+      match: number;
+      secs: number;
+      end: string;
+      mode: string | null;
+      touch: boolean;
+      open: string | null;
+      idle: number | null;
+      gap: number | null;
+      fps: number | null;
+      steps: string[];
+    }[];
     loadP50: number | null;
     loadP95: number | null;
     firstOrderP50: number | null;

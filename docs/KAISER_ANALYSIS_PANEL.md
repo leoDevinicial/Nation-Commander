@@ -65,7 +65,16 @@ parou e mais para o que é novo ou voltou.
    com o código publicado (exato); depois, é aproximado, e ele avisa. Os mapas de código nunca são publicados.
 4. Depois de publicar, a situação do problema diz se acabou ou se ainda falta amostra.
 
-## 4. Limites
+## 4. Por que param (27/12, 3.3.1)
+
+- **Últimos momentos:** o `ev: 'play'` ganhou `at` (o que estava aberto, em nomes fixos de `whereNow`), `idle`, `gap` (maior pausa sem tocar em nada; o tempo
+  fora da aba não conta) e `fps`. `end` novos: `saved` (salvou e saiu) e `gone` (a página sumiu sem avisar: a marca `nc.kapplay.v1`, regravada a cada
+  10 s, é mandada na visita seguinte). Render-se conta como sair, não como derrota.
+- **Pergunta no menu** (`StopQuestion`, `lib/stopAsk.ts`, `ev: 'why'`): a quem larga uma das três primeiras partidas do aparelho com 15 s ou mais. Uma vez por aparelho,
+  respondida ou não; nunca no sandbox nem depois do tutorial concluído. Quem volta a jogar antes disso não é perguntado.
+- **Painel:** aba Jogadores, cartões "Por que pararam", "Sinais antes de sair" e "Últimos momentos". Quem volta a jogar em até 15 min (recarregou, começou outra) não conta como quem largou. Sem nomes. Nunca vai o que foi digitado.
+
+## 5. Limites
 
 - Com pouca gente, porcentagem é pista: o painel avisa abaixo de 20 pessoas.
 - Relatórios de antes da versão 2.8.0 contam os problemas, mas não trazem causa de engasgo, passos nem detalhe da queda.
