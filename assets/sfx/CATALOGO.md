@@ -998,4 +998,4 @@ permite uso comercial e não exige crédito (damos mesmo assim).
 `originais/radio-1914/`: `enviadas/` são as 16 gravações do responsável (4 frases × 4 línguas, feitas no ElevenLabs); `tts-<língua>.mp3` são as demais linhas, geradas no
 ElevenLabs e recortadas pelos tempos de `cortes.json`. `python3 scripts/radio-1914.py` recorta, iguala o volume, aplica o mesmo tratamento de rádio e grava
 `public/narration/<língua>/1914-*.mp3`. Conferido por medição (volume, faixa e duração); falta o responsável ouvir. Teste em `src/test/audio.test.ts`.
-27/12: o aviso do V-2 saía corrido (a direção pedia fala "firm clipped"); `RITMO` no script abre a pausa e desacelera (pt, es, fr); o inglês (`v2-en.mp3`) e o "míssil V-2" em português (`v2-pt.mp3`; na antiga o "m" sumia) são gravações novas. `python3 scripts/radio-1914.py aviso-project_v2` refaz só ele.
+27/12: foram feitas gravações novas do aviso do V-2 (`v2-en.mp3`, `v2-pt.mp3`), mas o responsável preferiu manter a voz publicada: ficam só guardadas e o script não as usa.
