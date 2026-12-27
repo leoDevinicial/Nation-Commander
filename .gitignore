@@ -9,3 +9,5 @@ trailer_out/
 scripts/desktop/site/
 scripts/desktop/*.syso
 dist-desktop/
+
+scripts/patentes/__pycache__/

@@ -448,6 +448,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Viagem longa (todos os mapas): a busca de caminho comum para em 6.000 células; `Simulation.longPath` vai até o fim e o grupo divide a rota (24/12).
 - Abertura do jogo (`src/ui/intro/`, `docs/ABERTURA_RADAR.md`, 26/12): mesa de radar em WebGL 2 direto; imagem, letras e som seguem a partitura `radarScore.ts`; a mesma cena se fecha no
   planeta cartográfico do menu (`planet.ts`, `GlobeBackdrop`, `docs/PLANETA_CARTOGRAFICO.md`); o globo da diplomacia (`GlobeView`) é outro.
+- Patentes do jogador (`docs/PATENTES.md`, 27/12): só conceito e desenho, nada no jogo; 26 insígnias em `docs/patentes/`, feitas com os modelos do jogo por `scripts/patentes/` (Blender).
 - Estátuas dos fundadores (`HONOR`, `docs/ESTATUAS_DOS_FUNDADORES.md`, 10/12, 1.8.11): homenagem a CommanderChad, Fireknight886
   e SeaMan (nicks exatos); cívicas, uma de cada por nação; atraem casas/comércio e, na área (`Simulation.honorCovers`),
   quartel/fábrica/porto produzem 20% mais rápido, 30% mais barato e com +10% de vida (`ProduceContext.honor`).
