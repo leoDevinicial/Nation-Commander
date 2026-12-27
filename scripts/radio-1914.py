@@ -7,7 +7,8 @@
   cada uma) recebem aqui o mesmo efeito, com a curva de frequência medida nas enviadas: banda de ~280 a 2.600 Hz,
   ressonância de caixa, saturação leve, chiado contínuo, estalos, e o sinal que oscila e falha por instantes.
 - O aviso do V-2 saía corrido, sem respiro (27/12): `RITMO` separa as partes da frase, desacelera cada uma sem mudar o tom e
-  abre a pausa. Em inglês a fala é nova (`v2-en.mp3`), com os silêncios encurtados.
+  abre a pausa. Em português "míssil V-2" é gravação nova (`v2-pt.mp3`; na antiga o "m" sumia: "íssil"), com o rádio mais
+  leve nesse trecho, porque o efeito come o "m" e o "v". Em inglês a fala é nova (`v2-en.mp3`), com os silêncios encurtados.
 Saída: public/narration/<idioma>/1914-<fala>.mp3, mono. Uso: python3 scripts/radio-1914.py [fala]
 """
 import json, subprocess, sys, zlib
@@ -24,7 +25,7 @@ FALAS = ['movendo-1', 'movendo-2', 'movendo-3', 'atacando-1', 'atacando-2', 'ata
 # fala → idioma → partes (começo, fim em s no trecho; andamento: 1 = como gravado; pausa depois). `None`: gravação própria em `<fala>-<idioma>.mp3`
 RITMO = {
     'aviso-project_v2': {
-        'pt': (None, [(0.0, 1.485, 0.8, 0.42), (1.485, 2.5, 0.74, 0)]),
+        'pt': (None, [(0.0, 1.485, 0.8, 0.6)]),  # o fim vem de `missil_pt`
         'es': (None, [(0.0, 1.53, 0.84, 0.4), (1.53, 2.55, 0.78, 0)]),
         'fr': (None, [(0.0, 1.08, 0.82, 0.4), (1.08, 1.95, 0.76, 0)]),
         'en': ('v2-en', [(0.02, 1.36, 1, 0.02), (1.64, 2.46, 1, 0.38), (2.96, 3.9, 1, 0.04), (4.23, 5.05, 1, 0)]),
@@ -73,11 +74,12 @@ def slow(rng: np.random.Generator, n: int, hz: float) -> np.ndarray:
     return np.interp(p, np.arange(k), rng.uniform(-1, 1, k))
 
 
-def wireless(x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+def wireless(x: np.ndarray, rng: np.random.Generator, low: float = 1) -> np.ndarray:
+    """`low` < 1 deixa passar mais grave (o corte comia o "m" e o "v")."""
     x = np.concatenate([np.zeros(int(0.22 * SR)), x, np.zeros(int(0.3 * SR))])
     n = len(x)
     x = x / (np.abs(x).max() + 1e-9)
-    x = sosfilt(butter(4, [300, 3000], 'bandpass', fs=SR, output='sos'), x)
+    x = sosfilt(butter(4, [300 * low, 3000], 'bandpass', fs=SR, output='sos'), x)
     # caixa e corneta: duas ressonâncias, a voz fina e meio oca
     for f, q, g in ((520, 2.2, 0.35), (1500, 1.6, 0.9)):
         b, a = iirpeak(f, q, fs=SR)
@@ -101,7 +103,7 @@ def wireless(x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
         k = int(rng.uniform(30, 260))
         crack[c : c + k] += rng.choice([-1, 1]) * rng.uniform(0.1, 0.6) ** 2 * np.exp(-np.arange(k) / (k / 5)) * rng.uniform(0.4, 1, k)
     y = x + hiss + crack
-    return sosfilt(butter(4, [240, 3300], 'bandpass', fs=SR, output='sos'), y)
+    return sosfilt(butter(4, [240 * low, 3300], 'bandpass', fs=SR, output='sos'), y)
 
 
 def stretch(x: np.ndarray, tempo: float) -> np.ndarray:
@@ -122,6 +124,20 @@ def paced(x: np.ndarray, parts: list) -> np.ndarray:
         y[-2 * n :] *= np.linspace(1, 0, 2 * n)
         out += [y, np.zeros(int(gap * SR))]
     return np.concatenate(out)
+
+
+def missil_pt(one: np.ndarray) -> np.ndarray:
+    """"Grande projeto concluído" (já no ritmo) + "míssil V-2" da gravação nova, com o efeito de rádio mais leve no fim."""
+    y = load(f'{SRC}/v2-pt.mp3')
+    y = y * np.interp(np.arange(len(y)) / SR, [1.36, 1.38, 1.5, 1.535], [1, 2.5, 2.5, 1])  # o "v" saiu baixo
+    rms = lambda z: np.sqrt(np.mean(z[np.abs(z) > 0.02] ** 2))
+    z = np.concatenate([one, paced(y, [(0, 1.05, 0.88, 0.08), (1.365, 2.36, 0.88, 0)]) * rms(one) / rms(load(f'{SRC}/v2-pt.mp3'))])
+    wet = wireless(z, np.random.default_rng(1), 0.7)
+    dry = sosfilt(butter(2, [150, 3600], 'bandpass', fs=SR, output='sos'), np.concatenate([np.zeros(int(0.22 * SR)), z, np.zeros(int(0.3 * SR))]))
+    loud = lambda q: np.sqrt(np.mean(np.sort(q**2)[len(q) // 2 :]))
+    at = 0.22 + len(one) / SR
+    k = 0.6 * np.interp(np.arange(len(wet)) / SR, [at - 0.3, at], [0, 1])
+    return wet * (1 - k) + dry * loud(wet) / loud(dry) * k
 
 
 def main() -> None:
@@ -146,6 +162,9 @@ def main() -> None:
             if ident in RITMO:
                 own, parts = RITMO[ident][lang]
                 x = paced(load(f'{SRC}/{own}.mp3') if own else x, parts)
+            if ident == 'aviso-project_v2' and lang == 'pt':
+                secs.append(finish(missil_pt(x), -18.5, f'{out}/1914-{ident}.mp3'))
+                continue
             secs.append(finish(wireless(x, np.random.default_rng(zlib.crc32(f'{lang}{ident}'.encode()))), -18.5, f'{out}/1914-{ident}.mp3'))
         print(lang, len(secs), 'falas', ' '.join(f'{s:.1f}' for s in secs))
 
