@@ -4594,7 +4594,7 @@ export class GameRuntime {
     this.cameraCtl.rotate(delta);
   }
 
-  /** Seleciona todas as tropas de terra armadas do jogador (Primeira Batalha, 27/12). */
+  /** Seleciona todas as tropas de terra armadas do jogador (Batalha Rápida, 27/12). */
   selectArmy(): void {
     const mine = [...this.units.values()].filter((u) => u.snap.owner === this.mySlot && UNITS[u.snap.type].weapon && !UNITS[u.snap.type].naval);
     if (!mine.length) return;

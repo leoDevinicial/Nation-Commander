@@ -41,7 +41,7 @@ export interface LocalServerOptions {
   seed?: number;
 }
 
-/** Só as partidas contra a IA (e a Primeira Batalha, 27/12) rodam aqui. */
+/** Só as partidas contra a IA (e a Batalha Rápida, 27/12) rodam aqui. */
 const LOCAL_MODES = new Set(['vs_ai', 'skirmish']);
 
 export class LocalServer {

@@ -1137,7 +1137,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   }
 }
 
-/* Primeira Batalha (27/12): letreiro de cada virada, some sozinho */
+/* Batalha Rápida (27/12): letreiro de cada virada, some sozinho */
 .skirmish-title {
   animation: skirmish-title 3s ease-out both;
   text-shadow: 0 2px 18px rgb(0 0 0 / 0.75);

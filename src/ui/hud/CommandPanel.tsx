@@ -155,7 +155,7 @@ const ACTIVITY: Record<string, string> = {
 
 export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
   const units = useHudStore((s) => s.selectedUnits);
-  // Primeira Batalha: poucas ordens, painel só da altura delas
+  // Batalha Rápida: poucas ordens, painel só da altura delas
   const skirmish = useSkirmishStore((s) => s.view !== null);
   const building = useHudStore((s) => s.selectedBuilding);
   const inspected = useHudStore((s) => s.inspected);
@@ -1205,7 +1205,7 @@ function ModernizeButtons({ runtime }: { runtime: GameRuntime }) {
   useHudStore((s) => s.tick);
   const units = useHudStore((s) => s.selectedUnits);
   const me = useHudStore((s) => s.players.find((p) => p.slot === s.mySlot));
-  // Primeira Batalha (27/12): só ordens; modernizar tropa por tropa fica para a partida completa
+  // Batalha Rápida (27/12): só ordens; modernizar tropa por tropa fica para a partida completa
   const options = useSkirmishStore((s) => s.view !== null) ? [] : runtime.modernizeOptions();
   const epoch = useGreatWarMatch();
   const refitting = units.filter((u) => u.refit).length;

@@ -16,7 +16,7 @@ const TONE: Record<'info' | 'good' | 'warn' | 'bad', { color: string; text: stri
 /** Emoji no começo do texto (alguns avisos antigos trazem): o ícone da linha já diz o tipo. */
 const LEADING_EMOJI = /^(?:\p{Extended_Pictographic}\uFE0F?\s*)+/u;
 
-/** `low`: começa abaixo da faixa da Primeira Batalha (no celular deitado não cabe e fica escondido). */
+/** `low`: começa abaixo da faixa da Batalha Rápida (no celular deitado não cabe e fica escondido). */
 export function EventLog({ low = false }: { low?: boolean }) {
   const events = useHudStore((s) => s.events);
   const expire = useHudStore((s) => s.expireEvents);

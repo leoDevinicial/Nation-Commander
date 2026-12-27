@@ -1,4 +1,4 @@
-# Primeira Batalha (27/12/2026, 3.5.0)
+# Batalha Rápida (27/12/2026, 3.5.0)
 
 Batalha curta para quem chega: a base e as tropas já estão prontas, o inimigo vem em ondas e depois é a vez de
 contra-atacar. O tutorial ensina; esta serve para dar vontade de continuar.
@@ -38,4 +38,4 @@ ondas, mas não vence: a partida fica esperando o ataque.
 | Emendar outra partida ao fim | `src/app/nextMatch.ts` |
 | Testes | `server/skirmish.test.ts` |
 
-Ao mexer nos números ou no combate: `npx tsx scripts/sim-primeira-batalha.ts atento|distraido|parado [BRA,USA,...]`.
+Ao mexer nos números ou no combate: `npx tsx scripts/sim-batalha-rapida.ts atento|distraido|parado [BRA,USA,...]`.

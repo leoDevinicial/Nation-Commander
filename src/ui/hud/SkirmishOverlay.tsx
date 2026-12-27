@@ -1,5 +1,5 @@
 /**
- * Primeira Batalha (27/12, `docs/PRIMEIRA_BATALHA.md`): a faixa do momento (onda, contra-ataque, ataque final), a vida das
+ * Batalha Rápida (27/12, `docs/BATALHA_RAPIDA.md`): a faixa do momento (onda, contra-ataque, ataque final), a vida das
  * duas bases, o botão de selecionar as tropas e o letreiro de cada virada. Tudo o que muda na batalha é do servidor.
  */
 import { Crosshair, Swords } from 'lucide-react';

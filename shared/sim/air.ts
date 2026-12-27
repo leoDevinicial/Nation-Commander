@@ -586,7 +586,7 @@ export class AirSystem {
     return b;
   }
 
-  /** Caças que vêm com o porta-aviões ou já esperam na base da Primeira Batalha (prontos, sem custo extra nem piloto da reserva). */
+  /** Caças que vêm com o porta-aviões ou já esperam na base da Batalha Rápida (prontos, sem custo extra nem piloto da reserva). */
   embarkFighters(carrier: Pick<Unit, 'id' | 'owner' | 'pos'>, n: number): void {
     for (let i = 0; i < n; i++)
       this.aircraft.push({ id: this.sim.opaqueId('air', this.nextId++), type: 'fighter', owner: carrier.owner, baseId: carrier.id, home: { ...carrier.pos }, state: 'ready', timer: 0, missionId: null });

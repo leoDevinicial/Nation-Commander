@@ -23,7 +23,7 @@ import type { DecreeId } from './strategic/policies.ts';
 
 /** `sandbox`: modo livre contra uma IA (recursos ilimitados, tudo liberado, ferramentas de teste). */
 /** `tutorial` (07/11): partida roteirizada e narrada para quem joga pela primeira vez (`server/tutorial/`). */
-/** `skirmish` (27/12): a Primeira Batalha, pronta e curta, para quem acabou de chegar (`server/skirmish/`). */
+/** `skirmish` (27/12): a Batalha Rápida, pronta e curta, para quem acabou de chegar (`server/skirmish/`). */
 export type RoomMode = 'pvp' | 'vs_ai' | 'sandbox' | 'tutorial' | 'skirmish';
 
 /** Mensagem do chat da Comunidade (menu). */

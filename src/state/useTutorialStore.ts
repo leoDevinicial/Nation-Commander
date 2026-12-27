@@ -13,7 +13,7 @@ export const useTutorialStore = create<TutorialState>((set) => ({
   set: (view) => set({ view }),
 }));
 
-/** Parte da interface escondida pelo tutorial agora? Na Primeira Batalha (27/12), Nação e Globo ficam fora: só há tropas. */
+/** Parte da interface escondida pelo tutorial agora? Na Batalha Rápida (27/12), Nação e Globo ficam fora: só há tropas. */
 export function tutorialLocked(feature: 'nation' | 'globe'): boolean {
   return useSkirmishStore.getState().view !== null || !!useTutorialStore.getState().view?.locked.includes(feature);
 }

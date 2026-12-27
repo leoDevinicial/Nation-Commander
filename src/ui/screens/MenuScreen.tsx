@@ -55,7 +55,7 @@ export function MenuScreen() {
 
   // primeira visita (07/11): convite para o tutorial, até jogar ou dispensar
   const [invite, setInvite] = useState(() => !tutorialSeen());
-  // quem ainda não jogou a Primeira Batalha (27/12) é chamado para ela; depois, para o tutorial
+  // quem ainda não jogou a Batalha Rápida (27/12) é chamado para ela; depois, para o tutorial
   const [fresh] = useState(() => !skirmishSeen());
   const [asking, setAsking] = useState(false);
   const [changelogClosed, setChangelogClosed] = useState(false);
@@ -265,7 +265,7 @@ export function MenuScreen() {
         {/* modos e novidades */}
         <section className="grid gap-3 lg:grid-cols-[1fr_360px] lg:items-end">
           <div className="grid grid-cols-2 gap-2.5 md:grid-cols-5">
-            <ModeCard className="max-md:col-span-2" icon={Swords} title="Primeira Batalha" text="Base e tropas prontas: segure o ataque e contra-ataque, em menos de 10 minutos." disabled={!aiReady} onClick={() => void create('skirmish')} />
+            <ModeCard className="max-md:col-span-2" icon={Swords} title="Batalha Rápida" text="Base e tropas prontas: segure o ataque e contra-ataque, em menos de 10 minutos." disabled={!aiReady} onClick={() => void create('skirmish')} />
             <ModeCard main icon={Bot} title="Contra a IA" text="Você contra governos da IA, do Fácil ao Brutal." disabled={!online} onClick={() => void create('vs_ai')} />
             <Frame className="min-w-0" innerClassName="flex h-full flex-col gap-1.5 p-3 sm:p-3.5">
               <button className="flex flex-col items-start gap-1.5 text-left disabled:opacity-60" disabled={!online} title={offlineHint} onClick={() => {

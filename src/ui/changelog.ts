@@ -3,9 +3,9 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
   {
     version: '3.5.0',
     date: '27/12/2026',
-    title: 'Primeira Batalha',
+    title: 'Batalha Rápida',
     items: [
-      "Primeira Batalha: uma batalha curta com a base e as tropas já prontas. Segure quatro ondas, contra-ataque e derrube o Centro de Comando inimigo, em menos de 10 minutos. Está no menu e não conta para patente nem ranking.",
+      "Batalha Rápida: uma batalha curta com a base e as tropas já prontas. Segure quatro ondas, contra-ataque e derrube o Centro de Comando inimigo, em menos de 10 minutos. Está no menu e não conta para patente nem ranking.",
       "Em inglês, espanhol e francês, os nomes das tropas selecionadas agora aparecem traduzidos no painel.",
     ],
   },

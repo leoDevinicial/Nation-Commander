@@ -33,7 +33,7 @@ async function battle() {
   return { room, sim: room.sim!, last, send, records, view: () => last('skirmish')!.view };
 }
 
-describe('Primeira Batalha', () => {
+describe('Batalha Rápida', () => {
   it('começa sem sala, com base e tropas dos dois lados, em guerra e fora do salvamento', async () => {
     const { room, sim, last, view } = await battle();
     expect(last('match_start')!.match.mode).toBe('skirmish');

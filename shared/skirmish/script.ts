@@ -1,5 +1,5 @@
 /**
- * Primeira Batalha (27/12, `docs/PRIMEIRA_BATALHA.md`): uma batalha pronta de uns 8 minutos para quem acabou de chegar.
+ * Batalha Rápida (27/12, `docs/BATALHA_RAPIDA.md`): uma batalha pronta de uns 8 minutos para quem acabou de chegar.
  * O jogador já começa com base e tropas, segura quatro ondas e contra-ataca. Aqui ficam os dados (ondas, reforços, textos);
  * quem conduz é o diretor do servidor (`server/skirmish/Director.ts`), que manda à tela só o momento atual.
  *

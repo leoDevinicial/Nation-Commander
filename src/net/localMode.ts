@@ -12,7 +12,7 @@ import { env } from '../lib/env.ts';
  * volta ao remoto.
  * - "Jogar contra a IA" troca para o local (se o aparelho suporta e a opção está ligada) antes de criar a sala;
  * - sair da sala (ou abrir o jogo sem partida local guardada) volta ao remoto;
- * - a Primeira Batalha (27/12) segue a mesma regra;
+ * - a Batalha Rápida (27/12) segue a mesma regra;
  * - multijogador, sandbox e tutorial sempre no remoto;
  * - o resultado de cada partida local fica guardado no aparelho até o servidor remoto confirmar o histórico.
  */

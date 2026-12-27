@@ -1,5 +1,5 @@
 /**
- * Diretor da Primeira Batalha (27/12, `docs/PRIMEIRA_BATALHA.md`): monta o cenário, solta as ondas, entrega os reforços
+ * Diretor da Batalha Rápida (27/12, `docs/BATALHA_RAPIDA.md`): monta o cenário, solta as ondas, entrega os reforços
  * e abre o contra-ataque. Só usa a simulação pelas portas normais (tropas, ordens, missão aérea); o jogador não manda
  * nada novo ao servidor, então não há mensagem a validar.
  */

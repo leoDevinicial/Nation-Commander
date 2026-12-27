@@ -340,7 +340,7 @@ export class Room {
   private kacEvents = 0;
   /** Diretor do tutorial (só no modo `tutorial`). */
   private tutorial: TutorialDirector | null = null;
-  /** Diretor da Primeira Batalha (só no modo `skirmish`). */
+  /** Diretor da Batalha Rápida (só no modo `skirmish`). */
   private skirmish: SkirmishDirector | null = null;
   /** KAC-06: chave secreta da permutação dos ids desta partida (nunca vai para o cliente). */
   private idKey: string | null = null;
@@ -783,12 +783,12 @@ export class Room {
     return null;
   }
 
-  /** Partida conduzida por um diretor (tutorial, Primeira Batalha): não se salva, não conta e a IA fica parada. */
+  /** Partida conduzida por um diretor (tutorial, Batalha Rápida): não se salva, não conta e a IA fica parada. */
   private get scripted(): boolean {
     return this.mode === 'tutorial' || this.mode === 'skirmish';
   }
 
-  /** Tutorial e Primeira Batalha: a partida começa na hora, sem lobby. */
+  /** Tutorial e Batalha Rápida: a partida começa na hora, sem lobby. */
   beginScripted(): void {
     if (!this.scripted || this.status !== 'lobby') return;
     this.beginMatch();
@@ -830,7 +830,7 @@ export class Room {
     const type = this.mapType === 'random' ? types[this.seed % types.length]! : this.mapType;
     const map = generateMatchMap(this.seed, { nations: this.players.length, type, countries: this.players.map((p) => p.countryId) });
     this.idKey = newIdKey();
-    // Primeira Batalha: sem rede elétrica nem combustível (ali só importam as tropas)
+    // Batalha Rápida: sem rede elétrica nem combustível (ali só importam as tropas)
     this.sim = new Simulation({ map, playerCount: this.players.length, idCipher: idCipher(this.idKey), ...(this.mode === 'skirmish' ? { power: false, fuel: false } : {}) });
     this.sim.difficulty = this.difficulty;
     // progressão por eras (no Sandbox tudo fica liberado, mas o visual pode avançar)
@@ -995,7 +995,7 @@ export class Room {
 
   /** Estado completo da partida em andamento (null fora da partida). */
   toSave(): RoomSave | null {
-    // o tutorial e a Primeira Batalha não são retomados (o diretor não vai no salvamento): curto, recomeça do menu
+    // o tutorial e a Batalha Rápida não são retomados (o diretor não vai no salvamento): curto, recomeça do menu
     if (this.status !== 'playing' || !this.sim || !this.national || this.scripted) return null;
     const colors = this.colors();
     return {
@@ -1653,7 +1653,7 @@ export class Room {
     if (!p || this.status !== 'playing' || !this.sim || this.suspending) return;
     const reject = (reason: string) => conn.send({ t: 'cmd_rejected', reason });
     if (action === 'request') {
-      if (this.scripted) return reject(this.mode === 'tutorial' ? 'O tutorial não pode ser salvo.' : 'A Primeira Batalha não pode ser salva.');
+      if (this.scripted) return reject(this.mode === 'tutorial' ? 'O tutorial não pode ser salvo.' : 'A Batalha Rápida não pode ser salva.');
       if (!this.deps.onSuspend) return reject('Este servidor não guarda partidas.');
       if (this.suspendVote) return reject('Já há um pedido para salvar em votação.');
       if (this.awaitingAll) return reject('Aguardando os comandantes voltarem.');

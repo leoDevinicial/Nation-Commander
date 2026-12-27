@@ -1,6 +1,6 @@
 /**
- * Joga a Primeira Batalha inteira com jogadores simulados (27/12, `docs/PRIMEIRA_BATALHA.md`): duração, ondas e perdas.
- * `npx tsx scripts/sim-primeira-batalha.ts [atento|distraido|parado] [BRA,USA,...]`
+ * Joga a Batalha Rápida inteira com jogadores simulados (27/12, `docs/BATALHA_RAPIDA.md`): duração, ondas e perdas.
+ * `npx tsx scripts/sim-batalha-rapida.ts [atento|distraido|parado] [BRA,USA,...]`
  */
 import type { WebSocket } from 'ws';
 import { TICK_RATE, UNITS } from '../shared/sim/config.ts';

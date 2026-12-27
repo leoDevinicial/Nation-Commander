@@ -72,7 +72,7 @@ export function StopQuestion({ canTutorial, canBattle, onTutorial, onBattle, onS
       )}
       {said === 'dull' && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-300">
-          <span className="min-w-0 flex-1">A Primeira Batalha já começa com base e tropas prontas.</span>
+          <span className="min-w-0 flex-1">A Batalha Rápida já começa com base e tropas prontas.</span>
           <button className="btn btn-primary min-h-9 px-3 text-xs" disabled={!canBattle} onClick={onBattle}>
             Entrar na batalha
           </button>
