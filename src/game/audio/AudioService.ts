@@ -58,6 +58,17 @@ export const MUSIC_SETS: Record<MusicTheater, { calm: [TrackId, ...TrackId[]]; c
 };
 /** Duração dos crossfades (s): subir de tensão é mais rápido que voltar à calma; entre faixas calmas, o meio-termo. */
 const MUSIC_FADE = { up: 3, down: 5, calm: 4 };
+/**
+ * Folga do bloco de som. No celular, o bloco mínimo (`'interactive'`, ~10 ms) acaba antes de o aparelho calcular o seguinte
+ * quando o jogo ou o vídeo ocupam o processador, e cada falta é um estalo em tudo o que toca. Com 100 ms ele aguenta o engasgo;
+ * o preço é o efeito sair um pouco depois do toque. No computador fica o mínimo.
+ */
+export function audioLatency(phone: boolean): AudioContextLatencyCategory | number {
+  return phone ? 0.1 : 'interactive';
+}
+/** Som do filme: desvio aceito do vídeo (s), quanto ele precisa durar para corrigir (s) e o fade das emendas (s). */
+export const FILM_SYNC = { drift: 0.18, hold: 0.35, fade: 0.04 };
+
 interface Deck {
   el: HTMLAudioElement;
   gain: GainNode;
@@ -856,7 +867,7 @@ export class AudioService {
   /** Volume geral do caminho da música (sem o compressor dos efeitos; ver `MUSIC_LEVEL`). */
   private musicMaster: GainNode | null = null;
   /** Filme da virada da Grande Guerra: som próprio, com o jogo inteiro calado (ver `beginFilm`). */
-  private film: { gain: GainNode; buf: AudioBuffer | null; src: AudioBufferSourceNode | null; from: number } | null = null;
+  private film: { gain: GainNode; buf: AudioBuffer | null; src: { node: AudioBufferSourceNode; fade: GainNode } | null; from: number; offSince: number | null } | null = null;
   private noise: AudioBuffer | null = null;
   private readonly voices: Voice[] = [];
   private maxVoices = 24;
@@ -895,7 +906,7 @@ export class AudioService {
   unlock(): void {
     if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return;
     if (!this.ctx) {
-      this.ctx = new AudioContext({ latencyHint: 'interactive' });
+      this.ctx = new AudioContext({ latencyHint: audioLatency(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) });
       this.master = this.ctx.createGain();
       // saída: limitador de segurança (só age perto de 0 dBFS) com o ganho automático dele desfeito
       const limiter = this.ctx.createDynamicsCompressor();
@@ -1007,7 +1018,7 @@ export class AudioService {
     const gain = this.ctx.createGain();
     gain.gain.value = this.filmGain();
     gain.connect(this.ctx.destination);
-    const film = (this.film = { gain, buf: null as AudioBuffer | null, src: null, from: 0 });
+    const film = (this.film = { gain, buf: null as AudioBuffer | null, src: null, from: 0, offSince: null });
     this.applyVolumes();
     const ctx = this.ctx;
     fetch(url)
@@ -1018,22 +1029,37 @@ export class AudioService {
       .catch(() => undefined);
   }
 
-  /** A cada quadro: o som acompanha o vídeo (`at`, em segundos), parado quando ele para (`null`). */
+  /**
+   * A cada quadro: o som acompanha o vídeo (`at`, em segundos) e para quando ele para (`null`). O relógio do vídeo no celular anda aos
+   * saltos e a imagem falta por um instante: só um desvio que dura (`FILM_SYNC.hold`) é corrigido, e sempre com fade, nunca corte seco.
+   */
   syncFilm(at: number | null): void {
     const f = this.film;
     if (!this.ctx || !f?.buf) return;
     const now = this.ctx.currentTime;
-    // a diferença pequena não se ouve; corrigir a cada quadro estalaria
-    if (f.src && at !== null && Math.abs(now - f.from - at) < 0.12) return;
     if (f.src) {
-      f.src.stop();
+      if (at !== null && Math.abs(now - f.from - at) < FILM_SYNC.drift) {
+        f.offSince = null;
+        return;
+      }
+      f.offSince ??= now;
+      if (now - f.offSince < FILM_SYNC.hold) return;
+      const { node, fade } = f.src;
+      fade.gain.setValueAtTime(1, now);
+      fade.gain.linearRampToValueAtTime(0, now + FILM_SYNC.fade);
+      node.stop(now + FILM_SYNC.fade + 0.01);
       f.src = null;
     }
+    f.offSince = null;
     if (at === null || at >= f.buf.duration || this.ctx.state !== 'running') return;
-    f.src = this.ctx.createBufferSource();
-    f.src.buffer = f.buf;
-    f.src.connect(f.gain);
-    f.src.start(now, at);
+    const node = this.ctx.createBufferSource();
+    const fade = this.ctx.createGain();
+    node.buffer = f.buf;
+    fade.gain.setValueAtTime(0, now);
+    fade.gain.linearRampToValueAtTime(1, now + FILM_SYNC.fade);
+    node.connect(fade).connect(f.gain);
+    node.start(now, at);
+    f.src = { node, fade };
     f.from = now - at;
   }
 
@@ -1046,7 +1072,7 @@ export class AudioService {
     f.gain.gain.cancelScheduledValues(t);
     f.gain.gain.setValueAtTime(f.gain.gain.value, t);
     f.gain.gain.linearRampToValueAtTime(0, t + Math.max(0.02, seconds));
-    f.src?.stop(t + seconds + 0.05);
+    f.src?.node.stop(t + seconds + 0.05);
     window.setTimeout(() => f.gain.disconnect(), (seconds + 0.2) * 1000);
     this.applyVolumes(0.7);
   }

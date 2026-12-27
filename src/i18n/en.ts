@@ -5220,6 +5220,7 @@ export const EN: Dict = {
   "O servidor não conseguiu gravar esta partida: a patente ficou como estava.": "The server could not save this match: your rank stayed as it was.",
   "Experiência ganha nesta partida": "Experience earned in this match",
   "A experiência de hoje está completa. Boa hora para um descanso.": "Today's experience is complete. A good time for a break.",
+  "Celular: correção dos estalos no som, nas músicas e no filme das Great Wars.": "Mobile: fixed the crackling sound in the music and in the Great Wars film.",
   "26 patentes, de Sentinela I a Nations Commander, cada uma com a própria insígnia. A sua fica no menu, ao lado do Multijogador.": "26 ranks, from Sentinel I to Nations Commander, each with its own insignia. Yours is in the menu, next to Multiplayer.",
   "As patentes sobem nas partidas online entre jogadores com conta: ficar até o fim já conta, e vencer alguém mais forte conta mais. A patente nunca cai, e as partidas antigas também contaram.": "Ranks rise in online matches between players with accounts: staying to the end already counts, and beating someone stronger counts more. Your rank never drops, and past matches counted too.",
   "Feitas para jogar com calma: depois de quatro partidas em 18 horas a experiência descansa. É só prestígio, sem vantagem na partida, e dá para esconder nas Configurações.": "Made to be played calmly: after four matches in 18 hours, experience takes a rest. It is prestige only, with no advantage in matches, and you can hide it in Settings.",

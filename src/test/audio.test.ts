@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AudioService, DEFAULT_VOLUMES, ENGINE_CLASSES, EPOCH_ANNOUNCE, epochRadioFiles, EPOCH_FILE, EXTRA_SAMPLES, MUSIC_CEIL, MUSIC_LEVEL, MUSIC_SETS, PRODUCTION_SOUND, SAMPLES, TRACKS, combatPost, musicPathGain, nextTrack, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
+import { AudioService, DEFAULT_VOLUMES, ENGINE_CLASSES, EPOCH_ANNOUNCE, epochRadioFiles, EPOCH_FILE, EXTRA_SAMPLES, FILM_SYNC, MUSIC_CEIL, MUSIC_LEVEL, MUSIC_SETS, PRODUCTION_SOUND, SAMPLES, TRACKS, audioLatency, combatPost, musicPathGain, nextTrack, pickVictim, spatialMix } from '../game/audio/AudioService.ts';
 import { parseSettings, type Settings } from '../state/useSettingsStore.ts';
 
 const L = { x: 50, y: 50, dist: 30, yaw: 0 };
@@ -160,6 +160,47 @@ describe('áudio contextual (Fase 7)', () => {
     const others = [MUSIC_SETS.default, MUSIC_SETS.desert].flatMap((s) => [...s.calm, ...s.combat, s.massive]);
     for (const id of ids) expect(others).not.toContain(id);
     expect(nextTrack(g.combat, g.combat[1]!)).toBe(g.combat[0]);
+  });
+
+  it('celular pede folga no bloco de som; computador fica no mínimo', () => {
+    expect(audioLatency(true)).toBeGreaterThanOrEqual(0.05);
+    expect(audioLatency(false)).toBe('interactive');
+  });
+
+  it('som do filme: salto curto do vídeo não recomeça o som; desvio que dura corrige com fade', () => {
+    const starts: number[] = [];
+    const stops: number[] = [];
+    const ramps: number[] = [];
+    const gain = () => ({ gain: { setValueAtTime: () => 0, linearRampToValueAtTime: (v: number) => ramps.push(v) }, connect: (n: unknown) => n });
+    const ctx = {
+      currentTime: 0,
+      state: 'running',
+      createGain: gain,
+      createBufferSource: () => ({ buffer: null, connect: (n: unknown) => n, start: (_t: number, at: number) => starts.push(at), stop: (t: number) => stops.push(t) }),
+    };
+    const a = new AudioService();
+    Object.assign(a, { ctx, film: { gain: gain(), buf: { duration: 60 }, src: null, from: 0, offSince: null } });
+    const run = (from: number, to: number, video: (t: number) => number | null) => {
+      for (let t = from; t < to; t += 1 / 30) {
+        ctx.currentTime = t;
+        a.syncFilm(video(t));
+      }
+    };
+    run(0, 5, (t) => t);
+    // o relógio do vídeo anda aos saltos de 0,25 s e a imagem falta por 0,2 s
+    run(5, 10, (t) => Math.floor(t * 4) / 4);
+    run(10, 10.2, () => null);
+    run(10.2, 12, (t) => t);
+    expect(starts).toEqual([0]);
+    expect(stops).toEqual([]);
+    // vídeo travado de verdade: o som some em fade e volta no ponto certo
+    run(12, 14, () => null);
+    expect(stops).toHaveLength(1);
+    expect(stops[0]).toBeGreaterThan(12 + FILM_SYNC.hold);
+    expect(ramps.at(-1)).toBe(0);
+    run(14, 16, (t) => t - 2);
+    expect(starts).toHaveLength(2);
+    expect(starts[1]).toBeCloseTo(12, 0);
   });
 
   it('sem contexto de áudio, trocar o teatro da trilha não quebra', () => {

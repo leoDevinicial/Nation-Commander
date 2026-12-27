@@ -131,3 +131,13 @@ por `isEpoch`, antes do teatro do mapa). WAV idênticos aos enviados (conferido 
   e o `calm` da faixa em `TRACKS`.
 - **Combate com mais de uma faixa:** `combat` virou lista. No fim de uma, entra a outra pela mesma emenda (`nextFight`); combate novo
   depois de mais de 1 min parado começa pela seguinte. Com uma só (jogo normal e Deserto), segue em laço como antes.
+
+## Estalos no celular (27/12, 3.2.1)
+
+Relato do responsável: no celular, as músicas e o filme da virada estalavam. Os arquivos estão limpos; o que os dois têm em comum é o contexto de áudio.
+
+- **Bloco de som curto demais:** o contexto pedia `latencyHint: 'interactive'` (~10 ms). No celular, com o jogo ou o vídeo ocupando o processador, o bloco
+  acaba antes de o seguinte ficar pronto. Agora `audioLatency` pede 100 ms em tela de toque; no computador nada muda. O preço: o efeito sai um pouco depois do toque.
+- **Som do filme cortado seco:** `syncFilm` parava e recomeçava o som a cada desvio de 0,12 s ou falta de imagem de um quadro. Agora só um desvio de mais de
+  0,18 s que dure 0,35 s é corrigido, com fade de 40 ms (`FILM_SYNC`).
+- O estalo não se reproduz no Chromium sem placa de som: a confirmação é no aparelho.
