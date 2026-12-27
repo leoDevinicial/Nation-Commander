@@ -391,7 +391,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   de 1914 jogáveis (`Room.epoch`; código por etapa `W1-DEU`/`W2-SUN`, `greatWarId`; dados em `shared/data/greatWarPlay.ts`; sem avanço de era, `Simulation.maxEra`);
   tropas e prédios ainda são os de hoje. Interface em (`src/ui/epoch/`, pele em `epoch.css` sob `[data-epoch]`, mapa-múndi de 1914/1939, 24 países em `shared/data/greatWar.ts`, capitais em `CAPITALS`; ninguém começa anexado, `FREE_IN_GAME`). Nunca símbolo em tropa,
   veículo ou prédio; bandeira só na ficha do país. Ícone novo na HUD: passar por `EpochOr`.
-  Placa e barra de vida por guerra (27/12): `render/plateEpoch.ts` (`BRASS_SKIN` 1914, `STEEL_SKIN` 1939), `healthBarEra` nos prédios e `.hp-gauge` no painel.
+  Placa e barra de vida por guerra (27/12): tropas a pé em `render/plateEpoch.ts`, veículos e navios em velocímetro (`render/plateDial.ts`, `epochPlate`), `healthBarEra` nos prédios e `.hp-gauge` no painel.
   Dados por época, texto de estudo e jornal em `src/ui/epoch/historia.ts` (quatro línguas ali mesmo, com fonte): líder nunca em destaque, só fato neutro no texto. Não muda o jogo normal.
   Mapa fluido (26/12, seção "Mapa fluido"): a carta sai em folhas de um Web Worker (`map.worker.ts`, `MapSurface.ts`) e o quadro só as cola e escreve os nomes; desenho novo e pesado vai em `drawMap`, nunca no quadro.
   Virada 1914 → 1939 (25/12, seção "Virada de era" do mesmo doc): `Room.startEpochTurn` (escolha Áustria/Hungria, `citiesAfterTurn`, `epochSince`), filme em `turnFilm.ts`/`turnScript.ts`

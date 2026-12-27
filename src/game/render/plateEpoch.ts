@@ -1,4 +1,29 @@
-import * as THREE from 'three';
+import {
+  brassFill,
+  engraved,
+  fit,
+  GOTHIC,
+  grain,
+  head,
+  iconKey,
+  Kit,
+  LAMP_HIGH,
+  LAMP_LOW,
+  LAMP_MID,
+  LIQ_HIGH,
+  LIQ_LOW,
+  LIQ_MID,
+  luminousArrow,
+  plumbBob,
+  ramp,
+  screw,
+  SLAB,
+  steelPanel,
+  Still,
+  tinted,
+  W,
+  type Ctx,
+} from './plateKit.ts';
 import type { PlateInfo, PlateSkin } from './UnitPlate.ts';
 
 /**
@@ -12,141 +37,11 @@ import type { PlateInfo, PlateSkin } from './UnitPlate.ts';
  * Sem símbolo nenhum: a nação é só a cor. Só visual; a vida vem da `HealthBar`, como na placa normal.
  */
 
-type Ctx = CanvasRenderingContext2D;
-const W = 300;
-const SLAB = '"Besley", "Rockwell", "Georgia", serif';
-const GOTHIC = '"League Gothic", "Bahnschrift", "Arial Narrow", sans-serif';
-
-/** Fontes e a textura riscada do metal (a mesma dos botões da época), pedidas na primeira placa. */
-class Kit {
-  private asked = false;
-  private ok = false;
-  image: HTMLImageElement | null = null;
-  constructor(
-    private readonly font: string,
-    private readonly src: string,
-  ) {}
-  ready(): boolean {
-    if (!this.asked) {
-      this.asked = true;
-      if (typeof document === 'undefined') return (this.ok = true);
-      const img = new Image();
-      img.src = this.src;
-      const pic = img.decode().then(() => void (this.image = img));
-      void Promise.allSettled([document.fonts?.load(this.font), pic]).finally(() => (this.ok = true));
-    }
-    return this.ok;
-  }
-}
-
-/** O quadro sem o número muda pouco: fica guardado por tropa (até 6), e cada golpe só redesenha o número. */
-class Still {
-  private readonly kept = new Map<string, HTMLCanvasElement>();
-  put(ctx: Ctx, key: string, paint: (c: Ctx) => void): void {
-    const { width, height } = ctx.canvas;
-    const full = `${key}|${width}`;
-    let c = this.kept.get(full);
-    if (!c) {
-      c = document.createElement('canvas');
-      c.width = width;
-      c.height = height;
-      paint(c.getContext('2d')!);
-      if (this.kept.size >= 6) this.kept.delete(this.kept.keys().next().value!);
-    }
-    // o usado por último vai para o fim da fila
-    this.kept.delete(full);
-    this.kept.set(full, c);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    ctx.drawImage(c, 0, 0);
-  }
-}
-
-/** Metal riscado por cima do que já está pintado dentro do recorte. */
-function grain(ctx: Ctx, img: HTMLImageElement | null, amount: number): void {
-  if (!img) return;
-  ctx.save();
-  ctx.globalCompositeOperation = 'soft-light';
-  ctx.globalAlpha = amount;
-  ctx.drawImage(img, 0, 0, W, W);
-  ctx.restore();
-}
-
-/** Texto gravado: o fio claro na borda de baixo é a luz pegando no corte. */
-function engraved(ctx: Ctx, text: string, x: number, y: number, ink: string, lip: string): void {
-  ctx.fillStyle = lip;
-  ctx.fillText(text, x, y + 0.8);
-  ctx.fillStyle = ink;
-  ctx.fillText(text, x, y);
-}
-
-function fit(ctx: Ctx, text: string, font: (px: number) => string, from: number, min: number, width: number): void {
-  let px = from;
-  ctx.font = font(px);
-  while (px > min && ctx.measureText(text).width > width) ctx.font = font((px -= 0.5));
-}
-
-/** Parafuso de fenda; o ângulo varia porque ninguém aperta todos iguais. */
-function screw(ctx: Ctx, x: number, y: number, r: number, turn: number, light: string, dark: string): void {
-  const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
-  g.addColorStop(0, light);
-  g.addColorStop(1, dark);
-  ctx.beginPath();
-  ctx.arc(x, y, r + 0.7, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(turn);
-  ctx.fillStyle = 'rgba(12,9,6,0.85)';
-  ctx.fillRect(-r * 0.8, -0.45, r * 1.6, 0.9);
-  ctx.restore();
-}
-
-let tintCanvas: HTMLCanvasElement | null = null;
-/** O ícone é um modelo cinza com luz própria; multiplicado pela tinta, vira gravura (escura) ou fósforo (claro). */
-function tinted(icon: HTMLCanvasElement, ink: string): HTMLCanvasElement {
-  const c = (tintCanvas ??= document.createElement('canvas'));
-  c.width = icon.width;
-  c.height = icon.height;
-  const x = c.getContext('2d')!;
-  x.drawImage(icon, 0, 0);
-  x.globalCompositeOperation = 'multiply';
-  x.fillStyle = ink;
-  x.fillRect(0, 0, c.width, c.height);
-  x.globalCompositeOperation = 'destination-in';
-  x.drawImage(icon, 0, 0);
-  return c;
-}
-
-const head = /* glsl */ `
-  uniform sampler2D uTex;
-  uniform vec4 uBar;
-  uniform vec2 uBarPx;
-  uniform float uFill;
-  uniform float uTrail;
-  uniform float uTrailA;
-  uniform float uPulse;
-  uniform float uAlpha;
-  uniform float uTime;
-  uniform vec3 uColor;
-  uniform vec3 uChip;
-  varying vec2 vUv;
-  float sdRound(vec2 p, vec2 b, float r) {
-    vec2 q = abs(p) - b + r;
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-  }
-`;
-
 // ------------------------------------------------------------------ 1914
 
 const BRASS = { w: W, h: 106, tip: { x: 158, y: 103 }, bar: { x0: 90, y0: 39, x1: 216, y1: 56 } };
 const DIAL = { x: 41, y: 40, r: 36 };
-const brassKit = new Kit('700 18px "Besley"', '/epoca/bronze-tecla.webp');
+export const brassKit = new Kit('700 18px "Besley"', '/epoca/bronze-tecla.webp');
 const brassStill = new Still();
 
 /** Chapa com os cantos recortados para dentro, como as plaquetas de fabricante. */
@@ -161,44 +56,10 @@ function makersPlate(ctx: Ctx, x0: number, y0: number, x1: number, y1: number, r
   ctx.closePath();
 }
 
-function brassFill(ctx: Ctx, y0: number, y1: number): CanvasGradient {
-  const g = ctx.createLinearGradient(0, y0, 0, y1);
-  g.addColorStop(0, '#d9b271');
-  g.addColorStop(0.18, '#b48a4c');
-  g.addColorStop(0.55, '#8e6a38');
-  g.addColorStop(1, '#5f4524');
-  return g;
-}
-
 function paintBrass(ctx: Ctx, scale: number, info: PlateInfo): void {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const { bar, tip } = BRASS;
-  // fio de prumo: sai por trás da chapa e termina na ponta, em cima da tropa
-  ctx.strokeStyle = '#d8c7a2';
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.moveTo(tip.x, 66);
-  ctx.lineTo(tip.x, 81);
-  ctx.stroke();
-  const bob = ctx.createLinearGradient(tip.x - 7, 0, tip.x + 7, 0);
-  bob.addColorStop(0, '#6d4f29');
-  bob.addColorStop(0.35, '#f0d294');
-  bob.addColorStop(0.6, '#b58b4b');
-  bob.addColorStop(1, '#4d371b');
-  ctx.beginPath();
-  ctx.moveTo(tip.x - 2.4, 79);
-  ctx.lineTo(tip.x + 2.4, 79);
-  ctx.lineTo(tip.x + 2.4, 82);
-  ctx.quadraticCurveTo(tip.x + 7.5, 83, tip.x + 6.6, 88);
-  ctx.lineTo(tip.x, tip.y - 1);
-  ctx.lineTo(tip.x - 6.6, 88);
-  ctx.quadraticCurveTo(tip.x - 7.5, 83, tip.x - 2.4, 82);
-  ctx.closePath();
-  ctx.fillStyle = bob;
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(24,16,8,0.85)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
+  plumbBob(ctx, tip.x, tip.y);
 
   // chapa de latão com moldura e miolo mais escuro (o fundo atacado por ácido das plaquetas)
   makersPlate(ctx, DIAL.x, 9, 297, 71, 8);
@@ -385,16 +246,6 @@ const brassFragment = /* glsl */ `
   }
 `;
 
-const LIQ_HIGH = new THREE.Color('#7ba32a');
-const LIQ_MID = new THREE.Color('#d08a22');
-const LIQ_LOW = new THREE.Color('#c23722');
-const LAMP_HIGH = new THREE.Color('#a9df4e');
-const LAMP_MID = new THREE.Color('#ffb13b');
-const LAMP_LOW = new THREE.Color('#ff4a2c');
-
-const ramp = (high: THREE.Color, mid: THREE.Color, low: THREE.Color) => (f: number, out: THREE.Color) =>
-  f >= 0.6 ? out.copy(mid).lerp(high, Math.min(1, (f - 0.6) / 0.25)) : f >= 0.3 ? out.copy(low).lerp(mid, (f - 0.3) / 0.3) : out.copy(low);
-
 export const BRASS_SKIN: PlateSkin = {
   ...BRASS,
   draw: drawBrass,
@@ -409,88 +260,15 @@ export const BRASS_SKIN: PlateSkin = {
 const STEEL = { w: W, h: 100, tip: { x: 158, y: 97 }, bar: { x0: 88, y0: 41, x1: 216, y1: 57 } };
 /** Janelas acesas da barra. */
 const LAMPS = 12;
-const steelKit = new Kit('400 20px "League Gothic"', '/epoca/aco-tecla.webp');
+export const steelKit = new Kit('400 20px "League Gothic"', '/epoca/aco-tecla.webp');
 const steelStill = new Still();
-
-/** Lascas da pintura: x, y, raios e giro. */
-const CHIPS = [
-  [6.5, 11.5, 4.2, 1.1, -0.78],
-  [10.5, 9, 2.6, 0.8, 0.1],
-  [4, 19, 0.8, 2.4, 0],
-  [293.6, 68.4, 4.8, 1.3, -0.78],
-  [288.5, 71, 3.4, 0.9, 0],
-  [296, 61.5, 0.8, 2.6, 0.05],
-  [294.5, 12, 2.3, 0.8, 0.78],
-  [6.2, 68.6, 2.6, 0.9, 0.78],
-  [121, 71.4, 5.2, 0.8, 0],
-  [131, 71.5, 1.4, 0.7, 0],
-  [204, 8.8, 3.2, 0.7, 0],
-  [243, 71.5, 2.2, 0.7, 0],
-] as const;
-
-function chamfer(ctx: Ctx, x0: number, y0: number, x1: number, y1: number, c: number): void {
-  ctx.beginPath();
-  ctx.moveTo(x0 + c, y0);
-  ctx.lineTo(x1 - c, y0);
-  ctx.lineTo(x1, y0 + c);
-  ctx.lineTo(x1, y1 - c);
-  ctx.lineTo(x1 - c, y1);
-  ctx.lineTo(x0 + c, y1);
-  ctx.lineTo(x0, y1 - c);
-  ctx.lineTo(x0, y0 + c);
-  ctx.closePath();
-}
 
 function paintSteel(ctx: Ctx, scale: number, info: PlateInfo): void {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const { bar, tip } = STEEL;
-  // agulha de instrumento: haste preta e ponta com tinta luminosa
-  ctx.beginPath();
-  ctx.moveTo(tip.x - 2.6, 68);
-  ctx.lineTo(tip.x + 2.6, 68);
-  ctx.lineTo(tip.x + 2.6, 77);
-  ctx.lineTo(tip.x + 7.4, 81);
-  ctx.lineTo(tip.x, tip.y - 0.5);
-  ctx.lineTo(tip.x - 7.4, 81);
-  ctx.lineTo(tip.x - 2.6, 77);
-  ctx.closePath();
-  ctx.fillStyle = '#121314';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(tip.x - 4.4, 82);
-  ctx.lineTo(tip.x + 4.4, 82);
-  ctx.lineTo(tip.x, tip.y - 4);
-  ctx.closePath();
-  ctx.fillStyle = '#e4e7bb';
-  ctx.fill();
-  ctx.fillRect(tip.x - 0.8, 73, 1.6, 7);
+  luminousArrow(ctx, tip.x, tip.y);
 
-  // painel pintado de cinza de campanha, gasto nas quinas até o aço
-  chamfer(ctx, 3, 8, 297, 72, 6);
-  const paint = ctx.createLinearGradient(0, 8, 0, 72);
-  paint.addColorStop(0, '#6a7069');
-  paint.addColorStop(0.12, '#545a54');
-  paint.addColorStop(1, '#383d3a');
-  ctx.fillStyle = paint;
-  ctx.fill();
-  ctx.save();
-  ctx.clip();
-  grain(ctx, steelKit.image, 1);
-  // lascas onde a mão e o joelho batem: quase todas perto das quinas, e cada uma do seu tamanho
-  ctx.fillStyle = 'rgba(196,202,200,0.7)';
-  for (const [cx, cy, rx, ry, turn] of CHIPS) {
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, turn, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // luz de cima na quina dobrada
-  ctx.fillStyle = 'rgba(226,232,228,0.28)';
-  ctx.fillRect(3, 8.6, 294, 1.1);
-  ctx.restore();
-  chamfer(ctx, 3, 8, 297, 72, 6);
-  ctx.strokeStyle = 'rgba(10,11,12,0.95)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+  steelPanel(ctx, 3, 8, 297, 72, steelKit.image);
 
   // janela do retrato: aro preto, fundo escuro e a silhueta clara; a faixa da nação é tinta no aro
   ctx.beginPath();
@@ -638,12 +416,3 @@ export const STEEL_SKIN: PlateSkin = {
   ready: () => steelKit.ready(),
 };
 
-const iconIds = new WeakMap<HTMLCanvasElement, number>();
-let nextIcon = 1;
-/** Duas tropas diferentes podem ter o mesmo nome e cor: o retrato entra na chave do quadro guardado. */
-function iconKey(icon: HTMLCanvasElement | null): number {
-  if (!icon) return 0;
-  let id = iconIds.get(icon);
-  if (!id) iconIds.set(icon, (id = nextIcon++));
-  return id;
-}

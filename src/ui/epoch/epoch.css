@@ -511,14 +511,31 @@
 :root[data-epoch="1"] .hp-gauge { position: relative; gap: 0; width: 172px; height: 15px; border: solid #a37c43; border-width: 0 6px; border-image: linear-gradient(#e6c283, #a87f45 40%, #5f4524) 1; background: linear-gradient(#0d0a07, #2c2620 45%, #0f0c09); }
 :root[data-epoch="1"] .hp-gauge::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(0 0 0 / 0.42), rgb(255 246 214 / 0.34) 30%, transparent 48%, rgb(0 0 0 / 0.52)), repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgb(240 226 190 / 0.6) calc(25% - 1px) 25%) 0 0 / 100% 7px no-repeat, repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), rgb(240 226 190 / 0.45) calc(5% - 1px) 5%) 0 0 / 100% 4px no-repeat; }
 :root[data-epoch="1"] .hp-cell { background: none; }
-:root[data-epoch="1"] .hp-gauge[data-level="high"] { --hp-era: #86b02c; }
-:root[data-epoch="1"] .hp-gauge[data-level="mid"] { --hp-era: #d08a22; }
-:root[data-epoch="1"] .hp-gauge[data-level="low"] { --hp-era: #c23722; }
+:root[data-epoch="1"] [data-level="high"]:is(.hp-gauge, .hp-dial) { --hp-era: #86b02c; }
+:root[data-epoch="1"] [data-level="mid"]:is(.hp-gauge, .hp-dial) { --hp-era: #d08a22; }
+:root[data-epoch="1"] [data-level="low"]:is(.hp-gauge, .hp-dial) { --hp-era: #c23722; }
 :root[data-epoch="1"] .hp-count { padding: 2px 7px; font: 700 12px/1.2 var(--slab); color: #2b1c10; background: linear-gradient(#f6eed8, #d8c79f); border-radius: 2px; box-shadow: 0 0 0 1px #0f0a05; }
 :root[data-epoch="2"] .hp-gauge { gap: 2px; width: 172px; height: 17px; padding: 2px 3px; background: #0b0c0d; border-radius: 2px; box-shadow: 0 0 0 1px rgb(205 210 208 / 0.26); }
 :root[data-epoch="2"] .hp-cell { overflow: hidden; border-radius: 1.5px; background: #191a18; }
 :root[data-epoch="2"] .hp-cell::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, transparent 20%, rgb(0 0 0 / 0.42)), linear-gradient(rgb(255 255 255 / 0.22), transparent 34%); }
-:root[data-epoch="2"] .hp-gauge[data-level="high"] { --hp-era: #b9ec60; }
-:root[data-epoch="2"] .hp-gauge[data-level="mid"] { --hp-era: #ffb545; }
-:root[data-epoch="2"] .hp-gauge[data-level="low"] { --hp-era: #ff5434; }
+:root[data-epoch="2"] [data-level="high"]:is(.hp-gauge, .hp-dial) { --hp-era: #b9ec60; }
+:root[data-epoch="2"] [data-level="mid"]:is(.hp-gauge, .hp-dial) { --hp-era: #ffb545; }
+:root[data-epoch="2"] [data-level="low"]:is(.hp-gauge, .hp-dial) { --hp-era: #ff5434; }
 :root[data-epoch="2"] .hp-count { padding: 1px 6px 0; font: 400 17px/1.15 var(--ep-title); letter-spacing: 0.06em; color: #f0eee0; background: linear-gradient(#060707, #34383a 45%, #070808); box-shadow: 0 0 0 1px rgb(205 210 208 / 0.26); }
+.hp-dial { display: flex; align-items: flex-end; gap: 9px; margin-top: 5px; }
+.hp-dial svg { width: 72px; height: 41px; flex: none; }
+.hp-dial-rim { fill: #f0e5c8; stroke: #b48a4c; stroke-width: 3; }
+.hp-dial-track, .hp-dial-arc { fill: none; stroke-width: 6; }
+.hp-dial-track { stroke: rgb(86 68 42 / 0.3); }
+.hp-dial-arc { stroke: var(--hp-era); transition: stroke-dasharray 0.25s ease-out; }
+.hp-dial-tick { stroke: #24190e; stroke-width: 1.1; }
+.hp-dial-hand { fill: #1c2c52; transform-origin: 36px 36px; transition: transform 0.25s ease-out; }
+.hp-dial-hub { fill: #b48a4c; }
+.hp-dial .hp-count { margin-bottom: 3px; font-size: 14px; }
+:root[data-epoch="2"] .hp-dial-rim { fill: #0e1010; stroke: #7b8180; }
+:root[data-epoch="2"] .hp-dial-track { stroke: rgb(210 220 190 / 0.14); }
+:root[data-epoch="2"] .hp-dial-tick { stroke: #dfe6b4; }
+:root[data-epoch="2"] .hp-dial-hand { fill: #e6ebba; }
+:root[data-epoch="2"] .hp-dial-hub { fill: #4b5052; }
+:root[data-epoch="2"] .hp-dial .hp-count { font-size: 19px; }
+@media (prefers-reduced-motion: reduce) { .hp-dial-arc, .hp-dial-hand { transition: none; } }

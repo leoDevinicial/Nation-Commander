@@ -198,6 +198,15 @@ Pedido do responsável: a informação de vida e dano com a aparência de cada g
 - **1939:** painel de aço pintado e lascado, letreiro preto gravado, retrato num visor escuro, vida em doze janelas acesas, número num contador de tambores e uma
   agulha luminosa como ponteiro. No golpe as lâmpadas tremem; as perdidas queimam em laranja e se apagam.
 
+Essas duas são das tropas a pé. **Veículos e navios** (`armor: 'vehicle'`) usam um velocímetro antigo (`render/plateDial.ts`, escolha em `epochPlate`): o ponteiro marca a
+vida de 0 a 100, a faixa em volta tem a cor dela e o número fica num hodômetro de tambores.
+
+- **1914:** chapa de blindagem rebitada, mostrador de esmalte claro com aro de latão, anel na cor da nação e ponteiro de aço azulado.
+- **1939:** painel de tanque, mostrador preto com tinta luminosa e uma lâmpada vermelha que pisca com menos de 30% de vida.
+
+No golpe o ponteiro treme e cai, e um ponteiro vermelho fino mostra por um instante onde a vida estava. No painel de baixo é a mesma peça em meia-lua (`HpDial`). As peças
+de metal, letra e tinta comuns às quatro placas ficam em `render/plateKit.ts`.
+
 A cor continua dizendo a vida (verde, âmbar, vermelho). A barra dos prédios segue a época por um uniforme só (`healthBarEra`) e a do painel, por CSS (`.hp-gauge`, `.hp-count`).
 Na virada, `GameRuntime.updatePlates` refaz as placas. O quadro parado fica guardado por tropa (`Still`); cada golpe só redesenha o número. Nunca símbolo de país; o jogo normal não muda.
 Teste em `src/test/placaEpoca.test.ts`.

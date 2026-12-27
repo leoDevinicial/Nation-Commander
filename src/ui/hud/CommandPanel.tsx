@@ -283,7 +283,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
                 {inspected.kind === 'unit' ? unitName(inspected.type as UnitType) : buildingName(inspected.type as BuildingType)}
                 <span className="text-xs text-red-300">(rival)</span>
               </div>
-              <HpLine hp={inspected.hp} max={inspected.maxHp} />
+              <HpLine hp={inspected.hp} max={inspected.maxHp} vehicle={inspected.kind === 'unit' && UNITS[inspected.type as UnitType].armor === 'vehicle'} />
               {inspected.kind === 'building' && <HonorLegend type={inspected.type as BuildingType} />}
               {inspected.kind === 'building' && inspected.level > 1 && (
                 <div className="mt-1 text-xs text-ink-400">
@@ -1112,13 +1112,38 @@ function ModeHint({ title, text, bad }: { title: string; text: string; bad?: boo
   );
 }
 
-function HpLine({ hp, max }: { hp: number; max: number }) {
+/** Velocímetro do painel na Grande Guerra (27/12): o mesmo da placa dos veículos (`render/plateDial.ts`), em meia-lua. */
+function HpDial({ hp, max, f, level }: { hp: number; max: number; f: number; level: string }) {
+  // arco de 180° com raio 26: o traço cheio mede a vida
+  const len = Math.PI * 26;
+  return (
+    <div className="hp-dial" data-level={level}>
+      <svg viewBox="0 0 72 41" role="meter" aria-valuenow={hp} aria-valuemin={0} aria-valuemax={max} aria-label="Vida">
+        <path className="hp-dial-rim" d="M1.5 39.5V36a34.5 34.5 0 0 1 69 0v3.5z" />
+        <path className="hp-dial-track" d="M10 36a26 26 0 0 1 52 0" />
+        <path className="hp-dial-arc" d="M10 36a26 26 0 0 1 52 0" strokeDasharray={`${len * f} ${len}`} />
+        {Array.from({ length: 11 }, (_, i) => (
+          <path key={i} className="hp-dial-tick" d={i % 5 ? 'M15.5 36h2.5' : 'M15.5 36h5'} transform={`rotate(${i * 18} 36 36)`} />
+        ))}
+        <path className="hp-dial-hand" d="M12 36 36 34.2 43 34.4V37.6L36 37.8z" style={{ transform: `rotate(${f * 180}deg)` }} />
+        <circle className="hp-dial-hub" cx="36" cy="36" r="3.4" />
+      </svg>
+      <span className="hp-count nc-num">
+        {Math.ceil(hp)}/{max}
+      </span>
+    </div>
+  );
+}
+
+function HpLine({ hp, max, vehicle = false }: { hp: number; max: number; vehicle?: boolean }) {
   const f = Math.max(0, Math.min(1, hp / max));
+  const level = f > 0.6 ? 'high' : f > 0.3 ? 'mid' : 'low';
+  if (vehicle && isGreatWarMatch()) return <HpDial hp={hp} max={max} f={f} level={level} />;
   const color = f > 0.6 ? 'var(--color-signal-green)' : f > 0.3 ? '#e0b44c' : '#e05a4c';
   // vida em 10 segmentos (Sala de Situação): lê de longe quanto falta; na Grande Guerra vira o instrumento da placa (`epoch.css`)
   return (
     <div className="mt-1.5 flex items-center gap-2 text-xs">
-      <div className="hp-gauge flex h-2 w-40 gap-[2px]" data-level={f > 0.6 ? 'high' : f > 0.3 ? 'mid' : 'low'} role="meter" aria-valuenow={hp} aria-valuemin={0} aria-valuemax={max} aria-label="Vida">
+      <div className="hp-gauge flex h-2 w-40 gap-[2px]" data-level={level} role="meter" aria-valuenow={hp} aria-valuemin={0} aria-valuemax={max} aria-label="Vida">
         {Array.from({ length: 10 }, (_, i) => {
           const part = Math.max(0, Math.min(1, f * 10 - i));
           return (
@@ -1265,7 +1290,7 @@ function UnitsInfo({ units }: { units: ReturnType<typeof useHudStore.getState>['
           <LegendName id={u.id}>{unitName(u.type)}</LegendName>
           {def.crew !== 0 && <span className="text-[10px] font-normal text-ink-400">{equipmentTag(u.type, u.mods, isGreatWarMatch())}</span>}
         </div>
-        <HpLine hp={u.hp} max={u.maxHp} />
+        <HpLine hp={u.hp} max={u.maxHp} vehicle={def.armor === 'vehicle'} />
         <LegendFeats id={u.id} />
         <RealHistory unit={u.type} />
         {u.refit && (

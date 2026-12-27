@@ -24,7 +24,7 @@ import { gfxEvents } from '../lib/clientDiag.ts';
 import { layerMeshes, BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
 import { releaseThumbnails, renderThumbnails, unitIcon } from './render/Thumbnails.ts';
 import { CONSOLE_SKIN, UnitPlate } from './render/UnitPlate.ts';
-import { BRASS_SKIN, STEEL_SKIN } from './render/plateEpoch.ts';
+import { epochPlate } from './render/plateDial.ts';
 import { healthBarEra } from './render/HealthBar.ts';
 import { factionColor } from './render/palette.ts';
 import { CameraController, blastShakeAmount, epochShakeAmount } from './render/CameraController.ts';
@@ -6179,14 +6179,16 @@ export class GameRuntime {
     for (const id of want) {
       if (plates.some((p) => p.id === id)) continue;
       // placa livre (ou a que mais já sumiu); a tela pequena ganha placa menor
-      let p = plates.find((q) => !q.wanted && q.alpha === 0);
-      if (!p && plates.length < 4) {
+      const skin = war ? epochPlate(war, UNITS[this.units.get(id)!.snap.type].armor === 'vehicle') : CONSOLE_SKIN;
+      const same = plates.filter((q) => q.skin === skin);
+      let p = same.find((q) => !q.wanted && q.alpha === 0);
+      if (!p && same.length < 4) {
         const w = this.renderer.domElement.clientWidth || 1;
-        p = new UnitPlate(w < 700 ? 196 : 246, Math.min(2.5, window.devicePixelRatio || 1), war === 1 ? BRASS_SKIN : war === 2 ? STEEL_SKIN : CONSOLE_SKIN);
+        p = new UnitPlate(w < 700 ? 196 : 246, Math.min(2.5, window.devicePixelRatio || 1), skin);
         plates.push(p);
         this.scene.add(p.mesh);
       }
-      if (!p) p = plates.filter((q) => !q.wanted).sort((a, b) => a.alpha - b.alpha)[0];
+      if (!p) p = same.filter((q) => !q.wanted).sort((a, b) => a.alpha - b.alpha)[0];
       if (!p) break;
       const t = this.units.get(id)!;
       p.id = id;

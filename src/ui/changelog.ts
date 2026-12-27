@@ -9,7 +9,7 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
       "Edição do fim: quando a partida acaba, a primeira página conta a história toda, com a foto do campo e os segredos de cada lado. Dá para salvar como imagem.",
       "Tropas com história: a unidade que faz algo raro ganha nome, uma flâmula e o registro do que viveu. É memória, sem vantagem. Nas Great Wars, um toque mostra também a história real do veículo.",
       "O mundo reage: ruas se esvaziam perto do combate, as janelas se apagam com o inimigo na porta, falta de comida vira fila, o chão guarda as marcas da batalha e a vitória tem festa.",
-      "Great Wars: a placa de vida das tropas ganhou o instrumento de cada época. Em 1914, latão gravado e um tubo de vidro com líquido que balança no golpe; em 1939, painel de aço com lâmpadas que queimam e se apagam.",
+      "Great Wars: a placa de vida ganhou o instrumento de cada época. Veículos e navios mostram a vida num velocímetro antigo, com ponteiro e hodômetro; as tropas a pé, num tubo de vidro em 1914 e em lâmpadas em 1939.",
       "O anúncio do V-2 foi regravado, com a fala mais clara e pausada.",
     ],
   },

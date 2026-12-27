@@ -319,7 +319,7 @@ export class UnitPlate {
   alpha = 0;
   private readonly color = new THREE.Color();
 
-  constructor(px: number, pixelRatio: number, private readonly skin: PlateSkin = CONSOLE_SKIN) {
+  constructor(px: number, pixelRatio: number, readonly skin: PlateSkin = CONSOLE_SKIN) {
     const { w: W, h: H, tip: TIP, bar: BAR } = skin;
     this.scale = (px / W) * pixelRatio;
     this.canvas = document.createElement('canvas');

@@ -5243,7 +5243,7 @@ export const EN: Dict = {
   "O anúncio do V-2 foi regravado, com a fala mais clara e pausada.": "The V-2 announcement was re-recorded, clearer and less rushed.",
   "Mostrar o jornal da partida ao lado do minimapa": "Show the match newspaper beside the minimap",
   "Diário da Partida": "Match Dispatch",
-  "Great Wars: a placa de vida das tropas ganhou o instrumento de cada época. Em 1914, latão gravado e um tubo de vidro com líquido que balança no golpe; em 1939, painel de aço com lâmpadas que queimam e se apagam.": "Great Wars: the unit health plate now uses an instrument from each era. In 1914, engraved brass and a glass tube whose liquid sloshes when hit; in 1939, a steel panel with lamps that flare and burn out.",
+  "Great Wars: a placa de vida ganhou o instrumento de cada época. Veículos e navios mostram a vida num velocímetro antigo, com ponteiro e hodômetro; as tropas a pé, num tubo de vidro em 1914 e em lâmpadas em 1939.": "Great Wars: the health plate now uses an instrument from each era. Vehicles and ships show health on an old speedometer, with a needle and an odometer; troops on foot, on a glass tube in 1914 and on lamps in 1939.",
   "Música do menu": "Menu music",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "The menu has its own music, composed for Nations Commander: piano, cello and slow percussion that taps out the initials N C in Morse code.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "A button at the top of the menu turns the music on and off. It uses the same music volume as in Settings.",
