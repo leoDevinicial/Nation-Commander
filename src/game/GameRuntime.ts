@@ -22,7 +22,7 @@ import type { GameClient } from '../net/GameClient.ts';
 import { useHudStore, type PointerMode, type SelectedBuildingInfo } from '../state/useHudStore.ts';
 import { perfProbe } from '../lib/perfProbe.ts';
 import { gfxEvents } from '../lib/clientDiag.ts';
-import { layerMeshes, BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
+import { buildingWarmers, layerMeshes, powerAreaMaterial, BuildingVisual, PlacementGhost } from './render/BuildingVisuals.ts';
 import { releaseThumbnails, renderThumbnails, unitIcon } from './render/Thumbnails.ts';
 import { CONSOLE_SKIN, UnitPlate, plateWidth } from './render/UnitPlate.ts';
 import { epochPlate } from './render/plateDial.ts';
@@ -229,6 +229,8 @@ const FAR_ANIM_EVERY = [4, 2, 1];
 interface Rehearsal {
   group: THREE.Object3D;
   unit?: UnitVisual;
+  /** desenhado pelo lote das peças sólidas */
+  solid?: boolean;
 }
 /** Tropa fora do quadro: anima a cada 3 quadros. */
 const OFFSCREEN_ANIM_EVERY = 3;
@@ -3750,6 +3752,14 @@ export class GameRuntime {
     // aeronaves e a placa da tropa (28/12): o primeiro avião e a primeira tropa selecionada criavam programas de vídeo na hora
     const flyers = this.airLayer.warmers(heavy);
     for (const f of flyers) models.add(new THREE.Group().add(f));
+    // materiais que uma obra ou uma melhoria estreia (3.8.1): soltos e em lote, que são programas diferentes
+    const era = this.snapshot?.players.find((p) => p.slot === this.mySlot)?.era ?? 1;
+    const eras = this.isEpoch ? [1] : heavy ? [1, 2, 3, 4] : [era];
+    const tones = this.isEpoch ? (['epoch', null] as const) : this.map.kind === 'desert' ? (['desert', null] as const) : ([null] as const);
+    models.add(buildingWarmers(this.mySlot, eras, tones));
+    const works = buildingWarmers(this.mySlot, eras, tones);
+    this.solids.prepare(works);
+    models.add(works);
     this.warmPlates();
     this.scene.add(models);
     const materials = new Set<THREE.Material>();
@@ -3792,7 +3802,7 @@ export class GameRuntime {
       models.visible = true;
       for (const o of models.children) o.visible = false;
       const left: Rehearsal[] = visuals.map((unit) => ({ group: unit.group, unit }));
-      for (const o of models.children) if (!left.some((x) => x.group === o)) left.push({ group: o });
+      for (const o of models.children) if (!left.some((x) => x.group === o)) left.push({ group: o, solid: o === works });
       this.rehearsal = { left, group: models };
       const programs = this.renderer.info.programs?.length ?? 0;
       this.prewarmInfo = { enabled: true, materials: materials.size, programs, ms };
@@ -4329,7 +4339,7 @@ export class GameRuntime {
     if (this.rehearsing) {
       const s = this.rehearsing.unit?.toBatch();
       if (s) batch.add(s);
-      if (this.rehearsing.unit) solids.add(this.rehearsing.group);
+      if (this.rehearsing.unit || this.rehearsing.solid) solids.add(this.rehearsing.group);
       // as placas, transparentes, passam pelo primeiro desenho junto
       for (const p of this.plates) p.mesh.visible = true;
     }
@@ -7055,7 +7065,7 @@ export class GameRuntime {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    this.powerArea = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#f2d24c', transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
+    this.powerArea = new THREE.Mesh(geo, powerAreaMaterial());
     this.powerArea.renderOrder = 3;
     this.scene.add(this.powerArea);
   }

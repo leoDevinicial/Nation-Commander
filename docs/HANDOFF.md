@@ -27,6 +27,7 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**28/12 (3.8.1, a publicar):** o zepelim e a primeira obra de cada tipo não travam mais: os programas de vídeo deles entram no pré-aquecimento (fim do `docs/OTIMIZACAO_PC.md`).
 **28/12 (3.8.0, publicada):** miniaturas dos botões em worker no celular (`docs/MOBILE_UPDATE.md`) e PC Update: poço de desenho, formas juntas nos passes de sombra e oclusão e luzes num bloco, só no computador (`docs/OTIMIZACAO_PC.md`).
 **28/12 (3.7.0, publicada):** Mobile Update: toque, câmera, vibração, ritmo e menos leituras da placa; segunda parte com ordem num toque, área, planta e estrada pelo dedo e painel em pé (`docs/MOBILE_UPDATE.md`).
 **28/12 (3.6.3, publicada):** Alto, Ultra e Ultra+ abrem leves no celular e só sobem se o ritmo não cair (fim do `docs/NITIDEZ_NO_CELULAR.md`).

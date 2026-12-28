@@ -288,6 +288,10 @@ export class CityTraffic {
       };
       this.street = { wheels: [mk(streetWheel(false), 4), mk(streetWheel(true), 4)], body: mk(h.body, 1), upper: mk(h.upper, 4), lower: mk(h.lower, 4) };
     }
+    // cor por carro desde o começo: criada só no primeiro, a placa montava outro programa com a partida andando
+    const white = new THREE.Color('#ffffff');
+    for (const m of this.meshes) m.paint.setColorAt(0, white);
+    if (this.street) for (const m of [this.street.body, this.street.upper, this.street.lower]) m.setColorAt(0, white);
   }
 
   /** Malha de estradas (todas as que o cliente conhece) e quais são rodovia. */

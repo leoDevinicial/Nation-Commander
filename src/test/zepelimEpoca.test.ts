@@ -57,6 +57,21 @@ describe('zepelim no mapa', () => {
     expect(m.props).toHaveLength(4);
   });
 
+  it('pré-aquecimento: o casco opaco e o translúcido ficam prontos antes, sem entrar na frota', () => {
+    const { a, run } = layer();
+    const w = a.warmer(0);
+    const passes = new Set<boolean>();
+    w.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (m?.customProgramCacheKey().includes('airship')) passes.add(m.forceSinglePass);
+    });
+    expect(passes).toEqual(new Set([true, false]));
+    expect(a.count).toBe(0);
+    // antes, a amostra sumia sozinha em 1,6 s
+    run(3, () => [], []);
+    expect(w.children.length).toBeGreaterThan(0);
+  });
+
   it.each([0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 0.999])('balanço %f: espera dentro do hangar, sai pela boca, voa acima dos aviões, volta e o mesmo dirigível entra de ré, sem atravessar parede', (luck) => {
     vi.spyOn(Math, 'random').mockReturnValue(luck);
     const { a, run } = layer();

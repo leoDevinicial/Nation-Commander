@@ -5426,6 +5426,8 @@ export const FR: Dict = {
   "Toque curto move e ataca com as tropas selecionadas (desligado: só o toque longo)": "L'appui court déplace et attaque avec les troupes sélectionnées (désactivé : appui long seulement)",
   "Toque seleciona e, com tropas selecionadas, move ou ataca; segurar e arrastar marca uma área": "Un appui sélectionne et, avec des troupes sélectionnées, déplace ou attaque ; maintenir et glisser marque une zone",
   "Selecionar todas as suas tropas de terra": "Sélectionner toutes vos troupes terrestres",
+  "Produzir um zepelim não congela mais o jogo: a imagem dele já fica pronta na entrada da partida.": "Produire un zeppelin ne fige plus le jeu : son image est prête dès l'entrée dans la partie.",
+  "Escolher um prédio para construir e ver a obra aparecer pela primeira vez também não trava mais.": "Choisir un bâtiment et voir le chantier apparaître pour la première fois ne provoque plus de blocage non plus.",
   "PC Update": "PC Update",
   "No computador, peças diferentes de tropas, veículos e prédios agora são desenhadas juntas: numa batalha grande, a placa de vídeo recebe cerca de um terço dos comandos de antes.": "Sur ordinateur, les différentes pièces des troupes, des véhicules et des bâtiments sont maintenant dessinées ensemble : dans une grande bataille, la carte graphique reçoit environ un tiers des commandes d'avant.",
   "O jogo usa menos processador em cada quadro, principalmente em partidas longas e cheias. Imagem, resolução, efeitos e física são os mesmos.": "Le jeu utilise moins de processeur à chaque image, surtout dans les parties longues et chargées. L'image, la résolution, les effets et la physique restent les mêmes.",

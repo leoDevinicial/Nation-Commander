@@ -25,6 +25,8 @@ export class RoadPreview {
       depthWrite: false,
     });
     this.mesh = new THREE.InstancedMesh(geo, mat, max);
+    // a cor por célula existe desde o começo, para o programa da placa ficar pronto antes do primeiro traçado
+    this.mesh.setColorAt(0, this.c);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;

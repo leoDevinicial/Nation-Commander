@@ -1059,12 +1059,14 @@ export function nameTag(text: string, color: THREE.ColorRepresentation, capital:
 /** Madeira das obras de 1914 (andaime e guindaste). */
 const timber = () => sharedMaterial('epoch-timber', () => withFog(new THREE.MeshStandardMaterial({ color: '#8a6a45', roughness: 0.95, metalness: 0 })));
 const atEpoch = () => epochUniforms.uEpoch.value > 0;
+const craneMaterial = () => (atEpoch() ? timber() : sharedMaterial('crane', () => withFog(new THREE.MeshStandardMaterial({ color: '#d9a640', roughness: 0.6, metalness: 0.35 }))));
+const scaffoldMaterial = () => (atEpoch() ? timber() : sharedMaterial('scaffold', () => withFog(new THREE.MeshStandardMaterial({ color: '#d9a640', roughness: 0.7, metalness: 0.3 }))));
 
 /** Guindaste de obra (torre treliçada com lança giratória) para as melhorias; em 1914, o de madeira com estais. */
 function buildCrane(size: number, height: number): THREE.Group {
   if (atEpoch()) return epochDerrick(size, height, timber(), mat.metal());
   const g = new THREE.Group();
-  const material = sharedMaterial('crane', () => withFog(new THREE.MeshStandardMaterial({ color: '#d9a640', roughness: 0.6, metalness: 0.35 })));
+  const material = craneMaterial();
   const h = Math.max(2.6, height + 1.2);
   const x = size * 0.38;
   const z = -size * 0.38;
@@ -1077,6 +1079,46 @@ function buildCrane(size: number, height: number): THREE.Group {
   jib.add(mesh(cyl(0.01, 0.01, h * 0.55, 4), mat.metal(), -size * 0.6, -h * 0.27, 0));
   g.add(jib);
   g.userData.jib = jib;
+  return g;
+}
+
+/** Materiais da planta na mão do jogador: corpo, cor da nação e vidro, translúcidos. */
+function ghostMaterials(owner: number): [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial, THREE.MeshStandardMaterial] {
+  const look = { transparent: true, opacity: 0.68, emissive: '#2f9a52', emissiveIntensity: 0.55, roughness: 0.6, metalness: 0.1 };
+  return [
+    new THREE.MeshStandardMaterial({ ...look, vertexColors: true }),
+    new THREE.MeshStandardMaterial({ ...look, color: factionColor(owner) }),
+    new THREE.MeshStandardMaterial({ ...look, color: '#4d6270' }),
+  ];
+}
+
+/** Área com energia, desenhada no chão enquanto a planta está na mão. */
+export const powerAreaMaterial = (): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color: '#f2d24c', transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+
+/** O mesmo programa das luzes de navegação dos navios (acendem só à noite) e dos faróis das tropas. */
+const lampMaterial = () => sharedMaterial('warm-lamp', () => new THREE.MeshBasicMaterial({ toneMapped: false }));
+
+/**
+ * Uma peça mínima de cada material que uma obra pode estrear no meio da partida (corpo, cor da nação e vidro das eras, chão do
+ * modelo, painel solar, andaime, guindaste), mais a planta e a área de energia, para a placa de vídeo já ter os programas prontos quando o jogador constrói.
+ */
+export function buildingWarmers(owner: number, eras: readonly number[], tones: readonly (BodyTone | null)[]): THREE.Group {
+  const g = new THREE.Group();
+  const geo = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count * 3).fill(0.5), 3));
+  const all = new Set<THREE.Material>([groundMaterial(), solarPanelMaterial(), scaffoldMaterial(), craneMaterial(), mat.metal(), lampMaterial()]);
+  for (const era of eras) for (const tone of tones) for (const layer of ['body', 'accent', 'glass'] as const) all.add(eraLayerMaterial(layer, owner, era, tone));
+  for (const material of all) {
+    const m = new THREE.Mesh(geo, material);
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  }
+  for (const material of [...ghostMaterials(owner), mat.ghostOk()]) g.add(new THREE.Mesh(geo, material));
+  // a área de energia não tem normais nem cor: para a placa, é outro programa
+  const flat = new THREE.BufferGeometry();
+  flat.setAttribute('position', geo.getAttribute('position').clone());
+  flat.setIndex(geo.index!.clone());
+  g.add(new THREE.Mesh(flat, powerAreaMaterial()));
   return g;
 }
 
@@ -1104,7 +1146,7 @@ function claimMarker(b: PartBuilder, type: BuildingType, opts: BuildingVisualOpt
 
 function buildScaffold(size: number, height: number): THREE.Group {
   const g = new THREE.Group();
-  const material = atEpoch() ? timber() : sharedMaterial('scaffold', () => withFog(new THREE.MeshStandardMaterial({ color: '#d9a640', roughness: 0.7, metalness: 0.3 })));
+  const material = scaffoldMaterial();
   const h = Math.min(2.6, height * 0.7);
   const half = size / 2.2;
   for (const x of [-1, 1]) for (const z of [-1, 1]) g.add(mesh(cyl(0.05, 0.05, h, 4), material, x * half, h / 2, z * half));
@@ -1142,10 +1184,7 @@ export class PlacementGhost {
     this.base.position.y = 0.05;
     this.base.renderOrder = 5;
     this.group.add(this.base);
-    const look = { transparent: true, opacity: 0.68, emissiveIntensity: 0.55, roughness: 0.6, metalness: 0.1 };
-    const body = new THREE.MeshStandardMaterial({ ...look, vertexColors: true, emissive: '#2f9a52' });
-    const accent = new THREE.MeshStandardMaterial({ ...look, color: factionColor(owner), emissive: '#2f9a52' });
-    const glass = new THREE.MeshStandardMaterial({ ...look, color: '#4d6270', emissive: '#2f9a52' });
+    const [body, accent, glass] = ghostMaterials(owner);
     this.mats = [body, accent, glass];
     const model = buildingModel(type, 1, null, tradition, null, war);
     const parts: [ModelLayers, [number, number, number] | null][] = [[model.base, null]];

@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.8.1',
+    date: '28/12/2026',
+    items: [
+      "Produzir um zepelim não congela mais o jogo: a imagem dele já fica pronta na entrada da partida.",
+      "Escolher um prédio para construir e ver a obra aparecer pela primeira vez também não trava mais.",
+    ],
+  },
+  {
     version: '3.8.0',
     date: '28/12/2026',
     title: 'PC Update',

@@ -402,6 +402,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   (`KnobSpec.rest`) que o KGPS só mantém se o ritmo não cair. Troca de resolução apaga a tela: só antes de desenhar o quadro.
 - PC Update (28/12, 3.8.0, `docs/OTIMIZACAO_PC.md`): só no computador (`isComputer`), peças diferentes do mesmo material numa chamada (`render/drawPool.ts`, `WEBGL_multi_draw`; `nc.perf.pool` força `on`/`off`),
   `shapes` nos passes que só olham a forma e luzes pontuais num bloco (`render/lightBlock.ts`). Nunca usar a `BatchedMesh` do three.js; atributo novo de geometria opcional entra em `OPTIONAL`. A imagem é a mesma.
+  3.8.1: material novo de prédio entra em `buildingWarmers`; material que alterna opaco e translúcido precisa das duas formas no pré-aquecimento (`Airships.warmer`).
 - Mobile Update (28/12, 3.7.0, `docs/MOBILE_UPDATE.md`): mapa preso no dedo e deslize (`CameraController.drag/pinch/glide`; nunca `pan` por px no toque), vibração por `lib/haptics.ts`, ritmo constante no
   celular (`perf/pacer.ts`), leitura da placa só por `readRenderTargetPixelsAsync` (`perf/calmReads.ts`; juntar várias numa folha), `:hover` só dentro de `@media (hover: hover)`, sem `backdrop-filter` sobre o mapa no toque.
   Toque curto com tropas = ordem (`quickOrder`, opção `tapOrders`); segurar e arrastar = área; planta e estrada pelo dedo; painel em pé pela altura `--dock-h`. Canvas que vira PNG nunca na página durante a partida: vai em worker (`thumbs.worker.ts`). Trabalho sem hora marcada espera o dedo (`moving`).

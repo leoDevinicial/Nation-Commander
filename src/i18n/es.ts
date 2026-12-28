@@ -5167,6 +5167,8 @@ export const ES: Dict = {
   "Toque seleciona e, com tropas selecionadas, move ou ataca; segurar e arrastar marca uma área": "Un toque selecciona y, con tropas seleccionadas, mueve o ataca; mantener y arrastrar marca un área",
   "Selecionar todas as suas tropas de terra": "Seleccionar todas tus tropas de tierra",
   "Tropas": "Tropas",
+  "Produzir um zepelim não congela mais o jogo: a imagem dele já fica pronta na entrada da partida.": "Producir un zepelín ya no congela el juego: su imagen queda lista al entrar en la partida.",
+  "Escolher um prédio para construir e ver a obra aparecer pela primeira vez também não trava mais.": "Elegir un edificio y ver aparecer la obra por primera vez tampoco traba el juego.",
   "PC Update": "PC Update",
   "No computador, peças diferentes de tropas, veículos e prédios agora são desenhadas juntas: numa batalha grande, a placa de vídeo recebe cerca de um terço dos comandos de antes.": "En el ordenador, las distintas piezas de tropas, vehículos y edificios ahora se dibujan juntas: en una batalla grande, la tarjeta gráfica recibe cerca de un tercio de las órdenes de antes.",
   "O jogo usa menos processador em cada quadro, principalmente em partidas longas e cheias. Imagem, resolução, efeitos e física são os mesmos.": "El juego usa menos procesador en cada fotograma, sobre todo en partidas largas y llenas. La imagen, la resolución, los efectos y la física son los mismos.",

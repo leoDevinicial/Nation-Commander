@@ -210,12 +210,20 @@ export class Airships {
     s.held = s.lane ? 1 : 0;
   }
 
-  /** Amostra do dirigível para o pré-aquecimento da placa de vídeo: inteiro, com esqueleto, sombra e cabos (28/12). */
+  /**
+   * Amostras do dirigível para o pré-aquecimento da placa de vídeo: inteiro, com esqueleto, sombra e cabos (28/12). São duas, porque
+   * a placa usa um programa para o casco opaco e outro para o translúcido (`setOpacity`); só com um, o outro era montado quando o
+   * zepelim nascia e o jogo parava. Ficam fora da frota, senão sumiriam antes do primeiro desenho.
+   */
   warmer(owner: number): THREE.Object3D {
-    const s = this.build(owner);
-    s.frame.visible = true;
     const g = new THREE.Group();
-    g.add(s.group, s.shadow, ...s.ropes);
+    for (const o of [1, 0.5]) {
+      const s = this.build(owner);
+      this.ships.pop();
+      s.frame.visible = true;
+      this.setOpacity(s, o);
+      g.add(s.group, s.shadow, ...s.ropes);
+    }
     return g;
   }
 

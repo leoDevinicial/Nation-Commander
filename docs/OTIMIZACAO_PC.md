@@ -55,3 +55,15 @@ três tipos de material e duas câmeras: zero ponto diferente (fora o primeiro d
 - Dentro do shader, a peça do poço passa pelo caminho das instanciadas: `instanceMatrix` e `aPartX/Y/Z` existem como variáveis, nunca como atributo.
 - `isBatchedMesh` no jogo é só a malha do poço: `BatchedMesh` do three.js não funciona mais (os dois trechos do shader foram trocados).
 - Ao atualizar o three.js, conferir `batching_pars_vertex`, `batching_vertex` e `lights_pars_begin`; `src/test/pocoDeDesenho.test.ts` avisa se a declaração das luzes mudar.
+
+## 3.8.1: o zepelim e a primeira obra (28/12)
+
+Relato: "Produzir o zepelim ainda dá aquele crash momentâneo". O painel da partida mostrava 7 paradas por programa de vídeo montado na hora, a pior de 515 ms. Causa: o casco usa um programa
+quando está opaco e outro quando está translúcido, e o pré-aquecimento só preparava o segundo. O hangar e a planta na mão tinham o mesmo problema.
+
+- `Airships.warmer`: duas amostras, opaca e translúcida, fora da frota (dentro dela, sumiam em 1,6 s).
+- `buildingWarmers` (`BuildingVisuals.ts`): uma caixinha de cada material que uma obra pode estrear, solta e em lote (são programas diferentes). Material novo de prédio entra ali.
+- `CityTraffic` e `RoadPreview`: a cor por instância existe desde a criação; a primeira `setColorAt` no meio da partida trocava o programa.
+
+Programas montados durante a sequência planta → hangar → zepelim → missão → segundo zepelim (Ultra+, Grande Guerra): 3 a 8 antes, 0 depois, com e sem o poço de desenho. Num giro pelos prédios e
+pelas tropas dos dois modos, sobrou um caso, na serraria, que não se repetiu. A máquina de teste não tem placa de vídeo: o tempo ganho só se confirma jogando.
