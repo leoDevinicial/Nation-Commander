@@ -27,6 +27,7 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**28/12 (3.5.3, ainda não publicada):** entrada na partida sem congelar: a cena só aparece pronta (`GameRuntime.whenOpen`, fim do `docs/OTIMIZACAO_27_12.md`).
 **28/12 (3.5.2):** aeronaves e placas no pré-aquecimento (fim do `docs/OTIMIZACAO_27_12.md`), zepelim a 2,5 (`AIRSHIP_BIG`) e o lote de `docs/LOTE_28_12.md` (montanhas sem pedras soltas, neve, bombas pela passagem, Renault fechado, arsenal de 1939 no painel).
 **27/12 (3.5.1):** painéis que só se refazem quando algo muda (`src/game/keepSame.ts`; fim do `docs/OTIMIZACAO_27_12.md`).
 **27/12 (3.5.0, Batalha Rápida):** publicada em 27/12 por ordem do responsável. Batalha curta de entrada (`docs/BATALHA_RAPIDA.md`).

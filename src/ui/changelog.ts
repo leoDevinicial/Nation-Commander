@@ -1,6 +1,11 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.5.3',
+    date: '28/12/2026',
+    items: ["A partida só aparece quando está pronta: o congelamento da entrada e as travadas dos primeiros segundos agora terminam atrás da tela de carregamento."],
+  },
+  {
     version: '3.5.2',
     date: '28/12/2026',
     items: [

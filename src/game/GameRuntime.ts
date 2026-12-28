@@ -182,6 +182,9 @@ interface TrackedBuilding {
   snap: BuildingSnapshot;
 }
 
+/** Prazo da tela de carregamento depois do primeiro quadro desenhado (em tempo de quadro): o que faltar termina com a cena à vista (28/12). */
+const OPEN_LIMIT_MS = 4000;
+
 const HUD_INTERVAL_MS = 150;
 /** Depois de uma ordem que muda painel, cada estado novo do servidor vai direto para a tela durante este tempo (ms). */
 const HUD_EAGER_MS = 800;
@@ -859,7 +862,45 @@ export class GameRuntime {
         useHudStore.getState().set({ thumbs });
         releaseThumbnails(thumbs);
       })
-      .catch((err: unknown) => console.warn('Miniaturas indisponíveis', err));
+      .catch((err: unknown) => console.warn('Miniaturas indisponíveis', err))
+      .finally(() => (this.thumbsReady = true));
+  }
+
+  // ------------------------------------------------------------ abertura (28/12)
+
+  /** A cena já pode aparecer. Até lá a tela de carregamento cobre tudo e a partida se prepara por trás (`tryOpen`). */
+  private open = false;
+  private openers: (() => void)[] = [];
+  /** Programas de vídeo ainda compilando: nada é desenhado, porque o primeiro desenho pararia a página até o último ficar pronto. */
+  private holdDraw = false;
+  private thumbsReady = false;
+  private bushesReady = false;
+  /** Tempo de quadro desde o primeiro desenho; uma pausa longa conta pouco, senão o prazo vencia com o trabalho por fazer. */
+  private coveredMs = 0;
+
+  get isOpen(): boolean {
+    return this.open;
+  }
+
+  /** Avisa quando a cena pode aparecer (na hora, se já pode). Devolve quem cancela o aviso. */
+  whenOpen(cb: () => void): () => void {
+    if (this.open) {
+      cb();
+      return () => undefined;
+    }
+    this.openers.push(cb);
+    return () => (this.openers = this.openers.filter((x) => x !== cb));
+  }
+
+  /** Descobre a cena quando o trabalho de uma vez só acabou (modelos, ensaio, miniaturas, arbustos) ou o prazo venceu. */
+  private tryOpen(interval: number): void {
+    if (this.open || this.holdDraw) return;
+    // na batalha local não há miniaturas
+    const done = this.snapshot && !this.rehearsal && !this.models.pending && (this.thumbsReady || this.battleOp !== null) && this.bushesReady && interval < 50;
+    this.coveredMs += Math.min(interval, 250);
+    if (!done && this.coveredMs < OPEN_LIMIT_MS) return;
+    this.open = true;
+    for (const cb of this.openers.splice(0)) cb();
   }
 
   private countries: string;
@@ -948,7 +989,8 @@ export class GameRuntime {
         this.sharpenTextures(this.terrain.group);
         this.compilingUntil = performance.now() + 1500;
       })
-      .catch((err: unknown) => console.warn('Nature Kit indisponível', err));
+      .catch((err: unknown) => console.warn('Nature Kit indisponível', err))
+      .finally(() => (this.bushesReady = true));
   }
 
   // ------------------------------------------------------------ snapshots
@@ -2812,6 +2854,12 @@ export class GameRuntime {
     if (next) this.models.want(next.key, next.build);
   }
 
+  /** Atrás da tela de carregamento a fila anda depressa: vários modelos por quadro, sem prender a página. */
+  private warmModels(): void {
+    const t0 = performance.now();
+    while (this.models.pending && performance.now() - t0 < 24) this.models.step();
+  }
+
   private setupAgenda(): void {
     this.agenda.add({ id: 'models', maxWait: 4000, due: () => this.models.pending > 0 && !this.fpv.active, run: () => this.models.step() });
     // pilotando o drone a câmera anda o tempo todo: sonda, exposição e fronteiras ficam congeladas no voo
@@ -2868,7 +2916,7 @@ export class GameRuntime {
 
     // pilotando o drone, WASD e as setas são o manche (a câmera do mapa não anda)
     if (!this.fpv.active) this.updateCameraFromKeys(dt);
-    if (this.intro && !this.suspended) {
+    if (this.intro && !this.suspended && this.open) {
       // o zoom do jogador interrompe a aproximação (ver zoomBy)
       const t0 = this.intro.t;
       this.intro.t = Math.min(1, t0 + dt / (this.intro.secs ?? 0.9));
@@ -3049,7 +3097,8 @@ export class GameRuntime {
     this.citizens.update(this.paused ? 0 : dt * this.speed);
     climateUniforms.uAlarm.value += (this.alarmWant - climateUniforms.uAlarm.value) * Math.min(1, dt * 0.5);
     if (this.feteUntil) this.fete(performance.now());
-    if (!this.suspended) {
+    if (!this.open) this.warmModels();
+    if (!this.suspended && !this.holdDraw) {
       // clima e hora: o relógio anda com a velocidade do jogo entre um snapshot e outro
       if (!this.paused) this.clockSeconds += dt * this.speed;
       this.clockSeconds += (this.simSeconds - this.clockSeconds) * Math.min(1, dt * 0.5);
@@ -3128,6 +3177,7 @@ export class GameRuntime {
         this.kgps.gpuSample(now, gpuMs);
         if (this.hudActive) perfProbe.gpuSample(gpuMs);
       }
+    if (!this.open && !this.suspended) this.tryOpen(interval);
     this.trackFirstMinute(now, interval);
     this.perfFrame(now, interval, performance.now() - workStart);
 
@@ -3566,6 +3616,7 @@ export class GameRuntime {
     });
     const t0 = performance.now();
     this.compilingUntil = Infinity;
+    this.holdDraw = true;
     this.prewarmInfo = { enabled: true, materials: materials.size, programs: 0, ms: null };
     const r = this.renderer;
     const prev = r.getRenderTarget();
@@ -3591,6 +3642,7 @@ export class GameRuntime {
     const finish = () => {
       if (finished || this.disposed) return;
       finished = true;
+      this.holdDraw = false;
       const ms = Math.round(performance.now() - t0);
       rt.dispose();
       models.visible = true;
@@ -3678,7 +3730,7 @@ export class GameRuntime {
 
   /** Travadas (> 50 ms) e congelamentos (> 1 s) nos primeiros 60 s de partida (R-SHD-02). */
   private trackFirstMinute(now: number, interval: number): void {
-    if (!this.snapshot || this.suspended) return;
+    if (!this.snapshot || this.suspended || !this.open) return;
     const f = this.firstMinute;
     if (!f) {
       this.firstMinute = { start: now, hitches: 0, stalls: 0, done: false };
@@ -3700,7 +3752,7 @@ export class GameRuntime {
     k.setCondition('hidden', typeof document !== 'undefined' && document.hidden);
     k.setCondition('intro', this.intro !== null);
     k.setCondition('loading', this.snapshot === null);
-    k.setCondition('compiling', now < this.compilingUntil);
+    k.setCondition('compiling', now < this.compilingUntil || !this.open);
     const gate = k.gate();
     if (gate !== this.perfGate) {
       this.kgps.invalidate(now, gate ?? `${this.perfGate} — retomado`);
@@ -3710,7 +3762,8 @@ export class GameRuntime {
     // pesada de aparelho mais lento
     if (gate === null) this.kgps.sample(now, interval, cpu, this.renderer.info.render.calls);
     // KAP (24/12): a causa de cada engasgo, para o relatório de FPS
-    if (this.hudActive && this.snapshot) {
+    // (o que roda atrás da tela de carregamento é carregamento: o relatório começa quando a cena aparece)
+    if (this.hudActive && this.snapshot && this.open) {
       if (this.suspended) perfProbe.pause();
       else perfProbe.frame(now, interval, cpu, this.renderer.info.render.calls, this.renderer.info.programs?.length ?? 0, this.units.size, this.kgps.capped);
     }

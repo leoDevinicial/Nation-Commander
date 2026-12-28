@@ -389,6 +389,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   3.3.2 ("Quadro leve" no doc): matrizes só do que está visível (`render/worldMatrices.ts`; de objeto escondido, ler `matrixWorld` só depois de `updateWorldMatrix`), lotes que reenviam só o que mudou
   e têm esfera própria (`laneBounds.ts`), câmera do teclado com arranque macio (`CameraController.drive`) e anel que pulsa na ordem (`ackOrder`).
   3.5.1: o que vai para os painéis passa por `keepSame` (mesma referência se nada mudou); painel que lê o runtime assina o `tick`.
+  3.5.3: a cena só aparece pronta (`GameRuntime.whenOpen`, cobertura `MatchLoading`); o que começa na entrada da partida espera `open`.
   3.5.2: aeronaves e placas também no `prewarm` (`AirLayer.warmers`, `warmPlates`); material novo que surja no meio da partida entra ali, senão trava na primeira vez.
 - Lote de 28/12 (3.5.2, `docs/LOTE_28_12.md`): montanha sem pedra solta (rocha pelos três lados em `ROCK_GLSL`, `TerrainFactory.ts`; o minério é a cor avermelhada do chão), neve em placas
   (`snowTexture`, `uSnowMap`), bombas pela passagem do avião (`AirLayer.frameBombRun`, `BOMB_FALL`; soltas antes do evento `air_strike`). Guerra em regra de painel: passar `epochOf(...)`, nunca `!!`.

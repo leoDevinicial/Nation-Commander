@@ -54,12 +54,38 @@ const EpochTurn = lazy(() => import('../epoch/EpochTurn.tsx'));
 const EpochCountdown = lazy(() => import('../epoch/EpochCountdown.tsx'));
 const EpochArsenal = lazy(() => import('../epoch/EpochArsenal.tsx'));
 
+/** Cobertura do carregamento: mesma frase de quando a tela do jogo é baixada, e esmaece quando a cena está pronta. */
+function MatchLoading({ stage }: { stage: 'build' | 'warm' | 'open' }) {
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    if (stage !== 'open') return;
+    const id = window.setTimeout(() => setGone(true), 400);
+    return () => window.clearTimeout(id);
+  }, [stage]);
+  if (gone && stage === 'open') return null;
+  const done = stage === 'open';
+  return (
+    <div className={`absolute inset-0 z-[45] flex items-center justify-center bg-ink-950 ${done ? 'scene-fade pointer-events-none' : ''}`} role="status" aria-live="polite" aria-hidden={done}>
+      <div className="text-center text-ink-400">
+        Preparando o teatro de operações…
+        <div className="mx-auto mt-3 h-1 w-40 overflow-hidden rounded bg-ink-800">
+          <div className={`h-full origin-left bg-brass-400 transition-transform duration-1000 ${done ? 'scale-x-100' : stage === 'warm' ? 'scale-x-90' : 'scale-x-[0.33]'}`} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function GameScreen() {
   const match = useAppStore((s) => s.match);
   const matchEnd = useAppStore((s) => s.matchEnd);
   const containerRef = useRef<HTMLDivElement>(null);
   const [runtime, setRuntime] = useState<GameRuntime | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // a cena só aparece pronta (28/12): o carregamento pesado termina atrás desta cobertura, não com o jogo à vista
+  const [openFor, setOpenFor] = useState<GameRuntime | null>(null);
+  useEffect(() => runtime?.whenOpen(() => setOpenFor(runtime)), [runtime]);
+  const open = runtime !== null && openFor === runtime;
   const [quitConfirm, setQuitConfirm] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -322,6 +348,7 @@ export function GameScreen() {
       {/* troca de cena (teatro ↔ batalha): esmaecimento curto, sem salto brusco */}
       {battleRt && <div key={battleActive ? 'battle' : 'theater'} className="scene-fade pointer-events-none absolute inset-0 z-[35] bg-ink-950" aria-hidden />}
       {inBattle && battle && <BattleLoading runtime={battleRt} />}
+      {!error && <MatchLoading stage={open ? 'open' : runtime ? 'warm' : 'build'} />}
       {error && (
         <div className="absolute inset-0 flex items-center justify-center bg-ink-950/90 p-8 text-center">
           <div className="panel max-w-md p-6">
@@ -361,7 +388,7 @@ export function GameScreen() {
       )}
       {runtime && active && !fpv && (
         <>
-          {epoch > 0 && !globeOpen && (!turning || filmOpen) && !battleActive && (
+          {open && epoch > 0 && !globeOpen && (!turning || filmOpen) && !battleActive && (
             <Suspense fallback={null}>
               <EpochOpening runtime={runtime} epoch={epoch as 1 | 2} seed={match.seed} countryId={match.players.find((p) => p.slot === match.yourSlot)?.countryId ?? ''} />
             </Suspense>
@@ -462,8 +489,8 @@ export function GameScreen() {
               </button>
             </div>
           )}
-          {match.mode === 'tutorial' && !matchEnd && !battleActive && <TutorialOverlay runtime={runtime} />}
-          {match.mode === 'skirmish' && !matchEnd && !battleActive && <SkirmishOverlay runtime={runtime} />}
+          {open && match.mode === 'tutorial' && !matchEnd && !battleActive && <TutorialOverlay runtime={runtime} />}
+          {open && match.mode === 'skirmish' && !matchEnd && !battleActive && <SkirmishOverlay runtime={runtime} />}
           {menuOpen && !matchEnd && <PauseMenu runtime={runtime} onClose={() => setMenuOpen(false)} />}
         </>
       )}

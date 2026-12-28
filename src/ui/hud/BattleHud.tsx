@@ -187,7 +187,7 @@ export function BattleLoading({ runtime }: { runtime: GameRuntime | null }) {
   useEffect(() => {
     if (!runtime) return;
     const id = window.setInterval(() => {
-      if (runtime.hasSnapshot) {
+      if (runtime.hasSnapshot && runtime.isOpen) {
         setReadyFor(runtime);
         window.clearInterval(id);
       }

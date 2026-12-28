@@ -5315,6 +5315,7 @@ export const FR: Dict = {
     "Great Wars : en 1939, le Lance-roquettes et les Forces spéciales peuvent de nouveau être produits.",
   "Great Wars: o tanque Renault anda com a escotilha e a porta da torre fechadas, e os destroços do Zepelim somem mais cedo.":
     "Great Wars : le char Renault roule avec la trappe et la porte de la tourelle fermées, et l'épave du Zeppelin disparaît plus tôt.",
+  "A partida só aparece quando está pronta: o congelamento da entrada e as travadas dos primeiros segundos agora terminam atrás da tela de carregamento.": "La partie n'apparaît qu'une fois prête : le gel à l'entrée et les saccades des premières secondes se terminent désormais derrière l'écran de chargement.",
   "Música do menu": "Musique du menu",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "Le menu a sa propre musique, composée pour Nations Commander : piano, violoncelle et une percussion lente qui frappe les initiales N C en code Morse.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "Un bouton en haut du menu active ou coupe la musique. Le volume est celui de la musique dans les Paramètres.",

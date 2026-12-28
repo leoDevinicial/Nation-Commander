@@ -103,3 +103,16 @@ programas de vídeo na hora: 3 na primeira placa de tropa (a placa e o ícone) e
 - O modelo do que entrou em produção é pedido na hora (`models.want` + `first`), também para aeronaves (`AirLayer.nextModel`) e no Baixo, que não monta nada de véspera.
 - Resultado: 7 programas durante a partida → 0 (Baixo, Equilibrado e Grande Guerra de 1914). Primeiro avião no Baixo: 674 → 95 ms, igual ao quadro comum da máquina de teste.
 - Camada nova com material próprio que apareça no meio da partida precisa entrar no `prewarm`.
+
+## Entrada na partida (3.5.3, 28/12)
+
+O painel mostrou 16 das 18 travadas e um congelamento de mais de 1 s nos primeiros 20 s. O primeiro quadro era desenhado com os programas de vídeo
+ainda compilando, e a página parava até o último ficar pronto; depois vinham, com o jogo já à vista, o ensaio dos modelos, a fila de modelos e as miniaturas.
+- `holdDraw`: nada é desenhado enquanto a placa compila (a espera não prende a página). Prazo de sempre: 8 s.
+- `whenOpen`/`tryOpen`: a cobertura `MatchLoading` só sai com ensaio, fila, miniaturas e arbustos prontos, ou após 4 s de tempo de quadro
+  (`OPEN_LIMIT_MS`; cada quadro conta no máximo 250 ms, para uma pausa longa não gastar o prazo). O que faltar segue na agenda, como antes.
+- Abertura da Grande Guerra, tutorial, Batalha Rápida e a descida da câmera só começam com a cena aberta. Coisa nova que comece na entrada deve esperar `open`.
+- O relatório de FPS (`perfProbe`) começa quando a cena aparece; o tempo de carregamento passa a incluir a cobertura. **Ao comparar com versões anteriores,
+  parte da queda das travadas da abertura é essa mudança de lugar.** O congelamento de fato não acontece com o jogo à vista.
+- Medido com o desenho simulado (só processador), tarefas acima de 40 ms nos 18 a 20 s depois de a cena aparecer: 0 no Ultra+, no Baixo e na Grande Guerra no Ultra+.
+  A espera na placa de vídeo real só dá para confirmar no computador de quem joga.
