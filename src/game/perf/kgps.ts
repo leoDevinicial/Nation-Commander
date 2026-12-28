@@ -344,6 +344,8 @@ export class Kgps {
     private readonly cfg: KgpsConfig = KGPS_CONFIG,
     target?: TargetPolicy,
     private readonly gainStore: GainStore | null = null,
+    /** Sem ajuste aprendido neste aparelho: níveis de partida (o resto sobe com folga, como depois de um ajuste aprendido). */
+    private readonly firstRun: Record<string, number> = {},
   ) {
     this.sessionAcc = new StatsAcc(cfg.sessionWindows);
     this.learned = gainStore?.load() ?? {};
@@ -1183,9 +1185,9 @@ export class Kgps {
   // ------------------------------------------------------------ perfil aprendido
 
   private applyProfile(now: number): void {
-    const saved = this.store?.load();
+    const learned = this.store?.load();
     if (this.kaics.verdict().mode !== 'adaptive') return;
-    if (!saved) return this.seedExtras();
+    const saved = learned ?? this.firstRun;
     const applied: string[] = [];
     for (const [id, level] of Object.entries(saved)) {
       const k = this.kaics.knobs.get(id);
@@ -1196,7 +1198,7 @@ export class Kgps {
       applied.push(`${k.spec.label} ${this.levelText(id, level)}`);
     }
     this.seedExtras();
-    if (applied.length) this.push(now, 'profile', `Começando do ajuste aprendido neste aparelho: ${applied.join(', ')} (a qualidade sobe sozinha se houver folga)`, 'estimado');
+    if (applied.length) this.push(now, 'profile', `${learned ? 'Começando do ajuste aprendido neste aparelho' : 'Primeira partida neste aparelho, começando mais leve'}: ${applied.join(', ')} (a qualidade sobe sozinha se houver folga)`, 'estimado');
   }
 
   private save(): void {

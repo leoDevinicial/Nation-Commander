@@ -206,6 +206,8 @@ const PERF_HUD_INTERVAL_MS = 500;
 /** Piso da resolução interna (pixels de desenho por pixel de tela). */
 const MIN_PIXEL_RATIO = 0.7;
 /** Piso da densidade no colapso (menos de 15 quadros por segundo): imagem borrada, mas o jogo responde. */
+/** Densidade de partida das qualidades altas no celular, enquanto não há ajuste aprendido. */
+const PHONE_START_RATIO = 1.3;
 const COLLAPSE_PIXEL_RATIO = 0.45;
 /** Níveis dos botões do KAICS (o primeiro só no colapso): sombras e animação das tropas distantes. */
 const SHADOW_EVERY = [8, 2, 1];
@@ -3472,7 +3474,7 @@ export class GameRuntime {
     const target = this.targetFromSettings();
     // ganho de cada ajuste aprendido neste aparelho e preset (ordem da descida rápida)
     const gains = localGainStore(gainKey({ revision: GRAPHICS_REVISION, preset: this.presetKey, dpr: window.devicePixelRatio, deviceClass: kaics.device.value }));
-    this.kgps = new Kgps(kaics, performance.now(), localProfileStore(this.profileKeyFor(target.fps)), KGPS_CONFIG, target, gains);
+    this.kgps = new Kgps(kaics, performance.now(), localProfileStore(this.profileKeyFor(target.fps)), KGPS_CONFIG, target, gains, this.phoneStart());
     this.cleanup.push(
       useSettingsStore.subscribe((st) => {
         const now = performance.now();
@@ -3498,9 +3500,12 @@ export class GameRuntime {
     return targetFor(this.kaics.device.value, null, chosen === 'auto' ? null : chosen);
   }
 
-  /** Preset na chave do que o KGPS aprendeu; no celular, os níveis da resolução mudaram (28/12) e o aprendido antes não vale. */
+  /**
+   * Preset na chave do que o KGPS aprendeu. Nunca mudar esta chave sem motivo: o aparelho esquece o que já aprendeu e recomeça na
+   * qualidade cheia (3.6.1: Ultra+ no celular voltou a abrir a 6 quadros). Os níveis novos da resolução entram depois dos antigos.
+   */
   private get presetKey(): string {
-    return `${this.opts.preset ?? 'custom'}${this.phone ? '+nitidez' : ''}`;
+    return this.opts.preset ?? 'custom';
   }
 
   private profileKeyFor(fps: number): string {
@@ -3557,6 +3562,18 @@ export class GameRuntime {
         return ratios.findIndex((x) => Math.abs(x - pr) < 1e-3);
       },
     });
+  }
+
+  /**
+   * Celular em qualidade alta (densidade 2 ou mais) que ainda não tem ajuste aprendido: começa perto de 1,25 px por px CSS e sobe com
+   * folga, em vez de abrir na resolução cheia e travar até a descida. Com a qualidade adaptativa desligada, vale a escolhida.
+   */
+  private phoneStart(): Record<string, number> {
+    const k = this.phone && this.kaics.knobs.get('resolution');
+    if (!k || k.status !== 'ok' || this.resolutionBase <= PHONE_START_RATIO) return {};
+    // níveis em ordem crescente: quantos cabem até a densidade de partida
+    const light = k.spec.levels.filter((l) => (parseInt(l, 10) / 100) * this.resolutionBase <= PHONE_START_RATIO + 1e-6).length - 1;
+    return light >= 0 ? { resolution: light } : {};
   }
 
   /**

@@ -112,3 +112,23 @@ it('vigia do menu avisa uma vez só', () => {
   const ok = new PaceGuard();
   for (let i = 0; i < 200; i++) expect(ok.slow(i % 10 ? 16.7 : 300)).toBe(false);
 });
+
+describe('KGPS: primeira partida no celular em qualidade alta', () => {
+  const high = () => knob('resolution', { levels: 8, floor: 3, emergencyFloor: 0, helps: ['gpu'] });
+  const start = (saved: Record<string, number> | null, adaptive = true) => {
+    const r = high();
+    const { kgps } = setup([r], { caps: PHONE, target: MOBILE_TARGET, adaptive, firstRun: { resolution: 2 }, store: { load: () => saved, save: () => {} } });
+    return { r, kgps };
+  };
+  it('sem ajuste aprendido começa leve e sobe com folga', () => {
+    const { r, kgps } = start(null);
+    expect(r.state.level).toBe(2);
+    runner(kgps, () => ({ cpu: 5, gpu: 4 })).run(120_000);
+    expect(r.state.level).toBe(7);
+  });
+  it('o aprendido manda, e com o ajuste automático desligado vale a qualidade escolhida', () => {
+    expect(start({ resolution: 5 }).r.state.level).toBe(5);
+    expect(start({ shadows: 1 }).r.state.level).toBe(7);
+    expect(start(null, false).r.state.level).toBe(7);
+  });
+});

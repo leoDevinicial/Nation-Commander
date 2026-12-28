@@ -23,3 +23,10 @@ Celular emulado (densidade 3, 750×340 px CSS): de 750×340 para 1490×675 pixel
 
 ## Para quem mexer
 Nível acima de `rest` nunca conta como redução no painel nem na fidelidade. Efeito com tamanho em pixels precisa acompanhar a resolução (`FireLayer.setPixelScale`).
+
+## Correção da 3.6.2 (28/12)
+Relato: "lagou bastante". No painel, um celular (Mali-G615, Ultra+) fazia 70 quadros na 3.6.0 e abriu a 6 na 3.6.1 (partida de 7 s, amostra curta).
+- **Causa**: a 3.6.1 pôs `+nitidez` na chave do ajuste aprendido (`presetKey`), e todo celular recomeçou da qualidade cheia. Os níveis antigos da resolução têm os mesmos números
+  (os extras entram depois), então a chave não precisava mudar. Voltou a ser a de antes, e o aprendido até a 3.6.0 vale de novo.
+- **Primeira partida** em Alto, Ultra ou Ultra+ no celular: sem ajuste aprendido, começa perto de 1,25 px por px CSS (`phoneStart`, `Kgps.firstRun`) e sobe com folga.
+- **Regra**: não mudar a chave do ajuste aprendido sem necessidade.

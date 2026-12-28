@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.6.2',
+    date: '28/12/2026',
+    title: 'Celular leve de novo',
+    items: [
+      "No celular, a partida voltou a abrir leve: a 3.6.1 tinha esquecido o ajuste que o jogo aprendeu em cada aparelho e recomeçava na qualidade cheia.",
+      "Nas qualidades altas, a primeira partida no celular começa em resolução mais leve e sobe só com folga.",
+    ],
+  },
+  {
     version: '3.6.1',
     date: '28/12/2026',
     title: 'Mais nitidez no celular',
