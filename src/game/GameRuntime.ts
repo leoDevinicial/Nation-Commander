@@ -202,6 +202,11 @@ const COLLAPSE_PIXEL_RATIO = 0.45;
 /** Níveis dos botões do KAICS (o primeiro só no colapso): sombras e animação das tropas distantes. */
 const SHADOW_EVERY = [8, 2, 1];
 const FAR_ANIM_EVERY = [4, 2, 1];
+/** Modelo do pré-aquecimento (`rehearse`): tropa, com o próprio lote, ou uma aeronave. */
+interface Rehearsal {
+  group: THREE.Object3D;
+  unit?: UnitVisual;
+}
 /** Tropa fora do quadro: anima a cada 3 quadros. */
 const OFFSCREEN_ANIM_EVERY = 3;
 /** Um tipo de tropa por conjunto de materiais: o que o Baixo e o Equilibrado preparam na entrada (`prewarm`). */
@@ -1265,6 +1270,13 @@ export class GameRuntime {
       if (this.hudActive) useHudStore.getState().set({ air: s.air });
       this.airLayer.era = s.players.find((p) => p.slot === this.mySlot)?.era ?? 1;
       for (const p of s.players) this.airLayer.eras[p.slot] = p.era ?? 1;
+      for (const a of s.air.aircraft) {
+        const m = a.state === 'building' ? this.airLayer.nextModel(a) : null;
+        if (m) {
+          this.models.want(m.key, m.build);
+          this.models.first(m.key);
+        }
+      }
       this.airLayer.update(s.air, s.tick, a0);
       this.syncDrones(s.air.drones ?? []);
       // sobrevoo: quando a formação entra no mapa (própria ou inimiga à vista) e de novo sempre que passa perto da
@@ -1457,7 +1469,13 @@ export class GameRuntime {
       t.visual.setProducing(b.queue.length > 0);
       // o modelo da tropa em produção passa à frente na fila: fica pronto antes de ela sair
       const next = b.queue[0]?.unitType;
-      if (next && next in UNITS) this.models.first(unitModelKey(next as UnitType, this.modelEras.get(b.owner) ?? 1, b.owner));
+      if (next && next in UNITS && b.owner === this.mySlot) {
+        // no Baixo a fila não monta tudo de véspera: só o que foi pedido (28/12)
+        const era = this.modelEras.get(b.owner) ?? 1;
+        const key = unitModelKey(next as UnitType, era, b.owner);
+        this.models.want(key, () => unitModel(next as UnitType, era, b.owner));
+        this.models.first(key);
+      }
       if (b.type === 'factory') slabs.push({ x: (b.cx + BUILDINGS.factory.size / 2) * this.map.cellSize, y: (b.cy + BUILDINGS.factory.size / 2) * this.map.cellSize });
       t.visual.setClaims(b.claims);
       // o modelo acompanha o nível e a especialização registrados na simulação
@@ -3534,6 +3552,10 @@ export class GameRuntime {
       }
     }
     for (const t of this.buildings.values()) this.solids.prepare(t.visual.bodyParts);
+    // aeronaves e a placa da tropa (28/12): o primeiro avião e a primeira tropa selecionada criavam programas de vídeo na hora
+    const flyers = this.airLayer.warmers(heavy);
+    for (const f of flyers) models.add(new THREE.Group().add(f));
+    this.warmPlates();
     this.scene.add(models);
     const materials = new Set<THREE.Material>();
     this.scene.traverse((o) => {
@@ -3571,8 +3593,10 @@ export class GameRuntime {
       const ms = Math.round(performance.now() - t0);
       rt.dispose();
       models.visible = true;
-      for (const v of visuals) v.group.visible = false;
-      this.rehearsal = { left: visuals, group: models };
+      for (const o of models.children) o.visible = false;
+      const left: Rehearsal[] = visuals.map((unit) => ({ group: unit.group, unit }));
+      for (const o of models.children) if (!left.some((x) => x.group === o)) left.push({ group: o });
+      this.rehearsal = { left, group: models };
       const programs = this.renderer.info.programs?.length ?? 0;
       this.prewarmInfo = { enabled: true, materials: materials.size, programs, ms };
       this.compilingUntil = performance.now() + 500;
@@ -3586,9 +3610,21 @@ export class GameRuntime {
     });
   }
 
-  /** Tropas do pré-aquecimento à espera do primeiro desenho de cada uma. */
-  private rehearsal: { left: UnitVisual[]; group: THREE.Group } | null = null;
-  private rehearsing: UnitVisual | null = null;
+  /** Tropas e aeronaves do pré-aquecimento à espera do primeiro desenho de cada uma. */
+  private rehearsal: { left: Rehearsal[]; group: THREE.Group } | null = null;
+  private rehearsing: Rehearsal | null = null;
+
+  /** Placas de tropa prontas antes da primeira seleção: uma de cada desenho que a partida usa (`updatePlates` as aproveita). */
+  private warmPlates(): void {
+    const war = this.isEpoch ? (this.war39 ? 2 : 1) : 0;
+    this.plateWar = war;
+    const el = this.renderer.domElement;
+    for (const skin of war ? [epochPlate(war, false), epochPlate(war, true)] : [CONSOLE_SKIN]) {
+      const p = new UnitPlate(plateWidth(el.clientWidth, el.clientHeight), Math.min(2.5, window.devicePixelRatio || 1), skin);
+      this.plates.push(p);
+      this.scene.add(p.mesh);
+    }
+  }
 
   /**
    * Um modelo por quadro, com um milésimo do tamanho e debaixo do chão no centro da vista: passa por todos os passes (sombra, reflexo,
@@ -3597,8 +3633,12 @@ export class GameRuntime {
   private rehearse(): void {
     const r = this.rehearsal;
     if (!r) return;
-    this.rehearsing?.dispose();
+    const last = this.rehearsing;
+    if (last?.unit) last.unit.dispose();
+    else last?.group.removeFromParent();
     const v = (this.rehearsing = r.left.shift() ?? null);
+    // o ícone da placa usa um programa só dele: sai aqui, não na primeira seleção
+    if (last?.unit) this.plateIcon(last.unit.type);
     if (!v) {
       r.group.removeFromParent();
       this.rehearsal = null;
@@ -4086,9 +4126,11 @@ export class GameRuntime {
       if (this.viewFrustum.intersectsSphere(this.viewSphere)) solids.add(v.group);
     }
     if (this.rehearsing) {
-      const s = this.rehearsing.toBatch();
+      const s = this.rehearsing.unit?.toBatch();
       if (s) batch.add(s);
-      solids.add(this.rehearsing.group);
+      if (this.rehearsing.unit) solids.add(this.rehearsing.group);
+      // as placas, transparentes, passam pelo primeiro desenho junto
+      for (const p of this.plates) p.mesh.visible = true;
     }
     // prédios: só os que o quadro alcança; os de fora seguem com o desenho próprio, porque a sombra ou o reflexo deles
     // ainda pode aparecer e cada passe recorta os seus

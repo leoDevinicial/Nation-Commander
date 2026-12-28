@@ -27,10 +27,10 @@ type Craft = AirView['aircraft'][number];
 /** Altura do voo (os aviões cruzam a 10). */
 export const AIRSHIP_ALT = 15.5;
 /**
- * Tamanho no céu (28/12): o triplo do que cabe no galpão. Ele sai do hangar na medida da porta e cresce enquanto sobe, como o
+ * Tamanho no céu (28/12): duas vezes e meia o que cabe no galpão. Ele sai do hangar na medida da porta e cresce enquanto sobe, como o
  * Handley Page na corrida (`HANDLEY_PAD`); na volta, encolhe na descida. Só o desenho: alcance, vida e mira são do servidor.
  */
-export const AIRSHIP_BIG = 3;
+export const AIRSHIP_BIG = 2.5;
 export const airshipSize = (alt: number): number => 1 + (AIRSHIP_BIG - 1) * smooth(4, AIRSHIP_ALT - 1.5, alt);
 /** Rumo na amarração: proa para a boca do hangar (+z). */
 const MOOR_HEADING = Math.PI / 2;
@@ -208,6 +208,15 @@ export class Airships {
     s.low = m.alt;
     s.lane = slot === 0 ? { x: s.pos.x, z: s.pos.z } : null;
     s.held = s.lane ? 1 : 0;
+  }
+
+  /** Amostra do dirigível para o pré-aquecimento da placa de vídeo: inteiro, com esqueleto, sombra e cabos (28/12). */
+  warmer(owner: number): THREE.Object3D {
+    const s = this.build(owner);
+    s.frame.visible = true;
+    const g = new THREE.Group();
+    g.add(s.group, s.shadow, ...s.ropes);
+    return g;
   }
 
   private build(owner: number): Ship {

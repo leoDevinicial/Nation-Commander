@@ -17,6 +17,7 @@ import { spring } from './squadGait.ts';
 import { glowTexture, softShadowTexture, volumetricSmokeTexture } from './textures.ts';
 
 type Flight = AirView['flights'][number];
+type Craft = AirView['aircraft'][number];
 type Launch = AirView['launches'][number];
 type Kind = 'fighter' | 'gripen' | 'snipe' | 'zero' | 'bomber' | 'handley' | 'b17' | 're8' | 'p38' | 'recon' | 'transport' | 'transport2' | 'airlifter' | 'missile' | 'missile2' | 'stores' | 'drone' | 'cruise' | 'cruiseBooster' | 'v2';
 type DroneView = AirView['drones'][number];
@@ -1013,7 +1014,7 @@ export class AirLayer {
       perBase.set(a.baseId, n + 1);
       keep.add(a.id);
       // cargueiro: turboélice nas eras 1 e 2, o pesado de quatro motores a partir da Era Digital
-      const kind: Kind = a.type === 'fighter' ? this.fighterKind(this.mySlot, a.gen) : a.type === 'bomber' ? this.bomberKind(this.mySlot) : a.type === 'recon' ? this.reconKind(this.mySlot) : a.type === 'airlifter' ? 'airlifter' : a.type === 'transport' && this.era >= 3 ? 'transport2' : a.type;
+      const kind = this.parkedKind({ type: a.type, gen: a.gen });
       let p = this.parked.get(a.id);
       if (p && p.kind !== kind) {
         p.group.removeFromParent();
@@ -1053,6 +1054,47 @@ export class AirLayer {
         p.group.removeFromParent();
         this.parked.delete(id);
       }
+  }
+
+  private parkedKind(a: { type: Exclude<Craft['type'], 'zeppelin'>; gen: number }): AirKind {
+    return a.type === 'fighter' ? this.fighterKind(this.mySlot, a.gen) : a.type === 'bomber' ? this.bomberKind(this.mySlot) : a.type === 'recon' ? this.reconKind(this.mySlot) : a.type === 'transport' && this.era >= 3 ? 'transport2' : a.type;
+  }
+
+  /** Modelo da aeronave em produção, para montar antes de ela aparecer no pátio (28/12); null no zepelim, que já vem no carregamento. */
+  nextModel(a: Craft): { key: string; build: () => void } | null {
+    if (a.type === 'zeppelin') return null;
+    const kind = this.parkedKind({ type: a.type, gen: a.gen });
+    return {
+      key: `ar|${kind}`,
+      build: () => {
+        model(kind);
+        if (kind === 'bomber') model('stores');
+      },
+    };
+  }
+
+  /**
+   * Amostras para o pré-aquecimento (28/12): no pátio, em voo e com tudo que a aeronave acende (chama, hélice, luzes, trilha,
+   * sombra). Os materiais são os mesmos de todas; `all` traz um avião de cada tipo que o jogador pode ter agora, senão só o caça.
+   */
+  warmers(all: boolean): THREE.Object3D[] {
+    const kinds = new Set<AirKind>([this.fighterKind(this.mySlot, 1)]);
+    if (all) for (const k of [this.bomberKind(this.mySlot), this.reconKind(this.mySlot), 'transport', 'airlifter'] as const) kinds.add(k);
+    const out: THREE.Object3D[] = [...kinds].map((kind, i) => {
+      const g = new THREE.Group();
+      const af = airframe(kind);
+      g.add(meshes(model(kind), this.mySlot, true), meshes(af.gear, this.mySlot, true), new AirRig(af, (l) => meshes(l, this.mySlot, false)).group);
+      if (kind === 'bomber') g.add(meshes(model('stores'), this.mySlot, true));
+      if (i === 0) {
+        const ribbon = new THREE.BufferGeometry();
+        ribbon.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+        ribbon.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12), 4));
+        g.add(flameMesh(), propDisc(), new THREE.Sprite(navMaterial(2)), new THREE.Mesh(shadowGeometry(), shadowMaterial()), new THREE.Mesh(ribbon, ribbonMaterial()));
+      }
+      return g;
+    });
+    if (this.war(this.mySlot) === 1) out.push(this.airships.warmer(this.mySlot));
+    return out;
   }
 
   private rebuildPlanes(t: TrackedFlight, f: Flight): void {

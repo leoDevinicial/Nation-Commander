@@ -27,6 +27,7 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**28/12 (3.5.2, ainda não publicada):** aeronaves e placas no pré-aquecimento (fim do `docs/OTIMIZACAO_27_12.md`) e zepelim a 2,5 (`AIRSHIP_BIG`).
 **27/12 (3.5.1):** painéis que só se refazem quando algo muda (`src/game/keepSame.ts`; fim do `docs/OTIMIZACAO_27_12.md`).
 **27/12 (3.5.0, Batalha Rápida):** publicada em 27/12 por ordem do responsável. Batalha curta de entrada (`docs/BATALHA_RAPIDA.md`).
 

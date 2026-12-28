@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.5.2',
+    date: '28/12/2026',
+    items: [
+      "Fim das travadas ao selecionar a primeira tropa e ao receber o primeiro avião: tudo fica pronto no carregamento.",
+      "Great Wars: o Zepelim ficou 25% maior no céu.",
+    ],
+  },
+  {
     version: '3.5.1',
     date: '27/12/2026',
     items: ["Com tropas ou um prédio selecionado, o painel pesa menos no processador: ele só se refaz quando algo muda."],

@@ -5041,6 +5041,10 @@ export const ES: Dict = {
   "Em inglês, espanhol e francês, os nomes das tropas selecionadas agora aparecem traduzidos no painel.": "En inglés, español y francés, los nombres de las tropas seleccionadas ahora aparecen traducidos en el panel.",
   "Com tropas ou um prédio selecionado, o painel pesa menos no processador: ele só se refaz quando algo muda.":
     "Con tropas o un edificio seleccionado, el panel pesa menos en el procesador: solo se actualiza cuando algo cambia.",
+  "Fim das travadas ao selecionar a primeira tropa e ao receber o primeiro avião: tudo fica pronto no carregamento.":
+    "Se acabaron los tirones al seleccionar la primera tropa y al recibir el primer avión: todo queda listo durante la carga.",
+  "Great Wars: o Zepelim ficou 25% maior no céu.":
+    "Great Wars: el Zepelín es un 25% más grande en el cielo.",
   "Música do menu": "Música del menú",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "Música propia en el menú, compuesta para Nations Commander: piano, violonchelo y una percusión lenta que marca las iniciales N C en código Morse.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "Botón en la parte superior del menú para activar y desactivar la música. El volumen es el mismo de la música en Configuración.",

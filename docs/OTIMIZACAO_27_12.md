@@ -94,3 +94,12 @@ todos os modelos e só dá para julgar em placa de vídeo de verdade.
 - O corpo do `CommandPanel` lê o runtime (planos de melhoria, ogivas) e por isso assina o `tick`: painel novo que leia o runtime precisa do mesmo.
 - Medida (versão de desenvolvimento, 150 atualizações por rodada): com tropas selecionadas, de 1,3–1,9 ms para 1,0–1,5 ms por atualização. Sem seleção, igual (~0,57 ms).
 - Não muda o FPS médio nem a imagem. Teste em `src/test/painelSemRefazer.test.ts`.
+
+## Travada ao criar tropas e aviões (3.5.2, 28/12)
+
+Medido registrando cada `linkProgram` depois do carregamento. O pré-aquecimento só conhecia tropas e veículos, então a partida ainda criava
+programas de vídeo na hora: 3 na primeira placa de tropa (a placa e o ícone) e 4 no primeiro avião.
+- `AirLayer.warmers` e `Airships.warmer` dão as amostras de aeronave ao `prewarm`; `warmPlates` cria as placas; o ícone de cada tropa ensaiada sai no `rehearse`.
+- O modelo do que entrou em produção é pedido na hora (`models.want` + `first`), também para aeronaves (`AirLayer.nextModel`) e no Baixo, que não monta nada de véspera.
+- Resultado: 7 programas durante a partida → 0 (Baixo, Equilibrado e Grande Guerra de 1914). Primeiro avião no Baixo: 674 → 95 ms, igual ao quadro comum da máquina de teste.
+- Camada nova com material próprio que apareça no meio da partida precisa entrar no `prewarm`.
