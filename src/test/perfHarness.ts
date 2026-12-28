@@ -67,11 +67,11 @@ export function runner(k: Kgps, model: () => { cpu: number; gpu: number }, opts:
 
 export function setup(
   knobs: ReturnType<typeof knob>[],
-  opts: { caps?: Capabilities; target?: TargetPolicy; adaptive?: boolean; store?: ProfileStore; incompatible?: readonly Incompatibility[]; firstRun?: Record<string, number> } = {},
+  opts: { caps?: Capabilities; target?: TargetPolicy; adaptive?: boolean; store?: ProfileStore; incompatible?: readonly Incompatibility[]; firstRun?: Record<string, number>; cfg?: Partial<typeof KGPS_CONFIG> } = {},
 ) {
   const kaics = new Kaics(opts.caps ?? PC, opts.adaptive ?? true, opts.incompatible);
   for (const k of knobs) kaics.register(k.spec);
-  const kgps = new Kgps(kaics, 0, opts.store ?? null, KGPS_CONFIG, opts.target, null, opts.firstRun);
+  const kgps = new Kgps(kaics, 0, opts.store ?? null, { ...KGPS_CONFIG, ...opts.cfg }, opts.target, null, opts.firstRun);
   return { kaics, kgps };
 }
 

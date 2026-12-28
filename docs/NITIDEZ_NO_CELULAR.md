@@ -30,3 +30,11 @@ Relato: "lagou bastante". No painel, um celular (Mali-G615, Ultra+) fazia 70 qua
   (os extras entram depois), então a chave não precisava mudar. Voltou a ser a de antes, e o aprendido até a 3.6.0 vale de novo.
 - **Primeira partida** em Alto, Ultra ou Ultra+ no celular: sem ajuste aprendido, começa perto de 1,25 px por px CSS (`phoneStart`, `Kgps.firstRun`) e sobe com folga.
 - **Regra**: não mudar a chave do ajuste aprendido sem necessidade.
+
+## Entrada leve (3.6.3, 28/12)
+Relato: "entra e dá FPS alto, entra outra vez e fica a 5 ou 6, depois volta a mais de 100".
+- **Leitura do painel**: as entradas a 6 e 9 quadros eram em Ultra+; depois de recarregar a página no meio da partida, o modo leve passou para o Baixo, que roda acima de 60. Nenhum registro era da 3.6.2.
+- **Correção do que está acima**: a qualidade gravada junto da partida era a do momento do envio, não a da partida, então os "70 quadros na 3.6.0 em Ultra+" não estão provados. Medições antigas
+  do mesmo aparelho em Ultra+ (3.0.1 e 3.1.2) davam de 5 a 31 quadros: o Ultra+ já era pesado ali. O aviso `play` agora leva a qualidade da partida (`q`).
+- **O que mudou**: `phoneStart` põe todos os ajustes de vídeo no piso, não só a resolução; `keepPace` faz toda subida no celular obedecer ao ritmo; `collapseSamples` encurta a janela em colapso
+  (na simulação, de 15 s para 12 s ou menos). Simulação em `src/test/nitidez.test.ts`; falta o aparelho de verdade.

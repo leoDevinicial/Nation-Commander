@@ -3474,7 +3474,7 @@ export class GameRuntime {
     const target = this.targetFromSettings();
     // ganho de cada ajuste aprendido neste aparelho e preset (ordem da descida rápida)
     const gains = localGainStore(gainKey({ revision: GRAPHICS_REVISION, preset: this.presetKey, dpr: window.devicePixelRatio, deviceClass: kaics.device.value }));
-    this.kgps = new Kgps(kaics, performance.now(), localProfileStore(this.profileKeyFor(target.fps)), KGPS_CONFIG, target, gains, this.phoneStart());
+    this.kgps = new Kgps(kaics, performance.now(), localProfileStore(this.profileKeyFor(target.fps)), this.phone ? { ...KGPS_CONFIG, keepPace: true, collapseSamples: 8 } : KGPS_CONFIG, target, gains, this.phoneStart());
     this.cleanup.push(
       useSettingsStore.subscribe((st) => {
         const now = performance.now();
@@ -3565,15 +3565,18 @@ export class GameRuntime {
   }
 
   /**
-   * Celular em qualidade alta (densidade 2 ou mais) que ainda não tem ajuste aprendido: começa perto de 1,25 px por px CSS e sobe com
-   * folga, em vez de abrir na resolução cheia e travar até a descida. Com a qualidade adaptativa desligada, vale a escolhida.
+   * Celular em qualidade alta (densidade 2 ou mais) que ainda não tem ajuste aprendido: começa perto de 1,25 px por px CSS e com
+   * os outros ajustes de vídeo no piso, e sobe com folga, em vez de abrir na qualidade cheia e travar até a descida (3.6.3). Com a qualidade adaptativa desligada, vale a escolhida.
    */
   private phoneStart(): Record<string, number> {
     const k = this.phone && this.kaics.knobs.get('resolution');
     if (!k || k.status !== 'ok' || this.resolutionBase <= PHONE_START_RATIO) return {};
     // níveis em ordem crescente: quantos cabem até a densidade de partida
     const light = k.spec.levels.filter((l) => (parseInt(l, 10) / 100) * this.resolutionBase <= PHONE_START_RATIO + 1e-6).length - 1;
-    return light >= 0 ? { resolution: light } : {};
+    const start: Record<string, number> = {};
+    for (const [id, e] of this.kaics.knobs) if (e.status === 'ok' && e.spec.helps.includes('gpu')) start[id] = e.spec.floor;
+    if (light >= 0) start.resolution = light;
+    return start;
   }
 
   /**

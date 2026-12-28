@@ -177,6 +177,8 @@ export const SERVER_EVENTS: readonly string[] = ['cut', 'back'];
 
 /** Como foi a partida para quem jogou (`ev: 'play'`): mostra onde os novatos desistem. */
 export interface PlayDetail {
+  /** Qualidade gráfica durante a partida. */
+  q?: string;
   ev: 'play';
   /** Visitas e partidas deste aparelho, contando esta. */
   visit: number;

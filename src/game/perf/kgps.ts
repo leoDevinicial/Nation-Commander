@@ -72,6 +72,10 @@ export const KGPS_CONFIG = {
   paceLost: 1.25,
   /** Espera mínima para tentar de novo um nível extra que pesou. */
   paceRetryMs: 240_000,
+  /** Celular (3.6.3): toda subida de qualidade obedece ao ritmo, como os níveis extras, e não só à meta de 30. */
+  keepPace: false,
+  /** Janela mais curta (quadros) quando o jogo está em colapso: a 5 quadros por segundo, 20 amostras levam 4 s. */
+  collapseSamples: 20,
   degradeAfter: 2,
   upgradeAfterHeadroom: 3,
   upgradeAfterSteady: 8,
@@ -369,7 +373,7 @@ export class Kgps {
       const span = now - this.win.start;
       if (this.emergency?.phase === 'stepping') {
         if ((span >= this.cfg.emergencyProbeMs && this.win.count >= 3) || (span >= this.cfg.emergencyProbeMs * 4 && this.win.count >= 1)) this.emergencyProbe(now);
-      } else if ((span >= this.cfg.windowMs && this.win.count >= this.cfg.minSamples) || (span >= this.cfg.windowMs * 3 && this.win.count >= 5)) this.closeWindow(now);
+      } else if ((span >= this.cfg.windowMs && (this.win.count >= this.cfg.minSamples || (this.win.count >= this.cfg.collapseSamples && span / this.win.count > this.cfg.collapseMs))) || (span >= this.cfg.windowMs * 3 && this.win.count >= 5)) this.closeWindow(now);
     }
     this.overheadMs += performance.now() - t0;
     this.overheadFrames++;
@@ -634,7 +638,7 @@ export class Kgps {
     const s = this.win.stats(now)!;
     this.win.clear();
     this.last = s;
-    const verdict = classifyBottleneck(s, this.cfg.minSamples, this.budget);
+    const verdict = classifyBottleneck(s, Math.min(this.cfg.minSamples, this.cfg.collapseSamples), this.budget);
     this.lastBottleneck = verdict.kind;
     this.lastBottleneckSource = verdict.source;
     if (this.overheadFrames > 0) this.overheadUs = (this.overheadMs * 1000) / this.overheadFrames;
@@ -843,7 +847,7 @@ export class Kgps {
     let idx = -1;
     for (let i = this.stack.length - 1; i >= 0; i--) {
       const ban = this.upgradeBan.get(this.stack[i]!);
-      if ((!ban || ban.until <= now) && (!this.isExtra(this.stack[i]!, this.kaics.level(this.stack[i]!) + 1) || s.p50 <= this.pace * this.cfg.paceClimb)) {
+      if ((!ban || ban.until <= now) && (!this.paced(this.stack[i]!, this.kaics.level(this.stack[i]!) + 1) || s.p50 <= this.pace * this.cfg.paceClimb)) {
         idx = i;
         break;
       }
@@ -920,7 +924,7 @@ export class Kgps {
       return;
     }
     // nível extra: além da meta, o ritmo não pode piorar (30 quadros é a meta do celular, mas quem roda a 60 segue a 60)
-    const heavier = this.isExtra(p.id, p.to) && s.p95 > this.cfg.paceFloorMs * this.cfg.paceKeepP50 && (s.p50 > p.before.p50 * this.cfg.paceKeepP50 || s.p95 > p.before.p95 * this.cfg.paceKeepP95);
+    const heavier = this.paced(p.id, p.to) && s.p95 > this.cfg.paceFloorMs * this.cfg.paceKeepP50 && (s.p50 > p.before.p50 * this.cfg.paceKeepP50 || s.p95 > p.before.p95 * this.cfg.paceKeepP95);
     if (this.isBad(s) || heavier) {
       this.revert(now, p);
       this.stack.push(p.id);
@@ -929,7 +933,7 @@ export class Kgps {
       const prev = this.upgradeBan.get(p.id);
       const strikes = (prev?.strikes ?? 0) + 1;
       // cada prova que falha são uns 3 s mais lentos: nos níveis extras, espera bem mais
-      const wait = Math.min(this.cfg.upgradeBanMaxMs, Math.max(this.isExtra(p.id, p.to) ? this.cfg.paceRetryMs : 0, this.cfg.upgradeBanBaseMs * 2 ** (strikes - 1)));
+      const wait = Math.min(this.cfg.upgradeBanMaxMs, Math.max(this.paced(p.id, p.to) ? this.cfg.paceRetryMs : 0, this.cfg.upgradeBanBaseMs * 2 ** (strikes - 1)));
       this.upgradeBan.set(p.id, { until: now + wait, strikes });
       this.push(now, 'revert', `Voltou: subir ${name} deixou o jogo lento (p95 ${ms(s.p95)} ms); nova tentativa em ${Math.round(wait / 1000)} s`);
       return;
@@ -943,6 +947,11 @@ export class Kgps {
   private isExtra(id: string, level: number): boolean {
     const k = this.kaics.knobs.get(id);
     return !!k && level > restLevel(k.spec);
+  }
+
+  /** Esta subida só vale se o ritmo não cair? */
+  private paced(id: string, level: number): boolean {
+    return this.cfg.keepPace || this.isExtra(id, level);
   }
 
   /** Níveis extras ainda não alcançados entram na fila de subidas, embaixo das reduções (a qualidade do preset volta primeiro). */

@@ -257,7 +257,10 @@ function lastWords(): void {
 }
 
 function reportNow(end: PlayDetail['end']): PlayDetail | null {
-  return journey && journey.report(Date.now(), perfProbe.firstFrameAt ? performance.timeOrigin + perfProbe.firstFrameAt : 0, end, frameMs ? 1000 / frameMs : 0);
+  if (!journey) return null;
+  const rep = journey.report(Date.now(), perfProbe.firstFrameAt ? performance.timeOrigin + perfProbe.firstFrameAt : 0, end, frameMs ? 1000 / frameMs : 0);
+  // a qualidade da partida vai junto: a do aparelho é a de quando o aviso sai, que pode já ser outra
+  return { ...rep, q: useSettingsStore.getState().quality };
 }
 
 function endJourney(end: PlayDetail['end']): void {

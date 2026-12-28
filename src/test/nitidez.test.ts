@@ -132,3 +132,29 @@ describe('KGPS: primeira partida no celular em qualidade alta', () => {
     expect(start(null, false).r.state.level).toBe(7);
   });
 });
+
+describe('KGPS: qualidade alta num celular que não aguenta', () => {
+  const f = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+  const scene = (weight: number, firstRun: Record<string, number>) => {
+    const res = knob('resolution', { levels: 8, floor: 3, emergencyFloor: 0, helps: ['gpu'] });
+    const fx = ['a', 'b', 'c'].map((id) => knob(id, { levels: 3, helps: ['gpu'] }));
+    const { kgps } = setup([res, ...fx], { caps: PHONE, target: MOBILE_TARGET, firstRun, cfg: { keepPace: true, collapseSamples: 8 } });
+    const gpu = () => weight * f[res.state.level]! ** 2 * (0.4 + 0.1 * fx.reduce((a, k) => a + k.state.level, 0));
+    return { gpu, run: runner(kgps, () => ({ cpu: 6, gpu: gpu() })) };
+  };
+  it('começa leve e nunca troca o ritmo por qualidade', () => {
+    const { gpu, run } = scene(150, { resolution: 2, a: 0, b: 0, c: 0 });
+    let slow = 0;
+    for (let i = 0; i < 180; i++) {
+      run.run(1000);
+      if (gpu() > 17) slow++;
+    }
+    expect(gpu()).toBeLessThan(17);
+    expect(slow).toBeLessThanOrEqual(15);
+  });
+  it('se abrir na qualidade cheia a 6 quadros, sai do buraco em até 12 s', () => {
+    const { gpu, run } = scene(180, {});
+    run.run(12_000);
+    expect(gpu()).toBeLessThan(34);
+  });
+});

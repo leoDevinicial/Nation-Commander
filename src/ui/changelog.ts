@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.6.3',
+    date: '28/12/2026',
+    title: 'Entrada leve no celular',
+    items: [
+      "No celular, Alto, Ultra e Ultra+ agora abrem com os ajustes de vídeo leves e sobem aos poucos, em vez de abrir pesados e travar nos primeiros segundos.",
+      "No celular, a qualidade só sobe se o jogo continuar no mesmo ritmo, e o ajuste automático reage mais rápido quando a partida fica muito lenta.",
+    ],
+  },
+  {
     version: '3.6.2',
     date: '28/12/2026',
     title: 'Celular leve de novo',
