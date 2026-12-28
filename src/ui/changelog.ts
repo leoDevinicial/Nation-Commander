@@ -6,6 +6,11 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
     items: [
       "Fim das travadas ao selecionar a primeira tropa e ao receber o primeiro avião: tudo fica pronto no carregamento.",
       "Great Wars: o Zepelim ficou 25% maior no céu.",
+      "Montanhas novas: as pedras soltas em volta saíram e a rocha ganhou textura mais realista, com camadas, fendas e o minério em veios de ferrugem.",
+      "Neve refeita: no chão ela assenta em placas brancas e limpas, e os flocos planam com o vento e giram de perto.",
+      "Bombardeiros e Zepelim soltam as bombas do próprio compartimento, uma a uma, com as portas abertas durante toda a passagem.",
+      "Great Wars: em 1939, o Lança-Foguetes e as Forças Especiais voltaram a ficar liberados na produção.",
+      "Great Wars: o tanque Renault anda com a escotilha e a porta da torre fechadas, e os destroços do Zepelim somem mais cedo.",
     ],
   },
   {

@@ -678,7 +678,7 @@ export class GameRuntime {
     this.postFx = this.makePostFx(this.imageFx);
     if (opts.profile.adaptiveExposure) this.exposure = new AdaptiveExposure(this.renderer, this.renderer.toneMappingExposure);
     if (opts.profile.envProbe) this.probe = opts.profile.cinematic ? new EnvironmentProbe(this.renderer, this.scene, 128, 1500) : new EnvironmentProbe(this.renderer, this.scene);
-    this.territoryLayer = new TerritoryLayer(this.map.width, this.map.height, this.map.cellSize, (x, z) => this.groundHeight(x, z));
+    this.territoryLayer = new TerritoryLayer(this.map.width, this.map.height, this.map.cellSize, (x, z) => this.surfaceHeight(x, z));
     this.scene.add(this.territoryLayer.group);
     this.mineLayer = new MineLayer(this.mySlot, (x, z) => this.groundHeight(x, z));
     this.scene.add(this.mineLayer.group);
@@ -725,6 +725,15 @@ export class GameRuntime {
     // o flare dos lançamentos some quando o terreno ou um prédio tapa a fonte
     this.effects.flares.occluder = (from, to) => this.flareBlocked(from, to);
     this.airLayer = new AirLayer(this.effects, this.mySlot, (id) => this.positionOf(id), opts.profile.maxEffects > 60 ? 140 : 60);
+    this.airLayer.onBombRun = (x, y) => audio.playAt('bomb_whistle', x, y);
+    this.airLayer.onBomb = (at, i) => {
+      this.effects.explosion(at, i % 3 === 0);
+      if (i % 4 === 0) this.effects.plume(at.clone().setY(at.y + 0.3), { count: 3, size: 1.1, rise: 3.5, life: 4, spread: 0.5, tone: 0.3 });
+      if (i % 2 === 0) audio.playAt('bomb', at.x, at.z);
+      // a primeira bomba solta o trovão contínuo que acompanha a fileira inteira
+      if (i === 0) audio.playAt('carpet_rumble', at.x, at.z);
+      if (i % 5 === 0) this.shakeNear({ x: at.x, y: at.z }, 0.3);
+    };
     this.fpv = new DroneFpv(container);
     // Esc do navegador solta o cursor travado: o drone volta ao piloto automático
     this.fpv.onLockLost = () => this.releaseDrone();
@@ -2313,15 +2322,7 @@ export class GameRuntime {
         });
       } else if (e.bombers) {
         // bombardeio em tapete: as fileiras de bombas caem e explodem em sequência pelo rumo da passagem
-        audio.playAt('bomb_whistle', e.pos.x, e.pos.y);
-        this.airLayer.dropBombs(e.pos, e.dir ?? 0, e.bombers, e.owner, (at, i) => {
-          this.effects.explosion(at, i % 3 === 0);
-          if (i % 4 === 0) this.effects.plume(at.clone().setY(0.3), { count: 3, size: 1.1, rise: 3.5, life: 4, spread: 0.5, tone: 0.3 });
-          if (i % 2 === 0) audio.playAt('bomb', at.x, at.z);
-          // a primeira bomba solta o trovão contínuo que acompanha a fileira inteira
-          if (i === 0) audio.playAt('carpet_rumble', at.x, at.z);
-          if (i % 5 === 0) this.shakeNear({ x: at.x, y: at.z }, 0.3);
-        });
+        this.airLayer.dropBombs(e.pos, e.dir ?? 0, e.bombers, e.owner);
       } else {
         // caças: rasante com canhão e metralhadora (linha de impactos levantando terra) e um míssil ar-terra por avião
         const big = e.destroyed || e.oilLost > 0;
@@ -6206,6 +6207,9 @@ export class GameRuntime {
         this.scene.remove(p.mesh);
         p.dispose();
       }
+      // na virada de era as placas da outra guerra ficam prontas atrás do filme, não na primeira seleção
+      this.warmPlates();
+      for (const p of this.plates) void this.precompile(p.mesh);
     }
     // a foto do jornal da partida sai sem placa nenhuma, nem a que ainda estava sumindo
     const photo = this.photoAt > 0;
@@ -6675,7 +6679,7 @@ export class GameRuntime {
         cityName: (seat) => s.buildings.find((b) => b.type === seat.type && b.cx === seat.cell.cx && b.cy === seat.cell.cy)?.city ?? null,
         lots: this.lotCells,
         ...(this.map.spring ? { spring: this.map.spring } : {}),
-        ...(this.isEpoch ? { epoch: true } : {}),
+        ...(this.isEpoch ? { epoch: this.war39 ? 2 : 1 } : {}),
       },
       this.mySlot,
       type,
@@ -6757,7 +6761,7 @@ export class GameRuntime {
       fundsUsd: effectiveFund(nation ? nation.works.fundUsd : null),
       constructionTimeMul: nation ? combineEffects(nation.research.done).constructionTimeMul : 1,
       maxLevelByEra: ERAS[effectiveEra(me) as Era].maxUpgradeLevel,
-      ...(this.isEpoch ? { epoch: true } : {}),
+      ...(this.isEpoch ? { epoch: this.war39 ? 2 : 1 } : {}),
       ...(this.snapshot?.sandbox ? { sandbox: { instant: this.snapshot.sandbox.instant } } : {}),
     };
   }

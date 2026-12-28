@@ -297,7 +297,8 @@ function finish(l: ReturnType<typeof layers>): AirshipModel {
     elevator: done(elevator),
     hinge,
     frame: done(f),
-    bombs: [0, -R - 0.15, 0],
+    // dentro da barriga: a bomba aparece saindo do casco, nunca solta no ar
+    bombs: [0, -R + 0.1, 0],
     guns: [
       [1.6, cy + 0.29, 0],
       [-1.42, ry + 0.27, 0],

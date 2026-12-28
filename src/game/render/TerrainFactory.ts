@@ -14,7 +14,6 @@ import { rectGrid } from './rectGrid.ts';
 import { DecorView, compactInstances, countFor } from './decorView.ts';
 import { BACKDROP_ORDER, WetBlocks, chunkedMesh, disposeChunks } from './chunkedMesh.ts';
 import { detailedTrees } from './Trees.ts';
-import { proceduralRocks, type RockInstance } from './Rocks.ts';
 import { cellHeight, mountainDepth, snowAt } from './relief.ts';
 import { coastField, coastHeight, sandWeight } from './coast.ts';
 import { mergeOilPools, oilPoolGeometry, oilPoolMaterial } from './oilPool.ts';
@@ -27,7 +26,6 @@ import { TessellateModifier } from 'three/examples/jsm/modifiers/TessellateModif
 /** Tom aplicado sobre a textura de cada terreno (1 = textura pura). */
 /** Cor do cume nevado (clareia a textura de rocha). */
 /** Tom das rochas no Deserto (1.8.43: calcário claro do Deserto Ocidental egípcio, em vez do arenito avermelhado). */
-const DESERT_ROCK = new THREE.Color(1.72, 1.52, 1.2);
 const SNOW_TINT = new THREE.Color(1.45, 1.45, 1.5);
 
 const TERRAIN_COLORS: Record<Terrain, THREE.Color> = {
@@ -54,6 +52,48 @@ const SPLAT: Record<Terrain, [number, number, number, number]> = {
 };
 
 /**
+ * Face da montanha (28/12): a textura da rocha entra pelos três lados (antes só por cima, e na encosta esticava em riscos),
+ * em duas escalas, com camadas deitadas nas paredes, cascalho e musgo nos degraus, fendas escuras e o minério em veios de
+ * ferrugem. `snowy`: chão nevado (que usa o mesmo canal), liso e sem fenda.
+ */
+const ROCK_GLSL = /* glsl */ `
+float rockDark = 0.0;
+vec3 rockSides(vec3 p, vec3 w) {
+  vec3 c = vec3(0.0);
+  if (w.x > 0.01) c += texture2D(uRock, p.zy).rgb * w.x;
+  if (w.y > 0.01) c += texture2D(uRock, p.xz + 0.31).rgb * w.y;
+  if (w.z > 0.01) c += texture2D(uRock, p.xy + 0.57).rgb * w.z;
+  return c;
+}
+vec3 rockFace(float red, float snowy) {
+  vec3 n = normalize(vRock.xyz);
+  vec3 w = n * n;
+  w *= w;
+  w /= w.x + w.y + w.z;
+  vec3 p = vec3(vFogXZ.x, vRock.w, vFogXZ.y);
+  vec3 fine = rockSides(p * 0.19, w);
+  float big = rockSides(p * 0.047 + 0.13, w).g;
+  vec3 c = fine * (0.52 + 1.02 * big);
+  // paredes mais frias e escuras; nos degraus, cascalho claro e um pouco de musgo
+  float ledge = smoothstep(0.72, 0.93, n.y);
+  c *= mix(vec3(0.86, 0.88, 0.93), vec3(1.07, 1.05, 0.98), ledge);
+  float moss = ledge * smoothstep(0.46, 0.62, texture2D(uGrass, vFogXZ * 0.045).g * 0.6 + big * 0.5) * (1.0 - smoothstep(1.5, 4.5, vRock.w));
+  c = mix(c, texture2D(uGrass, vFogXZ * 0.12).rgb * 0.82, moss * 0.55);
+  rockDark = (1.0 - smoothstep(0.12, 0.3, fine.g)) * (1.0 - snowy);
+  // minério: veios de ferrugem que seguem as fendas grandes
+  float ore = smoothstep(0.2, 0.4, red) * (1.0 - snowy);
+  if (ore > 0.0) {
+    float v = abs(texture2D(uDirt, vec2(p.x + p.z, p.y * 1.7 + p.z * 0.4) * 0.055).g - 0.36);
+    c = mix(c, vec3(0.34, 0.12, 0.055) * (0.7 + fine.g * 1.6), ore * (0.12 + 0.68 * (1.0 - smoothstep(0.015, 0.05, v))));
+  }
+  return mix(c, vec3(0.5, 0.53, 0.58) * (0.86 + 0.24 * big + 0.1 * fine.g), snowy);
+}
+`;
+
+/** Rocha lavrada até o fim: quase só terra. */
+const WORN_SPLAT: [number, number, number, number] = [0, 175, 0, 80];
+
+/**
  * Solo com texturas reais misturadas por um mapa de pesos (1 texel por célula, filtrado):
  * transições suaves entre grama, terra, asfalto e rocha. Repetição quebrada por variação macro.
  */
@@ -64,13 +104,14 @@ function groundMaterial(
   tint: [number, number, number] = [1, 1, 1],
   desert = false,
   climate: GroundClimate | null = null,
-): { mat: THREE.MeshStandardMaterial; repaint: (cells: readonly number[], look?: (i: number) => Terrain | undefined) => void; sand: SandField | null } {
+): { mat: THREE.MeshStandardMaterial; repaint: (cells: readonly number[], look?: (i: number) => Terrain | undefined) => void; wear: (cells: readonly number[]) => void; sand: SandField | null } {
   const data = new Uint8Array(map.width * map.height * 4);
   // biomas secos trocam parte da grama por solo exposto (o tom vem de `tint`)
   const dry = Math.max(0, Math.min(0.8, (tint[0] - tint[2]) * 0.9));
+  const worn = new Set<number>();
   const paint = (i: number, t?: Terrain) => {
     const kind = t ?? map.terrain[i] ?? Terrain.Plains;
-    let w = SPLAT[kind];
+    let w = worn.has(i) && kind !== Terrain.Road ? WORN_SPLAT : SPLAT[kind];
     if (climate) w = climateSplat(w, kind, climate.at(((i % map.width) + 0.5) * map.cellSize, (Math.floor(i / map.width) + 0.5) * map.cellSize));
     const moved = Math.round(w[0] * dry);
     data.set([w[0] - moved, Math.min(255, w[1] + moved), w[2], w[3]], i * 4);
@@ -130,7 +171,7 @@ function groundMaterial(
         vec3 ground = texture2D(uGrass, tuv).rgb * sw.r
           + texture2D(uDirt, tuv * 1.1).rgb * sw.g
           + texture2D(uAsphalt, tuv * 0.8).rgb * sw.b
-          + texture2D(uRock, tuv * 0.7).rgb * sw.a;
+          + (sw.a > 0.004 ? rockFace(vColor.r - vColor.b, smoothstep(1.2, 1.42, vColor.r)) : vec3(0.0)) * sw.a;
         ground /= sum;
         // variação em grande escala para não denunciar a repetição
         float macro = texture2D(uGrass, vFogXZ * 0.013 + 0.37).g;
@@ -150,26 +191,36 @@ function groundMaterial(
     // 20/12: grama não espelha o sol; o brilho (direto e do ambiente) cai 35% onde o chão é grama
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <aomap_fragment>',
-      '#include <aomap_fragment>\n{ float grassK = 1.0 - 0.35 * (sw.r / sum); reflectedLight.directSpecular *= grassK; reflectedLight.indirectSpecular *= grassK; }',
+      '#include <aomap_fragment>\n{ reflectedLight.directDiffuse *= 1.0 - 0.35 * rockDark; float grassK = 1.0 - 0.35 * (sw.r / sum); reflectedLight.directSpecular *= grassK; reflectedLight.indirectSpecular *= grassK; }',
     );
     if (sand) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SAND_NORMAL_GLSL);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aSand;\nvarying float vSand;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSand = aSand;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSand;');
+      .replace('#include <common>', '#include <common>\nattribute float aSand;\nvarying float vSand;\nvarying vec4 vRock;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSand = aSand;\nvRock = vec4(normal, position.y);');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSand;\nvarying vec4 vRock;')
+      // depois de todas as declarações (a névoa declara a posição no chão)
+      .replace('void main() {', ROCK_GLSL + 'void main() {');
     // mapa Europa: o mesmo material cobre o chão de fora, que lê o solo e a névoa da borda mais próxima
     if (climate)
       shader.fragmentShader = outerFogRead(shader.fragmentShader)
         .replace('#include <common>', '#include <common>\n' + OUTER_GLSL)
         .replace('texture2D(uSplat, vFogXZ / uMapSize)', 'texture2D(uSplat, outerPoint(vFogXZ, uMapSize).xy / uMapSize)');
   };
-  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v8-desert' : climate ? 'nc-ground-v6-outer' : 'nc-ground-v5');
+  mat.customProgramCacheKey = () => (desert ? 'nc-ground-v9-desert' : climate ? 'nc-ground-v7-outer' : 'nc-ground-v6');
   // células que mudaram de terreno durante a partida (estradas construídas pelos jogadores)
   const repaint = (cells: readonly number[], look?: (i: number) => Terrain | undefined) => {
     for (const i of cells) paint(i, look?.(i));
     if (cells.length) splat.needsUpdate = true;
   };
-  return { mat, repaint, sand };
+  /** Rocha e minério esgotados: a face lavrada fica coberta de terra e entulho. */
+  const wear = (cells: readonly number[]) => {
+    for (const i of cells) {
+      worn.add(i);
+      paint(i);
+    }
+    if (cells.length) splat.needsUpdate = true;
+  };
+  return { mat, repaint, wear, sand };
 }
 
 /**
@@ -430,7 +481,7 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('aSand', new THREE.BufferAttribute(sand, 1));
   geo.computeVertexNormals();
-  const { mat: groundMat, repaint, sand: sandField } = groundMaterial(map, quality, disposables, tint, desert, climate);
+  const { mat: groundMat, repaint, wear, sand: sandField } = groundMaterial(map, quality, disposables, tint, desert, climate);
   // em blocos (25/12): só os que cada passe enxerga são processados; os vértices são os mesmos para todos
   const ground = chunkedMesh(geo, groundMat, 16 * map.cellSize, 1.5, (m) => {
     m.receiveShadow = true;
@@ -524,22 +575,16 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
 
   // posições da vegetação e das rochas (sementes determinísticas)
   const trees: { x: number; z: number; s: number; r: number; v: number }[] = [];
-  const rocks: RockInstance[] = [];
   const bushes: { x: number; z: number; s: number; r: number; v: number }[] = [];
-  const ores: { x: number; z: number; s: number; r: number; v: number }[] = [];
   for (let cy = 0; cy < map.height; cy++) {
     for (let cx = 0; cx < map.width; cx++) {
       const t = map.terrain[cy * map.width + cx];
       const bx = cx * map.cellSize;
       const bz = cy * map.cellSize;
-      if (desert && t !== Terrain.Rock && t !== Terrain.Ore) continue;
+      if (desert) continue;
       if (t === Terrain.Forest) {
         const n = quality === 'high' ? 2 : 1;
         for (let k = 0; k < n; k++) trees.push({ x: bx + 0.3 + rng.next() * 1.4, z: bz + 0.3 + rng.next() * 1.4, s: 0.8 + rng.next() * 0.5, r: rng.next() * 6.28, v: rng.next() });
-      } else if ((t === Terrain.Rock || t === Terrain.Ore) && depth[cy * map.width + cx]! <= 1) {
-        // só na base do maciço: no alto, a própria encosta é a rocha (as pedras ficariam enterradas)
-        rocks.push({ x: bx + 1, z: bz + 1, s: 0.9 + rng.next() * 0.5, r: rng.next() * 6.28, v: rng.next(), ore: t === Terrain.Ore });
-        if (t === Terrain.Ore) ores.push({ x: bx + 0.4 + rng.next() * 1.2, z: bz + 0.4 + rng.next() * 1.2, s: 0.5 + rng.next() * 0.3, r: rng.next() * 6.28, v: rng.next() });
       } else if (t === Terrain.Plains && quality === 'high' && rng.next() < 0.025) {
         bushes.push({ x: bx + rng.next() * 2, z: bz + rng.next() * 2, s: 0.5 + rng.next() * 0.4, r: rng.next() * 6.28, v: rng.next() });
       }
@@ -675,56 +720,23 @@ export function buildTerrain(map: MapData, quality: 'low' | 'high', reflection: 
   // trocar pelos modelos do Nature Kit em seguida
   group.add(detailedTrees(trees, { lite: quality === 'low', tint: FOLIAGE_TINT, hash: hash2, track }, disposables));
   const decor = new THREE.Group();
-  const rockTracks: DecorTrack[] = [];
-  decor.add(
-    proceduralRocks(
-      rocks,
-      (mesh, items) => {
-        // Deserto: calcário claro, creme e bege, em vez da rocha cinza
-        if (desert && mesh.instanceColor) {
-          const c = new THREE.Color();
-          for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, mesh.getColorAt(i, c).multiply(DESERT_ROCK));
-        }
-        track(mesh, items);
-        rockTracks.push(tracks[tracks.length - 1]!);
-      },
-      heightAt,
-    ),
-  );
-  // pedras já marcadas como esgotadas (cor e matriz originais guardadas para não escurecer duas vezes)
-  const spent = new Map<DecorTrack, Uint8Array>();
+  // 28/12: a montanha é só o maciço, sem pedra solta em volta; o minério é o veio ferruginoso na textura do chão, e o
+  // depósito esgotado vira entulho de terra ali mesmo
+  const spent = new Set<number>();
   const markDepleted = (depleted: (x: number, z: number) => boolean): boolean => {
-    let changed = false;
-    const sc = new THREE.Matrix4().makeScale(0.72, 0.55, 0.72);
-    const m = new THREE.Matrix4();
-    for (const t of rockTracks) {
-      let flags = spent.get(t);
-      if (!flags) spent.set(t, (flags = new Uint8Array(t.items.length)));
-      t.items.forEach((it, i) => {
-        if (flags![i] || !depleted(it.x, it.z)) return;
-        flags![i] = 1;
-        m.fromArray(t.base, i * 16).multiply(sc).toArray(t.base, i * 16);
-        if (t.colors) for (let k = 0; k < 3; k++) t.colors[i * 3 + k]! *= 0.55;
-        changed = true;
-      });
+    const fresh: number[] = [];
+    for (let i = 0; i < map.terrain.length; i++) {
+      const t = map.terrain[i];
+      if ((t !== Terrain.Rock && t !== Terrain.Ore) || spent.has(i)) continue;
+      if (!depleted(((i % map.width) + 0.5) * map.cellSize, (Math.floor(i / map.width) + 0.5) * map.cellSize)) continue;
+      spent.add(i);
+      fresh.push(i);
     }
-    if (changed) refresh(true);
-    return changed;
+    wear(fresh);
+    return fresh.length > 0;
   };
   group.add(decor);
   if (desert) group.add(desertDecor(map, quality, heightAt, track, disposables));
-
-  // veios de minério: blocos ferruginosos entre as rochas da montanha
-  const ore = new PartBuilder();
-  // 20/12: só os blocos que aparecem acima da encosta (na borda do maciço o chão já está a 0,9 e quase todos ficavam dentro)
-  for (const o of ores)
-    if (0.45 + 0.15 * o.s + 0.26 * o.s > heightAt(o.x, o.z) + 0.02) ore.box(0.5 * o.s, 0.35 * o.s, 0.45 * o.s, o.v > 0.5 ? '#8a4b32' : '#6e3d2b', [o.x, 0.45 + 0.15 * o.s, o.z], [o.r * 0.3, o.r, 0]);
-  if (!ore.isEmpty) {
-    const m = new THREE.Mesh(ore.build(), withFog(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.35, flatShading: true })));
-    m.castShadow = true;
-    group.add(m);
-    disposables.push(m.geometry, m.material as THREE.Material);
-  }
 
   // jazidas de petróleo: solo encharcado em volta, poça de óleo cru (espessa e espelhada, com o
   // brilho furta-cor do óleo), respingos, bolhas e as estacas de prospecção

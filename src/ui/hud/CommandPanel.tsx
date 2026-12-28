@@ -847,7 +847,8 @@ function ProduceButton({ b, unit, hotkey, label, title, onRun }: { b: SelectedBu
     ...(unit === 'fishing_boat' ? { fishing: { owned: me?.fishing?.owned ?? 0, atPort: me?.fishing?.ports.find(([id]) => id === b.id)?.[1] ?? 0 } } : {}),
     ...(unit === 'sniper' ? { snipers: me?.snipers ?? 0 } : {}),
     honor: b.honored === true,
-    epoch: !!epochOf(useAppStore((s) => s.match?.players[0]?.countryId)),
+    // a guerra (1 ou 2), nunca só "é da época": com `true` o que chega em 1939 ficava bloqueado (28/12)
+    epoch: epochOf(useAppStore((s) => s.match?.players[0]?.countryId)),
   });
   const queued = b.queue.filter((q) => q.unitType === unit).length;
   const thumb = useHudStore((s) => s.thumbs[unit]);

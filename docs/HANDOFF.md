@@ -27,7 +27,7 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
-**28/12 (3.5.2, ainda não publicada):** aeronaves e placas no pré-aquecimento (fim do `docs/OTIMIZACAO_27_12.md`) e zepelim a 2,5 (`AIRSHIP_BIG`).
+**28/12 (3.5.2):** aeronaves e placas no pré-aquecimento (fim do `docs/OTIMIZACAO_27_12.md`), zepelim a 2,5 (`AIRSHIP_BIG`) e o lote de `docs/LOTE_28_12.md` (montanhas sem pedras soltas, neve, bombas pela passagem, Renault fechado, arsenal de 1939 no painel).
 **27/12 (3.5.1):** painéis que só se refazem quando algo muda (`src/game/keepSame.ts`; fim do `docs/OTIMIZACAO_27_12.md`).
 **27/12 (3.5.0, Batalha Rápida):** publicada em 27/12 por ordem do responsável. Batalha curta de entrada (`docs/BATALHA_RAPIDA.md`).
 
@@ -484,7 +484,7 @@ Construir/Demolir, água natural (mais escura quanto mais funda, rastro dos navi
 
 **01/11, tarde e noite — redesenhos a pedido do usuário (um por mensagem, sempre com print do jogo):**
 
-- **Pedras do terreno** (`da296e7`): `src/game/render/Rocks.ts` (matacões com musgo, afloramento em camadas, penhasco,
+- **Pedras do terreno** (`da296e7`; retiradas em 28/12, 3.5.2): `src/game/render/Rocks.ts` (matacões com musgo, afloramento em camadas, penhasco,
   cascalho; tom ferruginoso nas células de minério). As pedras do Nature Kit (`public/assets/models/nature/Rock*`,
   `Cliff*`) **não são mais usadas**; do kit ficam só os arbustos (`TerrainFactory.upgrade`).
 - **Árvores** (`7ae25a1`): `src/game/render/Trees.ts` refeito sem cartões de folhas: carvalho, bétula, bordo, abeto e
@@ -727,7 +727,7 @@ npm test && npm run lint && npm run typecheck
   projetos), `military.ts` (centro de pesquisa), `ironDome.ts`, `chains.ts` (refinaria, siderúrgica, escola, hospital,
   delegacia), `industry.ts` (mina), `logistics.ts` (terminal comercial, porto, estação, vagões e veículos de carga),
   `buildingModels.ts` (armazém, fábrica, silo, poço, tanque, torre de vigilância), `details.ts` (detalhes de perto e os
-  helpers do silo). Vegetação e vida: `render/Trees.ts`, `render/Rocks.ts`, `render/AmbientLife.ts`.
+  helpers do silo). Vegetação e vida: `render/Trees.ts`, `render/AmbientLife.ts`.
 
 ## 6. O que foi feito nesta sessão (mais recente primeiro)
 

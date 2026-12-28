@@ -40,7 +40,11 @@ const DOGFIGHT_SPIN = 1.05;
 /** Bombardeio em tapete: bombas por bombardeiro, altura de soltura e tempo de queda (s). */
 const BOMBS_PER_BOMBER = 6;
 const BOMB_DROP_ALT = 10.5;
-const BOMB_FALL = 1.25;
+const BOMB_FALL = 1.5;
+/** Distância do alvo em que a passagem começa (as bombas caem ~11 para a frente do avião). */
+const BOMB_RUN = 22;
+/** Lugar da bomba `k` na fileira de ~8 unidades centrada no alvo. */
+const bombAlong = (k: number): number => -4 + (8 * k) / (BOMBS_PER_BOMBER - 1);
 /** Formação em "V" (até 4 aeronaves por missão): (atrás, lado). */
 const FORMATION: [number, number][] = [
   [0, 0],
@@ -87,6 +91,8 @@ interface Plane {
   blink: number;
   /** Bombardeiro: bombas sob as asas (somem na volta) e o brilho dos outros três bocais. */
   stores: THREE.Group | null;
+  /** Compartimento de bombas, no referencial do avião (entre as duas portas; sem portas, sob a fuselagem). */
+  bomb: THREE.Vector3;
   nozzles: THREE.Sprite[];
   /** Balanço próprio do avião pesado (turbulência lenta). */
   sway: number;
@@ -405,6 +411,8 @@ interface TrackedFlight {
   ghost: number;
   /** Hora do servidor (s) do último snapshot deste voo: a previsão parte de `curr` nesse instante (22/11). */
   snapT: number;
+  /** Passagem de bombardeio em andamento: alvo, rumo, a próxima bomba e a hora da última de cada avião. */
+  run?: { x: number; y: number; dir: number; t0: number; next: number[]; last: number[]; count: number };
 }
 
 /**
@@ -487,8 +495,12 @@ interface Bomb {
   to: THREE.Vector3;
   age: number;
   delay: number;
+  /** Tempo de queda (s). */
+  fall: number;
   onImpact: (at: THREE.Vector3, index: number) => void;
   index: number;
+  /** De onde sai, lido na hora de soltar (o dirigível segue andando entre uma bomba e outra). */
+  bay?: ((out: THREE.Vector3) => boolean) | undefined;
 }
 
 /** Destroço de uma aeronave abatida: cai girando e soltando fumaça preta. */
@@ -508,6 +520,14 @@ interface Wreck {
 
 let bombGeo: THREE.BufferGeometry | null = null;
 let bombMat: THREE.MeshStandardMaterial | null = null;
+
+/** Onde as bombas aparecem no avião: entre as portas do compartimento, um pouco para dentro; sem portas, sob a fuselagem. */
+function bombBayOf(af: Airframe): THREE.Vector3 {
+  const doors = af.parts.filter((p) => p.role === 'bayL' || p.role === 'bayR');
+  const at = new THREE.Vector3(0.1, -0.06, 0);
+  if (doors.length) at.set(0, 0, 0).add(doors.reduce((v, d) => v.add(tmpA.set(...d.pivot)), new THREE.Vector3()).divideScalar(doors.length)).setZ(0).add(tmpA.set(0, 0.04, 0));
+  return at;
+}
 
 const smooth = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
@@ -1184,7 +1204,7 @@ export class AirLayer {
       const shadow = new THREE.Mesh(shadowGeometry(), shadowMaterial());
       shadow.renderOrder = 1;
       this.group.add(shadow);
-      t.planes.push({ group, glow, rig, att: new Attitude(), ctl: { roll: 0, pitch: 0, yaw: 0, flap: 0, gear: t.takeoff >= 0 ? 1 : 0, bay: 0, ramp: 0, spin: 0 }, at: new THREE.Vector3(), vel: new THREE.Vector3(), slot: null, yaw: t.heading, wheels: false, thr: 0, vintage, trailAcc: Math.random() * 0.1, flame, strobe, ribbons, ribbonAt, shadow, shadowSize: [(bb.max.x - bb.min.x) * 0.85, tipZ * 1.25], big, blink: Math.random() * 1.3, stores, nozzles, sway: Math.random() * 10 });
+      t.planes.push({ group, glow, rig, att: new Attitude(), ctl: { roll: 0, pitch: 0, yaw: 0, flap: 0, gear: t.takeoff >= 0 ? 1 : 0, bay: 0, ramp: 0, spin: 0 }, at: new THREE.Vector3(), vel: new THREE.Vector3(), slot: null, yaw: t.heading, wheels: false, thr: 0, vintage, trailAcc: Math.random() * 0.1, flame, strobe, ribbons, ribbonAt, shadow, shadowSize: [(bb.max.x - bb.min.x) * 0.85, tipZ * 1.25], bomb: bombBayOf(af), big, blink: Math.random() * 1.3, stores, nozzles, sway: Math.random() * 10 });
     }
   }
 
@@ -1365,7 +1385,9 @@ export class AirLayer {
     // curva coordenada: a inclinação vem da taxa de curva pedida e da velocidade (tan φ = v·ω/g)
     const bank = bankFor(t.st.load.x, groundSpeed, prof) * (1 - run * 0.6);
     // portas do compartimento e rampa: abrem na chegada ao alvo e fecham na saída
-    const open = f.state === 'outbound' ? smooth(15, 9, toTarget) : smooth(9, 3, toTarget);
+    // (bombardeiro: abrem antes da passagem e só fecham depois da última bomba)
+    const dropping = !!t.run && t.run.next.some((k) => k < BOMBS_PER_BOMBER);
+    const open = dropping ? 1 : bomber ? (f.state === 'outbound' && !t.run ? smooth(BOMB_RUN + 7, BOMB_RUN, toTarget) : 0) : f.state === 'outbound' ? smooth(15, 9, toTarget) : smooth(9, 3, toTarget);
     // flares: na recuperação do mergulho de ataque e de vez em quando no combate aéreo
     if (f.plane === 'fighter' && !old) {
       if (dive > 0.85) t.flareArmed = true;
@@ -1556,7 +1578,7 @@ export class AirLayer {
       c.flap += Math.max(-dt * 0.7, Math.min(dt * 0.7, flapWant - c.flap));
       // o trem leva ~1,2 s para recolher ou baixar
       c.gear += Math.max(-dt * 0.85, Math.min(dt * 0.85, gearWant - c.gear));
-      c.bay = bomber && f.kind === 'strike' ? open : 0;
+      c.bay += ((bomber && f.kind === 'strike' ? open : 0) - c.bay) * (1 - Math.exp(-dt * 4));
       c.ramp = f.kind === 'paradrop' ? open : 0;
       pl.thr += (thr - pl.thr) * (1 - Math.exp(-dt * 3));
       thr = pl.thr;
@@ -1585,7 +1607,7 @@ export class AirLayer {
             this.emit(tmpC.set(x - Math.sin(yaw) * sz * 0.3, gy + 0.12, y + Math.cos(yaw) * sz * 0.3), { life: 0.9 + q * 0.3, size0: 0.15, size1: pl.big ? 1.3 : 0.8, peak: 0.5, tone: 0.95, vx: Math.cos(yaw) * (1.2 - q), vy: 0.25, vz: Math.sin(yaw) * (1.2 - q) });
       pl.wheels = wheels;
       // bombas sob as asas só na ida; na volta a esquadrilha já despejou a carga
-      if (pl.stores) pl.stores.visible = f.state === 'outbound';
+      if (pl.stores) pl.stores.visible = f.state === 'outbound' && !(t.run && (t.run.next[i] ?? 0) >= BOMBS_PER_BOMBER);
       // motor: em cruzeiro só um calor discreto no bocal; o pós-combustor acende firme, com um tremor fino
       const beat = 1 + 0.05 * Math.sin(this.time * 61 + pl.sway) + 0.03 * Math.sin(this.time * 97 + pl.sway * 3);
       const glowMat = pl.glow.material as THREE.SpriteMaterial;
@@ -1629,6 +1651,7 @@ export class AirLayer {
         }
       }
     }
+    if (bomber && f.kind === 'strike') this.frameBombRun(t);
   }
 
   /** Solta `count` flares do avião em leque para trás e para baixo, depois de `delay` segundos. */
@@ -2572,54 +2595,115 @@ export class AirLayer {
     }
   }
 
+  /** Impacto de cada bomba dos bombardeiros (som, explosão) e o começo de uma passagem (assobio). */
+  onBomb: (at: THREE.Vector3, index: number) => void = () => undefined;
+  onBombRun: (x: number, y: number) => void = () => undefined;
+
   /**
-   * Bombardeio em tapete: cada bombardeiro solta uma fileira de bombas que caem ao longo do rumo
-   * da passagem; as fileiras correm lado a lado, como na formação. `onImpact` faz a explosão.
+   * O ataque do servidor (28/12). As bombas já caíram, ou estão caindo, se a passagem foi prevista pelo rumo do voo
+   * (`frameBombRun`); num voo sem alvo conhecido a passagem começa agora, e sem avião à vista elas só chegam do alto.
    */
-  dropBombs(at: { x: number; y: number }, dir: number, bombers: number, owner: number, onImpact: (at: THREE.Vector3, index: number) => void): void {
+  dropBombs(at: { x: number; y: number }, dir: number, bombers: number, owner: number): void {
+    let near: TrackedFlight | null = null;
+    let best = 40;
+    for (const t of this.flights.values()) {
+      if (t.snap.owner !== owner || t.snap.plane !== 'bomber' || t.snap.kind !== 'strike') continue;
+      const d = Math.hypot(t.pos.x - at.x, t.pos.y - at.y);
+      if (d < best) [near, best] = [t, d];
+    }
+    if (near) {
+      if (!near.run) this.startBombRun(near, at.x, at.y, near.heading);
+      return;
+    }
+    this.onBombRun(at.x, at.y);
+    let index = 0;
+    for (let b = 0; b < Math.min(4, bombers); b++) {
+      const [back, side] = FORMATION[b]!;
+      for (let i = 0; i < BOMBS_PER_BOMBER; i++) {
+        const to = this.bombPoint(at.x, at.y, dir, bombAlong(i) + back * 1.2, side * 1.3);
+        const from = to.clone().add(tmpC.set(Math.cos(dir) * -8, 0, Math.sin(dir) * -8)).setY(BOMB_DROP_ALT);
+        this.letGo(this.bombMesh(owner), from, to, BOMB_FALL, this.onBomb, index++, i * 0.2 - back * 0.1);
+      }
+    }
+  }
+
+  private startBombRun(t: TrackedFlight, x: number, y: number, dir: number): void {
+    t.run = { x, y, dir, t0: t.t, next: t.planes.map(() => 0), last: t.planes.map(() => -1), count: 0 };
+    this.onBombRun(x, y);
+  }
+
+  /** Ponto do chão a `along` do alvo pelo rumo e `lat` para o lado, com a dispersão natural da fileira. */
+  private bombPoint(x: number, y: number, dir: number, along: number, lat: number): THREE.Vector3 {
+    const a = along + (Math.random() - 0.5) * 0.5;
+    const l = lat + (Math.random() - 0.5) * 0.7;
+    const p = new THREE.Vector3(x + Math.cos(dir) * a - Math.sin(dir) * l, 0, y + Math.sin(dir) * a + Math.cos(dir) * l);
+    return p.setY(this.ground(p.x, p.z));
+  }
+
+  private bombMesh(owner: number): THREE.Object3D {
+    // bombas de aleta das duas Grandes Guerras no lugar das lisas
+    if (this.war(owner) !== null) {
+      const m = bombletMesh();
+      m.scale.setScalar(1.3);
+      return m;
+    }
     if (!bombGeo || !bombMat) {
       bombGeo = new THREE.CapsuleGeometry(0.07, 0.32, 3, 8);
       bombGeo.rotateZ(Math.PI / 2);
       bombMat = new THREE.MeshStandardMaterial({ color: '#3d4136', roughness: 0.6, metalness: 0.4 });
     }
-    // bombas de aleta das duas Grandes Guerras no lugar das lisas
-    const old = this.war(owner) !== null;
-    const fx = Math.cos(dir);
-    const fz = Math.sin(dir);
-    let index = 0;
-    for (let b = 0; b < Math.min(4, bombers); b++) {
-      const [back, side] = FORMATION[b]!;
-      for (let i = 0; i < BOMBS_PER_BOMBER; i++) {
-        // fileira de ~8 unidades centrada no alvo, deslocada pela posição do avião na formação
-        const along = -4 + (8 * i) / (BOMBS_PER_BOMBER - 1) + back * 1.2 + (Math.random() - 0.5) * 0.6;
-        const lat = side * 1.3 + (Math.random() - 0.5) * 0.8;
-        const to = new THREE.Vector3(at.x + fx * along - fz * lat, 0, at.y + fz * along + fx * lat);
-        // a bomba herda a velocidade do avião: é solta antes do ponto de impacto
-        const from = to.clone().addScaledVector(new THREE.Vector3(fx, 0, fz), -3.2).setY(BOMB_DROP_ALT);
-        const mesh = old ? bombletMesh() : new THREE.Mesh(bombGeo, bombMat);
-        if (old) mesh.scale.setScalar(1.7);
-        mesh.visible = false;
-        mesh.traverse((o) => (o.castShadow = true));
-        this.group.add(mesh);
-        this.bombs.push({ mesh, from, to, age: 0, delay: i * 0.11 - back * 0.08, onImpact, index: index++ });
-      }
-    }
+    return new THREE.Mesh(bombGeo, bombMat);
   }
 
-  /** Passagem do zepelim: as bombas saem uma a uma de baixo do casco e caem espalhadas em volta do alvo. */
+  private letGo(mesh: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3, fall: number, onImpact: Bomb['onImpact'], index: number, delay = 0, bay?: Bomb['bay']): void {
+    mesh.visible = false;
+    mesh.traverse((o) => (o.castShadow = true));
+    this.group.add(mesh);
+    this.bombs.push({ mesh, from, to, age: 0, delay, fall, onImpact, index, ...(bay ? { bay } : {}) });
+  }
+
+  /**
+   * Passagem do bombardeiro (28/12): cada avião solta as suas bombas do próprio compartimento, uma a uma, no ponto em que a
+   * queda, com a velocidade dele, termina na fileira sobre o alvo. As portas abrem antes e só fecham depois da última.
+   */
+  private frameBombRun(t: TrackedFlight): void {
+    const f = t.snap;
+    if (!t.run && f.state === 'outbound' && t.takeoff < 0 && f.tx !== undefined && f.ty !== undefined && Math.hypot(t.pos.x - f.tx, t.pos.y - f.ty) < BOMB_RUN) this.startBombRun(t, f.tx, f.ty, Math.atan2(f.ty - t.pos.y, f.tx - t.pos.x));
+    const r = t.run;
+    if (!r) return;
+    const c = Math.cos(r.dir);
+    const s = Math.sin(r.dir);
+    t.planes.forEach((pl, i) => {
+      const k = r.next[i] ?? BOMBS_PER_BOMBER;
+      if (k >= BOMBS_PER_BOMBER || t.t - (r.last[i] ?? 0) < 0.1) return;
+      const dx = r.x - pl.at.x;
+      const dz = r.y - pl.at.z;
+      const left = dx * c + dz * s + bombAlong(k);
+      if (left > Math.hypot(pl.vel.x, pl.vel.z) * BOMB_FALL && t.t - r.t0 < 8) return;
+      r.next[i] = k + 1;
+      r.last[i] = t.t;
+      const from = pl.group.localToWorld(new THREE.Vector3(pl.bomb.x + ((k % 3) - 1) * 0.1, pl.bomb.y, pl.bomb.z + (k % 2 ? 0.03 : -0.03)));
+      const side = Math.max(-3.5, Math.min(3.5, dx * s - dz * c));
+      this.letGo(this.bombMesh(f.owner), from, this.bombPoint(r.x, r.y, r.dir, bombAlong(k), side), BOMB_FALL, this.onBomb, r.count++);
+    });
+  }
+
+  /** Passagem do zepelim: as bombas saem uma a uma da barriga do casco, de onde ele estiver na hora, e caem em volta do alvo. */
   dropFromAirship(missionId: number, at: { x: number; y: number }, onImpact: (at: THREE.Vector3, index: number) => void): void {
-    const bay = this.airships.bombBay(missionId);
-    const dir = bay?.dir ?? 0;
+    const dir = this.airships.bombBay(missionId)?.dir ?? 0;
     for (let i = 0; i < 8; i++) {
-      const along = -2.6 + i * 0.75 + (Math.random() - 0.5) * 0.5;
-      const lat = (Math.random() - 0.5) * 2.2;
-      const to = new THREE.Vector3(at.x + Math.cos(dir) * along - Math.sin(dir) * lat, 0, at.y + Math.sin(dir) * along + Math.cos(dir) * lat);
-      const from = bay ? bay.at.clone().add(new THREE.Vector3(Math.cos(dir) * (i * 0.2 - 0.7), 0, Math.sin(dir) * (i * 0.2 - 0.7))) : to.clone().setY(BOMB_DROP_ALT + 3);
+      const to = this.bombPoint(at.x, at.y, dir, -2.6 + i * 0.75, (Math.random() - 0.5) * 1.6);
       const mesh = bombletMesh();
       mesh.scale.setScalar(2);
-      mesh.visible = false;
-      this.group.add(mesh);
-      this.bombs.push({ mesh, from, to, age: 0, delay: i * 0.24, onImpact, index: i });
+      // da popa para a proa do compartimento, em sequência
+      const off = (i * 0.24 - 0.84) * 1.2;
+      const bay = (out: THREE.Vector3): boolean => {
+        const b = this.airships.bombBay(missionId);
+        if (!b) return false;
+        out.set(b.at.x + Math.cos(b.dir) * off, b.at.y, b.at.z + Math.sin(b.dir) * off);
+        return true;
+      };
+      this.letGo(mesh, to.clone().setY(BOMB_DROP_ALT + 3), to, BOMB_FALL * 1.15, onImpact, i, i * 0.28, bay);
     }
   }
 
@@ -2627,22 +2711,25 @@ export class AirLayer {
     for (let i = this.bombs.length - 1; i >= 0; i--) {
       const b = this.bombs[i]!;
       b.age += dt;
-      const t = (b.age - b.delay) / BOMB_FALL;
+      const t = (b.age - b.delay) / b.fall;
       if (t < 0) continue;
+      if (b.bay) {
+        // só agora ela sai: do lugar em que o compartimento está
+        b.bay(b.from);
+        b.bay = undefined;
+      }
       if (t >= 1) {
         b.onImpact(b.to, b.index);
         b.mesh.removeFromParent();
         this.bombs.splice(i, 1);
         continue;
       }
-      // horizontal constante, queda acelerada: o nariz aponta para a velocidade
+      // sai com a velocidade do avião (deitada) e cai acelerando: o nariz abaixa aos poucos até apontar para o chão
       b.mesh.visible = true;
-      const x = b.from.x + (b.to.x - b.from.x) * t;
-      const z = b.from.z + (b.to.z - b.from.z) * t;
-      const y = b.from.y * (1 - t * t);
-      b.mesh.position.set(x, y, z);
-      tmpB.set((b.to.x - b.from.x) / BOMB_FALL, (-2 * b.from.y * t) / BOMB_FALL, (b.to.z - b.from.z) / BOMB_FALL).normalize();
-      b.mesh.quaternion.setFromUnitVectors(AXIS, tmpB);
+      const h = b.from.y - b.to.y;
+      b.mesh.position.set(b.from.x + (b.to.x - b.from.x) * t, b.from.y - h * t * t, b.from.z + (b.to.z - b.from.z) * t);
+      tmpB.set(b.to.x - b.from.x, -2 * h * t, b.to.z - b.from.z);
+      if (tmpB.lengthSq() > 1e-6) b.mesh.quaternion.setFromUnitVectors(AXIS, tmpB.normalize());
     }
   }
 

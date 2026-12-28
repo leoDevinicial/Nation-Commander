@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { layers, PartBuilder, type ModelLayers } from './kit.ts';
 import { paint, type V3 } from './soldierPrims.ts';
-import { BARE, DARK, finish1917, HARD, ID, INSIDE, IRON, IRON_DK, PLATE, rivet, rivets } from './epochVehicleKit.ts';
+import { BARE, DARK, finish1917, HARD, ID, IRON, IRON_DK, PLATE, rivet, rivets } from './epochVehicleKit.ts';
 import { trackLoop, type TrackLoop } from './trackLoop.ts';
-import { ALONG_X, ALONG_Z, bore, box, convex, crate, cyl, fine, finishGear, lathe, prism, VOID, WOOD, type PilotVehicle } from './vehicleKit.ts';
+import { ALONG_X, ALONG_Z, bore, box, convex, crate, cyl, fine, finishGear, lathe, prism, VOID, type PilotVehicle } from './vehicleKit.ts';
 
 /**
  * Tanque da Primeira Grande Guerra: Renault FT-17 (23/12, `docs/VEICULOS_EPOCA.md`), pela imagem de referência do
@@ -11,7 +11,7 @@ import { ALONG_X, ALONG_Z, bore, box, convex, crate, cyl, fine, finishGear, lath
  *
  * O que faz o FT-17 ser reconhecido de longe, em ordem:
  * - a tensora enorme na frente, mais alta que o nariz do casco, e a motriz pequena atrás: a esteira é a silhueta;
- * - o casco estreito entre as esteiras, com a caixa do motorista aberta (as duas portas para os lados);
+ * - o casco estreito entre as esteiras, com a escotilha do motorista em duas folhas, fechada (28/12);
  * - a torre cônica com o canhão curto numa moldura quadrada e a cúpula em cogumelo;
  * - de lado, a viga comprida sobre as rodinhas, o trilho de cima com a mola e a traseira em rampa (sem a cauda de trincheira, por decisão do responsável).
  *
@@ -193,22 +193,6 @@ function suspension(b: PartBuilder, s: number): void {
   cyl(b, 0.032, 0.036, 0.04, IRON, [IDLER.x, IDLER.y, out + s * 0.056], ALONG_Z, 6);
 }
 
-/** Porta aberta do motorista: chapa crua por dentro, com as dobradiças e o ferrolho. */
-function door(b: PartBuilder, at: V3, rot: V3, w: number, d: number): void {
-  const p = new PartBuilder();
-  box(p, w, 0.018, d, PLATE, [0, -0.005, 0]);
-  box(p, w - 0.012, 0.012, d - 0.012, BARE, [0, 0.006, 0]);
-  for (const x of [-w * 0.32, w * 0.32]) box(p, 0.03, 0.016, 0.07, HARD, [x, 0.018, -d / 2 + 0.05]);
-  box(p, 0.09, 0.018, 0.022, HARD, [0, 0.018, d / 2 - 0.05]);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) rivet(p, [x * (w / 2 - 0.022), 0.012, z * (d / 2 - 0.022)], [0, 1, 0], 0.01, BARE);
-  const g = p.build();
-  g.rotateX(rot[0]);
-  g.rotateY(rot[1]);
-  g.rotateZ(rot[2]);
-  g.translate(...at);
-  b.merge(g, ID);
-}
-
 function buildHull(): ModelLayers {
   const hull = layers();
   const b = hull.body;
@@ -244,7 +228,7 @@ function buildHull(): ModelLayers {
     0.25,
     PLATE,
   );
-  // caixa do motorista: aberta em cima, em chapas (dá para ver dentro)
+  // caixa do motorista, em chapas, com a escotilha fechada por cima (28/12: sem motorista à vista)
   {
     const cheek: [number, number][] = [
       [0.93, 0.36],
@@ -256,14 +240,6 @@ function buildHull(): ModelLayers {
     ];
     for (const s of [-1, 1]) {
       prism(b, cheek, s * 0.228, s * 0.25, PLATE);
-      // forro por dentro, no tom cru
-      prism(
-        b,
-        cheek.map(([x, y]) => [x - 0.012, y - 0.008]),
-        s * 0.222,
-        s * 0.2285,
-        INSIDE,
-      );
       rivets(b, [0.9, 0.42, s * 0.25], [0.9, 0.6, s * 0.25], 3, [0, 0, s]);
       rivets(b, [0.82, 0.32, s * 0.25], [0.56, 0.24, s * 0.25], 3, [0, 0, s]);
     }
@@ -297,14 +273,25 @@ function buildHull(): ModelLayers {
     box(b, 0.036, 0.024, 0.5, BARE, [0.938, 0.632, 0]);
     rivets(b, [0.935, 0.4, -0.2], [0.935, 0.4, 0.2], 5, [1, 0, 0]);
     for (const s of [-1, 1]) rivets(b, [0.941, 0.47, s * 0.215], [0.948, 0.585, s * 0.215], 2, [1, 0, 0]);
-    // dentro: o fundo escuro sob a torre, o piso, o banco de lona (as duas alavancas são do motorista, que as puxa)
-    box(b, 0.02, 0.6, 0.45, VOID, [0.512, 0.52, 0]);
-    box(b, 0.4, 0.02, 0.45, VOID, [0.72, 0.374, 0]);
-    crate(b, 0.12, 0.05, 0.2, 0.012, WOOD, [0.6, 0.44, 0]);
   }
-  // portas do motorista abertas para os lados, apoiadas sobre as esteiras
-  door(b, [0.74, 0.86, 0.36], [-0.5, 0, -0.72], 0.3, 0.26);
-  door(b, [0.7, 0.86, -0.38], [0.42, 0, -0.6], 0.3, 0.26);
+  // escotilha do motorista fechada: duas folhas em rampa, da viseira até a travessa da frente, com a emenda no meio
+  {
+    const a = Math.atan2(-0.2, 0.35);
+    const top = (x: number) => 0.63 + ((0.95 - x) / 0.35) * 0.2;
+    prism(b, [[0.945, 0.615], [0.945, 0.633], [0.6, 0.831], [0.5, 0.831], [0.5, 0.8], [0.6, 0.8]], -0.228, 0.228, VOID);
+    for (const s of [-1, 1]) {
+      const [z0, z1] = [s * 0.005, s * 0.25];
+      prism(b, [[0.948, 0.63], [0.948, 0.65], [0.6, 0.849], [0.6, 0.829]], z0, z1, PLATE);
+      prism(b, [[0.6, 0.829], [0.6, 0.849], [0.5, 0.849], [0.5, 0.829]], z0, z1, PLATE);
+      // dobradiças na beira de fora, pega e rebites perto da emenda
+      for (const x of [0.86, 0.68]) box(b, 0.07, 0.018, 0.04, HARD, [x, top(x) + 0.024, s * 0.228], [0, 0, a]);
+      box(b, 0.075, 0.018, 0.018, HARD, [0.72, top(0.72) + 0.026, s * 0.045], [0, 0, a]);
+      rivets(b, [0.91, top(0.91) + 0.018, s * 0.03], [0.91, top(0.91) + 0.018, s * 0.21], 4, [0.5, 0.86, 0], 0.01);
+      rivets(b, [0.63, top(0.63) + 0.018, s * 0.03], [0.63, top(0.63) + 0.018, s * 0.21], 4, [0.5, 0.86, 0], 0.01);
+      // fresta de visão de cada folha
+      box(b, 0.012, 0.008, 0.075, VOID, [0.82, top(0.82) + 0.02, s * 0.115], [0, 0, a]);
+    }
+  }
   // cinta rebitada sob a torre: frente larga com as quinas cortadas, passando por cima das esteiras
   {
     const y0 = 0.8;
@@ -425,17 +412,17 @@ function buildTurret(): ModelLayers {
     PLATE,
   );
   cyl(b, 0.182, 0.13, 0.012, DARK, [0, 0.333, 0], undefined, 10);
-  // porta de trás aberta: o vão escuro e a folha virada para a esquerda
-  box(b, 0.03, 0.17, 0.2, VOID, [-0.325, 0.115, 0], [0, 0, -0.32]);
+  // porta de trás fechada: folha rente à parede, com moldura escura, duas dobradiças, trinco e rebites
   {
     const p = new PartBuilder();
-    box(p, 0.03, 0.2, 0.2, BARE, [0, 0, 0]);
-    box(p, 0.014, 0.16, 0.16, INSIDE, [0.018, 0, 0]);
-    box(p, 0.02, 0.03, 0.06, HARD, [-0.02, 0.02, 0.05]);
+    box(p, 0.03, 0.186, 0.216, HARD, [0.004, 0, 0]);
+    box(p, 0.03, 0.168, 0.196, PLATE, [-0.004, 0, 0]);
+    for (const y of [-0.05, 0.05]) box(p, 0.014, 0.026, 0.07, HARD, [-0.021, y, -0.085]);
+    box(p, 0.016, 0.02, 0.055, HARD, [-0.024, 0, 0.055]);
+    for (const y of [-0.066, 0.066]) for (const z of [-0.02, 0.078]) rivet(p, [-0.019, y, z], [-1, 0, 0], 0.01);
     const g = p.build();
-    g.rotateY(0.95);
-    g.rotateZ(-0.16);
-    g.translate(-0.4, 0.14, -0.2);
+    g.rotateZ(-0.32);
+    g.translate(-0.333, 0.12, 0);
     b.merge(g, ID);
   }
   // cor da nação: anel no teto, em volta da cúpula (é o que se lê na câmera do jogo)
@@ -537,8 +524,6 @@ export function renaultFt17(): PilotVehicle {
     guns: [{ layers: sized(buildGun()), pivot: v(GUN_PIVOT), elev: 0, muzzle: v([GUN_LEN + 0.01, 0, 0]), recoil: 0.1 }],
     shot: 'light_gun',
     exhaust: v([-0.99, 0.87, 0.315]),
-    // motorista sentado na frente, entre as duas portas abertas, com as alavancas das esteiras nas mãos
-    driver: { hip: v([0.655, 0.5, 0]), scale: 0.7 * K, lean: 0.04, control: { kind: 'levers', at: v([0.8, 0.385, 0]), r: 0.24 * K, tilt: 0.35 } },
     gear: {
       motion: {
         treads: { links: [], loop: { path: loop, plate: plate(loop.pitch / K).scale(K, K, K), z: TZ * K }, pitch: loop.pitch, gauge: TZ * K, width: TW * K, length: 2 },

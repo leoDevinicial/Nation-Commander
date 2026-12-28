@@ -5305,6 +5305,16 @@ export const FR: Dict = {
     "Fini les blocages à la sélection de la première troupe et à l'arrivée du premier avion : tout est prêt dès le chargement.",
   "Great Wars: o Zepelim ficou 25% maior no céu.":
     "Great Wars : le Zeppelin est 25 % plus grand dans le ciel.",
+  "Montanhas novas: as pedras soltas em volta saíram e a rocha ganhou textura mais realista, com camadas, fendas e o minério em veios de ferrugem.":
+    "Nouvelles montagnes : les pierres éparses ont disparu et la roche a une texture plus réaliste, avec des strates, des fissures et le minerai en veines de rouille.",
+  "Neve refeita: no chão ela assenta em placas brancas e limpas, e os flocos planam com o vento e giram de perto.":
+    "Neige refaite : au sol, elle se dépose en plaques blanches et nettes, et les flocons planent avec le vent et tournent de près.",
+  "Bombardeiros e Zepelim soltam as bombas do próprio compartimento, uma a uma, com as portas abertas durante toda a passagem.":
+    "Les bombardiers et le Zeppelin larguent les bombes depuis leur soute, une par une, trappes ouvertes pendant tout le passage.",
+  "Great Wars: em 1939, o Lança-Foguetes e as Forças Especiais voltaram a ficar liberados na produção.":
+    "Great Wars : en 1939, le Lance-roquettes et les Forces spéciales peuvent de nouveau être produits.",
+  "Great Wars: o tanque Renault anda com a escotilha e a porta da torre fechadas, e os destroços do Zepelim somem mais cedo.":
+    "Great Wars : le char Renault roule avec la trappe et la porte de la tourelle fermées, et l'épave du Zeppelin disparaît plus tôt.",
   "Música do menu": "Musique du menu",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "Le menu a sa propre musique, composée pour Nations Commander : piano, violoncelle et une percussion lente qui frappe les initiales N C en code Morse.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "Un bouton en haut du menu active ou coupe la musique. Le volume est celui de la musique dans les Paramètres.",

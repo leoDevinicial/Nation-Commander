@@ -10,7 +10,7 @@ versão da época usa o de hoje.
 Feito pela imagem do responsável pelo projeto.
 - Silhueta: tensora enorme na frente, motriz pequena atrás, casco estreito, torre cônica com moldura quadrada, canhão curto com o
   cilindro do recuo e cúpula em cogumelo.
-- Portas do motorista e da torre abertas, como na imagem. Viga lateral rebitada, trilho de cima com mola, nove rodinhas por lado.
+- Escotilha do motorista e porta da torre fechadas, sem motorista à vista (28/12, pedido do responsável; antes, abertas). Viga lateral rebitada, trilho de cima com mola, nove rodinhas por lado.
 - Sem a cauda de trincheira do carro real: não está na imagem de referência e saiu por decisão do responsável.
 - Escala dos soldados (1 m ≈ 0,61, reduzida em 8%): cerca de 2 de comprimento e 1,3 de altura.
 - Cor da nação: anel no teto da torre, faixa no capô e um painel na viga de cada lado.
@@ -493,12 +493,11 @@ Pedido do responsável: todos os sons que faltavam em 1939. São **gravações r
 
 ## 30. Condutores, veículos maiores e zepelim imponente (26/12, 3.1.0)
 Pedido do responsável. Só visual: nenhuma regra, raio, alcance ou vida mudou.
-- **Condutor à vista** (`render/driverRig.ts`; peças em `driverParts`, `soldiers.ts`): Krupp-Daimler e caminhão do obuseiro (volante e alavanca de marcha), Renault FT-17
-  (duas alavancas), X-Lighter e LCVP (timoneiro de pé). Farda do país do dono, sem rosto. O modelo declara o assento em `driver` (`DriverSeat`: quadril, escala,
+- **Condutor à vista** (`render/driverRig.ts`; peças em `driverParts`, `soldiers.ts`): Krupp-Daimler e caminhão do obuseiro (volante e alavanca de marcha), X-Lighter e LCVP (timoneiro de pé). Farda do país do dono, sem rosto. O modelo declara o assento em `driver` (`DriverSeat`: quadril, escala,
   comando); veículo aberto novo entra ali, sem volante parado no desenho (o aro é da `DriverRig`, que o gira).
   O volante segue o esterço das rodas por mola; cada mão vai com o aro até onde alcança, solta, passa por cima e pega de novo, uma de cada vez. Na arrancada a
   direita engata a marcha. O tronco cede na curva, na arrancada e nos solavancos, e a cabeça olha para onde o carro vai (na ré, para trás).
 - **Tamanho:** `enlarge` (`models/enlarge.ts`) amplia em 1,3 (`EPOCH_VEHICLE_SIZE`) os veículos de terra da época, com todos os pontos (canos, rodas, esteiras, engate).
   `UnitModel.size` diz a ampliação: código com medida fixa em veículo da época precisa multiplicar por ela. Navios e aviões não mudam.
-- **Zepelim:** `AIRSHIP_BIG` (2,5 desde 28/12, era 2,0; pedidos do responsável) no céu; a escala vem da altura (`airshipSize`), 1 no galpão e no mastro. Voa a 15,5, com volta maior sobre o alvo.
+- **Zepelim:** `AIRSHIP_BIG` (2,5 desde 28/12, era 2,0; pedidos do responsável) no céu; a escala vem da altura (`airshipSize`), 1 no galpão e no mastro. Voa a 15,5, com volta maior sobre o alvo. Desde 28/12 os destroços somem em ~12,5 s (`FALL_LIFE`, era 16).
 - Testes: `src/test/motoristas.test.ts` e `zepelimEpoca.test.ts`.

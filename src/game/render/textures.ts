@@ -225,25 +225,39 @@ export function asphaltTexture(size = 512): THREE.Texture {
 
 /** Rocha: faixas, fissuras e liquens. */
 export function rockTexture(size = 512): THREE.Texture {
-  return groundTexture('rock', size, { base: [128, 124, 116], vary: 90, fineVary: 40, seed: 51 }, (ctx, rng) => {
-    for (let k = 0; k < 40; k++) {
-      const x = rng.next() * size;
-      const y = rng.next() * size;
-      strokeWrapped(size, (ox, oy) => {
-        ctx.strokeStyle = 'rgba(40,38,34,0.5)';
-        ctx.lineWidth = 1 + rng.next() * 1.5;
-        ctx.beginPath();
-        ctx.moveTo(x + ox, y + oy);
-        ctx.lineTo(x + ox + (rng.next() - 0.5) * 60, y + oy + (rng.next() - 0.5) * 20);
-        ctx.stroke();
-      });
-    }
-    for (let k = 0; k < 140; k++) {
-      ctx.fillStyle = `rgba(120,135,80,${0.08 + rng.next() * 0.12})`;
-      ctx.beginPath();
-      ctx.arc(rng.next() * size, rng.next() * size, 1 + rng.next() * 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
+  return cached(`rock-${size}`, () => {
+    const [canvas, ctx] = canvasOf(size);
+    const big = tileableFbm(size, 4, 5, 51);
+    const warp = tileableFbm(size, 5, 4, 53);
+    const fine = tileableFbm(size, 40, 3, 52);
+    paint(ctx, size, (i) => {
+      const y = Math.floor(i / size) / size;
+      const w = warp[i]! - 0.5;
+      // camadas deitadas, entortadas e de espessura irregular
+      const bed = Math.sin((y * 7 + w * 3.2) * Math.PI * 2) * 0.6 + Math.sin((y * 17 + w * 5 + big[i]!) * Math.PI * 2) * 0.4;
+      // fendas: a crista do ruído, fina e escura, com um fio claro na borda
+      const r = Math.abs(big[i]! - 0.5) + Math.abs(fine[i]! - 0.5) * 0.05;
+      const crack = Math.max(0, 1 - r / 0.018);
+      const lip = Math.max(0, 1 - Math.abs(r - 0.03) / 0.014);
+      const k = (big[i]! - 0.5) * 96 + (fine[i]! - 0.5) * 74 + bed * 11 + lip * 13 - crack * 62;
+      // tom que muda devagar entre o cinza frio e o pardo
+      const warm = w * 34;
+      return [127 + k + warm, 122 + k, 115 + k * 0.94 - warm * 0.8];
+    });
+    return toTexture(canvas, true);
+  });
+}
+
+/** Ruído da neve no chão: placas grandes (r) e o grão da beirada (g), já esticados para ocupar 0..1. */
+export function snowTexture(): THREE.Texture {
+  return cached('snow-noise', () => {
+    const size = 256;
+    const [canvas, ctx] = canvasOf(size);
+    const big = tileableFbm(size, 5, 4, 71);
+    const fine = tileableFbm(size, 32, 3, 72);
+    const wide = (v: number) => Math.max(0, Math.min(255, 127 + (v - 0.5) * 560));
+    paint(ctx, size, (i) => [wide(big[i]!), wide(fine[i]!), 0]);
+    return toTexture(canvas, false);
   });
 }
 

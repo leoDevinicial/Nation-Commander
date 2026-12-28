@@ -2,19 +2,24 @@ import * as THREE from 'three';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { UnitType } from '../../shared/sim/config.ts';
 import { DriverRig, type DriverInput } from '../game/render/driverRig.ts';
+import type { DriverSeat } from '../game/render/models/vehicleKit.ts';
 import { EPOCH_VEHICLE_SIZE } from '../game/render/models/enlarge.ts';
 import { epochArmyOf, setEpochArmies } from '../game/render/models/epochSoldier.ts';
 import { unitModel } from '../game/render/models/unitModels.ts';
 import { UnitVisual } from '../game/render/UnitVisuals.ts';
 
 const mesh = (l: { body: THREE.BufferGeometry }) => [new THREE.Mesh(l.body)];
+/** Posto de alavancas (o do Renault até 28/12, quando a escotilha dele fechou). */
+const LEVERS: DriverSeat = { hip: [0.6, 0.46, 0], scale: 0.644, lean: 0.04, control: { kind: 'levers', at: [0.736, 0.354, 0], r: 0.22, tilt: 0.35 } };
 const still: DriverInput = { steer: 0, speed: 0, jolt: 0 };
 
 describe('condutores e tamanho dos veículos da Grande Guerra', () => {
   beforeEach(() => setEpochArmies(['W1-GBR', 'W1-DEU']));
 
   it('todo veículo aberto tem alguém dirigindo; o jogo normal não muda', () => {
-    for (const t of ['mobile_aa', 'tank', 'transport_ship'] as UnitType[]) expect(unitModel(t, 1, 0).driver, t).toBeDefined();
+    for (const t of ['mobile_aa', 'transport_ship'] as UnitType[]) expect(unitModel(t, 1, 0).driver, t).toBeDefined();
+    // o Renault anda de escotilha fechada (28/12)
+    expect(unitModel('tank', 1, 0).driver).toBeUndefined();
     setEpochArmies(['W2-GBR', 'W2-DEU']);
     expect(unitModel('transport_ship', 1, 0).driver).toBeDefined();
     setEpochArmies([]);
@@ -51,8 +56,8 @@ describe('condutores e tamanho dos veículos da Grande Guerra', () => {
     expect(far).toBeLessThan(0.02);
   });
 
-  it('no Renault, vira puxando a alavanca do lado de dentro da curva', () => {
-    const rig = new DriverRig(unitModel('tank', 1, 0).driver!, epochArmyOf(0, 1)!, 1, mesh);
+  it('nas alavancas, vira puxando a alavanca do lado de dentro da curva', () => {
+    const rig = new DriverRig(LEVERS, epochArmyOf(0, 1)!, 1, mesh);
     for (let i = 0; i < 120; i++) rig.update(1 / 60, { ...still, speed: 1.5 });
     const [r0, l0] = rig.grips.map((g) => g.hand.x);
     for (let i = 0; i < 90; i++) rig.update(1 / 60, { ...still, speed: 1.5, steer: 0.6 });

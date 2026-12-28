@@ -44,7 +44,7 @@ const TURN = 0.4;
 const ORBIT_R = 6.4;
 const ORBIT_V = 2.4;
 /** Queda: segundos até o chão e quanto o esqueleto fica nele. */
-const FALL_LIFE = 16;
+const FALL_LIFE = 12.5;
 
 interface Ship {
   owner: number;
@@ -561,7 +561,7 @@ export class Airships {
       // assenta: a proa cai e a armação afunda um pouco
       const k = t - s.grounded;
       spring(s.pitch, 0.03, 2.2, 0.7, dt);
-      s.pos.y += (gy + (0.42 - 0.9 * smooth(6, 9, k)) * s.size - s.pos.y) * (1 - Math.exp(-dt * 2.4));
+      s.pos.y += (gy + (0.42 - 1.15 * smooth(3.8, 6.4, k)) * s.size - s.pos.y) * (1 - Math.exp(-dt * 2.4));
     }
     s.group.position.copy(s.pos);
     s.group.rotation.set(0.25 * smooth(0.5, 4, t) * (s.seed > 5 ? 1 : -1), -s.heading, s.pitch.x, 'YZX');
@@ -574,8 +574,8 @@ export class Airships {
     if (s.smoke > 0.05) {
       s.group.updateMatrixWorld();
       const down = s.grounded ? t - s.grounded : 0;
-      const heat = 1 - smooth(3, 8, down);
-      s.smoke = down > 4 ? -0.1 : 0;
+      const heat = 1 - smooth(2.2, 5.8, down);
+      s.smoke = down > 6 ? -9 : down > 3 ? -0.1 : 0;
       // línguas nas duas frentes do fogo e fumaça no trecho já queimado
       const x0 = s.burn.value.x;
       for (const side of [1, -1]) {

@@ -5045,6 +5045,16 @@ export const ES: Dict = {
     "Se acabaron los tirones al seleccionar la primera tropa y al recibir el primer avión: todo queda listo durante la carga.",
   "Great Wars: o Zepelim ficou 25% maior no céu.":
     "Great Wars: el Zepelín es un 25% más grande en el cielo.",
+  "Montanhas novas: as pedras soltas em volta saíram e a rocha ganhou textura mais realista, com camadas, fendas e o minério em veios de ferrugem.":
+    "Montañas nuevas: las piedras sueltas de alrededor desaparecieron y la roca tiene una textura más realista, con capas, grietas y el mineral en vetas de óxido.",
+  "Neve refeita: no chão ela assenta em placas brancas e limpas, e os flocos planam com o vento e giram de perto.":
+    "Nieve rehecha: en el suelo se asienta en placas blancas y limpias, y los copos planean con el viento y giran de cerca.",
+  "Bombardeiros e Zepelim soltam as bombas do próprio compartimento, uma a uma, com as portas abertas durante toda a passagem.":
+    "Los bombarderos y el Zepelín sueltan las bombas desde su propia bodega, una a una, con las compuertas abiertas durante toda la pasada.",
+  "Great Wars: em 1939, o Lança-Foguetes e as Forças Especiais voltaram a ficar liberados na produção.":
+    "Great Wars: en 1939, el Lanzacohetes y las Fuerzas Especiales vuelven a poder producirse.",
+  "Great Wars: o tanque Renault anda com a escotilha e a porta da torre fechadas, e os destroços do Zepelim somem mais cedo.":
+    "Great Wars: el tanque Renault avanza con la escotilla y la puerta de la torre cerradas, y los restos del Zepelín desaparecen antes.",
   "Música do menu": "Música del menú",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "Música propia en el menú, compuesta para Nations Commander: piano, violonchelo y una percusión lenta que marca las iniciales N C en código Morse.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "Botón en la parte superior del menú para activar y desactivar la música. El volumen es el mismo de la música en Configuración.",

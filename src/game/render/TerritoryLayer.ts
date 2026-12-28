@@ -74,6 +74,11 @@ export class TerritoryLayer {
     const rim = 0.09;
     const outline = new THREE.Color();
     const quad = (x0: number, z0: number, x1: number, z1: number, nx: number, nz: number, c: THREE.Color, from: number, to: number) => {
+      // na encosta a aresta vai em pedaços, para a faixa acompanhar o relevo em vez de sumir dentro dele (28/12)
+      const parts = Math.max(this.heightAt(x0, z0), this.heightAt(x1, z1), this.heightAt((x0 + x1) / 2, (z0 + z1) / 2)) > 0.3 ? 4 : 1;
+      for (let k = 0; k < parts; k++) strip(x0 + ((x1 - x0) * k) / parts, z0 + ((z1 - z0) * k) / parts, x0 + ((x1 - x0) * (k + 1)) / parts, z0 + ((z1 - z0) * (k + 1)) / parts, nx, nz, c, from, to);
+    };
+    const strip = (x0: number, z0: number, x1: number, z1: number, nx: number, nz: number, c: THREE.Color, from: number, to: number) => {
       // quad entre duas linhas paralelas à aresta, deslocadas para dentro do território (normal n)
       const a = [x0 + nx * from, z0 + nz * from];
       const b = [x1 + nx * from, z1 + nz * from];

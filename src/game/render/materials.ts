@@ -42,6 +42,8 @@ export const cloudUniforms = {
  */
 export const climateUniforms = {
   uSnow: { value: 0 },
+  /** Ruído das placas de neve (`snowTexture`, posto pelo `Weather`). */
+  uSnowMap: { value: null as THREE.Texture | null },
   uWet: { value: 0 },
   uNight: { value: 0 },
   /** Combate à vista (27/12): quase todas as janelas se apagam. */
@@ -159,6 +161,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
     if (sway) shader.uniforms.uWindTime = windUniforms.uWindTime;
     shader.uniforms.uFogSize = fogUniforms.uFogSize;
     shader.uniforms.uSnow = climateUniforms.uSnow;
+    shader.uniforms.uSnowMap = climateUniforms.uSnowMap;
     shader.uniforms.uWet = climateUniforms.uWet;
     shader.uniforms.uNight = climateUniforms.uNight;
     shader.uniforms.uAlarm = climateUniforms.uAlarm;
@@ -211,7 +214,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
     shader.vertexShader = vs;
     let fs = shader.fragmentShader.replace(
       '#include <common>',
-      '#include <common>\nuniform sampler2D uFogMap;\nuniform vec2 uFogSize;\nvarying vec2 vFogXZ;\nuniform float uSnow;\nuniform float uWet;\nuniform float uNight;\nuniform float uAlarm;\nuniform float uEpoch;' +
+      '#include <common>\nuniform sampler2D uFogMap;\nuniform vec2 uFogSize;\nvarying vec2 vFogXZ;\nuniform float uSnow;\nuniform sampler2D uSnowMap;\nuniform float uWet;\nuniform float uNight;\nuniform float uAlarm;\nuniform float uEpoch;' +
         (weather ? '\nuniform sampler2D uGrime;\nuniform float uGrimeScale;\nuniform vec3 uRimColor;\nvarying vec3 vObjPos;\nvarying vec3 vObjNormal;\nfloat vGrimeV = 1.0;' : '') +
         (panes ? '\nuniform sampler2D uPanes;\nvarying vec3 vObjPos;\nvarying vec3 vObjNormal;' : '') +
         (clouds ? '\nuniform sampler2D uCloudMap;\nuniform vec2 uCloudOffset;\nuniform float uCloudStrength;' : ''),
@@ -322,11 +325,19 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
         `#include <emissivemap_fragment>
         if (uSnow > 0.0) {
           vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-          // manchas suaves (a neve falha em placas, não em pontos)
-          vec2 sxz = vFogXZ;
-          float snowN = 0.5 + 0.2 * sin(sxz.x * 0.37 + sin(sxz.y * 0.23) * 2.3) + 0.17 * sin(sxz.y * 0.53 + sin(sxz.x * 0.31) * 1.9) + 0.13 * sin((sxz.x + sxz.y) * 1.7 + sin(sxz.x * 0.9));
-          float snowK = smoothstep(0.45, 0.8, dot(normal, upV)) * smoothstep(snowN * 0.55, snowN * 0.55 + 0.3, uSnow);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.98), snowK * 0.92);
+          // placas de borda irregular e macia, com pó ralo em volta (28/12; antes, manchas translúcidas)
+          vec2 sn = texture2D(uSnowMap, vFogXZ * 0.021).rg;
+          float grain = texture2D(uSnowMap, vFogXZ * 0.17).g;
+          float edge = sn.r * 0.82 + sn.g * 0.1 + grain * 0.08;
+          float lie = uSnow * 1.18 - edge;
+          float up = smoothstep(0.55, 0.82, dot(normal, upV));
+          float snowK = smoothstep(-0.03, 0.12, lie) * up;
+          float dust = smoothstep(-0.24, 0.02, lie) * up * (0.16 + 0.12 * grain);
+          // branco na luz, azulado nas baixadas da placa; a beirada tem uma sombra fina, que dá espessura
+          vec3 snowC = mix(vec3(0.7, 0.77, 0.88), vec3(0.93, 0.95, 0.98), clamp(0.35 + lie * 2.2 + (grain - 0.5) * 0.35, 0.0, 1.0));
+          diffuseColor.rgb *= 1.0 - 0.14 * smoothstep(-0.1, 0.0, lie) * (1.0 - snowK) * up;
+          diffuseColor.rgb = mix(diffuseColor.rgb, snowC, max(snowK * 0.96, dust));
+          roughnessFactor = mix(roughnessFactor, 0.78, snowK);
         }`,
       );
     shader.fragmentShader = fs.replace(
@@ -336,7 +347,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
         ${FOG_GLSL}`,
     );
   };
-  material.customProgramCacheKey = () => `nc-fog-v9-w${weather}-p${panes ? 1 : 0}-${ch}-c${clouds ? 1 : 0}-s${sway}-m${opts.mud === false ? 0 : 1}-h${opts.mudHeight ?? 0.6}-a${opts.mudAmount ?? 0.38}-g${opts.grade ? 1 : 0}${opts.gradeBase === false ? 'n' : ''}-r${opts.rim ?? 0.16}-e${epochWeight}`;
+  material.customProgramCacheKey = () => `nc-fog-v10-w${weather}-p${panes ? 1 : 0}-${ch}-c${clouds ? 1 : 0}-s${sway}-m${opts.mud === false ? 0 : 1}-h${opts.mudHeight ?? 0.6}-a${opts.mudAmount ?? 0.38}-g${opts.grade ? 1 : 0}${opts.gradeBase === false ? 'n' : ''}-r${opts.rim ?? 0.16}-e${epochWeight}`;
   return material;
 }
 

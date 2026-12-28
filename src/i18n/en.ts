@@ -5287,6 +5287,16 @@ export const EN: Dict = {
     "No more freezes when you select your first troop or receive your first aircraft: everything is prepared while loading.",
   "Great Wars: o Zepelim ficou 25% maior no céu.":
     "Great Wars: the Zeppelin is 25% larger in the sky.",
+  "Montanhas novas: as pedras soltas em volta saíram e a rocha ganhou textura mais realista, com camadas, fendas e o minério em veios de ferrugem.":
+    "New mountains: the loose rocks around them are gone and the rock has a more realistic texture, with layers, cracks and ore in rusty veins.",
+  "Neve refeita: no chão ela assenta em placas brancas e limpas, e os flocos planam com o vento e giram de perto.":
+    "Remade snow: on the ground it settles in clean white patches, and the flakes drift with the wind and spin up close.",
+  "Bombardeiros e Zepelim soltam as bombas do próprio compartimento, uma a uma, com as portas abertas durante toda a passagem.":
+    "Bombers and the Zeppelin now release their bombs from the bomb bay, one by one, with the doors open for the whole run.",
+  "Great Wars: em 1939, o Lança-Foguetes e as Forças Especiais voltaram a ficar liberados na produção.":
+    "Great Wars: in 1939, the Rocket Launcher and the Special Forces can be produced again.",
+  "Great Wars: o tanque Renault anda com a escotilha e a porta da torre fechadas, e os destroços do Zepelim somem mais cedo.":
+    "Great Wars: the Renault tank now drives with its hatch and turret door closed, and Zeppelin wreckage disappears sooner.",
   "Música do menu": "Menu music",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "The menu has its own music, composed for Nations Commander: piano, cello and slow percussion that taps out the initials N C in Morse code.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "A button at the top of the menu turns the music on and off. It uses the same music volume as in Settings.",
