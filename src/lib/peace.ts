@@ -20,6 +20,12 @@ export function atPeaceWith(view: PeaceView | null, me: NationId, other: NationI
   return !view.treaties.some((t) => between(t.a, t.b, me, other) && opensBorder(t));
 }
 
+/** Outra nação do mapa que não está em guerra com `me` (em paz, com pacto ou aliada): um toque nela mostra a ficha, não ataca. */
+export function withoutWar(view: PeaceView | null, me: NationId, other: NationId): boolean {
+  if (!view || other < 0 || other === me) return false;
+  return view.nations.some((x) => x.id === other && x.isPlayer) && !view.wars.some(([a, b]) => between(a, b, me, other));
+}
+
 /** Estimativa da declaração de guerra com o que o governo do jogador conhece (a mesma regra do servidor). */
 export function previewWar(
   view: GeopoliticalView,

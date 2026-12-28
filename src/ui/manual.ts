@@ -107,7 +107,7 @@ export const MANUAL: ManualCard[] = [
       'Computador: clique seleciona, arraste seleciona vários, botão direito move ou ataca. WASD move a câmera, Q/E gira, roda faz zoom.',
       'Atalhos: H Centro de Comando · B Construir · F avançar atacando · X parar · Espaço pausa · G Nação · Tab Globo.',
       'Roda de ferramentas (canto de baixo à direita): Construir, Pesquisa, Nação, Diplomacia, Comércio e Globo.',
-      'Celular: toque seleciona, toque longo dá a ordem, arraste move a câmera, pinça faz zoom.',
+      'Celular: toque seleciona, move ou ataca; segurar e arrastar marca área; arraste e pinça: câmera.',
       'A conexão caiu? Abra o jogo de novo na mesma conta: ele volta para a partida.',
     ],
     tip: 'Tudo em detalhe: o Guia do Comandante (PDF), no botão do alto.',

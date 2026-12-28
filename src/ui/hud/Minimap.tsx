@@ -185,7 +185,7 @@ export function Minimap({ runtime }: { runtime: GameRuntime }) {
   };
 
   return (
-    <Frame className="pointer-events-auto shrink-0 self-end" innerClassName="p-1 sm:p-1.5" onPointerDown={(e) => e.stopPropagation()}>
+    <Frame className="pointer-events-auto shrink-0 self-end max-sm:portrait:self-start" innerClassName="p-1 sm:p-1.5" onPointerDown={(e) => e.stopPropagation()}>
       {/* o Construir saiu daqui para a roda de ferramentas (HUD compacta, 21/11; ToolWheel.tsx) */}
       <div className="relative border border-white/10">
       <canvas

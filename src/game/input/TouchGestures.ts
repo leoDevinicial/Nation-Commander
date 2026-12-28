@@ -4,7 +4,9 @@
  * Mapeamento:
  * - toque curto ............ tap (selecionar / confirmar / ordem, conforme a ferramenta)
  * - dois toques rápidos .... tap duplo (selecionar todas as unidades do tipo na tela)
- * - toque longo parado ..... ordem contextual (equivale ao botão direito)
+ * - toque longo parado ..... ordem contextual (equivale ao botão direito); sem ordem a dar, segurar e arrastar marca uma área
+ * - toque e arrasto ........ tocar e, no toque seguinte, já arrastar: também marca uma área
+ * - arrastar o que se pega . a planta de uma obra anda com o dedo (`grab`)
  * - arrastar com um dedo ... mover a câmera (ou desenhar retângulo, na ferramenta "Área")
  * - dois dedos ............. pinça = zoom, giro = rotação, arrasto do ponto médio = câmera
  *
@@ -43,7 +45,15 @@ export interface TouchPoint {
 
 export interface GestureHandlers {
   tap(x: number, y: number, double: boolean): void;
-  longPress(x: number, y: number): void;
+  /** `true`: nada a ordenar aqui; se o dedo andar sem soltar, marca uma área. */
+  longPress(x: number, y: number): boolean | void;
+  /** Dedo parado que pode virar toque longo (`true`) e o fim dessa espera (`false`). */
+  press?(on: boolean, x: number, y: number): void;
+  /** O segundo toque que vira arrasto marca uma área? */
+  tapBox?(): boolean;
+  /** Um dedo começou a arrastar em x/y: há algo ali para levar? Se `true`, o gesto inteiro vai para `carry`. */
+  grab?(x: number, y: number): boolean;
+  carry?(x: number, y: number, done: boolean): void;
   /** x/y = onde o dedo está agora. */
   pan(dx: number, dy: number, x: number, y: number): void;
   /** scale > 1 = dedos afastando (aproximar); rotate em rad; dx/dy = arrasto do ponto médio, que agora está em x/y. */
@@ -67,7 +77,7 @@ const defaultTimer: Timer = {
   clear: (id) => window.clearTimeout(id),
 };
 
-type Phase = 'idle' | 'pending' | 'drag' | 'box' | 'multi' | 'consumed';
+type Phase = 'idle' | 'pending' | 'drag' | 'box' | 'carry' | 'held' | 'multi' | 'consumed';
 
 export class TouchGestures {
   private readonly pts = new Map<number, TouchPoint>();
@@ -77,6 +87,9 @@ export class TouchGestures {
   /** Últimas posições do arrasto de um dedo (para a velocidade ao soltar). */
   private trail: TouchPoint[] = [];
   private lastTap: { x: number; y: number; t: number } | null = null;
+  /** O dedo atual encostou logo depois de um toque no mesmo lugar. */
+  private second = false;
+  private pressing = false;
   private multi: { dist: number; angle: number; mx: number; my: number; zoomActive: boolean; twistActive: boolean } | null = null;
 
   constructor(
@@ -90,11 +103,16 @@ export class TouchGestures {
     return this.pts.size > 0;
   }
 
+  /** O dedo está movendo o mapa, uma área ou uma planta agora (o trabalho que pode esperar, espera). */
+  get moving(): boolean {
+    return this.phase === 'drag' || this.phase === 'multi' || this.phase === 'box' || this.phase === 'carry';
+  }
+
   down(p: TouchPoint): void {
     // um novo dedo "primário" significa que o gesto anterior acabou, mesmo que o navegador
     // tenha perdido algum pointerup/pointercancel: descarta pontos órfãos
     if (p.primary && this.pts.size > 0) {
-      if (this.phase === 'box') this.h.cancel();
+      if (this.phase === 'box' || this.phase === 'carry') this.h.cancel();
       this.pts.clear();
       this.reset();
     }
@@ -103,9 +121,10 @@ export class TouchGestures {
     if (this.pts.size === 1) {
       this.start = { ...p };
       this.phase = 'pending';
+      this.second = this.follows(p);
       this.armLongPress();
     } else if (this.pts.size === 2) {
-      if (this.phase === 'box') this.h.cancel();
+      if (this.phase === 'box' || this.phase === 'carry') this.h.cancel();
       this.clearLongPress();
       this.phase = 'multi';
       this.multi = this.measure();
@@ -122,9 +141,15 @@ export class TouchGestures {
     }
     if (this.pts.size !== 1 || !this.start) return;
     const far = Math.hypot(p.x - this.start.x, p.y - this.start.y);
-    if (this.phase === 'pending' && far > TAP_SLOP) {
+    if ((this.phase === 'pending' || this.phase === 'held') && far > TAP_SLOP) {
+      const held = this.phase === 'held';
       this.clearLongPress();
-      this.phase = this.boxMode() ? 'box' : 'drag';
+      if (!held && this.h.grab?.(this.start.x, this.start.y)) {
+        this.phase = 'carry';
+        this.h.carry?.(p.x, p.y, false);
+        return;
+      }
+      this.phase = held || this.boxMode() || (this.second && this.h.tapBox?.()) ? 'box' : 'drag';
       // o arrasto começa na borda do limiar: o mapa parte de onde está, sem um salto do tamanho dele
       if (this.phase === 'drag') {
         const k = 1 - TAP_SLOP / far;
@@ -138,6 +163,13 @@ export class TouchGestures {
       while (p.t - this.trail[0]!.t > FLING_WINDOW_MS) this.trail.shift();
       this.h.pan(p.x - prev.x, p.y - prev.y, p.x, p.y);
     } else if (this.phase === 'box') this.h.box(this.start.x, this.start.y, p.x, p.y, false);
+    else if (this.phase === 'carry') this.h.carry?.(p.x, p.y, false);
+  }
+
+  /** Encostou de novo logo depois do último toque, no mesmo lugar? */
+  private follows(p: TouchPoint): boolean {
+    const last = this.lastTap;
+    return !!last && p.t - last.t <= DOUBLE_TAP_MS && Math.hypot(p.x - last.x, p.y - last.y) <= DOUBLE_TAP_SLOP;
   }
 
   up(p: TouchPoint): void {
@@ -151,13 +183,13 @@ export class TouchGestures {
     if (this.pts.size > 0) return;
     this.clearLongPress();
     if (start && this.phase === 'pending' && p.t - start.t <= TAP_MAX_MS && Math.hypot(p.x - start.x, p.y - start.y) <= TAP_SLOP) {
-      const last = this.lastTap;
-      const double = !!last && start.t - last.t <= DOUBLE_TAP_MS && Math.hypot(p.x - last.x, p.y - last.y) <= DOUBLE_TAP_SLOP;
+      const double = this.second;
       this.lastTap = double ? null : { x: p.x, y: p.y, t: p.t };
       this.h.tap(p.x, p.y, double);
     } else if (start && this.phase === 'box') {
       this.h.box(start.x, start.y, p.x, p.y, true);
-    } else if (this.phase === 'drag') this.release(p.t);
+    } else if (this.phase === 'carry') this.h.carry?.(p.x, p.y, true);
+    else if (this.phase === 'drag') this.release(p.t);
     this.reset();
   }
 
@@ -186,7 +218,7 @@ export class TouchGestures {
   /** pointercancel: o navegador assumiu o gesto; descarta sem gerar comandos. */
   cancelPointer(id: number): void {
     if (!this.pts.delete(id)) return;
-    if (this.phase === 'box') this.h.cancel();
+    if (this.phase === 'box' || this.phase === 'carry') this.h.cancel();
     if (this.phase === 'multi') this.leaveMulti();
     else if (this.pts.size === 0) this.reset();
     else this.phase = 'consumed';
@@ -206,14 +238,25 @@ export class TouchGestures {
       this.longTimer = null;
       if (this.phase !== 'pending' || !this.start || this.pts.size !== 1) return;
       const cur = this.pts.values().next().value as TouchPoint;
-      this.phase = 'consumed';
-      this.h.longPress(cur.x, cur.y);
+      this.endPress();
+      this.phase = this.h.longPress(cur.x, cur.y) === true ? 'held' : 'consumed';
     }, LONG_PRESS_MS);
+    if (this.start) {
+      this.pressing = true;
+      this.h.press?.(true, this.start.x, this.start.y);
+    }
+  }
+
+  private endPress(): void {
+    if (!this.pressing) return;
+    this.pressing = false;
+    this.h.press?.(false, 0, 0);
   }
 
   private clearLongPress(): void {
     if (this.longTimer !== null) this.timer.clear(this.longTimer);
     this.longTimer = null;
+    this.endPress();
   }
 
   private measure(): NonNullable<TouchGestures['multi']> {

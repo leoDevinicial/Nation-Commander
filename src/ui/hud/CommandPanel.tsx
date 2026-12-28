@@ -197,16 +197,22 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
   if (mode.kind === 'normal' && units.length === 0 && !building && !citizens && !inspected) return null;
 
   return (
+    <div ref={trackDock} className="pointer-events-none relative min-w-0 flex-1 lg:max-w-[980px] max-sm:portrait:w-full max-sm:portrait:flex-none">
+    {touch && mode.kind === 'normal' && (
+      <button className="btn cmd-release pointer-events-auto" onPointerDown={(e) => e.stopPropagation()} onClick={() => runtime.clearSelection()} aria-label="Desmarcar" title="Limpar a seleção">
+        <X size={18} aria-hidden />
+      </button>
+    )}
     <Frame
       tour="command-panel"
-      className={`pointer-events-auto min-w-0 flex-1 ${skirmish ? 'sm:max-h-[222px]' : 'sm:h-[222px]'} lg:max-w-[980px] [@media(max-height:520px)]:h-auto [@media(max-height:520px)]:max-h-[150px]`}
+      className={`pointer-events-auto ${skirmish ? 'sm:max-h-[222px]' : 'sm:h-[222px]'} [@media(max-height:520px)]:h-auto [@media(max-height:520px)]:max-h-[150px]`}
       innerClassName="flex min-w-0 flex-col gap-2 p-2 sm:flex-row sm:gap-3 sm:p-3 [@media(max-height:520px)]:flex-row [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:p-2"
       onPointerDown={(e) => e.stopPropagation()}
     >
       <div className="flex min-w-0 flex-1 gap-2 sm:gap-3">
         {/* fila de produção à esquerda, sempre visível nos edifícios que produzem */}
         {mode.kind === 'normal' && units.length === 0 && building && building.progress >= 1 && PRODUCERS.includes(building.type) && <QueueColumn b={building} runtime={runtime} />}
-        <div className="scroll-thin max-h-24 min-w-0 flex-1 overflow-y-auto sm:max-h-none [@media(max-height:520px)]:max-h-none">
+        <div className="scroll-thin max-h-24 min-w-0 flex-1 overflow-y-auto max-sm:portrait:max-h-24 sm:max-h-none [@media(max-height:520px)]:max-h-none">
           {mode.kind === 'place' && (
             <div>
               <ModeHint
@@ -215,7 +221,7 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
                   !mode.valid
                     ? `Posição inválida: ${mode.reason ?? '—'}`
                     : touch
-                      ? 'Toque no mapa para posicionar; toque de novo no mesmo lugar ou em Confirmar para construir.'
+                      ? 'Arraste a planta com o dedo ou toque onde ela deve ficar. Para construir, toque nela ou em Confirmar.'
                       : 'Clique esquerdo para construir. Botão direito ou Esc cancela.'
                 }
                 bad={!mode.valid}
@@ -309,7 +315,28 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
           )}
         </div>
       </div>
-      <div className="scroll-thin flex shrink-0 gap-1.5 overflow-x-auto pt-1 sm:grid sm:grid-cols-2 sm:content-start min-[52.5rem]:grid-cols-3 lg:grid-cols-4 sm:overflow-x-visible sm:overflow-y-auto xl:grid-cols-6 [@media(max-height:520px)]:grid [@media(max-height:520px)]:grid-cols-4 [@media(max-height:520px)]:content-start [@media(max-height:520px)]:overflow-y-auto">
+      <div className="flex min-h-0 min-w-0 flex-col gap-1 sm:shrink-0 [@media(max-height:520px)]:shrink-0">
+        {command && mode.kind === 'normal' && runtime.battleOp === null && (
+          <div className="flex shrink-0" role="tablist" aria-label="Categorias de construção">
+            {BUILD_TABS.filter((t) => tabTypes(t).length > 0).map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={buildTab === t.id}
+                className="nc-tab"
+                onClick={() => setBuildTab(t.id)}
+                title={`Construções ${t.label.toLowerCase()}`}
+                data-tour={`tab:${t.id}`}
+              >
+                <EpochOr name={EPOCH_TAB[t.id] ?? 'era'} size={16}>
+                  <t.icon size={touch ? 17 : 13} aria-hidden />
+                </EpochOr>
+                <span className="hidden min-[1100px]:inline">{t.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      <div className="cmd-cards scroll-thin flex min-h-0 gap-1.5 overflow-x-auto pt-1 sm:grid sm:grid-cols-2 sm:content-start min-[52.5rem]:grid-cols-3 lg:grid-cols-4 sm:overflow-x-visible sm:overflow-y-auto xl:grid-cols-6 [@media(max-height:520px)]:grid [@media(max-height:520px)]:grid-cols-4 [@media(max-height:520px)]:content-start [@media(max-height:520px)]:overflow-y-auto">
         {units.length > 0 && mode.kind === 'normal' && (
           <>
             {/* sem arma (pesqueiro, cargueiro, transporte): só parar; atacar não faz sentido (23/11) */}
@@ -370,26 +397,6 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
             />
           ))}
         {mode.kind !== 'normal' && <CardButton icon={<X size={20} />} hotkey="Esc" label="Cancelar" onClick={() => runtime.cancelMode()} title="Cancelar (Esc)" />}
-        {command && mode.kind === 'normal' && runtime.battleOp === null && (
-          <div className="flex shrink-0 flex-col gap-0 sm:col-span-full sm:flex-row [@media(max-height:520px)]:col-span-full [@media(max-height:520px)]:flex-row" role="tablist" aria-label="Categorias de construção">
-            {BUILD_TABS.filter((t) => tabTypes(t).length > 0).map((t) => (
-              <button
-                key={t.id}
-                role="tab"
-                aria-selected={buildTab === t.id}
-                className="nc-tab"
-                onClick={() => setBuildTab(t.id)}
-                title={`Construções ${t.label.toLowerCase()}`}
-                data-tour={`tab:${t.id}`}
-              >
-                <EpochOr name={EPOCH_TAB[t.id] ?? 'era'} size={16}>
-                  <t.icon size={13} aria-hidden />
-                </EpochOr>
-                <span className="hidden min-[1100px]:inline">{t.label}</span>
-              </button>
-            ))}
-          </div>
-        )}
         {command && mode.kind === 'normal' && runtime.battleOp === null && (
           <ProduceButton
             b={building}
@@ -506,8 +513,24 @@ export function CommandPanel({ runtime }: { runtime: GameRuntime }) {
         {building && building.progress >= 1 && mode.kind === 'normal' && building.type === 'missile_silo' && <SiloButtons runtime={runtime} b={building} />}
         {building && building.progress >= 1 && mode.kind === 'normal' && building.type === 'space_center' && <SpaceButtons runtime={runtime} b={building} />}
       </div>
+      </div>
     </Frame>
+    </div>
   );
+}
+
+/** Altura do cartão da seleção em `--dock-h`: no celular em pé ele ocupa a largura toda e a roda de ferramentas sobe para cima dele. */
+function trackDock(el: HTMLDivElement | null): (() => void) | undefined {
+  const root = el?.closest<HTMLElement>('.in-match');
+  if (!el || !root || typeof ResizeObserver === 'undefined') return;
+  const put = () => root.style.setProperty('--dock-h', `${el.offsetHeight + 8}px`);
+  const ro = new ResizeObserver(put);
+  ro.observe(el);
+  put();
+  return () => {
+    ro.disconnect();
+    root.style.removeProperty('--dock-h');
+  };
 }
 
 /** Aliança (06/11): um cartão por aliado — as tropas selecionadas avançam atacando até o Centro de Comando dele. */
@@ -613,7 +636,7 @@ function RoadHint({ mode, touch, worksCap, stone }: { mode: Extract<ReturnType<t
   const usd = Math.round(worksCap * def.usdSharePerCell * units);
   const what = mode.highway ? 'a rodovia' : 'a estrada';
   const how = touch
-    ? `Toque nas células para marcar ou desmarcar ${what}; depois toque em Construir.`
+    ? `Arraste um dedo para desenhar ${what}, ou toque para marcar e desmarcar; dois dedos movem o mapa. Depois, toque em Construir.`
     : 'Clique para marcar ou desmarcar uma célula, ou clique e arraste para marcar um caminho. Depois, Construir (Enter). Esc sai da ferramenta.';
   return (
     <div>

@@ -154,6 +154,24 @@ describe('KAICS: contratos dos botões', () => {
 });
 
 describe('KGPS: decisões com evidência', () => {
+  it('com o dedo movendo o mapa, a decisão espera o gesto acabar, mas não para sempre', () => {
+    const until = (held: (t: number) => boolean) => {
+      const a = knob('pixelRatio', { levels: 3 });
+      const { kgps: k } = setup([a]);
+      let t = 0;
+      while (t < 30_000 && a.state.level === 2) {
+        t += 50;
+        k.sample(t, 50, 45, undefined, held(t));
+      }
+      return t;
+    };
+    const free = until(() => false);
+    const short = until((t) => t < free + 1500);
+    expect(free).toBeLessThan(30_000);
+    expect(short).toBeGreaterThan(free + 1400);
+    expect(until(() => true)).toBeLessThan(30_000);
+  });
+
   it('limitado pela GPU: reduz o mais barato primeiro até voltar aos 60 qps, sem passar do piso', () => {
     const res = knob('res', { levels: 4, floor: 1, helps: ['gpu'], cost: (l) => [9, 4, 3, 2][l]! });
     const ao = knob('ao', { levels: 2, helps: ['gpu', 'cpu'], cost: () => 4 });

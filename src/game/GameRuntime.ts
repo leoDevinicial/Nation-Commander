@@ -61,7 +61,7 @@ import { decodeTerritory } from '../../shared/sim/territory.ts';
 import { buildingEffects, maxLevelOf, planUpgrade, type SpecId, type UpgradePlan, type UpgradeWorld } from '../../shared/sim/upgrades.ts';
 import { combineEffects } from '../../shared/strategic/technologies.ts';
 import { useNationalStore } from '../state/useNationalStore.ts';
-import { atPeaceWith } from '../lib/peace.ts';
+import { atPeaceWith, withoutWar } from '../lib/peace.ts';
 import { TREASURY } from '../../shared/strategic/treasury.ts';
 import { Terrain as T } from '../../shared/sim/config.ts';
 import { MineLayer } from './render/MineLayer.ts';
@@ -194,6 +194,8 @@ interface TrackedBuilding {
 const OPEN_LIMIT_MS = 4000;
 
 const HUD_INTERVAL_MS = 150;
+/** Com o dedo movendo o mapa, os painéis esperam mais: ninguém os lê nessa hora. */
+const HUD_MOVING_MS = 320;
 /** Depois de uma ordem que muda painel, cada estado novo do servidor vai direto para a tela durante este tempo (ms). */
 const HUD_EAGER_MS = 800;
 /** Quanto a cadência do painel pode ceder para não cair no mesmo quadro de outro trabalho (ms). */
@@ -214,6 +216,9 @@ const PHONE_START_RATIO = 1.3;
 /** Folga do dedo ao escolher uma tropa (px de tela) e o teto dela no chão (28/12). */
 const FINGER_PX = 22;
 const FINGER_MAX = 2.4;
+/** Planta levada até a beira da tela: largura da faixa (px) e velocidade do mapa na borda (px/s). */
+const EDGE_PX = 48;
+const EDGE_SPEED = 420;
 const COLLAPSE_PIXEL_RATIO = 0.45;
 /** Níveis dos botões do KAICS (o primeiro só no colapso): sombras e animação das tropas distantes. */
 const SHADOW_EVERY = [8, 2, 1];
@@ -555,6 +560,12 @@ export class GameRuntime {
   private drag: { x: number; y: number; active: boolean; button: number } | null = null;
   /** Posição de tela usada para o fantasma de construção (cursor no mouse, último toque no touch). */
   private ghostAt = { x: 0, y: 0 };
+  /** No toque, a planta fica presa ao chão (o mapa anda por baixo do dedo, não por baixo dela); com o mouse, segue o cursor. */
+  private ghostPin: THREE.Vector2 | null = null;
+  /** Planta sendo levada pelo dedo: distância entre os dois na tela (o dedo não a cobre nem a faz saltar). */
+  private carry: { dx: number; dy: number; x: number; y: number } | null = null;
+  /** O último toque curto deu uma ordem às tropas (o seguinte, se virar arrasto, não marca área). */
+  private tapOrdered = false;
   private readonly touch: TouchGestures;
   private touchTool: TouchTool = 'select';
   private touchAdditive = false;
@@ -834,7 +845,23 @@ export class GameRuntime {
           this.cameraCtl.glide(vx, vy, this.view().h / 2);
         },
         box: (x0, y0, x1, y1, done) => this.onTouchBox(x0, y0, x1, y1, done),
-        cancel: () => (this.selectionBox.style.display = 'none'),
+        press: (on, x, y) => this.showHold(on, x, y),
+        tapBox: () => this.mode.kind === 'normal' && !this.tapOrdered,
+        grab: (x, y) => this.grabGhost(x, y),
+        carry: (x, y, done) => this.carryGhost(x, y, done),
+        cancel: () => {
+          this.selectionBox.style.display = 'none';
+          this.carry = null;
+          // um segundo dedo no meio do traço: ele é para mover o mapa, o traço recomeça depois
+          if (this.zoneStroke) {
+            this.zoneStroke = null;
+            this.refreshZone();
+          }
+          if (this.roadStroke) {
+            this.roadStroke = null;
+            this.refreshRoad();
+          }
+        },
       },
       () => this.touchTool === 'box',
     );
@@ -2975,6 +3002,8 @@ export class GameRuntime {
     // o ajuste automático pode trocar a resolução, e isso apaga a tela: só antes de desenhar (no fim do quadro, piscava)
     if (this.perfNext) this.perfFrame(...this.perfNext);
     this.perfNext = null;
+    // o mapa está andando sob o dedo (ou deslizando): nada que possa esperar divide o quadro com ele
+    const moving = this.touch.moving || this.cameraCtl.gliding;
     this.renderer.info.reset();
     const dt = frameDt(now, this.lastFrame); // nunca negativo; limitado após perder o foco
     this.lastFrame = now;
@@ -2995,6 +3024,7 @@ export class GameRuntime {
       if (this.intro.t >= 1) this.intro = null;
     }
     if (this.placed.length) this.settlePlaced(now);
+    if (this.carry) this.carryEdge(dt);
     this.updateFollow(dt);
     this.reportView(now);
     this.cameraCtl.tick(dt);
@@ -3227,7 +3257,8 @@ export class GameRuntime {
         // reflexos do cenário e medição da exposição: um por quadro, no quadro que tem folga (agenda do KGPS)
         // enquanto os shaders compilam (abertura da partida), os modelos adiantam sem esperar folga
         if (now < this.compilingUntil && this.models.pending) this.models.step();
-        else if (this.agenda.tick(now, applied + performance.now() - workStart, this.frameBudget(), () => performance.now())) busyFrame = true;
+        // com o dedo movendo o mapa, só roda o que já passou do prazo (28/12)
+        else if (this.agenda.tick(now, moving ? Infinity : applied + performance.now() - workStart, this.frameBudget(), () => performance.now())) busyFrame = true;
       });
       if (this.photoAt && this.hudActive && performance.now() >= this.photoAt) {
         // só neste ponto o canvas ainda tem o quadro desenhado
@@ -3259,7 +3290,7 @@ export class GameRuntime {
       this.fpsTime = now;
     }
     // a cadência do painel espera um quadro sem dados do servidor nem trabalho da agenda; seleção e resposta a ordem, nunca
-    if (now - this.lastHud >= HUD_INTERVAL_MS + (busyFrame ? HUD_YIELD_MS : 0) || this.hudFresh || this.selectionChanged()) {
+    if (now - this.lastHud >= (moving ? HUD_MOVING_MS : HUD_INTERVAL_MS) + (busyFrame ? HUD_YIELD_MS : 0) || this.hudFresh || this.selectionChanged()) {
       this.hudFresh = false;
       this.lastHud = now;
       this.publishHud();
@@ -3861,7 +3892,7 @@ export class GameRuntime {
     }
     // carga da cena (chamadas de desenho do quadro) acompanha cada amostra: separa cena mais
     // pesada de aparelho mais lento
-    if (gate === null) this.kgps.sample(now, interval, cpu, this.renderer.info.render.calls);
+    if (gate === null) this.kgps.sample(now, interval, cpu, this.renderer.info.render.calls, this.touch.moving || this.cameraCtl.gliding);
     // KAP (24/12): a causa de cada engasgo, para o relatório de FPS
     // (o que roda atrás da tela de carregamento é carregamento: o relatório começa quando a cena aparece)
     if (this.hudActive && this.snapshot && this.open) {
@@ -4590,6 +4621,8 @@ export class GameRuntime {
     this.roadHighway = highway;
     this.roadPreview.set([]);
     this.setMode({ kind: 'road', cells: 0, bad: 0, marked: 0, reason: null, ...(highway ? { highway: true } : {}) });
+    // no toque, um dedo desenha o caminho e dois movem o mapa, como no zoneamento (28/12)
+    if (matchMedia('(pointer: coarse)').matches) this.setTouchTool('box');
   }
 
   /** Ferramenta aberta para rodovia (02/11): sai do território sem engenheiro e vira rodovia sobre a estrada própria. */
@@ -4788,6 +4821,8 @@ export class GameRuntime {
       const r = this.renderer.domElement.getBoundingClientRect();
       this.ghostAt = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     }
+    this.ghostPin = null;
+    this.carry = null;
     this.updateGhost();
   }
 
@@ -5208,6 +5243,8 @@ export class GameRuntime {
   }
 
   cancelMode(): void {
+    if ((this.mode.kind === 'road' || this.mode.kind === 'zone') && this.touchTool === 'box') this.setTouchTool('select');
+    this.carry = null;
     this.zoneStroke = null;
     this.zoneOverlay.setStrong(false);
     this.roadPending.clear();
@@ -6231,6 +6268,7 @@ export class GameRuntime {
       }
     }
     this.ghostAt = { x: e.clientX, y: e.clientY };
+    this.ghostPin = null;
     if (this.mode.kind === 'place') {
       this.updateGhost();
       if (this.wireStroke) {
@@ -6310,12 +6348,12 @@ export class GameRuntime {
 
   private touchTap(x: number, y: number, double: boolean): void {
     if (this.mode.kind === 'place') {
-      // primeiro toque posiciona o fantasma; tocar de novo na mesma célula confirma
-      const before = this.ghostCell;
-      this.ghostAt = { x, y };
-      this.updateGhost();
-      const after = this.ghostCell;
-      if (before && after && before.cx === after.cx && before.cy === after.cy) this.tryPlace();
+      // tocar na planta confirma; em outro lugar, leva a planta para lá (28/12: antes só a mesma célula confirmava)
+      if (this.onGhost(x, y, 6)) this.tryPlace();
+      else {
+        this.moveGhost(x, y);
+        haptic('select');
+      }
       return;
     }
     if (this.mode.kind === 'attack_move') {
@@ -6369,13 +6407,123 @@ export class GameRuntime {
       this.setTouchTool('select');
       return;
     }
+    this.tapOrdered = this.quickOrder(x, y);
+    if (this.tapOrdered) {
+      haptic('order');
+      return;
+    }
     this.clickSelect(x, y, this.touchAdditive, double);
     if (this.selection.size || this.citizens.selected.size) haptic('select');
   }
 
-  private onTouchLongPress(x: number, y: number): void {
-    if (this.mode.kind !== 'normal') return;
-    if (this.withFinger(() => this.orderAt(x, y))) haptic('order');
+  /**
+   * Ordem no toque curto (28/12): com tropas selecionadas, tocar no chão as move e tocar num inimigo ataca, sem esperar o toque longo
+   * (que continua valendo). Tocar no que é do jogador segue selecionando, e num rival sem guerra segue mostrando a ficha dele.
+   */
+  private quickOrder(x: number, y: number): boolean {
+    if (this.touchAdditive || !useSettingsStore.getState().tapOrders || !this.myUnitIds().length) return false;
+    const p = this.groundAt(x, y);
+    if (!p || this.onSpring(p)) return false;
+    const hit = this.pickEntity(p) ?? this.pickNear(p, true) ?? this.pickNear(p, false);
+    if (hit !== null) {
+      const owner = this.ownerOf(hit);
+      if (owner === this.mySlot) return false;
+      if (owner !== null && this.battleOp === null && withoutWar(useNationalStore.getState().diplomacy, this.mySlot, owner)) return false;
+    }
+    return this.orderAt(x, y);
+  }
+
+  /** Retângulo da planta na tela (centro e meio tamanho, px), ou null. */
+  private ghostRect(): { x: number; y: number; r: number } | null {
+    if (this.mode.kind !== 'place' || !this.ghost) return null;
+    const c = this.ghost.group.position;
+    const v = this.view();
+    const half = (sizeIn(this.mode.buildingType, this.isEpoch) * this.map.cellSize) / 2;
+    const perPx = (2 * this.cameraCtl.distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / v.h;
+    const at = this.ghostV.copy(c).project(this.camera);
+    return { x: v.x + ((at.x + 1) / 2) * v.w, y: v.y + ((1 - at.y) / 2) * v.h, r: half / perPx };
+  }
+  private readonly ghostV = new THREE.Vector3();
+
+  private onGhost(x: number, y: number, slack: number): boolean {
+    const g = this.ghostRect();
+    return !!g && Math.max(Math.abs(x - g.x), Math.abs(y - g.y)) <= Math.max(26, g.r + slack);
+  }
+
+  /** Leva a planta para debaixo de um ponto da tela; `true` se mudou de célula. */
+  private moveGhost(x: number, y: number): boolean {
+    const was = this.ghostCell;
+    this.ghostAt = { x, y };
+    this.ghostPin = null;
+    this.updateGhost();
+    return !was || was.cx !== this.ghostCell?.cx || was.cy !== this.ghostCell.cy;
+  }
+
+  /** O dedo começou a arrastar em cima da planta: ela vai com ele (em qualquer outro lugar, o arrasto move o mapa). */
+  private grabGhost(x: number, y: number): boolean {
+    const g = this.ghostRect();
+    if (!g || !this.onGhost(x, y, 18)) return false;
+    this.carry = { dx: g.x - x, dy: g.y - y, x, y };
+    return true;
+  }
+
+  private carryGhost(x: number, y: number, done: boolean): void {
+    const c = this.carry;
+    if (!c) return;
+    c.x = x;
+    c.y = y;
+    if (this.moveGhost(x + c.dx, y + c.dy)) haptic('step');
+    if (done) this.carry = null;
+  }
+
+  /** Planta levada até a beira da tela: o mapa anda para lá, no ritmo do quanto o dedo entrou na faixa. */
+  private carryEdge(dt: number): void {
+    const c = this.carry;
+    if (!c) return;
+    const v = this.view();
+    const push = (at: number, size: number) => Math.min(1, Math.max(0, 1 - at / EDGE_PX)) - Math.min(1, Math.max(0, 1 - (size - at) / EDGE_PX));
+    const px = push(c.x - v.x, v.w);
+    const py = push(c.y - v.y, v.h);
+    if (!px && !py) return;
+    const step = (EDGE_SPEED * dt * 2) / v.h;
+    this.cameraCtl.drag(0, 0, (px * step * v.h) / v.w, -py * step);
+    this.cameraCtl.apply();
+    this.camera.updateMatrixWorld();
+    if (this.moveGhost(c.x + c.dx, c.y + c.dy)) haptic('step');
+  }
+
+  /** Anel que se fecha em volta do dedo parado: mostra que o toque longo está vindo e quando ele vale. */
+  private holdRing: HTMLDivElement | null = null;
+
+  private showHold(on: boolean, x: number, y: number): void {
+    let el = this.holdRing;
+    if (!on) {
+      if (el) el.style.display = 'none';
+      return;
+    }
+    if (this.mode.kind !== 'normal' || this.touchTool !== 'select') return;
+    if (!el) {
+      el = this.holdRing = document.createElement('div');
+      el.className = 'hold-ring';
+      this.container.appendChild(el);
+      this.cleanup.push(() => el!.remove());
+    }
+    // latão: vai dar uma ordem; verde: vai marcar uma área
+    el.classList.toggle('is-order', this.myUnitIds().length > 0 || this.citizens.selected.size > 0);
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.display = 'block';
+  }
+
+  private onTouchLongPress(x: number, y: number): boolean {
+    if (this.mode.kind !== 'normal') return false;
+    if (this.withFinger(() => this.orderAt(x, y))) {
+      haptic('order');
+      return false;
+    }
+    // nada a ordenar: segurar e arrastar marca uma área, sem abrir o menu
+    haptic('select');
+    return true;
   }
 
   private onTouchBox(x0: number, y0: number, x1: number, y1: number, done: boolean): void {
@@ -6385,6 +6533,14 @@ export class GameRuntime {
       if (!this.zoneStroke) this.zoneDown(a);
       this.zoneMove(c);
       if (done) this.zoneUp();
+      return;
+    }
+    if (this.mode.kind === 'road') {
+      const cells = this.roadStroke?.cells.length ?? 0;
+      if (!this.roadStroke) this.roadDown(this.cellAtScreen(x0, y0));
+      this.roadMove(this.cellAtScreen(x1, y1));
+      if (this.roadStroke && this.roadStroke.cells.length !== cells) haptic('step');
+      if (done) this.roadUp();
       return;
     }
     const b = this.selectionBox;
@@ -6809,8 +6965,9 @@ export class GameRuntime {
 
   private updateGhost(): void {
     if (this.mode.kind !== 'place' || !this.ghost || !this.snapshot) return;
-    const p = this.groundAt(this.ghostAt.x, this.ghostAt.y);
+    const p = this.ghostPin ?? this.groundAt(this.ghostAt.x, this.ghostAt.y);
     if (!p) return;
+    if (!this.mouse) this.ghostPin = p;
     const type = this.mode.buildingType;
     const cs = this.map.cellSize;
     const cursor = { cx: Math.floor(p.x / cs), cy: Math.floor(p.y / cs) };

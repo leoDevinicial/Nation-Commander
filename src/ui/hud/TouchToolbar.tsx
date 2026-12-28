@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronUp, CirclePlus, Hand, House, Navigation, RotateCw, SquareDashed, X, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
+import { ChevronUp, Swords, CirclePlus, Hand, House, Navigation, RotateCw, SquareDashed, X, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
 import { useHudStore, type TouchTool } from '../../state/useHudStore.ts';
 
@@ -8,7 +8,7 @@ const TOOLS: { tool: TouchTool; icon: LucideIcon; label: string; hint: string }[
     tool: 'select',
     icon: Hand,
     label: 'Selecionar',
-    hint: 'Toque seleciona; dois toques selecionam o tipo; toque longo dá ordem',
+    hint: 'Toque seleciona e, com tropas selecionadas, move ou ataca; segurar e arrastar marca uma área',
   },
   {
     tool: 'order',
@@ -97,6 +97,10 @@ export function TouchToolbar({ runtime }: { runtime: GameRuntime }) {
           <button aria-label="Girar" className="cmd-btn touch-btn" title="Girar a câmera (ou gire dois dedos)" onClick={() => runtime.rotateBy(Math.PI / 8)}>
             <RotateCw size={18} aria-hidden />
             <span>Girar</span>
+          </button>
+          <button aria-label="Tropas" className="cmd-btn touch-btn" title="Selecionar todas as suas tropas de terra" onClick={() => runtime.selectArmy()}>
+            <Swords size={18} aria-hidden />
+            <span>Tropas</span>
           </button>
           <button aria-label="Centro de Comando" className="cmd-btn touch-btn" title="Centralizar a câmera no Centro de Comando" onClick={() => runtime.centerOnHQ()}>
             <House size={18} aria-hidden />

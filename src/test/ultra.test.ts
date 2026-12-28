@@ -103,7 +103,7 @@ describe('preset Ultra+', () => {
       muted: false,
       musicMuted: false,
     localAi: true, showRank: true, matchNews: true,
-      haptics: true,
+      haptics: true, tapOrders: true,
       imageFx: {},
     });
     expect(parseSettings(JSON.stringify({ quality: 'ultraplus' }), base).quality).toBe('ultraplus');

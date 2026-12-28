@@ -6,6 +6,7 @@ import { Crosshair, Swords } from 'lucide-react';
 import { useEffect } from 'react';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
+import { useSettingsStore } from '../../state/useSettingsStore.ts';
 import { markSkirmish, useSkirmishStore } from '../../state/useSkirmishStore.ts';
 import { Frame } from '../components/Frame.tsx';
 
@@ -26,6 +27,7 @@ function BaseBar({ label, part, own }: { label: string; part: number; own?: bool
 export function SkirmishOverlay({ runtime }: { runtime: GameRuntime }) {
   const view = useSkirmishStore((s) => s.view);
   const touch = useHudStore((s) => s.touchUi);
+  const tapOrders = useSettingsStore((s) => s.tapOrders);
 
   useEffect(() => markSkirmish(), []);
   // a câmera só é levada ao começo; as tropas já entram selecionadas, prontas para a primeira ordem
@@ -80,7 +82,7 @@ export function SkirmishOverlay({ runtime }: { runtime: GameRuntime }) {
         </button>
         {!attacking && view.wave <= 1 && (
           <p className="text-[12px] leading-snug text-ink-400 [@media(max-height:520px)]:hidden">
-            {touch ? <span>Segure o dedo no chão para mandar as tropas.</span> : <span>Botão direito no chão ou no inimigo manda as tropas.</span>}
+            {touch ? <span>{tapOrders ? 'Toque no chão ou no inimigo para mandar as tropas.' : 'Segure o dedo no chão para mandar as tropas.'}</span> : <span>Botão direito no chão ou no inimigo manda as tropas.</span>}
           </p>
         )}
       </Frame>

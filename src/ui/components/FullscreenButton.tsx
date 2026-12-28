@@ -97,7 +97,8 @@ const PROMPT_KEY = 'nc.fullscreenPrompt.v1';
  * de instalação é mostrada uma única vez. Depois que o jogador usou a tela cheia na sessão, o
  * convite não volta se ele sair dela de propósito (o botão da barra continua lá).
  */
-export function FullscreenPrompt() {
+/** `lowRoom`: em pé, a faixa do alto já é de outro painel (Batalha Rápida); lá a tela cheia fica no menu. */
+export function FullscreenPrompt({ lowRoom = false }: { lowRoom?: boolean } = {}) {
   const active = useFullscreen();
   const lockLandscape = useSettingsStore((s) => s.lockLandscape);
   const mode = fullscreenMode();
@@ -135,7 +136,7 @@ export function FullscreenPrompt() {
   }
   if (!isTouchDevice() || mode === 'none' || active || dismissed || usedThisSession) return null;
   return (
-    <div className="pointer-events-auto absolute top-12 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-1" role="region" aria-label="Tela cheia">
+    <div className={`pointer-events-auto absolute top-12 left-1/2 z-30 max-sm:portrait:top-40 [@media(max-height:520px)]:top-14 [@media(max-height:520px)]:left-[62%] flex -translate-x-1/2 flex-col items-center gap-1 ${lowRoom ? 'max-sm:portrait:hidden' : ''}`} role="region" aria-label="Tela cheia">
       <div className="panel flex w-max items-center gap-2 py-1.5 pr-1.5 pl-3 text-xs">
         <span className="whitespace-nowrap text-ink-200">{mode === 'install' ? 'Jogar sem as barras?' : 'Mais espaço para o mapa'}</span>
         <button

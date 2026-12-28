@@ -231,6 +231,9 @@ export interface WindowRecord {
   bottleneck: Bottleneck;
 }
 
+/** Quanto uma janela de medição espera o fim de um gesto de câmera (ms). */
+const GESTURE_HOLD_MS = 3000;
+
 /**
  * Resumo da sessão para o consultor de preset (C6): quanto tempo o jogo passou abaixo da meta ou
  * com níveis de emergência, e os qps típicos. Só conta janelas válidas (fora dos portões).
@@ -365,7 +368,8 @@ export class Kgps {
    * Um quadro desenhado. Quadros com o KAICS bloqueando (cena oculta etc.) não devem chegar aqui.
    * `load` (opcional): chamadas de desenho do quadro, a carga da cena.
    */
-  sample(now: number, intervalMs: number, cpuMs: number, load?: number): void {
+  /** `hold`: o dedo está movendo o mapa; a janela espera ele soltar (até 3 s) para nenhuma troca de resolução cair no meio do gesto (28/12). */
+  sample(now: number, intervalMs: number, cpuMs: number, load?: number, hold = false): void {
     const t0 = performance.now();
     if (now >= this.settleUntil) {
       if (intervalMs > STALL_MS) this.event(now, 'stall', `Congelamento de ${(intervalMs / 1000).toFixed(1).replace('.', ',')} s (fora das medições: compilação, carga ou página parada)`);
@@ -373,6 +377,8 @@ export class Kgps {
       const span = now - this.win.start;
       if (this.emergency?.phase === 'stepping') {
         if ((span >= this.cfg.emergencyProbeMs && this.win.count >= 3) || (span >= this.cfg.emergencyProbeMs * 4 && this.win.count >= 1)) this.emergencyProbe(now);
+      } else if (hold && span < this.cfg.windowMs + GESTURE_HOLD_MS) {
+        // segue medindo; a janela fecha quando o gesto acabar
       } else if ((span >= this.cfg.windowMs && (this.win.count >= this.cfg.minSamples || (this.win.count >= this.cfg.collapseSamples && span / this.win.count > this.cfg.collapseMs))) || (span >= this.cfg.windowMs * 3 && this.win.count >= 5)) this.closeWindow(now);
     }
     this.overheadMs += performance.now() - t0;

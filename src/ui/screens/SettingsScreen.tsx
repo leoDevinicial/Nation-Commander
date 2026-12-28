@@ -121,6 +121,9 @@ export function SettingsForm({ inGame = false }: { inGame?: boolean }) {
           </p>
         </div>
         <Toggle label="Mostrar patentes no menu, nas salas e no fim da partida" checked={s.showRank} onChange={(v) => s.update({ showRank: v })} />
+        {isTouchDevice() && (
+          <Toggle label="Toque curto move e ataca com as tropas selecionadas (desligado: só o toque longo)" checked={s.tapOrders} onChange={(v) => s.update({ tapOrders: v })} />
+        )}
         {isTouchDevice() && typeof navigator.vibrate === 'function' && (
           <Toggle label="Vibrar ao dar ordens e confirmar toques" checked={s.haptics} onChange={(v) => s.update({ haptics: v })} />
         )}

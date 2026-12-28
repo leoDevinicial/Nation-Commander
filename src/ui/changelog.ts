@@ -6,7 +6,11 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
     title: 'Mobile Update',
     items: [
       "O mapa agora fica preso no seu dedo: arrastar, aproximar e girar acontecem exatamente onde você toca. Solte em movimento e ele desliza até parar; um toque segura na hora.",
-      "No celular, o toque longo dá a ordem mais cedo, os botões respondem no instante do toque e o aparelho vibra de leve para confirmar (dá para desligar nas Configurações).",
+      "Ordem num toque só: com tropas selecionadas, toque no chão para mover e no inimigo para atacar, sem esperar o toque longo, que continua valendo. Dá para desligar nas Configurações.",
+      "Seleção sem abrir menu: segure e arraste para marcar uma área. O novo botão ✕ solta a seleção.",
+      "A planta de uma obra anda com o dedo e leva o mapa junto na beira da tela; toque nela para construir. Estradas se desenham arrastando.",
+      "Com o celular em pé, o painel de ordens ocupa a largura toda, com abas maiores. A roda de ferramentas abre ao encostar: escorregue até a opção e solte.",
+      "Os botões respondem no instante do toque e o aparelho vibra de leve para confirmar (dá para desligar nas Configurações).",
       "Ficou mais fácil acertar as tropas com o dedo: um toque ao lado delas já seleciona, ou manda atacar o inimigo.",
       "Ritmo mais constante: em telas rápidas que o celular não acompanha, os quadros saem em intervalos iguais em vez de aos trancos. A imagem e a resolução são as mesmas.",
       "Menos paradas na entrada e durante a partida, a tela não apaga mais no meio do jogo e puxar um painel para baixo não recarrega a página.",

@@ -5,7 +5,7 @@ function setup(box = false) {
   const calls: string[] = [];
   const h: GestureHandlers = {
     tap: (x, y, d) => calls.push(`tap ${x},${y}${d ? ' double' : ''}`),
-    longPress: (x, y) => calls.push(`long ${x},${y}`),
+    longPress: (x, y) => void calls.push(`long ${x},${y}`),
     pan: (dx, dy) => calls.push(`pan ${+dx.toFixed(3)},${+dy.toFixed(3)}`),
     fling: (vx, vy) => calls.push(`fling ${Math.round(vx)},${Math.round(vy)}`),
     pinch: (s, r, dx, dy) => calls.push(`pinch ${s.toFixed(2)} ${r.toFixed(2)} ${dx},${dy}`),
@@ -171,5 +171,89 @@ describe('robustez', () => {
     g.down({ id: 3, x: 100, y: 100, t: 500, primary: true });
     g.move({ id: 3, x: 140, y: 100, t: 520 });
     expect(calls).toEqual(['pan 30']);
+  });
+});
+
+describe('gestos novos do celular (Mobile Update)', () => {
+  const p = (id: number, x: number, y: number, t: number) => ({ id, x, y, t });
+  function rig(over: Partial<GestureHandlers> = {}) {
+    const calls: string[] = [];
+    const h: GestureHandlers = {
+      tap: () => calls.push('tap'),
+      longPress: () => void calls.push('long'),
+      pan: () => calls.push('pan'),
+      pinch: () => calls.push('pinch'),
+      box: (x0, y0, x1, y1, done) => calls.push(`box ${x0},${y0}-${x1},${y1}${done ? ' done' : ''}`),
+      cancel: () => calls.push('cancel'),
+      press: (on) => calls.push(on ? 'anel' : 'sem anel'),
+      ...over,
+    };
+    let fn: (() => void) | null = null;
+    const g = new TouchGestures(h, () => false, { set: (f) => ((fn = f), 1), clear: () => (fn = null) });
+    return { g, calls, hold: () => fn?.() };
+  }
+
+  it('segurar sem ordem a dar e arrastar marca uma área; com ordem dada, o arrasto não faz nada', () => {
+    const a = rig({ longPress: () => true });
+    a.g.down(p(1, 50, 50, 0));
+    a.hold();
+    a.g.move(p(1, 90, 80, 500));
+    a.g.up(p(1, 120, 90, 600));
+    expect(a.calls).toEqual(['anel', 'sem anel', 'box 50,50-90,80', 'box 50,50-120,90 done']);
+    const b = rig({ longPress: () => false });
+    b.g.down(p(1, 50, 50, 0));
+    b.hold();
+    b.g.move(p(1, 90, 80, 500));
+    b.g.up(p(1, 120, 90, 600));
+    expect(b.calls).toEqual(['anel', 'sem anel']);
+  });
+
+  it('segurar e soltar sem arrastar não marca área', () => {
+    const { g, calls, hold } = rig({ longPress: () => true });
+    g.down(p(1, 50, 50, 0));
+    hold();
+    g.up(p(1, 52, 50, 600));
+    expect(calls).toEqual(['anel', 'sem anel']);
+  });
+
+  it('tocar e arrastar no toque seguinte marca uma área, se o jogo deixar; senão, move o mapa', () => {
+    for (const ok of [true, false]) {
+      const { g, calls } = rig({ tapBox: () => ok, press: undefined });
+      g.down(p(1, 50, 50, 0));
+      g.up(p(1, 50, 50, 60));
+      g.down(p(2, 52, 50, 200));
+      g.move(p(2, 100, 90, 240));
+      expect(calls).toEqual(['tap', ok ? 'box 52,50-100,90' : 'pan']);
+    }
+  });
+
+  it('a planta pega pelo dedo vai com ele até soltar; um segundo dedo a deixa onde está', () => {
+    const got: string[] = [];
+    const over = { press: undefined, grab: (x: number) => x < 100, carry: (x: number, y: number, done: boolean) => void got.push(`${x},${y}${done ? ' fim' : ''}`) };
+    const a = rig(over);
+    a.g.down(p(1, 50, 50, 0));
+    a.g.move(p(1, 80, 50, 20));
+    a.g.move(p(1, 90, 60, 40));
+    a.g.up(p(1, 90, 60, 60));
+    expect(got).toEqual(['80,50', '90,60', '90,60 fim']);
+    expect(a.calls).toEqual([]);
+    const b = rig(over);
+    b.g.down(p(1, 50, 50, 0));
+    b.g.move(p(1, 80, 50, 20));
+    b.g.down(p(2, 200, 50, 40));
+    expect(b.calls).toEqual(['cancel']);
+    const c = rig(over);
+    c.g.down(p(1, 150, 50, 0));
+    c.g.move(p(1, 180, 50, 20));
+    expect(c.calls).toEqual(['pan']);
+  });
+
+  it('o anel some quando o dedo arrasta, solta ou ganha companhia', () => {
+    for (const end of ['move', 'up', 'down'] as const) {
+      const { g, calls } = rig();
+      g.down(p(1, 50, 50, 0));
+      g[end](p(end === 'down' ? 2 : 1, end === 'move' ? 90 : 50, 50, 50));
+      expect(calls.filter((c) => c.includes('anel'))).toEqual(['anel', 'sem anel']);
+    }
   });
 });

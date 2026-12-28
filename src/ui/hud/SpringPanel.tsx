@@ -35,7 +35,7 @@ export function SpringPanel({ runtime }: { runtime: GameRuntime }) {
   return (
     <Frame
       tour="spring-panel"
-      className="pointer-events-auto min-w-0 flex-1 sm:max-w-[30rem]"
+      className="pointer-events-auto min-w-0 flex-1 max-sm:portrait:mr-[4rem] max-sm:portrait:flex-none sm:max-w-[30rem]"
       innerClassName="flex min-w-0 flex-col gap-2 p-2.5 sm:p-3"
       onPointerDown={(e) => e.stopPropagation()}
     >

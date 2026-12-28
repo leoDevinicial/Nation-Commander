@@ -434,7 +434,7 @@ export function GameScreen() {
           {!globeOpen && (
             // HUD compacta (21/11): minimapa à esquerda, cartão da seleção ao lado (só com algo selecionado) e a roda de
             // ferramentas no canto direito (a folga à direita é dela)
-            <div className="pointer-events-none absolute right-[4.5rem] bottom-2 left-2 flex items-end gap-2 sm:right-[5.5rem] sm:bottom-3 sm:left-3 sm:gap-3">
+            <div className="pointer-events-none absolute right-[4.5rem] bottom-2 left-2 flex items-end gap-2 max-sm:portrait:right-2 max-sm:portrait:flex-col max-sm:portrait:items-stretch sm:right-[5.5rem] sm:bottom-3 sm:left-3 sm:gap-3">
               <Minimap key={battleActive ? 'b' : 't'} runtime={active} />
               <CommandPanel runtime={active} />
               {!battleActive && <SpringPanel runtime={runtime} />}
@@ -451,7 +451,7 @@ export function GameScreen() {
           {!globeOpen && !battleActive && <CapitalAlert runtime={runtime} />}
           {touchUi && !nationalOpen && !globeOpen && <TouchToolbar runtime={active} />}
           {!nationalOpen && !globeOpen && !battleActive && <RouteInspector />}
-          {touchUi && !nationalOpen && !globeOpen && !menuOpen && <FullscreenPrompt />}
+          {touchUi && !nationalOpen && !globeOpen && !menuOpen && <FullscreenPrompt lowRoom={match.mode === 'skirmish'} />}
           {!globeOpen && !nationalOpen && !battleActive && <UpgradePanel runtime={runtime} />}
           {opMap !== null && <OperationalMap runtime={runtime} target={opMap} />}
           <OutcomeDialog />
@@ -495,7 +495,7 @@ export function GameScreen() {
           {!chatOpen && !nationalOpen && !globeOpen && (
             <div className="absolute top-15 right-2 flex items-center gap-1 sm:top-14 sm:right-3">
               <VoiceMini />
-              <button className="btn px-2 py-1 text-xs" onClick={() => setChatOpen(true)} title="Chat (Enter)" aria-label="Chat">
+              <button className="btn hud-chat px-2 py-1 text-xs" onClick={() => setChatOpen(true)} title="Chat (Enter)" aria-label="Chat">
                 <MessageSquare size={15} aria-hidden />
               </button>
             </div>

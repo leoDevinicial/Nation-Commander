@@ -17,6 +17,17 @@ Pedido do responsável: tempo de resposta, menos atraso, fluidez e prazer de jog
 - **Minimapa**: o quadro da vista acompanha o dedo; território e névoa só são reenviados quando mudam.
 - Tela acesa na partida (`lib/wakeLock.ts`), sem recarregar ao puxar um painel para baixo, sem zoom da página nem menu de copiar.
 
+## Comando numa mão (segunda parte)
+- **Toque curto é ordem** (`quickOrder`): com tropas selecionadas, o toque no chão move e o toque no inimigo ataca, sem os 420 ms da espera. O que é seu continua sendo selecionado; país sem guerra mostra a
+  ficha (`withoutWar`), nunca abre fogo por engano. Opção `tapOrders` (ligada de fábrica). O toque longo segue igual e é o único que ordena cidadãos e ponto de reunião.
+- **Anel do toque longo** (`.hold-ring`): fecha em volta do dedo; latão = vai dar ordem, verde = vai marcar área.
+- **Área sem ferramenta**: segurar sem ordem a dar e arrastar, ou tocar e arrastar logo em seguida. **✕** acima do painel solta a seleção; **Tropas**, nos controles, seleciona todas as de terra.
+- **Planta no dedo** (`ghostPin`, `carryGhost`): fica presa ao chão quando o mapa anda, vai com o dedo quando ele a pega e rola o mapa na beira da tela. Toque nela constrói; toque fora a leva para lá.
+- **Estrada**: um dedo desenha, dois movem o mapa; o segundo dedo desfaz o traço em andamento, sem apagar o que já estava marcado.
+- **Roda num gesto só**: abre ao encostar, realça o que está sob o dedo e escolhe ao soltar. O toque simples ainda a deixa aberta.
+- **Celular em pé**: painel na largura toda, minimapa e roda logo acima (`--dock-h`, medido por `trackDock`). Abas de 38 px, fora da rolagem dos cartões.
+- **Dedo tem prioridade** (`moving`): enquanto ele move o mapa, o trabalho sem hora marcada espera, os painéis se atualizam a cada 320 ms e o KGPS não troca a resolução (espera até 3 s; `hold` em `Kgps.sample`).
+
 ## Ritmo e paradas
 - **Leitura da placa** (`perf/calmReads.ts`): no painel, a espera do three.js por pixels ocupou 23 s de uma partida de 149 s num celular (Mali-G615, Ultra+, 3.1.2; é a função `a` do pacote `TouchGestures.js`,
   que na verdade é o `probeAsync` do three.js). Agora a pergunta sai no máximo uma vez por quadro e não empurra a fila.
@@ -37,5 +48,7 @@ Celular emulado (844×390, toques reais do navegador), versão 3.6.3 contra esta
 | Toque 19 px ao lado da tropa | nada | seleciona |
 | Leituras da placa na entrada | 90 | 17 |
 
-Testes: `touch.test.ts`, `cameraToque.test.ts`, `ritmo.test.ts`.
+Gestos novos conferidos em pé e deitado: área, ordem, ataque (Sandbox e Batalha Rápida), ✕, planta, estrada e roda.
+
+Testes: `kgps.test.ts`, `paz.test.ts`, `touch.test.ts`, `cameraToque.test.ts`, `ritmo.test.ts`.
 **Falta aparelho de verdade**: aqui não há placa de vídeo, então quadros por segundo, travadas, calor e bateria não foram medidos. Conferir no painel depois de publicar (tempo de `TouchGestures.js:a` e travadas por minuto).

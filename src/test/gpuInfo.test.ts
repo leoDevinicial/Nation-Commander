@@ -34,7 +34,7 @@ describe('efeitos de imagem', () => {
 
   it('configuração salva com lixo é descartada', async () => {
     const { parseSettings } = await import('../state/useSettingsStore.ts');
-    const base = parseSettings(null, { quality: 'balanced', shadows: true, adaptiveQuality: true, fpsTarget: 'auto', panSpeed: 1, edgeScroll: false, showFps: false, reducedMotion: false, autoFullscreen: false, lockLandscape: false, volumes: { master: 0.8, music: 0.35, ui: 0.7, ambient: 0.5, combat: 0.75, production: 0.6 }, muted: false, musicMuted: false, localAi: true, showRank: true, matchNews: true, haptics: true, imageFx: {} });
+    const base = parseSettings(null, { quality: 'balanced', shadows: true, adaptiveQuality: true, fpsTarget: 'auto', panSpeed: 1, edgeScroll: false, showFps: false, reducedMotion: false, autoFullscreen: false, lockLandscape: false, volumes: { master: 0.8, music: 0.35, ui: 0.7, ambient: 0.5, combat: 0.75, production: 0.6 }, muted: false, musicMuted: false, localAi: true, showRank: true, matchNews: true, haptics: true, tapOrders: true, imageFx: {} });
     const s = parseSettings(JSON.stringify({ imageFx: { grade: true, bloom: 'sim', hack: true } }), base);
     expect(s.imageFx).toEqual({ grade: true });
   });

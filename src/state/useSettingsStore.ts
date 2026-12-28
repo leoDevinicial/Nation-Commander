@@ -40,6 +40,8 @@ export interface Settings {
   matchNews: boolean;
   /** Vibração curta que confirma o toque (28/12, `lib/haptics.ts`); só em aparelhos de toque que vibram. */
   haptics: boolean;
+  /** Com tropas selecionadas, o toque curto no chão ou num inimigo já é a ordem (28/12); desligado, só o toque longo. */
+  tapOrders: boolean;
   /** Efeitos de imagem trocados pelo jogador (06/12); o que não está aqui segue o preset (`resolveFx`). */
   imageFx: Partial<ImageFx>;
 }
@@ -57,7 +59,7 @@ function defaults(): Settings {
   } catch {
     // ambiente sem navigator/screen (testes): mantém equilibrado
   }
-  return { quality, shadows: true, adaptiveQuality: true, fpsTarget: 'auto', panSpeed: 1, edgeScroll: false, showFps: false, reducedMotion: false, autoFullscreen: touch, lockLandscape: false, volumes: { ...DEFAULT_VOLUMES }, muted: false, musicMuted: false, localAi: true, showRank: true, matchNews: true, haptics: true, imageFx: {} };
+  return { quality, shadows: true, adaptiveQuality: true, fpsTarget: 'auto', panSpeed: 1, edgeScroll: false, showFps: false, reducedMotion: false, autoFullscreen: touch, lockLandscape: false, volumes: { ...DEFAULT_VOLUMES }, muted: false, musicMuted: false, localAi: true, showRank: true, matchNews: true, haptics: true, tapOrders: true, imageFx: {} };
 }
 
 /** Lê configurações salvas; aceita o formato antigo ('low' | 'high'). */
@@ -83,6 +85,7 @@ export function parseSettings(raw: string | null, base: Settings): Settings {
       showRank: typeof p.showRank === 'boolean' ? p.showRank : base.showRank,
       matchNews: typeof p.matchNews === 'boolean' ? p.matchNews : base.matchNews,
       haptics: typeof p.haptics === 'boolean' ? p.haptics : base.haptics,
+      tapOrders: typeof p.tapOrders === 'boolean' ? p.tapOrders : base.tapOrders,
       imageFx: parseImageFx(p.imageFx),
     };
   } catch {
@@ -128,9 +131,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   ...load(),
   update: (patch) => {
     set(patch);
-    const { quality, shadows, adaptiveQuality, fpsTarget, panSpeed, edgeScroll, showFps, reducedMotion, autoFullscreen, lockLandscape, volumes, muted, musicMuted, localAi, showRank, matchNews, haptics, imageFx } = get();
+    const { quality, shadows, adaptiveQuality, fpsTarget, panSpeed, edgeScroll, showFps, reducedMotion, autoFullscreen, lockLandscape, volumes, muted, musicMuted, localAi, showRank, matchNews, haptics, tapOrders, imageFx } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ quality, shadows, adaptiveQuality, fpsTarget, panSpeed, edgeScroll, showFps, reducedMotion, autoFullscreen, lockLandscape, volumes, muted, musicMuted, localAi, showRank, matchNews, haptics, imageFx }));
+      localStorage.setItem(KEY, JSON.stringify({ quality, shadows, adaptiveQuality, fpsTarget, panSpeed, edgeScroll, showFps, reducedMotion, autoFullscreen, lockLandscape, volumes, muted, musicMuted, localAi, showRank, matchNews, haptics, tapOrders, imageFx }));
     } catch {
       // armazenamento indisponível: mantém apenas em memória
     }

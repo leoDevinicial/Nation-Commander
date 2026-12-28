@@ -660,6 +660,42 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   background: var(--color-brass-400);
   box-shadow: 0 0 10px rgb(226 181 77 / 0.35);
 }
+@media (pointer: coarse) {
+  .nc-tab { min-height: 38px; }
+  .hud-chat { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}
+/* desmarcar, sempre à mão no toque (28/12): em cima do cartão da seleção, do lado do polegar */
+.btn.cmd-release {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 40px;
+  padding: 0;
+}
+/* celular em pé (28/12): o cartão da seleção ocupa a largura toda; o minimapa e a roda sobem para cima dele (`--dock-h`) */
+@media (max-width: 639px) and (orientation: portrait) {
+  .btn.cmd-release { right: 64px; }
+}
+/* anel do toque longo (28/12): espera um instante, para não piscar em todo toque, e se fecha quando a ordem vale */
+.hold-ring {
+  position: fixed;
+  z-index: 25;
+  display: none;
+  width: 84px;
+  height: 84px;
+  margin: -42px 0 0 -42px;
+  border: 2px solid var(--color-signal-green);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  animation: hold-ring 290ms linear 130ms both;
+}
+.hold-ring.is-order { border-color: var(--color-brass-400); }
+@keyframes hold-ring { from { opacity: 0; transform: scale(1.5); } 25% { opacity: 0.75; } to { opacity: 0.95; transform: scale(1); } }
 @media (max-height: 520px) {
   .cmd-btn.cmd-card {
     width: 80px;
@@ -1220,6 +1256,8 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   display: grid; place-items: center; width: 100%; height: 100%; color: var(--color-brass-400); background: rgba(13, 17, 22, 0.94);
   border: 1px solid rgba(224, 180, 76, 0.55); clip-path: polygon(28% 0, 72% 0, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0 72%, 0 28%);
 }
+/* o dedo escorregou até aqui: solte para abrir */
+.tool-wheel-item.is-hot { color: #17130a; background: var(--color-brass-400); transform: scale(1.14); }
 @media (hover: hover) { .tool-wheel-item:hover { color: #17130a; background: var(--color-brass-400); } }
 .tool-wheel-label {
   position: absolute; top: 50%; right: calc(100% + 8px); transform: translateY(-50%); pointer-events: none; white-space: nowrap; font-family: var(--font-display, 'Barlow Condensed'), sans-serif; font-weight: 700;
