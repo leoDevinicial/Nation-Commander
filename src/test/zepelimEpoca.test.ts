@@ -86,7 +86,7 @@ describe('zepelim no mapa', () => {
     expect(a.of(7)).toBe(ship);
     expect(ship.position.y).toBeGreaterThan(AIRSHIP_ALT - 1.5);
     expect(a.engines()[0]!.power).toBe(1);
-    // no céu é quase o dobro; no galpão, a medida da porta
+    // no céu é quase o tamanho cheio; no galpão, a medida da porta
     expect(ship.scale.x).toBeGreaterThan(AIRSHIP_BIG * 0.95);
     run(16, () => [flight({ state: 'returning', x: Math.max(0, (x -= 0.33)), vx: -3.3, heading: Math.PI })], craft('mission'), watch);
     run(45, () => [], craft('maintenance'), watch);
