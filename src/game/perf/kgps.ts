@@ -41,7 +41,7 @@
  * Nunca mexe em regras, simulação, névoa de guerra, fronteiras, seleção ou interface.
  */
 import { FrameWindow, STALL_MS, classifyBottleneck, estimateRefreshHz, percentile, type Bottleneck, type BottleneckSource, type WindowStats } from './stats.ts';
-import { lowestLevel, type Kaics, type KnobEntry } from './kaics.ts';
+import { lowestLevel, restLevel, type Kaics, type KnobEntry } from './kaics.ts';
 import type { DeviceClass, Observed, TargetPolicy } from './device.ts';
 
 export const KGPS_CONFIG = {
@@ -60,6 +60,18 @@ export const KGPS_CONFIG = {
   steadyP95: 1.1,
   /** Folga visível (telas de 120 Hz+): p95 até 0,8× o orçamento. */
   headroomP95: 0.8,
+  // ---- Níveis extras (28/12, `KnobSpec.rest`): nitidez a mais nunca custa fluidez
+  /** Melhor ritmo cobrado: 60 quadros por segundo (tela de 120 Hz não obriga a 120). */
+  paceFloorMs: 1000 / 60,
+  /** Só sobe um nível extra com a mediana até 1,1× o melhor ritmo da partida. */
+  paceClimb: 1.1,
+  /** O nível extra só fica se a mediana subir até 12% e o p95 até 25% em relação a antes dele. */
+  paceKeepP50: 1.12,
+  paceKeepP95: 1.25,
+  /** Duas janelas acima de 1,25× o melhor ritmo: os níveis extras saem, para ver se eram eles. */
+  paceLost: 1.25,
+  /** Espera mínima para tentar de novo um nível extra que pesou. */
+  paceRetryMs: 240_000,
   degradeAfter: 2,
   upgradeAfterHeadroom: 3,
   upgradeAfterSteady: 8,
@@ -187,6 +199,8 @@ interface Pending {
   from: number;
   to: number;
   before: WindowStats;
+  /** Níveis extras devolvidos de uma vez porque o ritmo caiu. */
+  pace?: boolean;
 }
 
 interface Emergency {
@@ -293,6 +307,9 @@ export class Kgps {
   private readonly changes: number[] = [];
   private lastSuggest = -Infinity;
   private exhaustedLogged = false;
+  /** Melhor mediana da partida (o ritmo que os níveis extras não podem piorar). */
+  private pace = Infinity;
+  private paceStreak = 0;
   private overheadMs = 0;
   private overheadFrames = 0;
   private emergency: Emergency | null = null;
@@ -499,7 +516,7 @@ export class Kgps {
     const p = this.pending;
     if (!p) return;
     this.pending = null;
-    if (p.kind === 'degrade') for (const c of [...this.chain, p]) this.stack.push(c.id);
+    if (p.kind === 'degrade') for (const c of [...this.chain, p]) for (let i = c.to; i < c.from; i++) this.stack.push(c.id);
     this.chain = [];
     this.push(now, 'inconclusive', `Avaliação de ${this.label(p.id)} interrompida (${reason}); mudança mantida`);
   }
@@ -509,6 +526,7 @@ export class Kgps {
     if (on === this.kaics.enabled) return;
     if (on) {
       this.kaics.enable();
+      this.seedExtras();
       this.push(now, 'mode', 'Qualidade adaptativa ligada');
     } else {
       this.kaics.disable();
@@ -538,7 +556,7 @@ export class Kgps {
       label: k.spec.label,
       level: this.kaics.level(id),
       levels: k.spec.levels,
-      baseline: k.spec.baseline,
+      baseline: restLevel(k.spec),
       floor: k.spec.floor,
       emergencyFloor: k.spec.emergencyFloor ?? k.spec.floor,
       status: k.status,
@@ -599,7 +617,7 @@ export class Kgps {
       if (k.status !== 'ok') continue;
       const lowest = lowestLevel(k.spec);
       const level = this.kaics.level(id);
-      for (let f = lowest + 1; f <= k.spec.baseline; f++) {
+      for (let f = lowest + 1; f <= restLevel(k.spec); f++) {
         const c = k.spec.stepCost(f);
         total += c;
         if (level >= 0 && f > level) applied += c;
@@ -640,6 +658,9 @@ export class Kgps {
         return;
       }
     }
+    this.pace = Math.min(this.pace, Math.max(s.p50, this.cfg.paceFloorMs));
+    this.paceStreak = !this.externalCap && s.p50 > this.pace * this.cfg.paceLost ? this.paceStreak + 1 : 0;
+    if (this.paceStreak >= this.cfg.degradeAfter && this.dropExtras(now, s)) return;
     if (this.isBad(s)) {
       this.badStreak++;
       this.goodStreak = this.headroomStreak = 0;
@@ -820,7 +841,7 @@ export class Kgps {
     let idx = -1;
     for (let i = this.stack.length - 1; i >= 0; i--) {
       const ban = this.upgradeBan.get(this.stack[i]!);
-      if (!ban || ban.until <= now) {
+      if ((!ban || ban.until <= now) && (!this.isExtra(this.stack[i]!, this.kaics.level(this.stack[i]!) + 1) || s.p50 <= this.pace * this.cfg.paceClimb)) {
         idx = i;
         break;
       }
@@ -846,6 +867,7 @@ export class Kgps {
     const p = this.pending!;
     this.pending = null;
     const name = this.label(p.id);
+    if (p.pace) return this.judgePace(now, s, p);
     if (p.kind === 'degrade') {
       const ref = this.chainBefore ?? p.before;
       const steps = [...this.chain, p];
@@ -895,20 +917,72 @@ export class Kgps {
       } else this.badStreak = this.cfg.degradeAfter - 1;
       return;
     }
-    if (this.isBad(s)) {
+    // nível extra: além da meta, o ritmo não pode piorar (30 quadros é a meta do celular, mas quem roda a 60 segue a 60)
+    const heavier = this.isExtra(p.id, p.to) && s.p95 > this.cfg.paceFloorMs * this.cfg.paceKeepP50 && (s.p50 > p.before.p50 * this.cfg.paceKeepP50 || s.p95 > p.before.p95 * this.cfg.paceKeepP95);
+    if (this.isBad(s) || heavier) {
       this.revert(now, p);
       this.stack.push(p.id);
       // subir este ajuste pesou: é a mesma medida do ganho de descê-lo, vista ao contrário
       this.noteGain([p.id], s.p50, p.before.p50, true);
       const prev = this.upgradeBan.get(p.id);
       const strikes = (prev?.strikes ?? 0) + 1;
-      const wait = Math.min(this.cfg.upgradeBanMaxMs, this.cfg.upgradeBanBaseMs * 2 ** (strikes - 1));
+      // cada prova que falha são uns 3 s mais lentos: nos níveis extras, espera bem mais
+      const wait = Math.min(this.cfg.upgradeBanMaxMs, Math.max(this.isExtra(p.id, p.to) ? this.cfg.paceRetryMs : 0, this.cfg.upgradeBanBaseMs * 2 ** (strikes - 1)));
       this.upgradeBan.set(p.id, { until: now + wait, strikes });
       this.push(now, 'revert', `Voltou: subir ${name} deixou o jogo lento (p95 ${ms(s.p95)} ms); nova tentativa em ${Math.round(wait / 1000)} s`);
       return;
     }
     this.push(now, 'keep', `Qualidade recuperada: ${name} ${this.levelText(p.id, p.from)} → ${this.levelText(p.id, p.to)}`);
     this.save();
+  }
+
+  // ------------------------------------------------------------ níveis extras (`KnobSpec.rest`)
+
+  private isExtra(id: string, level: number): boolean {
+    const k = this.kaics.knobs.get(id);
+    return !!k && level > restLevel(k.spec);
+  }
+
+  /** Níveis extras ainda não alcançados entram na fila de subidas, embaixo das reduções (a qualidade do preset volta primeiro). */
+  seedExtras(): void {
+    for (const [id, k] of this.kaics.knobs) {
+      if (k.status !== 'ok' || k.spec.rest === undefined || this.stack.includes(id)) continue;
+      for (let i = this.kaics.level(id); i < k.spec.baseline; i++) this.stack.unshift(id);
+    }
+  }
+
+  /** O ritmo caiu (batalha, aparelho quente): devolve de uma vez os níveis extras e mede se eram eles. */
+  private dropExtras(now: number, s: WindowStats): boolean {
+    this.paceStreak = 0;
+    if (this.kaics.verdict().mode !== 'adaptive') return false;
+    for (const [id, k] of this.kaics.knobs) {
+      const from = this.kaics.level(id);
+      if (k.status !== 'ok' || !this.isExtra(id, from) || (this.degradeBan.get(id) ?? 0) > now) continue;
+      if (this.lastBottleneck !== 'unknown' && !k.spec.helps.includes(this.lastBottleneck)) continue;
+      const to = restLevel(k.spec);
+      if (!this.kaics.set(id, to).ok) continue;
+      this.pending = { kind: 'degrade', id, from, to, before: s, pace: true };
+      this.badStreak = this.goodStreak = this.headroomStreak = 0;
+      this.push(now, 'degrade', `Ritmo caiu (mediana ${ms(this.pace)} → ${ms(s.p50)} ms): ${this.label(id)} ${this.levelText(id, from)} → ${this.levelText(id, to)}`, 'estimado');
+      this.afterChange(now);
+      return true;
+    }
+    return false;
+  }
+
+  private judgePace(now: number, s: WindowStats, p: Pending): void {
+    if (s.p50 <= p.before.p50 * this.cfg.improveP50 || s.p95 <= p.before.p95 * this.cfg.improveP95) {
+      for (let i = p.to; i < p.from; i++) this.stack.push(p.id);
+      this.upgradeBan.set(p.id, { until: now + this.cfg.upgradeBanBaseMs, strikes: this.upgradeBan.get(p.id)?.strikes ?? 0 });
+      this.push(now, 'keep', `Confirmado: ${this.label(p.id)} devolveu ritmo (mediana ${ms(p.before.p50)} → ${ms(s.p50)} ms)`);
+      this.save();
+      return;
+    }
+    // não era a placa: a nitidez volta, e o ritmo de agora passa a ser a referência
+    this.revert(now, p);
+    this.degradeBan.set(p.id, now + this.cfg.ineffectiveBanMs);
+    this.pace = Math.max(s.p50, this.cfg.paceFloorMs);
+    this.push(now, 'revert', `Desfeito: ${this.label(p.id)} não era o motivo (mediana ${ms(p.before.p50)} → ${ms(s.p50)} ms)`);
   }
 
   // ------------------------------------------------------------ limite externo (R-TGT-04)
@@ -1110,16 +1184,18 @@ export class Kgps {
 
   private applyProfile(now: number): void {
     const saved = this.store?.load();
-    if (!saved || this.kaics.verdict().mode !== 'adaptive') return;
+    if (this.kaics.verdict().mode !== 'adaptive') return;
+    if (!saved) return this.seedExtras();
     const applied: string[] = [];
     for (const [id, level] of Object.entries(saved)) {
       const k = this.kaics.knobs.get(id);
       // níveis de emergência valem: foram confirmados numa descida rápida neste aparelho e preset
-      if (!k || k.status !== 'ok' || !Number.isInteger(level) || level < this.kaics.minLevel(id, true) || level >= k.spec.baseline) continue;
+      if (!k || k.status !== 'ok' || !Number.isInteger(level) || level < this.kaics.minLevel(id, true) || level > k.spec.baseline || (level === k.spec.baseline && k.spec.rest === undefined)) continue;
       if (!this.kaics.set(id, level, { emergency: true }).ok) continue;
       for (let i = level; i < k.spec.baseline; i++) this.stack.push(id);
       applied.push(`${k.spec.label} ${this.levelText(id, level)}`);
     }
+    this.seedExtras();
     if (applied.length) this.push(now, 'profile', `Começando do ajuste aprendido neste aparelho: ${applied.join(', ')} (a qualidade sobe sozinha se houver folga)`, 'estimado');
   }
 
@@ -1128,7 +1204,7 @@ export class Kgps {
     const out: Record<string, number> = {};
     for (const [id, k] of this.kaics.knobs) {
       const level = this.kaics.level(id);
-      if (k.status === 'ok' && level >= 0 && level < k.spec.baseline) out[id] = level;
+      if (k.status === 'ok' && level >= 0 && (level < k.spec.baseline || k.spec.rest !== undefined)) out[id] = level;
     }
     this.store.save(out);
   }

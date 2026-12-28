@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { PROFILES, prefersReducedMotion } from '../../lib/graphics.ts';
+import { PaceGuard, menuSharpness } from '../../lib/sharpness.ts';
 import { preferredCountry } from '../../app/session.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { useSettingsStore } from '../../state/useSettingsStore.ts';
@@ -32,6 +33,9 @@ export function GlobeBackdrop({ layout, dim }: { layout: GlobeLayout; dim: boole
     const el = ref.current;
     if (!el) return;
     const profile = PROFILES[quality];
+    const sharp = menuSharpness(profile).ratio;
+    // celular: se a nitidez extra pesar, volta para a densidade do preset, uma vez só
+    const guard = sharp > profile.pixelRatioCap ? new PaceGuard() : null;
     const still = reducedSetting;
     let scene: RadarScene | null = null;
     let raf = 0;
@@ -45,7 +49,7 @@ export function GlobeBackdrop({ layout, dim }: { layout: GlobeLayout; dim: boole
       stage.onFail?.();
     };
     try {
-      scene = new RadarScene(el, { maxRatio: Math.min(2, profile.pixelRatioCap), facet: profile.globe.textureWidth >= 2048 ? 1.5 : 2.2, home: preferredCountry(), still, calm: still || prefersReducedMotion() });
+      scene = new RadarScene(el, { maxRatio: Math.min(2, sharp), facet: profile.globe.textureWidth >= 2048 ? 1.5 : 2.2, home: preferredCountry(), still, calm: still || prefersReducedMotion() });
     } catch (err) {
       stop(err);
       return;
@@ -70,6 +74,7 @@ export function GlobeBackdrop({ layout, dim }: { layout: GlobeLayout; dim: boole
       if (phase === 'play' && stage.start === null) return;
       const dt = Math.max(0, now - last) / 1000;
       last = now;
+      if (guard?.slow(dt * 1000)) scene.maxRatio = profile.pixelRatioCap;
       const goal = globeFraming(want.current, window.innerWidth, window.innerHeight);
       const from = stage.start;
       const out = stage.out;

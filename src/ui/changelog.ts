@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.6.1',
+    date: '28/12/2026',
+    title: 'Mais nitidez no celular',
+    items: [
+      "No celular, a imagem ficou bem mais nítida: bordas suavizadas e até o dobro da resolução, com prédios, tropas e estradas definidos em vez de pixelados.",
+      "A nitidez sobe sozinha nos primeiros segundos e só fica se o jogo continuar fluido. Se uma batalha pesar, ela cede e volta depois.",
+      "O ajuste automático de resolução não pisca mais a tela ao trocar de nível.",
+    ],
+  },
+  {
     version: '3.6.0',
     date: '28/12/2026',
     title: 'Petróleo no mar',

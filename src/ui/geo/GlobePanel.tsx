@@ -6,6 +6,7 @@ import type { DiplomaticAction } from '../../../shared/strategic/Diplomacy.ts';
 import { countryReference } from '../../../shared/strategic/reference.ts';
 import { gameClient } from '../../net/client.ts';
 import { PROFILES, prefersReducedMotion } from '../../lib/graphics.ts';
+import { menuSharpness } from '../../lib/sharpness.ts';
 import { formatDate, formatPct, formatUsd } from '../../lib/format.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { useNationalStore } from '../../state/useNationalStore.ts';
@@ -82,6 +83,7 @@ export function GlobePanel({ visible, onClose }: { visible: boolean; onClose: ()
     let view: GlobeView | null = null;
     let cancelled = false;
     const profile = PROFILES[quality];
+    const sharp = menuSharpness(profile);
     void Promise.all([import('../../globe/GlobeView.ts'), loadWorldGeo()])
       .then(async ([{ GlobeView }, geo]) => {
         if (cancelled) return;
@@ -89,8 +91,8 @@ export function GlobePanel({ visible, onClose }: { visible: boolean; onClose: ()
         setOutsideIso(geo.countries.flatMap((c) => (c.id && !inScenario.has(c.id) ? [c.id] : [])));
         view = new GlobeView(host, {
           profile: { ...profile.globe, maxFps: Math.min(profile.globe.maxFps, 60) },
-          pixelRatioCap: profile.pixelRatioCap,
-          antialias: profile.antialias,
+          pixelRatioCap: sharp.ratio,
+          antialias: sharp.antialias,
           reducedMotion: reduced,
           highlight: myCountry,
           interactive: {

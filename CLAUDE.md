@@ -398,6 +398,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   3.5.2: aeronaves e placas também no `prewarm` (`AirLayer.warmers`, `warmPlates`); material novo que surja no meio da partida entra ali, senão trava na primeira vez.
 - Desenho direto (28/12, 3.5.6, `docs/OTIMIZACAO_28_12.md`): malhas vizinhas iguais pulam as conferências do three.js (`render/directDraw.ts`) e a câmera recebe só o que está no quadro
   (`FrameScene.view`; as outras, `everything`). Nunca trocar atributo de geometria já desenhada (`setAttribute`): geometria nova ou `dispose()`; reescrever com `needsUpdate` pode.
+- Nitidez no celular (28/12, 3.6.1, `docs/NITIDEZ_NO_CELULAR.md`): bordas suavizadas e resolução até 2× só no celular (`lib/sharpness.ts`); começa na densidade do preset e sobe por degraus extras
+  (`KnobSpec.rest`) que o KGPS só mantém se o ritmo não cair. Troca de resolução apaga a tela: só antes de desenhar o quadro.
 - Lote de 28/12 (3.5.2, `docs/LOTE_28_12.md`): montanha sem pedra solta (rocha pelos três lados em `ROCK_GLSL`, `TerrainFactory.ts`; o minério é a cor avermelhada do chão), neve em placas
   (`snowTexture`, `uSnowMap`), bombas pela passagem do avião (`AirLayer.frameBombRun`, `BOMB_FALL`; soltas antes do evento `air_strike`). Guerra em regra de painel: passar `epochOf(...)`, nunca `!!`.
   3.5.4 (fim do doc): IA sem caixa vende, tributa e segura o recrutamento (`AI_BROKE_USD`), prazo do assalto (`ASSAULT_*_TICKS`), `PeaceAlert`, `TreasuryDay.capped`; `render/dropDepth.ts` só no Android.

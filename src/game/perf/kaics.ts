@@ -31,6 +31,11 @@ export interface KnobSpec {
   levels: readonly string[];
   /** Nível da qualidade escolhida pelo jogador (o KGPS nunca passa disso). */
   baseline: number;
+  /**
+   * Nível de partida e de descanso (≤ `baseline`; ausente = `baseline`). Os níveis acima dele são um extra que o KGPS só alcança subindo com
+   * folga e só mantém se o ritmo dos quadros não cair; com a qualidade adaptativa desligada, o botão fica aqui.
+   */
+  rest?: number;
   /** Nível mais baixo que o KGPS pode usar no ajuste normal (piso de qualidade). */
   floor: number;
   /**
@@ -56,6 +61,7 @@ export interface KnobSpec {
 }
 
 /** Nível mais baixo que o botão pode ter em qualquer situação. */
+export const restLevel = (s: Pick<KnobSpec, 'rest' | 'baseline'>): number => s.rest ?? s.baseline;
 export const lowestLevel = (s: Pick<KnobSpec, 'floor' | 'emergencyFloor' | 'collapseFloor'>): number => s.collapseFloor ?? s.emergencyFloor ?? s.floor;
 
 /** `blocked`: fixado por evidência de incompatibilidade com a GPU (ver `INCOMPATIBILITIES`). */
@@ -150,7 +156,7 @@ export class Kaics {
     const lowest = lowestLevel(spec);
     if (spec.levels.length < 2 || lowest === spec.baseline) return false;
     let problem: string | null = null;
-    if (!(spec.floor >= 0 && spec.floor <= spec.baseline && spec.baseline < spec.levels.length)) problem = 'piso/nível base fora dos limites';
+    if (!(spec.floor >= 0 && spec.floor <= restLevel(spec) && restLevel(spec) <= spec.baseline && spec.baseline < spec.levels.length)) problem = 'piso/nível base fora dos limites';
     else if (!(lowest >= 0 && lowest <= (spec.emergencyFloor ?? spec.floor) && (spec.emergencyFloor ?? spec.floor) <= spec.floor)) problem = 'piso de emergência acima do piso normal';
     else {
       let current: number;
@@ -159,9 +165,9 @@ export class Kaics {
       } catch {
         current = -1;
       }
-      if (current !== spec.baseline) problem = `estado lido (${current}) diferente do declarado (${spec.baseline})`;
+      if (current !== restLevel(spec)) problem = `estado lido (${current}) diferente do declarado (${restLevel(spec)})`;
     }
-    this.knobs.set(spec.id, problem ? { spec, status: 'quarantined', reason: problem, last: -1 } : { spec, status: 'ok', last: spec.baseline });
+    this.knobs.set(spec.id, problem ? { spec, status: 'quarantined', reason: problem, last: -1 } : { spec, status: 'ok', last: restLevel(spec) });
     if (problem) {
       this.incidents.push(`${spec.label}: em quarentena (${problem})`);
       return false;
@@ -335,7 +341,7 @@ export class Kaics {
   }
 
   restoreAll(): void {
-    for (const [id, k] of this.knobs) if (k.status === 'ok') this.set(id, k.spec.baseline, { force: true });
+    for (const [id, k] of this.knobs) if (k.status === 'ok') this.set(id, restLevel(k.spec), { force: true });
   }
 }
 

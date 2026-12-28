@@ -283,11 +283,12 @@ const flameFragment = /* glsl */ `
 const emberVertex = /* glsl */ `
   attribute float aLife;
   attribute float aSize;
+  uniform float uPx;
   varying float vLife;
   void main() {
     vLife = aLife;
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = aSize * (300.0 / max(1.0, -mv.z)) * (0.4 + 0.6 * (1.0 - aLife));
+    gl_PointSize = uPx * aSize * (300.0 / max(1.0, -mv.z)) * (0.4 + 0.6 * (1.0 - aLife));
     gl_Position = projectionMatrix * mv;
   }`;
 
@@ -358,12 +359,19 @@ export function spotPulse(seed: number, t: number, irregular: number): number {
 
 export class FireLayer {
   readonly group = new THREE.Group();
+
+  setPixelScale(k: number): void {
+    this.pixelScale.value = k;
+  }
+
   private readonly burns = new Map<number, Burn>();
   private readonly transients: Transient[] = [];
   private transientId = -1;
   private readonly flames: THREE.InstancedMesh;
   private readonly flameAttr: { base: THREE.InstancedBufferAttribute; shape: THREE.InstancedBufferAttribute; style: THREE.InstancedBufferAttribute };
   private readonly flameMat: THREE.ShaderMaterial;
+  /** Fagulhas em pixels: acompanham a resolução extra do celular. */
+  private readonly pixelScale = { value: 1 };
   private readonly maxFlames: number;
   private readonly embers: THREE.Points;
   private readonly emberPos: Float32Array;
@@ -436,7 +444,7 @@ export class FireLayer {
     for (let i = 0; i < nEmbers; i++) sizes[i] = 0.06 + Math.random() * 0.08;
     eg.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
     this.emberMat = new THREE.ShaderMaterial({
-      uniforms: { uNight: this.flameMat.uniforms.uNight! },
+      uniforms: { uNight: this.flameMat.uniforms.uNight!, uPx: this.pixelScale },
       vertexShader: emberVertex,
       fragmentShader: emberFragment,
       transparent: true,

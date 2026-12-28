@@ -11,14 +11,15 @@ export const PHONE: Capabilities = { ...PC, gpu: 'Adreno (TM) 610', devicePixelR
 export const MOBILE_TARGET: TargetPolicy = targetFor('mobile');
 
 /** Botão falso: guarda o nível num objeto, como o renderizador guardaria. */
-export function knob(id: string, opts: { levels: number; baseline?: number; floor?: number; emergencyFloor?: number; helps?: ('gpu' | 'cpu')[]; cost?: (from: number) => number }) {
-  const state = { level: opts.baseline ?? opts.levels - 1, min: Infinity };
+export function knob(id: string, opts: { levels: number; baseline?: number; floor?: number; rest?: number; emergencyFloor?: number; helps?: ('gpu' | 'cpu')[]; cost?: (from: number) => number }) {
+  const state = { level: opts.rest ?? opts.baseline ?? opts.levels - 1, min: Infinity };
   const spec: KnobSpec = {
     id,
     label: id,
     levels: Array.from({ length: opts.levels }, (_, i) => `n${i}`),
     baseline: opts.baseline ?? opts.levels - 1,
     floor: opts.floor ?? 0,
+    ...(opts.rest !== undefined ? { rest: opts.rest } : {}),
     ...(opts.emergencyFloor !== undefined ? { emergencyFloor: opts.emergencyFloor } : {}),
     helps: opts.helps ?? ['gpu', 'cpu'],
     stepCost: opts.cost ?? (() => 1),

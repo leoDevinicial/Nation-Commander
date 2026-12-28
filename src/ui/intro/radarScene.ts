@@ -578,11 +578,21 @@ export class RadarScene {
     this.gl.drawArrays(mode ?? this.gl.TRIANGLES, 0, m.count);
   }
 
+  /** Teto da densidade; muda se o aparelho não der conta (`GlobeBackdrop`). */
+  private limit = 0;
+  get maxRatio(): number {
+    return this.limit || this.opts.maxRatio;
+  }
+  set maxRatio(v: number) {
+    this.limit = v;
+    this.resize();
+  }
+
   resize(): void {
     const r = this.host.getBoundingClientRect();
     this.width = Math.max(1, r.width);
     this.height = Math.max(1, r.height);
-    this.ratio = Math.min(this.opts.maxRatio, window.devicePixelRatio || 1);
+    this.ratio = Math.min(this.maxRatio, window.devicePixelRatio || 1);
     this.canvas.width = Math.round(this.width * this.ratio);
     this.canvas.height = Math.round(this.height * this.ratio);
   }

@@ -132,6 +132,7 @@ import { FrameScheduler } from './perf/scheduler.ts';
 import { frameDt } from '../lib/frameDt.ts';
 import { buildReport } from './perf/report.ts';
 import { GpuTimer } from './perf/gpuTimer.ts';
+import { phoneScreen, sharpRatio, sharpSteps, tightMemory } from '../lib/sharpness.ts';
 import { isPreset, localAdvisorStore, recordSession } from './perf/advisor.ts';
 import type { ExplosionSmoke } from './render/Effects.ts';
 import type { PerfHud, TouchTool, ZoneBrush } from '../state/useHudStore.ts';
@@ -346,6 +347,10 @@ export class GameRuntime {
   private farAnimEvery = 1;
   /** Densidade base da resolução interna (refeita quando a densidade da tela muda). */
   private resolutionBase = 1;
+  /** Tela do celular (null no computador): teto da resolução extra. */
+  private readonly phone = phoneScreen();
+  /** Medidas do quadro anterior, entregues ao KGPS antes de desenhar o próximo (ver `frame`). */
+  private perfNext: [now: number, interval: number, cpu: number] | null = null;
   /** Vigia de memória da cena (Onda 3): geometrias, texturas e programas subindo sem parar. */
   private readonly memoryWatch = new MemoryWatch();
   /**
@@ -609,7 +614,7 @@ export class GameRuntime {
     this.snapshotInterval = (1000 / match.tickRate) * match.snapshotEvery;
     this.tickMs = 1000 / match.tickRate;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: opts.profile.antialias, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: opts.profile.antialias || (!!this.phone && !tightMemory(this.phone)), powerPreference: 'high-performance' });
     // a conferência de erros de cada programa obriga a página a esperar a placa de vídeo: só no desenvolvimento (27/12)
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.profile.pixelRatioCap));
@@ -2939,6 +2944,9 @@ export class GameRuntime {
     const applied = this.appliedMs;
     this.appliedMs = 0;
     let busyFrame = applied > 0;
+    // o ajuste automático pode trocar a resolução, e isso apaga a tela: só antes de desenhar (no fim do quadro, piscava)
+    if (this.perfNext) this.perfFrame(...this.perfNext);
+    this.perfNext = null;
     this.renderer.info.reset();
     const dt = frameDt(now, this.lastFrame); // nunca negativo; limitado após perder o foco
     this.lastFrame = now;
@@ -3211,7 +3219,7 @@ export class GameRuntime {
       }
     if (!this.open && !this.suspended) this.tryOpen(interval);
     this.trackFirstMinute(now, interval);
-    this.perfFrame(now, interval, performance.now() - workStart);
+    this.perfNext = [now, interval, performance.now() - workStart];
 
     this.frames++;
     if (now - this.fpsTime >= 1000) {
@@ -3463,7 +3471,7 @@ export class GameRuntime {
     // de tela, cena, classe e meta)
     const target = this.targetFromSettings();
     // ganho de cada ajuste aprendido neste aparelho e preset (ordem da descida rápida)
-    const gains = localGainStore(gainKey({ revision: GRAPHICS_REVISION, preset: this.opts.preset ?? 'custom', dpr: window.devicePixelRatio, deviceClass: kaics.device.value }));
+    const gains = localGainStore(gainKey({ revision: GRAPHICS_REVISION, preset: this.presetKey, dpr: window.devicePixelRatio, deviceClass: kaics.device.value }));
     this.kgps = new Kgps(kaics, performance.now(), localProfileStore(this.profileKeyFor(target.fps)), KGPS_CONFIG, target, gains);
     this.cleanup.push(
       useSettingsStore.subscribe((st) => {
@@ -3490,10 +3498,15 @@ export class GameRuntime {
     return targetFor(this.kaics.device.value, null, chosen === 'auto' ? null : chosen);
   }
 
+  /** Preset na chave do que o KGPS aprendeu; no celular, os níveis da resolução mudaram (28/12) e o aprendido antes não vale. */
+  private get presetKey(): string {
+    return `${this.opts.preset ?? 'custom'}${this.phone ? '+nitidez' : ''}`;
+  }
+
   private profileKeyFor(fps: number): string {
     return profileKey({
       revision: GRAPHICS_REVISION,
-      preset: this.opts.preset ?? 'custom',
+      preset: this.presetKey,
       dpr: window.devicePixelRatio,
       scene: this.battleOp === null ? 'teatro' : 'batalha',
       deviceClass: this.kaics.device.value,
@@ -3504,7 +3517,8 @@ export class GameRuntime {
   /**
    * Botão de resolução interna sobre a densidade base `base` (refeito se a densidade da tela
    * mudar). Celular: níveis de emergência abaixo de 60% da base, até 0,7 px por px CSS (o piso
-   * absoluto do preset mínimo); no PC a resolução fica no piso normal.
+   * absoluto do preset mínimo); no PC a resolução fica no piso normal. Acima da base, também só no celular, os degraus de nitidez
+   * (`lib/sharpness.ts`): a partida começa na base e sobe com folga.
    */
   private registerResolution(base: number): void {
     const r = this.renderer;
@@ -3513,23 +3527,27 @@ export class GameRuntime {
     const extra = deep ? [0.3, 0.4, 0.5].filter((f) => base * f >= MIN_PIXEL_RATIO - 1e-6) : [];
     const normal = [...extra, ...[0.6, 0.7, 0.8, 0.9, 1].filter((f) => base * f >= Math.min(base, MIN_PIXEL_RATIO) - 1e-6)];
     const collapse = [0.3, 0.4, 0.5, 0.6].filter((f) => base * f >= COLLAPSE_PIXEL_RATIO - 1e-6 && f < normal[0]! - 1e-6);
-    const factors = [...collapse, ...normal];
+    // celular: degraus acima da densidade do preset, que o KGPS só mantém se o ritmo não cair
+    const sharp = deep && this.phone ? sharpSteps(base, sharpRatio({ ...this.phone, dpr: window.devicePixelRatio || 1 }, base)).map((x) => x / base) : [];
+    const top = collapse.length + normal.length - 1;
+    const factors = [...collapse, ...normal, ...sharp];
     const ratios = factors.map((f) => (f === 1 ? base : base * f));
-    const top = ratios.length - 1;
     const resFloor = collapse.length + extra.length;
     this.kaics.register({
       id: 'resolution',
       label: 'Resolução interna',
       levels: factors.map((f) => `${Math.round(f * 100)}%`),
-      baseline: top,
+      baseline: ratios.length - 1,
+      ...(sharp.length ? { rest: top } : {}),
       floor: resFloor,
       ...(extra.length ? { emergencyFloor: collapse.length } : {}),
       ...(collapse.length ? { collapseFloor: 0 } : {}),
       helps: ['gpu'],
-      stepCost: (from) => (from <= resFloor ? 5 : from === top ? 2 : from === top - 1 ? 3 : 4),
+      stepCost: (from) => (from > top ? 0.5 : from <= resFloor ? 5 : from === top ? 2 : from === top - 1 ? 3 : 4),
       apply: (l) => {
         r.setPixelRatio(ratios[l]!);
         this.resize();
+        if (sharp.length) this.fires.setPixelScale(factors[l]!);
       },
       read: () => {
         const pr = r.getPixelRatio();
@@ -3561,6 +3579,7 @@ export class GameRuntime {
         this.renderer.setPixelRatio(base);
         this.resize();
         this.registerResolution(base);
+        this.kgps.seedExtras();
       }
       this.kgps.invalidate(now, 'densidade da tela mudou');
       arm();
