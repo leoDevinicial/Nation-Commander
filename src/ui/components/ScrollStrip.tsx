@@ -23,14 +23,24 @@ export function ScrollStrip({ children, className = '', innerClassName = '', rol
     setEdge((e) => (e.left === left && e.right === right ? e : { left, right }));
   }, []);
 
-  // o conteúdo muda a cada snapshot (números): confere depois de cada render, sem custo quando nada muda
-  useLayoutEffect(update);
+  // O conteúdo muda a cada snapshot (números). Medir aqui obrigava o navegador a refazer a página no meio do quadro; o
+  // observador avisa depois que ela já foi refeita, e só quando a largura de algum item mudou (28/12).
+  const ro = useRef<ResizeObserver | null>(null);
+  const seen = useRef<Element[]>([]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    ro.current ??= new ResizeObserver(update);
+    const now = [el, ...el.children];
+    if (now.length === seen.current.length && now.every((c, i) => c === seen.current[i])) return;
+    ro.current.disconnect();
+    for (const c of now) ro.current.observe(c);
+    seen.current = now;
+  });
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
     el.addEventListener('scroll', update, { passive: true });
     const onWheel = (e: WheelEvent) => {
       if (el.scrollWidth <= el.clientWidth + 2) return;
@@ -40,7 +50,9 @@ export function ScrollStrip({ children, className = '', innerClassName = '', rol
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => {
-      ro.disconnect();
+      ro.current?.disconnect();
+      ro.current = null;
+      seen.current = [];
       el.removeEventListener('scroll', update);
       el.removeEventListener('wheel', onWheel);
     };

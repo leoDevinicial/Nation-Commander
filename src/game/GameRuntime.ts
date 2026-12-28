@@ -89,6 +89,8 @@ import { FACES_ROAD, roadFacing } from './render/roadFacing.ts';
 import { RocketPads } from './render/RocketPads.ts';
 import { SquadBatch } from './render/SquadBatch.ts';
 import { SolidBatch } from './render/SolidBatch.ts';
+import { DrawPool, poolSupported } from './render/drawPool.ts';
+import { LightBlock } from './render/lightBlock.ts';
 import { updateVisibleWorld } from './render/worldMatrices.ts';
 import './render/lightCost.ts';
 import { DirectDraw } from './render/directDraw.ts';
@@ -121,7 +123,7 @@ import { describeEvent, HaltNotices, springAlertText, worldAlertText } from './e
 import { useAppStore } from '../state/useAppStore.ts';
 import { countryName } from '../../shared/data/countries.ts';
 import type { GraphicsProfile, ImageFx } from '../lib/graphics.ts';
-import { GRAPHICS_REVISION, isTouchDevice, prefersReducedMotion } from '../lib/graphics.ts';
+import { GRAPHICS_REVISION, isComputer, isTouchDevice, prefersReducedMotion } from '../lib/graphics.ts';
 import { TouchGestures, type TouchPoint } from './input/TouchGestures.ts';
 import { Kaics, probeCapabilities } from './perf/kaics.ts';
 import { KGPS_CONFIG, Kgps, localGainStore, localProfileStore } from './perf/kgps.ts';
@@ -230,6 +232,15 @@ interface Rehearsal {
 }
 /** Tropa fora do quadro: anima a cada 3 quadros. */
 const OFFSCREEN_ANIM_EVERY = 3;
+/** Interruptor de teste guardado no navegador (sem armazenamento, segue o padrão). */
+function localFlag(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 /** Um tipo de tropa por conjunto de materiais: o que o Baixo e o Equilibrado preparam na entrada (`prewarm`). */
 const WARM_LIGHT: ReadonlySet<UnitType> = new Set<UnitType>(['infantry', 'apc', 'tank', 'rocket_artillery', 'towed_artillery', 'sniper', 'machine_gun', 'frigate', 'fishing_boat']);
 /** Folga do corte (raio em volta da tropa): cobre o tamanho do modelo, a sombra comprida e o reflexo na água. */
@@ -709,8 +720,14 @@ export class GameRuntime {
     fogUniforms.uFogSize.value.set(W, H);
     this.setupScene(W, H);
     this.imageFx = opts.fx ?? { ao: opts.profile.ao, sunShafts: opts.profile.ultra, bloom: opts.profile.cinematic, grade: false, vignette: false, sharpen: false, tiltShift: false };
-    this.direct = new DirectDraw(this.renderer);
+    const poolFlag = localFlag('nc.perf.pool');
+    const computer = poolFlag !== 'off' && isComputer();
+    this.pool = computer && (poolFlag === 'on' || poolSupported(this.renderer)) ? new DrawPool(this.renderer) : null;
+    this.direct = new DirectDraw(this.renderer, computer ? LightBlock.create(this.renderer) : null);
+    this.squads = new SquadBatch(this.pool);
+    this.solids = new SolidBatch(this.pool);
     this.frameScene = new FrameScene(this.renderer, this.scene);
+    if (this.pool) this.frameScene.shapes = this.pool.shapes;
     this.postFx = this.makePostFx(this.imageFx);
     if (opts.profile.adaptiveExposure) this.exposure = new AdaptiveExposure(this.renderer, this.renderer.toneMappingExposure, this.phone !== null);
     if (opts.profile.envProbe) this.probe = opts.profile.cinematic ? new EnvironmentProbe(this.renderer, this.scene, 128, 1500) : new EnvironmentProbe(this.renderer, this.scene);
@@ -748,6 +765,7 @@ export class GameRuntime {
     this.scene.add(this.citizens.group);
     this.scene.add(this.squads.group);
     this.scene.add(this.solids.group);
+    if (this.pool) this.scene.add(this.pool.group);
     // matrizes de mundo uma vez por quadro (`cullUnits`), e não de novo em cada passe (reflexo, cena, medição)
     this.scene.matrixWorldAutoUpdate = false;
     this.scene.add(this.cargo.group);
@@ -3710,13 +3728,7 @@ export class GameRuntime {
       }
     };
     const heavy = this.opts.preset === 'high' || this.opts.preset === 'ultra' || this.opts.preset === 'ultraplus';
-    let off = false;
-    try {
-      off = localStorage.getItem('nc.perf.prewarm') === 'off';
-    } catch {
-      // sem armazenamento: segue o padrão
-    }
-    if (off) return;
+    if (localFlag('nc.perf.prewarm') === 'off') return;
     const models = new THREE.Group();
     models.name = 'prewarm-models';
     models.visible = false;
@@ -4266,10 +4278,12 @@ export class GameRuntime {
   /** Ataques recentes às nossas forças (03/11): o minimapa pulsa em vermelho no lugar por alguns segundos. */
   readonly attackPings: { x: number; y: number; at: number }[] = [];
 
+  /** No computador, os lotes de um material saem numa chamada só (`drawPool.ts`, 28/12); no celular fica como era. */
+  private readonly pool: DrawPool | null;
   /** Esquadras de toda a cena, em lote. */
-  private readonly squads = new SquadBatch();
+  private readonly squads: SquadBatch;
   /** Veículos, navios e prédios de toda a cena, em lote (25/12). */
-  private readonly solids = new SolidBatch();
+  private readonly solids: SolidBatch;
   private readonly sunVec = new THREE.Vector3();
   private readonly viewM = new THREE.Matrix4();
   private readonly viewFrustum = new THREE.Frustum();
@@ -4319,15 +4333,18 @@ export class GameRuntime {
       // as placas, transparentes, passam pelo primeiro desenho junto
       for (const p of this.plates) p.mesh.visible = true;
     }
+    // cidadãos, recrutas, guarnições e trânsito: já vêm em lotes próprios; no poço, saem junto com o resto
+    if (this.pool) for (const g of [this.citizens.group, this.towedCrew.group, this.traffic.group]) solids.add(g);
     // prédios: só os que o quadro alcança; os de fora seguem com o desenho próprio, porque a sombra ou o reflexo deles
     // ainda pode aparecer e cada passe recorta os seus
     for (const { visual: v } of this.buildings.values()) {
       this.viewSphere.center.copy(v.group.position);
       this.viewSphere.radius = Math.max(v.footprint, v.roofHeight);
-      v.toBatch(this.viewFrustum.intersectsSphere(this.viewSphere) ? solids : null);
+      v.toBatch(this.viewFrustum.intersectsSphere(this.viewSphere) ? solids : null, this.pool ? solids : null);
     }
     batch.end();
     solids.end();
+    this.pool?.end();
   }
 
   minimapData() {
@@ -7339,6 +7356,7 @@ export class GameRuntime {
     this.citizens.dispose();
     this.squads.dispose();
     this.solids.dispose();
+    this.pool?.dispose();
     this.frameScene.dispose();
     this.exposure?.dispose();
     this.probe?.dispose();

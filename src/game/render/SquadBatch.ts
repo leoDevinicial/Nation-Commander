@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { DrapeData } from './drape.ts';
+import { DrawPool, type PoolLane } from './drawPool.ts';
 import { LaneBounds } from './laneBounds.ts';
 import { drapeDepthMaterial, unitPartMaterial } from './materials.ts';
 
@@ -142,15 +143,16 @@ class Lane {
 export class SquadBatch {
   readonly group = new THREE.Group();
   /** Por geometria da peça e material. */
-  private readonly lanes = new Map<THREE.BufferGeometry, Map<THREE.Material, Lane>>();
+  private readonly lanes = new Map<THREE.BufferGeometry, Map<THREE.Material, Lane | PoolLane>>();
   /** Os mesmos lotes em fila: a volta de cada quadro não passa pelos mapas. */
-  private readonly all: Lane[] = [];
+  private readonly all: (Lane | PoolLane)[] = [];
 
-  constructor() {
+  /** Com `pool` (computador, `drawPool.ts`), as peças de um material saem numa chamada só; o pano dos trajes segue à parte. */
+  constructor(private readonly pool: DrawPool | null = null) {
     this.group.name = 'squads';
   }
 
-  private lane(mesh: THREE.InstancedMesh, era: number): Lane {
+  private lane(mesh: THREE.InstancedMesh, era: number): Lane | PoolLane {
     let by = this.lanes.get(mesh.geometry);
     if (!by) this.lanes.set(mesh.geometry, (by = new Map()));
     const mat = mesh.material as THREE.Material;
@@ -158,10 +160,9 @@ export class SquadBatch {
     if (!l) {
       const part = !!mesh.userData.unitPart;
       const drape = !!mesh.geometry.getAttribute('aCloth');
-      by.set(
-        mat,
-        (l = new Lane(mesh.geometry, part ? unitPartMaterial(era, true, drape) : ((mesh.userData.drapeMaterial as THREE.Material | undefined) ?? mat), part, this.group)),
-      );
+      const own = part ? unitPartMaterial(era, true, drape) : ((mesh.userData.drapeMaterial as THREE.Material | undefined) ?? mat);
+      l = this.pool && !drape && DrawPool.fits(mesh.geometry, own) ? this.pool.lane(mesh.geometry, own, true, true, { part }) : new Lane(mesh.geometry, own, part, this.group);
+      by.set(mat, l);
       this.all.push(l);
     }
     return l;
@@ -184,7 +185,12 @@ export class SquadBatch {
   add(s: SquadSource): void {
     s.body.updateWorldMatrix(true, false);
     const w = s.body.matrixWorld.elements;
-    for (const m of s.meshes) if (m.count) this.lane(m, s.era).add(w, m.instanceMatrix.array, m.count, m.userData.drape as DrapeData | undefined);
+    for (const m of s.meshes) {
+      if (!m.count) continue;
+      const l = this.lane(m, s.era);
+      if (l instanceof Lane) l.add(w, m.instanceMatrix.array, m.count, m.userData.drape as DrapeData | undefined);
+      else l.addParts(w, m.instanceMatrix.array, m.count, REACH);
+    }
   }
 
   end(): void {
@@ -200,7 +206,7 @@ export class SquadBatch {
 
   /** As geometrias das peças são dos modelos (compartilhadas); aqui só saem os lotes. */
   dispose(): void {
-    for (const l of this.all) l.mesh.dispose();
+    for (const l of this.all) if (l instanceof Lane) l.mesh.dispose();
     this.all.length = 0;
     this.lanes.clear();
     this.group.clear();

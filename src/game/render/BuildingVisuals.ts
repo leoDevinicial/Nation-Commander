@@ -281,14 +281,16 @@ export class BuildingVisual {
   /**
    * Prédios iguais desenhados juntos (25/12): com `batch`, as peças do modelo entram no lote deste quadro; sem ele, voltam
    * a ser desenhadas por conta própria. O andaime e o guindaste também; a lavoura e o dano são únicos de cada prédio.
+   * `aside` (computador): prédio fora do quadro, que só a sombra e o reflexo alcançam, em lotes à parte.
    */
-  toBatch(batch: SolidBatch | null): void {
+  toBatch(batch: SolidBatch | null, aside: SolidBatch | null = null): void {
     for (const o of [this.model, this.scaffold, this.crane]) {
       if (!o) continue;
       if (batch) batch.add(o);
+      else if (aside) aside.add(o, true);
       else if (this.batched) SolidBatch.release(o);
     }
-    this.batched = batch !== null;
+    this.batched = (batch ?? aside) !== null;
   }
 
   /** Giro do modelo (a frente dele é +z) e o giro para onde ele está indo. */

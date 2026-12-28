@@ -172,7 +172,7 @@ export function withFog<T extends THREE.Material>(material: T, opts: EnhanceOpts
       shader.uniforms.uCloudStrength = cloudUniforms.uCloudStrength;
     }
     let vs = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vFogXZ;' + (weather || panes ? '\nvarying vec3 vObjPos;\nvarying vec3 vObjNormal;\n#ifdef OBJ_WORLD\nattribute vec4 aPartX;\nattribute vec4 aPartY;\nattribute vec4 aPartZ;\n#endif' : ''))
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFogXZ;' + (weather || panes ? '\nvarying vec3 vObjPos;\nvarying vec3 vObjNormal;\n#ifdef OBJ_WORLD\n#ifdef USE_BATCHING\nvec4 aPartX, aPartY, aPartZ;\n#else\nattribute vec4 aPartX;\nattribute vec4 aPartY;\nattribute vec4 aPartZ;\n#endif\n#endif' : ''))
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>

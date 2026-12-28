@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DrawPool, type PoolLane } from './drawPool.ts';
 import { LaneBounds } from './laneBounds.ts';
 
 /**
@@ -28,11 +29,12 @@ class Lane {
 
   constructor(
     readonly geo: THREE.BufferGeometry,
-    private readonly material: THREE.Material,
-    private readonly cast: boolean,
-    private readonly receive: boolean,
+    readonly material: THREE.Material,
+    readonly cast: boolean,
+    readonly receive: boolean,
     private readonly parent: THREE.Object3D,
     private readonly trash: THREE.InstancedMesh[],
+    readonly aside: boolean,
   ) {
     if (!geo.boundingSphere) geo.computeBoundingSphere();
     this.shape = geo.boundingSphere!;
@@ -121,22 +123,26 @@ export function batchable(o: THREE.Object3D): o is THREE.Mesh {
 
 export class SolidBatch {
   readonly group = new THREE.Group();
-  private readonly lanes = new Map<THREE.BufferGeometry, Lane[]>();
+  private readonly lanes = new Map<THREE.BufferGeometry, (Lane | PoolLane)[]>();
   /** Os mesmos lotes em fila: a volta de cada quadro não passa pelo mapa. */
-  private readonly all: Lane[] = [];
+  private readonly all: (Lane | PoolLane)[] = [];
   /** Lotes aposentados. Devolver um percorre todas as geometrias do jogo: um por quadro, nunca os 17 de um tanque de uma vez. */
   private readonly trash: THREE.InstancedMesh[] = [];
 
-  constructor() {
+  /** Com `pool` (computador, `drawPool.ts`), os lotes de um material saem numa chamada só. */
+  constructor(private readonly pool: DrawPool | null = null) {
     this.group.name = 'solids';
   }
 
-  private lane(m: THREE.Mesh): Lane {
+  private lane(m: THREE.Mesh, aside = false): Lane | PoolLane {
     const mat = m.material as THREE.Material;
     let by = this.lanes.get(m.geometry);
     if (!by) this.lanes.set(m.geometry, (by = []));
-    for (const l of by) if (l.mesh.material === mat && l.mesh.castShadow === m.castShadow && l.mesh.receiveShadow === m.receiveShadow) return l;
-    const l = new Lane(m.geometry, mat, m.castShadow, m.receiveShadow, this.group, this.trash);
+    for (const l of by) if (l.material === mat && l.cast === m.castShadow && l.receive === m.receiveShadow && l.aside === aside) return l;
+    const l =
+      this.pool && DrawPool.fits(m.geometry, mat)
+        ? this.pool.lane(m.geometry, mat, m.castShadow, m.receiveShadow, { aside })
+        : new Lane(m.geometry, mat, m.castShadow, m.receiveShadow, this.group, this.trash, aside);
     by.push(l);
     this.all.push(l);
     return l;
@@ -158,17 +164,20 @@ export class SolidBatch {
     }
   }
 
-  /** Peças visíveis de `o` e dos filhos, com as matrizes de mundo já atualizadas neste quadro. */
-  add(o: THREE.Object3D): void {
+  /**
+   * Peças visíveis de `o` e dos filhos, com as matrizes de mundo já atualizadas neste quadro. `aside`: objeto fora do quadro, num
+   * lote à parte, para a câmera do jogo descartar o lote inteiro.
+   */
+  add(o: THREE.Object3D, aside = false): void {
     if (!o.visible) return;
     if ((o as THREE.Mesh).isMesh) {
       if (batchable(o)) {
         o.layers.mask = 0;
-        this.put(o);
+        this.put(o, aside);
       } else if (o.layers.mask === 0) o.layers.mask = 1;
     }
     const c = o.children;
-    for (let i = 0; i < c.length; i++) this.add(c[i]!);
+    for (let i = 0; i < c.length; i++) this.add(c[i]!, aside);
   }
 
   /** Devolve as peças de `o` ao desenho próprio (prédio que saiu do quadro ou que vai desabar). */
@@ -177,12 +186,12 @@ export class SolidBatch {
     for (const c of o.children) SolidBatch.release(c);
   }
 
-  private put(m: THREE.Mesh): void {
+  private put(m: THREE.Mesh, aside: boolean): void {
     const w = m.matrixWorld.elements;
     const inst = m as THREE.InstancedMesh;
     const n = inst.isInstancedMesh ? inst.count : 1;
     if (!n) return;
-    const l = this.lane(m);
+    const l = this.lane(m, aside);
     l.reserve(n);
     let o = l.used * 16;
     l.used += n;

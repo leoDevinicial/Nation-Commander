@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { LightBlock } from './lightBlock.ts';
 
 /**
  * Desenho direto (28/12). Numa batalha no Ultra+ são mais de mil chamadas de desenho por quadro, e quase todas são malhas vizinhas
@@ -174,15 +175,30 @@ export class DirectDraw {
   };
   private readonly byGeometry = new WeakMap<THREE.BufferGeometry, Set<object>>();
 
-  constructor(renderer: THREE.WebGLRenderer) {
+  constructor(renderer: THREE.WebGLRenderer, lights: LightBlock | null = null) {
     const r = renderer as unknown as Internals;
     const gl = renderer.getContext() as WebGL2RenderingContext;
-    const three = r.renderBufferDirect;
+    const plain = r.renderBufferDirect;
+    // as luzes pontuais desta câmera vão para o bloco no primeiro material iluminado de cada desenho de cena
+    let lit = lights === null;
+    const light = (p: MaterialState): boolean => {
+      const points = p.needsLights ? (p.uniforms as { pointLights?: { value: Parameters<LightBlock['write']>[0] } } | undefined)?.pointLights?.value : undefined;
+      if (points) lights!.write(points);
+      return points !== undefined;
+    };
+    const three: Direct = (camera, scene, geometry, material, object, group) => {
+      if (lit) return plain(camera, scene, geometry, material, object, group);
+      const p = r.properties.get(material);
+      lit = light(p);
+      plain(camera, scene, geometry, material, object, group);
+      // material que acabou de compilar: vale do próximo desenho em diante
+      if (!lit) lit = light(p);
+    };
     const draw: Direct = (camera, scene, geometry, material, object, group) => {
       if (!this.enabled) return three(camera, scene, geometry, material, object, group);
       const o = object as THREE.InstancedMesh;
       const color = geometry.attributes.color;
-      const key = (renderer.getRenderTarget() === null ? 0 : 1) | (o.isInstancedMesh ? 2 : 0) | (o.instanceColor ? 4 : 0) | (color && color.itemSize === 4 ? 8 : 0) | (geometry.attributes.tangent ? 16 : 0);
+      const key = (renderer.getRenderTarget() === null ? 0 : 1) | (o.isInstancedMesh ? 2 : 0) | (o.instanceColor ? 4 : 0) | (color && color.itemSize === 4 ? 8 : 0) | (geometry.attributes.tangent ? 16 : 0) | ((object as unknown as { isBatchedMesh?: boolean }).isBatchedMesh ? 32 : 0);
       const p = r.properties.get(material);
       recall(p, key, material.version);
       three(camera, scene, geometry, material, object, group);
@@ -268,6 +284,7 @@ export class DirectDraw {
     // cada desenho de cena recomeça do zero: alvo, luzes e tom podem ser outros
     r.render = (scene, camera) => {
       this.settle(gl);
+      lit = lights === null;
       try {
         render.call(renderer, scene, camera);
       } finally {

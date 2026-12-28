@@ -29,5 +29,9 @@ export function updateVisibleWorld(o: THREE.Object3D, force = false): void {
     force = true;
   }
   const kids = o.children;
-  for (let i = 0; i < kids.length; i++) updateVisibleWorld(kids[i]!, force);
+  for (let i = 0; i < kids.length; i++) {
+    const k = kids[i]!;
+    if (k.visible) updateVisibleWorld(k, force);
+    else if (!k.matrixWorldNeedsUpdate) k.matrixWorldNeedsUpdate = true;
+  }
 }

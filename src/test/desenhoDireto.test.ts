@@ -225,7 +225,11 @@ describe('listas por câmera', () => {
         renderer.render(scene, camera);
       });
       const [mine, all, again] = seen.map((x) => x[1]);
-      expect(all).toHaveLength(120);
+      // os lotes com zero peças não têm o que desenhar (28/12, 3.8.0)
+      const full = scene.children.filter((o) => (o as THREE.InstancedMesh).count !== 0);
+      expect(full.length).toBeGreaterThan(100);
+      expect(new Set(all)).toEqual(new Set(full));
+      expect(all).toHaveLength(full.length);
       const inView = all!.filter((o) => frustum.intersectsObject(o as THREE.Mesh));
       expect(inView.length).toBeGreaterThan(20);
       expect(inView.length).toBeLessThan(115);
@@ -236,7 +240,7 @@ describe('listas por câmera', () => {
     seen.length = 0;
     frame.collect(camera);
     frame.run(() => renderer.render(scene, mirror));
-    expect(seen[0]![1]).toHaveLength(20);
+    expect(seen[0]![1]).toHaveLength(scene.children.filter((o) => (o as THREE.InstancedMesh).count !== 0).length);
   });
 });
 

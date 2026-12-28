@@ -18,7 +18,7 @@ import { batchable, MIN_RUN, QuadBatch } from './QuadBatch.ts';
  */
 type Pass = 'all' | 'solid' | 'casters' | 'flat';
 const PASSES = ['solid', 'casters', 'flat'] as const;
-type Drawable = THREE.Object3D & { isMesh?: boolean; isLine?: boolean; isPoints?: boolean; isSprite?: boolean; isLight?: boolean; isGroup?: boolean; isInstancedMesh?: boolean; geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[]; boundingSphere?: THREE.Sphere | null; instanceColor?: unknown; sortSphere?: THREE.Sphere };
+type Drawable = THREE.Object3D & { isMesh?: boolean; isLine?: boolean; isPoints?: boolean; isSprite?: boolean; isLight?: boolean; isGroup?: boolean; isInstancedMesh?: boolean; isBatchedMesh?: boolean; geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[]; boundingSphere?: THREE.Sphere | null; instanceColor?: unknown; count?: number; sortSphere?: THREE.Sphere; shaped?: boolean };
 
 interface Item {
   o: Drawable;
@@ -67,6 +67,12 @@ function unseen(o: Drawable, m: THREE.Material): boolean {
   return (k.isSpriteMaterial === true || k.isMeshBasicMaterial === true || k.isLineBasicMaterial === true) && (m.blending === THREE.NormalBlending || m.blending === THREE.AdditiveBlending);
 }
 
+/** Lote vazio neste quadro. */
+function empty(o: Drawable): boolean {
+  if (o.onBeforeRender !== noRender) return false;
+  return o.isInstancedMesh ? o.count === 0 : (o.geometry as THREE.InstancedBufferGeometry).instanceCount === 0 || o.geometry.drawRange.count === 0;
+}
+
 export class FrameScene {
   readonly quads = new QuadBatch();
   private readonly lists: Record<Pass, THREE.Object3D[]> = { all: [], solid: [], casters: [], flat: [] };
@@ -85,9 +91,9 @@ export class FrameScene {
   private whole = false;
   private readonly bags = { view: new Bag<THREE.Object3D>(), all: new Bag<THREE.Object3D>(), solid: new Bag<THREE.Object3D>(), casters: new Bag<THREE.Object3D>(), flat: new Bag<THREE.Object3D>() };
   private readonly plain: Record<'solid' | 'casters' | 'flat', Bag<THREE.Object3D>[]> = {
-    solid: [new Bag(), new Bag(), new Bag()],
-    casters: [new Bag(), new Bag(), new Bag()],
-    flat: [new Bag(), new Bag(), new Bag()],
+    solid: [new Bag(), new Bag(), new Bag(), new Bag()],
+    casters: [new Bag(), new Bag(), new Bag(), new Bag()],
+    flat: [new Bag(), new Bag(), new Bag(), new Bag()],
   };
   /** Objetos desenháveis com filhos: durante os passes, os filhos (já nas listas) ficam de fora. */
   private readonly nested: { o: THREE.Object3D; kids: THREE.Object3D[] }[] = [];
@@ -100,6 +106,8 @@ export class FrameScene {
   private camera: THREE.Camera | null = null;
   /** Sobe a cada mapa de sombra redesenhado (o passe do sol reaproveita o mapa). */
   shadowVersion = 0;
+  /** Malhas de forma do poço (`DrawPool.shapes`): entram nos passes que só olham a forma. */
+  shapes: readonly THREE.Mesh[] = [];
   /** Os passes contam como um quadro só para o three.js: ele envia os dados de cada geometria uma vez, e não em cada passe. */
   private readonly frameNumber: FrameNumber;
 
@@ -150,7 +158,7 @@ export class FrameScene {
     it.o = o;
     it.order = o.renderOrder;
     it.material = (m as unknown as { id: number }).id;
-    it.variant = o.isInstancedMesh ? 2 : 0;
+    it.variant = o.isBatchedMesh ? 3 : o.isInstancedMesh ? 2 : 0;
     it.id = o.id;
     it.quad = quad;
     // a mesma profundidade que o three.js usa para ordenar
@@ -201,7 +209,12 @@ export class FrameScene {
         }
       }
     }
-    for (let i = 0; i < kids.length; i++) this.visit(kids[i] as Drawable, overlay);
+    for (let i = 0; i < kids.length; i++) {
+      const k = kids[i] as Drawable;
+      // escondido, ou peça sem filhos que já saiu num lote: mais da metade da árvore, sem entrar em cada um
+      if (!k.visible || (k.layers.mask === 0 && k.children.length === 0)) continue;
+      this.visit(k, overlay);
+    }
   }
 
   /** Põe o objeto nas listas; devolve se ele é camada sobreposta (os filhos também ficam fora da oclusão). */
@@ -211,12 +224,16 @@ export class FrameScene {
     if (!m) return false;
     const over = overlay || (!multi && !m.depthWrite) || !o.isMesh;
     if (!multi && (!m.visible || unseen(o, m))) return over;
+    // lote sem nenhuma peça agora (foguetes, aves, anéis): o three.js trocaria de programa só para desenhar zero
+    if (empty(o)) return over;
     // material transparente (ou lista deles) depois dos sólidos, do fundo para a frente
     const clear = !multi && m.transparent;
     const it = this.item(o, m, clear && batchable(o));
     (clear ? this.clear : this.inside ? this.opaque : this.aside).add(it);
-    // três levas: comum, instanciada e instanciada com cor (cada uma é uma variante do material do passe)
-    const k = !o.isInstancedMesh ? 0 : o.instanceColor ? 2 : 1;
+    // quatro levas: comum, instanciada, instanciada com cor e poço (cada uma é uma variante do material do passe)
+    // a forma das peças do poço vai por `shapes`, sem separar por material
+    if (o.shaped) return over;
+    const k = o.isBatchedMesh ? 3 : !o.isInstancedMesh ? 0 : o.instanceColor ? 2 : 1;
     if (!over) {
       if (this.inside) this.plain.solid[k]!.add(o);
       if (!o.castShadow) this.plain.flat[k]!.add(o);
@@ -236,6 +253,11 @@ export class FrameScene {
     for (const p of PASSES) for (const l of this.plain[p]) l.n = 0;
     const top = this.scene.children;
     for (let i = 0; i < top.length; i++) this.visit(top[i] as Drawable, false);
+    for (const m of this.shapes) {
+      if (!m.visible) continue;
+      this.plain.solid[3]!.add(m);
+      this.plain[m.castShadow ? 'casters' : 'flat'][3]!.add(m);
+    }
     // vizinhos que cabem num lote viram um desenho só
     const clear = this.clear.end().sort(byDepth);
     for (const it of clear) this.ordered.add(it.o);

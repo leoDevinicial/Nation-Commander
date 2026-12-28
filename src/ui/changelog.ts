@@ -1,6 +1,17 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.8.0',
+    date: '28/12/2026',
+    title: 'PC Update',
+    items: [
+      "No computador, peças diferentes de tropas, veículos e prédios agora são desenhadas juntas: numa batalha grande, a placa de vídeo recebe cerca de um terço dos comandos de antes.",
+      "O jogo usa menos processador em cada quadro, principalmente em partidas longas e cheias. Imagem, resolução, efeitos e física são os mesmos.",
+      "Sombras e luzes de explosões e incêndios também ficaram mais leves para o computador, sem mudar o que aparece na tela.",
+      "Menos engasgos na entrada da partida e quando a barra de recursos se atualiza.",
+    ],
+  },
+  {
     version: '3.7.0',
     date: '28/12/2026',
     title: 'Mobile Update',
