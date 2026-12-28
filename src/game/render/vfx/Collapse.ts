@@ -13,8 +13,8 @@ import type { RubbleField } from './RubbleField.ts';
  */
 
 /** Quanto tempo a ruína fica (s) e quanto leva para afundar no fim. */
-export const RUIN_LIFE = 150;
-const RUIN_SINK = 4;
+export const RUIN_LIFE = 95;
+const RUIN_SINK = 5;
 
 export interface CollapseOptions {
   /** Plataforma no mar (3.6.0): afunda sem deixar ruína. */

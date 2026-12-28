@@ -5410,6 +5410,7 @@ export const EN: Dict = {
   "Selecionar todas as suas tropas de terra": "Select all your land troops",
   "Produzir um zepelim não congela mais o jogo: a imagem dele já fica pronta na entrada da partida.": "Producing a zeppelin no longer freezes the game: its graphics are now ready when the match starts.",
   "Escolher um prédio para construir e ver a obra aparecer pela primeira vez também não trava mais.": "Choosing a building and seeing its construction appear for the first time no longer stutters either.",
+  "As ruínas dos prédios destruídos somem mais cedo: ficam cerca de um minuto e meio no mapa, em vez de dois e meio, e afundam aos poucos.": "The ruins of destroyed buildings disappear sooner: they stay on the map for about a minute and a half instead of two and a half, and sink away gradually.",
   "PC Update": "PC Update",
   "No computador, peças diferentes de tropas, veículos e prédios agora são desenhadas juntas: numa batalha grande, a placa de vídeo recebe cerca de um terço dos comandos de antes.": "On computers, different parts of troops, vehicles and buildings are now drawn together: in a big battle, the graphics card receives about a third of the commands it used to.",
   "O jogo usa menos processador em cada quadro, principalmente em partidas longas e cheias. Imagem, resolução, efeitos e física são os mesmos.": "The game uses less processor time in every frame, especially in long, crowded matches. Image, resolution, effects and physics are the same.",

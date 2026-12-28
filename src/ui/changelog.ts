@@ -1,6 +1,13 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.8.2',
+    date: '28/12/2026',
+    items: [
+      "As ruínas dos prédios destruídos somem mais cedo: ficam cerca de um minuto e meio no mapa, em vez de dois e meio, e afundam aos poucos.",
+    ],
+  },
+  {
     version: '3.8.1',
     date: '28/12/2026',
     items: [

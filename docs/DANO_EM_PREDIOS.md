@@ -47,7 +47,7 @@ O prédio pronto que cai (evento `destroyed`) não some mais: `render/vfx/Collap
 (`BuildingVisual.detachForCollapse`), treme, tomba para o lado de onde veio o último golpe (pivô na base), afunda e achata em
 2–3 s, solta pedaços com a cor do próprio prédio (`paletteOf`) e levanta poeira em três ondas. No lugar fica uma ruína
 determinística (`ruinGeometry`: chão queimado, monte de entulho, tocos de parede de topo serrilhado e ferragem; menos de 3 mil
-triângulos) por 150 s, que afunda e some; obra nova no lugar a remove na hora. Só visual; teste em `src/test/destruicao.test.ts`.
+triângulos) por 95 s (150 s até a 3.8.1; o fogo do rescaldo sempre acaba antes), que afunda em 5 s e some; obra nova no lugar a remove na hora. Só visual; teste em `src/test/destruicao.test.ts`.
 
 ## 7. Apoio real dos pedaços e queda com peso (16/12, 1.8.32)
 **Blocos no ar.** O apoio dos pedaços era uma caixa invisível em 42% do lado do prédio a 85% da altura do tipo: no QG

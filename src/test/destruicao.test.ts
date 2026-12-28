@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { RubbleField } from "../game/render/vfx/RubbleField.ts";
-import { BuildingCollapse, ruinGeometry } from "../game/render/vfx/Collapse.ts";
+import { BuildingCollapse, RUIN_LIFE, ruinGeometry } from "../game/render/vfx/Collapse.ts";
+import { EXPLOSIONS } from "../game/render/vfx/explosions.ts";
 import { rngOf } from "../game/render/buildingDamage.ts";
 import { SurfaceField } from "../game/render/vfx/surfaceField.ts";
 
@@ -117,6 +118,23 @@ describe("desabamento", () => {
     });
     return { c, model, rubble, dust };
   }
+
+  it("a ruína afunda aos poucos, some em cerca de um minuto e meio e o fogo do rescaldo acaba antes", () => {
+    const { c } = scene(0);
+    let t = 0;
+    let steps = 0;
+    let last = 0;
+    while (c.update(0.1) && t < 300) {
+      t += 0.1;
+      const y = Math.min(...c.group.children.map((o) => o.position.y));
+      if (t > 10 && y < last - 1e-4) steps++;
+      if (t > 10) last = y;
+    }
+    expect(t).toBeGreaterThan(80);
+    expect(t).toBeLessThan(105);
+    expect(steps).toBeGreaterThan(30);
+    for (const e of Object.values(EXPLOSIONS)) if (e?.residual?.fire === "ruin") expect(e.residual.life * 1.15).toBeLessThan(RUIN_LIFE);
+  });
 
   it("tomba para o lado do impacto, afunda, solta pedaços e poeira e deixa a ruína", () => {
     const { c, model, rubble, dust } = scene(0);

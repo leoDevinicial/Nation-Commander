@@ -370,7 +370,7 @@ export const EXPLOSIONS: Record<string, ExplosionPreset> = {
     debris: { n: 36, speed: [2.5, 7], up: [5.5, 12], size: [0.14, 0.38], life: [1.6, 2.8], tone: 0.34, tint: BRICKDUST },
     sparks: { n: 26, speed: [3, 8], up: [4, 10], life: [0.8, 1.6], size: 0.14 },
     light: { color: '#ff9040', peak: 210, range: 22, life: 1.5, y: 2 },
-    residual: { fire: 'ruin', life: 90, size: 4.5 },
+    residual: { fire: 'ruin', life: 75, size: 4.5 },
     scorch: 2.9,
     big: true,
     heat: { strength: 0.9, life: 7, radius: 3.2 },
