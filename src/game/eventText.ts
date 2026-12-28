@@ -24,6 +24,29 @@ function specLabel(type: BuildingType, spec: SpecId): string {
   return def ? specText(type, def, isGreatWarMatch()).label : spec;
 }
 
+/**
+ * Avisos de produção parada sem repetição (28/12): um armazém no limite enche e esvazia a cada gasto, e cada volta era um
+ * aviso novo. O mesmo motivo no mesmo tipo de construção só avisa de novo depois de `HALT_REPEAT_MIN`; armazém cheio também
+ * espera entre tipos diferentes. O painel da construção e a barra de recursos continuam mostrando o estado na hora.
+ */
+export const HALT_REPEAT_MIN = { storage_full: 10, other: 4, storageGap: 3 };
+
+export class HaltNotices {
+  private readonly last = new Map<string, number>();
+
+  /** Já avisado há pouco? Se não, conta como avisado agora. */
+  muted(e: { tick: number; buildingType: BuildingType; reason: BuildingStatus }): boolean {
+    const min = 60 * TICK_RATE;
+    const full = e.reason === 'storage_full';
+    const key = `${e.reason}:${e.buildingType}`;
+    const within = (k: string, minutes: number) => e.tick - (this.last.get(k) ?? -Infinity) < minutes * min;
+    if (within(key, full ? HALT_REPEAT_MIN.storage_full : HALT_REPEAT_MIN.other) || (full && within('storage', HALT_REPEAT_MIN.storageGap))) return true;
+    this.last.set(key, e.tick);
+    if (full) this.last.set('storage', e.tick);
+    return false;
+  }
+}
+
 /** Mensagens do painel de eventos, derivadas exclusivamente de eventos da simulação. */
 export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone: 'info' | 'good' | 'warn' | 'bad' } | null {
   switch (e.type) {

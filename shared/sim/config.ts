@@ -1473,7 +1473,7 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     upkeep: { supplies: 0.05 },
     buildable: true,
     process: { from: 'oil', to: 'fuel', rate: 0.6, supplies: 0.35 },
-    description: 'Cadeia produtiva: com trabalhadores, transforma petróleo em combustível (0,6/s) e ainda rende 0,35 suprimento/s. O combustível substitui o petróleo na produção de veículos e aeronaves (cada unidade poupa 2 de petróleo). Alvo estratégico.',
+    description: 'Cadeia produtiva: com trabalhadores, transforma petróleo em combustível (0,6/s) e ainda rende 0,35 suprimento/s. O combustível substitui o petróleo na produção de veículos e aeronaves (cada unidade poupa 2 de petróleo). Alvo estratégico. Também pode gerar até 30 de energia, queimando óleo no lugar de refinar.',
   },
   steel_mill: {
     ...NONE,

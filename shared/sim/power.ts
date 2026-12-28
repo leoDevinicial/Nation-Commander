@@ -42,6 +42,15 @@ export const POWER_GEN: Partial<Record<BuildingType, { gen: number; source: Powe
 };
 
 /**
+ * Refinaria gerando energia (28/12): o jogador escolhe entre refinar e queimar óleo na caldeira. Com os postos cheios gera
+ * `gen`; a plena carga queima `oil` de petróleo por segundo, com o Combustível já refinado saindo primeiro (cada um vale 2).
+ */
+export const REFINERY_POWER = { gen: 30, oil: 0.5 } as const;
+
+/** Faz parte da malha como fonte: Centro de Comando, usina ou refinaria gerando energia. */
+export const isPowerHub = (b: { type: BuildingType; generating?: boolean }): boolean => b.type === 'hq' || !!POWER_GEN[b.type] || !!b.generating;
+
+/**
  * Consumo (unidades de energia, na era 1) das construções. `stops`: para por completo sem energia. `slows`: rende
  * 75% no escuro (as coletas, `POWER_DARK_RATE`). As demais (moradias, depósitos, serviços) não param, mas entram na conta da rede, e
  * moradias no escuro pesam na aprovação.

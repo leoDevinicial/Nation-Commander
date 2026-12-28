@@ -66,10 +66,10 @@ import { countryName } from '../../../shared/data/countries.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { buildingEffects, formatUsd as usdShort, maxLevelOf, specDef, upgradeTrack } from '../../../shared/sim/upgrades.ts';
 import { effectiveEra, effectiveMilitaryResearch, effectivePopCap, effectiveTechs, isSandboxMatch, timeText } from '../../state/sandbox.ts';
-import { buildingName, buildingText, isGreatWarMatch, militaryResearchText, specText, unitText, unlockedBy, useGreatWarMatch, unitName } from '../epoch/arsenal.ts';
+import { buildingName, buildingText, isGreatWarMatch, militaryResearchText, specText, unitDamage, unitText, unlockedBy, useGreatWarMatch, unitName } from '../epoch/arsenal.ts';
 import { isAirfield } from '../../../shared/sim/air.ts';
 import { BUILDING_ERA, ERAS, NEVER, UNIT_ERA, buildingEra, unitEra, eraPhrase, eraTitle, type Era } from '../../../shared/sim/eras.ts';
-import { POWER_GEN, POWER_USE, powerUse } from '../../../shared/sim/power.ts';
+import { POWER_GEN, POWER_USE, powerUse, REFINERY_POWER } from '../../../shared/sim/power.ts';
 import { MARKET, MARKET_RESOURCES, marketPrice, marketQuote, marketBuyPrice, marketBuyQuote } from '../../../shared/sim/market.ts';
 
 const EMPTY_TECHS: readonly string[] = [];
@@ -932,7 +932,7 @@ function ProduceButtons({ runtime, b }: { runtime: GameRuntime; b: SelectedBuild
             hotkey={def.hotkey}
             label={unitName(u)}
             onRun={() => runtime.produce(u)}
-            title={`${unitText(u, epoch).label} — ${unitText(u, epoch).description}\nTripulação: ${recruitsFor(u)} recruta${recruitsFor(u) > 1 ? "s" : ""}${def.carrierFighters ? ` (com ${def.carrierFighters} pilotos)` : ""} (reserva: ${recruits})${def.cargo ? ` · Leva ${def.cargo.infantry} a pé${def.cargo.vehicles ? ` e ${def.cargo.vehicles} veículos` : ""}` : ""} · Tempo: ${timeText(def.buildSeconds)} · Vida: ${def.maxHp} · Dano: ${def.weapon.damage} · Alcance: ${def.weapon.range} · Visão: ${def.sight}${counterText(u)}`}
+            title={`${unitText(u, epoch).label} — ${unitText(u, epoch).description}\nTripulação: ${recruitsFor(u)} recruta${recruitsFor(u) > 1 ? "s" : ""}${def.carrierFighters ? ` (com ${def.carrierFighters} pilotos)` : ""} (reserva: ${recruits})${def.cargo ? ` · Leva ${def.cargo.infantry} a pé${def.cargo.vehicles ? ` e ${def.cargo.vehicles} veículos` : ""}` : ""} · Tempo: ${timeText(def.buildSeconds)} · Vida: ${def.maxHp} · Dano: ${unitDamage(u, epoch)} · Alcance: ${def.weapon.range} · Visão: ${def.sight}${counterText(u)}`}
           />
         );
       })}
@@ -1592,6 +1592,29 @@ function PowerUseLine({ b }: { b: { type: BuildingType; owner: number; unpowered
   );
 }
 
+/** Refinaria (28/12): refinar petróleo ou queimar óleo para gerar energia. */
+function RefineryMode({ b, runtime }: { b: { id: number; owner: number; generating?: true; gen?: number }; runtime: GameRuntime }) {
+  const powered = useHudStore((s) => !!s.players.find((p) => p.slot === s.mySlot)?.power);
+  if (!powered || b.owner !== useHudStore.getState().mySlot) return null;
+  const on = !!b.generating;
+  const set = (v: boolean) => v !== on && runtime.send({ type: 'refinery_power', buildingId: b.id, on: v });
+  return (
+    <div className="mt-1" title={`Gerando energia, a refinaria deixa de refinar e queima até ${String(REFINERY_POWER.oil * 60)} de petróleo por minuto, conforme o consumo da rede. O Combustível já refinado sai primeiro.`}>
+      <div className="flex gap-1.5" role="group" aria-label="Função da refinaria">
+        <button className={`btn min-h-7 flex-1 px-2 py-0 text-xs ${on ? '' : 'btn-primary'}`} aria-pressed={!on} onClick={() => set(false)}>
+          Refinar
+        </button>
+        <button className={`btn min-h-7 flex-1 px-2 py-0 text-xs ${on ? 'btn-primary' : ''}`} aria-pressed={on} onClick={() => set(true)}>
+          <Zap size={12} aria-hidden /> Gerar energia
+        </button>
+      </div>
+      <div className={`mt-0.5 text-[11px] ${on ? 'text-signal-green' : 'text-ink-400'}`}>
+        {on ? `Gerando ${Math.round(b.gen ?? 0)} de energia` : `Pode gerar até ${REFINERY_POWER.gen} de energia queimando óleo`}
+      </div>
+    </div>
+  );
+}
+
 function CaravanInfo({ cityId }: { cityId: number }) {
   const c = useHudStore((s) => s.caravans.find((x) => x.cityId === cityId));
   if (!c) return <div className="text-[11px] text-ink-400">
@@ -1804,7 +1827,8 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
             .join(' · ')}
         </div>
       )}
-      {done && POWER_USE[b.type] && <PowerUseLine b={b} />}
+      {done && POWER_USE[b.type] && !b.generating && <PowerUseLine b={b} />}
+      {done && b.type === 'refinery' && <RefineryMode b={b} runtime={runtime} />}
       {done && def.gather && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-signal-green">
           <ResourceIcon type={def.gather.resource} />+{b.rate.toFixed(2)} {RESOURCE_LABELS[def.gather.resource].toLowerCase()}/s

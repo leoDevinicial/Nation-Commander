@@ -64,6 +64,9 @@ export interface SelectedBuildingInfo {
   rate: number;
   /** Produção ligada por estrada ao QG ou a uma prefeitura (null: não se aplica). */
   roadLinked: boolean | null;
+  /** Refinaria gerando energia e quanto gera agora (28/12). */
+  generating?: true;
+  gen?: number;
   /** Na área da estátua dos fundadores que favorece este edifício (10/12). */
   honored?: boolean;
   stored: number | null;

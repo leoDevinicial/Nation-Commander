@@ -195,6 +195,8 @@ export interface Building {
   fallenUntil?: number;
   /** Usina sabotada por um espião até este tick (23/11): não gera. */
   sabotagedUntil?: number;
+  /** Refinaria queimando óleo para gerar energia em vez de refinar (28/12, `REFINERY_POWER`). */
+  generating?: boolean;
   /** Nível de melhoria (1 = como construído) e especialização (Fase 4). */
   level: number;
   /**

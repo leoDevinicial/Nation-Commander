@@ -100,7 +100,7 @@ import { BUILDING_SOLID_HEIGHT } from '../../shared/sim/buildingHeights.ts';
 import { AmbientLife } from './render/AmbientLife.ts';
 import { CityTraffic } from './render/CityTraffic.ts';
 import { mountainDepth, reliefHeight } from './render/relief.ts';
-import { POWER, POWER_GEN, POWER_USE } from '../../shared/sim/power.ts';
+import { isPowerHub, POWER, POWER_GEN, POWER_USE } from '../../shared/sim/power.ts';
 import { WeatherSystem } from './render/Weather.ts';
 import { CLIMATE_LABELS, dayLight, matchClimate } from '../../shared/sim/climate.ts';
 import { AirLayer, disposeAirModels, missilePoint } from './render/AirLayer.ts';
@@ -113,7 +113,7 @@ import { PRODUCTION_SOUND, ENGINE_CLASSES, audio, spatialMix, type CombatSound, 
 import { useSettingsStore } from '../state/useSettingsStore.ts';
 import { AdaptiveExposure, EnvironmentProbe, ShadowFollow } from './render/Lighting.ts';
 import { springCenter, springGap } from '../../shared/sim/spring.ts';
-import { describeEvent, springAlertText, worldAlertText } from './eventText.ts';
+import { describeEvent, HaltNotices, springAlertText, worldAlertText } from './eventText.ts';
 import { useAppStore } from '../state/useAppStore.ts';
 import { countryName } from '../../shared/data/countries.ts';
 import type { GraphicsProfile, ImageFx } from '../lib/graphics.ts';
@@ -1810,7 +1810,7 @@ export class GameRuntime {
    * Alerta de apagão (23/11): o que fazer na rede com falta. A usina mais forte que o país já pode erguer (solar, eólica
    * ou térmica) e o parque eólico ou a usina solar dessa rede que ainda sobe de nível, se houver.
    */
-  powerFix(net: { cx: number; cy: number }): { build: BuildingType | null; upgrade: number | null; city: string | null } {
+  powerFix(net: { cx: number; cy: number }): { build: BuildingType | null; upgrade: number | null; refinery: number | null; city: string | null } {
     const techs = this.myTechs();
     const me = this.snapshot?.players.find((p) => p.slot === this.mySlot);
     const era = effectiveEra(me);
@@ -1818,11 +1818,18 @@ export class GameRuntime {
     const build = (['solar_farm', 'wind_farm', 'coal_plant'] as BuildingType[]).find(can) ?? null;
     let upgrade: number | null = null;
     let city: string | null = null;
+    // refinaria pronta ainda refinando: pode passar a gerar energia para esta rede (28/12)
+    let refinery: number | null = null;
+    let nearest = 30;
     let best = Infinity;
     let bestCity = Infinity;
     for (const { snap: b } of this.buildings.values()) {
       if (b.owner !== this.mySlot || b.progress < 1 || b.hp <= 0) continue;
       const d = Math.hypot(b.cx - net.cx, b.cy - net.cy);
+      if (b.type === 'refinery' && !b.generating && d < nearest) {
+        nearest = d;
+        refinery = b.id;
+      }
       if ((b.type === 'wind_farm' || b.type === 'solar_farm') && b.level < maxLevelOf(b.type) && d < best && d < 30) {
         best = d;
         upgrade = b.id;
@@ -1832,7 +1839,7 @@ export class GameRuntime {
         city = b.city;
       }
     }
-    return { build, upgrade, city };
+    return { build, upgrade, refinery, city };
   }
 
   /** Leva a câmera até o centro de uma rede (célula) e liga a visão da rede. */
@@ -1851,7 +1858,7 @@ export class GameRuntime {
     for (const { snap: b } of this.buildings.values()) {
       if (b.owner !== this.mySlot || b.progress < 1 || b.hp <= 0) continue;
       const size = sizeOf(b);
-      if (b.type === 'hq' || POWER_GEN[b.type]) {
+      if (isPowerHub(b)) {
         plants.push({ cx: b.cx, cy: b.cy, size });
         for (let y = b.cy; y < b.cy + size; y++) for (let x = b.cx; x < b.cx + size; x++) mesh.push(y * W + x);
       } else if (POWER_USE[b.type]?.stops || POWER_USE[b.type]?.slows) consumers.push({ cx: b.cx, cy: b.cy, size, lit: b.unpowered !== true });
@@ -2573,8 +2580,11 @@ export class GameRuntime {
       return;
     }
     const text = describeEvent(e, this.mySlot);
-    if (text) useHudStore.getState().pushEvent({ tick: e.tick, text: text.text, tone: text.tone });
+    if (text && !(e.type === 'production_halted' && this.haltNotices.muted(e))) useHudStore.getState().pushEvent({ tick: e.tick, text: text.text, tone: text.tone });
   }
+
+  /** Avisos de produção parada que já saíram há pouco (28/12). */
+  private readonly haltNotices = new HaltNotices();
 
   private flareRay = new THREE.Raycaster();
   private flareTerrain: THREE.Object3D[] | null = null;
@@ -2790,11 +2800,9 @@ export class GameRuntime {
     for (let i = 0; i < w * h; i++) {
       // célula descoberta agora: as fronteiras dela passam a aparecer
       if (this.fogState[i] === 0 && (visible[i] || this.territory[i] === this.mySlot)) this.bordersDirty = true;
-      if (visible[i]) this.fogState[i] = 2;
+      // o próprio território está sempre à vista, como no servidor (28/12, `recomputeVisibility`)
+      if (visible[i] || this.territory[i] === this.mySlot) this.fogState[i] = 2;
       else if (this.fogState[i] === 2) this.fogState[i] = 1;
-      // o próprio território é terra conhecida: no mínimo explorado (só o visual do chão; o
-      // servidor continua escondendo as unidades fora de visão)
-      else if (this.fogState[i] === 0 && this.territory[i] === this.mySlot) this.fogState[i] = 1;
       const v = this.fogState[i] === 2 ? 255 : this.fogState[i] === 1 ? 115 : 0;
       if (tex[i] !== v) {
         tex[i] = v;
@@ -4067,6 +4075,7 @@ export class GameRuntime {
             status: b.snap.status ?? 'ok',
             rate: b.snap.rate ?? 0,
             roadLinked: b.snap.roadLinked ?? null,
+            ...(b.snap.generating ? { generating: true as const, gen: b.snap.gen ?? 0 } : {}),
             honored: b.snap.honored === true,
             stored: b.snap.stored ?? null,
             deposit: b.snap.deposit ?? null,
@@ -6679,7 +6688,7 @@ export class GameRuntime {
     for (const i of this.roadCells) if (this.territory[i] === this.mySlot) mesh[i] = 1;
     for (const t of this.buildings.values()) {
       const b = t.snap;
-      if (b.owner !== this.mySlot || b.progress < 1 || (b.type !== 'hq' && !POWER_GEN[b.type])) continue;
+      if (b.owner !== this.mySlot || b.progress < 1 || !isPowerHub(b)) continue;
       const n = sizeOf(b);
       for (let y = b.cy; y < b.cy + n; y++) for (let x = b.cx; x < b.cx + n; x++) if (x >= 0 && y >= 0 && x < W && y < H) mesh[y * W + x] = 1;
     }

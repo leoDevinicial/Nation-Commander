@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.5.4',
+    date: '28/12/2026',
+    items: [
+      "Great Wars e jogo normal: as tropas inimigas aparecem em todo o seu território. Antes, longe das construções, elas atacavam sem ser vistas.",
+      "Great Wars: o blindado da Primeira Guerra bate menos e sofre mais com tiros de infantaria: três soldados já o derrubam.",
+      "A Refinaria pronta pode virar usina: escolha “Gerar energia” no painel dela e ela queima óleo para gerar até 30 de energia.",
+      "O aviso de armazém cheio não se repete mais a cada gasto: aparece no máximo uma vez a cada 3 minutos.",
+    ],
+  },
+  {
     version: '3.5.3',
     date: '28/12/2026',
     items: ["A partida só aparece quando está pronta: o congelamento da entrada e as travadas dos primeiros segundos agora terminam atrás da tela de carregamento."],

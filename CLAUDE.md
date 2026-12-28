@@ -61,6 +61,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   e paga uma taxa de obra em US$ que também cresce (`buildingUsd`, do 2º edifício do tipo em diante; `docs/PESQUEIRO_E_CUSTO_CRESCENTE.md`).
   Ao mexer em economia ou na IA, rodar `npx tsx scripts/sim-economia.ts 1,2,3,4,5,6,7 25` e conferir os critérios de
   `docs/RECALIBRAGEM_RECURSOS.md` (seção 5).
+- Visão (28/12, 3.5.4): o próprio território está sempre à vista, na regra (`recomputeVisibility`) e na névoa do cliente (`updateFog`); mudar uma pede mudar a outra. Espião e atirador camuflado seguem escondidos.
 - Rede elétrica (`shared/sim/power.ts`, `docs/REDE_ELETRICA.md`): carvão é recurso (sai das minas); a energia anda
   pelas estradas (alcance de 4 células); quartel, fábrica, pesquisa e militares param sem luz. Testes de regra antigos
   rodam sem a rede (`shared/test/setup.ts`); ao mexer na IA ou na energia, rodar
@@ -102,6 +103,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `Simulation.serialize` sem cópia e gzip fora do laço (`encodeSaveAsync`); ordens `cmd`/`national` com `seq` (o
   servidor ignora repetida, `Room.freshOrder`; `orders_seen` na volta; o `GameClient` reenvia até 10 s e avisa as
   vencidas; drone e batalha local não numerados); reconexão com espera ±20%.
+  28/12 (3.5.4): a Refinaria pode gerar energia (`Building.generating`, `REFINERY_POWER`); para saber se um prédio é fonte da rede, usar `isPowerHub`, nunca só `POWER_GEN`.
 - Construtores (`BUILDERS`, `docs/CONSTRUTORES.md`): toda obra usa até 4 cidadãos (25% da velocidade cada; sem nenhum,
   para). Testes de regra antigos rodam sem eles (`shared/test/setup.ts`), como a rede elétrica.
 - Caixa do país (`shared/strategic/treasury.ts`, `docs/CAIXA_DO_PAIS.md`): `works.fundUsd` recebe produção, impostos

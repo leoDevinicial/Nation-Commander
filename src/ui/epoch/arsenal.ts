@@ -1,7 +1,7 @@
 import { epochOf } from '../../../shared/data/greatWar.ts';
 import { AIRCRAFT, type AircraftType } from '../../../shared/sim/air.ts';
 import { BUILDINGS, MILITARY_RESEARCH, UNITS, projectOf, researchLabelIn, unitLabelIn, type BuildingType, type MilitaryResearchId, type UnitType } from '../../../shared/sim/config.ts';
-import { TECH_LABEL_1914, epochHasUnit, type EpochWar } from '../../../shared/sim/epochArsenal.ts';
+import { ARMORED_CAR_1914, TECH_LABEL_1914, epochHasUnit, type EpochWar } from '../../../shared/sim/epochArsenal.ts';
 import type { SpecDef } from '../../../shared/sim/upgrades.ts';
 import { TECHNOLOGIES, type TechDef, type TechId } from '../../../shared/strategic/technologies.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
@@ -20,6 +20,7 @@ interface Text {
 }
 
 const UNIT_TEXT: Partial<Record<UnitType, Partial<Text>>> = {
+  apc: { description: 'Carro blindado com uma metralhadora na torre: rápido e bom para reconhecer e perseguir. A chapa é fina: vários soldados juntos, a metralhadora e o fuzil antitanque o param.' },
   at_infantry: { description: 'Fuzil antitanque de grosso calibre: perfura blindados e tanques (dano triplo contra veículos), mas é fraco contra infantaria.' },
   engineer: { description: 'Engenharia de combate: instala minas antitanque, detecta e remove as minas inimigas por perto e pavimenta estradas fora do território. Fraco em combate.' },
   mobile_aa: { description: 'Canhão antiaéreo sobre caminhão: acompanha as tropas e derruba aeronaves inimigas por perto.' },
@@ -52,6 +53,7 @@ const UNIT_TEXT: Partial<Record<UnitType, Partial<Text>>> = {
 
 /** O que muda na descrição em 1939 (25/12), por cima do texto de 1914. */
 const UNIT_TEXT_1939: Partial<Record<UnitType, Partial<Text>>> = {
+  apc: { description: UNITS.apc.description },
   machine_gun: {
     description:
       'Dois soldados com a metralhadora pesada Browning M2, refrigerada a ar, sobre tripé. Atira em rajadas e segura a infantaria que vem de frente, mas só depois de montada, e só cobre um setor à frente. Parada, monta sozinha virada para onde andou por último; para andar, desmonta antes. O ponto fraco são os lados: quem dá a volta obriga a equipe a virar o tripé. Quase não fere veículos nem construções.',
@@ -176,6 +178,8 @@ const TECH_TEXT_1939: Partial<Record<TechId, Partial<TechDef>>> = {
 const text = (epoch: EpochWar, base: Text, over: Partial<Text> | undefined): Text => (epoch && over ? { label: over.label ?? base.label, description: over.description ?? base.description } : base);
 
 export const unitText = (u: UnitType, epoch: EpochWar): Text => ({ ...text(epoch, UNITS[u], (isSecondWar() && UNIT_TEXT_1939[u]) || UNIT_TEXT[u]), label: (epoch && isSecondWar() && UNIT_TEXT_1939[u]?.label) || unitLabelIn(u, epoch) });
+/** Dano mostrado no cartão: o blindado de 1914 bate menos (`ARMORED_CAR_1914`). */
+export const unitDamage = (u: UnitType, epoch: EpochWar): number => Math.round(UNITS[u].weapon.damage * (u === 'apc' && epoch && !isSecondWar() ? ARMORED_CAR_1914.damageMul : 1) * 10) / 10;
 /** Nome da tropa na partida atual. */
 export const unitName = (u: UnitType): string => unitText(u, isGreatWarMatch()).label;
 export const buildingText = (b: BuildingType, epoch: EpochWar): Text => text(epoch, BUILDINGS[b], (isSecondWar() && BUILDING_TEXT_1939[b]) || BUILDING_TEXT[b]);

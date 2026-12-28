@@ -28,6 +28,12 @@ const UNITS_1914: ReadonlySet<UnitType> = new Set([
   'fishing_boat',
 ]);
 
+/**
+ * Blindado de 1914 (28/12, `docs/VEICULOS_EPOCA.md`, seção 31): uma metralhadora só e chapa fina. Bate menos que o de hoje e as
+ * armas leves o ferem mais. Vale só na Primeira Guerra; o de 1939 e o do jogo normal ficam iguais.
+ */
+export const ARMORED_CAR_1914 = { damageMul: 0.65, smallArmsMul: 1.7 } as const;
+
 /** O que só chega em 1939 (25/12): entra na virada, para todos ao mesmo tempo, pelas pesquisas de sempre. */
 const UNITS_1939: ReadonlySet<UnitType> = new Set(['rocket_artillery', 'special_forces']);
 const BUILDINGS_1939: ReadonlySet<BuildingType> = new Set(['missile_silo']);

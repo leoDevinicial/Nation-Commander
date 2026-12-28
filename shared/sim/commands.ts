@@ -24,6 +24,8 @@ export type Command =
   | { type: 'build'; buildingType: BuildingType; cx: number; cy: number }
   | { type: 'produce'; buildingId: EntityId; unitType: ProducibleType }
   | { type: 'set_workers'; buildingId: EntityId; count: number }
+  /** Refinaria: gerar energia queimando óleo (`on`) ou voltar a refinar (28/12). */
+  | { type: 'refinery_power'; buildingId: EntityId; on: boolean }
   /** Quantos cidadãos constroem a obra (0 a `BUILDERS.max`). */
   | { type: 'set_builders'; buildingId: EntityId; count: number }
   /** Reparo (05/12): soma `count` cidadãos ao reparo do edifício (até `REPAIR.max`); 0 encerra o reparo. */
@@ -151,6 +153,9 @@ export function parseCommand(raw: unknown): Command | null {
     case 'set_workers':
       if (!isId(raw.buildingId) || !Number.isInteger(raw.count) || (raw.count as number) < 0 || (raw.count as number) > 50) return null;
       return { type: 'set_workers', buildingId: raw.buildingId, count: raw.count as number };
+    case 'refinery_power':
+      if (!isId(raw.buildingId) || typeof raw.on !== 'boolean') return null;
+      return { type: 'refinery_power', buildingId: raw.buildingId, on: raw.on };
     case 'set_builders':
       if (!isId(raw.buildingId) || !Number.isInteger(raw.count) || (raw.count as number) < 0 || (raw.count as number) > BUILDERS.max) return null;
       return { type: 'set_builders', buildingId: raw.buildingId, count: raw.count as number };

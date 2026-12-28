@@ -122,6 +122,17 @@ Cada nação começa com uma termelétrica a 3 ou 4 células do QG, ligada a ele
 A estrada vai rumo ao meio do mapa e tenta os outros lados se não couber. Se nada couber, a usina fica encostada no
 QG.
 
+## Refinaria como usina (28/12, 3.5.4)
+
+Pedido do responsável ("energia fica muito em falta às vezes"). A Refinaria pronta tem duas funções, escolhidas no painel dela (comando
+`refinery_power`, validado no servidor; campo `Building.generating`): refinar ou gerar energia.
+
+- **Geração:** 30 com os 3 postos cheios (`REFINERY_POWER`), proporcional aos trabalhadores. Vira fonte da malha (`isPowerHub`), como uma usina.
+- **Gasto:** até 0,5 de petróleo por segundo a plena carga, menos se a rede pedir menos. O Combustível já refinado sai primeiro (cada um vale 2),
+  pela mesma conta dos veículos (`chargeFuel`). Sem óleo, para de gerar.
+- **Enquanto gera:** não refina, não rende suprimento e não consome energia.
+- **Alerta de apagão:** oferece "Usar a refinaria como usina" quando há uma por perto ainda refinando. A IA não usa esta função.
+
 ## IA
 
 - **Usinas:** constrói outra quando a capacidade instalada (solar e eólica contam 60%) fica abaixo da demanda, somando o que está em obra mais uma folga de 4.

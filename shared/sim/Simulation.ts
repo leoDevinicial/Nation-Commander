@@ -8,11 +8,11 @@ import { prepTicks, type Difficulty } from './difficulty.ts';
 import type { IdCipher, IdSpace } from './ids.ts';
 import { RANKS, rankDamageMul, rankFor, rankHpMul } from './veterancy.ts';
 import { countryBonus, type CountryBonus } from './countryBonus.ts';
-import { type EpochWar, epochHasUnit, notInWar } from './epochArsenal.ts';
+import { ARMORED_CAR_1914, type EpochWar, epochHasUnit, notInWar } from './epochArsenal.ts';
 import { ERA_CANCEL_REFUND, ERAS, NEVER, buildingEra, eraPhrase, type Era } from './eras.ts';
 import { ZONING, ZoneSystem, type ZoneSave, type ZoningHost } from './zoning.ts';
 import { MineSystem, type MineSave } from './mines.ts';
-import { POWER, POWER_DARK_RATE, POWER_GEN, POWER_USE, powerUse, solvePower, windFactor, type PowerNet, type PowerNode } from './power.ts';
+import { isPowerHub, POWER, POWER_DARK_RATE, POWER_GEN, POWER_USE, powerUse, REFINERY_POWER, solvePower, windFactor, type PowerNet, type PowerNode } from './power.ts';
 import { dayLight } from './climate.ts';
 import { CaravanSystem, roadNetwork, roadRing, type CaravanSave } from './caravans.ts';
 import { marketBuyQuote, marketQuote, marketRecover } from './market.ts';
@@ -1611,6 +1611,12 @@ export class Simulation {
       if (!grid) continue;
       markCircle(grid, w, h, e.pos.x / cs, e.pos.y / cs, this.sightOf(e) / cs);
     }
+    // o próprio território está sempre à vista (28/12): sem isso, a tropa inimiga sumia entre as construções, que enxergam só
+    // 2 ou 3 células. Espião e atirador camuflado continuam escondidos (`canSee`)
+    for (let i = 0; i < w * h; i++) {
+      const o = this.territory[i] ?? NO_OWNER;
+      if (o >= 0 && !this.players[o]?.defeated) this.visibility[o]![i] = 1;
+    }
     // aeronaves em voo enxergam a área embaixo delas enquanto passam
     for (const f of this.air.flightSights()) {
       const grid = this.visibility[f.owner];
@@ -2133,6 +2139,14 @@ export class Simulation {
         if (need === 0) return 'Este edifício não emprega trabalhadores';
         b.workerTarget = Math.max(0, Math.min(need, Math.floor(cmd.count)));
         this.staff(slot);
+        return null;
+      }
+      case 'refinery_power': {
+        const b = this.entities.get(cmd.buildingId);
+        if (!b || b.kind !== 'building' || b.owner !== slot) return 'Edifício inválido';
+        if (b.type !== 'refinery' || b.progress < 1 || b.hp <= 0) return 'Só uma refinaria pronta gera energia';
+        if (!this.power) return 'Esta partida não usa rede elétrica';
+        b.generating = cmd.on || undefined;
         return null;
       }
       case 'set_builders': {
@@ -3133,13 +3147,13 @@ export class Simulation {
 
   /** A construção tem luz (ou não depende dela). Sem a rede elétrica ligada, tudo tem luz. */
   isPowered(b: Building): boolean {
-    if (!this.power || !POWER_USE[b.type]?.stops) return true;
+    if (!this.power || !POWER_USE[b.type]?.stops || b.generating) return true;
     return this.powered.has(b.id);
   }
 
   /** A construção está ligada à rede e com luz (qualquer consumidora; sem rede ligada na partida, sempre). */
   hasLight(b: Building): boolean {
-    if (!this.power || !POWER_USE[b.type]) return true;
+    if (!this.power || !POWER_USE[b.type] || b.generating) return true;
     return this.powered.has(b.id);
   }
 
@@ -3150,6 +3164,11 @@ export class Simulation {
 
   /** Geração disponível agora de uma usina pronta (vento, sol, era e carvão no estoque). */
   powerGen(b: Building): number {
+    if (b.generating) {
+      const p = this.players[b.owner];
+      if (b.progress < 1 || b.hp <= 0 || b.unpaid || !p || (p.resources.oil < 1 && (p.goods?.fuel ?? 0) < 1)) return 0;
+      return REFINERY_POWER.gen * Math.min(1, b.workers / Math.max(1, this.fx(b).workers));
+    }
     const g = POWER_GEN[b.type];
     if (!g || b.progress < 1 || b.hp <= 0 || b.unpaid) return 0;
     if ((b.sabotagedUntil ?? 0) > this.tick) return 0; // sabotada por um espião (23/11)
@@ -3190,7 +3209,7 @@ export class Simulation {
         for (const b of this.buildings) {
           if (b.owner !== slot || b.progress < 1 || b.hp <= 0) continue;
           const node: PowerNode = { id: b.id, type: b.type, cx: b.cell.cx, cy: b.cell.cy, size: sizeOf(b), gen: this.powerGen(b), use: powerUse(b.type, p.era ?? 1) };
-          if (b.type === 'hq' || POWER_GEN[b.type]) hubs.push(node);
+          if (isPowerHub(b)) hubs.push(node);
           else if (node.use > 0) nodes.push(node);
           if (b.type === 'house' || b.type === 'residential') homes++;
         }
@@ -3223,6 +3242,16 @@ export class Simulation {
     }
     // carvão: cada termelétrica queima conforme a carga
     for (const b of this.buildings) {
+      if (b.generating) {
+        // refinaria gerando: o óleo entra na conta de combustível do país (o Combustível refinado sai primeiro)
+        const p = this.players[b.owner]!;
+        const share = b.progress >= 1 && b.hp > 0 && !p.defeated ? (this.powerLoad.get(b.id) ?? 0) * Math.min(1, b.workers / Math.max(1, this.fx(b).workers)) : 0;
+        if (share > 0) {
+          p.fuelAcc = (p.fuelAcc ?? 0) + REFINERY_POWER.oil * share * TICK_SECONDS;
+          if (!this.fuel) this.chargeFuel(p);
+        }
+        continue;
+      }
       const g = POWER_GEN[b.type];
       if (!g?.coal || b.progress < 1 || b.hp <= 0) continue;
       const load = this.powerLoad.get(b.id) ?? 0;
@@ -3740,6 +3769,10 @@ export class Simulation {
       const need = this.fx(b).workers;
       if (need > 0 && b.workers === 0) {
         this.setStatus(b, 'no_workers');
+        continue;
+      }
+      if (b.generating) {
+        this.setStatus(b, p.resources.oil < 1 && (p.goods?.fuel ?? 0) < 1 ? 'no_input' : 'ok');
         continue;
       }
       if (!this.isPowered(b)) {
@@ -5067,8 +5100,21 @@ export class Simulation {
     }
   }
 
+  /** Blindado de 1914 (`ARMORED_CAR_1914`): bate menos e sofre mais com armas leves (as de `vsVehicle` abaixo de 1). */
+  private armoredCarMul(attacker: Unit | Building, target: Entity): number {
+    if (!this.greatWar) return 1;
+    let mul = 1;
+    if (attacker.kind === 'unit' && attacker.type === 'apc' && this.warOf(attacker.owner) === 1) mul *= ARMORED_CAR_1914.damageMul;
+    if (target.kind === 'unit' && target.type === 'apc' && this.warOf(target.owner) === 1) {
+      const w = attacker.kind === 'unit' ? unitWeapon(attacker.type, attacker.era) : BUILDINGS[attacker.type].weapon;
+      if ((w?.vsVehicle ?? 1) < 1 && !(attacker.kind === 'unit' && attacker.type === 'apc')) mul *= ARMORED_CAR_1914.smallArmsMul;
+    }
+    return mul;
+  }
+
   private fire(attacker: Unit | Building, target: Entity, damage: number, cooldownSeconds: number, splash?: { radius: number; weapon: WeaponDef; base: number }): void {
     if (target.hp <= 0) return;
+    damage *= this.armoredCarMul(attacker, target);
     // sniper (17/12): o tiro o revela por alguns segundos
     if (attacker.kind === 'unit' && UNITS[attacker.type].camo) attacker.revealUntil = this.tick + SNIPER.revealSeconds * TICK_RATE;
     // salva de foguetes: sai agora, o dano chega à área do alvo depois do voo

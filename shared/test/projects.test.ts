@@ -85,6 +85,8 @@ describe('Programa Espacial', () => {
     expect(sim.applyCommand(0, { type: 'space_launch', buildingId: pad.id })).toMatch(/obra/);
     pad.progress = 1;
     const enemyHq = sim.hqOf(1)!;
+    // o `setup` pinta o mapa todo como do país 0, e o próprio território está sempre à vista (28/12): devolve a terra do rival
+    for (let i = Math.floor(sim.territory.length / 2); i < sim.territory.length; i++) sim.territory[i] = 1;
     expect(sim.isVisibleTo(0, enemyHq.pos)).toBe(false);
     expect(sim.applyCommand(0, { type: 'space_launch', buildingId: pad.id })).toBeNull();
     run(SPACE.countdownSeconds + 0.5);
