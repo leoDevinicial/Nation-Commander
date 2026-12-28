@@ -1,4 +1,4 @@
-import { BUILDINGS, recruitsFor, sizeOf, sizeIn, buildingCost, emptyStockpile, Terrain, ROAD, ROAD_STEPS, TUNNEL_TERRAIN, HIGHWAY, CITIZEN, GOODS_TYPES, MINE, OIL_TANK_RANGE, emptyGoods, RECRUIT, type ResourceType, POP_ABSOLUTE_CAP, RESOURCE_TYPES, TICK_RATE, UNITS, unitWeapon, deploys, CAPITAL, NAVAL, MILITARY_RESEARCH, militaryResearchBlocker, militaryResearchKnowledge, canAfford, type MilitaryResearchId, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
+import { BUILDINGS, recruitsFor, sizeOf, sizeIn, buildingCost, emptyStockpile, Terrain, ROAD, ROAD_STEPS, TUNNEL_TERRAIN, HIGHWAY, CITIZEN, GOODS_TYPES, MINE, OIL_TANK_RANGE, OFFSHORE, emptyGoods, RECRUIT, type ResourceType, POP_ABSOLUTE_CAP, RESOURCE_TYPES, TICK_RATE, UNITS, unitWeapon, deploys, CAPITAL, NAVAL, MILITARY_RESEARCH, militaryResearchBlocker, militaryResearchKnowledge, canAfford, type MilitaryResearchId, type BuildingType, type Cost, type Stockpile, type UnitType } from './config.ts';
 import { claimedBy, countClaimable } from './gathering.ts';
 import { groundOk } from './placement.ts';
 import { reachable } from './MapGen.ts';
@@ -15,7 +15,7 @@ import { ERAS, NEVER, buildingEra, unitEra, type Era } from './eras.ts';
 import { AIRCRAFT, MISSILE, isAirfield, type AircraftType } from './air.ts';
 import { roadLink } from './caravans.ts';
 import { MARKET, MARKET_RESOURCES, marketPrice, type MarketResource } from './market.ts';
-import { POWER, POWER_GEN, POWER_USE, powerUse } from './power.ts';
+import { FUEL_PLANT, isFuelPlant, POWER, POWER_GEN, POWER_USE, powerUse } from './power.ts';
 import { SPRING, springCounts } from './spring.ts';
 import type { Difficulty } from './difficulty.ts';
 import { STAFF, isGun, landOperation, navalGunfire, openOperation, stepOperation, type Operation, type StaffContext, markFront, PACE, underAttack, waveCap } from './warStaff.ts';
@@ -143,7 +143,14 @@ export const AI_STRIKE_EVERY_TICKS = TICK_RATE * 45;
 /** Alvos preferidos dos ataques aéreos e mísseis (os primeiros da lista primeiro). */
 // usinas logo depois da força aérea: sem energia, quartéis, fábricas e pesquisa do inimigo param
 const IN_1939_FIRST: MilitaryResearchId[] = ['antitank_weapons', 'rocket_systems', 'special_operations'];
-const AIR_TARGETS: BuildingType[] = ['airship_hangar', 'airbase', 'missile_silo', 'coal_plant', 'nuclear_plant', 'hydro_dam', 'refinery', 'steel_mill', 'factory', 'research_center', 'barracks', 'oil_well', 'oil_tank', 'mine', 'hq'];
+const AIR_TARGETS: BuildingType[] = ['airship_hangar', 'airbase', 'missile_silo', 'coal_plant', 'nuclear_plant', 'hydro_dam', 'refinery', 'steel_mill', 'factory', 'research_center', 'barracks', 'oil_platform', 'diamond_mine', 'jade_quarry', 'oil_well', 'oil_tank', 'mine', 'hq'];
+
+/** Petróleo no mar (3.6.0): plataformas por nação da IA, quem toma o campo, quem ataca a plataforma e o intervalo da patrulha. */
+const AI_PLATFORMS = 2;
+const AI_COAST_TOWERS = 5;
+const SEA_CLAIMERS: readonly UnitType[] = ['frigate', 'transport_ship', 'submarine', 'battleship'];
+const SEA_GUNS: readonly UnitType[] = ['frigate', 'submarine', 'battleship'];
+const AI_SEA_PATROL_TICKS = TICK_RATE * 120;
 
 /** Força defensiva enviada contra a força inimiga vista perto da base. */
 export const AI_DEFENSE_RATIO = 1.5;
@@ -378,16 +385,19 @@ export class TacticalAI {
     // depósito a alcançar com uma torre (definido junto com o gargalo, mais abaixo)
     let expandTo: Cell | null = null;
     let toCoast = false;
+    let farCoast = false;
     const spotFor = (type: BuildingType): Cell | null => {
       if (!spots.has(type))
         spots.set(
           type,
-          BUILDINGS[type].gather?.terrain === null
+          BUILDINGS[type].offshore
+            ? this.seaSpot(sim, mine)
+            : BUILDINGS[type].gather?.terrain === null
             ? this.freeNode(sim, hq, type)
             : type === 'oil_tank'
               ? this.tankSpot(sim, mine)
               : type === 'tower' && expandTo
-                ? this.expansionSpot(sim, hq, expandTo, toCoast)
+                ? this.expansionSpot(sim, hq, expandTo, toCoast || farCoast, farCoast ? 36 : 18)
                 : this.findBuildSpot(sim, hq, type, true, mine),
         );
       return spots.get(type)!;
@@ -595,6 +605,8 @@ export class TacticalAI {
       bottleneck && exhausted && worst > AI_BOTTLENECK_SECONDS && bottleneckTerrain !== null && !mine.some((b) => b.type === 'tower' && b.progress < 1) && !spotFor(bottleneck)
         ? this.nearestDeposit(sim, hq, bottleneckTerrain)
         : null;
+    // gemas fora da fronteira (3.6.0): uma torre leva o território até a jazida mais perto (cada uma rende mais que um poço)
+    if (!expandTo && done('research_center') && count('tower') < 3 && !mine.some((b) => b.type === 'tower' && b.progress < 1)) expandTo = this.gemGoal(sim, hq);
     // coletas do tipo todas com os postos ocupados (e nenhuma em obra)
     const full = (t: BuildingType) =>
       !mine.some((b) => b.type === t && (b.progress < 1 || (b.status !== 'depleted' && b.workers < sim.fx(b).workers)));
@@ -610,10 +622,13 @@ export class TacticalAI {
     // erguia uma usina nova a cada noite
     // (com o carvão acabando, as térmicas não contam: vão parar, e a usina nova precisa ser eólica ou solar)
     const coalOut = sim.power && res.coal < 40;
+    const burning = (me.goods?.fuel ?? 0) >= 15;
     const installed = mine.reduce(
       (a, b) =>
         a +
-        (b.progress >= 1 && b.hp > 0 && !(coalOut && POWER_GEN[b.type]?.source === 'coal')
+        (burning && b.progress >= 1 && b.hp > 0 && isFuelPlant(b)
+          ? FUEL_PLANT.gen
+          : b.progress >= 1 && b.hp > 0 && !(coalOut && POWER_GEN[b.type]?.source === 'coal')
           ? (POWER_GEN[b.type]?.gen ?? 0) * (POWER_GEN[b.type]?.source === 'solar' || POWER_GEN[b.type]?.source === 'wind' ? 0.6 * sim.fx(b).rateMul : 1)
           : 0),
       0,
@@ -653,6 +668,15 @@ export class TacticalAI {
         spots.delete('tower');
       }
     }
+    // petróleo no mar (3.6.0): sem costa dentro da fronteira, torres levam o território até ela, sem passar na frente do resto
+    if (!expandTo && !sim.greatWar && sim.map.seaNodes?.length && count('port') === 0 && done('factory') && natTechs.includes('naval_logistics') && count('tower') < AI_COAST_TOWERS && !mine.some((b) => b.type === 'tower' && b.progress < 1) && !spotFor('port')) {
+      const coast = this.nearestCoast(sim, hq);
+      if (coast) {
+        expandTo = coast;
+        farCoast = true;
+        spots.delete('tower');
+      }
+    }
     const plan: [BuildingType, boolean][] = [
       ['tower', toCoast],
       ['port', portFirst],
@@ -663,7 +687,7 @@ export class TacticalAI {
       // com todo prédio consumindo (01/11), o carvão das térmicas acaba: outra mina (o carvão sai junto com o ferro)
       ['mine', !!coalLow && active('mine') < (era >= 2 || sim.greatWar ? 3 : 2) && !mine.some((b) => b.type === 'mine' && b.progress < 1)],
       ['house', pop.total >= pop.cap - 2 && pop.cap < POP_ABSOLUTE_CAP && !housingInProgress && count('house') + count('residential') < 14],
-      ['oil_tank', wellsWithoutTank || (mine.some((b) => b.type === 'oil_well' && b.status === 'storage_full') && count('oil_tank') < 5)],
+      ['oil_tank', wellsWithoutTank || (mine.some((b) => (b.type === 'oil_well' || b.type === 'oil_platform') && b.status === 'storage_full') && count('oil_tank') < 5)],
       ['city_hall', cityWanted],
       // mercado interno: com material sobrando e suprimentos curtos, o Terminal Comercial troca um pelo outro
       // (sem caixa, também: é por ele que a sobra vira dólar no mercado mundial)
@@ -688,14 +712,19 @@ export class TacticalAI {
       ['quarry', active('quarry') === 0 && done('barracks')],
       ['mine', active('mine') === 0 && done('barracks')],
       ['oil_well', count('oil_well') === 0 && done('barracks')],
-      // gemas (2.5.0): o jade dá emprego e renda estável; o diamante só com o Terminal Comercial (sem vender, a mina só custa)
-      ['jade_quarry', count('jade_quarry') === 0 && done('research_center') && !saving],
-      ['diamond_mine', count('diamond_mine') === 0 && done('market') && done('research_center') && !saving && !savingCore],
+      // gemas (3.6.0): rendem mais por dia que um poço de petróleo; a segunda jazida só com a economia montada
+      ['diamond_mine', count('diamond_mine') === 0 && done('research_center')],
+      ['jade_quarry', count('jade_quarry') === 0 && done('research_center')],
+      ['diamond_mine', count('diamond_mine') < 2 && done('diamond_mine') && done('factory') && !saving && !savingCore],
+      ['jade_quarry', count('jade_quarry') < 2 && done('jade_quarry') && done('factory') && !saving && !savingCore],
       [bottleneck ?? 'farm', bottleneck !== null && worst > AI_BOTTLENECK_SECONDS],
-      ['tower', expandTo !== null && count('tower') < 3],
+      ['tower', expandTo !== null && count('tower') < (farCoast ? AI_COAST_TOWERS : 3)],
       ['research_center', count('research_center') === 0 && done('barracks') && sim.tick >= AI_RESEARCH_TICK],
       // inimigo noutra ilha (03/11): um Porto no mar aberto para os navios de transporte
       ['port', overseas && count('port') === 0 && done('barracks') && !portFirst],
+      // petróleo no mar (3.6.0): o Porto abre os campos, e a plataforma entra logo que a água está ao alcance (`planOffshore`)
+      ['port', !!sim.map.seaNodes?.length && count('port') === 0 && done('factory')],
+      ['oil_platform', done('port') && count('oil_platform') < AI_PLATFORMS && done('oil_tank')],
       // sem caixa e sem saída por terra para exportar (28/12): o Porto leva a sobra por navio
       ['port', broke && count('port') === 0 && done('market') && typeof sim.trade.worldRoute(this.slot, 'road') === 'string'],
       // fábrica depois da era 2 e do Centro de Pesquisa (ou sem eras)
@@ -711,7 +740,7 @@ export class TacticalAI {
       ['barracks', count('barracks') < 2 && !saving && budget.food > 250],
       // cadeias produtivas e serviços (lote 1, §4): depois da economia militar montada
       ['steel_mill', count('steel_mill') === 0 && done('research_center') && active('mine') >= 1 && army.length >= 8 && budget.iron > 150],
-      ['refinery', count('refinery') === 0 && done('research_center') && count('oil_well') >= 2 && army.length >= 8 && budget.oil > 120],
+      ['refinery', count('refinery') === 0 && done('research_center') && army.length >= 8 && (count('oil_well') + count('oil_platform') >= 2 ? budget.oil > 120 : budget.oil > 500)],
       // conhecimento (02/11): a escola com o Centro de Pesquisa (antes dele, tirava gente das minas e faltava carvão) e a
       // universidade depois da era 3 (antes, ela disputava
       // os recursos do avanço de era)
@@ -808,7 +837,7 @@ export class TacticalAI {
     const shipFirst = !sim.greatWar || army.length >= (fleetNow ? 8 : 4);
     // e só quando dá para pagar o navio (a madeira dele fica reservada mais acima, antes das obras)
     if (shipHold) for (const r of RESOURCE_TYPES) budget[r] += shipHold[r] ?? 0;
-    const shipCrew = portWant && overseas && shipFirst && (!sim.greatWar || canAfford(budget, UNITS[portWant[0]!].cost)) ? (UNITS[portWant[0]!].crew ?? 1) : 0;
+    const shipCrew = portWant && (overseas || (this.wantsShip && SEA_CLAIMERS.includes(portWant[0]!) && !preparing && !undefended)) && shipFirst && (!sim.greatWar || canAfford(budget, UNITS[portWant[0]!].cost)) ? (UNITS[portWant[0]!].crew ?? 1) : 0;
     // (o cargueiro é a exceção: é ele que traz o dinheiro de volta)
     const cargoCrew = broke && portWant?.[0] === 'cargo_ship' ? recruitsFor('cargo_ship') : 0;
     const wantRecruits = broke && !behind && !undefended ? cargoCrew : Math.max(atCeiling ? 0 : Math.min(preparing ? garrisonRoom : 4, lines), shipCrew);
@@ -982,6 +1011,9 @@ export class TacticalAI {
     // --- explorador: percorre a vizinhança e o centro do mapa (acha depósitos e o inimigo); fora da onda
     this.planScout(sim, hq, army, committed, cmds);
     if (sim.greatWar && overseas && !this.amphib) this.planSeaScout(sim, hq, own, cmds);
+
+    // --- petróleo no mar (3.6.0): navio até o campo livre e navios de guerra contra a plataforma inimiga
+    this.planOffshore(sim, own, mine, cmds);
 
     // --- domínio terrestre (05/12): a infantaria ocupa QG e prefeituras inimigas em 1 de vida e fica até caírem
     this.planHold(sim, army, committed, cmds);
@@ -1603,6 +1635,12 @@ export class TacticalAI {
       if (b.type === 'research_center' && sim.greatWar === 2 && b.level < 2) return -1;
       // centro de pesquisa: sobe de nível quando a próxima pesquisa exige
       if (b.type === 'research_center') return b.level < 3 ? 3 : 9;
+      // termelétrica a combustível (3.6.0): com a Refinaria pronta e petróleo de sobra; antes das outras quando falta luz
+      if (b.type === 'coal_plant') {
+        const power = sim.powerInfo[this.slot];
+        if (res.oil < 200 || !mine.some((r) => r.type === 'refinery' && r.progress >= 1 && !r.generating)) return 9;
+        return power && power.supply < power.demand ? 1 : 3;
+      }
       if (b.type === 'residential' || b.type === 'house') return pop.total >= pop.cap - 3 ? 4 : 9;
       return 6;
     };
@@ -1958,6 +1996,8 @@ export class TacticalAI {
       return ['cargo_ship'];
     if (overseas && !preparing && fleet < Math.min(AI_MAX_SHIPS, Math.ceil(((this.waveSize ?? 4) * 1.5) / 10))) return ['transport_ship'];
     if (overseas && !preparing && has('frigate') && queued('frigate') < 2) return ['frigate'];
+    // (3.6.0) um navio para tomar o campo de petróleo no mar, quando não há nenhum
+    if (this.wantsShip && !own.some((u) => SEA_CLAIMERS.includes(u.type)) && queued('frigate') + queued('transport_ship') < 1) return [has('frigate') ? 'frigate' : 'transport_ship'];
     // Grande Guerra: um encouraçado depois da escolta, só quando dá para pagar (não trava a fila do porto)
     if (overseas && !preparing && sim.greatWar && has('battleship') && queued('battleship') < 1 && canAfford(sim.players[this.slot]!.resources, UNITS.battleship.cost) && sim.players[this.slot]!.recruits >= recruitsFor('battleship'))
       return ['battleship'];
@@ -2208,6 +2248,88 @@ export class TacticalAI {
     }) ?? null;
   }
 
+  /** Nenhum navio à mão para ir até o campo de petróleo escolhido (3.6.0): o Porto faz um. */
+  private wantsShip = false;
+
+  /** Campos do mar sem plataforma conhecida e com óleo, do mais perto do Porto para o mais longe. */
+  private seaNodesFree(sim: Simulation, mine: Building[]): Cell[] {
+    const port = mine.find((b) => b.type === 'port' && b.progress >= 1);
+    if (!port || !sim.map.seaNodes?.length) return [];
+    const W = sim.map.width;
+    return sim.map.seaNodes
+      .filter((n) => {
+        const d = sim.deposits.deposits[sim.deposits.cellDeposit[n.cy * W + n.cx] ?? -1];
+        if (!d || d.remaining <= 0) return false;
+        const o = sim.territory[n.cy * W + n.cx] ?? -1;
+        if (o >= 0 && o !== this.slot && !sim.hostile(this.slot, o)) return false;
+        return !sim.buildings.some((b) => b.type === 'oil_platform' && b.cell.cx === n.cx && b.cell.cy === n.cy && (b.owner === this.slot || sim.canSee(this.slot, b)));
+      })
+      .sort((a, b) => dist(sim.grid.cellCenter(a), port.pos) - dist(sim.grid.cellCenter(b), port.pos));
+  }
+
+  private seaSpot(sim: Simulation, mine: Building[]): Cell | null {
+    return (
+      this.seaNodesFree(sim, mine).find((n) => {
+        const err = sim.placementError(this.slot, 'oil_platform', n);
+        return err === null || err === 'Recursos insuficientes';
+      }) ?? null
+    );
+  }
+
+  /**
+   * Disputa no mar (3.6.0): um navio parado vai até o campo livre mais perto do Porto (sem navio por perto não se constrói
+   * em água neutra); em guerra, os navios de guerra parados atacam a plataforma inimiga à vista e, de tempos em tempos,
+   * patrulham os outros campos.
+   */
+  private planOffshore(sim: Simulation, own: Unit[], mine: Building[], cmds: Command[]): void {
+    this.wantsShip = false;
+    if (!sim.map.seaNodes?.length || sim.truce) return;
+    const cs = sim.map.cellSize;
+    const ordered = new Set(cmds.flatMap((c) => ('unitIds' in c ? c.unitIds : [])));
+    const free = (types: readonly UnitType[]) => own.filter((u) => types.includes(u.type) && !ordered.has(u.id) && u.order.kind === 'idle' && u.engageId === null && !(u.cargo?.length ?? 0));
+    const at = (n: Cell): Vec2 => ({ x: (n.cx + 1) * cs, y: (n.cy + 1) * cs });
+    const platforms = mine.filter((b) => b.type === 'oil_platform').length;
+    const target = platforms < AI_PLATFORMS ? this.seaNodesFree(sim, mine)[0] : undefined;
+    if (target && !this.amphib) {
+      const to = at(target);
+      const claimers = own.filter((u) => SEA_CLAIMERS.includes(u.type));
+      const near = claimers.some((u) => dist(u.pos, to) <= (OFFSHORE.rangeCells - 2) * cs || (u.order.kind === 'move' && dist(u.order.target, to) <= OFFSHORE.rangeCells * cs));
+      if (!claimers.length) this.wantsShip = true;
+      else if (!near && sim.territory[target.cy * sim.map.width + target.cx] !== this.slot) {
+        const ship = free(SEA_CLAIMERS).sort((a, b) => dist(a.pos, to) - dist(b.pos, to) || a.id - b.id)[0];
+        if (ship) {
+          // para ao lado do campo, nunca em cima dele
+          const d = dist(ship.pos, to) || 1;
+          const k = Math.min(1, (4 * cs) / d);
+          cmds.push({ type: 'move', unitIds: [ship.id], x: to.x + (ship.pos.x - to.x) * k, y: to.y + (ship.pos.y - to.y) * k });
+          ordered.add(ship.id);
+        }
+      }
+    }
+    const guns = free(SEA_GUNS);
+    if (!guns.length) return;
+    const prey = sim.buildings
+      .filter((b) => b.type === 'oil_platform' && b.hp > 0 && b.owner !== this.slot && sim.formalWar(this.slot, b.owner) && sim.canSee(this.slot, b))
+      .sort((a, b) => dist(a.pos, guns[0]!.pos) - dist(b.pos, guns[0]!.pos) || a.id - b.id)[0];
+    if (prey) {
+      cmds.push({ type: 'attack', unitIds: guns.map((u) => u.id), targetId: prey.id });
+      return;
+    }
+    if (sim.difficulty === 'easy' || sim.tick - this.lastSeaPatrol < AI_SEA_PATROL_TICKS) return;
+    if (!sim.players.some((p) => p.slot !== this.slot && !p.defeated && sim.formalWar(this.slot, p.slot))) return;
+    const unseen = sim.map.seaNodes
+      .map(at)
+      .filter((p) => !sim.isVisibleTo(this.slot, p))
+      .sort((a, b) => dist(a, guns[0]!.pos) - dist(b, guns[0]!.pos))[0];
+    if (!unseen) return;
+    this.lastSeaPatrol = sim.tick;
+    const g = guns[0]!;
+    const k = Math.min(1, (4 * cs) / (dist(g.pos, unseen) || 1));
+    cmds.push({ type: 'attack_move', unitIds: [g.id], x: unseen.x + (g.pos.x - unseen.x) * k, y: unseen.y + (g.pos.y - unseen.y) * k });
+  }
+
+  private lastSeaPatrol = -Infinity;
+
   /**
    * Depósito ainda com recurso, fora do alcance das coletas, mais perto do QG (até 30 células): alvo de uma torre que
    * amplia a fronteira quando os depósitos próximos se esgotam.
@@ -2252,9 +2374,23 @@ export class TacticalAI {
     return best;
   }
 
+  private gemCache: { tick: number; goal: Cell | null } | null = null;
+
+  /** Jazida de gema livre fora do território que uma torre na fronteira alcança (reavaliada a cada 30 s). */
+  private gemGoal(sim: Simulation, hq: Building): Cell | null {
+    if (this.gemCache && sim.tick - this.gemCache.tick < 30 * TICK_RATE) return this.gemCache.goal;
+    const goal =
+      (sim.map.gemNodes ?? [])
+        .filter((n) => (sim.territory[n.cy * sim.map.width + n.cx] ?? -1) < 0)
+        .sort((a, b) => dist(sim.grid.cellCenter(a), hq.pos) - dist(sim.grid.cellCenter(b), hq.pos))
+        .slice(0, 2)
+        .find((n) => this.expansionSpot(sim, hq, n) !== null) ?? null;
+    this.gemCache = { tick: sim.tick, goal };
+    return goal;
+  }
+
   /** `far`: aceita um lugar que ainda não alcança o alvo (a próxima torre continua dali). */
-  private expansionSpot(sim: Simulation, hq: Building, target: Cell, far = false): Cell | null {
-    const reach = 18;
+  private expansionSpot(sim: Simulation, hq: Building, target: Cell, far = false, reach = 18): Cell | null {
     const candidates: { cell: Cell; d: number }[] = [];
     for (let dy = -reach; dy <= reach; dy++)
       for (let dx = -reach; dx <= reach; dx++) {
@@ -2392,6 +2528,19 @@ export class TacticalAI {
     if (!found && !gather && !POWER_GEN[type] && this.islandMode) found = scan(hq.cell, type === 'city_hall' ? 22 : 16);
     // base cheia em volta do QG (28/12): sem o Terminal a IA não vendia nada, e o armazém cheio com o caixa zerado não tinha saída
     if (!found && AI_FAR_TYPES.has(type)) found = scan(hq.cell, AI_FAR_SPOT);
+    // Refinaria (3.6.0): com a base cheia, um pouco mais longe, mas só onde a luz chega
+    if (!found && type === 'refinery') {
+      found = scan(hq.cell, 16);
+      if (found && wired && !wired(found, n)) found = null;
+    }
+    // Porto (3.6.0): com campos no mar, também em volta das torres que levaram a fronteira até a costa
+    if (!found && type === 'port' && sim.map.seaNodes?.length) {
+      for (const b of sim.buildings) {
+        if (b.owner !== this.slot || (b.type !== 'tower' && b.type !== 'city_hall') || b.progress < 1) continue;
+        const far = scan(b.cell, 9);
+        if (far) return far;
+      }
+    }
     if (found || !gather || !mine) return found;
     // depósitos próximos esgotados: procura também em volta das torres e prefeituras (fronteira ampliada)
     for (const b of mine) {

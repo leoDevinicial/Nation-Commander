@@ -308,7 +308,7 @@
 <!-- ============================== 5 -->
 <section class="page">
   <h1><span class="num">5</span>Recursos</h1>
-  <p class="lead">Siete recursos mueven tu base, y dos bienes de lujo (diamante y jade) llenan la caja. Cada uno viene de un lugar distinto del mapa.</p>
+  <p class="lead">Siete recursos mueven tu base, y dos recursos estratégicos (diamante y jade) llenan la caja. Cada uno viene de un lugar distinto del mapa.</p>
   <table>
     <tr><th style="width:17%">Recurso</th><th style="width:33%">De dónde viene</th><th style="width:21%">Dónde se guarda</th><th>Para qué sirve</th></tr>
     <tr><td><b>📦 Suministros</b></td><td>Renta fija del Centro de Mando y de los ayuntamientos, la logística que paga la Defensa del presupuesto, la <b>Refinería</b> y la <b>Siderúrgica</b> trabajando (0,35/s cada una) y cada <b>industria de la zonificación</b> activa y con luz (0,05/s)</td><td>Centro de Mando</td><td>Vehículos, reclutas, varias construcciones</td></tr>
@@ -316,10 +316,10 @@
     <tr><td><b>🪵 Madera</b></td><td><b>Aserradero</b> junto al bosque</td><td>Almacén</td><td>Casi todas las construcciones</td></tr>
     <tr><td><b>🪨 Piedra</b></td><td><b>Cantera</b> junto a las rocas</td><td>Almacén</td><td>Construcciones, torres, artillería</td></tr>
     <tr><td><b>⛓ Hierro</b></td><td><b>Mina</b> en las vetas de mineral de las montañas</td><td>Almacén</td><td>Vehículos, aviones, investigaciones</td></tr>
-    <tr><td><b>🛢 Petróleo</b></td><td><b>Pozo de Petróleo</b> sobre un yacimiento (mancha oscura). Necesita un <b>Tanque de Petróleo</b> cerca.</td><td>Tanque de Petróleo</td><td>Vehículos, aviones, declarar la guerra y el <b>combustible</b> de vehículos y buques en movimiento</td></tr>
+    <tr><td><b>🛢 Petróleo</b></td><td><b>Pozo de Petróleo</b> sobre un yacimiento (mancha oscura). Necesita un <b>Tanque de Petróleo</b> cerca. En el mar, la <b>Plataforma Petrolífera</b> (abajo).</td><td>Tanque de Petróleo</td><td>Vehículos, aviones, declarar la guerra y el <b>combustible</b> de vehículos y buques en movimiento</td></tr>
     <tr><td><b>⚫ Carbón</b></td><td>Sale de la <b>Mina</b> junto con el hierro (más o menos 1 de carbón por cada 7 de hierro)</td><td>Centro de Mando y Almacén</td><td>Combustible de la <b>Termoeléctrica</b> (capítulo 17)</td></tr>
-    <tr><td><b>💎 Diamante</b></td><td><b>Mina de Diamantes</b> (CG nivel 2) sobre una chimenea de kimberlita (mancha azul oscura con destellos), en la tierra neutral entre las naciones. Se agota (420).</td><td>Centro de Mando y la propia mina</td><td>Bien de lujo: rinde poco en el país y mucho vendido afuera</td></tr>
-    <tr><td><b>🟢 Jade</b></td><td><b>Cantera de Jade</b> sobre la veta verde en la ladera cerca de la base. Se agota (1.100).</td><td>Centro de Mando, Almacén y la propia cantera</td><td>Bien de lujo de precio estable, con muchos empleos</td></tr>
+    <tr><td><b>💎 Diamante</b></td><td><b>Mina de Diamantes</b> (CG nivel 2) sobre una chimenea de kimberlita (mancha azul oscura con destellos), en la tierra neutral entre las naciones. Se agota (560).</td><td>Centro de Mando y la propia mina</td><td>Recurso estratégico: la mina rinde todos los días, bastante más que un pozo de petróleo</td></tr>
+    <tr><td><b>🟢 Jade</b></td><td><b>Cantera de Jade</b> sobre la veta verde en la ladera cerca de la base. Se agota (1.400).</td><td>Centro de Mando, Almacén y la propia cantera</td><td>Rinde todos los días más que un pozo de petróleo y da muchos empleos</td></tr>
   </table>
   <h2>Cómo funciona la recolección</h2>
   <ul>
@@ -329,6 +329,8 @@
     <li><b>Montañas:</b> cada nación tiene una montaña en el flanco de su base y otra mayor, disputada, entre ella y la vecina. Su base tiene roca y vetas de mineral con reservas muy grandes: construye la cantera y la mina pegadas a la ladera.</li>
     <li><b>Los depósitos se agotan, pero despacio.</b> Bosque, roca, mineral y petróleo son finitos y grandes (duran buena parte de la partida). Cada lugar acepta como máximo <b>2 extracciones</b>: 2 aserraderos por bosque; en una montaña, 2 canteras, 2 minas o 1 de cada. Cuando se agota, construye en otro lugar. Solo el suelo fértil es infinito.</li>
   </ul>
+  <h2>Petróleo en el mar</h2>
+  <p>Los mapas Océano Central, Archipiélago y Europa tienen campos de petróleo en el mar: una mancha de crudo con una boya, marcada en el minimapa. Con un <b>Puerto</b> terminado, construye la <b>Plataforma Petrolífera</b> sobre ella. Fuera de tus aguas, lleva antes un barco tuyo a 8 celdas o menos. Rinde <b>un 50% más que un pozo</b>, tiene generador propio y envía el crudo a cualquier Tanque de Petróleo del país. Barcos, aviones y misiles la derriban, y el campo queda libre para quien llegue: deja una fragata cerca.</p>
   <div class="box warn"><span class="t">⚠ Cada edificio igual cuesta más</span>Cada construcción nueva del mismo tipo cuesta un <b>18% más</b> que la anterior. La 5.ª granja cuesta casi el doble que la 1.ª. Por eso, piensa antes de construir.</div>
   <h2>Los bienes industriales</h2>
   <p>En la era 2 puedes construir la <b>Refinería</b> (petróleo → ⛽ combustible) y la <b>Siderúrgica</b> (hierro → 🔩 acero). Mientras trabajan, cada una rinde además <b>0,35 suministros por segundo</b>. Estos bienes sustituyen parte del costo de vehículos y aviones: <b>1 de acero vale 2 de hierro</b> y <b>1 de combustible vale 2 de petróleo</b>. ¿Falta luz? En el panel de la Refinería, <b>Generar energía</b> cambia el refinado por hasta 30 de energía, quemando petróleo. O sea, la cadena duplica el rendimiento de tu hierro y tu petróleo. <b>⛽ Los vehículos y buques gastan combustible al moverse</b> (los tanques más que los blindados ligeros; los buques todavía más): sale primero el combustible de la Refinería y después el petróleo. Sin ninguno de los dos, avanzan a <b>media velocidad</b> y el petróleo se pone rojo en la barra.</p>
@@ -680,12 +682,13 @@
     <li>No hay comercio entre naciones en guerra. Si empieza la guerra, la carga en camino se confisca y el contrato cae.</li>
   </ul>
   <h2>Diamantes y jade (idea de CommanderChad)</h2>
-  <p>Los bienes de lujo no pagan obras ni tropas: se convierten en dinero al venderlos en la Terminal Comercial. Tener el yacimiento no basta.</p>
+  <p>Son recursos estratégicos: la mina rinde todos los días en la caja del país, <b>más que un pozo de petróleo</b>, aunque no vendas nada y aunque la bóveda esté llena.</p>
   <ul>
-    <li><b>Diamante:</b> la mina cuesta US$ 30 mil por día y el diamante vale poco en el país, así que solo da ganancia vendido. El precio mundial sube y baja en un ciclo largo (hasta 35%), y cada venta al mundo baja un poco el precio para todas las naciones; se recupera despacio. Vende en lotes pequeños y en el alza (la flecha en la Terminal muestra si sube). El mundo compra hasta 12 por día a cada país.</li>
-    <li><b>Jade:</b> precio estable, casi se paga en el país y rinde más vendido (hasta 30 por día al mundo). La cantera emplea a 10 ciudadanos y cada uno mejora la aprobación.</li>
-    <li><b>Aprobación:</b> con la Asistencia al 110% o más, la renta del diamante llega a las regiones y agrada; por debajo del 90%, se concentra y la aprobación cae.</li>
-    <li>Una mina parada (almacén lleno, sin gente o sin luz) todavía paga el 30% de la operación. El yacimiento se agota.</li>
+    <li><b>Diamante:</b> unos US$ 95 mil por día, ya sin la operación. El yacimiento está en tierra disputada y la mina se detiene sin luz.</li>
+    <li><b>Jade:</b> unos US$ 70 mil por día. La cantera emplea a 10 ciudadanos y cada uno mejora la aprobación.</li>
+    <li><b>Exportar es un extra:</b> lo guardado se puede vender en la Terminal Comercial. Vende en lotes pequeños y en el alza (la flecha lo muestra).</li>
+    <li><b>Saqueo:</b> quien destruye una mina o cantera se lleva la mitad de las piedras guardadas por su dueño. Protege la tuya y ataca la del rival.</li>
+    <li><b>Aprobación:</b> con la Asistencia al 110% o más, la renta del diamante agrada; por debajo del 90%, la aprobación cae.</li>
   </ul>
   <h2>Mercado mundial</h2>
   <p>Los países fuera de la partida compran y venden directamente, sin anuncio, pero pagan peor: compran al <b>80%</b> del precio de referencia y venden al <b>160%</b>, hasta 300 de cada recurso por día. La carga sale o entra por el borde del mapa y también se paga solo al llegar. Es para apuros; un vecino suele pagar mejor.</p>
@@ -863,6 +866,7 @@
   <table>
     <tr><th style="width:26%">Central</th><th style="width:9%">Era</th><th style="width:14%">Potencia</th><th>Cómo funciona</th></tr>
     <tr><td><b>Termoeléctrica de Carbón</b></td><td>1</td><td>24</td><td>Quema carbón según el uso (hasta 0,6 por segundo). Barata y fuerte, pero sin carbón se apaga.</td></tr>
+    <tr><td><b>Termoeléctrica de Combustible</b></td><td>—</td><td>60</td><td>La de carbón en el <b>nivel 2</b> (pide <i>Refinación de petróleo</i>). Quema el Combustible de la <b>Refinería</b>; sin él, vuelve al carbón.</td></tr>
     <tr><td><b>Parque Eólico</b></td><td>2</td><td>hasta 12</td><td>Sin combustible; rinde del 35% al 130% según el viento, que cambia despacio. Sube hasta el <b>nivel 5</b>: +40% de energía por nivel.</td></tr>
     <tr><td><b>Planta Solar</b></td><td>3</td><td>hasta 25</td><td>Sin combustible; solo de día (nada por la noche). Sube hasta el <b>nivel 5</b>: +40% de energía por nivel.</td></tr>
     <tr><td><b>Hidroeléctrica</b> (Gran Proyecto)</td><td>4</td><td>90</td><td>Fuente grande y limpia del final de la partida.</td></tr>

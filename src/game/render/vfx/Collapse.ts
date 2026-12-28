@@ -17,6 +17,8 @@ export const RUIN_LIFE = 150;
 const RUIN_SINK = 4;
 
 export interface CollapseOptions {
+  /** Plataforma no mar (3.6.0): afunda sem deixar ruína. */
+  sea?: boolean;
   id: number;
   /** Centro (mundo), lado do terreno e altura do telhado. */
   x: number;
@@ -182,7 +184,8 @@ export class BuildingCollapse {
       e.position.set(-this.fall.x * edge, 0, -this.fall.z * edge);
       this.pivot.add(e);
     }
-    const geo = ruinGeometry(o.id, o.size, o.height, this.palette);
+    const geo = o.sea ? null : ruinGeometry(o.id, o.size, o.height, this.palette);
+    if (o.sea) this.life = 0; // no mar tudo afunda: não fica ruína
     this.ruin = geo ? new THREE.Mesh(geo, damageMaterial()) : null;
     if (this.ruin) {
       this.ruin.castShadow = true;

@@ -89,13 +89,13 @@ export function chooseClaims(
     const i = cell.cy * world.width + cell.cx;
     const d = index.deposits[index.cellDeposit[i] ?? -1];
     const want = g.node;
-    if (!d || d.terrain !== null || d.gem !== want)
+    if (!d || d.terrain !== null || d.gem !== want || !!d.sea !== !!g.sea)
       return {
         claims: [],
         depositId: null,
-        error: want === 'diamond' ? 'A Mina de Diamante precisa ser construída sobre uma chaminé de kimberlito' : want === 'jade' ? 'A Pedreira de Jade precisa ser construída sobre um veio de jade' : 'Poços de petróleo precisam ser construídos sobre uma jazida',
+        error: g.sea ? 'A Plataforma de Petróleo precisa ficar sobre um campo de petróleo no mar' : want === 'diamond' ? 'A Mina de Diamante precisa ser construída sobre uma chaminé de kimberlito' : want === 'jade' ? 'A Pedreira de Jade precisa ser construída sobre um veio de jade' : 'Poços de petróleo precisam ser construídos sobre uma jazida',
       };
-    if ((sites.get(d.id) ?? 0) >= d.maxSites) return { claims: [], depositId: null, error: want ? 'Esta jazida já tem uma extração' : 'Esta jazida já tem um poço' };
+    if ((sites.get(d.id) ?? 0) >= d.maxSites) return { claims: [], depositId: null, error: g.sea ? 'Este campo já tem uma plataforma' : want ? 'Esta jazida já tem uma extração' : 'Esta jazida já tem um poço' };
     if (d.remaining <= 0) return { claims: [], depositId: null, error: 'Jazida esgotada' };
     return { claims: [i], depositId: d.id, error: null };
   }

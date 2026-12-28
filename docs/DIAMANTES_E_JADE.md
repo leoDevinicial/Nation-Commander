@@ -1,5 +1,9 @@
 # Diamantes e jade: recursos de luxo (2.5.0)
 
+> **Mudou na 3.6.0** (`docs/PETROLEO_NO_MAR_E_ENERGIA.md`, seção 1): as minas rendem todo dia mais que um poço de petróleo, mesmo sem vender e com o
+> cofre cheio, as reservas cresceram e quem destrói uma mina leva metade das pedras. Os preços do país, a operação, as reservas e a regra
+> "só dá lucro vendido" das seções 2 e 5 abaixo são os da 2.5.0.
+
 Ideia e documento de **CommanderChad** ("Luxury Resources System — Diamonds & Jade"). O pedido: dois bens de luxo com
 identidades econômicas diferentes, ligados à extração, ao armazenamento, ao comércio e à aprovação, sem riqueza
 automática, sem sistema paralelo, compatíveis com o KGPS/KAICS e com os salvamentos antigos.

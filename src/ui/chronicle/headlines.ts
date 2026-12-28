@@ -45,6 +45,7 @@ const BUILDS: Partial<Record<string, Lines>> = {
   wind_farm: [['{A} [põe|põem] o vento para trabalhar', '{A} puts the wind to work', '{A} pone el viento a trabajar', '{A} : le vent se met au travail']],
   hydro_dam: [['{A} [fecha|fecham] a barragem e a água vira energia', '{A} closes its dam and turns water into power', '{A} cierra la presa y el agua se vuelve energía', '{A} : le barrage est fermé, l’eau devient énergie']],
   diamond_mine: [['{A}: febre dos diamantes', 'Diamond fever in {A}', 'Fiebre del diamante en {A}', '{A} : la fièvre du diamant']],
+  oil_platform: [['{A} [busca|buscam] petróleo no fundo do mar', '{A} goes to sea for its oil', '{A} busca petróleo en el fondo del mar', '{A} : cap au large, une plateforme cherche le pétrole']],
   jade_quarry: [['{A} [encontra|encontram] fortuna no jade', '{A} strikes a fortune in jade', '{A} halla fortuna en el jade', '{A} : une fortune dans le jade']],
   research_center: [['{A} [reúne|reúnem] cientistas para fins militares', '{A} gathers scientists for military work', '{A} reúne científicos con fines militares', '{A} : les savants réunis pour l’armée']],
   financial_center: [['Dinheiro atrai dinheiro: {A} [abre|abrem] centro financeiro', 'Money draws money: {A} opens a financial centre', 'El dinero llama al dinero: {A} abre un centro financiero', '{A} : un centre financier ouvre, l’argent afflue']],

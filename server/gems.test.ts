@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS, GEM_DEPOSIT_AMOUNT, TICK_RATE, type BuildingType } from '../shared/sim/config.ts';
+import { BUILDINGS, GEM_DEPOSIT_AMOUNT, GEM_PLUNDER, TICK_RATE, type BuildingType } from '../shared/sim/config.ts';
 import { MAP_TYPES, generateMatchMap } from '../shared/sim/matchMap.ts';
 import { Simulation } from '../shared/sim/Simulation.ts';
 import { GEM_MARKET, REF_PRICE, TRADE, gemCycle, type TradeLink } from '../shared/sim/trade.ts';
@@ -7,7 +7,7 @@ import { TacticalAI } from '../shared/sim/TacticalAI.ts';
 import type { Building, Cell, GemNode, MapData } from '../shared/sim/types.ts';
 import { NationalSimulation } from '../shared/strategic/NationalSimulation.ts';
 import { MAP_APPROVAL } from '../shared/strategic/params.ts';
-import { TREASURY, treasuryDay } from '../shared/strategic/treasury.ts';
+import { TREASURY, buildingDayUsd, treasuryDay } from '../shared/strategic/treasury.ts';
 import { treasuryInputs } from './Room.ts';
 import { TEST_START, flatMap } from '../shared/test/helpers.ts';
 
@@ -90,7 +90,7 @@ describe('obra e extração', () => {
     expect(s.placementError(0, 'diamond_mine', DIAMOND)).not.toBeNull();
   });
 
-  it('extrai, enche o armazém, para e esgota a jazida (reserva não é riqueza infinita)', () => {
+  it('extrai, segue rendendo com o cofre cheio e esgota a jazida (reserva não é riqueza infinita)', () => {
     const s = sim();
     const q = build(s, 'jade_quarry', JADE);
     const before = s.players[0]!.resources.jade;
@@ -98,13 +98,15 @@ describe('obra e extração', () => {
     const got = s.players[0]!.resources.jade - before;
     expect(got).toBeGreaterThan(0);
     expect(got).toBeLessThanOrEqual(BUILDINGS.jade_quarry.gather!.ratePerCell * 10 * 1.5 + 0.01);
-    // armazém cheio: a pedreira para
-    s.players[0]!.resources.jade = s.capacity(0).jade;
-    run(s, TICK_RATE * 2);
-    expect(q.status).toBe('storage_full');
-    // jazida no fim: esgota e para
-    s.players[0]!.resources.jade = 0;
+    // cofre cheio (3.6.0): nada passa da capacidade, mas a extração segue, porque a renda do dia vem dela
     const d = s.deposits.deposits[q.depositId!]!;
+    s.players[0]!.resources.jade = s.capacity(0).jade;
+    const left = d.remaining;
+    run(s, TICK_RATE * 5);
+    expect(q.status).toBe('ok');
+    expect(s.players[0]!.resources.jade).toBe(s.capacity(0).jade);
+    expect(d.remaining).toBeLessThan(left);
+    // jazida no fim: esgota e para
     d.remaining = 0.5;
     run(s, TICK_RATE * 5);
     expect(d.remaining).toBe(0);
@@ -119,23 +121,44 @@ describe('caixa: operação e preço no país', () => {
     run(s, TICK_RATE);
     expect(m.status).toBe('ok');
     expect(treasuryInputs(s, 0).operations).toBe(BUILDINGS.diamond_mine.opUsd);
-    s.players[0]!.resources.diamond = s.capacity(0).diamond;
-    run(s, TICK_RATE * 2);
-    expect(m.status).toBe('storage_full');
+    m.workers = 0;
+    m.workerTarget = 0;
+    run(s, TICK_RATE);
+    expect(m.status).toBe('no_workers');
     expect(treasuryInputs(s, 0).operations).toBeCloseTo(BUILDINGS.diamond_mine.opUsd! * TREASURY.idleOpShare, 6);
     const day = treasuryDay(treasuryInputs(s, 0), { scale: 1, productivity: 0, tradeGrowthPct: 0 });
     expect(day.expense.find((l) => l.key === 'mining_ops')?.usd).toBe(Math.round(BUILDINGS.diamond_mine.opUsd! * TREASURY.idleOpShare));
   });
 
-  it('no país o diamante não se paga: o lucro depende da exportação; o jade quase empata', () => {
+  it('rendem por dia mais que um poço de petróleo, mesmo sem exportar (3.6.0); vender lá fora é um extra', () => {
     const d = BUILDINGS.diamond_mine;
     const j = BUILDINGS.jade_quarry;
-    expect(d.gather!.ratePerCell * TREASURY.price.diamond).toBeLessThan(d.opUsd!);
-    expect(d.gather!.ratePerCell * (TREASURY.price.diamond + REF_PRICE.diamond * TRADE.worldSellMul)).toBeGreaterThan(d.opUsd! * 1.5);
-    expect(Math.abs(j.gather!.ratePerCell * TREASURY.price.jade - j.opUsd!)).toBeLessThan(j.opUsd! * 0.1);
+    const day = (t: BuildingType) => buildingDayUsd(t, { era: 2, scale: 1 }).net;
+    expect(day('oil_well')).toBeGreaterThan(0);
+    expect(day('jade_quarry')).toBeGreaterThan(day('oil_well') * 1.15);
+    expect(day('diamond_mine')).toBeGreaterThan(day('jade_quarry') * 1.1);
+    expect(REF_PRICE.diamond * TRADE.worldSellMul).toBeGreaterThan(0);
     // identidades opostas: diamante com pouca gente e muita máquina, jade com muitos empregos
     expect(j.workers!).toBeGreaterThan(d.workers! * 2);
-    expect(d.opUsd!).toBeGreaterThan(j.opUsd! * 3);
+    expect(d.opUsd!).toBeGreaterThanOrEqual(j.opUsd! * 3);
+  });
+});
+
+describe('alvo de disputa (3.6.0)', () => {
+  it('quem destrói a mina leva parte das gemas do dono, com aviso só para os dois', () => {
+    const s = new Simulation({ map: gemMap(), playerCount: 2, startingUnits: [], allAtWar: true, startingResources: TEST_START });
+    s.hqOf(0)!.level = 2;
+    const m = build(s, 'diamond_mine', DIAMOND);
+    s.players[0]!.resources.diamond = 30;
+    s.players[1]!.resources.diamond = 0;
+    s.drainEvents();
+    s.damageBuilding(m, m.hp + 1, 1);
+    const got = Math.floor(30 * GEM_PLUNDER);
+    expect(s.players[1]!.resources.diamond).toBe(got);
+    expect(s.players[0]!.resources.diamond).toBe(30 - got);
+    const e = s.drainEvents().filter((x) => x.type === 'plunder');
+    expect(e).toHaveLength(1);
+    expect(e[0]).toMatchObject({ owner: 1, from: 0, amount: got, kept: got });
   });
 });
 

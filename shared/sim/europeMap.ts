@@ -2,6 +2,7 @@ import { countryCode } from '../data/countries.ts';
 import { EUROPE_GEMS, EUROPE_LAND, EUROPE_OIL, EUROPE_RANGES, EUROPE_SITES, EUROPE_STRAITS } from '../data/europeShape.ts';
 import { CELL_SIZE, TERRAIN, Terrain, type GemType } from './config.ts';
 import { reachable } from './MapGen.ts';
+import { sharedSeaNodes } from './seaOil.ts';
 import type { Random } from './Random.ts';
 import type { RegionProfile } from './matchMap.ts';
 import type { Cell, GemNode, MapData } from './types.ts';
@@ -457,7 +458,8 @@ export function generateEuropeMap(seed: number, n: number, countries: readonly s
 
   // --- passagens: cada bolsão de terra fechado por serra (vale, base, jazida) ganha um corte até o resto da sua terra
   openPockets(terrain, size, onNode);
-  return { width: size, height: size, cellSize: CELL_SIZE, seed: seed >>> 0, terrain, resourceNodes, gemNodes, spawns, kind: 'europe' };
+  const seaNodes = sharedSeaNodes(terrain, size, spawns);
+  return { width: size, height: size, cellSize: CELL_SIZE, seed: seed >>> 0, terrain, resourceNodes, gemNodes, ...(seaNodes.length ? { seaNodes } : {}), spawns, kind: 'europe' };
 }
 
 /**

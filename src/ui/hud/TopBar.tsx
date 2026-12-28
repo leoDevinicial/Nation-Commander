@@ -326,7 +326,7 @@ function ResourceStrip({ pop, toggle }: { pop: TopBarPopover; toggle: (p: Exclud
       <BarItem
         label="Bens"
         icon={<EpochOr name="goods"><Fuel size={15} color="#c9a26b" aria-hidden /></EpochOr>}
-        title={`Bens industriais (cadeias produtivas), até ${me.goods.cap} de cada: ${GOODS.label.fuel} ${me.goods.fuel} (Refinaria, substitui petróleo) · ${GOODS.label.steel} ${me.goods.steel} (Siderúrgica, substitui ferro). Cada unidade poupa ${GOODS.saves} do recurso bruto na produção de veículos e aeronaves, nas missões aéreas e no deslocamento de veículos e navios.`}
+        title={`Bens industriais (cadeias produtivas), até ${me.goods.cap} de cada: ${GOODS.label.fuel} ${me.goods.fuel} (Refinaria, substitui petróleo) · ${GOODS.label.steel} ${me.goods.steel} (Siderúrgica, substitui ferro). Cada unidade poupa ${GOODS.saves} do recurso bruto na produção de veículos e aeronaves, nas missões aéreas e no deslocamento de veículos e navios. O Combustível também move a termelétrica convertida.`}
       >
         {me.goods.fuel}
         <span className="px-1 text-ink-600">·</span>
@@ -410,7 +410,7 @@ const ResourceItem = memo(function ResourceItem({ type: r, have, cap, net, hungr
     <BarItem
       label={RESOURCE_LABELS[r]}
       icon={<ResourceIcon type={r} size={15} />}
-      title={`${RESOURCE_LABELS[r]}: ${have} de ${cap} (guardado em: ${STORAGE_LABEL[r]}). Saldo: ${net >= 0 ? '+' : ''}${net.toFixed(2)}/s${full ? ' — CHEIO: a produção pausa' : ''}${isGem(r) ? '\nBem de luxo: rende pouco no país; o lucro vem da venda no Terminal Comercial (mercado mundial ou outras nações)' : ''}${r === 'oil' ? `\nVeículos e navios gastam petróleo ao andar (o Combustível da Refinaria sai primeiro)${noFuel ? ' — SEM COMBUSTÍVEL: andam a meia velocidade' : ''}` : ''}`}
+      title={`${RESOURCE_LABELS[r]}: ${have} de ${cap} (guardado em: ${STORAGE_LABEL[r]}). Saldo: ${net >= 0 ? '+' : ''}${net.toFixed(2)}/s${full ? (isGem(r) ? ' — COFRE CHEIO: a extração segue e continua rendendo no caixa' : ' — CHEIO: a produção pausa') : ''}${isGem(r) ? '\nBem de luxo: cada extração rende todo dia no caixa do país, mais que um poço de petróleo. O que está guardado pode ser exportado no Terminal Comercial. Quem destruir a mina leva metade do cofre.' : ''}${r === 'oil' ? `\nVeículos e navios gastam petróleo ao andar (o Combustível da Refinaria sai primeiro)${noFuel ? ' — SEM COMBUSTÍVEL: andam a meia velocidade' : ''}` : ''}`}
       fill={cap > 0 ? have / cap : undefined}
       fillColor={full ? 'var(--color-signal-amber)' : RESOURCE_STYLE[r].color}
       valueClass={full ? 'text-signal-amber' : alarm ? 'text-red-300' : ''}
@@ -504,7 +504,7 @@ function SkyChip({ sky }: { sky: { hour: number; weather: 'clear' | 'rain' | 'st
 /** Energia com no máximo uma casa decimal (a soma de consumos fracionados deixava 28.800000000000008). */
 const kw = (n: number) => String(Math.round(n * 10) / 10);
 
-function PowerChip({ power }: { power: { supply: number; demand: number; served: number; dark: number; isolated: number; coalPerMin: number } }) {
+function PowerChip({ power }: { power: { supply: number; demand: number; served: number; dark: number; isolated: number; coalPerMin: number; fuelPerMin?: number } }) {
   const short = power.dark > 0;
   const why = power.isolated > 0 ? `${power.isolated} longe da rede (ligue com estrada a até 4 células de uma usina, do QG ou de outra estrada)` : 'falta geração: construa outra usina';
   return (
@@ -512,7 +512,7 @@ function PowerChip({ power }: { power: { supply: number; demand: number; served:
       tour="topbar:power"
       label="Energia"
       icon={<EpochOr name="power" color={short ? 'var(--color-signal-red)' : undefined}><Zap size={15} className={short ? 'text-red-300' : 'text-brass-400'} aria-hidden /></EpochOr>}
-      title={`Energia: geração ${kw(power.supply)}, consumo ${kw(power.demand)}${power.coalPerMin > 0 ? ` · termelétricas queimam ${kw(power.coalPerMin)} de carvão/min` : ''}${short ? ` — ${power.dark} construção(ões) PARADA(S) sem luz: ${why}` : ''}`}
+      title={`Energia: geração ${kw(power.supply)}, consumo ${kw(power.demand)}${power.coalPerMin > 0 ? ` · termelétricas queimam ${kw(power.coalPerMin)} de carvão/min` : ''}${power.fuelPerMin ? ` · as convertidas, ${kw(power.fuelPerMin)} de Combustível/min` : ''}${short ? ` — ${power.dark} construção(ões) PARADA(S) sem luz: ${why}` : ''}`}
       ariaLabel={`Energia ${kw(power.supply)} de geração, ${kw(power.demand)} de consumo`}
       fill={power.supply > 0 ? power.demand / power.supply : undefined}
       fillColor={short ? 'var(--color-signal-red)' : 'var(--color-brass-400)'}

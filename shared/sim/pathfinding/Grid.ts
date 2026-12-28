@@ -57,7 +57,8 @@ export class Grid {
 
   isPassable(cx: number, cy: number): boolean {
     if (!this.inBounds(cx, cy)) return false;
-    if (this.naval) return this.terrainAt(cx, cy) === Terrain.Water && !this.blocker?.(cx, cy);
+    // (3.6.0) a plataforma de petróleo ocupa água: o navio dá a volta
+    if (this.naval) return this.terrainAt(cx, cy) === Terrain.Water && this.occupant(cx, cy) === 0 && !this.blocker?.(cx, cy);
     return TERRAIN[this.terrainAt(cx, cy)].passable && (this.occupant(cx, cy) === 0 || (this.wire.size > 0 && !this.avoidWire && this.wire.has(this.index(cx, cy)))) && !this.blocker?.(cx, cy);
   }
 

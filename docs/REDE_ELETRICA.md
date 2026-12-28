@@ -134,6 +134,12 @@ Pedido do responsável ("energia fica muito em falta às vezes"). A Refinaria pr
 - **Enquanto gera:** não refina, não rende suprimento e não consome energia.
 - **Alerta de apagão:** oferece "Usar a refinaria como usina" quando há uma por perto ainda refinando. A IA não usa esta função.
 
+## Termelétrica a combustível (28/12, 3.6.0)
+
+Com a pesquisa Refino de petróleo, a usina a carvão sobe ao nível 2 e queima o Combustível da Refinaria: 60 de energia no lugar de 24, com operação
+maior; sem Combustível, volta ao carvão. A Refinaria do país com uma usina dessas é a última a ficar sem luz. Regras e números em
+`docs/PETROLEO_NO_MAR_E_ENERGIA.md`, seção 3.
+
 ## IA
 
 - **Usinas:** constrói outra quando a capacidade instalada (solar e eólica contam 60%) fica abaixo da demanda, somando o que está em obra mais uma folga de 4.

@@ -197,6 +197,8 @@ export interface Building {
   sabotagedUntil?: number;
   /** Refinaria queimando óleo para gerar energia em vez de refinar (28/12, `REFINERY_POWER`). */
   generating?: boolean;
+  /** Termelétrica convertida queimando Combustível agora (3.6.0, `FUEL_PLANT.restart`). */
+  burning?: boolean;
   /** Nível de melhoria (1 = como construído) e especialização (Fase 4). */
   level: number;
   /**
@@ -332,6 +334,8 @@ export interface MapData {
   resourceNodes: Cell[];
   /** Jazidas de gemas (2.5.0): âncora 2×2 de uma Mina de Diamante ou Pedreira de Jade. Ausente nos mapas antigos. */
   gemNodes?: GemNode[];
+  /** Campos de petróleo no mar (3.6.0): âncora 2×2 de uma Plataforma de Petróleo. Ausente nos mapas antigos e sem mar. */
+  seaNodes?: Cell[];
   spawns: Cell[];
   /** Tipo de mapa da partida (lote 4); ausente nos mapas antigos de dois jogadores. */
   kind?: MapType;
@@ -375,6 +379,7 @@ export type SimEvent =
   | { type: 'recruit_trained'; tick: number; owner: Slot; pos: Vec2 }
   | { type: 'production_halted'; tick: number; id: EntityId; owner: Slot; buildingType: BuildingType; reason: BuildingStatus; pos: Vec2; /** Armazém cheio: o que a coleta renderia por segundo (28/12). */ rate?: number }
   | { type: 'deposit_depleted'; tick: number; id: EntityId; owner: Slot; buildingType: BuildingType; pos: Vec2 }
+  | { type: 'plunder'; tick: number; owner: Slot; from: Slot; resource: GemType; amount: number; kept: number; pos: Vec2 }
   | { type: 'storage_lost'; tick: number; owner: Slot; resource: ResourceType; amount: number; reason: 'destroyed' | 'capacity' | 'attack' }
   | { type: 'shortage'; tick: number; owner: Slot; resource: 'food' | 'supplies' | 'oil' }
   | { type: 'fuel'; tick: number; owner: Slot; state: 'out' | 'ok' }

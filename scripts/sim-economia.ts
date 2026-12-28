@@ -141,7 +141,7 @@ function run(seed: number, difficulty: Difficulty): Result {
   applyModifiers();
   const ais = [new TacticalAI(0), new TacticalAI(1)];
   const naval = navalStart(sim.map, 0);
-  const nais = [new NationalAI(0, DIFFICULTY[difficulty].missiles, DIFFICULTY[difficulty].defenseBudgetMul, naval), new NationalAI(1, DIFFICULTY[difficulty].missiles, DIFFICULTY[difficulty].defenseBudgetMul, naval)];
+  const nais = [new NationalAI(0, DIFFICULTY[difficulty].missiles, DIFFICULTY[difficulty].defenseBudgetMul, naval, !!sim.map.seaNodes?.length), new NationalAI(1, DIFFICULTY[difficulty].missiles, DIFFICULTY[difficulty].defenseBudgetMul, naval, !!sim.map.seaNodes?.length)];
   const zero = () => Object.fromEntries(RESOURCE_TYPES.map((r) => [r, 0])) as Record<ResourceType, number>;
   const made: Record<string, number>[] = [{}, {}];
   const planesSeen = new Set<unknown>();
@@ -344,7 +344,7 @@ function run(seed: number, difficulty: Difficulty): Result {
       const bs = sim.buildings.filter((b) => b.owner === s && b.progress >= 1);
       const g = (k: string) => bs.filter((b) => b.type === k).length;
       console.log(
-        `${fmt(t + TICK_RATE)} P${s} | estoque ${RESOURCE_TYPES.map((r) => `${r.slice(0, 3)} ${Math.round(p.resources[r])}`).join(', ')} | renda/s ${RESOURCE_TYPES.map((r) => inc[r].toFixed(1)).join('/')} | pop ${pop.total}/${pop.cap} exército ${sim.units.filter((u) => u.owner === s).length} | QG nv${bs.find((b) => b.type === 'hq')?.level ?? '-'} era ${p.era ?? 1} | faz ${g('farm')} serr ${g('sawmill')} pedr ${g('quarry')} mina ${g('mine')} poço ${g('oil_well')} | pesq ${(p.militaryResearch ?? []).length} | nac ${(national.nation(s)?.research.done ?? []).length} | QG→ ${(() => { const hq = sim.hqOf(s); if (!hq) return '-'; const up = sim.upgradePlan(hq); return hq.upgrade ? 'em obra' : (up.blocker ?? `pronto (${RESOURCE_TYPES.filter((r) => up.cost[r]).map((r) => `${r.slice(0, 3)} ${up.cost[r]}`).join(' ')})`); })()} | era→ ${sim.eraBlocker(s) ?? 'livre'} | coletas ${bs.filter((b) => GATHER.includes(b.type)).map((b) => `${b.type.slice(0, 4)} ${b.workers}/${sim.fx(b).workers}·${b.claims.length}c`).join(' ')}`,
+        `${fmt(t + TICK_RATE)} P${s} | estoque ${RESOURCE_TYPES.map((r) => `${r.slice(0, 3)} ${Math.round(p.resources[r])}`).join(', ')} | renda/s ${RESOURCE_TYPES.map((r) => inc[r].toFixed(1)).join('/')} | pop ${pop.total}/${pop.cap} exército ${sim.units.filter((u) => u.owner === s).length} | QG nv${bs.find((b) => b.type === 'hq')?.level ?? '-'} era ${p.era ?? 1} | faz ${g('farm')} serr ${g('sawmill')} pedr ${g('quarry')} mina ${g('mine')} poço ${g('oil_well')} plat ${g('oil_platform')} gemas ${g('diamond_mine') + g('jade_quarry')} porto ${g('port')} torres ${g('tower')} pref ${g('city_hall')} naval ${(national.nation(s)?.research.done ?? []).includes('naval_logistics') ? 1 : 0} caixa ${Math.round((national.nation(s)?.works.fundUsd ?? 0) / 1e6)}mi (${Math.round((national.nation(s)?.works.today?.net ?? 0) / 1e3)}k/dia) | pesq ${(p.militaryResearch ?? []).length} | nac ${(national.nation(s)?.research.done ?? []).length} | QG→ ${(() => { const hq = sim.hqOf(s); if (!hq) return '-'; const up = sim.upgradePlan(hq); return hq.upgrade ? 'em obra' : (up.blocker ?? `pronto (${RESOURCE_TYPES.filter((r) => up.cost[r]).map((r) => `${r.slice(0, 3)} ${up.cost[r]}`).join(' ')})`); })()} | era→ ${sim.eraBlocker(s) ?? 'livre'} | coletas ${bs.filter((b) => GATHER.includes(b.type)).map((b) => `${b.type.slice(0, 4)} ${b.workers}/${sim.fx(b).workers}·${b.claims.length}c`).join(' ')}`,
       );
     }
   }

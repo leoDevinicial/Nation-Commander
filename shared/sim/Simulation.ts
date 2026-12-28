@@ -12,7 +12,7 @@ import { ARMORED_CAR_1914, type EpochWar, epochHasUnit, notInWar } from './epoch
 import { ERA_CANCEL_REFUND, ERAS, NEVER, buildingEra, eraPhrase, type Era } from './eras.ts';
 import { ZONING, ZoneSystem, type ZoneSave, type ZoningHost } from './zoning.ts';
 import { MineSystem, type MineSave } from './mines.ts';
-import { isPowerHub, POWER, POWER_DARK_RATE, POWER_GEN, POWER_USE, powerUse, REFINERY_POWER, solvePower, windFactor, type PowerNet, type PowerNode } from './power.ts';
+import { FUEL_PLANT, isFuelPlant, isPowerHub, POWER, POWER_DARK_RATE, POWER_GEN, POWER_USE, powerUse, REFINERY_POWER, solvePower, windFactor, type PowerNet, type PowerNode } from './power.ts';
 import { dayLight } from './climate.ts';
 import { CaravanSystem, roadNetwork, roadRing, type CaravanSave } from './caravans.ts';
 import { marketBuyQuote, marketQuote, marketRecover } from './market.ts';
@@ -60,6 +60,9 @@ import {
   STARTING_RECRUITS,
   FOOD_UPKEEP_PER_POP,
   HUNGER_EFFICIENCY,
+  GEM_PLUNDER,
+  isGem,
+  OFFSHORE,
   OIL_TANK_RANGE,
   canAfford,
   buildingCost,
@@ -156,6 +159,8 @@ export interface PlayerPower {
   isolated: number;
   /** Carvão queimado por minuto no ritmo atual. */
   coalPerMin: number;
+  /** Combustível queimado por minuto pelas termelétricas convertidas (3.6.0; ausente sem elas). */
+  fuelPerMin?: number;
   /** Cada rede separada (23/11): visão da rede e alerta de apagão no cliente (só o dono recebe). */
   nets?: PowerNet[];
 }
@@ -2854,6 +2859,12 @@ export class Simulation {
     return this.units.some((u) => u.owner === slot && u.hp > 0 && dist(u.pos, c) <= reach);
   }
 
+  /** Navio próprio a até `OFFSHORE.rangeCells` células do campo de petróleo (3.6.0): quem manda naquela água constrói ali. */
+  shipNear(slot: Slot, cell: Cell): boolean {
+    const c = { x: (cell.cx + 1) * this.map.cellSize, y: (cell.cy + 1) * this.map.cellSize };
+    return this.units.some((u) => u.owner === slot && u.hp > 0 && !!UNITS[u.type].naval && dist(u.pos, c) <= OFFSHORE.rangeCells * this.map.cellSize);
+  }
+
   engineerNear(slot: Slot, cell: Cell): boolean {
     const c = this.grid.cellCenter(cell);
     return this.units.some((u) => u.owner === slot && u.type === 'engineer' && u.hp > 0 && dist(u.pos, c) <= ROAD.engineerRange * this.map.cellSize);
@@ -3042,6 +3053,7 @@ export class Simulation {
     if (project && this.buildings.some((b) => b.owner === slot && b.type === type)) return `${project.label ?? bdef.label}: só um por nação`;
     if (bdef.honor && this.buildings.some((b) => b.owner === slot && b.type === type)) return `${bdef.label}: só uma por nação`;
     if (!this.isSandbox(slot)) {
+      if (bdef.offshore && !this.buildings.some((b) => b.owner === slot && b.type === 'port' && b.progress >= 1 && b.hp > 0)) return `${bdef.label}: precisa de um Porto pronto`;
       if (bdef.minHqLevel && this.hqLevel(slot) < bdef.minHqLevel) return `Requer o Centro de Comando no nível ${bdef.minHqLevel}`;
       if (project && this.national && this.national.worksFundUsd(slot) + 1e-6 < this.projectUsd(slot, type)) return 'Caixa do país sem saldo para o Grande Projeto';
       const fee = this.buildingUsdFor(slot, type);
@@ -3062,6 +3074,8 @@ export class Simulation {
         terrain: this.map.terrain,
         resourceNodes: this.map.resourceNodes,
         gemNodes: this.map.gemNodes,
+        ...(this.map.seaNodes ? { seaNodes: this.map.seaNodes } : {}),
+        ...(BUILDINGS[type].offshore && this.shipNear(slot, cell) ? { offshoreOk: (owner: number) => owner < 0 || this.hostile(slot, owner) } : {}),
         buildings: this.buildings,
         units: this.units,
         resources: player.resources,
@@ -3180,6 +3194,8 @@ export class Simulation {
     const seconds = this.tick / TICK_RATE;
     switch (g.source) {
       case 'coal':
+        // convertida (3.6.0): com Combustível no estoque gera mais; sem ele, a caldeira volta ao carvão
+        if (b.burning && (this.players[b.owner]?.goods?.fuel ?? 0) >= 1) return FUEL_PLANT.gen;
         return (this.players[b.owner]?.resources.coal ?? 0) >= 0.5 ? g.gen : 0;
       // eólica e solar sobem de nível (23/11): +40% de geração por nível (`fx.rateMul`)
       case 'wind':
@@ -3213,11 +3229,15 @@ export class Simulation {
         let homes = 0;
         for (const b of this.buildings) {
           if (b.owner !== slot || b.progress < 1 || b.hp <= 0) continue;
+          // apagou por falta de Combustível: só volta a queimar com um pouco guardado, senão a luz piscaria a cada unidade refinada
+          if (isFuelPlant(b)) b.burning = (p.goods?.fuel ?? 0) >= (b.burning ? 1 : FUEL_PLANT.restart) || undefined;
           const node: PowerNode = { id: b.id, type: b.type, cx: b.cell.cx, cy: b.cell.cy, size: sizeOf(b), gen: this.powerGen(b), use: powerUse(b.type, p.era ?? 1) };
           if (isPowerHub(b)) hubs.push(node);
           else if (node.use > 0) nodes.push(node);
           if (b.type === 'house' || b.type === 'residential') homes++;
         }
+        // Refinaria que abastece uma termelétrica a combustível (3.6.0) recebe luz primeiro: apagada, ela levaria a usina junto
+        if (this.buildings.some((b) => b.owner === slot && b.progress >= 1 && b.hp > 0 && isFuelPlant(b))) nodes.sort((a, b) => Number(b.type === 'refinery') - Number(a.type === 'refinery'));
         // lotes privados do zoneamento: 0,5 cada (entram depois das construções do governo)
         nodes.push(...this.zones.powerNodes(slot));
         // estradas do mapa dentro do território também levam a energia
@@ -3235,10 +3255,15 @@ export class Simulation {
           if ((n.type === 'house' || n.type === 'residential') && on) lit++;
         }
         let coalPerSec = 0;
-        for (const h of hubs) coalPerSec += (POWER_GEN[h.type]?.coal ?? 0) * (h.gen > 0 ? (res.load.get(h.id) ?? 0) : 0);
+        let fuelPerSec = 0;
+        for (const h of hubs) {
+          const load = h.gen > 0 ? (res.load.get(h.id) ?? 0) : 0;
+          if (h.type === 'coal_plant' && h.gen === FUEL_PLANT.gen) fuelPerSec += FUEL_PLANT.fuel * load;
+          else coalPerSec += (POWER_GEN[h.type]?.coal ?? 0) * load;
+        }
         const prev = this.powerInfo[slot];
         const isolated = nodes.filter((n) => n.id >= 0 && (POWER_USE[n.type]?.stops || POWER_USE[n.type]?.slows) && res.isolated.has(n.id)).length;
-        this.powerInfo[slot] = { supply: Math.round(res.supply), demand: res.demand, served: res.served, dark, isolated, coalPerMin: Math.round(coalPerSec * 60 * 10) / 10, nets: res.nets };
+        this.powerInfo[slot] = { supply: Math.round(res.supply), demand: res.demand, served: res.served, dark, isolated, coalPerMin: Math.round(coalPerSec * 60 * 10) / 10, ...(fuelPerSec > 0 ? { fuelPerMin: Math.round(fuelPerSec * 60 * 10) / 10 } : {}), nets: res.nets };
         this.litHomes[slot] = { homes, lit };
         // aviso de apagão: quando construções começam a parar por falta de luz
         if (dark > 0 && (prev?.dark ?? 0) === 0 && this.tick > TICK_RATE * 5)
@@ -3261,6 +3286,14 @@ export class Simulation {
       if (!g?.coal || b.progress < 1 || b.hp <= 0) continue;
       const load = this.powerLoad.get(b.id) ?? 0;
       if (load <= 0) continue;
+      const goods = this.players[b.owner]!.goods;
+      if (b.burning && goods && goods.fuel >= 1) {
+        b.acc += FUEL_PLANT.fuel * load * TICK_SECONDS;
+        const burnt = Math.floor(b.acc);
+        b.acc -= burnt;
+        if (burnt > 0) this.spendGoods(this.players[b.owner]!, { fuel: burnt });
+        continue;
+      }
       const debt = (this.coalDebt[b.owner] ?? 0) + g.coal * load * TICK_SECONDS;
       const whole = Math.floor(debt);
       const p = this.players[b.owner]!;
@@ -3563,8 +3596,10 @@ export class Simulation {
   /** Tanque próprio com espaço ao alcance de um poço (ou o motivo de não haver). */
   private tankFor(b: Building): { tank: Building | null; reason: BuildingStatus } {
     const cs = this.map.cellSize;
+    // a plataforma manda o óleo de navio: serve qualquer tanque do país (3.6.0)
+    const anywhere = !!BUILDINGS[b.type].offshore;
     const inRange = this.tanks(b.owner)
-      .filter((t) => dist(t.pos, b.pos) / cs <= OIL_TANK_RANGE)
+      .filter((t) => anywhere || dist(t.pos, b.pos) / cs <= OIL_TANK_RANGE)
       .sort((x, y) => dist(x.pos, b.pos) - dist(y.pos, b.pos) || x.id - y.id);
     if (!inRange.length) return { tank: null, reason: 'no_tank' };
     const free = inRange.find((t) => t.stored < this.tankCapacity(t));
@@ -3618,6 +3653,7 @@ export class Simulation {
         continue;
       }
       const r = def.gather.resource;
+      const gem = isGem(r);
       let tank: Building | null = null;
       if (r === 'oil') {
         const t = this.tankFor(b);
@@ -3626,7 +3662,8 @@ export class Simulation {
           continue;
         }
         tank = t.tank;
-      } else {
+      } else if (!gem) {
+        // (gemas, 3.6.0: com o cofre cheio a extração segue e o excedente é vendido no país, que é a renda do dia)
         let c = cap.get(b.owner);
         if (!c) cap.set(b.owner, (c = this.capacity(b.owner)));
         if (p.resources[r] >= c[r]) {
@@ -3651,7 +3688,8 @@ export class Simulation {
         tank.stored += amount;
         p.resources.oil += amount;
       } else {
-        amount = this.store(b.owner, r, amount);
+        const kept = this.store(b.owner, r, amount);
+        if (!gem) amount = kept;
       }
       b.acc -= whole;
       if (deposit) deposit.remaining = Math.max(0, deposit.remaining - amount * depletion);
@@ -5957,6 +5995,7 @@ export class Simulation {
     } else {
       victim.stats.structuresLost++;
       if (killer) killer.stats.structuresDestroyed++;
+      if (killerOwner !== null && killerOwner !== e.owner) this.plunder(e, killerOwner);
     }
     this.emit({
       type: 'destroyed',
@@ -5968,6 +6007,20 @@ export class Simulation {
       pos: { ...e.pos },
       killerOwner,
     });
+  }
+
+  /** Saque (3.6.0): quem derruba uma extração de gemas leva parte do que o dono guardava daquela gema (o que couber no cofre). */
+  private plunder(b: Building, by: Slot): void {
+    const gem = BUILDINGS[b.type].gather?.resource;
+    if (!gem || !isGem(gem) || b.progress < 1 || !this.players[by] || this.players[by]!.defeated) return;
+    const victim = this.players[b.owner]!;
+    const sites = this.buildings.filter((x) => x.owner === b.owner && x.type === b.type && x.progress >= 1 && (x.hp > 0 || x === b)).length;
+    const taken = Math.floor((victim.resources[gem] * GEM_PLUNDER) / Math.max(1, sites));
+    if (taken <= 0) return;
+    victim.resources[gem] -= taken;
+    // o que não cabe no cofre de quem levou se perde (sem mina própria, cabe o que o Centro de Comando e os armazéns guardam)
+    const got = this.store(by, gem, taken);
+    this.emit({ type: 'plunder', tick: this.tick, owner: by, from: b.owner, resource: gem, amount: taken, kept: got, pos: { ...b.pos } });
   }
 
   // ---------------------------------------------------------------- cidades

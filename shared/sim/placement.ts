@@ -1,4 +1,4 @@
-import { BUILDINGS, sizeOf, sizeIn, buildingCost, canAfford, CITY, TERRAIN, ownedOfType, UNITS, type BuildingType, type Stockpile, type Terrain, type UnitType } from './config.ts';
+import { BUILDINGS, OFFSHORE, sizeOf, sizeIn, buildingCost, canAfford, CITY, TERRAIN, ownedOfType, UNITS, type BuildingType, type Stockpile, type Terrain, type UnitType } from './config.ts';
 import type { DepositIndex } from './deposits.ts';
 import type { EpochWar } from './epochArsenal.ts';
 import { chooseClaims, claimedBy, sitesByDeposit } from './gathering.ts';
@@ -26,6 +26,8 @@ export interface PlacementWorld {
   resourceNodes: Cell[];
   /** Jazidas de diamante e jade (2.5.0): cada uma só aceita a extração do seu tipo. */
   gemNodes?: GemNode[];
+  /** Campos de petróleo no mar (3.6.0). */
+  seaNodes?: Cell[];
   buildings: Iterable<{ type: BuildingType; owner: Slot; cell: Cell; progress: number; hp?: number; claims?: number[]; depositId?: number | null }>;
   /** Células com lote privado do zoneamento (nada se constrói em cima; o dono demole antes). */
   lots?: { has(i: number): boolean };
@@ -39,6 +41,8 @@ export interface PlacementWorld {
   outsideOk?: (owner: number) => boolean;
   /** Colônia (16/11): prefeitura com tropa própria por perto pode ficar em terra neutra (nunca na de outra nação). */
   colonyOk?: boolean;
+  /** Plataforma de petróleo (3.6.0): águas neutras ou de quem está em guerra valem com um navio próprio por perto. */
+  offshoreOk?: (owner: number) => boolean;
   deposits: DepositIndex;
   /** Células de estrada construídas pelos jogadores (levam tropas, comboios e energia): nada vai em cima delas. */
   builtRoads?: { has(i: number): boolean };
@@ -56,7 +60,8 @@ export const SPRING_AREA_ERROR = 'Área da Fonte Central: ninguém constrói aqu
  * (lama) serve para o que fica na margem da água (porto); o resto da lama segue impróprio.
  */
 export const groundOk = (type: BuildingType, t: Terrain | undefined): boolean =>
-  t !== undefined && (TERRAIN[t].buildable || t === FOREST || (t === MUD && !!BUILDINGS[type].nearWater));
+  t !== undefined &&
+  (BUILDINGS[type].offshore ? t === WATER : TERRAIN[t].buildable || t === FOREST || (t === MUD && !!BUILDINGS[type].nearWater));
 
 /** Motivo pelo qual não se pode construir, ou null se a posição é válida. */
 export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType, cell: Cell): string | null {
@@ -76,7 +81,7 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
     for (let x = cell.cx; x < cell.cx + size; x++) {
       if (x < 0 || y < 0 || x >= w.width || y >= w.height) return 'Fora do mapa';
       const t = w.terrain[y * w.width + x];
-      if (!groundOk(type, t)) return 'Terreno impróprio para construção';
+      if (!groundOk(type, t)) return def.offshore ? `${def.label}: só no mar, sobre um campo de petróleo` : 'Terreno impróprio para construção';
       if (w.spring && springGap(w.spring, x + 0.5, y + 0.5) <= SPRING.captureCells + 1) return SPRING_AREA_ERROR;
       // a estrada construída leva tropas, comboios e energia: nada vai em cima dela (as do mapa seguem livres)
       if (t === ROAD && w.builtRoads?.has(y * w.width + x)) return 'Estrada no caminho: construa ao lado dela';
@@ -93,7 +98,11 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
       }
     }
   }
-  if (w.outsideOk && outside) {
+  if (def.offshore) {
+    // no mar: as próprias águas valem sempre; as neutras e as do inimigo, para quem tem um navio ali
+    if (outside && !w.offshoreOk) return `${def.label}: fora das suas águas, leve um navio seu a até ${OFFSHORE.rangeCells} células do campo`;
+    if (foreign >= 0 && !w.offshoreOk!(foreign)) return 'Águas de outra nação: não é possível construir aqui';
+  } else if (w.outsideOk && outside) {
     if (foreign >= 0 && !w.outsideOk(foreign)) return 'Território de outra nação: não é possível construir aqui';
   } else if (type === 'city_hall' && outside && foreign < 0) {
     // colônia: terra neutra só com uma tropa ou navio próprio por perto (quem nunca chegou lá não funda cidade)
@@ -103,7 +112,7 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
     if (outside) return 'Fora do seu território: amplie a fronteira com casas, bases ou torres';
   }
   // a poça de petróleo (2×2 células a partir da jazida) e uma célula de margem em volta ficam reservadas para o poço
-  const node = def.gather?.terrain === null ? (def.gather.node ?? 'oil') : null;
+  const node = def.gather?.terrain === null && !def.gather.sea ? (def.gather.node ?? 'oil') : null;
   if (node !== 'oil') {
     for (const n of w.resourceNodes) {
       const overlaps = cell.cx < n.cx + 2 + OIL_MARGIN && cell.cx + size > n.cx - OIL_MARGIN && cell.cy < n.cy + 2 + OIL_MARGIN && cell.cy + size > n.cy - OIL_MARGIN;
@@ -188,13 +197,13 @@ export function placementError(w: PlacementWorld, slot: Slot, type: BuildingType
 }
 
 /** Célula âncora (canto superior esquerdo) para centralizar um edifício sob o cursor. */
-export function anchorForCursor(type: BuildingType, cursor: Cell, resourceNodes: Cell[], gemNodes: GemNode[] = [], epoch: EpochWar = false): Cell {
+export function anchorForCursor(type: BuildingType, cursor: Cell, resourceNodes: Cell[], gemNodes: GemNode[] = [], epoch: EpochWar = false, seaNodes: Cell[] = []): Cell {
   const g = BUILDINGS[type].gather;
   if (g?.terrain === null) {
     // encaixa na jazida (do tipo da extração) mais próxima do cursor, se houver uma a até 2 células
     let best: Cell | null = null;
     let bestD = Infinity;
-    const nodes: Cell[] = g.node ? gemNodes.filter((n) => n.gem === g.node) : resourceNodes;
+    const nodes: Cell[] = g.sea ? seaNodes : g.node ? gemNodes.filter((n) => n.gem === g.node) : resourceNodes;
     for (const n of nodes) {
       const d = Math.hypot(n.cx + 0.5 - cursor.cx, n.cy + 0.5 - cursor.cy);
       if (d < bestD) {

@@ -53,7 +53,7 @@ export function PowerAlert({ runtime }: { runtime: GameRuntime }) {
           </button>
         )}
         {fix.upgrade !== null && (
-          <button className="btn px-2 py-1 text-xs" onClick={() => runtime.focusBuilding(fix.upgrade!)} title="Selecione e use Melhorar: +40% de energia por nível">
+          <button className="btn px-2 py-1 text-xs" onClick={() => runtime.focusBuilding(fix.upgrade!)} title="Selecione e use Melhorar: parque eólico e usina solar geram 40% a mais por nível; a termelétrica convertida para Combustível gera mais que o dobro">
             <ArrowUpCircle size={14} aria-hidden /> Subir nível da usina
           </button>
         )}

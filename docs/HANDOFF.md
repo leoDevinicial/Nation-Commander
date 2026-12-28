@@ -27,6 +27,7 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**28/12 (3.6.0, ainda não publicada):** petróleo no mar com plataformas, gemas que rendem todo dia e podem ser saqueadas, termelétrica a combustível (`docs/PETROLEO_NO_MAR_E_ENERGIA.md`).
 **28/12 (3.5.6, ainda não publicada):** desenho direto, listas por câmera e menos memória por quadro, com a mesma imagem (`docs/OTIMIZACAO_28_12.md`).
 **28/12 (3.5.5, ainda não publicada):** IA justa no Fácil e no Normal: teto de exército, incursões antes da conquista e revezamento no jogo normal (`docs/IA_JUSTA.md`).
 **28/12 (3.5.4, publicada):** correções da análise de duas partidas longas (IA sem caixa, mina, prazo da ofensiva, avisos) e visão em todo o próprio território, blindado de 1914 mais fraco, refinaria como usina e avisos de armazém sem repetição (fim do `docs/LOTE_28_12.md`).

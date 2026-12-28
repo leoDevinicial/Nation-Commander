@@ -41,8 +41,8 @@ export const REF_PRICE: Record<TradeResource, number> = {
   iron: 8_000,
   oil: 10_000,
   coal: 6_000,
-  diamond: 450_000,
-  jade: 60_000,
+  diamond: 800_000,
+  jade: 260_000,
 };
 
 /**
@@ -1117,7 +1117,7 @@ export class TradeSystem {
         const ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const n = ny * W + nx;
-        if (prev[n] !== -2 || g.terrainAt(nx, ny) !== Terrain.Water) continue;
+        if (prev[n] !== -2 || g.terrainAt(nx, ny) !== Terrain.Water || g.occupant(nx, ny) !== 0) continue;
         prev[n] = i;
         queue.push(n);
       }

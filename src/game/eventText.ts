@@ -7,7 +7,7 @@ import type { BuildingStatus } from '../../shared/sim/types.ts';
 const HALT_TEXT: Partial<Record<BuildingStatus, string>> = {
   no_workers: 'sem trabalhadores, produção parada',
   storage_full: 'armazenamento cheio, produção pausada',
-  no_tank: 'sem tanque de petróleo ao alcance',
+  no_tank: 'sem tanque de petróleo com espaço ao alcance',
   outside_territory: 'recursos fora do território',
   unpaid: 'manutenção não paga',
   no_input: 'sem matéria-prima',
@@ -94,6 +94,12 @@ export function describeEvent(e: SimEvent, mySlot: number, lostUsd = 0): { text:
       return e.owner === mySlot ? { text: `${buildingName(e.buildingType)}: ${HALT_TEXT[e.reason] ?? 'produção parada'}`, tone: 'warn' } : null;
     case 'deposit_depleted':
       return e.owner === mySlot ? { text: `${buildingName(e.buildingType)}: depósito esgotado`, tone: 'warn' } : null;
+    case 'plunder':
+      if (e.owner === mySlot)
+        return e.kept > 0
+          ? { text: `Saque: ${e.kept} de ${RESOURCE_LABELS[e.resource].toLowerCase()} do inimigo no nosso cofre`, tone: 'good' }
+          : { text: `Saque: o cofre está cheio e ${e.amount} de ${RESOURCE_LABELS[e.resource].toLowerCase()} do inimigo se perderam`, tone: 'warn' };
+      return e.from === mySlot ? { text: `Saquearam ${e.amount} de ${RESOURCE_LABELS[e.resource].toLowerCase()} do nosso cofre`, tone: 'bad' } : null;
     case 'storage_lost':
       return e.owner === mySlot
         ? { text: `Perda de ${e.amount} de ${RESOURCE_LABELS[e.resource].toLowerCase()} (${e.reason === 'destroyed' ? 'depósito destruído' : e.reason === 'attack' ? 'depósito atingido por ataque' : 'sem espaço de armazenamento'})`, tone: 'bad' }

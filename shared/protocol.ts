@@ -198,6 +198,8 @@ export interface MatchStartInfo {
   resourceNodes: { cx: number; cy: number }[];
   /** Jazidas de gemas (2.5.0); ausente no servidor antigo. */
   gemNodes?: GemNode[];
+  /** Campos de petróleo no mar (3.6.0; ausente em mapas sem mar). */
+  seaNodes?: { cx: number; cy: number }[];
   spawns: { cx: number; cy: number }[];
   tickRate: number;
   /** Mensagem enviada a cada N ticks de simulação. */

@@ -22,12 +22,13 @@ const AI_RESEARCH_ORDER: TechId[] = [
   'agricultural_mechanization',
   'territorial_administration',
   'mechanized_extraction',
+  // 3.6.0: refino (pede a siderurgia) mais cedo, para a Refinaria mover os veículos e a termelétrica converter para o Combustível
+  'steelmaking',
+  'oil_refining',
   'foreign_trade',
   'urban_planning',
   'air_defense',
   'rapid_training',
-  'steelmaking',
-  'oil_refining',
   'public_security',
   'public_health',
   'digital_comms',
@@ -58,6 +59,11 @@ const AI_MILITARY_FIRST: TechId[] = ['logistics', 'digital_comms', 'military_avi
 /** Arquipélago (03/11): Porto (Logística naval) e escolta (Guerra naval) logo no começo. */
 const AI_NAVAL_FIRST: TechId[] = ['naval_logistics', 'logistics', 'wind_power', 'naval_warfare'];
 
+/** Petróleo no mar (3.6.0): com campos no mapa, o Porto entra depois destas primeiras pesquisas da economia. */
+const AI_SEA_OIL_TECHS = 3;
+/** Pesquisas prontas antes de a IA guardar conhecimento para o Refino de petróleo (3.6.0). */
+const AI_REFINING_TECHS = 5;
+
 /** Dia (1 dia = 1 s de partida) a partir do qual o governo da IA puxa o índice de infraestrutura. */
 export const AI_INFRA_FROM_DAY = 720;
 
@@ -73,6 +79,8 @@ export class NationalAI {
     private readonly defenseMul = 1,
     /** Mapa em ilhas (Arquipélago): sem Porto não há como chegar ao inimigo, então a marinha vem cedo. */
     private readonly naval = false,
+    /** O mapa tem campos de petróleo no mar (3.6.0): o Porto abre a plataforma. */
+    private readonly seaOil = false,
   ) {}
 
   /** Defesa que a IA busca com folga no caixa (dificuldade): Fácil e Normal 100%, Difícil 150%, Brutal 200%+. */
@@ -143,10 +151,13 @@ export class NationalAI {
       // aviação, e a IA passava a partida com 25 tropas em casa e nenhum navio
       if (sim.greatWar && this.naval && !n.research.done.includes('naval_logistics')) research = ready('naval_logistics') ? 'naval_logistics' : null;
       else if (saving) research = ready('military_aviation') ? 'military_aviation' : null;
+      // refino (3.6.0): custa o dobro das pesquisas simples e ficava sempre para depois; com a base pronta, junta o conhecimento para ele
+      else if (!sim.greatWar && !this.militaryFirst && n.research.done.length >= AI_REFINING_TECHS && n.research.done.includes('steelmaking') && !n.research.done.includes('oil_refining'))
+        research = ready('oil_refining') ? 'oil_refining' : null;
       else if (sim.greatWar === 2 && this.militaryFirst && rocket) research = ready(rocket) ? rocket : null;
       else
         research =
-          (this.naval ? AI_NAVAL_FIRST.find(ready) : undefined) ?? (this.militaryFirst ? AI_MILITARY_FIRST.find(ready) : undefined) ?? AI_RESEARCH_ORDER.find(ready) ?? TECH_IDS.find(ready) ?? null;
+          (this.naval ? AI_NAVAL_FIRST.find(ready) : undefined) ?? (this.seaOil && n.research.done.length >= AI_SEA_OIL_TECHS && ready('naval_logistics') ? ('naval_logistics' as const) : undefined) ?? (this.militaryFirst ? AI_MILITARY_FIRST.find(ready) : undefined) ?? AI_RESEARCH_ORDER.find(ready) ?? TECH_IDS.find(ready) ?? null;
     }
     return { areas, research, diplomacy: this.diplomacy(sim), decrees: this.decrees(sim, n) };
   }

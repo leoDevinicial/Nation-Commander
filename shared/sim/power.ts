@@ -42,6 +42,17 @@ export const POWER_GEN: Partial<Record<BuildingType, { gen: number; source: Powe
 };
 
 /**
+ * Termelétrica a combustível (3.6.0, `docs/PETROLEO_NO_MAR_E_ENERGIA.md`): a usina a carvão no nível 2, que pede a pesquisa de
+ * refino. A plena carga queima `fuel` de Combustível por segundo (o que a Refinaria faz) e gera `gen`. Sem Combustível no
+ * estoque, a caldeira volta ao carvão e à geração antiga, e só religa com `restart` guardados. A Refinaria do país com uma usina
+ * dessas recebe luz antes das outras construções (`Simulation.updatePower`).
+ */
+export const FUEL_PLANT = { level: 2, gen: 60, fuel: 0.3, restart: 12 } as const;
+
+/** A usina a carvão já foi convertida para queimar combustível? */
+export const isFuelPlant = (b: { type: BuildingType; level: number }): boolean => b.type === 'coal_plant' && b.level >= FUEL_PLANT.level;
+
+/**
  * Refinaria gerando energia (28/12): o jogador escolhe entre refinar e queimar óleo na caldeira. Com os postos cheios gera
  * `gen`; a plena carga queima `oil` de petróleo por segundo, com o Combustível já refinado saindo primeiro (cada um vale 2).
  */

@@ -342,7 +342,7 @@ export const TECHNOLOGIES: Record<TechId, TechDef> = {
     minDays: 15,
     prereqs: [],
     effect: {},
-    unlocks: ['Porto: cargas do comércio por navio', 'Navio de Transporte: tropas pelo mar até outra costa'],
+    unlocks: ['Porto: cargas do comércio por navio', 'Plataforma de Petróleo: explora os campos no mar', 'Navio de Transporte: tropas pelo mar até outra costa'],
   },
   urban_planning: {
     id: 'urban_planning',
@@ -467,7 +467,7 @@ export const TECHNOLOGIES: Record<TechId, TechDef> = {
     minDays: 15,
     prereqs: ['steelmaking'],
     effect: {},
-    unlocks: ['Refinaria: petróleo vira combustível, que barateia veículos e aeronaves'],
+    unlocks: ['Refinaria: petróleo vira combustível, que barateia veículos e aeronaves', 'Termelétrica a combustível: a usina a carvão passa a queimar o combustível da Refinaria e gera 60 no lugar de 24'],
   },
   telecom_5g: {
     id: 'telecom_5g',

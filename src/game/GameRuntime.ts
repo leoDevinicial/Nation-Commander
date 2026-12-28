@@ -5,7 +5,7 @@ import { lotStrideOf } from './render/ZoneLayers.ts';
 import * as THREE from 'three';
 import type { GameSpeed, MatchStartInfo, ServerMessage } from '../../shared/protocol.ts';
 import type { Command, SandboxToggle } from '../../shared/sim/commands.ts';
-import { BUILDINGS, sizeOf, sizeIn, CITIZEN, CITY, REPAIR, MILITARY_RESEARCH, MILITARY_RESEARCH_IDS, RECRUIT, RESOURCE_TYPES, ROAD, HIGHWAY, TUNNEL_TERRAIN, SERVICES, TICK_RATE, UNITS, emptyStockpile, type BuildingType, type MilitaryResearchId, type Terrain, type UnitType } from '../../shared/sim/config.ts';
+import { BUILDINGS, sizeOf, sizeIn, CITIZEN, CITY, REPAIR, MILITARY_RESEARCH, MILITARY_RESEARCH_IDS, RECRUIT, RESOURCE_TYPES, OFFSHORE, ROAD, HIGHWAY, TUNNEL_TERRAIN, SERVICES, TICK_RATE, UNITS, emptyStockpile, type BuildingType, type MilitaryResearchId, type Terrain, type UnitType } from '../../shared/sim/config.ts';
 import { waterField } from './render/water/WaterField.ts';
 import { FoamField } from './render/water/FoamField.ts';
 import { DepthCharges } from './render/water/DepthCharges.ts';
@@ -72,6 +72,7 @@ import { disposeEpochLots, epochStyleOf, type EpochStyle } from './render/models
 import { RoadLayer } from './render/RoadLayer.ts';
 import { LotLayer, ZoneOverlay } from './render/ZoneLayers.ts';
 import { TowedCrewLayer, setTowedCrewLayer } from './render/towedRig.ts';
+import { SeaOilLayer } from './render/SeaOilLayer.ts';
 import { SpringLayer } from './render/SpringLayer.ts';
 import { ZONING, type ZoneKind } from '../../shared/sim/zoning.ts';
 import { FACTORY_BAY, FACTORY_SLAB_HALF, FACTORY_SLAB_TOP } from './render/models/buildingModels.ts';
@@ -468,6 +469,8 @@ export class GameRuntime {
   private lotLayer!: LotLayer;
   /** Fonte Central do mapa Deserto (2.1.0; `SpringLayer`). */
   private springLayer: SpringLayer | null = null;
+  /** Campos de petróleo no mar (3.6.0): a mancha e a boia. */
+  private seaOil: SeaOilLayer | null = null;
   private readonly lotCells = new Set<number>();
   /** Mata derrubada por estrada (05/11): as árvores não voltam se a estrada cair. */
   private readonly clearedCells = new Set<number>();
@@ -582,6 +585,7 @@ export class GameRuntime {
       terrain: [...match.terrain].map((ch) => Number(ch) as Terrain),
       resourceNodes: match.resourceNodes,
       ...(match.gemNodes ? { gemNodes: match.gemNodes } : {}),
+      ...(match.seaNodes ? { seaNodes: match.seaNodes } : {}),
       spawns: match.spawns,
       ...(match.mapKind ? { kind: match.mapKind } : {}),
       ...(match.spring ? { spring: match.spring } : {}),
@@ -710,6 +714,10 @@ export class GameRuntime {
     if (this.map.spring) {
       this.springLayer = new SpringLayer(this.map.spring, this.map.cellSize, (x, z) => this.groundHeight(x, z));
       this.scene.add(this.springLayer.group);
+    }
+    if (this.map.seaNodes?.length) {
+      this.seaOil = new SeaOilLayer(this.map.seaNodes, this.map.cellSize, this.isEpoch);
+      this.scene.add(this.seaOil.group);
     }
     this.citizens = new CitizenLayer(this.map, this.mySlot, (x, z) => this.groundHeight(x, z), this.isEpoch ? 'epoch' : this.desertTradition(this.mySlot));
     this.scene.add(this.citizens.group);
@@ -1820,6 +1828,8 @@ export class GameRuntime {
     const era = effectiveEra(me);
     const can = (t: BuildingType) => buildingEra(t, this.isEpoch) <= era && (!BUILDINGS[t].requiresTech || techs === null || techs.includes(BUILDINGS[t].requiresTech as string));
     const build = (['solar_farm', 'wind_farm', 'coal_plant'] as BuildingType[]).find(can) ?? null;
+    // termelétrica que já pode passar a queimar Combustível (3.6.0): triplica a geração, vale antes das outras
+    const convert = techs === null || techs.includes('oil_refining');
     let upgrade: number | null = null;
     let city: string | null = null;
     // refinaria pronta ainda refinando: pode passar a gerar energia para esta rede (28/12)
@@ -1834,7 +1844,7 @@ export class GameRuntime {
         nearest = d;
         refinery = b.id;
       }
-      if ((b.type === 'wind_farm' || b.type === 'solar_farm') && b.level < maxLevelOf(b.type) && d < best && d < 30) {
+      if ((b.type === 'wind_farm' || b.type === 'solar_farm' || (b.type === 'coal_plant' && convert)) && !b.upgrade && b.level < maxLevelOf(b.type) && d < best && d < 30) {
         best = d;
         upgrade = b.id;
       }
@@ -2065,7 +2075,14 @@ export class GameRuntime {
       model,
       extras,
       rubble: this.rubble,
+      ...(BUILDINGS[t.snap.type].offshore ? { sea: true } : {}),
       dust: (x, z, size, wave, toward) => {
+        if (BUILDINGS[t.snap.type].offshore) {
+          // no mar é a água que sobe, não a poeira
+          this.waterFx?.surfaceBlast(x, z, 0.8 + wave * 0.35);
+          if (wave === 2) audio.playWide('ship_sink', x, z, 0.3);
+          return;
+        }
         this.effects.dust(x, z, size, { toward, strength: wave === 0 ? 0.6 : wave === 1 ? 0.8 : 1.1 });
         // o prédio bate no chão: tremor e estrondo grave, maiores nos prédios grandes
         if (wave === 2) {
@@ -3049,6 +3066,7 @@ export class GameRuntime {
       const seen = (this.fogState[(sp.cy + sp.size / 2) * this.map.width + sp.cx + sp.size / 2] ?? 0) > 0;
       this.springLayer.update(this.snapshot?.spring, now / 1000, this.paused ? 0 : dt, seen);
     }
+    this.seaOil?.update(this.cameraCtl.target.x, this.cameraCtl.target.z, true, this.seaTaken);
     // os foguetes andam no relógio da simulação: param na pausa e aceleram com a velocidade
     this.rocketLayer.update(this.paused ? 0 : dt * this.speed);
     this.domeLayer.update(this.paused ? 0 : dt * this.speed);
@@ -6669,7 +6687,7 @@ export class GameRuntime {
     const type = this.mode.buildingType;
     const cs = this.map.cellSize;
     const cursor = { cx: Math.floor(p.x / cs), cy: Math.floor(p.y / cs) };
-    const cell = anchorForCursor(type, cursor, this.map.resourceNodes, this.map.gemNodes, this.isEpoch);
+    const cell = anchorForCursor(type, cursor, this.map.resourceNodes, this.map.gemNodes, this.isEpoch, this.map.seaNodes);
     this.ghostCell = cell;
     const size = sizeIn(type, this.isEpoch);
     this.ghost.group.position.set((cell.cx + size / 2) * cs, 0, (cell.cy + size / 2) * cs);
@@ -6752,6 +6770,9 @@ export class GameRuntime {
         terrain: this.map.terrain,
         resourceNodes: this.map.resourceNodes,
         gemNodes: this.map.gemNodes,
+        ...(this.map.seaNodes ? { seaNodes: this.map.seaNodes } : {}),
+        // plataforma fora das próprias águas: com um navio próprio por perto (a guerra o servidor confere)
+        ...(BUILDINGS[type].offshore && this.shipNearCell(cell) ? { offshoreOk: () => true } : {}),
         buildings: this.placementBuildings(),
         units: [...this.units.values()].map((t) => ({ type: t.snap.type, pos: { x: t.visual.renderPos.x, y: t.visual.renderPos.y } })),
         resources: me?.resources ?? emptyStockpile(),
@@ -6780,6 +6801,19 @@ export class GameRuntime {
     const reach = CITY.colonyRangeCells * this.map.cellSize;
     return [...this.units.values()].some((u) => u.snap.owner === this.mySlot && Math.hypot(u.curr.x - x, u.curr.y - z) <= reach);
   }
+
+  private shipNearCell(cell: Cell): boolean {
+    const x = (cell.cx + 1) * this.map.cellSize;
+    const z = (cell.cy + 1) * this.map.cellSize;
+    const reach = OFFSHORE.rangeCells * this.map.cellSize;
+    return [...this.units.values()].some((u) => u.snap.owner === this.mySlot && !!UNITS[u.snap.type].naval && Math.hypot(u.curr.x - x, u.curr.y - z) <= reach);
+  }
+
+  /** Há uma construção conhecida sobre este campo de petróleo do mar? */
+  private readonly seaTaken = (cell: Cell): boolean => {
+    for (const t of this.buildings.values()) if (t.snap.type === 'oil_platform' && t.snap.cx === cell.cx && t.snap.cy === cell.cy) return true;
+    return false;
+  };
 
   private engineerNearCell(cell: Cell): boolean {
     const x = (cell.cx + 0.5) * this.map.cellSize;
@@ -7041,6 +7075,7 @@ export class GameRuntime {
       this.zoneOverlay.dispose();
       this.lotLayer.dispose();
       this.springLayer?.dispose();
+      this.seaOil?.dispose();
       this.fogTexture.dispose();
       this.renderer.dispose();
       this.renderer.forceContextLoss();
@@ -7095,6 +7130,7 @@ export class GameRuntime {
     this.zoneOverlay.dispose();
     this.lotLayer.dispose();
     this.springLayer?.dispose();
+    this.seaOil?.dispose();
     this.fogTexture.dispose();
     fogUniforms.uFogMap.value = null;
     cloudUniforms.uCloudMap.value = null;

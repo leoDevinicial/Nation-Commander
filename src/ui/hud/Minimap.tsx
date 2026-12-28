@@ -79,6 +79,13 @@ export function Minimap({ runtime }: { runtime: GameRuntime }) {
     }
     bctx.fillStyle = '#111';
     for (const n of map.resourceNodes) bctx.fillRect(n.cx * cellPx, n.cy * cellPx, cellPx * 2, cellPx * 2);
+    // campos de petróleo no mar (3.6.0): preto com aro âmbar, para aparecer sobre a água
+    for (const n of map.seaNodes ?? []) {
+      bctx.fillStyle = '#e0a63a';
+      bctx.fillRect((n.cx - 0.7) * cellPx, (n.cy - 0.7) * cellPx, cellPx * 3.4, cellPx * 3.4);
+      bctx.fillStyle = '#111';
+      bctx.fillRect(n.cx * cellPx, n.cy * cellPx, cellPx * 2, cellPx * 2);
+    }
     // jazidas de gemas (2.5.0): azul-gelo (diamante) e verde-jade
     for (const n of map.gemNodes ?? []) {
       bctx.fillStyle = n.gem === 'diamond' ? '#bfe6f2' : '#3fbf98';

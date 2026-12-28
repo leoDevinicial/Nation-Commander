@@ -40,7 +40,14 @@ export interface CitizenJob {
  */
 export function citizenRoster(own: readonly BuildingSnapshot[], idle: number, recruits = 0): CitizenJob[] {
   const jobs: CitizenJob[] = [];
+  // plataforma no mar (3.6.0): a turma embarca no Porto, então é até ele que os cidadãos andam
+  const port = own.find((b) => b.type === 'port' && b.progress >= 1);
   for (const b of own) {
+    if (BUILDINGS[b.type].offshore) {
+      const crew = b.progress < 1 ? (b.builders ?? 0) : (b.workers ?? 0) + (b.repairers ?? 0);
+      if (port) for (let i = 0; i < crew; i++) jobs.push({ key: `sea${b.id}:${i}`, kind: 'staff', buildingId: port.id, resource: null });
+      continue;
+    }
     const n = b.progress >= 1 ? (b.workers ?? 0) : 0;
     const gather = BUILDINGS[b.type].gather;
     for (let i = 0; i < n; i++) {

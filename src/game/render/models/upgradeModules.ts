@@ -1652,6 +1652,53 @@ const TOWER: UpgradeModule[] = [
   },
 ];
 
+/**
+ * Termelétrica a combustível (nível 2, 3.6.0): o pátio de carvão dá lugar à bacia de contenção com dois tanques de óleo, a
+ * linha vermelha que alimenta a caldeira e uma segunda chaminé, de aço.
+ */
+const FUEL_PLANT_PARTS: UpgradeModule[] = [
+  {
+    level: 2,
+    height: 4.0,
+    smoke: [[0.62, 3.1, -0.72]],
+    build: (t) => {
+      const { b } = t;
+      // bacia de concreto por cima do pátio de carvão, com a mureta
+      b.box(3.7, 0.5, 1.16, C.concreteLight, [0, 0.3, -1.36]);
+      b.box(3.8, 0.12, 0.08, C.concreteDark, [0, 0.6, -0.8]);
+      b.box(3.8, 0.12, 0.08, C.concreteDark, [0, 0.6, -1.92]);
+      for (const x of [-1.86, 1.86]) b.box(0.08, 0.12, 1.16, C.concreteDark, [x, 0.6, -1.36]);
+      for (const [x, r] of [[-1.25, 0.46], [-0.2, 0.46]] as const) {
+        tank(t, x, -1.36, r, 0.78, C.white, 0.55);
+        // costado com solda e escada em volta
+        for (const y of [0.8, 1.05]) b.cyl(r * 1.012, r * 1.012, 0.02, C.metal, [x, y, -1.36], undefined, 14);
+      }
+      // casa de bombas, linhas e coletor até a caldeira
+      b.box(0.6, 0.4, 0.5, '#7d8a92', [0.75, 0.75, -1.45]);
+      b.box(0.66, 0.05, 0.56, C.metalDark, [0.75, 0.97, -1.45]);
+      for (const z of [-1.0, -0.9]) strut(b, [-1.25, 0.72, z], [1.15, 0.72, z], 0.06, C.red, true);
+      strut(b, [-0.95, 0.72, -0.95], [-0.95, 1.1, -0.55], 0.07, C.red, true);
+      b.box(0.36, 0.3, 0.12, C.red, [-0.95, 1.15, -0.58]);
+      // chaminé de aço da segunda caldeira, estaiada
+      b.cyl(0.11, 0.15, 2.5, C.steel, [0.62, 1.8, -0.72], undefined, 10);
+      for (const y of [2.3, 2.75]) t.a.cyl(0.135, 0.14, 0.13, '#ffffff', [0.62, y, -0.72], undefined, 10);
+      b.cyl(0.14, 0.14, 0.05, C.metalDark, [0.62, 3.04, -0.72], undefined, 10);
+      b.box(0.4, 0.26, 0.22, C.steel, [0.2, 0.95, -0.66]);
+    },
+  },
+  {
+    level: 2,
+    detail: true,
+    build: (t) => {
+      // caminhão-tanque descarregando e a placa de inflamável
+      t.b.box(0.24, 0.24, 0.26, C.red, [1.62, 0.76, -1.75]);
+      t.b.cyl(0.13, 0.13, 0.62, C.white, [1.2, 0.78, -1.75], [0, 0, Math.PI / 2], 10);
+      for (const x of [0.98, 1.4, 1.64]) for (const z of [-1.87, -1.63]) t.b.cyl(0.065, 0.065, 0.05, '#232527', [x, 0.61, z], [Math.PI / 2, 0, 0], 8);
+      t.b.box(0.2, 0.2, 0.015, C.yellow, [1.75, 0.78, -0.76], [0, 0, Math.PI / 4]);
+    },
+  },
+];
+
 export const UPGRADE_MODULES: Partial<Record<BuildingType, UpgradeModule[]>> = {
   hq: HQ,
   barracks: BARRACKS,
@@ -1661,6 +1708,7 @@ export const UPGRADE_MODULES: Partial<Record<BuildingType, UpgradeModule[]>> = {
   quarry: QUARRY,
   mine: MINE,
   oil_well: OIL_WELL,
+  coal_plant: FUEL_PLANT_PARTS,
   warehouse: WAREHOUSE,
   silo: SILO,
   oil_tank: OIL_TANK,

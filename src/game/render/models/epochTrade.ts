@@ -510,6 +510,18 @@ export function epochCoalPlant(level: number): BuildingModel {
     for (const [i, x] of [-1.75, -1.6].entries()) keg(d, x, 1.72 - i * 0.02, G);
   }
   if (level >= 6) b.cyl(0.04, 0.3, 0.34, '#2f2c29', [1.62, G + 0.17, -1.12], undefined, 7);
+  // nível 2 (3.6.0): caldeiras a óleo, com dois tanques de chapa rebitada no lugar dos montes e a linha até as fornalhas
+  if (level >= 2) {
+    b.box(2.42, 0.52, 0.98, '#8d8371', [-0.52, G + 0.26, -1.42]);
+    for (const x of [-1.12, 0.06]) {
+      b.cyl(0.42, 0.42, 0.72, '#6a5a50', [x, G + 0.86, -1.42], undefined, 12);
+      for (const y of [0.62, 0.9, 1.16]) b.cyl(0.428, 0.428, 0.03, IRON, [x, G + y, -1.42], undefined, 12);
+      b.cyl(0.03, 0.44, 0.16, ZINC, [x, G + 1.3, -1.42], undefined, 12);
+      a.cyl(0.43, 0.43, 0.09, '#ffffff', [x, G + 1.03, -1.42], undefined, 12);
+      bar(b, [x, G + 0.62, -1.02], [x, G + 0.62, B + 0.02], 0.06, IRON);
+    }
+    bar(b, [-1.5, G + 0.62, -0.96], [0.5, G + 0.62, -0.96], 0.06, IRON);
+  }
   if (level >= 9) pennant(b, a, mx - mw / 2 + 0.1, G + mh + 0.1, F - 0.1, 0.8);
   return { base: l.build(), detail: small.build(), moving: null, height: 3.8, smoke, tone: 'epoch' };
 }

@@ -2,6 +2,7 @@ import { greatWarProfile } from '../data/greatWarPlay.ts';
 import { CELL_SIZE, TERRAIN, Terrain, type GemType } from './config.ts';
 import { europeSize, generateEuropeMap } from './europeMap.ts';
 import { Random } from './Random.ts';
+import { symmetricSeaNodes } from './seaOil.ts';
 import { SPRING, springSite, type SpringSite } from './spring.ts';
 import type { Cell, GemNode, MapData } from './types.ts';
 
@@ -511,5 +512,7 @@ export function generateMatchMap(seed: number, opts: MatchMapOptions): MapData {
     spring = springSite(size);
   }
 
-  return { width: size, height: size, cellSize: CELL_SIZE, seed: seed >>> 0, terrain, resourceNodes, gemNodes, spawns, kind: type, ...(spring ? { spring } : {}) };
+  // petróleo no mar (3.6.0): só onde há mar de verdade; dois por nação nos mapas de ilhas e de oceano com até três nações
+  const seaNodes = symmetricSeaNodes(terrain, size, spawns, rotNode, (type === 'ocean' || type === 'islands') && n <= 3 ? 2 : 1);
+  return { width: size, height: size, cellSize: CELL_SIZE, seed: seed >>> 0, terrain, resourceNodes, gemNodes, ...(seaNodes.length ? { seaNodes } : {}), spawns, kind: type, ...(spring ? { spring } : {}) };
 }

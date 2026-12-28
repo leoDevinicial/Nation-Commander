@@ -19,6 +19,7 @@ import { isArchType, type ArchStyle } from '../../../../shared/sim/architecture.
 import { archModel, desertArchExtras, dusty } from './archBuildings.ts';
 import { buildCoalPlant, buildSolarFarm, buildWindFarm } from './power.ts';
 import { buildIronDome } from './ironDome.ts';
+import { buildOilPlatform, epochOilPlatform } from './offshore.ts';
 import * as THREE from 'three';
 import { buildHospital, buildPoliceStation, buildRefinery, buildSchool, buildSteelMill } from './chains.ts';
 import { buildCharcoalKiln, buildEucalyptusForest, buildUndergroundMine, buildUniversity } from './production.ts';
@@ -247,10 +248,17 @@ export function buildingModel(
     // cidade, comércio e indústria (`epochCivic.ts`, `epochTrade.ts`): os de 1914 nas duas eras, até o responsável escolher os de 1939
     const civic = EPOCH_CIVIC[type];
     if (civic) {
-      const tier = level >= 9 ? 9 : level >= 6 ? 6 : level >= 3 ? 3 : 1;
+      // a termelétrica convertida a combustível (nível 2, 3.6.0) tem os tanques de óleo
+      const tier = level >= 9 ? 9 : level >= 6 ? 6 : level >= 3 ? 3 : type === 'coal_plant' && level >= 2 ? 2 : 1;
       const key = `epoch|${type}|${tier}`;
       let m = variants.get(key);
       if (!m) variants.set(key, (m = civic(tier)));
+      return m;
+    }
+    // Plataforma de Petróleo (3.6.0): torre de madeira sobre estacas nas duas guerras
+    if (type === 'oil_platform') {
+      let m = variants.get('epoch|oil_platform');
+      if (!m) variants.set('epoch|oil_platform', (m = epochOilPlatform()));
       return m;
     }
     // Hangar de Zepelins (projeto de 1914): um modelo só, sem níveis
@@ -437,6 +445,7 @@ export function disposeBuildingModels(): void {
 }
 
 const BUILDERS: Record<BuildingType, () => Omit<BuildingModel, 'detail'>> = {
+  oil_platform: buildOilPlatform,
   coal_plant: buildCoalPlant,
   wind_farm: buildWindFarm,
   solar_farm: buildSolarFarm,

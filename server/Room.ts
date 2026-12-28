@@ -34,6 +34,7 @@ import { AI_THINK_TICKS, AI_HARASS_SECONDS, TacticalAI, type TacticalAISave } fr
 import { DIFFICULTY, type Difficulty, difficultyText } from '../shared/sim/difficulty.ts';
 import { policyEffects, type TheaterStats } from '../shared/strategic/policies.ts';
 import { SERVICE_BUILDINGS, TREASURY, type TreasuryInputs } from '../shared/strategic/treasury.ts';
+import { opUsdOf } from '../shared/sim/upgrades.ts';
 import type { BuildingSnapshot } from '../shared/sim/snapshot.ts';
 import type { EntityId, SimEvent, Slot } from '../shared/sim/types.ts';
 import { NationalAI } from '../shared/strategic/NationalAI.ts';
@@ -843,7 +844,7 @@ export class Room {
       this.seed,
       this.balanceMode,
     );
-    this.nationalAIs = this.players.filter((p) => p.isAI).map((p) => new NationalAI(p.slot, DIFFICULTY[this.difficulty].missiles, DIFFICULTY[this.difficulty].defenseBudgetMul, navalStart(map, p.slot)));
+    this.nationalAIs = this.players.filter((p) => p.isAI).map((p) => new NationalAI(p.slot, DIFFICULTY[this.difficulty].missiles, DIFFICULTY[this.difficulty].defenseBudgetMul, navalStart(map, p.slot), !!map.seaNodes?.length));
     if (this.mode === 'sandbox' || this.mode === 'skirmish') this.national.policiesActive = false;
     if (this.mode === 'sandbox') this.sim.sandbox = { slots: this.players.filter((p) => !p.isAI).map((p) => p.slot), instant: true, aiActive: false, reveal: false };
     this.wire();
@@ -1077,7 +1078,7 @@ export class Room {
       const st = save.ais.find((x) => x.slot === a.slot);
       if (st) a.load(st.state);
     }
-    room.nationalAIs = room.players.filter((p) => p.isAI).map((p) => new NationalAI(p.slot, DIFFICULTY[room.difficulty].missiles, DIFFICULTY[room.difficulty].defenseBudgetMul, !!room.sim && navalStart(room.sim.map, p.slot)));
+    room.nationalAIs = room.players.filter((p) => p.isAI).map((p) => new NationalAI(p.slot, DIFFICULTY[room.difficulty].missiles, DIFFICULTY[room.difficulty].defenseBudgetMul, !!room.sim && navalStart(room.sim.map, p.slot), !!room.sim?.map.seaNodes?.length));
     for (const [slot, usd] of save.gdpStart) room.gdpStart.set(slot, usd);
     room.reportSamples = save.report?.samples ?? [];
     // salvamento de antes do diário: ele começa agora
@@ -1143,6 +1144,7 @@ export class Room {
       cellSize: sim.map.cellSize,
       resourceNodes: sim.map.resourceNodes,
       ...(sim.map.gemNodes?.length ? { gemNodes: sim.map.gemNodes } : {}),
+      ...(sim.map.seaNodes?.length ? { seaNodes: sim.map.seaNodes } : {}),
       spawns: sim.map.spawns,
       ...(sim.map.kind ? { mapKind: sim.map.kind } : {}),
       ...(sim.map.spring ? { spring: sim.map.spring } : {}),
@@ -2786,7 +2788,8 @@ export function treasuryInputs(sim: Simulation, slot: Slot): TreasuryInputs {
     }
     if (def.gather && b.status === 'ok') production[def.gather.resource] = (production[def.gather.resource] ?? 0) + sim.buildingRate(b);
     else if (def.gather && b.status === 'storage_full') capped[def.gather.resource] = (capped[def.gather.resource] ?? 0) + sim.buildingRate(b);
-    if (def.opUsd) operations += def.opUsd * (b.status === 'ok' ? 1 : TREASURY.idleOpShare);
+    const op = opUsdOf(b.type, b.level);
+    if (op) operations += op * (b.status === 'ok' ? 1 : TREASURY.idleOpShare);
   }
   let infantry = 0;
   let vehicles = 0;

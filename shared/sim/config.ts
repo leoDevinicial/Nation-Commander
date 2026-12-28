@@ -248,7 +248,14 @@ export const OIL_DEPOSIT_AMOUNT = 15000;
  * Jazidas de gemas (2.5.0, `docs/DIAMANTES_E_JADE.md`): poucas e finitas. A chaminé de kimberlito dá pouco diamante e
  * esgota numa partida longa; o veio de jade dá mais, mais devagar no valor. Uma extração por jazida.
  */
-export const GEM_DEPOSIT_AMOUNT: Record<GemType, number> = { diamond: 420, jade: 1100 };
+export const GEM_DEPOSIT_AMOUNT: Record<GemType, number> = { diamond: 560, jade: 1400 };
+/** Saque (3.6.0): quem derruba uma extração de gemas leva esta parte do que o dono guardava daquela gema. */
+export const GEM_PLUNDER = 0.5;
+/**
+ * Petróleo no mar (3.6.0, `docs/PETROLEO_NO_MAR_E_ENERGIA.md`): campo maior que o de terra, explorado por uma Plataforma de
+ * Petróleo. Fora das próprias águas, só com um navio próprio a até `rangeCells` células do campo.
+ */
+export const OFFSHORE = { deposit: 24_000, rangeCells: 8 } as const;
 
 // ------------------------------------------------------------------ unidades
 
@@ -313,6 +320,7 @@ export type BuildingType =
   | 'honor_knight'
   | 'honor_seaman'
   // recursos de luxo (2.5.0, sugestão de CommanderChad): extração sobre as jazidas de gemas
+  | 'oil_platform'
   | 'diamond_mine'
   | 'jade_quarry';
 
@@ -1035,6 +1043,8 @@ export interface GatherDef {
   terrain: Terrain | null;
   /** Jazida de gema sob o edifício (2.5.0): chaminé de kimberlito (diamante) ou veio de jade. Sem ela, petróleo. */
   node?: GemType;
+  /** Campo de petróleo no mar (3.6.0): só a Plataforma de Petróleo o explora. */
+  sea?: true;
   /** Distância máxima (em células, a partir da borda do edifício) das células exploradas. */
   radius: number;
   /** Máximo de células reivindicadas por edifício. */
@@ -1084,6 +1094,8 @@ export interface BuildingDef {
   project?: ProjectDef;
   /** Nível mínimo do Centro de Comando para construir. */
   minHqLevel?: number;
+  /** Fica no mar, sobre um campo de petróleo (`MapData.seaNodes`): só água, sem estrada, tanque ao lado nem rede elétrica. */
+  offshore?: boolean;
   /** Precisa encostar na água (porto, hidrelétrica). */
   nearWater?: boolean;
   /** Pode ser erguido fora do território, perto de um Engenheiro de Combate (obstáculos). */
@@ -1442,6 +1454,26 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     buildable: true,
     description: `Construído sobre uma jazida (finita). Só opera com um Tanque de Petróleo com espaço a até ${9} células.`,
     hotkey: 'O',
+  },
+  // petróleo no mar (3.6.0, docs/PETROLEO_NO_MAR_E_ENERGIA.md)
+  oil_platform: {
+    ...NONE,
+    label: 'Plataforma de Petróleo',
+    requiresTech: 'naval_logistics',
+    cost: { wood: 60, stone: 60, iron: 140, supplies: 60 },
+    buildSeconds: 26,
+    maxHp: 900,
+    size: 2,
+    income: {},
+    gather: { resource: 'oil', terrain: null, sea: true, radius: 0, maxCells: 1, minCells: 1, ratePerCell: 5.4 },
+    sight: 11,
+    workers: 5,
+    upkeep: { supplies: 0.06 },
+    opUsd: 6_000,
+    offshore: true,
+    buildable: true,
+    description:
+      'Construída no mar, sobre um campo de petróleo (finito). Pede um Porto pronto e, fora das suas águas, um navio seu por perto. Rende 50% mais que um poço, com gerador próprio, e manda o óleo de navio para qualquer Tanque de Petróleo seu. Ponto de disputa: navios, aviões e mísseis a derrubam, e o campo volta a ficar livre.',
   },
   tower: {
     ...NONE,
@@ -2078,16 +2110,16 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     maxHp: 600,
     size: 2,
     income: {},
-    gather: { resource: 'diamond', terrain: null, node: 'diamond', radius: 0, maxCells: 1, minCells: 1, ratePerCell: 0.14 },
+    gather: { resource: 'diamond', terrain: null, node: 'diamond', radius: 0, maxCells: 1, minCells: 1, ratePerCell: 0.16 },
     sight: 7,
     // cava a céu aberto mecanizada: poucos postos, muita máquina (custo de operação alto)
     workers: 4,
     storage: { diamond: 40 },
-    opUsd: 30_000,
+    opUsd: 12_000,
     minHqLevel: 2,
     buildable: true,
     description:
-      'Construída sobre uma chaminé de kimberlito (finita). Mecanizada: poucos empregos, muita energia e custo de operação alto. O diamante rende pouco no país; o lucro vem da exportação, com o preço mundial subindo e descendo.',
+      'Construída sobre uma chaminé de kimberlito (finita). Mecanizada: poucos empregos e muita energia. Rende por dia bem mais que um poço de petróleo, mesmo com o cofre cheio, e o diamante guardado ainda pode ser exportado. Fica em terra disputada: quem a derruba leva metade dos diamantes guardados.',
     hotkey: 'X',
   },
   jade_quarry: {
@@ -2103,10 +2135,10 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     // corte e polimento à mão: muitos empregos, pouca máquina
     workers: 10,
     storage: { jade: 150 },
-    opUsd: 6_000,
+    opUsd: 4_000,
     buildable: true,
     description:
-      'Construída sobre um veio de jade (finito). Corte e polimento à mão: muitos empregos e pouca energia. Preço estável; vende bem no país e lá fora.',
+      'Construída sobre um veio de jade (finito). Corte e polimento à mão: muitos empregos e pouca energia. Rende por dia mais que um poço de petróleo, mesmo com o cofre cheio, e o jade guardado ainda pode ser exportado. Quem a derruba leva metade do jade guardado.',
     hotkey: 'V',
   },
 
@@ -2220,6 +2252,7 @@ export const ESCALATING_BUILDINGS: ReadonlySet<BuildingType> = new Set<BuildingT
   'quarry',
   'mine',
   'oil_well',
+  'oil_platform',
   'house',
   'residential',
   'warehouse',

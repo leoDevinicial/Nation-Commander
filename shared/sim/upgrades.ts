@@ -1,4 +1,5 @@
 import { type EpochWar, MAX_LEVEL_1914, epochHasTech } from './epochArsenal.ts';
+import { FUEL_PLANT, POWER_GEN, isFuelPlant } from './power.ts';
 import { techLabel, type TechId } from '../strategic/technologies.ts';
 import { BUILDINGS, RESOURCE_TYPES, canAfford, type BuildingType, type Cost, type ResourceType, type Stockpile } from './config.ts';
 
@@ -186,6 +187,8 @@ export interface UpgradeTrack {
   storageAt?: { from: number; building: BuildingType };
   specLevel?: number;
   specs?: SpecDef[];
+  /** Custo de operação em US$ por dia a partir de um nível (3.6.0). */
+  opUsdAt?: { level: number; usd: number };
 }
 
 // ------------------------------------------------------------------ especializações
@@ -619,6 +622,19 @@ export const UPGRADES: Partial<Record<BuildingType, UpgradeTrack>> = {
     timeGrowth: 1.15,
     perLevel: { hpMul: 0.12, sightAdd: 1, upkeepSupplies: 0.03 },
   },
+  coal_plant: {
+    // 3.6.0: a caldeira troca o carvão pelo Combustível da Refinaria (`FUEL_PLANT`): muito mais energia, manutenção maior
+    maxLevel: 2,
+    cost: { iron: 120, stone: 80, supplies: 90 },
+    costGrowth: 1,
+    usdM: 6,
+    usdGrowth: 1,
+    seconds: 30,
+    timeGrowth: 1,
+    perLevel: { hpMul: 0.2, upkeepSupplies: 0.1 },
+    techAt: [{ level: 2, tech: 'oil_refining' }],
+    opUsdAt: { level: 2, usd: 9_000 },
+  },
   wind_farm: {
     // 23/11 (pedido de jogador: "não precisar ficar spammando parque eólico"): turbinas maiores e mais altas a cada
     // nível, +40% de geração por nível (nível 5 = 2,6× a base)
@@ -664,6 +680,12 @@ export function upgradeTrack(type: BuildingType): UpgradeTrack | undefined {
 export function maxLevelOf(type: BuildingType, epoch: EpochWar = false): number {
   const max = UPGRADES[type]?.maxLevel ?? 1;
   return epoch ? Math.min(max, MAX_LEVEL_1914) : max;
+}
+
+/** Custo de operação do prédio em US$ por dia, no nível dado (`BuildingDef.opUsd` e `UpgradeTrack.opUsdAt`). */
+export function opUsdOf(type: BuildingType, level = 1): number {
+  const at = UPGRADES[type]?.opUsdAt;
+  return (BUILDINGS[type].opUsd ?? 0) + (at && level >= at.level ? at.usd : 0);
 }
 
 export function specDef(type: BuildingType, spec: SpecId | null | undefined): SpecDef | undefined {
@@ -999,6 +1021,12 @@ export function compareEffects(type: BuildingType, a: BuildingEffects, b: Buildi
     if (Math.abs(after - before) > 1e-9) out.push({ key, label, before, after, unit, higherIsBetter });
   };
   if (def.gather) add('rate', 'Produção (em relação à base)', Math.round(a.rateMul * 100), Math.round(b.rateMul * 100), '%');
+  if (type === 'coal_plant') {
+    const gen = (lv: number) => (isFuelPlant({ type, level: lv }) ? FUEL_PLANT.gen : POWER_GEN.coal_plant!.gen);
+    add('gen', 'Geração de energia', gen(a.level), gen(b.level), '');
+    add('burn', 'Combustível queimado a plena carga', isFuelPlant({ type, level: a.level }) ? FUEL_PLANT.fuel : 0, isFuelPlant({ type, level: b.level }) ? FUEL_PLANT.fuel : 0, '/s', false);
+    add('opUsd', 'Operação por dia (US$ mil)', opUsdOf(type, a.level) / 1000, opUsdOf(type, b.level) / 1000, '', false);
+  }
   if (type === 'wind_farm' || type === 'solar_farm') add('gen', 'Geração de energia (em relação à base)', Math.round(a.rateMul * 100), Math.round(b.rateMul * 100), '%');
   if (def.gather) add('depletion', 'Consumo do depósito por unidade', Math.round(a.depletionMul * 100), Math.round(b.depletionMul * 100), '%', false);
   add('workers', 'Postos de trabalho', a.workers, b.workers, '', false);

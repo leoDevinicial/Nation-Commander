@@ -1,6 +1,18 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.6.0',
+    date: '28/12/2026',
+    title: 'Petróleo no mar',
+    items: [
+      "Diamante e jade viraram recursos estratégicos: cada mina rende por dia mais que um poço de petróleo, mesmo sem vender nada e mesmo com o cofre cheio. Exportar no Terminal Comercial é um ganho a mais.",
+      "Quem destrói uma mina de diamante ou uma pedreira de jade leva metade das pedras guardadas pelo dono.",
+      "Petróleo no mar: campos marcados por uma mancha de óleo e uma boia nos mapas Oceano Central, Arquipélago e Europa. Com um Porto e um navio por perto, monte a Plataforma de Petróleo, que rende 50% mais que um poço. Navios, aviões e mísseis podem derrubá-la, e o campo fica livre de novo.",
+      "Com a pesquisa Refino de petróleo, a Termelétrica a Carvão pode ser melhorada para queimar o Combustível da Refinaria: gera 60 de energia no lugar de 24, com manutenção maior. Sem Combustível, ela volta ao carvão sozinha.",
+      "A IA também entra na disputa: abre minas de gemas, ergue plataformas e manda navios contra as suas.",
+    ],
+  },
+  {
     version: '3.5.6',
     date: '28/12/2026',
     items: [

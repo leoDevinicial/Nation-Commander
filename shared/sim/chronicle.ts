@@ -107,7 +107,7 @@ const SECRET: ReadonlySet<FactKind> = new Set(['silo', 'sabotage', 'broke', 'fue
 /** Primeira obra de cada tipo na partida que vira notícia, e o peso dela. */
 const NEWS_BUILDS: Partial<Record<BuildingType, number>> = {
   coast_gun: 6, hospital: 4, university: 4, school: 3, port: 4, airbase: 5, refinery: 5, steel_mill: 4, factory: 4, market: 3,
-  city_hall: 5, rail_station: 4, nuclear_plant: 6, solar_farm: 4, wind_farm: 3, hydro_dam: 5, diamond_mine: 5, jade_quarry: 5,
+  city_hall: 5, rail_station: 4, nuclear_plant: 6, solar_farm: 4, wind_farm: 3, hydro_dam: 5, diamond_mine: 5, jade_quarry: 5, oil_platform: 5,
   research_center: 4, financial_center: 5, honor_commander: 4, honor_knight: 4, honor_seaman: 4,
 };
 

@@ -364,6 +364,9 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `MapData.gemNodes` (depósitos depois dos de petróleo, ids antigos iguais), `diamond_mine`/`jade_quarry` com `GatherDef.node` e
   `opUsd` (linha "Operação das minas de gemas"), mercado mundial com ciclo e pressão (`GEM_MARKET`, `gemCycle`, `gemPressure`),
   aprovação por `TheaterStats.gems`; fora do mercado interno. Modelos em `render/models/gemMines.ts`, afloramento em `gemOutcrop`.
+- Petróleo no mar e energia (28/12, 3.6.0, `docs/PETROLEO_NO_MAR_E_ENERGIA.md`): campos em `MapData.seaNodes` (`shared/sim/seaOil.ts`; Oceano, Arquipélago e Europa), Plataforma `oil_platform`
+  (`BuildingDef.offshore`: prédio na água, fora da rede e das estradas; laço que percorre prédios de terra precisa pular), gemas que rendem com o cofre cheio e saque (`GEM_PLUNDER`), usina a carvão
+  nível 2 = termelétrica a combustível (`FUEL_PLANT`, `isFuelPlant`, `Building.burning`); custo de operação sempre por `opUsdOf(type, level)`, nunca `def.opUsd`.
 - Cores das nações (`shared/colors.ts`, `docs/CORES_DAS_NACOES.md`, 2.4.0, sugestão de Fireknight886): 9 cores escolhidas no
   lobby (`set_color`, exclusivas, KAC no `Room.setColor`), guardadas na sala (`RoomPlayerInfo.color`, salvamento), nunca na
   simulação; no cliente, `setFactionColors` no `match_start` e materiais em cache pela cor, nunca pela vaga. Preto, branco,

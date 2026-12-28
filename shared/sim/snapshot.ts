@@ -591,7 +591,7 @@ function ownBuildingDetail(sim: Simulation, b: Parameters<Simulation['buildingRa
     ...(sim.fx(b).workers > 0 ? { workers: b.workers, workerTarget: b.workerTarget } : {}),
     status: b.status,
     ...(def.gather ? { rate: r2(b.status === 'ok' ? sim.buildingRate(b) : 0) } : {}),
-    ...((def.gather || def.process) && b.progress >= 1 ? { roadLinked: sim.roadLinked(b) } : {}),
+    ...((def.gather || def.process) && !def.offshore && b.progress >= 1 ? { roadLinked: sim.roadLinked(b) } : {}),
     ...(sim.power && b.progress >= 1 && b.hp > 0 && (POWER_USE[b.type]?.stops || POWER_USE[b.type]?.slows) && !sim.hasLight(b) ? { unpowered: true } : {}),
     ...(b.generating ? { generating: true as const, gen: r1(sim.powerGen(b)) } : {}),
     ...(b.type === 'oil_tank' ? { stored: r2(b.stored) } : {}),
@@ -879,6 +879,8 @@ function eventVisible(sim: Simulation, e: SimEvent, slot: Slot): boolean {
       return e.owner === slot || sim.isVisibleTo(slot, e.pos);
     case 'air_strike':
       return e.owner === slot || e.victim === slot || sim.isVisibleTo(slot, e.pos);
+    case 'plunder':
+      return e.owner === slot || e.from === slot;
     case 'city_captured':
       return e.owner === slot || e.victim === slot || sim.isVisibleTo(slot, e.pos);
     case 'caravan_lost':

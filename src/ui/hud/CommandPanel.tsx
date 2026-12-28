@@ -64,12 +64,12 @@ import { AirbaseButtons, AirbaseInfo, CarrierButtons, DomeInfo, HoldToConfirm, S
 import { useNationalStore } from '../../state/useNationalStore.ts';
 import { countryName } from '../../../shared/data/countries.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
-import { buildingEffects, formatUsd as usdShort, maxLevelOf, specDef, upgradeTrack } from '../../../shared/sim/upgrades.ts';
+import { buildingEffects, formatUsd as usdShort, maxLevelOf, opUsdOf, specDef, upgradeTrack } from '../../../shared/sim/upgrades.ts';
 import { effectiveEra, effectiveMilitaryResearch, effectivePopCap, effectiveTechs, isSandboxMatch, timeText } from '../../state/sandbox.ts';
 import { buildingName, buildingText, isGreatWarMatch, militaryResearchText, specText, unitDamage, unitText, unlockedBy, useGreatWarMatch, unitName } from '../epoch/arsenal.ts';
 import { isAirfield } from '../../../shared/sim/air.ts';
 import { BUILDING_ERA, ERAS, NEVER, UNIT_ERA, buildingEra, unitEra, eraPhrase, eraTitle, type Era } from '../../../shared/sim/eras.ts';
-import { POWER_GEN, POWER_USE, powerUse, REFINERY_POWER } from '../../../shared/sim/power.ts';
+import { FUEL_PLANT, POWER_GEN, POWER_USE, powerUse, REFINERY_POWER } from '../../../shared/sim/power.ts';
 import { MARKET, MARKET_RESOURCES, marketPrice, marketQuote, marketBuyPrice, marketBuyQuote } from '../../../shared/sim/market.ts';
 
 const EMPTY_TECHS: readonly string[] = [];
@@ -84,7 +84,7 @@ const EPOCH_TAB: Record<string, EpochIconName> = { production: 'factory', energy
  */
 type BuildTab = 'production' | 'energy' | 'civic' | 'military' | 'projects';
 const BUILD_TABS: { id: BuildTab; label: string; icon: LucideIcon; types: BuildingType[] }[] = [
-  { id: 'production', label: 'Produção', icon: Factory, types: ['farm', 'sawmill', 'quarry', 'mine', 'oil_well', 'oil_tank', 'jade_quarry', 'diamond_mine', 'warehouse', 'silo', 'refinery', 'steel_mill', 'eucalyptus_forest', 'charcoal_kiln', 'underground_mine'] },
+  { id: 'production', label: 'Produção', icon: Factory, types: ['farm', 'sawmill', 'quarry', 'mine', 'oil_well', 'oil_tank', 'oil_platform', 'jade_quarry', 'diamond_mine', 'warehouse', 'silo', 'refinery', 'steel_mill', 'eucalyptus_forest', 'charcoal_kiln', 'underground_mine'] },
   // rede elétrica: as usinas (a nuclear e a hidrelétrica continuam nos Grandes Projetos)
   { id: 'energy', label: 'Energia', icon: Zap, types: ['coal_plant', 'wind_farm', 'solar_farm'] },
   { id: 'civic', label: 'Cívicas', icon: Landmark, types: ['house', 'residential', 'city_hall', 'school', 'university', 'hospital', 'police_station', 'market', 'port', 'honor_commander', 'honor_knight', 'honor_seaman'] },
@@ -93,6 +93,8 @@ const BUILD_TABS: { id: BuildTab; label: string; icon: LucideIcon; types: Buildi
   { id: 'projects', label: 'Projetos', icon: Star, types: ['nuclear_plant', 'network_5g', 'hydro_dam', 'financial_center', 'space_center', 'airship_hangar'] },
 ];
 const EMPTY: Stockpile = emptyStockpile();
+/** Extrações de gemas: o custo de operação delas tem explicação própria (3.6.0). */
+const GEM_BUILDINGS: ReadonlySet<BuildingType> = new Set(['diamond_mine', 'jade_quarry']);
 
 /** Legenda das estátuas dos fundadores (10/12): homenagem a jogadores que apoiam o jogo desde o começo. */
 const HONOR_LEGEND = 'Construída em homenagem a um dos fundadores do mundo';
@@ -1615,6 +1617,32 @@ function RefineryMode({ b, runtime }: { b: { id: number; owner: number; generati
   );
 }
 
+const FUEL_PLANT_TEXT =
+  'Queima o Combustível da Refinaria e gera 60 de energia, mais que o dobro do carvão, com manutenção maior. Refinaria: petróleo → Combustível, que também move veículos e navios. Sem Combustível, volta sozinha ao carvão.';
+
+/** Termelétrica (3.6.0): a conversão para o Combustível da Refinaria, ou o que ela queima agora. */
+function FuelPlantLine({ b }: { b: { owner: number; level: number } }) {
+  // quem diz se ela queima Combustível é o servidor: ela só religa com um pouco guardado (`FUEL_PLANT.restart`)
+  const lit = useHudStore((s) => (s.players.find((p) => p.slot === s.mySlot)?.power?.fuelPerMin ?? 0) > 0);
+  if (b.owner !== useHudStore.getState().mySlot) return null;
+  const now = POWER_GEN.coal_plant!.gen;
+  if (b.level < FUEL_PLANT.level)
+    return (
+      <div className="mt-0.5 text-[11px] text-ink-400">
+        <Fuel size={12} className="inline-block align-[-2px]" aria-hidden /> {`Com a pesquisa Refino de petróleo, use Melhorar para queimar Combustível: ${FUEL_PLANT.gen} de energia em vez de ${now}`}
+      </div>
+    );
+  return (
+    <div
+      className={`mt-0.5 text-[11px] ${lit ? 'text-signal-green' : 'text-amber-300'}`}
+      title={`A plena carga queima ${Math.round(FUEL_PLANT.fuel * 60)} de Combustível por minuto; com a rede folgada, menos. O Combustível sai da Refinaria e também abastece veículos e navios.`}
+    >
+      <Fuel size={12} className="inline-block align-[-2px]" aria-hidden />{' '}
+      {lit ? `Queimando Combustível: até ${FUEL_PLANT.gen} de energia` : `Sem Combustível: voltou ao carvão, até ${now} de energia`}
+    </div>
+  );
+}
+
 function CaravanInfo({ cityId }: { cityId: number }) {
   const c = useHudStore((s) => s.caravans.find((x) => x.cityId === cityId));
   if (!c) return <div className="text-[11px] text-ink-400">
@@ -1742,6 +1770,7 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
   const done = b.progress >= 1;
   const track = upgradeTrack(b.type);
   const spec = specOf(b.type, b.spec);
+  const name = b.type === 'coal_plant' && b.level >= FUEL_PLANT.level ? 'Termelétrica a Combustível' : buildingName(b.type);
   // valores do nível e da especialização atuais (os de base valem só no nível 1)
   const fx = buildingEffects(b.type, b.level, b.spec);
   const thumbs = useHudStore((s) => s.thumbs);
@@ -1749,7 +1778,7 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
   const myEra = effectiveEra(useHudStore((s) => s.players.find((p) => p.slot === mySlot)));
   const usdScale = useNationalStore((s) => s.nations.find((n) => n.slot === mySlot)?.research.usdScale ?? null);
   // saldo real por dia (com o rendimento atual da coleta), como no cartão de construção
-  const day0 = done && usdScale !== null ? buildingDayUsd(b.type, { era: myEra, scale: usdScale, rate: b.rate }) : null;
+  const day0 = done && usdScale !== null ? buildingDayUsd(b.type, { era: myEra, scale: usdScale, rate: b.rate, opUsd: opUsdOf(b.type, b.level) }) : null;
   // saldo praticamente zero (o QG não paga área): não mostra a linha
   const day = day0 && Math.abs(day0.net) >= 50 ? day0 : null;
   return (
@@ -1763,7 +1792,7 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <span className={`nc-title min-w-0 break-words leading-[1.08] ${buildingName(b.type).length > 14 ? 'text-[14px]' : 'text-[17px]'}`}>{buildingName(b.type)}</span>
+            <span className={`nc-title min-w-0 break-words leading-[1.08] ${name.length > 14 ? 'text-[14px]' : 'text-[17px]'}`}>{name}</span>
             {done && b.status !== 'ok' && (
               <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-brass-400">
                 <TriangleAlert size={12} aria-hidden />
@@ -1795,9 +1824,9 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
           {b.builderTarget !== undefined && <BuildersLine b={b} runtime={runtime} />}
         </>
       ) : b.status !== 'ok' ? (
-        <div className="mt-1.5 text-xs text-brass-400">{STATUS_TEXT[b.status]}</div>
+        <div className="mt-1.5 text-xs text-brass-400">{b.type === 'oil_platform' && b.status === 'no_tank' ? 'Parado: sem Tanque de Petróleo com espaço — construa um em qualquer lugar do país' : STATUS_TEXT[b.status]}</div>
       ) : (
-        <div className="mt-1.5 text-xs text-ink-400">{buildingText(b.type, isGreatWarMatch()).description}</div>
+        <div className="mt-1.5 text-xs text-ink-400">{b.type === 'coal_plant' && b.level >= FUEL_PLANT.level ? FUEL_PLANT_TEXT : buildingText(b.type, isGreatWarMatch()).description}</div>
       )}
       <HonorLegend type={b.type} />
       {done && b.honored && <div className="mt-1.5 text-xs text-signal-green">Na área de uma estátua dos fundadores: unidades 20% mais rápidas, 30% mais baratas e com +10% de vida</div>}
@@ -1829,6 +1858,7 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
       )}
       {done && POWER_USE[b.type] && !b.generating && <PowerUseLine b={b} />}
       {done && b.type === 'refinery' && <RefineryMode b={b} runtime={runtime} />}
+      {done && b.type === 'coal_plant' && <FuelPlantLine b={b} />}
       {done && def.gather && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-signal-green">
           <ResourceIcon type={def.gather.resource} />+{b.rate.toFixed(2)} {RESOURCE_LABELS[def.gather.resource].toLowerCase()}/s
@@ -1852,12 +1882,12 @@ function BuildingInfo({ b, runtime }: { b: NonNullable<ReturnType<typeof useHudS
           <span className="font-mono text-ink-200">{b.deposit.remaining}</span> de {b.deposit.initial}
         </div>
       )}
-      {done && BUILDINGS[b.type].opUsd !== undefined && (
+      {done && opUsdOf(b.type, b.level) > 0 && (
         <div
           className="text-[11px] text-ink-400"
-          title={`Mina parada (armazém cheio, sem trabalhadores ou sem luz) ainda paga ${Math.round(TREASURY.idleOpShare * 100)}% da operação. ${b.type === 'diamond_mine' ? 'O diamante rende pouco no país: o lucro vem da exportação. Com a Assistência abaixo de 90%, a renda se concentra e a aprovação cai; a 110% ou mais, ela chega às regiões e a aprovação sobe.' : 'Muitos empregos: cada trabalhador da pedreira melhora a aprovação.'}`}
+          title={`Parada (sem trabalhadores ou sem luz), ainda paga ${Math.round(TREASURY.idleOpShare * 100)}% da operação. ${!GEM_BUILDINGS.has(b.type) ? '' : b.type === 'diamond_mine' ? 'A extração rende todo dia no caixa do país, mesmo com o cofre cheio; exportar o que está guardado é um ganho a mais. Quem destruir a mina leva metade dos seus diamantes. Com a Assistência abaixo de 90%, a renda se concentra e a aprovação cai; a 110% ou mais, ela chega às regiões e a aprovação sobe.' : 'A extração rende todo dia no caixa do país, mesmo com o cofre cheio; exportar o que está guardado é um ganho a mais. Quem destruir a pedreira leva metade do seu jade. Cada trabalhador da pedreira melhora a aprovação.'}`}
         >
-          Operação: <span className="font-mono text-ink-200">{usdShort(BUILDINGS[b.type].opUsd!)}</span>/dia · venda no Terminal Comercial
+          Operação: <span className="font-mono text-ink-200">${usdDay(opUsdOf(b.type, b.level))}</span>/dia{GEM_BUILDINGS.has(b.type) ? ' · rende todo dia; exportar é um extra' : ''}
         </div>
       )}
       {b.stored !== null && (

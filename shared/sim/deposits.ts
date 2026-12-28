@@ -1,4 +1,4 @@
-import { DEPOSIT_RULES, GEM_DEPOSIT_AMOUNT, OIL_DEPOSIT_AMOUNT, Terrain, type DepositSize, type GemType } from './config.ts';
+import { DEPOSIT_RULES, GEM_DEPOSIT_AMOUNT, OFFSHORE, OIL_DEPOSIT_AMOUNT, Terrain, type DepositSize, type GemType } from './config.ts';
 import type { Cell, GemNode } from './types.ts';
 
 /**
@@ -12,6 +12,8 @@ export interface Deposit {
   terrain: Terrain | null;
   /** Jazida de gema (2.5.0): chaminé de kimberlito ou veio de jade. */
   gem?: GemType;
+  /** Campo de petróleo no mar (3.6.0). */
+  sea?: true;
   cells: number[];
   size: DepositSize;
   maxSites: number;
@@ -36,7 +38,7 @@ export function sizeClass(terrain: Terrain, cells: number): DepositSize {
 }
 
 /** Determinístico: mesma grade → mesmos depósitos, na mesma ordem. */
-export function findDeposits(map: { width: number; height: number; terrain: ArrayLike<Terrain>; resourceNodes: Cell[]; gemNodes?: GemNode[] }): DepositIndex {
+export function findDeposits(map: { width: number; height: number; terrain: ArrayLike<Terrain>; resourceNodes: Cell[]; gemNodes?: GemNode[]; seaNodes?: Cell[] }): DepositIndex {
   const { width: w, height: h } = map;
   const cellDeposit = new Int32Array(w * h).fill(-1);
   const deposits: Deposit[] = [];
@@ -100,6 +102,13 @@ export function findDeposits(map: { width: number; height: number; terrain: Arra
     cellDeposit[i] = id;
     const amount = GEM_DEPOSIT_AMOUNT[n.gem];
     deposits.push({ id, terrain: null, gem: n.gem, cells: [i], size: 'small', maxSites: 1, place: id, initial: amount, remaining: amount });
+  }
+  // petróleo no mar (3.6.0): por último, pelo mesmo motivo
+  for (const n of map.seaNodes ?? []) {
+    const id = deposits.length;
+    const i = n.cy * w + n.cx;
+    cellDeposit[i] = id;
+    deposits.push({ id, terrain: null, sea: true, cells: [i], size: 'large', maxSites: 1, place: id, initial: OFFSHORE.deposit, remaining: OFFSHORE.deposit });
   }
   return { deposits, cellDeposit };
 }
