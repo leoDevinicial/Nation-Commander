@@ -55,6 +55,18 @@ export interface DifficultyDef {
   /** Snipers que a IA mantém (17/12; até `SNIPER.maxPerNation`). */
   snipers: number;
   mines: number;
+  /**
+   * Justiça da IA (28/12, `docs/IA_JUSTA.md`). Teto do exército: `base + perMinute × minutos`, até `max`. No teto ela para de formar tropas e
+   * investe na economia. Sem ele, a IA do Fácil, que ataca pouco, juntava mais tropas que a do Normal. null = sem teto.
+   */
+  army: { base: number; perMinute: number; max: number } | null;
+  /**
+   * Incursões: antes de `conquestMinutes` a ofensiva volta para casa depois de derrubar `razes` construções, ou com o Centro de Comando inimigo
+   * em perigo, e a IA não ocupa capitais. null = a IA vai para tomar a capital desde a primeira.
+   */
+  raids: { conquestMinutes: number; razes: number } | null;
+  /** Intervalo entre ataques aéreos, em múltiplos do normal. */
+  airRest: number;
   description: string;
 }
 
@@ -80,7 +92,10 @@ export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
     engineers: 0,
     snipers: 0,
     mines: 0,
-    description: '12 min de preparo, primeiro ataque perto dos 14 min, ondas pequenas e espaçadas, sem aviões nem mísseis.',
+    army: { base: 3, perMinute: 0.3, max: 14 },
+    raids: { conquestMinutes: 35, razes: 2 },
+    airRest: 1,
+    description: '12 min de preparo, primeiro ataque perto dos 14 min, ondas pequenas, sem aviões nem mísseis. Exército da IA limitado, e ela só tenta tomar capitais depois dos 35 min.',
   },
   normal: {
     label: 'Normal',
@@ -103,7 +118,10 @@ export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
     engineers: 1,
     snipers: 1,
     mines: 4,
-    description: '8 min de preparo, incidentes de fronteira, primeiro ataque perto dos 10 min, ondas médias; a IA usa aviões.',
+    army: { base: 4, perMinute: 0.45, max: 22 },
+    raids: { conquestMinutes: 32, razes: 3 },
+    airRest: 2,
+    description: '8 min de preparo, incidentes de fronteira, primeiro ataque perto dos 10 min, ondas médias; a IA usa aviões. Exército da IA limitado, e ela só tenta tomar capitais depois dos 32 min.',
   },
   hard: {
     label: 'Difícil',
@@ -126,6 +144,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
     engineers: 2,
     snipers: 2,
     mines: 8,
+    army: null,
+    raids: null,
+    airRest: 1,
     description: '5 min de preparo, primeiro ataque perto dos 8 min, ondas grandes e frequentes; a IA usa aviões e mísseis.',
   },
   brutal: {
@@ -149,17 +170,28 @@ export const DIFFICULTY: Record<Difficulty, DifficultyDef> = {
     engineers: 2,
     snipers: 2,
     mines: 12,
+    army: null,
+    raids: null,
+    airRest: 1,
     description: '3 min de preparo, primeiro ataque perto dos 6 min, ondas enormes, aviões e mísseis, e +15% de coleta para a IA.',
   },
 };
+
+/** Teto do exército da IA agora (28/12); Infinity no Difícil e no Brutal. */
+export function armyCeiling(d: Difficulty, tick: number): number {
+  const a = DIFFICULTY[d].army;
+  return a ? Math.min(a.max, Math.round(a.base + (a.perMinute * tick) / (60 * TICK_RATE))) : Infinity;
+}
+/** A IA ainda só faz incursões (não toma capitais). */
+export const raidingOnly = (d: Difficulty, tick: number): boolean => tick < (DIFFICULTY[d].raids?.conquestMinutes ?? 0) * 60 * TICK_RATE;
 
 export const prepTicks = (d: Difficulty): number => Math.round(DIFFICULTY[d].prepMinutes * 60 * TICK_RATE);
 export const firstAttackTicks = (d: Difficulty): number => Math.round(DIFFICULTY[d].firstAttackMinutes * 60 * TICK_RATE);
 
 /** Texto da dificuldade na sala: em 1914 não há mísseis (24/12) e as ofensivas têm ritmo próprio (`PACE`, 26/12). */
 const DESCRIPTION_1914: Partial<Record<Difficulty, string>> = {
-  easy: '12 min de preparo, primeiro ataque depois dos 15 min, com poucas tropas; ofensivas pequenas e espaçadas, sem aviões.',
-  normal: '8 min de preparo, primeiro ataque depois dos 12 min, ainda leve; cada ofensiva um pouco maior que a anterior. A IA usa aviões.',
+  easy: '12 min de preparo, primeiro ataque depois dos 15 min, ofensivas pequenas, sem aviões. Exército da IA limitado, e ela só tenta tomar capitais depois dos 35 min.',
+  normal: '8 min de preparo, primeiro ataque depois dos 12 min, ainda leve; a IA usa aviões. Exército da IA limitado, e ela só tenta tomar capitais depois dos 32 min.',
   hard: '5 min de preparo, primeiro ataque depois dos 10 min; ofensivas fortes e com pouco descanso. A IA usa aviões.',
   brutal: '3 min de preparo, primeiro ataque depois dos 8 min; ofensivas pesadas, quase sem descanso, aviões e +15% de coleta para a IA.',
 };

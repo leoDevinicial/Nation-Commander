@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.5.5',
+    date: '28/12/2026',
+    items: [
+      "A IA do Fácil e do Normal ficou mais justa: o exército dela tem limite, as ofensivas crescem aos poucos e duas IAs não caem juntas sobre o mesmo país.",
+      "No começo, a IA faz incursões: derruba algumas construções e volta para casa. Só tenta tomar capitais depois dos 32 minutos no Normal e dos 35 no Fácil.",
+      "O Fácil voltou a ser o mais fácil: antes, a IA dele juntava mais tropas que a do Normal. Difícil e Brutal não mudaram.",
+    ],
+  },
+  {
     version: '3.5.4',
     date: '28/12/2026',
     items: [

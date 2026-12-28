@@ -61,7 +61,7 @@ interface PaceDef {
 }
 export const PACE: Record<Difficulty, PaceDef> = {
   easy: { firstAttackMinutes: 15.5, firstCap: 5, capStep: 2, maxRestMinutes: 9, smallWave: 4, turnSeconds: 180, reinforced: 1 },
-  normal: { firstAttackMinutes: 12, firstCap: 6, capStep: 3, maxRestMinutes: 7, smallWave: 4, turnSeconds: 100, reinforced: 1.2 },
+  normal: { firstAttackMinutes: 12, firstCap: 6, capStep: 2, maxRestMinutes: 7, smallWave: 4, turnSeconds: 100, reinforced: 1.2 },
   hard: { firstAttackMinutes: 10, firstCap: 14, capStep: 5, maxRestMinutes: 5, smallWave: 5, turnSeconds: 0, reinforced: 1.5 },
   brutal: { firstAttackMinutes: 8, firstCap: 24, capStep: 8, maxRestMinutes: 4, smallWave: 6, turnSeconds: 0, reinforced: 1.5 },
 };

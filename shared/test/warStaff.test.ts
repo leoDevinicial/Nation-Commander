@@ -95,7 +95,7 @@ describe('estado-maior da IA (Grande Guerra)', () => {
       expect(b.maxRestMinutes).toBeLessThan(a.maxRestMinutes);
     }
     expect(PACE.easy.firstAttackMinutes).toBeGreaterThanOrEqual(15);
-    expect([0, 1, 2].map((n) => waveCap('normal', n))).toEqual([6, 9, 12]);
+    expect([0, 1, 2].map((n) => waveCap('normal', n))).toEqual([6, 8, 10]);
   });
 
   it('reforço respeita o limite da ofensiva: o ataque pequeno do começo não vira uma fila sem fim', () => {

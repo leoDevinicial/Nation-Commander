@@ -10,7 +10,7 @@ import type { SpecId } from './upgrades.ts';
 import { MOD_IDS, MODS, checkModernize } from './modernization.ts';
 import { isGemTrade, REF_PRICE, TRADE, TRADE_RESOURCES, TRANSPORT_MODES, type TradeResource } from './trade.ts';
 import { DIPLO } from '../strategic/Diplomacy.ts';
-import { DIFFICULTY, firstAttackTicks } from './difficulty.ts';
+import { DIFFICULTY, armyCeiling, firstAttackTicks, raidingOnly } from './difficulty.ts';
 import { ERAS, NEVER, buildingEra, unitEra, type Era } from './eras.ts';
 import { AIRCRAFT, MISSILE, isAirfield, type AircraftType } from './air.ts';
 import { roadLink } from './caravans.ts';
@@ -47,6 +47,8 @@ export const AI_FIRST_UPGRADE_TICK = TICK_RATE * 120;
 /** Sem crescimento do exército por este tempo, a IA ataca com o que tem (mínimo AI_MIN_WAVE). */
 export const AI_STALL_TICKS = TICK_RATE * 300;
 export const AI_MIN_WAVE = 8;
+/** Fácil e Normal, jogo normal: parte do exército que sai numa ofensiva (28/12). */
+const AI_WAVE_SHARE = 0.6;
 /** Grande Guerra: por este tempo depois de um recuo, a IA prefere outro alvo (se houver um não muito mais longe). */
 const AI_REPELLED_TICKS = TICK_RATE * 60 * 8;
 /** Prefeituras que a IA ergue quando sobra madeira ou pedra (sem sobra, duas). */
@@ -211,6 +213,8 @@ export interface TacticalAISave {
   amphib?: Amphib | null;
   /** Grande Guerra: ofensiva em curso (`warStaff.ts`). */
   op?: Operation | null;
+  /** Incursão em curso (28/12): alvo e construções que a IA já tinha derrubado quando ela saiu. */
+  raid?: { slot: Slot; razed: number } | null;
 }
 
 /** Desembarque em curso (03/11): a onda embarca nos navios, atravessa o mar e desembarca perto do alvo. */
@@ -234,6 +238,7 @@ export class TacticalAI {
   private scoutLeg = 0;
   private offensives = 0;
   private repelled: { slot: Slot; tick: number } | null = null;
+  private raid: { slot: Slot; razed: number } | null = null;
   /** Último incidente de fronteira provocado. */
   private lastHarassTick = -Infinity;
   /** Incidente de fronteira pedido (o servidor abre antes de aplicar as ordens). */
@@ -250,6 +255,7 @@ export class TacticalAI {
   private lastReconTick = -Infinity;
   private lastStrikeTick = -Infinity;
   private lastDroneTick = -Infinity;
+  private lastAirshipTick = -Infinity;
   /** Última obra de estrada (para espaçar as obras). */
   private lastRoadTick = -Infinity;
   /** Última venda no mercado interno. */
@@ -294,6 +300,7 @@ export class TacticalAI {
       scoutLeg: this.scoutLeg,
       ...(this.repelled ? { repelled: { ...this.repelled } } : {}),
       ...(this.offensives ? { offensives: this.offensives } : {}),
+      ...(this.raid ? { raid: { ...this.raid } } : {}),
       amphib: this.amphib ? { ...this.amphib, units: [...this.amphib.units], ships: [...this.amphib.ships], target: { ...this.amphib.target } } : null,
       ...(this.op ? { op: { ...this.op, units: [...this.op.units], flankers: [...this.op.flankers], stage: { ...this.op.stage }, flank: this.op.flank ? { ...this.op.flank } : null, target: { ...this.op.target } } } : {}),
     };
@@ -318,6 +325,7 @@ export class TacticalAI {
     this.scoutLeg = s.scoutLeg ?? 0;
     this.offensives = s.offensives ?? 0;
     this.repelled = s.repelled ? { ...s.repelled } : null;
+    this.raid = s.raid ? { ...s.raid } : null;
     this.amphib = s.amphib ? { ...s.amphib, units: [...s.amphib.units], ships: [...s.amphib.ships], target: { ...s.amphib.target } } : null;
     this.op = s.op ? { ...s.op, units: [...s.op.units], flankers: [...s.op.flankers], stage: { ...s.op.stage }, flank: s.op.flank ? { ...s.op.flank } : null, target: { ...s.op.target } } : null;
   }
@@ -394,9 +402,12 @@ export class TacticalAI {
     const undefended = done('barracks') && army.filter((u) => u.type !== 'scout').length < AI_MIN_DEFENSE && (atWar || sim.tick >= AI_DEFENSE_FROM_TICK);
     // exército mínimo da dificuldade (cresce com o tempo): abaixo dele, as tropas passam na frente da reserva das
     // próximas pesquisas (sem isso, o ferro e a comida reservados seguravam a infantaria por minutos)
-    const armyFloor = Math.min(level.maxWave, level.armyPerMinute * (sim.tick / (60 * TICK_RATE) - 2));
+    const ceiling = armyCeiling(sim.difficulty, sim.tick);
+    const armyFloor = Math.min(ceiling, level.maxWave, level.armyPerMinute * (sim.tick / (60 * TICK_RATE) - 2));
     const troops = army.filter((u) => u.type !== 'scout').length + pop.queuedMilitary;
     const behind = done('barracks') && troops < armyFloor;
+    // no teto da dificuldade (28/12): nem tropa nem recruta novos; o Porto segue com os navios
+    const atCeiling = troops >= ceiling;
     // muito abaixo (menos da metade): as tropas passam na frente até da era e do QG
     const farBehind = done('barracks') && troops < armyFloor / 2;
     // sem caixa (28/12): cada tropa a mais custa por dia; formar além do exército mínimo só afundava o país
@@ -800,7 +811,7 @@ export class TacticalAI {
     const shipCrew = portWant && overseas && shipFirst && (!sim.greatWar || canAfford(budget, UNITS[portWant[0]!].cost)) ? (UNITS[portWant[0]!].crew ?? 1) : 0;
     // (o cargueiro é a exceção: é ele que traz o dinheiro de volta)
     const cargoCrew = broke && portWant?.[0] === 'cargo_ship' ? recruitsFor('cargo_ship') : 0;
-    const wantRecruits = broke && !behind && !undefended ? cargoCrew : Math.max(Math.min(preparing ? garrisonRoom : 4, lines), shipCrew);
+    const wantRecruits = broke && !behind && !undefended ? cargoCrew : Math.max(atCeiling ? 0 : Math.min(preparing ? garrisonRoom : 4, lines), shipCrew);
     const barracks = mine.find((b) => b.type === 'barracks' && b.progress >= 1 && b.queue.length < 2);
     if (barracks && pop.total < pop.cap && pop.recruits + pop.queuedRecruits < wantRecruits && take(RECRUIT.cost)) {
       cmds.push({ type: 'produce', buildingId: barracks.id, unitType: 'recruit' });
@@ -847,7 +858,9 @@ export class TacticalAI {
     const footShort = foot < army.length * 0.4;
     const byNeed = footShort ? [...mine].sort((a, b) => Number(b.type === 'barracks') - Number(a.type === 'barracks')) : mine;
     const order = port ? [port, ...byNeed.filter((b) => b !== port)] : byNeed;
+    let places = ceiling - troops;
     for (const b of order) {
+      if (places <= 0 && b.type !== 'port') continue;
       if (b.progress < 1 || b.queue.length > 0 || crew <= 0 || (b.workers === 0 && b.type !== 'port')) continue;
       if (shipCrew && b !== port && crew <= shipCrew) continue;
       if (!shipFirst && b === port && overseas) continue;
@@ -892,6 +905,7 @@ export class TacticalAI {
         for (const g of GOODS_TYPES) goods[g] -= check.goods[g] ?? 0;
         cmds.push({ type: 'produce', buildingId: b.id, unitType });
         this.produced++;
+        if (b.type !== 'port') places--;
         crew--;
         break;
       }
@@ -988,13 +1002,15 @@ export class TacticalAI {
     }
     const stalled = sim.tick - this.peakTick >= AI_STALL_TICKS && idle.length >= AI_MIN_WAVE;
     // Grande Guerra: quem descansou demais também ataca com o que tem em casa, em vez de passar a partida parada
-    const overdue = !!sim.greatWar && sim.tick - this.lastWaveTick >= PACE[sim.difficulty].maxRestMinutes * 60 * TICK_RATE && idle.length >= PACE[sim.difficulty].smallWave;
+    const overdue = (!!sim.greatWar || !!level.raids) && sim.tick - this.lastWaveTick >= PACE[sim.difficulty].maxRestMinutes * 60 * TICK_RATE && idle.length >= PACE[sim.difficulty].smallWave;
     const timed = (firstOffensive && idle.length >= level.minFirstWave) || overdue;
     // Grande Guerra (26/12): por terra, a ofensiva é uma operação do estado-maior (reunião, barragem, assalto, retirada)
     if (sim.greatWar && (this.op || this.amphib)) {
       const target = this.op?.slot ?? objectiveNow?.slot;
       if (target !== undefined) markFront(sim, this.slot, target);
     }
+    if (!sim.greatWar && level.raids && this.attacking && this.raid) markFront(sim, this.slot, this.raid.slot);
+    if (this.raidOver(sim)) this.recall(sim, hq, army, committed, overseas, cmds);
     if (sim.greatWar && !overseas && !this.amphib) {
       this.planOffensive(sim, hq, idle, committed, ready && (idle.length >= this.waveSize || stalled || timed), cmds);
       return cmds;
@@ -1023,6 +1039,7 @@ export class TacticalAI {
           this.attacking = true;
           this.lastWaveTick = sim.tick;
           this.offensives++;
+          this.openRaid(sim, objective!.slot);
           if (sim.greatWar) markFront(sim, this.slot, objective!.slot);
           if (this.amphib.units.length >= this.waveSize) this.waveSize = Math.min(this.waveSize + level.waveStep, level.maxWave);
           this.armyPeak = 0;
@@ -1031,10 +1048,15 @@ export class TacticalAI {
       } else if (target) {
         // guarda da base: as últimas tropas ficam para conter o contra-ataque (com a economia apertada, um
         // QG sem ninguém cai na primeira resposta do inimigo)
-        const wave = idle.length > AI_HOME_GUARD + AI_MIN_WAVE ? idle.slice(0, idle.length - AI_HOME_GUARD) : idle;
+        let wave = idle.length > AI_HOME_GUARD + AI_MIN_WAVE ? idle.slice(0, idle.length - AI_HOME_GUARD) : idle;
+        // Fácil e Normal (28/12): a mesma medida da Grande Guerra, cada ofensiva um pouco maior que a anterior
+        // e nunca com mais que 60% do exército: o resto guarda a casa
+        if (level.raids) wave = wave.slice(0, Math.min(waveCap(sim.difficulty, this.offensives), Math.max(level.minFirstWave, Math.round(troops * AI_WAVE_SHARE))));
         cmds.push({ type: 'attack_move', unitIds: wave.map((u) => u.id), x: target.x, y: target.y });
         this.attacking = true;
         this.lastWaveTick = sim.tick;
+        this.offensives++;
+        this.openRaid(sim, objective!.slot);
         // a primeira ofensiva, menor que a onda cheia, não faz a próxima crescer
         if (wave.length >= this.waveSize) this.waveSize = Math.min(this.waveSize + level.waveStep, level.maxWave);
         this.armyPeak = 0;
@@ -1053,9 +1075,38 @@ export class TacticalAI {
     return cmds;
   }
 
-  /** Fácil e Normal (Grande Guerra): outra IA já está em cima deste país, então esta espera a vez. */
+  private openRaid(sim: Simulation, slot: Slot): void {
+    this.raid = DIFFICULTY[sim.difficulty].raids ? { slot, razed: sim.players[this.slot]!.stats.structuresDestroyed } : null;
+  }
+
+  /** A incursão já fez o bastante (28/12): derrubou o combinado, ou o Centro de Comando do outro está perto de cair. */
+  private raidOver(sim: Simulation): boolean {
+    const raid = this.raid;
+    if (!raid || !raidingOnly(sim.difficulty, sim.tick)) return false;
+    if (sim.players[this.slot]!.stats.structuresDestroyed - raid.razed >= DIFFICULTY[sim.difficulty].raids!.razes) return true;
+    const hq = sim.hqOf(raid.slot);
+    return !!hq && hq.hp < hq.maxHp * 0.4 && sim.canSee(this.slot, hq);
+  }
+
+  /** Fim da incursão: a tropa volta para casa e o descanso conta de agora. Desembarcada, volta para a praia. */
+  private recall(sim: Simulation, hq: Building, army: Unit[], committed: Set<number>, overseas: boolean, cmds: Command[]): void {
+    const home = this.rallyPoint(sim, hq);
+    if (this.raid) this.repelled = { slot: this.raid.slot, tick: sim.tick };
+    this.raid = null;
+    this.lastWaveTick = sim.tick;
+    if (this.op && !overseas) {
+      this.op.phase = 'withdraw';
+      this.op.since = sim.tick;
+    }
+    const to = overseas ? this.op?.stage : home;
+    const away = to ? army.filter((u) => !committed.has(u.id) && !u.refit && dist(u.pos, home) > 25) : [];
+    if (away.length && to) cmds.push({ type: 'move', unitIds: away.map((u) => u.id), x: to.x, y: to.y });
+    if (overseas) this.op = null;
+  }
+
+  /** Fácil e Normal: outra IA já está em cima deste país, então esta espera a vez (28/12: no jogo normal também). */
   private waitTurn(sim: Simulation, target: Slot): boolean {
-    return !!sim.greatWar && PACE[sim.difficulty].turnSeconds > 0 && underAttack(sim, this.slot, target);
+    return PACE[sim.difficulty].turnSeconds > 0 && underAttack(sim, this.slot, target);
   }
 
   /**
@@ -1091,6 +1142,7 @@ export class TacticalAI {
         if (wave.length) {
           this.op = openOperation(ctx, wave, objective, cmds);
           this.offensives++;
+          this.openRaid(sim, objective.slot);
           markFront(sim, this.slot, objective.slot);
           this.attacking = true;
           this.lastWaveTick = sim.tick;
@@ -1113,6 +1165,7 @@ export class TacticalAI {
    */
   private planAir(sim: Simulation, mine: Building[], missiles: boolean, natTechs: readonly string[], take: (c: Cost) => boolean, cmds: Command[]): void {
     const air = sim.air;
+    const rest = DIFFICULTY[sim.difficulty].airRest;
     const enemy = this.enemyObjective(sim);
     const atWar = enemy !== null && sim.formalWar(this.slot, enemy.slot);
     for (const base of mine) {
@@ -1151,7 +1204,7 @@ export class TacticalAI {
       }
       // drone (23/11): um por vez contra o alvo conhecido mais valioso, a cada janela de ataque
       const drone = ready(['drone'])[0];
-      if (drone !== undefined && sim.tick - this.lastDroneTick >= AI_STRIKE_EVERY_TICKS) {
+      if (drone !== undefined && sim.tick - this.lastDroneTick >= AI_STRIKE_EVERY_TICKS * rest) {
         const target = this.airTarget(known);
         if (target && air.droneBlocker(this.slot, base.id, target.pos.x, target.pos.y) === null) {
           cmds.push({ type: 'launch_drone', buildingId: base.id, x: target.pos.x, y: target.pos.y });
@@ -1160,7 +1213,7 @@ export class TacticalAI {
       }
       // ataque: caças e bombardeiros prontos contra o alvo conhecido mais valioso
       const strikers = ready(['fighter', 'bomber']);
-      if (strikers.length && sim.tick - this.lastStrikeTick >= AI_STRIKE_EVERY_TICKS) {
+      if (strikers.length && sim.tick - this.lastStrikeTick >= AI_STRIKE_EVERY_TICKS * rest) {
         const target = this.airTarget(known);
         if (target && air.missionBlocker(this.slot, base.id, strikers, 'strike', { buildingId: target.id }) === null) {
           cmds.push({ type: 'air_mission', buildingId: base.id, aircraftIds: strikers, mission: 'strike', targetId: target.id });
@@ -1169,9 +1222,12 @@ export class TacticalAI {
       }
       // zepelim (Grande Guerra): sai sozinho assim que está pronto
       const ship = ready(['zeppelin'])[0];
-      if (ship !== undefined) {
+      if (ship !== undefined && (rest === 1 || sim.tick - this.lastAirshipTick >= AI_STRIKE_EVERY_TICKS * rest)) {
         const target = this.airTarget(known);
-        if (target && air.missionBlocker(this.slot, base.id, [ship], 'strike', { buildingId: target.id }) === null) cmds.push({ type: 'air_mission', buildingId: base.id, aircraftIds: [ship], mission: 'strike', targetId: target.id });
+        if (target && air.missionBlocker(this.slot, base.id, [ship], 'strike', { buildingId: target.id }) === null) {
+          cmds.push({ type: 'air_mission', buildingId: base.id, aircraftIds: [ship], mission: 'strike', targetId: target.id });
+          this.lastAirshipTick = sim.tick;
+        }
       }
     }
     if (!missiles || !natTechs.includes(MISSILE.tech)) return;
@@ -1836,7 +1892,7 @@ export class TacticalAI {
    * infantaria e, antes, essas tropas prendiam a IA no "atacando" para sempre.
    */
   private planHold(sim: Simulation, army: Unit[], committed: Set<number>, cmds: Command[]): void {
-    if (!sim.groundRule) return;
+    if (!sim.groundRule || raidingOnly(sim.difficulty, sim.tick)) return;
     const reach = CAPITAL.holdCells * sim.map.cellSize;
     const foot = army.filter((u) => UNITS[u.type].armor === 'infantry' && UNITS[u.type].weapon.damage > 0 && !UNITS[u.type].stealth && !u.refit);
     for (const b of sim.buildings) {
@@ -1871,6 +1927,9 @@ export class TacticalAI {
       const pos = sim.grid.cellCenter(spawn);
       const busy = sim.players.some((o) => o.slot !== p.slot && o.slot !== this.slot && !o.defeated && sim.formalWar(o.slot, p.slot));
       let d = dist(pos, hq.pos) * (busy ? 0.75 : 1) * (sim.formalWar(this.slot, p.slot) ? 0.85 : 1);
+      // Fácil e Normal, jogo normal (28/12): o mesmo cuidado; antes, um país atacado atraía as outras IAs
+      if (!sim.greatWar && busy && PACE[sim.difficulty].turnSeconds > 0) d *= 1.6;
+      if (!sim.greatWar && DIFFICULTY[sim.difficulty].raids && this.repelled?.slot === p.slot && sim.tick - this.repelled.tick < AI_REPELLED_TICKS) d *= 1.5;
       if (sim.greatWar) {
         // (26/12) no Fácil e no Normal, quem já está em guerra não atrai mais um; quem dá para alcançar por terra vem antes de quem
         // pede navio; e depois de um recuo a IA olha para outro lado por um tempo

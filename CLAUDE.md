@@ -459,6 +459,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `epoca-*` e `guerra2-*` só baixam no modo (`EPOCH_FILE`, `loadEpochSounds`), então som novo do modo usa um desses prefixos.
 - IA da Grande Guerra (`shared/sim/warStaff.ts`, `docs/IA_GRANDE_GUERRA.md`, 26/12): ofensiva em fases (reunião, barragem, assalto, retirada), só com `sim.greatWar`; o jogo normal
   não muda (hash do `sim-escala` igual). Hora, tamanho e revezamento das ofensivas na tabela `PACE` (nunca nos campos de `DIFFICULTY`); medir com `sim-economia` e `npx tsx scripts/sim-sala.ts`.
+- IA justa no Fácil e no Normal (28/12, 3.5.5, `docs/IA_JUSTA.md`): teto de exército (`armyCeiling`), incursões que voltam para casa antes de `conquestMinutes` (`raidingOnly`) e
+  revezamento também no jogo normal. Ao mexer no ritmo da IA, rodar `npx tsx scripts/sim-jogador.ts normal novato 5 45` (jogador simulado no ritmo das pessoas).
 - Efeitos da Grande Guerra (`docs/EFEITOS_GRANDE_GUERRA.md`, 26/12): camadas em `render/vfx/epochBlast.ts`, crateras em `render/CraterField.ts`, tropa que se encolhe ou é jogada
   (`flinch`, `soldierThrown`) e som próprio; só com `Effects.epoch`. Fumaça da época com `cool` (o brilho some logo), senão fica laranja.
 - Mapa Europa (`shared/sim/europeMap.ts`, `docs/MAPA_EUROPA.md`, 23/12): só na Grande Guerra, o maior do jogo (240 a 288); costa real gerada por

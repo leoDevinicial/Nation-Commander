@@ -81,6 +81,7 @@ describe('capital e domínio terrestre', () => {
 
   it('IA: a infantaria ociosa vai ocupar o QG inimigo em 1 de vida e fica lá (não volta para casa)', () => {
     const { sim, hq, cs } = setup();
+    sim.difficulty = 'hard'; // no Fácil e no Normal, só depois da hora da conquista (28/12)
     sim.damageBuilding(hq, hq.hp + 5000, 0);
     sim.step();
     expect(hq.hp).toBe(1);

@@ -49,7 +49,7 @@ describe('IA sem caixa', () => {
     const link: NationalLink = { techs: () => BUILDING_TECHS, infrastructureIndex: () => 1, stability: () => 60, worksFundUsd: () => usd, chargeWorks: () => usd > 0, refundWorks: () => {} };
     sim.national = link;
     sim.setWar(0, 1, true);
-    sim.difficulty = 'normal';
+    sim.difficulty = 'hard'; // sem teto de exército (28/12)
     const p = sim.players[0]!;
     for (const r of Object.keys(p.resources) as (keyof typeof p.resources)[]) p.resources[r] = 700;
     p.recruits = 6;
