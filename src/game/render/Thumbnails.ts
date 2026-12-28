@@ -1,3 +1,4 @@
+import { cellPixels, SheetCutter, shotsNow } from './thumbSheet.ts';
 import type { EpochStyle } from './models/europeHomes.ts';
 import { stillMachineGun } from './mgRig.ts';
 import * as THREE from 'three';
@@ -172,16 +173,12 @@ const encode = (canvas: HTMLCanvasElement): Promise<string> =>
     }, 'image/png');
   });
 
-/** Copia os pixels do alvo (de baixo para cima) para o canvas; `cell` é o quadrado dentro de uma folha de `sheet` por lado. */
+/** Copia os pixels do alvo para o canvas; `cell` é o quadrado dentro de uma folha de `sheet` por lado. */
 const blit = (canvas: HTMLCanvasElement, px: Uint8Array, size: number, cell = 0, sheet = 1): void => {
-  const ctx = canvas.getContext('2d')!;
+  // na CPU de propósito: com o canvas na placa de vídeo, virar PNG pararia o jogo à espera dela
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   const img = ctx.createImageData(size, size);
-  const x0 = (cell % sheet) * size;
-  const y0 = Math.floor(cell / sheet) * size;
-  for (let y = 0; y < size; y++) {
-    const from = ((y0 + size - 1 - y) * size * sheet + x0) * 4;
-    img.data.set(px.subarray(from, from + size * 4), y * size * 4);
-  }
+  cellPixels(img.data, px, size, cell, sheet);
   ctx.putImageData(img, 0, 0);
 };
 
@@ -192,8 +189,9 @@ const blit = (canvas: HTMLCanvasElement, px: Uint8Array, size: number, cell = 0,
  * que os botões mostram como imagem comum.
  * 19/12: poucas por quadro e leitura dos pixels sem esperar a placa de vídeo (antes, as 69 de uma vez seguravam a
  * entrada na partida por centenas de milissegundos). As imagens são as mesmas.
+ * 28/12: `rush` diz se a cena ainda está coberta; depois de aberta, é uma por quadro. O PNG sai de um Web Worker.
  */
-export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: number, alive: () => boolean = () => true, epoch: EpochStyle | null = null): Promise<Partial<Record<ThumbKey, string>>> {
+export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: number, alive: () => boolean = () => true, epoch: EpochStyle | null = null, rush: () => boolean = () => true): Promise<Partial<Record<ThumbKey, string>>> {
   const out: Partial<Record<ThumbKey, string>> = {};
   const rt = new THREE.WebGLRenderTarget(SIZE, SIZE, { samples: 4 });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
@@ -307,10 +305,12 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
 
   const reads: Promise<void>[] = [];
   let keys: ThumbKey[] = [];
+  const cutter = new SheetCutter(() => new Worker(new URL('./thumbs.worker.ts', import.meta.url), { type: 'module' }));
   try {
-    for (let i = 0; i < shots.length; i += THUMBS_PER_FRAME) {
+    for (let i = 0, n = 0; i < shots.length; i += n) {
       if (i > 0) await nextFrame();
       if (!alive()) break;
+      n = shotsNow(rush(), THUMBS_PER_FRAME, keys.length, SHEET * SHEET);
       const prev = { target: renderer.getRenderTarget(), toneMapping: renderer.toneMapping, autoClear: renderer.autoClear };
       const clear = new THREE.Color();
       renderer.getClearColor(clear);
@@ -318,20 +318,25 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
       try {
         renderer.toneMapping = THREE.NoToneMapping;
         renderer.autoClear = false;
-        for (const [key, make] of shots.slice(i, i + THUMBS_PER_FRAME)) {
+        for (const [key, make] of shots.slice(i, i + n)) {
           shoot(make(), keys.length);
           keys.push(key);
         }
-        if (keys.length === SHEET * SHEET || i + THUMBS_PER_FRAME >= shots.length) {
+        if (keys.length === SHEET * SHEET || i + n >= shots.length) {
           const full = keys;
           keys = [];
           const side = SIZE * SHEET;
           const px = new Uint8Array(side * side * 4);
           reads.push(
             renderer.readRenderTargetPixelsAsync(sheet, 0, 0, side, side, px).then(async () => {
+              const urls = await cutter.cut(px, SIZE, SHEET, full.length);
+              if (urls) {
+                for (const [cell, key] of full.entries()) out[key] = urls[cell]!;
+                return;
+              }
+              // sem o worker (navegador antigo): a folha vira imagem na página, aos poucos
               for (const [cell, key] of full.entries()) {
-                // a folha chega de uma vez, mas vira imagem aos poucos
-                if (cell && cell % THUMBS_PER_FRAME === 0) await nextFrame();
+                if (cell && (!rush() || cell % THUMBS_PER_FRAME === 0)) await nextFrame();
                 const canvas = document.createElement('canvas');
                 canvas.width = canvas.height = SIZE;
                 blit(canvas, px, SIZE, cell, SHEET);
@@ -349,6 +354,7 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
     }
     await Promise.all(reads);
   } finally {
+    cutter.close();
     rt.dispose();
     sheet.dispose();
     for (const m of Object.values(mats)) m.dispose();

@@ -9,6 +9,7 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
       "O jogo usa menos processador em cada quadro, principalmente em partidas longas e cheias. Imagem, resolução, efeitos e física são os mesmos.",
       "Sombras e luzes de explosões e incêndios também ficaram mais leves para o computador, sem mudar o que aparece na tela.",
       "Menos engasgos na entrada da partida e quando a barra de recursos se atualiza.",
+      "No celular, as imagens dos botões são preparadas à parte, para o jogo não travar no começo da partida.",
     ],
   },
   {

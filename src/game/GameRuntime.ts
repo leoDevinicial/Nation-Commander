@@ -935,7 +935,7 @@ export class GameRuntime {
   }
 
   private makeThumbs(): void {
-    renderThumbnails(this.renderer, this.mySlot, () => !this.disposed, this.epochStyles[this.mySlot] ?? null)
+    renderThumbnails(this.renderer, this.mySlot, () => !this.disposed, this.epochStyles[this.mySlot] ?? null, () => !this.open)
       .then((thumbs) => {
         if (this.disposed) return;
         useHudStore.getState().set({ thumbs });

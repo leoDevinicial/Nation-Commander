@@ -5172,6 +5172,7 @@ export const ES: Dict = {
   "O jogo usa menos processador em cada quadro, principalmente em partidas longas e cheias. Imagem, resolução, efeitos e física são os mesmos.": "El juego usa menos procesador en cada fotograma, sobre todo en partidas largas y llenas. La imagen, la resolución, los efectos y la física son los mismos.",
   "Sombras e luzes de explosões e incêndios também ficaram mais leves para o computador, sem mudar o que aparece na tela.": "Las sombras y la luz de explosiones e incendios también son más ligeras en el ordenador, sin cambiar lo que se ve.",
   "Menos engasgos na entrada da partida e quando a barra de recursos se atualiza.": "Menos tirones al entrar en la partida y cuando se actualiza la barra de recursos.",
+  "No celular, as imagens dos botões são preparadas à parte, para o jogo não travar no começo da partida.": "En el móvil, las imágenes de los botones se preparan aparte, para que el juego no se trabe al empezar la partida.",
   "Música do menu": "Música del menú",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "Música propia en el menú, compuesta para Nations Commander: piano, violonchelo y una percusión lenta que marca las iniciales N C en código Morse.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "Botón en la parte superior del menú para activar y desactivar la música. El volumen es el mismo de la música en Configuración.",

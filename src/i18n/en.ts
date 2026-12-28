@@ -5413,6 +5413,7 @@ export const EN: Dict = {
   "O jogo usa menos processador em cada quadro, principalmente em partidas longas e cheias. Imagem, resolução, efeitos e física são os mesmos.": "The game uses less processor time in every frame, especially in long, crowded matches. Image, resolution, effects and physics are the same.",
   "Sombras e luzes de explosões e incêndios também ficaram mais leves para o computador, sem mudar o que aparece na tela.": "Shadows and the light from explosions and fires are also lighter on computers, with no change to what you see.",
   "Menos engasgos na entrada da partida e quando a barra de recursos se atualiza.": "Fewer hitches when entering a match and when the resource bar updates.",
+  "No celular, as imagens dos botões são preparadas à parte, para o jogo não travar no começo da partida.": "On phones, the button images are now prepared separately, so the game doesn't freeze at the start of a match.",
   "Música do menu": "Menu music",
   "Música própria no menu, composta para o Nations Commander: piano, violoncelo e uma percussão lenta que bate as iniciais N C em código Morse.": "The menu has its own music, composed for Nations Commander: piano, cello and slow percussion that taps out the initials N C in Morse code.",
   "Botão no alto do menu para ligar e desligar a música. O volume é o mesmo da música nas Configurações.": "A button at the top of the menu turns the music on and off. It uses the same music volume as in Settings.",

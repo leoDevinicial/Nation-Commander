@@ -32,6 +32,9 @@ Pedido do responsável: tempo de resposta, menos atraso, fluidez e prazer de jog
 - **Leitura da placa** (`perf/calmReads.ts`): no painel, a espera do three.js por pixels ocupou 23 s de uma partida de 149 s num celular (Mali-G615, Ultra+, 3.1.2; é a função `a` do pacote `TouchGestures.js`,
   que na verdade é o `probeAsync` do three.js). Agora a pergunta sai no máximo uma vez por quadro e não empurra a fila.
 - **Miniaturas numa folha** (`Thumbnails.ts`): 4×4 por leitura. As leituras na entrada caíram de 90 para 17, com as 74 imagens idênticas pixel a pixel.
+  3.8.0: o PNG sai de um Web Worker (`thumbs.worker.ts`, `thumbSheet.ts`) e, com a partida já aberta, fotografa uma por quadro (`shotsNow`). Motivo: no único registro real da 3.7.0 num celular, virar PNG na página
+  somou 5,3 s de trabalho dentro dos quadros travados. No celular simulado 4× mais lento, as imagens não ficavam prontas nem em 60 s; agora, em 18 s. 150 imagens (jogo normal e Grande Guerra) idênticas pixel a pixel.
+  Sem `OffscreenCanvas`, a página faz como antes, com o canvas na CPU. Teste: `miniaturas.test.ts`.
 - **Exposição** (`AdaptiveExposure`): com a vista parada e a luz igual, mede a cada 2 s em vez de 0,6 s (só celular). Mexeu a câmera, volta a 0,6 s.
 - **Ritmo constante** (`perf/pacer.ts`, só celular): em tela de 108 Hz ou mais, se menos de 55% dos quadros saem no tempo da tela, o jogo desenha um sim, um não (60 certinhos em 120 Hz). A média mostrada pode
   **cair** (de 70 para 60) e mesmo assim o movimento fica mais liso. Testa sem a trava depois de 1 min e, se não deu, espera o dobro (até 8 min). Telas de 60 e 90 Hz nunca são travadas.
