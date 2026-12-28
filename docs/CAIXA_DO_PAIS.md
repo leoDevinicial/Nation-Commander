@@ -73,3 +73,5 @@ cada um contava como um veículo, e três por porto pesavam como três tanques).
 
 O saldo cai conforme o exército e a base crescem; com uns 60 veículos sem produção, fica negativo. O caixa negativo bloqueia
 melhorias, estradas, eras e projetos até voltar ao positivo.
+
+**Armazém cheio (28/12):** `TreasuryDay.capped` diz, por recurso, quantos US$ as coletas paradas renderiam por dia. Aparece no extrato e no aviso; não entra na conta.

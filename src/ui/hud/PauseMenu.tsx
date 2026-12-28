@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
 import { gameClient } from '../../net/client.ts';
+import { leaveMatch } from '../../net/leaveMatch.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
+import { useHudStore } from '../../state/useHudStore.ts';
 import { AudioSettings } from '../components/AudioSettings.tsx';
 import { SettingsForm } from '../screens/SettingsScreen.tsx';
 import { Frame } from '../components/Frame.tsx';
-import { ArrowLeft, Flag, Pause, Play, Save, Settings, Volume2 } from 'lucide-react';
+import { ArrowLeft, Flag, LogOut, Pause, Play, Save, Settings, Volume2 } from 'lucide-react';
 
 export function PauseMenu({ runtime, onClose }: { runtime: GameRuntime; onClose: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const mode = useAppStore((s) => s.room?.mode);
+  // já derrotado (28/12): não há o que render; antes o botão mandava o pedido e nada respondia
+  const defeated = useHudStore((s) => s.players.find((p) => p.slot === s.mySlot)?.defeated ?? false);
   const [sound, setSound] = useState(false);
   const [options, setOptions] = useState(false);
   // rendição enviada: aguarda o servidor encerrar (sem resposta em alguns segundos, deixa tentar de novo)
@@ -58,6 +62,14 @@ export function PauseMenu({ runtime, onClose }: { runtime: GameRuntime; onClose:
             {runtime.isPaused ? <Play size={16} aria-hidden /> : <Pause size={16} aria-hidden />}
             {runtime.isPaused ? 'Retomar Simulação' : 'Pausar Simulação'}
           </button>
+          {defeated && (
+            <div className="rounded border border-signal-red p-2 text-sm" role="status">
+              <p className="mb-2">Seu país já caiu nesta partida: não há mais o que render. Você pode continuar assistindo ou sair agora, sem perder o resultado.</p>
+              <button className="btn btn-primary w-full" onClick={leaveMatch}>
+                <LogOut size={16} aria-hidden /> Sair da partida
+              </button>
+            </div>
+          )}
           <button className="btn w-full" aria-expanded={sound} onClick={() => setSound(!sound)}>
             <Volume2 size={16} aria-hidden />
             {sound ? 'Ocultar Áudio' : 'Áudio e Volumes'}
@@ -67,7 +79,7 @@ export function PauseMenu({ runtime, onClose }: { runtime: GameRuntime; onClose:
             <Settings size={16} aria-hidden /> Opções
           </button>
           {mode === 'pvp' && <p className="text-xs text-ink-400">Em partidas multijogador, qualquer jogador pode pausar ou retomar.</p>}
-          {mode && mode !== 'tutorial' && mode !== 'skirmish' && (
+          {!defeated && mode && mode !== 'tutorial' && mode !== 'skirmish' && (
             <>
               <button
                 className="btn w-full"
@@ -83,7 +95,7 @@ export function PauseMenu({ runtime, onClose }: { runtime: GameRuntime; onClose:
               </p>
             </>
           )}
-          {!confirm ? (
+          {defeated ? null : !confirm ? (
             <button className="btn btn-danger w-full" onClick={() => setConfirm(true)}>
               <Flag size={16} aria-hidden /> Render-se
             </button>

@@ -48,7 +48,7 @@ export class HaltNotices {
 }
 
 /** Mensagens do painel de eventos, derivadas exclusivamente de eventos da simulação. */
-export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone: 'info' | 'good' | 'warn' | 'bad' } | null {
+export function describeEvent(e: SimEvent, mySlot: number, lostUsd = 0): { text: string; tone: 'info' | 'good' | 'warn' | 'bad' } | null {
   switch (e.type) {
     case 'ally_aid':
       return e.from === mySlot
@@ -89,6 +89,8 @@ export function describeEvent(e: SimEvent, mySlot: number): { text: string; tone
     case 'recruit_trained':
       return e.owner === mySlot ? { text: 'Novo recruta na reserva militar', tone: 'good' } : null;
     case 'production_halted':
+      if (e.owner === mySlot && e.reason === 'storage_full' && lostUsd >= 1000)
+        return { text: `${buildingName(e.buildingType)}: armazém cheio, você deixa de ganhar US$ ${Math.round(lostUsd / 1000)} mil por dia`, tone: 'warn' };
       return e.owner === mySlot ? { text: `${buildingName(e.buildingType)}: ${HALT_TEXT[e.reason] ?? 'produção parada'}`, tone: 'warn' } : null;
     case 'deposit_depleted':
       return e.owner === mySlot ? { text: `${buildingName(e.buildingType)}: depósito esgotado`, tone: 'warn' } : null;

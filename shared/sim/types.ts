@@ -373,7 +373,7 @@ export type SimEvent =
   | { type: 'player_defeated'; tick: number; slot: Slot }
   | { type: 'citizen_trained'; tick: number; owner: Slot; pos: Vec2 }
   | { type: 'recruit_trained'; tick: number; owner: Slot; pos: Vec2 }
-  | { type: 'production_halted'; tick: number; id: EntityId; owner: Slot; buildingType: BuildingType; reason: BuildingStatus; pos: Vec2 }
+  | { type: 'production_halted'; tick: number; id: EntityId; owner: Slot; buildingType: BuildingType; reason: BuildingStatus; pos: Vec2; /** Armazém cheio: o que a coleta renderia por segundo (28/12). */ rate?: number }
   | { type: 'deposit_depleted'; tick: number; id: EntityId; owner: Slot; buildingType: BuildingType; pos: Vec2 }
   | { type: 'storage_lost'; tick: number; owner: Slot; resource: ResourceType; amount: number; reason: 'destroyed' | 'capacity' | 'attack' }
   | { type: 'shortage'; tick: number; owner: Slot; resource: 'food' | 'supplies' | 'oil' }

@@ -19,6 +19,7 @@ import { POWER, POWER_GEN, POWER_USE, powerUse } from './power.ts';
 import { SPRING, springCounts } from './spring.ts';
 import type { Difficulty } from './difficulty.ts';
 import { STAFF, isGun, landOperation, navalGunfire, openOperation, stepOperation, type Operation, type StaffContext, markFront, PACE, underAttack, waveCap } from './warStaff.ts';
+import { ZONING } from './zoning.ts';
 
 /** A IA começa a zonear depois da arrancada da economia (6 min): os primeiros lotes vêm entre 8 e 12. */
 export const AI_ZONING_FROM_TICK = 6 * 60 * TICK_RATE;
@@ -63,6 +64,13 @@ const AI_TRADE_LOT = 100;
 /** Gemas (2.5.0): lote de venda ao mercado mundial. */
 const AI_GEM_LOT = { diamond: 8, jade: 20 } as const;
 const AI_WORLD_MIN_CAIXA = 20_000_000;
+/** Caixa abaixo disto (US$) é aperto (28/12): vende o que tem, ergue o Terminal Comercial e só recruta até o exército mínimo. */
+const AI_BROKE_USD = 300_000;
+/** Imposto dos cidadãos no aperto: sobe 2 pontos a cada 30 s até o teto e volta ao normal com esta folga no caixa (US$). */
+const AI_TAX = { every: TICK_RATE * 30, step: 2, max: 18, reliefUsd: 4_000_000 };
+/** Depósitos e comércio: sem lugar perto do QG, a IA procura mais longe dentro do território (células). */
+const AI_FAR_SPOT = 22;
+const AI_FAR_TYPES: ReadonlySet<BuildingType> = new Set(['market', 'warehouse', 'silo']);
 const AI_MARKET_MIN_PRICE = 0.5;
 export const AI_MARKET_EVERY_TICKS = TICK_RATE * 5;
 /** Ferro do equipamento da infantaria (o mínimo para formar um soldado). */
@@ -248,6 +256,7 @@ export class TacticalAI {
   private lastMarketTick = -Infinity;
   /** Último passo de comércio entre nações (02/11). */
   private lastTradeTick = -Infinity;
+  private lastTaxTick = -Infinity;
   /** Último trecho de rodovia planejado (02/11). */
   private lastHighwayTick = -Infinity;
   /** País contra o qual a IA quer declarar guerra (lido e processado pelo servidor). */
@@ -390,6 +399,8 @@ export class TacticalAI {
     const behind = done('barracks') && troops < armyFloor;
     // muito abaixo (menos da metade): as tropas passam na frente até da era e do QG
     const farBehind = done('barracks') && troops < armyFloor / 2;
+    // sem caixa (28/12): cada tropa a mais custa por dia; formar além do exército mínimo só afundava o país
+    const broke = sim.isBroke(this.slot, AI_BROKE_USD);
     // sem a guarnição mínima (ou abaixo do exército mínimo), a comida vai primeiro para a infantaria (o cidadão só
     // sai com sobra para ela). Sem o ferro do equipamento, a infantaria não sai de qualquer jeito: segurar a comida
     // só travaria os cidadãos que vão trabalhar na mina (impasse de minutos no começo da partida). Com a comida
@@ -644,7 +655,8 @@ export class TacticalAI {
       ['oil_tank', wellsWithoutTank || (mine.some((b) => b.type === 'oil_well' && b.status === 'storage_full') && count('oil_tank') < 5)],
       ['city_hall', cityWanted],
       // mercado interno: com material sobrando e suprimentos curtos, o Terminal Comercial troca um pelo outro
-      ['market', count('market') === 0 && this.surplus(sim, cap, res) !== null && res.supplies < cap.supplies * 0.5],
+      // (sem caixa, também: é por ele que a sobra vira dólar no mercado mundial)
+      ['market', count('market') === 0 && (broke || res.supplies < cap.supplies * 0.5) && this.surplus(sim, cap, res) !== null],
       // gemas guardadas (2.5.0) só viram dinheiro vendidas: o terminal leva ao mercado mundial
       ['market', count('market') === 0 && res.jade + res.diamond >= 30],
       ['warehouse', ((nearlyFull('wood') && done('sawmill')) || (nearlyFull('stone') && done('quarry')) || (nearlyFull('iron') && done('mine'))) && count('warehouse') < 4],
@@ -673,6 +685,8 @@ export class TacticalAI {
       ['research_center', count('research_center') === 0 && done('barracks') && sim.tick >= AI_RESEARCH_TICK],
       // inimigo noutra ilha (03/11): um Porto no mar aberto para os navios de transporte
       ['port', overseas && count('port') === 0 && done('barracks') && !portFirst],
+      // sem caixa e sem saída por terra para exportar (28/12): o Porto leva a sobra por navio
+      ['port', broke && count('port') === 0 && done('market') && typeof sim.trade.worldRoute(this.slot, 'road') === 'string'],
       // fábrica depois da era 2 e do Centro de Pesquisa (ou sem eras)
       ['factory', count('factory') === 0 && done('barracks') && !savingCore],
       ['tower', count('tower') < 1 && done('factory') && !saving],
@@ -784,12 +798,14 @@ export class TacticalAI {
     // e só quando dá para pagar o navio (a madeira dele fica reservada mais acima, antes das obras)
     if (shipHold) for (const r of RESOURCE_TYPES) budget[r] += shipHold[r] ?? 0;
     const shipCrew = portWant && overseas && shipFirst && (!sim.greatWar || canAfford(budget, UNITS[portWant[0]!].cost)) ? (UNITS[portWant[0]!].crew ?? 1) : 0;
-    const wantRecruits = Math.max(Math.min(preparing ? garrisonRoom : 4, lines), shipCrew);
+    // (o cargueiro é a exceção: é ele que traz o dinheiro de volta)
+    const cargoCrew = broke && portWant?.[0] === 'cargo_ship' ? recruitsFor('cargo_ship') : 0;
+    const wantRecruits = broke && !behind && !undefended ? cargoCrew : Math.max(Math.min(preparing ? garrisonRoom : 4, lines), shipCrew);
     const barracks = mine.find((b) => b.type === 'barracks' && b.progress >= 1 && b.queue.length < 2);
     if (barracks && pop.total < pop.cap && pop.recruits + pop.queuedRecruits < wantRecruits && take(RECRUIT.cost)) {
       cmds.push({ type: 'produce', buildingId: barracks.id, unitType: 'recruit' });
     }
-    let crew = preparing ? Math.min(pop.recruits, garrisonRoom) : pop.recruits;
+    let crew = broke && !behind && !undefended ? (cargoCrew && pop.recruits >= cargoCrew ? pop.recruits : 0) : preparing ? Math.min(pop.recruits, garrisonRoom) : pop.recruits;
     const has = (u: UnitType) => (!UNITS[u].requires || unlocked.includes(UNITS[u].requires!)) && (!sim.greatWar || unitEra(u, sim.greatWar) < NEVER);
     const enemyArmor = sim.units.filter((u) => sim.hostile(this.slot, u.owner) && UNITS[u.type].armor === 'vehicle' && sim.canSee(this.slot, u)).length;
     // lança-foguetes inimigo à vista: no Futuro Próximo a antiaérea móvel derruba parte das salvas (`ROCKET_INTERCEPT`, era 4)
@@ -920,6 +936,16 @@ export class TacticalAI {
     // --- engenharia (lote 3): remove as minas inimigas conhecidas e mina a frente da base
     this.planEngineers(sim, hq, army, committed, level.mines, take, cmds);
 
+    // --- caixa no aperto (28/12): mais imposto dos cidadãos; com folga, volta ao normal
+    if (sim.national && sim.tick - this.lastTaxTick >= AI_TAX.every) {
+      const tax = sim.zones.taxOf(this.slot).res;
+      const pct = broke ? Math.min(AI_TAX.max, tax + AI_TAX.step) : sim.isBroke(this.slot, AI_TAX.reliefUsd) ? tax : Math.max(ZONING.taxDefault, tax - AI_TAX.step);
+      if (pct !== tax) {
+        cmds.push({ type: 'zone_tax', kind: 'res', pct });
+        this.lastTaxTick = sim.tick;
+      }
+    }
+
     // --- comércio (02/11): anuncia o que sobra, compra o que falta de quem não está em guerra e, no aperto, do mundo
     this.planTrade(sim, mine, cmds);
 
@@ -949,11 +975,7 @@ export class TacticalAI {
     // --- ataque em ondas (unidades em modernização não contam: estão indisponíveis)
     // (além-mar, na Grande Guerra, quem já desembarcou não volta para a conta da próxima onda)
     const home = sim.greatWar && overseas ? this.landReach : null;
-    const atHome = (u: Unit): boolean => {
-      if (!home) return true;
-      const c = sim.grid.worldToCell(u.pos);
-      return home.has(c.cy * sim.map.width + c.cx);
-    };
+    const atHome = (u: Unit): boolean => !home || this.atHome(sim, u);
     const idle = army.filter((u) => u.order.kind === 'idle' && u.engageId === null && !u.refit && !committed.has(u.id) && atHome(u));
     // primeira ofensiva na hora da dificuldade, com o que tiver (pelo menos minFirstWave); depois, ondas cheias
     const firstOffensive = !Number.isFinite(this.lastWaveTick);
@@ -1441,10 +1463,14 @@ export class TacticalAI {
         cmds.push({ type: 'trade_list', kind: 'sale', items: [{ resource: best.r, quantity }], priceUsd: Math.round(REF_PRICE[best.r] * quantity * 1.15) });
       }
     }
-    // armazém quase cheio (03/11): o excedente vai para o mercado mundial em vez de parar a produção
-    for (const r of TRADE_RESOURCES) {
-      if (isGemTrade(r) || cap[r] <= 0 || res[r] < cap[r] * 0.85) continue;
-      const quantity = Math.min(AI_TRADE_LOT * 2, Math.floor((res[r] - cap[r] * 0.6) / 50) * 50);
+    // armazém quase cheio (03/11): o excedente vai para o mercado mundial em vez de parar a produção. Sem caixa (28/12), vende
+    // bem antes de encher, a começar pelo que vale mais (menos o carvão, que acende as usinas)
+    const broke = sim.isBroke(me, AI_BROKE_USD);
+    const [from, keep] = broke ? [0.4, 0.25] : [0.85, 0.6];
+    const goodsOrder = broke ? [...TRADE_RESOURCES].sort((a, b) => REF_PRICE[b] - REF_PRICE[a]) : TRADE_RESOURCES;
+    for (const r of goodsOrder) {
+      if (isGemTrade(r) || cap[r] <= 0 || res[r] < cap[r] * (broke && r === 'coal' ? 0.85 : from)) continue;
+      const quantity = Math.min(AI_TRADE_LOT * 2, Math.floor((res[r] - cap[r] * keep) / 50) * 50);
       const mode = TRANSPORT_MODES.find((m) => quantity > 0 && t.worldBlocker(me, 'sell', r, quantity, m) === null);
       if (mode) {
         cmds.push({ type: 'trade_world', side: 'sell', resource: r, quantity, mode });
@@ -1458,7 +1484,7 @@ export class TacticalAI {
       if (have < AI_GEM_LOT[r] / 2) continue;
       const q = t.worldQuote(me, r);
       const full = cap[r] > 0 && res[r] >= cap[r] * 0.8;
-      if (!full && q.sell < REF_PRICE[r] * TRADE.worldSellMul * (r === 'diamond' ? 1.05 : 0.95)) continue;
+      if (!full && !broke && q.sell < REF_PRICE[r] * TRADE.worldSellMul * (r === 'diamond' ? 1.05 : 0.95)) continue;
       const quantity = Math.min(have, q.left, AI_GEM_LOT[r]);
       const mode = TRANSPORT_MODES.find((m) => quantity > 0 && t.worldBlocker(me, 'sell', r, quantity, m) === null);
       if (mode) cmds.push({ type: 'trade_world', side: 'sell', resource: r, quantity, mode });
@@ -1868,6 +1894,9 @@ export class TacticalAI {
   private portMix(sim: Simulation, own: Unit[], mine: Building[], overseas: boolean, preparing: boolean, fleet: number, techs: readonly string[]): UnitType[] | null {
     const queued = (t: UnitType) => own.filter((u) => u.type === t).length + mine.reduce((a, x) => a + x.queue.filter((q) => q.unitType === t).length, 0);
     const has = (t: UnitType) => !UNITS[t].requiresTech || !sim.national || techs.includes(UNITS[t].requiresTech!);
+    // sem caixa e sem estrada até a borda: primeiro o cargueiro, que exporta a sobra
+    if (sim.isBroke(this.slot, AI_BROKE_USD) && mine.some((b) => b.type === 'market' && b.progress >= 1) && has('cargo_ship') && queued('cargo_ship') < 1 && typeof sim.trade.worldRoute(this.slot, 'road') === 'string')
+      return ['cargo_ship'];
     if (overseas && !preparing && fleet < Math.min(AI_MAX_SHIPS, Math.ceil(((this.waveSize ?? 4) * 1.5) / 10))) return ['transport_ship'];
     if (overseas && !preparing && has('frigate') && queued('frigate') < 2) return ['frigate'];
     // Grande Guerra: um encouraçado depois da escolta, só quando dá para pagar (não trava a fila do porto)
@@ -1958,6 +1987,12 @@ export class TacticalAI {
     this.amphib = { phase: 'boarding', units, ships: used, tick: sim.tick, target: { ...target } };
   }
 
+  /** Na terra da própria base (alcançável a pé). */
+  private atHome(sim: Simulation, u: Unit): boolean {
+    const c = sim.grid.worldToCell(u.pos);
+    return !this.landReach || this.landReach.has(c.cy * sim.map.width + c.cx);
+  }
+
   /** Fases do desembarque: embarque → travessia → em terra, a onda avança atacando e os navios voltam. */
   private stepAmphib(sim: Simulation, hq: Building, cmds: Command[]): void {
     const a = this.amphib!;
@@ -1994,7 +2029,12 @@ export class TacticalAI {
       if (this.op) {
         this.op.units.push(...landed.map((u) => u.id).filter((id) => !this.op!.units.includes(id)));
         cmds.push({ type: 'attack_move', unitIds: landed.map((u) => u.id), x: this.op.target.x, y: this.op.target.y });
-      } else this.op = landOperation(ctx, landed, a.target, foe);
+      } else {
+        // quem ficou em terra de uma ofensiva encerrada se junta à leva nova
+        const ids = new Set(landed.map((u) => u.id));
+        const left = sim.units.filter((u) => u.owner === this.slot && !UNITS[u.type].naval && !ids.has(u.id) && u.order.kind === 'idle' && !u.refit && !this.atHome(sim, u));
+        this.op = landOperation(ctx, [...landed, ...left], a.target, foe);
+      }
     } else if (landed.length) cmds.push({ type: 'attack_move', unitIds: landed.map((u) => u.id), x: a.target.x, y: a.target.y });
     const home = sim.coastNear(this.rallyPoint(sim, hq));
     const empty = ships.filter((s) => !(s.cargo?.length ?? 0));
@@ -2291,6 +2331,8 @@ export class TacticalAI {
     // sem lugar perto do QG numa ilha (pequena, cheia de mata): procura mais longe, ainda no território (03/11)
     // (usinas não: longe da malha ficariam isoladas e a IA ergueria uma atrás da outra)
     if (!found && !gather && !POWER_GEN[type] && this.islandMode) found = scan(hq.cell, type === 'city_hall' ? 22 : 16);
+    // base cheia em volta do QG (28/12): sem o Terminal a IA não vendia nada, e o armazém cheio com o caixa zerado não tinha saída
+    if (!found && AI_FAR_TYPES.has(type)) found = scan(hq.cell, AI_FAR_SPOT);
     if (found || !gather || !mine) return found;
     // depósitos próximos esgotados: procura também em volta das torres e prefeituras (fronteira ampliada)
     for (const b of mine) {

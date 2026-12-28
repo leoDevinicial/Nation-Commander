@@ -61,6 +61,8 @@ import { decodeTerritory } from '../../shared/sim/territory.ts';
 import { buildingEffects, maxLevelOf, planUpgrade, type SpecId, type UpgradePlan, type UpgradeWorld } from '../../shared/sim/upgrades.ts';
 import { combineEffects } from '../../shared/strategic/technologies.ts';
 import { useNationalStore } from '../state/useNationalStore.ts';
+import { atPeaceWith } from '../lib/peace.ts';
+import { TREASURY } from '../../shared/strategic/treasury.ts';
 import { Terrain as T } from '../../shared/sim/config.ts';
 import { MineLayer } from './render/MineLayer.ts';
 import { RoadPreview } from './render/RoadPreview.ts';
@@ -2579,7 +2581,7 @@ export class GameRuntime {
       audio.ui(a.tone === 'bad' ? 'warning' : 'herald');
       return;
     }
-    const text = describeEvent(e, this.mySlot);
+    const text = describeEvent(e, this.mySlot, e.type === 'production_halted' && e.rate ? e.rate * TREASURY.price[BUILDINGS[e.buildingType].gather!.resource] : 0);
     if (text && !(e.type === 'production_halted' && this.haltNotices.muted(e))) useHudStore.getState().pushEvent({ tick: e.tick, text: text.text, tone: text.tone });
   }
 
@@ -4230,8 +4232,26 @@ export class GameRuntime {
 
   send(cmd: Command): void {
     if ('unitIds' in cmd && cmd.unitIds) this.ackOrder(cmd.unitIds);
+    if (this.battleOp === null) this.notePeace(cmd);
     if (!MAP_ORDERS.has(cmd.type)) this.hudEagerUntil = performance.now() + HUD_EAGER_MS;
     this.client.send(this.battleOp !== null ? { t: 'cmd', cmd, scope: 'battle' } : { t: 'cmd', cmd });
+  }
+
+  /** Ordem para dentro do território (ou contra algo) de um país em paz: o servidor recusa, e o cartão explica (28/12). */
+  private notePeace(cmd: Command): void {
+    let owner: number;
+    if (cmd.type === 'attack') owner = this.ownerOf(cmd.targetId) ?? -1;
+    else if (cmd.type === 'move' || cmd.type === 'attack_move' || cmd.type === 'unload') {
+      // o espião entra em qualquer lugar
+      if (cmd.type !== 'unload' && cmd.unitIds.every((id) => this.units.get(id)?.snap.type === 'spy')) return;
+      const { width, height, cellSize } = this.map;
+      const cx = Math.max(0, Math.min(width - 1, Math.floor(cmd.x / cellSize)));
+      const cy = Math.max(0, Math.min(height - 1, Math.floor(cmd.y / cellSize)));
+      owner = this.territory[cy * width + cx] ?? -1;
+    } else return;
+    const hud = useHudStore.getState();
+    if (atPeaceWith(useNationalStore.getState().diplomacy, this.mySlot, owner)) useHudStore.setState({ peaceBlock: { slot: owner } });
+    else if (hud.peaceBlock) useHudStore.setState({ peaceBlock: null });
   }
 
   // ------------------------------------------------------------ Sandbox
@@ -6941,6 +6961,7 @@ export class GameRuntime {
 
   dispose(): void {
     this.setTutorialMarks([]);
+    useHudStore.setState({ peaceBlock: null });
     this.settlePlaced(Infinity);
     // saindo no meio da pilotagem: devolve o cursor e desliga a marca do HUD antes de desmontar
     if (this.fpv.active) this.exitFpv();

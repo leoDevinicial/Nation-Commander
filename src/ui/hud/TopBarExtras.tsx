@@ -1,11 +1,11 @@
-import { BUILDINGS } from '../../../shared/sim/config.ts';
+import { BUILDINGS, RESOURCE_LABELS, type ResourceType } from '../../../shared/sim/config.ts';
 import { formatUsd } from '../../../shared/sim/upgrades.ts';
 import { EpochOr } from '../epoch/EpochHud.tsx';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
 import { useNationalStore } from '../../state/useNationalStore.ts';
 import { producibleIcon, producibleLabel } from './CommandPanel.tsx';
-import { Factory, Landmark, Swords, X } from 'lucide-react';
+import { Factory, Landmark, PackageX, Swords, X } from 'lucide-react';
 
 export type TopBarPopover = 'money' | 'production' | 'perf' | 'net' | 'sandbox' | null;
 
@@ -59,6 +59,8 @@ export function MoneyPopover({ onClose }: { onClose: () => void }) {
   const totalIn = day ? day.income.reduce((a, l) => a + l.usd, 0) : 0;
   const totalOut = day ? day.expense.reduce((a, l) => a + l.usd, 0) : 0;
   const last = w.ledger.at(-1);
+  const cappedKinds = Object.keys(day?.capped ?? {}) as ResourceType[];
+  const lost = cappedKinds.reduce((a, r) => a + (day?.capped?.[r] ?? 0), 0);
   const line = (l: { key: string; label: string; usd: number }, sign: '+' | '−') => (
     <div key={l.key} className="flex justify-between gap-2">
       <span className="text-ink-300">{l.label}</span>
@@ -90,6 +92,15 @@ export function MoneyPopover({ onClose }: { onClose: () => void }) {
               <span className="font-mono text-signal-green">+{perDay(totalIn)}</span>
             </div>
             {day.income.map((l) => line(l, '+'))}
+            {lost > 0 && (
+              <div className="mt-1 flex items-start gap-1.5 rounded border border-signal-amber/40 bg-signal-amber/10 p-1.5 text-signal-amber">
+                <PackageX size={13} className="mt-px shrink-0" aria-hidden />
+                <span>
+                  {`Armazém cheio: você está deixando de ganhar US$ ${perDay(lost)} por dia`}
+                  <span className="block text-ink-200">{`${cappedKinds.map((r) => RESOURCE_LABELS[r]).join(', ')}: gaste, venda no Terminal Comercial ou aumente o armazém.`}</span>
+                </span>
+              </div>
+            )}
           </section>
           <section>
             <div className="mb-0.5 flex justify-between font-semibold text-ink-100">

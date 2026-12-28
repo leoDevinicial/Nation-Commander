@@ -35,6 +35,9 @@ export interface Operation {
   lastReinforce: number;
   /** Tropas já enviadas, contando os reforços (as que caem não abrem vaga). */
   sent?: number;
+  /** Assalto: último avanço (tick em que caiu um prédio do inimigo) e quantos prédios dele a IA conhecia de pé. */
+  gain?: number;
+  standing?: number;
 }
 
 /**
@@ -108,6 +111,13 @@ const TURRET_WEIGHT = 0.7;
 /** Alcance da barragem a partir da reunião: a artilharia avança o necessário para atirar, não atravessa a cidade. */
 const BARRAGE_REACH = 34;
 const BARRAGE_MAX_TICKS = TICK_RATE * 50;
+/**
+ * Prazo do assalto (28/12): sem derrubar nada por `ASSAULT_STALE_TICKS`, ou depois de `ASSAULT_MAX_TICKS` no total, a ofensiva acaba.
+ * Sem ele, no Fácil (que nunca recua) uma tropa presa no caminho deixava a operação aberta para sempre e, com o revezamento, as
+ * outras IAs esperavam a vez sem nunca atacar.
+ */
+export const ASSAULT_STALE_TICKS = TICK_RATE * 60 * 4;
+export const ASSAULT_MAX_TICKS = TICK_RATE * 60 * 12;
 /** Prédios que atiram: a barragem começa por eles. */
 const GUNS: ReadonlySet<BuildingType> = new Set(['tower', 'mg_nest', 'hq']);
 
@@ -338,6 +348,17 @@ export function stepOperation(c: StaffContext, op: Operation, fresh: readonly Un
     if (guns.length && age < (firing ? long : BARRAGE_MAX_TICKS)) return op;
     enter('assault');
     advance(op, free, send);
+    return op;
+  }
+
+  // assalto parado: volta para casa (a tropa desembarcada fica onde está e se junta à próxima leva)
+  const standing = knownOf(c, op.slot).length;
+  if (op.gain === undefined || op.gain < op.since || standing < (op.standing ?? 0)) op.gain = sim.tick;
+  op.standing = standing;
+  if (age > ASSAULT_MAX_TICKS || sim.tick - op.gain > ASSAULT_STALE_TICKS) {
+    if (c.stand) return null;
+    send(alive, c.home, 'move');
+    enter('withdraw');
     return op;
   }
 

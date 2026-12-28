@@ -73,3 +73,9 @@ partida acabou aos 19:58 na outra; no Brutal acabou aos 14:56.
 lanchão e a tropa; compensa com ofensivas maiores. E a sensação de jogo só se confirma jogando.
 
 **Testes:** `shared/test/warStaff.test.ts`.
+
+## Prazo do assalto (28/12, 3.5.4)
+
+Sem derrubar um prédio inimigo por 4 minutos (`ASSAULT_STALE_TICKS`) ou depois de 12 no total (`ASSAULT_MAX_TICKS`), a ofensiva acaba e a tropa volta para
+casa. No Fácil, que nunca recua, uma tropa presa no caminho deixava a operação aberta para sempre, e o revezamento segurava as outras IAs. A tropa
+desembarcada fica onde está e se junta à próxima leva.

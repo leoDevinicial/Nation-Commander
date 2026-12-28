@@ -1944,6 +1944,8 @@ export class Room {
   surrender(conn: Connection): void {
     const p = this.playerOf(conn);
     if (!p || this.status !== 'playing') return;
+    // já derrotado: o pedido não muda nada, mas quem tocou no botão precisa de uma resposta (28/12)
+    if (this.sim?.players[p.slot]?.defeated) conn.send({ t: 'cmd_rejected', reason: 'Seu país já foi derrotado nesta partida: não há mais o que render.' });
     this.forfeit(p.slot, 'forfeit');
   }
 
@@ -2769,6 +2771,7 @@ export function theaterStats(sim: Simulation, slot: Slot): TheaterStats {
 /** Entradas do caixa do país (`treasury.ts`): produção, tropas, energia, construções, estradas e serviços. */
 export function treasuryInputs(sim: Simulation, slot: Slot): TreasuryInputs {
   const production: TreasuryInputs['production'] = {};
+  const capped: NonNullable<TreasuryInputs['capped']> = {};
   let buildingCells = 0;
   let services = 0;
   let operations = 0;
@@ -2782,6 +2785,7 @@ export function treasuryInputs(sim: Simulation, slot: Slot): TreasuryInputs {
       serviceCounts[b.type] = (serviceCounts[b.type] ?? 0) + 1;
     }
     if (def.gather && b.status === 'ok') production[def.gather.resource] = (production[def.gather.resource] ?? 0) + sim.buildingRate(b);
+    else if (def.gather && b.status === 'storage_full') capped[def.gather.resource] = (capped[def.gather.resource] ?? 0) + sim.buildingRate(b);
     if (def.opUsd) operations += def.opUsd * (b.status === 'ok' ? 1 : TREASURY.idleOpShare);
   }
   let infantry = 0;
@@ -2799,6 +2803,7 @@ export function treasuryInputs(sim: Simulation, slot: Slot): TreasuryInputs {
   const power = sim.power ? sim.powerInfo[slot] : undefined;
   return {
     production,
+    ...(Object.keys(capped).length ? { capped } : {}),
     infantry,
     vehicles,
     aircraft: sim.air.aircraft.filter((a) => a.owner === slot).length,

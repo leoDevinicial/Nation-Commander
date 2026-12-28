@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { gameClient } from '../../net/client.ts';
+import { leaveMatch } from '../../net/leaveMatch.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
 
@@ -16,15 +16,11 @@ export function DefeatedOverlay({ mySlot }: { mySlot: number }) {
   const abandoned = useAppStore((s) => s.room?.players.find((p) => p.slot === mySlot)?.abandoned === true);
   const [watching, setWatching] = useState(false);
   if (!defeated || matchEnd) return null;
-  const leave = () => {
-    gameClient.send({ t: 'leave_room' });
-    useAppStore.setState({ screen: 'menu', match: null, matchEnd: null, room: null, chat: [] });
-  };
   if (watching)
     return (
-      <div className="absolute top-14 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded border border-red-400/60 bg-ink-900/90 px-3 py-1.5 text-sm">
+      <div className="absolute top-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded border border-red-400/60 bg-ink-900/90 px-3 py-1.5 text-sm">
         <span className="text-red-300">Sua nação foi derrotada</span>
-        <button className="btn min-h-8 px-3 py-1 text-xs" onClick={leave}>
+        <button className="btn min-h-8 px-3 py-1 text-xs" onClick={leaveMatch}>
           Voltar ao menu
         </button>
       </div>
@@ -39,7 +35,7 @@ export function DefeatedOverlay({ mySlot }: { mySlot: number }) {
             : 'O Centro de Comando caiu e as forças restantes da sua nação se renderam. A partida continua entre as outras nações; o resultado final aparece quando ela terminar.'}
         </p>
         <div className="mt-5 flex gap-2">
-          <button className="btn btn-primary flex-1" onClick={leave}>
+          <button className="btn btn-primary flex-1" onClick={leaveMatch}>
             Voltar ao menu
           </button>
           <button className="btn flex-1" onClick={() => setWatching(true)}>

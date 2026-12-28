@@ -50,6 +50,8 @@ export const TREASURY = {
 export interface TreasuryInputs {
   /** Produção por segundo de cada recurso no teatro. */
   production: Partial<Record<ResourceType, number>>;
+  /** Coletas paradas por armazém cheio (28/12): o que renderiam por segundo. Só informa, não entra na conta. */
+  capped?: Partial<Record<ResourceType, number>>;
   infantry: number;
   vehicles: number;
   aircraft: number;
@@ -79,6 +81,8 @@ export interface TreasuryDay {
   income: TreasuryLine[];
   expense: TreasuryLine[];
   net: number;
+  /** US$ que deixaram de entrar hoje porque o armazém está cheio, por recurso (28/12; ausente quando nada parou). */
+  capped?: Partial<Record<ResourceType, number>>;
 }
 
 export function treasuryDay(
@@ -97,7 +101,8 @@ export function treasuryDay(
   },
 ): TreasuryDay {
   const k = ctx.scale;
-  const sumProd = inputs ? Object.entries(inputs.production).reduce((a, [r, v]) => a + (v ?? 0) * TREASURY.price[r as ResourceType] * (ctx.priceMul?.[r as ResourceType] ?? 1), 0) : 0;
+  const usdOf = (r: ResourceType, v: number) => v * TREASURY.price[r] * (ctx.priceMul?.[r] ?? 1);
+  const sumProd = inputs ? Object.entries(inputs.production).reduce((a, [r, v]) => a + usdOf(r as ResourceType, v ?? 0), 0) : 0;
   const production = sumProd * k * (ctx.incomeMul ?? 1);
   const income: TreasuryLine[] = [
     { key: 'production', label: 'Produção (fazendas, coletas e indústrias)', usd: production },
@@ -151,7 +156,13 @@ export function treasuryDay(
   const round = (l: TreasuryLine) => ({ ...l, usd: Math.round(l.usd) });
   const inc = income.map(round);
   const exp = expense.map(round);
-  return { income: inc, expense: exp, net: inc.reduce((a, l) => a + l.usd, 0) - exp.reduce((a, l) => a + l.usd, 0) };
+  const lost = Object.entries(inputs?.capped ?? {}).map(([r, v]) => [r, Math.round(usdOf(r as ResourceType, v ?? 0) * k * (ctx.incomeMul ?? 1) * (1 + ctx.productivity))] as const);
+  return {
+    income: inc,
+    expense: exp,
+    net: inc.reduce((a, l) => a + l.usd, 0) - exp.reduce((a, l) => a + l.usd, 0),
+    ...(lost.length ? { capped: Object.fromEntries(lost) as Partial<Record<ResourceType, number>> } : {}),
+  };
 }
 
 /** Construções que pagam serviço público por dia (as mesmas que o servidor conta em `treasuryInputs`). */

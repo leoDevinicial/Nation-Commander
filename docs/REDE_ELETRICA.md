@@ -18,6 +18,7 @@ Onde está:
 
 - Recurso novo (`coal`), guardado no QG (300) e nos Armazéns (800).
 - A Mina tira 0,15 de carvão por unidade de ferro, sem gastar mais do depósito (começou em 0,6, depois 0,3 e 0,2: o carvão sobrava).
+  Com o ferro cheio, a mina segue tirando só o carvão (28/12, `mineCoal`): antes parava e a termelétrica apagava.
 - Começo: 160 de carvão, o bastante para a termelétrica inicial por bastante tempo até a primeira mina.
 
 ## Fontes

@@ -3006,6 +3006,11 @@ export class Simulation {
     return buildingCost(type, ownedOfType(this.buildings, slot, type));
   }
 
+  /** Caixa do país abaixo de `usd` (nunca no Sandbox nem sem a camada nacional). */
+  isBroke(slot: Slot, usd: number): boolean {
+    return !!this.national && !this.isSandbox(slot) && this.national.worksFundUsd(slot) < usd;
+  }
+
   /** Taxa de obra em US$ do próximo edifício do tipo (0 no Sandbox e sem a camada nacional). */
   buildingUsdFor(slot: Slot, type: BuildingType): number {
     if (this.isSandbox(slot) || !this.national) return 0;
@@ -3551,7 +3556,7 @@ export class Simulation {
     b.status = status;
     if (status !== 'ok' && before === 'ok') {
       if (status === 'depleted') this.emit({ type: 'deposit_depleted', tick: this.tick, id: b.id, owner: b.owner, buildingType: b.type, pos: { ...b.pos } });
-      else this.emit({ type: 'production_halted', tick: this.tick, id: b.id, owner: b.owner, buildingType: b.type, reason: status, pos: { ...b.pos } });
+      else this.emit({ type: 'production_halted', tick: this.tick, id: b.id, owner: b.owner, buildingType: b.type, reason: status, pos: { ...b.pos }, ...(status === 'storage_full' ? { rate: this.buildingRate(b) } : {}) });
     }
   }
 
@@ -3627,6 +3632,9 @@ export class Simulation {
         if (p.resources[r] >= c[r]) {
           this.setStatus(b, 'storage_full');
           b.acc = Math.min(b.acc, 1);
+          // ferro cheio não corta o carvão (28/12): a mina parava inteira, a usina apagava e, sem luz para gastar o ferro, o país
+          // nunca mais saía do escuro
+          if (b.type === 'mine' && p.resources.coal < c.coal) this.mineCoal(b, p, rate * TICK_SECONDS);
           continue;
         }
       }
@@ -3649,15 +3657,17 @@ export class Simulation {
       if (deposit) deposit.remaining = Math.max(0, deposit.remaining - amount * depletion);
       p.stats.resourcesGathered += amount;
       // a mina tira carvão junto com o ferro (os veios dão os dois), sem gastar mais do depósito
-      if (b.type === 'mine' && amount > 0) {
-        b.coalAcc = (b.coalAcc ?? 0) + amount * POWER.coalPerIron;
-        const coal = Math.floor(b.coalAcc + 1e-9);
-        if (coal > 0) {
-          b.coalAcc -= coal;
-          p.stats.resourcesGathered += this.store(b.owner, 'coal', coal);
-        }
-      }
+      if (b.type === 'mine' && amount > 0) this.mineCoal(b, p, amount);
     }
+  }
+
+  /** Carvão que sai com `iron` de ferro (ou com o tempo de trabalho equivalente, quando o ferro não cabe mais). */
+  private mineCoal(b: Building, p: PlayerState, iron: number): void {
+    b.coalAcc = (b.coalAcc ?? 0) + iron * POWER.coalPerIron;
+    const coal = Math.floor(b.coalAcc + 1e-9);
+    if (coal <= 0) return;
+    b.coalAcc -= coal;
+    p.stats.resourcesGathered += this.store(b.owner, 'coal', coal);
   }
 
   /**

@@ -38,6 +38,7 @@ import { describeNationalEvent, makeNameOf } from '../../game/nationalText.ts';
 import { battleSnapshotBuffer, useOpsStore } from '../../state/useOpsStore.ts';
 import { OperationalMap } from '../geo/OperationalMap.tsx';
 import { ToolWheel } from '../hud/ToolWheel.tsx';
+import { PeaceAlert } from '../hud/PeaceAlert.tsx';
 import { PowerAlert } from '../hud/PowerAlert.tsx';
 import { GpuSlowAlert } from '../hud/GpuSlowAlert.tsx';
 import { SpringPanel } from '../hud/SpringPanel.tsx';
@@ -435,7 +436,12 @@ export function GameScreen() {
             </div>
           )}
           {!globeOpen && !nationalOpen && !battleActive && <ToolWheel runtime={runtime} />}
-          {!globeOpen && !nationalOpen && !battleActive && !fpv && <PowerAlert runtime={runtime} />}
+          {!globeOpen && !nationalOpen && !battleActive && !fpv && (
+            <div className="pointer-events-none absolute top-28 right-2 z-20 flex w-[min(20rem,calc(100vw-1rem))] flex-col gap-2 sm:top-24 sm:right-3">
+              <PeaceAlert mySlot={match.yourSlot} nameOf={makeNameOf(match.players, [])} />
+              <PowerAlert runtime={runtime} />
+            </div>
+          )}
           {!globeOpen && !nationalOpen && <GpuSlowAlert runtime={runtime} />}
           {!globeOpen && !battleActive && <CapitalAlert runtime={runtime} />}
           {touchUi && !nationalOpen && !globeOpen && <TouchToolbar runtime={active} />}

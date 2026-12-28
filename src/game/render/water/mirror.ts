@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { dropDepth } from '../dropDepth.ts';
 
 /** Pedaço da textura do reflexo, em frações de 0 a 1. */
 export interface UvRect {
@@ -122,9 +123,11 @@ export function drawMirror(
   const autoShadow = renderer.shadowMap.autoUpdate;
   renderer.shadowMap.autoUpdate = false;
   renderer.setRenderTarget(target);
+  dropDepth(renderer);
   renderer.state.buffers.depth.setMask(true);
   if (!renderer.autoClear) renderer.clear();
   renderer.render(scene, mirror);
+  dropDepth(renderer);
   renderer.shadowMap.autoUpdate = autoShadow;
   renderer.setRenderTarget(prev);
   hideParts(parts, false);

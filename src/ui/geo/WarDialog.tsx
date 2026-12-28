@@ -1,7 +1,7 @@
-import { warPreview, type NationId } from '../../../shared/strategic/Diplomacy.ts';
-import { NPC_BASE_ID } from '../../../shared/strategic/NationalSimulation.ts';
+import type { NationId } from '../../../shared/strategic/Diplomacy.ts';
 import { TREATY_LABEL } from '../../game/nationalText.ts';
 import { formatUsd } from '../../lib/format.ts';
+import { previewWar } from '../../lib/peace.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
 import { useNationalStore } from '../../state/useNationalStore.ts';
 import { ResourceIcon } from '../components/Resources.tsx';
@@ -16,20 +16,7 @@ export function WarDialog({ target, mySlot, nameOf, onConfirm, onClose }: { targ
   const view = useNationalStore((s) => s.diplomacy);
   const stock = useHudStore((s) => s.players.find((p) => p.slot === mySlot)?.resources ?? null);
   if (!me || !view) return null;
-  const f = view.nations.find((n) => n.id === target);
-  const p = warPreview({
-    actor: mySlot,
-    target,
-    actorDayUsd: me.dayUsd,
-    actorFundUsd: me.works.fundUsd,
-    theaterStock: stock,
-    targetInTheater: !!f?.isPlayer,
-    known: !!f?.known,
-    atWar: view.wars.some(([a, b]) => (a === mySlot && b === target) || (a === target && b === mySlot)),
-    treaties: view.treaties,
-    isNpc: (id) => id >= NPC_BASE_ID,
-    relationWith: (id) => view.relations.find((r) => r.b === id)?.value ?? 0,
-  });
+  const p = previewWar(view, me, stock, target);
   const blocked = p.blockers.length > 0;
 
   return (

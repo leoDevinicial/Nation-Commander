@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { dropDepth } from './dropDepth.ts';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 
 /**
@@ -55,6 +56,8 @@ export class PassChain {
     r.setRenderTarget(this.scene);
     r.clear();
     r.render(scene, camera);
+    // a cena já está na textura: a profundidade não serve mais
+    dropDepth(r);
     r.autoClear = autoClear;
     this.onScene?.();
     let read = this.scene;

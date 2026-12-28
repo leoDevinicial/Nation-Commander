@@ -395,6 +395,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   3.5.2: aeronaves e placas também no `prewarm` (`AirLayer.warmers`, `warmPlates`); material novo que surja no meio da partida entra ali, senão trava na primeira vez.
 - Lote de 28/12 (3.5.2, `docs/LOTE_28_12.md`): montanha sem pedra solta (rocha pelos três lados em `ROCK_GLSL`, `TerrainFactory.ts`; o minério é a cor avermelhada do chão), neve em placas
   (`snowTexture`, `uSnowMap`), bombas pela passagem do avião (`AirLayer.frameBombRun`, `BOMB_FALL`; soltas antes do evento `air_strike`). Guerra em regra de painel: passar `epochOf(...)`, nunca `!!`.
+  3.5.4 (fim do doc): IA sem caixa vende, tributa e segura o recrutamento (`AI_BROKE_USD`), prazo do assalto (`ASSAULT_*_TICKS`), `PeaceAlert`, `TreasuryDay.capped`; `render/dropDepth.ts` só no Android.
 - Grande Guerra (1914–1945, `docs/GRANDE_GUERRA_INTERFACE.md`, 22/12): publicado em 26/12 (3.0.0, "Great Wars"); 23/12: opção **Época** na sala, com os 24 países
   de 1914 jogáveis (`Room.epoch`; código por etapa `W1-DEU`/`W2-SUN`, `greatWarId`; dados em `shared/data/greatWarPlay.ts`; sem avanço de era, `Simulation.maxEra`);
   tropas e prédios ainda são os de hoje. Interface em (`src/ui/epoch/`, pele em `epoch.css` sob `[data-epoch]`, mapa-múndi de 1914/1939, 24 países em `shared/data/greatWar.ts`, capitais em `CAPITALS`; ninguém começa anexado, `FREE_IN_GAME`). Nunca símbolo em tropa,

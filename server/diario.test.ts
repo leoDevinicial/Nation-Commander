@@ -123,4 +123,14 @@ describe('diário da partida pelo servidor', () => {
     await vi.waitFor(() => expect(b2.last('match_end')).toBeDefined());
     expect(b2.last('match_end')!.end.chronicle!.facts.map((f) => f.k)).toEqual(expect.arrayContaining(['war', 'silo']));
   });
+
+  it('render-se depois de derrotado recebe uma resposta, e a partida dos outros segue (28/12)', async () => {
+    const env = setup();
+    const { a, room } = await pvp(env);
+    const r = room as unknown as { sim: Simulation };
+    r.sim.players[0]!.defeated = true;
+    await env.send(a, { t: 'surrender' });
+    expect(a.last('cmd_rejected')!.reason).toMatch(/já foi derrotado/);
+    expect(a.last('match_end')).toBeUndefined();
+  });
 });

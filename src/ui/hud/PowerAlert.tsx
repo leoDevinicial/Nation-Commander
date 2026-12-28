@@ -25,7 +25,7 @@ export function PowerAlert({ runtime }: { runtime: GameRuntime }) {
   const where = fix.city ? `na rede de ${fix.city}` : 'numa rede do país';
   const text = missing > 0 ? `Faltam ${missing} de energia ${where}` : `${worst.dark} construção(ões) sem luz ${where}`;
   return (
-    <div className="panel pointer-events-auto absolute top-28 right-2 z-20 w-[min(20rem,calc(100vw-1rem))] border-red-400/40 p-2.5 text-xs sm:top-24 sm:right-3" role="alert">
+    <div className="panel pointer-events-auto w-full border-red-400/40 p-2.5 text-xs" role="alert">
       <div className="flex items-start gap-2">
         <Zap size={18} className="mt-0.5 shrink-0 text-red-400" aria-hidden />
         <div className="min-w-0 flex-1">

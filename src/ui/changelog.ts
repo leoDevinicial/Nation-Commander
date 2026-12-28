@@ -8,6 +8,12 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
       "Great Wars: o blindado da Primeira Guerra bate menos e sofre mais com tiros de infantaria: três soldados já o derrubam.",
       "A Refinaria pronta pode virar usina: escolha “Gerar energia” no painel dela e ela queima óleo para gerar até 30 de energia.",
       "O aviso de armazém cheio não se repete mais a cada gasto: aparece no máximo uma vez a cada 3 minutos.",
+      "Com o ferro cheio, a mina continua tirando carvão: a usina não apaga mais por causa do armazém.",
+      "A IA não fica mais parada sem dinheiro e com o armazém cheio: ela vende o que sobra, ajusta o imposto e segura o recrutamento. E uma ofensiva que não avança volta para casa.",
+      "Levou tropas a um país em paz? Um cartão avisa que não há guerra, mostra quanto custa declarar e abre a confirmação.",
+      "O aviso de armazém cheio e o extrato do caixa agora dizem quanto dinheiro você está deixando de ganhar por dia.",
+      "Quem já foi derrotado encontra no menu a opção de sair, no lugar de um botão de rendição que não respondia.",
+      "Android: a placa de vídeo grava um pouco menos de dados na memória a cada quadro, com a mesma imagem.",
     ],
   },
   {

@@ -218,6 +218,8 @@ export interface HudState {
   touchUi: boolean;
   /** Pilotando um drone em primeira pessoa: a interface do mapa some e fica só o OSD do drone. */
   fpv: boolean;
+  /** Última ordem recusada por falta de guerra: país dono do território ou do alvo (28/12, `PeaceAlert`). */
+  peaceBlock: { slot: number } | null;
   /** Visão da rede elétrica ligada (23/11). */
   powerView: boolean;
   /** Drone próprio no ar que ainda dá para assumir (segundos que restam). */
@@ -288,6 +290,7 @@ export const useHudStore = create<HudState>((set) => ({
   springOpen: false,
   touchUi: false,
   fpv: false,
+  peaceBlock: null,
   powerView: false,
   droneTakeover: null,
   touchTool: 'select',
