@@ -27,7 +27,7 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
-**28/12 (3.6.2, ainda não publicada):** correção do celular lento na 3.6.1 (o ajuste aprendido por aparelho tinha sido esquecido; fim do `docs/NITIDEZ_NO_CELULAR.md`).
+**28/12 (3.6.2, publicada):** correção do celular lento na 3.6.1 (o ajuste aprendido por aparelho tinha sido esquecido; fim do `docs/NITIDEZ_NO_CELULAR.md`).
 **28/12 (3.6.1, publicada):** celular bem menos pixelado, com a resolução que só sobe se o ritmo não cair (`docs/NITIDEZ_NO_CELULAR.md`).
 **28/12 (3.6.0, publicada):** petróleo no mar com plataformas, gemas que rendem todo dia e podem ser saqueadas, termelétrica a combustível (`docs/PETROLEO_NO_MAR_E_ENERGIA.md`).
 **28/12 (3.5.6, publicada):** desenho direto, listas por câmera e menos memória por quadro, com a mesma imagem (`docs/OTIMIZACAO_28_12.md`).
