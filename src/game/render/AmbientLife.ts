@@ -579,15 +579,10 @@ export class AmbientLife {
         this.deerHead.setMatrixAt(k, this.local);
         if (d.stag) this.antlers.setMatrixAt(a++, this.local);
         // pernas: articuladas no quadril, balançando em pares opostos ao andar
-        const legs: [number, number, number][] = [
-          [0.17, 0.08, 0],
-          [0.17, -0.08, Math.PI],
-          [-0.17, 0.08, Math.PI],
-          [-0.17, -0.08, 0],
-        ];
         for (let l = 0; l < 4; l++) {
-          const [lx, lz, ph] = legs[l]!;
-          const swing = d.speed > 0 ? Math.sin(d.gait + ph) * (d.speed > 2 ? 0.7 : 0.35) : 0;
+          const lx = l < 2 ? 0.17 : -0.17;
+          const lz = l % 2 ? -0.08 : 0.08;
+          const swing = d.speed > 0 ? Math.sin(d.gait + (l === 1 || l === 2 ? Math.PI : 0)) * (d.speed > 2 ? 0.7 : 0.35) : 0;
           this.local.makeTranslation(lx, 0.36, lz).multiply(this.tmp.makeRotationZ(swing));
           this.deerLegs.setMatrixAt(k * 4 + l, this.local.premultiply(this.m4));
         }

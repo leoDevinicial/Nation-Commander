@@ -27,7 +27,7 @@ class Lane {
   readonly shape: THREE.Sphere;
 
   constructor(
-    private readonly geo: THREE.BufferGeometry,
+    readonly geo: THREE.BufferGeometry,
     private readonly material: THREE.Material,
     private readonly cast: boolean,
     private readonly receive: boolean,
@@ -122,6 +122,8 @@ export function batchable(o: THREE.Object3D): o is THREE.Mesh {
 export class SolidBatch {
   readonly group = new THREE.Group();
   private readonly lanes = new Map<THREE.BufferGeometry, Lane[]>();
+  /** Os mesmos lotes em fila: a volta de cada quadro não passa pelo mapa. */
+  private readonly all: Lane[] = [];
   /** Lotes aposentados. Devolver um percorre todas as geometrias do jogo: um por quadro, nunca os 17 de um tanque de uma vez. */
   private readonly trash: THREE.InstancedMesh[] = [];
 
@@ -136,6 +138,7 @@ export class SolidBatch {
     for (const l of by) if (l.mesh.material === mat && l.mesh.castShadow === m.castShadow && l.mesh.receiveShadow === m.receiveShadow) return l;
     const l = new Lane(m.geometry, mat, m.castShadow, m.receiveShadow, this.group, this.trash);
     by.push(l);
+    this.all.push(l);
     return l;
   }
 
@@ -148,7 +151,8 @@ export class SolidBatch {
   }
 
   begin(): void {
-    for (const by of this.lanes.values()) for (const l of by) {
+    for (let i = 0; i < this.all.length; i++) {
+      const l = this.all[i]!;
       l.used = 0;
       l.bounds.begin();
     }
@@ -191,16 +195,15 @@ export class SolidBatch {
   }
 
   end(): void {
-    for (const [geo, by] of this.lanes) {
-      for (let i = by.length - 1; i >= 0; i--) {
-        const l = by[i]!;
-        l.flush();
-        if (l.idle > IDLE_FRAMES) {
-          l.retire();
-          by.splice(i, 1);
-        }
-      }
-      if (!by.length) this.lanes.delete(geo);
+    for (let i = this.all.length - 1; i >= 0; i--) {
+      const l = this.all[i]!;
+      l.flush();
+      if (l.idle <= IDLE_FRAMES) continue;
+      l.retire();
+      this.all.splice(i, 1);
+      const by = this.lanes.get(l.geo)!;
+      by.splice(by.indexOf(l), 1);
+      if (!by.length) this.lanes.delete(l.geo);
     }
     this.trash.shift()?.dispose();
   }
@@ -208,13 +211,14 @@ export class SolidBatch {
   /** Chamadas de desenho do último quadro (diagnóstico). */
   get draws(): number {
     let n = 0;
-    for (const by of this.lanes.values()) for (const l of by) if (l.used) n++;
+    for (const l of this.all) if (l.used) n++;
     return n;
   }
 
   /** As geometrias são dos modelos (compartilhadas); aqui só saem os lotes. */
   dispose(): void {
-    for (const by of this.lanes.values()) for (const l of by) l.retire();
+    for (const l of this.all) l.retire();
+    this.all.length = 0;
     this.lanes.clear();
     for (const m of this.trash) m.dispose();
     this.trash.length = 0;

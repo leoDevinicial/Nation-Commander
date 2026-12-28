@@ -268,14 +268,14 @@ export class QuadBatch {
   /**
    * Junta os objetos `list[from..to)` (vizinhos na ordem de desenho) e põe as malhas dos lotes em `out`, na mesma ordem.
    */
-  pack(list: readonly THREE.Object3D[], from: number, to: number, out: THREE.Object3D[]): void {
+  pack(list: readonly THREE.Object3D[], from: number, to: number, out: { add: (o: THREE.Object3D) => void }): void {
     let i = from;
     while (i < to) {
       const r = this.run(this.used++);
       r.begin();
       while (i < to && r.add(list[i]!)) i++;
       r.end(this.blank);
-      out.push(r.mesh);
+      out.add(r.mesh);
     }
   }
 

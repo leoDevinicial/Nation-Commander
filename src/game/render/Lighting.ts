@@ -233,10 +233,9 @@ export class EnvironmentProbe {
     const r = this.renderer;
     if (this.step === 6) {
       this.step = -1;
-      const next = this.pmrem.fromCubemap(this.cubeRT.texture);
-      this.scene.environment = next.texture;
-      this.env?.dispose();
-      this.env = next;
+      // sempre a mesma textura (28/12): uma nova a cada captura fazia todos os materiais escolherem o programa de novo no mesmo quadro
+      this.env = this.pmrem.fromCubemap(this.cubeRT.texture, this.env);
+      this.scene.environment = this.env.texture;
       return true;
     }
     const vis = hide.map((o) => o.visible);

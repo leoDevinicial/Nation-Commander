@@ -143,6 +143,8 @@ export class SquadBatch {
   readonly group = new THREE.Group();
   /** Por geometria da peça e material. */
   private readonly lanes = new Map<THREE.BufferGeometry, Map<THREE.Material, Lane>>();
+  /** Os mesmos lotes em fila: a volta de cada quadro não passa pelos mapas. */
+  private readonly all: Lane[] = [];
 
   constructor() {
     this.group.name = 'squads';
@@ -160,6 +162,7 @@ export class SquadBatch {
         mat,
         (l = new Lane(mesh.geometry, part ? unitPartMaterial(era, true, drape) : ((mesh.userData.drapeMaterial as THREE.Material | undefined) ?? mat), part, this.group)),
       );
+      this.all.push(l);
     }
     return l;
   }
@@ -170,11 +173,11 @@ export class SquadBatch {
   }
 
   begin(): void {
-    for (const by of this.lanes.values()) 
-      for (const l of by.values()) {
-        l.used = 0;
-        l.bounds.begin();
-      }
+    for (let i = 0; i < this.all.length; i++) {
+      const l = this.all[i]!;
+      l.used = 0;
+      l.bounds.begin();
+    }
   }
 
   /** Tropa visível neste quadro, já posada. */
@@ -185,19 +188,20 @@ export class SquadBatch {
   }
 
   end(): void {
-    for (const by of this.lanes.values()) for (const l of by.values()) l.flush();
+    for (let i = 0; i < this.all.length; i++) this.all[i]!.flush();
   }
 
   /** Chamadas de desenho do último quadro (diagnóstico). */
   get draws(): number {
     let n = 0;
-    for (const by of this.lanes.values()) for (const l of by.values()) if (l.used) n++;
+    for (const l of this.all) if (l.used) n++;
     return n;
   }
 
   /** As geometrias das peças são dos modelos (compartilhadas); aqui só saem os lotes. */
   dispose(): void {
-    for (const by of this.lanes.values()) for (const l of by.values()) l.mesh.dispose();
+    for (const l of this.all) l.mesh.dispose();
+    this.all.length = 0;
     this.lanes.clear();
     this.group.clear();
   }

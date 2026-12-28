@@ -92,7 +92,7 @@ export function poseArm(
   tuck = 0,
 ): number {
   S.set(b.shoulder[0] + (lift?.x ?? 0), b.shoulder[1] + (lift?.y ?? 0), b.shoulder[2] + (lift?.z ?? 0)).applyMatrix4(shoulderFrame);
-  W.set(...b.wrist).applyMatrix4(gunFrame);
+  W.set(b.wrist[0], b.wrist[1], b.wrist[2]).applyMatrix4(gunFrame);
   // polo: o cotovelo de repouso, levado com a arma, um pouco para baixo e para fora (cotovelo nunca entra no peito);
   // com a arma baixa (`tuck`), o cotovelo desce e se recolhe para junto do corpo
   const out = Math.sign(b.shoulder[2]);

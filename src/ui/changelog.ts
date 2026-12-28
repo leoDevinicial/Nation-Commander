@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.5.6',
+    date: '28/12/2026',
+    items: [
+      "O jogo ficou mais fluido em todas as qualidades: a imagem é a mesma, mas o processador trabalha menos em cada quadro.",
+      "Batalhas grandes pesam menos: tropas, prédios e árvores iguais são desenhados em sequência, sem refazer as mesmas contas mil vezes por quadro.",
+      "Menos pausas curtas: o jogo joga fora menos memória a cada quadro.",
+    ],
+  },
+  {
     version: '3.5.5',
     date: '28/12/2026',
     items: [

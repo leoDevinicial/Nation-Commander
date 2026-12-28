@@ -90,6 +90,7 @@ import { SquadBatch } from './render/SquadBatch.ts';
 import { SolidBatch } from './render/SolidBatch.ts';
 import { updateVisibleWorld } from './render/worldMatrices.ts';
 import './render/lightCost.ts';
+import { DirectDraw } from './render/directDraw.ts';
 import { FrameScene } from './render/FrameScene.ts';
 import { newsPhoto } from '../ui/chronicle/photo.ts';
 import { legendName } from '../ui/chronicle/headlines.ts';
@@ -679,6 +680,7 @@ export class GameRuntime {
     fogUniforms.uFogSize.value.set(W, H);
     this.setupScene(W, H);
     this.imageFx = opts.fx ?? { ao: opts.profile.ao, sunShafts: opts.profile.ultra, bloom: opts.profile.cinematic, grade: false, vignette: false, sharpen: false, tiltShift: false };
+    this.direct = new DirectDraw(this.renderer);
     this.frameScene = new FrameScene(this.renderer, this.scene);
     this.postFx = this.makePostFx(this.imageFx);
     if (opts.profile.adaptiveExposure) this.exposure = new AdaptiveExposure(this.renderer, this.renderer.toneMappingExposure);
@@ -2821,6 +2823,8 @@ export class GameRuntime {
   private bordersDirty = false;
   /** A cena do quadro numa volta só (26/12, `FrameScene`). */
   private readonly frameScene: FrameScene;
+  /** Lotes vizinhos iguais sem refazer as contas do three.js (28/12, `directDraw.ts`). */
+  readonly direct: DirectDraw;
   /** Trabalhos pesados que esperam um quadro com folga (26/12, `perf/scheduler.ts`). */
   private readonly agenda = new FrameScheduler();
   private decorWide = false;

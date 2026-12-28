@@ -78,14 +78,10 @@ export function reliefHeight(map: Pick<MapData, 'width' | 'height' | 'terrain' |
   const cs = map.cellSize;
   const o = cs * 0.45;
   let sum = 0;
-  for (const [px, pz] of [
-    [x - o, z - o],
-    [x + o, z - o],
-    [x - o, z + o],
-    [x + o, z + o],
-  ] as const) {
-    const cx = Math.min(map.width - 1, Math.max(0, Math.floor(px / cs)));
-    const cy = Math.min(map.height - 1, Math.max(0, Math.floor(pz / cs)));
+  // sem listas: é chamada centenas de vezes por quadro (cidadãos, animais, marcas no chão)
+  for (let k = 0; k < 4; k++) {
+    const cx = Math.min(map.width - 1, Math.max(0, Math.floor((k & 1 ? x + o : x - o) / cs)));
+    const cy = Math.min(map.height - 1, Math.max(0, Math.floor((k & 2 ? z + o : z - o) / cs)));
     const i = cy * map.width + cx;
     sum += cellHeight(map.terrain[i], depth[i]!, i);
   }
