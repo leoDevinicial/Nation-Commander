@@ -148,6 +148,8 @@ function unitPieces(g: THREE.Group, type: UnitType, add: AddLayers, body: THREE.
 
 /** Miniaturas por quadro: poucas de cada vez, para a geração nunca segurar um quadro. */
 const THUMBS_PER_FRAME = 4;
+/** Lado da folha: as miniaturas se juntam nela e voltam da placa numa leitura só (28/12; antes, uma leitura cada uma). */
+const SHEET = 4;
 let thumbUrls: string[] = [];
 
 const nextFrame = (): Promise<void> => new Promise((ok) => requestAnimationFrame(() => ok()));
@@ -170,11 +172,16 @@ const encode = (canvas: HTMLCanvasElement): Promise<string> =>
     }, 'image/png');
   });
 
-/** Copia os pixels do alvo (de baixo para cima) para o canvas. */
-const blit = (canvas: HTMLCanvasElement, px: Uint8Array, size: number): void => {
+/** Copia os pixels do alvo (de baixo para cima) para o canvas; `cell` é o quadrado dentro de uma folha de `sheet` por lado. */
+const blit = (canvas: HTMLCanvasElement, px: Uint8Array, size: number, cell = 0, sheet = 1): void => {
   const ctx = canvas.getContext('2d')!;
   const img = ctx.createImageData(size, size);
-  for (let y = 0; y < size; y++) img.data.set(px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4);
+  const x0 = (cell % sheet) * size;
+  const y0 = Math.floor(cell / sheet) * size;
+  for (let y = 0; y < size; y++) {
+    const from = ((y0 + size - 1 - y) * size * sheet + x0) * 4;
+    img.data.set(px.subarray(from, from + size * 4), y * size * 4);
+  }
   ctx.putImageData(img, 0, 0);
 };
 
@@ -190,6 +197,9 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
   const out: Partial<Record<ThumbKey, string>> = {};
   const rt = new THREE.WebGLRenderTarget(SIZE, SIZE, { samples: 4 });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const sheet = new THREE.WebGLRenderTarget(SIZE * SHEET, SIZE * SHEET, { depthBuffer: false });
+  sheet.texture.colorSpace = THREE.SRGBColorSpace;
+  renderer.initRenderTarget(sheet);
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight('#dfe9f2', '#4a4436', 1.6));
   const sun = new THREE.DirectionalLight('#fff2dc', 2.4);
@@ -275,9 +285,9 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
     ]);
   }
 
-  // fotografa uma miniatura e pede os pixels (a leitura vai para a fila da placa; o mesmo alvo pode ser reusado em
-  // seguida, os comandos andam em ordem)
-  const shoot = (group: THREE.Group, px: Uint8Array): Promise<unknown> => {
+  // fotografa uma miniatura e a cola na folha (o mesmo alvo pode ser reusado em seguida, os comandos andam em ordem)
+  const at = new THREE.Vector2();
+  const shoot = (group: THREE.Group, cell: number): void => {
     scene.add(group);
     // enquadra pelo volume do modelo, vista de três quartos de cima (como a câmera do jogo)
     const box = new THREE.Box3().setFromObject(group);
@@ -291,12 +301,12 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
     renderer.render(scene, camera);
-    const read = renderer.readRenderTargetPixelsAsync(rt, 0, 0, SIZE, SIZE, px);
+    renderer.copyTextureToTexture(rt.texture, sheet.texture, null, at.set((cell % SHEET) * SIZE, Math.floor(cell / SHEET) * SIZE));
     scene.remove(group);
-    return read;
   };
 
   const reads: Promise<void>[] = [];
+  let keys: ThumbKey[] = [];
   try {
     for (let i = 0; i < shots.length; i += THUMBS_PER_FRAME) {
       if (i > 0) await nextFrame();
@@ -309,14 +319,24 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
         renderer.toneMapping = THREE.NoToneMapping;
         renderer.autoClear = false;
         for (const [key, make] of shots.slice(i, i + THUMBS_PER_FRAME)) {
-          const px = new Uint8Array(SIZE * SIZE * 4);
-          const read = shoot(make(), px);
+          shoot(make(), keys.length);
+          keys.push(key);
+        }
+        if (keys.length === SHEET * SHEET || i + THUMBS_PER_FRAME >= shots.length) {
+          const full = keys;
+          keys = [];
+          const side = SIZE * SHEET;
+          const px = new Uint8Array(side * side * 4);
           reads.push(
-            read.then(async () => {
-              const canvas = document.createElement('canvas');
-              canvas.width = canvas.height = SIZE;
-              blit(canvas, px, SIZE);
-              out[key] = await encode(canvas);
+            renderer.readRenderTargetPixelsAsync(sheet, 0, 0, side, side, px).then(async () => {
+              for (const [cell, key] of full.entries()) {
+                // a folha chega de uma vez, mas vira imagem aos poucos
+                if (cell && cell % THUMBS_PER_FRAME === 0) await nextFrame();
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = SIZE;
+                blit(canvas, px, SIZE, cell, SHEET);
+                out[key] = await encode(canvas);
+              }
             }),
           );
         }
@@ -330,6 +350,7 @@ export async function renderThumbnails(renderer: THREE.WebGLRenderer, slot: numb
     await Promise.all(reads);
   } finally {
     rt.dispose();
+    sheet.dispose();
     for (const m of Object.values(mats)) m.dispose();
   }
   return out;

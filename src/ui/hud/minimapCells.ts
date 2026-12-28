@@ -48,9 +48,10 @@ export class MinimapCells {
     }
   }
 
-  /** `territory` é um vetor novo a cada mudança (ver `GameRuntime`), então a borda só é refeita quando ele troca. */
-  update(territory: ArrayLike<number>, fog: ArrayLike<number>): void {
+  /** `territory` é um vetor novo a cada mudança (ver `GameRuntime`), então a borda só é refeita quando ele troca. Devolve se algum pixel mudou. */
+  update(territory: ArrayLike<number>, fog: ArrayLike<number>): boolean {
     const { width: w, height: h, kind, lut, pixels } = this;
+    let changed = false;
     if (territory !== this.seen) {
       this.seen = territory;
       for (let y = 0, i = 0; y < h; y++)
@@ -64,6 +65,12 @@ export class MinimapCells {
           kind[i] = 1 + o * 2 + (edge ? 1 : 0);
         }
     }
-    for (let i = 0; i < pixels.length; i++) pixels[i] = lut[kind[i]! * 3 + fog[i]!]!;
+    for (let i = 0; i < pixels.length; i++) {
+      const v = lut[kind[i]! * 3 + fog[i]!]!;
+      if (pixels[i] === v) continue;
+      pixels[i] = v;
+      changed = true;
+    }
+    return changed;
   }
 }

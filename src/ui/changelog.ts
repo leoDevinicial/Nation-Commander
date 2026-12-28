@@ -1,6 +1,18 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.7.0',
+    date: '28/12/2026',
+    title: 'Mobile Update',
+    items: [
+      "O mapa agora fica preso no seu dedo: arrastar, aproximar e girar acontecem exatamente onde você toca. Solte em movimento e ele desliza até parar; um toque segura na hora.",
+      "No celular, o toque longo dá a ordem mais cedo, os botões respondem no instante do toque e o aparelho vibra de leve para confirmar (dá para desligar nas Configurações).",
+      "Ficou mais fácil acertar as tropas com o dedo: um toque ao lado delas já seleciona, ou manda atacar o inimigo.",
+      "Ritmo mais constante: em telas rápidas que o celular não acompanha, os quadros saem em intervalos iguais em vez de aos trancos. A imagem e a resolução são as mesmas.",
+      "Menos paradas na entrada e durante a partida, a tela não apaga mais no meio do jogo e puxar um painel para baixo não recarrega a página.",
+    ],
+  },
+  {
     version: '3.6.3',
     date: '28/12/2026',
     title: 'Entrada leve no celular',

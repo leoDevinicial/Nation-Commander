@@ -9,6 +9,9 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 const MEASURE_W = 32;
 const MEASURE_H = 18;
+/** Intervalo entre medições: o normal e o da vista parada no celular (ms). */
+const MEASURE_MS = 600;
+const MEASURE_IDLE_MS = 2000;
 /** Luminância média (linear) de referência: medida em vistas típicas da base, 0,10–0,16. */
 export const EXPOSURE_KEY = 0.13;
 export const EXPOSURE_MIN = 0.8;
@@ -56,11 +59,32 @@ export class AdaptiveExposure {
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
     private readonly base: number,
+    /** Celular (28/12): com a vista parada e a luz igual, mede menos vezes; cada leitura faz a página esperar a placa. */
+    private readonly thrifty = false,
   ) {}
 
   /** Está na hora de medir? */
   due(now: number): boolean {
-    return !this.pending && now - this.last > 600;
+    return !this.pending && now - this.last > this.gap;
+  }
+
+  private gap = MEASURE_MS;
+  private readonly seen = { x: 0, z: 0, d: 0 };
+
+  /** A vista mudou de verdade: volta a medir no ritmo normal. */
+  look(target: { x: number; z: number }, distance: number): void {
+    const s = this.seen;
+    if (Math.abs(target.x - s.x) + Math.abs(target.z - s.z) < distance * 0.12 && Math.abs(distance / s.d - 1) < 0.08) return;
+    s.x = target.x;
+    s.z = target.z;
+    s.d = distance;
+    this.gap = MEASURE_MS;
+  }
+
+  private settle(avg: number): void {
+    const next = targetExposure(avg);
+    this.gap = this.thrifty && Math.abs(next - this.target) < 0.012 ? Math.min(MEASURE_IDLE_MS, this.gap * 1.6) : MEASURE_MS;
+    this.target = next;
   }
 
   private quad: FullScreenQuad | null = null;
@@ -118,7 +142,7 @@ export class AdaptiveExposure {
       .then(() => {
         const avg = logAverageLuminance(this.buf, THREE.DataUtils.fromHalfFloat);
         this.lastAverage = avg;
-        if (avg > 0) this.target = targetExposure(avg);
+        if (avg > 0) this.settle(avg);
       })
       .catch(() => {
         // contexto perdido ou leitura indisponível: mantém a exposição atual

@@ -9,6 +9,10 @@ const RTS_MIN = 16;
 const PAN_SPEED = 40;
 const SPIN_SPEED = 1.6;
 const DRIVE_RATE = 24;
+/** Deslize do mapa ao soltar o dedo (28/12): tempo em que a velocidade cai a um terço, teto (px/s) e o fim. */
+const GLIDE_TAU = 0.26;
+const GLIDE_MAX = 2600;
+const GLIDE_END = 14;
 
 /**
  * Tremor de uma explosão a `dist` da câmera (08/12, 1.8.9). Alcance e força na escala da câmera: na visão aproximada
@@ -89,6 +93,7 @@ export class CameraController {
   /** Leva a câmera a um lugar; nada do deslize do teclado sobra (a não ser acompanhando uma tropa, `chasing`). */
   lookAt(x: number, z: number, chasing = false): void {
     if (!chasing) this.vel.x = this.vel.z = 0;
+    this.stopGlide();
     this.target.set(x, 0, z);
     this.clamp();
   }
@@ -96,10 +101,101 @@ export class CameraController {
   /** Move no referencial da tela (dx para a direita, dz para "cima"). */
   pan(dx: number, dz: number): void {
     const s = (this.distance / 48) * this.panSpeed;
-    const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    this.target.addScaledVector(right, dx * s).addScaledVector(fwd, dz * s);
+    const sin = Math.sin(this.yaw);
+    const cos = Math.cos(this.yaw);
+    this.target.x += (cos * dx - sin * dz) * s;
+    this.target.z += (-sin * dx - cos * dz) * s;
     this.clamp();
+  }
+
+  // ------------------------------------------------------------ toque (Mobile Update, 28/12)
+
+  private readonly under = { x: 0, z: 0 };
+
+  /**
+   * Ponto do chão sob um ponto da tela (`nx`, `ny` de −1 a 1, com y para cima), medido a partir do alvo e só pela pose pedida: vale antes
+   * de a câmera ser desenhada, mesmo com vários toques no mesmo quadro. false = o raio não chega ao chão (visão rasante).
+   */
+  private groundUnder(nx: number, ny: number, out: { x: number; z: number }): boolean {
+    const pitch = this.pitch;
+    const sp = Math.sin(pitch);
+    const cp = Math.cos(pitch);
+    const sy = Math.sin(this.yaw);
+    const cy = Math.cos(this.yaw);
+    const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const u = nx * t * this.camera.aspect;
+    const v = ny * t;
+    const down = sp - v * cp;
+    if (down < 0.12) return false;
+    const k = (sp * this.distance) / down;
+    // para a frente no chão, a partir do olho (que está `cp × distância` atrás do alvo)
+    const ahead = (cp + v * sp) * k - cp * this.distance;
+    const side = u * k;
+    out.x = cy * side - sy * ahead;
+    out.z = -sy * side - cy * ahead;
+    return true;
+  }
+
+  /** Arrasto: o chão que estava sob o dedo continua sob ele (`from` e `to` em −1 a 1). */
+  drag(fromX: number, fromY: number, toX: number, toY: number): void {
+    const p = this.under;
+    const held = this.groundUnder(fromX, fromY, p);
+    const ax = p.x;
+    const az = p.z;
+    if (!held || !this.groundUnder(toX, toY, p)) {
+      // dedo no horizonte (visão rasante): anda como se estivesse no meio da tela
+      if (fromX || fromY) this.drag(0, 0, toX - fromX, toY - fromY);
+      return;
+    }
+    this.target.x += (ax - p.x) * this.panSpeed;
+    this.target.z += (az - p.z) * this.panSpeed;
+    this.clamp();
+  }
+
+  /** Pinça: zoom e giro em volta do ponto entre os dedos, que segue com eles. */
+  pinch(factor: number, spin: number, fromX: number, fromY: number, toX: number, toY: number): void {
+    const p = this.under;
+    const held = this.groundUnder(fromX, fromY, p);
+    const ax = p.x;
+    const az = p.z;
+    if (factor !== 1) this.zoom(factor);
+    if (spin) this.rotate(spin);
+    if (!held || !this.groundUnder(toX, toY, p)) return;
+    this.target.x += ax - p.x;
+    this.target.z += az - p.z;
+    this.clamp();
+  }
+
+  /** Mapa solto em movimento: velocidade do dedo (px/s) e meia altura da tela (px). */
+  private readonly glideV = { x: 0, y: 0, half: 1 };
+
+  glide(vx: number, vy: number, halfHeight: number): void {
+    const k = Math.min(1, GLIDE_MAX / Math.max(1, Math.hypot(vx, vy)));
+    this.glideV.x = vx * k;
+    this.glideV.y = vy * k;
+    this.glideV.half = Math.max(1, halfHeight);
+  }
+
+  stopGlide(): void {
+    this.glideV.x = this.glideV.y = 0;
+  }
+
+  get gliding(): boolean {
+    return this.glideV.x !== 0 || this.glideV.y !== 0;
+  }
+
+  /** O deslize anda pela conta exata do tempo (a mesma distância em qualquer taxa de quadros). */
+  private stepGlide(dt: number): void {
+    const g = this.glideV;
+    const keep = Math.exp(-dt / GLIDE_TAU);
+    const px = GLIDE_TAU * (1 - keep);
+    const x = this.target.x;
+    const z = this.target.z;
+    this.drag(0, 0, (g.x * px) / (g.half * this.camera.aspect), (-g.y * px) / g.half);
+    g.x *= keep;
+    g.y *= keep;
+    // acabou, ou bateu na borda do mapa
+    if (Math.hypot(g.x, g.y) < GLIDE_END || (this.target.x === x && this.target.z === z)) this.stopGlide();
   }
 
   /** Velocidade atual da câmera pelo teclado e pela borda da tela (referencial da tela, giro em rad/s). */
@@ -116,6 +212,7 @@ export class CameraController {
     v.x = to(v.x, dx * PAN_SPEED);
     v.z = to(v.z, dz * PAN_SPEED);
     v.spin = to(v.spin, spin * SPIN_SPEED);
+    if (dx || dz) this.stopGlide();
     if (v.x || v.z) this.pan(v.x * dt, v.z * dt);
     if (v.spin) this.rotate(v.spin * dt);
   }
@@ -151,6 +248,7 @@ export class CameraController {
   /** Decai o tremor e anda as transições; chamar uma vez por quadro antes de `apply`. */
   tick(dt: number): void {
     this.shakeTime += dt;
+    if (this.gliding && dt > 0) this.stepGlide(dt);
     this.trauma = Math.max(0, this.trauma - dt * 0.9);
     const want = this.closeUp ? 1 : 0;
     this.blend += (want - this.blend) * (1 - Math.exp(-dt * 4));

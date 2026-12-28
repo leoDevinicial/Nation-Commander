@@ -129,10 +129,13 @@ import { gainKey, profileKey, targetFor, type TargetPolicy } from './perf/device
 import { MemoryWatch } from './perf/memory.ts';
 import { ProgramKeeper } from './perf/programKeeper.ts';
 import { FrameScheduler } from './perf/scheduler.ts';
+import { CalmReads } from './perf/calmReads.ts';
+import { FramePacer } from './perf/pacer.ts';
 import { frameDt } from '../lib/frameDt.ts';
 import { buildReport } from './perf/report.ts';
 import { GpuTimer } from './perf/gpuTimer.ts';
 import { phoneScreen, sharpRatio, sharpSteps, tightMemory } from '../lib/sharpness.ts';
+import { haptic } from '../lib/haptics.ts';
 import { isPreset, localAdvisorStore, recordSession } from './perf/advisor.ts';
 import type { ExplosionSmoke } from './render/Effects.ts';
 import type { PerfHud, TouchTool, ZoneBrush } from '../state/useHudStore.ts';
@@ -208,6 +211,9 @@ const MIN_PIXEL_RATIO = 0.7;
 /** Piso da densidade no colapso (menos de 15 quadros por segundo): imagem borrada, mas o jogo responde. */
 /** Densidade de partida das qualidades altas no celular, enquanto não há ajuste aprendido. */
 const PHONE_START_RATIO = 1.3;
+/** Folga do dedo ao escolher uma tropa (px de tela) e o teto dela no chão (28/12). */
+const FINGER_PX = 22;
+const FINGER_MAX = 2.4;
 const COLLAPSE_PIXEL_RATIO = 0.45;
 /** Níveis dos botões do KAICS (o primeiro só no colapso): sombras e animação das tropas distantes. */
 const SHADOW_EVERY = [8, 2, 1];
@@ -647,6 +653,7 @@ export class GameRuntime {
       { signal: this.canvasEvents.signal },
     );
     gfxEvents.attach(this.renderer.getContext());
+    this.calmReads = new CalmReads(this.renderer.getContext() as WebGL2RenderingContext);
     // placa em uso (06/12): o nome fica em `gpuName` para o cartão de jogo lento na integrada (`GpuSlowAlert`, 19/12)
     {
       const gl = this.renderer.getContext();
@@ -694,7 +701,7 @@ export class GameRuntime {
     this.direct = new DirectDraw(this.renderer);
     this.frameScene = new FrameScene(this.renderer, this.scene);
     this.postFx = this.makePostFx(this.imageFx);
-    if (opts.profile.adaptiveExposure) this.exposure = new AdaptiveExposure(this.renderer, this.renderer.toneMappingExposure);
+    if (opts.profile.adaptiveExposure) this.exposure = new AdaptiveExposure(this.renderer, this.renderer.toneMappingExposure, this.phone !== null);
     if (opts.profile.envProbe) this.probe = opts.profile.cinematic ? new EnvironmentProbe(this.renderer, this.scene, 128, 1500) : new EnvironmentProbe(this.renderer, this.scene);
     this.territoryLayer = new TerritoryLayer(this.map.width, this.map.height, this.map.cellSize, (x, z) => this.surfaceHeight(x, z));
     this.scene.add(this.territoryLayer.group);
@@ -804,19 +811,27 @@ export class GameRuntime {
       {
         tap: (x, y, double) => this.onTouchTap(x, y, double),
         longPress: (x, y) => this.onTouchLongPress(x, y),
-        pan: (dx, dy) => {
-          // arrastar o mapa solta o acompanhamento da visão aproximada
-          this.cameraCtl.pan(-dx * 0.08, dy * 0.08);
-          this.follow = null;
+        // Mobile Update (28/12): o chão fica preso no dedo; arrastar solta o acompanhamento da visão aproximada
+        pan: (dx, dy, x, y) => {
+          this.touchDrag(x - dx, y - dy, x, y);
+          this.letGo();
         },
-        pinch: (scale, rot, dx, dy) => {
-          if (scale !== 1) this.cameraCtl.zoom(1 / scale);
-          if (rot) this.cameraCtl.rotate(rot);
-          // a pinça desloca um pouco o centro: só solta o acompanhamento se for um arrasto de verdade
-          if ((dx || dy) && Math.hypot(dx, dy) > 3) {
-            this.cameraCtl.pan(-dx * 0.08, dy * 0.08);
-            this.follow = null;
-          } else if ((dx || dy) && !this.follow) this.cameraCtl.pan(-dx * 0.08, dy * 0.08);
+        pinch: (scale, rot, dx, dy, x, y) => {
+          if (scale !== 1) this.intro = null;
+          // acompanhando uma tropa de perto, o centro continua nela: só solta com um arrasto de verdade
+          if (this.follow !== null && Math.hypot(dx, dy) > 3) this.letGo();
+          if (this.follow !== null) {
+            if (scale !== 1) this.cameraCtl.zoom(1 / scale);
+            if (rot) this.cameraCtl.rotate(rot);
+            return;
+          }
+          const r = this.view();
+          this.cameraCtl.pinch(1 / scale, rot, r.nx(x - dx), r.ny(y - dy), r.nx(x), r.ny(y));
+        },
+        hold: () => this.cameraCtl.stopGlide(),
+        fling: (vx, vy) => {
+          if (useSettingsStore.getState().reducedMotion || prefersReducedMotion()) return;
+          this.cameraCtl.glide(vx, vy, this.view().h / 2);
         },
         box: (x0, y0, x1, y1, done) => this.onTouchBox(x0, y0, x1, y1, done),
         cancel: () => (this.selectionBox.style.display = 'none'),
@@ -2852,10 +2867,14 @@ export class GameRuntime {
   /** Trabalhos pesados que esperam um quadro com folga (26/12, `perf/scheduler.ts`). */
   private readonly agenda = new FrameScheduler();
   private decorWide = false;
+  /** Leituras da placa sem parar a página (28/12). */
+  private readonly calmReads: CalmReads;
+  /** Tela rápida que o aparelho não acompanha: metade certinha em vez de aos trancos (só no celular, 28/12). */
+  private pacer: FramePacer | null = null;
 
   /** Orçamento do quadro (ms): o da meta ou, numa tela mais rápida que ela, o da tela. */
   private frameBudget(): number {
-    const hz = this.kgps.refreshHz;
+    const hz = this.kgps.refreshHz && (this.pacer?.locked ? this.kgps.refreshHz / 2 : this.kgps.refreshHz);
     return Math.min(this.kgps.target.budgetMs, hz ? 1000 / hz : Infinity);
   }
 
@@ -2941,6 +2960,13 @@ export class GameRuntime {
   private frame = (now: number): void => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
+    this.calmReads.frame();
+    if (this.pacer && this.open && !this.suspended) {
+      const was = this.pacer.locked;
+      const draw = this.pacer.step(now);
+      if (was !== this.pacer.locked) this.kgps.invalidate(now, was ? 'ritmo livre' : 'ritmo constante');
+      if (!draw) return;
+    }
     const workStart = performance.now();
     const interval = Math.max(0, now - this.lastFrame);
     const applied = this.appliedMs;
@@ -3211,7 +3237,10 @@ export class GameRuntime {
       this.programs.hold(this.renderer.info.programs);
       // ar quente: o pós-processamento já leu (ou não está ligado); o próximo quadro começa vazio
       heatSources.length = 0;
-      if (this.exposureLive && !this.fpv.active) this.exposure?.adapt(dt);
+      if (this.exposureLive && !this.fpv.active) {
+        this.exposure?.look(this.cameraCtl.target, this.cameraCtl.distance);
+        this.exposure?.adapt(dt);
+      }
       this.gpuTimer?.end();
     }
     if (this.gpuTimer)
@@ -3475,6 +3504,7 @@ export class GameRuntime {
     // ganho de cada ajuste aprendido neste aparelho e preset (ordem da descida rápida)
     const gains = localGainStore(gainKey({ revision: GRAPHICS_REVISION, preset: this.presetKey, dpr: window.devicePixelRatio, deviceClass: kaics.device.value }));
     this.kgps = new Kgps(kaics, performance.now(), localProfileStore(this.profileKeyFor(target.fps)), this.phone ? { ...KGPS_CONFIG, keepPace: true, collapseSamples: 8 } : KGPS_CONFIG, target, gains, this.phoneStart());
+    if (this.phone) this.pacer = new FramePacer();
     this.cleanup.push(
       useSettingsStore.subscribe((st) => {
         const now = performance.now();
@@ -4294,7 +4324,11 @@ export class GameRuntime {
   send(cmd: Command): void {
     if ('unitIds' in cmd && cmd.unitIds) this.ackOrder(cmd.unitIds);
     if (this.battleOp === null) this.notePeace(cmd);
-    if (!MAP_ORDERS.has(cmd.type)) this.hudEagerUntil = performance.now() + HUD_EAGER_MS;
+    if (!MAP_ORDERS.has(cmd.type)) {
+      this.hudEagerUntil = performance.now() + HUD_EAGER_MS;
+      // toque num botão que virou ordem: confirma na mão (a obra tem o próprio sinal, em `tryPlace`)
+      if (!this.mouse && cmd.type !== 'build') haptic('select');
+    }
     this.client.send(this.battleOp !== null ? { t: 'cmd', cmd, scope: 'battle' } : { t: 'cmd', cmd });
   }
 
@@ -4351,11 +4385,21 @@ export class GameRuntime {
   }
 
   /** Acompanha a entidade seguida (e troca para a nova seleção única, na visão aproximada). */
+  /** Tropa que o dedo soltou na visão aproximada: não volta a ser acompanhada até a seleção mudar (28/12). */
+  private released: number | null = null;
+
+  private letGo(): void {
+    this.released = this.selection.size === 1 ? [...this.selection][0]! : null;
+    this.follow = null;
+  }
+
   private updateFollow(dt: number): void {
     if (!this.cameraCtl.closeUp) return;
-    if (this.selection.size === 1) {
+    if (this.selection.size !== 1) this.released = null;
+    else {
       const only = [...this.selection][0]!;
-      if (only !== this.follow && (this.units.has(only) || this.buildings.has(only))) this.follow = only;
+      if (only !== this.released) this.released = null;
+      if (this.released === null && only !== this.follow && (this.units.has(only) || this.buildings.has(only))) this.follow = only;
     }
     if (this.follow === null) return;
     const p = this.positionOf(this.follow);
@@ -5941,6 +5985,9 @@ export class GameRuntime {
       this.fpv.clearKeys();
     });
     const onResize = () => {
+      this.viewBox = null;
+      // o navegador avisa duas vezes, e o celular também quando nada mudou de tamanho: refazer a imagem apaga a tela
+      if (this.container.clientWidth === this.sized.w && this.container.clientHeight === this.sized.h) return;
       this.resize();
       this.kgps?.invalidate(performance.now(), 'janela redimensionada');
     };
@@ -6239,7 +6286,29 @@ export class GameRuntime {
 
   // ------------------------------------------------------------ toque
 
+  /** Folga do dedo no chão (unidades do mundo) enquanto um toque é tratado; 0 com o mouse. */
+  private finger = 0;
+
+  private withFinger<T>(fn: () => T): T {
+    const perPx = (2 * this.cameraCtl.distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / this.view().h;
+    this.finger = Math.min(FINGER_MAX, FINGER_PX * perPx);
+    try {
+      return fn();
+    } finally {
+      this.finger = 0;
+    }
+  }
+
+  private touchDrag(fromX: number, fromY: number, toX: number, toY: number): void {
+    const r = this.view();
+    this.cameraCtl.drag(r.nx(fromX), r.ny(fromY), r.nx(toX), r.ny(toY));
+  }
+
   private onTouchTap(x: number, y: number, double: boolean): void {
+    this.withFinger(() => this.touchTap(x, y, double));
+  }
+
+  private touchTap(x: number, y: number, double: boolean): void {
     if (this.mode.kind === 'place') {
       // primeiro toque posiciona o fantasma; tocar de novo na mesma célula confirma
       const before = this.ghostCell;
@@ -6296,16 +6365,17 @@ export class GameRuntime {
       return;
     }
     if (this.touchTool === 'order') {
-      this.orderAt(x, y);
+      if (this.orderAt(x, y)) haptic('order');
       this.setTouchTool('select');
       return;
     }
     this.clickSelect(x, y, this.touchAdditive, double);
+    if (this.selection.size || this.citizens.selected.size) haptic('select');
   }
 
   private onTouchLongPress(x: number, y: number): void {
     if (this.mode.kind !== 'normal') return;
-    if (this.orderAt(x, y)) navigator.vibrate?.(12);
+    if (this.withFinger(() => this.orderAt(x, y))) haptic('order');
   }
 
   private onTouchBox(x0: number, y0: number, x1: number, y1: number, done: boolean): void {
@@ -6477,7 +6547,7 @@ export class GameRuntime {
     if (!p) return false;
     const ids = this.myUnitIds();
     if (ids.length > 0) {
-      const hit = this.pickEntity(p);
+      const hit = this.pickEntity(p) ?? this.pickNear(p, false);
       if (this.navalOrder(ids, hit, p)) return true;
       if (hit && this.ownerOf(hit) !== this.mySlot) {
         this.send({ type: 'attack', unitIds: ids, targetId: hit });
@@ -6562,10 +6632,12 @@ export class GameRuntime {
 
   private clickSelect(x: number, y: number, additive: boolean, double: boolean): void {
     const p = this.groundAt(x, y);
-    const hit = p ? this.pickEntity(p) : null;
+    let hit = p ? this.pickEntity(p) : null;
     if (!additive) this.clearSelection();
     // cidadão (fora dos edifícios): escolhido antes do edifício ao lado de onde ele está
-    const citizen = hit === null || !this.units.has(hit) ? this.pickCitizen(x, y) : null;
+    // no toque, uma tropa ao lado do dedo vale mais que um cidadão também ao lado (só ganha o que está bem embaixo dele)
+    const beside = hit === null && p ? this.pickNear(p, true) : null;
+    const citizen = hit === null || !this.units.has(hit) ? this.pickCitizen(x, y, beside === null ? undefined : 11) : null;
     if (citizen !== null) {
       this.selection.clear();
       const sel = this.citizens.selected;
@@ -6574,6 +6646,7 @@ export class GameRuntime {
       else sel.add(citizen);
       return;
     }
+    hit ??= beside;
     if (hit === null) {
       if (!additive && this.onSpring(p)) this.openSpring();
       return;
@@ -6630,11 +6703,11 @@ export class GameRuntime {
   }
 
   /** Cidadão à vista mais próximo do ponto da tela (pelo corpo, não pelo chão: ele é pequeno). */
-  private pickCitizen(clientX: number, clientY: number): number | null {
+  private pickCitizen(clientX: number, clientY: number, max = useHudStore.getState().touchUi ? 26 : 16): number | null {
     const r = this.renderer.domElement.getBoundingClientRect();
     const v = new THREE.Vector3();
     let best: number | null = null;
-    let bd = useHudStore.getState().touchUi ? 26 : 16;
+    let bd = max;
     for (const c of this.citizens.visible()) {
       v.set(c.x, this.groundHeight(c.x, c.y) + 0.45, c.y).project(this.camera);
       if (v.z > 1) continue;
@@ -6642,6 +6715,22 @@ export class GameRuntime {
       if (d < bd) {
         bd = d;
         best = c.id;
+      }
+    }
+    return best;
+  }
+
+  /** Toque que caiu ao lado: a tropa mais próxima dentro da folga do dedo (`own`: qualquer uma; senão, só as dos outros). */
+  private pickNear(p: THREE.Vector2, own: boolean): number | null {
+    let best: number | null = null;
+    let bestD = this.finger;
+    if (!bestD) return null;
+    for (const t of this.units.values()) {
+      if (!own && t.snap.owner === this.mySlot) continue;
+      const d = t.visual.drawnXY.distanceTo(p) - UNITS[t.snap.type].radius;
+      if (d < bestD) {
+        bestD = d;
+        best = t.snap.id;
       }
     }
     return best;
@@ -6668,9 +6757,8 @@ export class GameRuntime {
   }
 
   private groundAt(clientX: number, clientY: number): THREE.Vector2 | null {
-    const r = this.renderer.domElement.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-    return this.ndcToGround(ndc.x, ndc.y);
+    const r = this.view();
+    return this.ndcToGround(r.nx(clientX), r.ny(clientY));
   }
 
   private viewSentAt = 0;
@@ -6971,8 +7059,10 @@ export class GameRuntime {
     if (this.mode.kind !== 'place') return;
     if (!this.mode.valid) {
       useHudStore.getState().pushEvent({ tick: this.snapshot?.tick ?? 0, text: this.mode.reason ?? 'Posição inválida', tone: 'warn' });
+      if (!this.mouse) haptic('deny');
       return;
     }
+    if (!this.mouse) haptic('place');
     this.send({ type: 'build', buildingType: this.mode.buildingType, cx: this.ghostCell.cx, cy: this.ghostCell.cy });
     this.expectBuilding(this.mode.buildingType, this.ghostCell);
     // arame farpado: segue no modo (Esc ou botão direito sai) e, com o botão apertado, faz uma linha
@@ -7024,10 +7114,24 @@ export class GameRuntime {
     else if (finish.grade || finish.vignette || finish.sharpen || finish.tiltShift) this.postFx = this.makePostFx({ ...this.imageFx, ao: false, sunShafts: false, bloom: false });
   }
 
+  private sized = { w: 0, h: 0 };
+  /** Retângulo do canvas na página, guardado: pedir ao navegador a cada toque refaz as contas do painel. */
+  private viewBox: { x: number; y: number; w: number; h: number; nx: (x: number) => number; ny: (y: number) => number } | null = null;
+
+  private view(): NonNullable<GameRuntime['viewBox']> {
+    if (this.viewBox) return this.viewBox;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const w = r.width || 1;
+    const h = r.height || 1;
+    return (this.viewBox = { x: r.left, y: r.top, w, h, nx: (x) => ((x - r.left) / w) * 2 - 1, ny: (y) => 1 - ((y - r.top) / h) * 2 });
+  }
+
   private resize(): void {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     if (w === 0 || h === 0) return;
+    this.sized = { w, h };
+    this.viewBox = null;
     this.renderer.setSize(w, h, false);
     this.postFx?.setSize(w, h, this.renderer.getPixelRatio());
     this.renderer.domElement.style.width = `${w}px`;
@@ -7055,6 +7159,7 @@ export class GameRuntime {
     this.gpuTimer?.dispose();
     this.kaics?.dispose();
     this.unsubscribe();
+    this.calmReads.dispose();
     for (const fn of this.cleanup) fn();
     this.nests?.dispose();
     this.wires?.dispose();

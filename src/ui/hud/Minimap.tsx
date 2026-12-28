@@ -43,6 +43,13 @@ function drawSpring(ctx: CanvasRenderingContext2D, s: { cx: number; cy: number; 
 
 export function Minimap({ runtime }: { runtime: GameRuntime }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** Toque no minimapa: o quadro da vista acompanha o dedo, sem esperar a próxima passada (28/12). */
+  const redraw = useRef<(() => void) | null>(null);
+  const goTo = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const p = toWorld(e);
+    runtime.lookAt(p.x, p.y);
+    requestAnimationFrame(() => redraw.current?.());
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -105,8 +112,7 @@ export function Minimap({ runtime }: { runtime: GameRuntime }) {
       const d = runtime.minimapData();
       ctx.drawImage(bg, 0, 0);
       // território (tom da nação, borda mais forte onde o dono muda) e névoa de guerra, numa imagem só
-      cells.update(d.territory, d.fog);
-      octx.putImageData(image, 0, 0);
+      if (cells.update(d.territory, d.fog)) octx.putImageData(image, 0, 0);
       ctx.drawImage(over, 0, 0, SIZE, SIZE);
       for (const b of d.buildings) {
         ctx.fillStyle = factionColor(b.owner);
@@ -164,7 +170,11 @@ export function Minimap({ runtime }: { runtime: GameRuntime }) {
     draw();
     // 10 quadros por segundo: o bastante para o pulso do alerta de ataque andar suave
     const id = setInterval(draw, 100);
-    return () => clearInterval(id);
+    redraw.current = draw;
+    return () => {
+      clearInterval(id);
+      redraw.current = null;
+    };
   }, [runtime]);
 
   const toWorld = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -186,18 +196,16 @@ export function Minimap({ runtime }: { runtime: GameRuntime }) {
         aria-label="Minimapa: toque ou clique para mover a câmera; botão direito move as unidades selecionadas"
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
-          const p = toWorld(e);
-          if (e.button === 2) runtime.orderMoveTo(p.x, p.y);
-          else {
-            runtime.lookAt(p.x, p.y);
+          if (e.button === 2) {
+            const p = toWorld(e);
+            runtime.orderMoveTo(p.x, p.y);
+          } else {
+            goTo(e);
             e.currentTarget.setPointerCapture(e.pointerId);
           }
         }}
         onPointerMove={(e) => {
-          if (e.buttons === 1) {
-            const p = toWorld(e);
-            runtime.lookAt(p.x, p.y);
-          }
+          if (e.buttons === 1) goTo(e);
         }}
       />
         {/* bússola: o norte do mapa (a câmera gira; o minimapa não) */}

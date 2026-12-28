@@ -36,6 +36,9 @@ if (!statsPage) {
   setDiagBeacon(() => httpBase(remoteUrl()));
   installClientDiag();
   initEpoch();
+  // Safari: sem um ouvinte de toque na página, o botão apertado não muda; e a pinça num painel ampliava o site inteiro
+  document.addEventListener('touchstart', () => {}, { passive: true });
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode>{statsPage ? <Suspense fallback={null}><StatsPage /></Suspense> : <ErrorBoundary><App /></ErrorBoundary>}</StrictMode>);

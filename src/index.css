@@ -96,6 +96,16 @@ body {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
+/* celular (Mobile Update, 28/12): puxar a tela para baixo num painel recarregava a página no meio da partida; o toque longo
+   abria o menu de copiar do iPhone; e dois toques num botão davam zoom na página */
+html,
+body {
+  overscroll-behavior: none;
+}
+body {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
 
 input,
 textarea,
@@ -218,7 +228,7 @@ select {
   cursor: pointer;
   touch-action: manipulation;
 }
-.nc-icon-btn:hover:not(:disabled) { color: var(--color-ink-100); border-color: rgb(200 212 226 / 0.28); background: linear-gradient(180deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.03)); }
+@media (hover: hover) { .nc-icon-btn:hover:not(:disabled) { color: var(--color-ink-100); border-color: rgb(200 212 226 / 0.28); background: linear-gradient(180deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.03)); } }
 .nc-icon-btn:active:not(:disabled) { transform: translateY(1px); background: rgb(0 0 0 / 0.25); }
 .nc-icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .nc-icon-btn:focus-visible { outline: 2px solid var(--color-brass-400); outline-offset: 2px; }
@@ -296,9 +306,11 @@ select {
   cursor: pointer;
   touch-action: manipulation;
 }
-.btn:hover:not(:disabled) {
-  border-color: rgb(200 212 226 / 0.32);
-  background: linear-gradient(180deg, rgb(58 70 87 / 0.95), rgb(32 41 53 / 0.95));
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    border-color: rgb(200 212 226 / 0.32);
+    background: linear-gradient(180deg, rgb(58 70 87 / 0.95), rgb(32 41 53 / 0.95));
+  }
 }
 .btn:active:not(:disabled) {
   transform: translateY(1px);
@@ -328,13 +340,15 @@ select {
   text-shadow: 0 1px 0 rgb(255 255 255 / 0.25);
   box-shadow: 0 0 14px rgb(226 181 77 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.25);
 }
-.btn-primary:hover:not(:disabled) {
-  border-color: #f3d27e;
-  background:
-    var(--grain),
-    linear-gradient(180deg, #edc663, #c99a2e);
-  background-size: 120px 120px, auto;
-  background-blend-mode: soft-light, normal;
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled) {
+    border-color: #f3d27e;
+    background:
+      var(--grain),
+      linear-gradient(180deg, #edc663, #c99a2e);
+    background-size: 120px 120px, auto;
+    background-blend-mode: soft-light, normal;
+  }
 }
 .btn-danger {
   border-color: #7a352d;
@@ -344,13 +358,15 @@ select {
   background-size: 120px 120px, auto;
   background-blend-mode: soft-light, normal;
 }
-.btn-danger:hover:not(:disabled) {
-  border-color: var(--color-signal-red);
-  background:
-    var(--grain),
-    linear-gradient(180deg, #5c2822, #3a1915);
-  background-size: 120px 120px, auto;
-  background-blend-mode: soft-light, normal;
+@media (hover: hover) {
+  .btn-danger:hover:not(:disabled) {
+    border-color: var(--color-signal-red);
+    background:
+      var(--grain),
+      linear-gradient(180deg, #5c2822, #3a1915);
+    background-size: 120px 120px, auto;
+    background-blend-mode: soft-light, normal;
+  }
 }
 /* botão grande do menu principal */
 .btn-hero {
@@ -424,10 +440,12 @@ select {
     box-shadow var(--dur-fast),
     transform var(--dur-fast);
 }
-.cmd-btn:hover:not(:disabled) {
-  border-color: rgb(226 181 77 / 0.65);
-  background: linear-gradient(180deg, rgb(226 181 77 / 0.13), rgb(255 255 255 / 0.02)), rgb(16 22 30 / 0.7);
-  box-shadow: inset 0 0 0 1px rgb(226 181 77 / 0.22), 0 0 12px rgb(226 181 77 / 0.12);
+@media (hover: hover) {
+  .cmd-btn:hover:not(:disabled) {
+    border-color: rgb(226 181 77 / 0.65);
+    background: linear-gradient(180deg, rgb(226 181 77 / 0.13), rgb(255 255 255 / 0.02)), rgb(16 22 30 / 0.7);
+    box-shadow: inset 0 0 0 1px rgb(226 181 77 / 0.22), 0 0 12px rgb(226 181 77 / 0.12);
+  }
 }
 .cmd-btn:active:not(:disabled) {
   transform: translateY(1px);
@@ -495,8 +513,10 @@ select {
   transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
   pointer-events: none;
 }
-.cmd-card:hover:not(:disabled) .cmd-card-view img {
-  transform: scale(1.08);
+@media (hover: hover) {
+  .cmd-card:hover:not(:disabled) .cmd-card-view img {
+    transform: scale(1.08);
+  }
 }
 .cmd-card-label {
   padding: 0 5px;
@@ -608,7 +628,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
 }
 .nc-strip-arrow-l { left: 0; background: linear-gradient(90deg, rgb(12 16 23) 45%, transparent); }
 .nc-strip-arrow-r { right: 0; background: linear-gradient(270deg, rgb(12 16 23) 45%, transparent); }
-.nc-strip-arrow:hover { color: #f0c766; }
+@media (hover: hover) { .nc-strip-arrow:hover { color: #f0c766; } }
 .nc-strip-arrow:focus-visible { outline: 2px solid var(--color-brass-400); outline-offset: -2px; }
 .nc-tab {
   position: relative;
@@ -628,7 +648,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   border-bottom: 1px solid rgb(200 212 226 / 0.12);
   transition: color var(--dur-fast);
 }
-.nc-tab:hover { color: var(--color-ink-100); }
+@media (hover: hover) { .nc-tab:hover { color: var(--color-ink-100); } }
 .nc-tab[aria-selected="true"] { color: var(--color-ink-100); }
 .nc-tab[aria-selected="true"]::after {
   content: "";
@@ -1200,7 +1220,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   display: grid; place-items: center; width: 100%; height: 100%; color: var(--color-brass-400); background: rgba(13, 17, 22, 0.94);
   border: 1px solid rgba(224, 180, 76, 0.55); clip-path: polygon(28% 0, 72% 0, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0 72%, 0 28%);
 }
-.tool-wheel-item:hover { color: #17130a; background: var(--color-brass-400); }
+@media (hover: hover) { .tool-wheel-item:hover { color: #17130a; background: var(--color-brass-400); } }
 .tool-wheel-label {
   position: absolute; top: 50%; right: calc(100% + 8px); transform: translateY(-50%); pointer-events: none; white-space: nowrap; font-family: var(--font-display, 'Barlow Condensed'), sans-serif; font-weight: 700;
   font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-ink-100); text-shadow: 0 1px 3px #000, 0 0 8px #000;
@@ -1219,11 +1239,11 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   background: linear-gradient(90deg, rgb(10 14 20 / 0.82), rgb(18 24 33 / 0.55)); border-bottom: 1px solid rgb(226 181 77 / 0.28);
   clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%, 0 9px); transition: background-color 180ms ease, border-color 180ms ease;
 }
-.rk-plaque:hover { background-color: rgb(226 181 77 / 0.1); border-color: var(--color-brass-400); }
+@media (hover: hover) { .rk-plaque:hover { background-color: rgb(226 181 77 / 0.1); border-color: var(--color-brass-400); } }
 .rk-plaque:focus-visible { outline: 2px solid var(--color-brass-400); outline-offset: -3px; }
 .rk-plaque-img { display: grid; place-items: center; width: 56px; height: 56px; flex: none; }
 .rk-plaque-img img { max-width: none; transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1); filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.5)); }
-.rk-plaque:hover .rk-plaque-img img { transform: scale(1.05); }
+@media (hover: hover) { .rk-plaque:hover .rk-plaque-img img { transform: scale(1.05); } }
 .rk-plaque-kicker { display: block; font-size: 11px; line-height: 1.1; color: var(--color-ink-400); white-space: nowrap; }
 .rk-plaque.is-fresh .rk-plaque-kicker, .rk-plaque-kicker.is-new { color: var(--color-brass-400); font-weight: 600; }
 .rk-plaque-name { display: block; font-family: var(--font-display); font-weight: 700; font-size: 18px; line-height: 1.15; letter-spacing: 0.03em; color: var(--color-ink-100); white-space: nowrap; }
@@ -1265,8 +1285,36 @@ img.rk-ahead { filter: grayscale(0.85) brightness(0.55); }
 @media (max-width: 640px) { .rk-ladder { justify-content: center; } }
 .rk-step { position: relative; display: grid; place-items: center; width: 62px; height: 62px; cursor: pointer; }
 .rk-step img { max-width: none; transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 220ms ease; }
-.rk-step:hover img { transform: scale(1.08); }
-.rk-step:hover img.rk-ahead { filter: grayscale(0.3) brightness(0.85); }
+@media (hover: hover) { .rk-step:hover img { transform: scale(1.08); } }
+@media (hover: hover) { .rk-step:hover img.rk-ahead { filter: grayscale(0.3) brightness(0.85); } }
 .rk-step.is-on::after, .rk-step.is-mine::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; background: rgb(200 212 226 / 0.5); }
 .rk-step.is-mine::after { background: var(--color-brass-400); }
 .rk-step:focus-visible { outline: 2px solid var(--color-brass-400); outline-offset: -2px; }
+
+/* ---------- resposta ao toque (Mobile Update, 28/12, docs/MOBILE_UPDATE.md) ---------- */
+/* no toque, o botão responde no mesmo quadro (entra sem transição e só a volta é suave) e o realce do mouse não fica preso
+   nele depois (as regras `:hover` valem só para quem tem mouse) */
+@media (pointer: coarse) {
+  .btn:active:not(:disabled),
+  .cmd-btn:active:not(:disabled),
+  .nc-icon-btn:active:not(:disabled),
+  .nc-tab:active,
+  .tool-wheel-core:active,
+  .tool-wheel-item:active {
+    transform: scale(0.95);
+    filter: brightness(1.22);
+    transition-duration: 0s;
+  }
+  .btn, .cmd-btn, .nc-icon-btn, .nc-tab, .tool-wheel-core, .tool-wheel-item {
+    transition-property: border-color, background-color, box-shadow, color, transform, filter;
+    transition-duration: 110ms;
+  }
+  .reduce-motion :is(.btn, .cmd-btn, .nc-icon-btn, .nc-tab, .tool-wheel-core, .tool-wheel-item):active { transform: none; }
+  /* sobre o mapa vivo, o desfoque do fundo era refeito a cada quadro, por trás de um painel quase opaco */
+  .in-match .panel,
+  .in-match .nc-event {
+    backdrop-filter: none;
+  }
+  .in-match .panel { background: linear-gradient(180deg, rgb(18 24 33 / 0.97), rgb(10 14 20 / 0.95)); }
+  .in-match .nc-event { background: linear-gradient(90deg, rgb(10 14 20 / 0.94), rgb(10 14 20 / 0.76)); }
+}

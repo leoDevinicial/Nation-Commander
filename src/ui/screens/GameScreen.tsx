@@ -5,7 +5,8 @@ import { gameClient, snapshotBuffer } from '../../net/client.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { turnsByTime } from '../../../shared/sim/epochClock.ts';
 import { useSettingsStore } from '../../state/useSettingsStore.ts';
-import { PROFILES, resolveFx } from '../../lib/graphics.ts';
+import { PROFILES, isTouchDevice, resolveFx } from '../../lib/graphics.ts';
+import { keepAwake } from '../../lib/wakeLock.ts';
 import { CommandPanel } from '../hud/CommandPanel.tsx';
 import { MatchPaper } from '../chronicle/MatchPaper.tsx';
 import { EventLog } from '../hud/EventLog.tsx';
@@ -334,7 +335,11 @@ export function GameScreen() {
   // diagnóstico (21/11): marca a partida aberta nesta página, para saber se ela morrer no meio
   useEffect(() => {
     setInMatch(true);
-    return () => setInMatch(false);
+    const sleep = isTouchDevice() ? keepAwake() : null;
+    return () => {
+      setInMatch(false);
+      sleep?.();
+    };
   }, []);
   const gfxFailed = useGfxHealth((s) => s.failed);
 
@@ -343,7 +348,7 @@ export function GameScreen() {
   return (
     // `notranslate`: o tradutor do navegador congelava os números do painel e quebrava a tela (22/12); o jogo tem os
     // próprios idiomas. Não usar `translate="no"` aqui: desligaria a tradução do próprio jogo (`i18n/dom.ts`)
-    <div className={`notranslate relative h-full w-full overflow-hidden ${reducedMotion ? 'reduce-motion' : ''}`}>
+    <div className={`notranslate in-match relative h-full w-full overflow-hidden ${reducedMotion ? 'reduce-motion' : ''}`}>
       <div ref={containerRef} className="absolute inset-0" />
       <div ref={battleRef} className={`absolute inset-0 ${battleActive ? '' : 'pointer-events-none invisible'}`} aria-hidden={!battleActive} />
       {/* troca de cena (teatro ↔ batalha): esmaecimento curto, sem salto brusco */}

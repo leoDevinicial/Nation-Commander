@@ -10,7 +10,7 @@ import { Shell } from '../components/Shell.tsx';
 import { exitSafeMode, forgetSafeMode, safeModeInfo } from '../../lib/clientDiag.ts';
 import { AudioSettings } from '../components/AudioSettings.tsx';
 import { GpuCard } from '../components/GpuCard.tsx';
-import { FX_IDS, FX_INFO, GRAPHICS_PRESETS, GRAPHICS_REVISION, HEAVY_PRESETS, PRESET_LABELS, PROFILES, currentDeviceHints, detectPreset, resolveFx, type GraphicsPreset } from '../../lib/graphics.ts';
+import { FX_IDS, FX_INFO, GRAPHICS_PRESETS, GRAPHICS_REVISION, HEAVY_PRESETS, PRESET_LABELS, PROFILES, currentDeviceHints, detectPreset, isTouchDevice, resolveFx, type GraphicsPreset } from '../../lib/graphics.ts';
 
 const PRESET_DESC = {
   low: 'Resolução nativa, sem sombras nem antisserrilhado, menos vegetação e efeitos; globo sem nuvens (girando a 60 qps, suave). Indicado para celulares.',
@@ -121,6 +121,9 @@ export function SettingsForm({ inGame = false }: { inGame?: boolean }) {
           </p>
         </div>
         <Toggle label="Mostrar patentes no menu, nas salas e no fim da partida" checked={s.showRank} onChange={(v) => s.update({ showRank: v })} />
+        {isTouchDevice() && typeof navigator.vibrate === 'function' && (
+          <Toggle label="Vibrar ao dar ordens e confirmar toques" checked={s.haptics} onChange={(v) => s.update({ haptics: v })} />
+        )}
         <Toggle label="Mostrar o jornal da partida ao lado do minimapa" checked={s.matchNews} onChange={(v) => s.update({ matchNews: v })} />
         <Toggle label="Reduzir animações (globo do menu e transições)" checked={s.reducedMotion} onChange={(v) => s.update({ reducedMotion: v })} />
         <Toggle label="Mover câmera pelas bordas da tela" checked={s.edgeScroll} onChange={(v) => s.update({ edgeScroll: v })} />

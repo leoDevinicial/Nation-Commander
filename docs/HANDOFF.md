@@ -27,6 +27,7 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**28/12 (3.7.0, pronta, falta publicar):** Mobile Update: toque, câmera, vibração, ritmo e menos leituras da placa (`docs/MOBILE_UPDATE.md`).
 **28/12 (3.6.3, publicada):** Alto, Ultra e Ultra+ abrem leves no celular e só sobem se o ritmo não cair (fim do `docs/NITIDEZ_NO_CELULAR.md`).
 **28/12 (3.6.2, publicada):** correção do celular lento na 3.6.1 (o ajuste aprendido por aparelho tinha sido esquecido; fim do `docs/NITIDEZ_NO_CELULAR.md`).
 **28/12 (3.6.1, publicada):** celular bem menos pixelado, com a resolução que só sobe se o ritmo não cair (`docs/NITIDEZ_NO_CELULAR.md`).
