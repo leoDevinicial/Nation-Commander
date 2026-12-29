@@ -45,8 +45,8 @@ Os `.bin` são gravados em gzip e abertos no navegador (`DecompressionStream`).
 ## Voz
 
 `scripts/abertura-vozes.py` faz `public/narration/<língua>/abertura-<fala>.mp3` recortando gravações limpas que o jogo já tinha, uma voz real por pessoa: Henderson tem gravação própria em
-português (`henderson-pt.mp3`, ElevenLabs v4, voz "Sergio", idosa e grave; em, es e fr ainda são o narrador do tutorial e falta gravar, já com "nação" no lugar de "país"); o tempo de cada palavra
-veio com a gravação (`henderson-pt.palavras.json` → `scripts/abertura-palavras.json`) e a boca se guia por ele; Lin, a voz do rádio de 1914 antes do efeito; Moreno, a voz militar do rádio das tropas ("Jerry B."), também antes do efeito (não existe em francês: lá é a de Lin).
+português (`henderson-pt.mp3`, ElevenLabs v4, voz "Sergio", idosa e grave) e em inglês (`henderson-en.mp3`, voz "Victor"; es e fr ainda são o narrador do tutorial e falta gravar, já com "nação" no lugar de "país"); o tempo de cada palavra
+veio com a gravação (`henderson-<língua>.palavras.json` → `scripts/abertura-palavras.json`) e a boca se guia por ele; Lin, a voz do rádio de 1914 antes do efeito; Moreno, a voz militar do rádio das tropas ("Jerry B."), também antes do efeito (não existe em francês: lá é a de Lin).
 
 **Nunca mudar altura, garganta ou ritmo da voz.** A primeira versão engrossava e afinava as gravações e soava como testemunha com a voz disfarçada no jornal: recusada pelo
 responsável em 29/12. Só entram recorte, volume e um pouco do lugar. **Sotaque de verdade pede gravação nova.** O francês não tem o capítulo 5: nele, a primeira ordem é do sargento.

@@ -28,10 +28,10 @@ SAY = {
         'abertura-ordens': 'awartAntu OrtAjs',
     },
     'en': {
-        'abertura-bemvindo': 'welkom | komAntr | Tis is jor kOntri',
+        'abertura-bemvindo': 'welkOm | komAntr | Tis is jor nejSn',
         'abertura-guerra': 'wor has pin teknert On As',
         'abertura-patrulha': 'atenSon | enemi patrol aprowtSin',
-        'abertura-atacar': 'selekt jor trups | Ant rajt knik Ti enemi tu atak',
+        'abertura-atacar': 'selekt jor trups | Ant rajtknik Ti enemi tu atak',
         'abertura-eliminada': 'patrol enimineitet | kut work komAntr',
         'abertura-camera': 'muv Ta kamera | tapolju | ej | Es | ti | On Ta kipord | or trak wiT wOn finkr',
         'abertura-reforcos': 'naw trejn tu infAntri',
@@ -67,7 +67,7 @@ SAY = {
 # as mesmas falas em letras, para o espeak-ng
 TEXT = {
     'pt': {'abertura-bemvindo': 'Comandante, bem-vindo. Esta é sua nação.', 'abertura-guerra': 'Declararam guerra contra nós!', 'abertura-patrulha': 'Atenção! Patrulha inimiga se aproximando.', 'abertura-atacar': 'Selecione as suas tropas e clique com o botão direito no inimigo para atacar.', 'abertura-eliminada': 'Patrulha eliminada. Bom trabalho, comandante!', 'abertura-camera': 'Mova a câmera: W, A, S, D no teclado, ou arraste com o dedo.', 'abertura-reforcos': 'Agora, treine duas infantarias.', 'abertura-ataque': 'Comandante, estamos sob ataque!', 'abertura-vitoria': 'Vitória! Você já sabe o essencial.', 'abertura-pronto': 'Unidade pronta para o combate. Às ordens, comandante.', 'abertura-ordens': 'Aguardando ordens.'},
-    'en': {'abertura-bemvindo': 'Welcome, Commander. This is your country.', 'abertura-guerra': 'War has been declared on us!', 'abertura-patrulha': 'Attention! Enemy patrol approaching.', 'abertura-atacar': 'Select your troops and right-click the enemy to attack.', 'abertura-eliminada': 'Patrol eliminated. Good work, Commander!', 'abertura-camera': 'Move the camera: W, A, S, D on the keyboard, or drag with one finger.', 'abertura-reforcos': 'Now, train two infantry.', 'abertura-ataque': "Commander, we're under attack!", 'abertura-vitoria': 'Victory! You now know the essentials.', 'abertura-pronto': 'Unit ready for action. Awaiting orders.', 'abertura-ordens': 'Awaiting orders.'},
+    'en': {'abertura-bemvindo': 'Welcome, Commander. This is your nation.', 'abertura-guerra': 'War has been declared on us!', 'abertura-patrulha': 'Attention! Enemy patrol approaching.', 'abertura-atacar': 'Select your troops and right-click the enemy to attack.', 'abertura-eliminada': 'Patrol eliminated. Good work, Commander!', 'abertura-camera': 'Move the camera: W, A, S, D on the keyboard, or drag with one finger.', 'abertura-reforcos': 'Now, train two infantry.', 'abertura-ataque': "Commander, we're under attack!", 'abertura-vitoria': 'Victory! You now know the essentials.', 'abertura-pronto': 'Unit ready for action. Awaiting orders.', 'abertura-ordens': 'Awaiting orders.'},
     'es': {'abertura-bemvindo': 'Bienvenido, comandante. Este es su país.', 'abertura-guerra': '¡Nos han declarado la guerra!', 'abertura-patrulha': '¡Atención! Patrulla enemiga acercándose.', 'abertura-atacar': 'Seleccione sus tropas y haga clic derecho en el enemigo para atacar.', 'abertura-eliminada': 'Patrulla eliminada. ¡Buen trabajo, comandante!', 'abertura-camera': 'Mueva la cámara: W, A, S, D en el teclado, o arrastre con un dedo.', 'abertura-reforcos': 'Ahora, entrene dos infanterías.', 'abertura-ataque': '¡Comandante, nos atacan!', 'abertura-vitoria': '¡Victoria! Ya sabe lo esencial.', 'abertura-pronto': 'Unidad lista para el combate. A sus órdenes, comandante.', 'abertura-ordens': 'Esperando órdenes.'},
     'fr': {'abertura-bemvindo': 'Bienvenue, commandant. Voici votre pays.', 'abertura-guerra': 'On nous a déclaré la guerre !', 'abertura-camera': 'Déplacez la caméra : W, A, S, D au clavier, ou faites glisser un doigt.', 'abertura-reforcos': 'Maintenant, formez deux fantassins.', 'abertura-ataque': 'Commandant, nous sommes attaqués !', 'abertura-vitoria': 'Victoire ! Vous connaissez maintenant l’essentiel.', 'abertura-pronto': 'Troupe en position. À vos ordres, commandant.', 'abertura-ordens': 'En attente d’ordres.'},
 }

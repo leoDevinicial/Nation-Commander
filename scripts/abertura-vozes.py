@@ -3,7 +3,7 @@
 
 **Nunca mudar altura, garganta (formantes) ou ritmo da voz**: a primeira versão fazia isso e soava como testemunha com a voz disfarçada no
 jornal (recusada em 29/12). Aqui só há recorte, volume e um pouco do lugar onde a pessoa está.
-- General Henderson: voz própria, idosa e grave, em português (`henderson-pt.mp3`, ElevenLabs, voz "Sergio"); nas outras línguas, ainda o narrador do tutorial.
+- General Henderson: voz própria, idosa e grave, em português (`henderson-pt.mp3`, ElevenLabs, voz "Sergio") e inglês (`henderson-en.mp3`, voz "Victor"); em es e fr, ainda o narrador do tutorial.
 - Cabo Lin: a voz do rádio de 1914, antes do efeito.
 - Sargento Moreno: a voz militar do rádio das tropas ("Jerry B."), antes do efeito. Não existe em francês: lá é a voz de Lin.
 Saída: public/narration/<idioma>/abertura-<fala>.mp3. Depois, rodar scripts/labios.py. Uso: python3 scripts/abertura-vozes.py [--ver]
@@ -17,7 +17,7 @@ OUT = 'public/narration'
 # sala: (atraso do primeiro eco, duração da cauda, quanto se ouve); graves e agudos em dB, só o do lugar
 GENTE = {
     'vidal': dict(sala=(0.012, 0.35, 0.05), graves=0.5, agudos=0.0),
-    # a gravação dele veio com menos grave que as outras: a prateleira só iguala o microfone, o tom é o gravado
+    # a gravação dele em português veio com menos grave que as outras: a prateleira só iguala o microfone, o tom é o gravado
     'henderson': dict(sala=(0.012, 0.35, 0.05), graves=4.0, agudos=0.0),
     'lin': dict(sala=(0.005, 0.14, 0.05), graves=-1.0, agudos=0.0),
     'moreno': dict(sala=(0.07, 0.4, 0.015), graves=0.0, agudos=0.0),
@@ -28,6 +28,7 @@ NARRADOR = {'bemvindo': '1.1', 'patrulha': '5.1', 'atacar': '5.2', 'eliminada': 
 # gravação própria do General (início e fim de cada fala)
 HENDERSON = {
     'pt': {'bemvindo': (0.02, 3.8), 'patrulha': (4.88, 7.56), 'atacar': (8.7, 13.18), 'eliminada': (14.26, 17.1), 'camera': (17.98, 23.0), 'reforcos': (23.9, 26.3), 'vitoria': (27.1, 29.6), 'final': (30.4, 36.14)},
+    'en': {'bemvindo': (0.02, 3.8), 'patrulha': (4.8, 7.6), 'atacar': (8.42, 11.68), 'eliminada': (12.52, 15.35), 'camera': (16.05, 21.4), 'reforcos': (22.1, 24.26), 'vitoria': (25.02, 27.96), 'final': (28.64, 33.84)},
 }
 RADIO = {'guerra': ('lin', [15]), 'ataque': ('lin', [13])}
 # rádio das tropas (`radio2-<língua>-a.mp3`, 7 falas): "Unidade pronta para o combate." e a resposta ao comandante
@@ -110,7 +111,7 @@ def main() -> None:
             return comeco
 
         for nome, (a, b) in HENDERSON.get(lang, {}).items():
-            t0 = fala('henderson', [(f'{preparar.SRC}/henderson-{lang}.mp3', a, b)], nome)
+            t0 = fala('henderson' if lang == 'pt' else 'vidal', [(f'{preparar.SRC}/henderson-{lang}.mp3', a, b)], nome)
             # quando começa cada palavra do clipe: a boca (`labios.py`) se guia por isso
             inicio = json.load(open(f'{preparar.SRC}/henderson-{lang}.palavras.json'))
             palavras.setdefault(lang, {})[f'abertura-{nome}'] = [round(w - t0, 3) for w in inicio if a <= w < b]
