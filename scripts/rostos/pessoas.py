@@ -19,24 +19,25 @@ PESSOAS = {
                   testa=8.02, entrada=.2, grossa=1.25, firme=1, pintas=[(-.41, 6.86, .02)]),
         olhos=dict(cor=[.20, .27, .32], borda=[.05, .07, .09], cansaco=.7),
         fios=dict(sobrancelha=['#4a433d', '#a8a096'], cilio=['#4a3f38', '#6a5d54'], bigode=['#59524b', '#cbc4b9'], cabelo=['#55524e', '#bcbab6'])),
-    # 43 anos: rosto largo e cheio, nariz quebrado, testa forte, pescoço grosso
+    # 45 anos, vinte de tropa: rosto de osso, maçã alta, bochecha funda, nariz curvo quebrado duas vezes, olho fundo cor de mel escuro, pele queimada de sol,
+    # barba curta que já branqueia no queixo
     'moreno': dict(
-        idade=48, origem={'african': .5, 'caucasian': .5}, musculo=.8, peso=.62,
+        idade=47, origem={'caucasian': .5, 'asian': .25, 'african': .25}, musculo=.78, peso=.48,
         formas={
-            'head/head-square': .3, 'head/head-round': .3, 'head/head-scale-horiz-incr': .45, 'head/head-fat-incr': .25,
-            'nose/nose-width2-incr': .4, 'nose/nose-width3-incr': .25, 'nose/nose-width1-incr': .3, 'nose/nose-flaring-incr': .2, 'nose/nose-curve-concave': .15,
-            'mouth/mouth-scale-horiz-incr': .2, 'mouth/mouth-upperlip-volume-decr': .15,
-            'chin/chin-width-incr': .5, 'chin/chin-prominent-decr': .2, 'chin/chin-height-incr': .15, 'neck/neck-scale-horiz-incr': .5,
-            'eyebrows/eyebrows-trans-down': .3, 'head/head-scale-depth-decr': .15,
-            **par('eyes/*-eye-scale-decr', .2, .25), **par('eyes/*-eye-bag-incr', .35, .5), **par('eyes/*-eye-corner2-up', .15, 0), **par('eyes/*-eye-eyefold-down', .3, .15),
-            **par('ears/*-ear-scale-decr', .2), **par('ears/*-ear-lobe-decr', .4), **par('cheek/*-cheek-volume-incr', .2, .1),
-            'asym/asym-nose-2-r': .9, 'asym/asym-nose-4-r': .6, 'asym/asym-mouth-2-l': .4, 'asym/asym-eye-3-r': .4, 'asym/asym-jaw-2-r': .3,
+            'head/head-rectangular': .35, 'head/head-square': .2, 'head/head-fat-decr': .3, 'head/head-scale-horiz-incr': .15, 'head/head-age-incr': .2,
+            'nose/nose-hump-incr': .5, 'nose/nose-width2-incr': .3, 'nose/nose-width1-incr': .2, 'nose/nose-scale-vert-incr': .15, 'nose/nose-point-down': .2, 'nose/nose-volume-incr': .15,
+            'mouth/mouth-scale-horiz-incr': .2, 'mouth/mouth-upperlip-volume-decr': .35, 'mouth/mouth-angles-down': .2,
+            'chin/chin-width-incr': .35, 'chin/chin-prominent-incr': .25, 'chin/chin-bones-incr': .45, 'chin/chin-cleft-incr': .35, 'neck/neck-scale-horiz-incr': .4,
+            'eyebrows/eyebrows-trans-down': .4, 'eyebrows/eyebrows-trans-forward': .4,
+            **par('eyes/*-eye-push1-in', .25), **par('eyes/*-eye-bag-incr', .5, .65), **par('eyes/*-eye-corner2-down', .2, .35), **par('eyes/*-eye-eyefold-down', .45, .3),
+            **par('ears/*-ear-lobe-decr', .3), **par('cheek/*-cheek-bones-incr', .45, .4), **par('cheek/*-cheek-volume-decr', .6, .5), **par('cheek/*-cheek-inner-decr', .3),
+            'asym/asym-nose-2-r': 1, 'asym/asym-nose-4-r': .7, 'asym/asym-mouth-2-l': .4, 'asym/asym-eye-3-r': .35, 'asym/asym-jaw-2-r': .3,
         },
-        pele=dict(velho=.55, semente=4, torto=-.8, tom=[.40, .25, .168], labio=[.25, .115, .09], fio=[.03, .025, .022], raiz=[.06, .045, .04], barba=.75, corado=.55, vasos=.1, olheira=.35, cenho=1.5,
-                  testa=7.98, entrada=.08, grossa=1.1, firme=.7, sujo=.45,
-                  cicatrizes=[dict(pts=[(.33, 7.56), (.355, 7.45), (.38, 7.36)], larg=.014, cor=[.46, .29, .22]), dict(pts=[(-.47, 7.02), (-.38, 6.93), (-.33, 6.9)], larg=.011, cor=[.44, .27, .2], fundo=.6)]),
-        olhos=dict(cor=[.13, .065, .03], borda=[.03, .018, .012], cansaco=.55),
-        fios=dict(sobrancelha=['#2a201a', '#54443a'], cilio=['#1a120e', '#2c1f19'], cabelo=['#0e0b0a', '#231b17'], barba=['#120e0c', '#4a413b'])),
+        pele=dict(velho=.72, semente=4, torto=-.8, tom=[.325, .185, .112], labio=[.225, .105, .08], fio=[.05, .043, .038], raiz=[.07, .055, .05], barba=.6, corado=.8, vasos=.25, manchas=.3, olheira=.4, cenho=1.5,
+                  testa=7.98, entrada=.08, grossa=1.15, firme=.25, sujo=.45,
+                  cicatrizes=[dict(pts=[(.33, 7.56), (.355, 7.45), (.38, 7.36)], larg=.014, cor=[.42, .25, .185]), dict(pts=[(-.6, 7.02), (-.5, 6.9), (-.43, 6.76), (-.4, 6.62)], larg=.013, cor=[.41, .24, .175], fundo=.6)]),
+        olhos=dict(cor=[.115, .058, .024], borda=[.03, .018, .012], cansaco=.55),
+        fios=dict(sobrancelha=['#221a16', '#5d5048'], cilio=['#1a120e', '#2c1f19'], cabelo=['#1a1614', '#5a524c'], barba=['#1d1815', '#b3aaa0'])),
     # 25 anos, sério além da idade: rosto longo e seco, maçã e mandíbula definidas, nariz reto, sobrancelha cheia e reta, pálpebra lisa. Os olhos são os
     # da malha, sem puxar canto nenhum: o que o marca é o osso, o olhar e o cansaço, nunca um traço exagerado
     'lin': dict(

@@ -7,7 +7,7 @@ Três pessoas falam na abertura jogável (`docs/ABERTURA_JOGAVEL.md`): em tela c
 | --- | --- | --- | --- |
 | General Henderson, 61 | sala do estado-maior, abajur e mapa | nariz longo, bigode grisalho, pálpebra pesada | firme, sem pressa, mexe pouco o rosto, uma sobrancelha só |
 | Cabo Wùfēi, 25 | abrigo do rádio, uma lâmpada nua | maçã e maxilar definidos, cicatriz fina no rosto, cabelo curto de lado, fones de campanha | sério além da idade: segura o que sente; a tensão só escapa no cenho e no maxilar |
-| Sargento Alarcón, 43 | linha de frente, fim da tarde | cicatriz na sobrancelha, nariz quebrado, barba por fazer, capacete | de rádio de tropa, pelo canto da boca, queixo para a frente |
+| Sargento Alarcón, 45 | linha de frente, fim da tarde | nariz curvo quebrado, bochecha funda, cicatrizes na sobrancelha e no rosto, barba curta que branqueia no queixo, capacete | de rádio de tropa, pelo canto da boca, queixo para a frente |
 
 Nos arquivos e no código o General Henderson segue com o id `vidal`, o Cabo Wùfēi com o id `lin` e o Sargento Alarcón com o id `moreno` (os nomes mudaram em 29/12, a pedido do responsável).
 

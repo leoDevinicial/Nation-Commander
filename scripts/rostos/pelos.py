@@ -104,8 +104,12 @@ def pentear(quem, q, X, N0, tri, olhos):
         n = 15000; P, Q, N, R = c.raizes(rng, n, lambda p: couro(p, q) ** 2 * ss(.95, .4, p[:, 2] - .0) * (p[:, 1] < 7.75))
         L.append(lote('cabelo', fio(c, P, N, lambda p, m: np.tile([0, -1., -.6], (len(p), 1)) + rng.normal(0, .16, (len(p), 3)), .013 + .012 * rng.random(n), 3, lambda t: .002 + .004 * t), R, rng.random(n), .0013, False))
         zona = lambda p: ss(6.72, 6.55, p[:, 1] - .8 * np.clip(np.abs(p[:, 0]) - .33, 0, .3)) * ss(6.12, 6.24, p[:, 1]) * (1 - pele.labio(p)) * ss(.35, .75, p[:, 2]) + .8 * pele.manta(p, [0, 6.76, 1.45], [.2, .045, .3])
-        n = 6000; P, Q, N, R = c.raizes(rng, n, zona); D = np.stack([.5 * Q[:, 0], np.full(n, -1.), np.full(n, .2)], 1) + rng.normal(0, .35, (n, 3))
-        L.append(lote('barba', fio(c, P, N, lambda p, m: D, .01 + .014 * rng.random(n) ** 2, 3, lambda t: .002 + .006 * t), R, rng.random(n), .0012, True))
+        # barba curta aparada à mão: mais cheia no queixo, rala na bochecha, branqueando no queixo e nos cantos da boca
+        buco = lambda p: 1.6 * pele.manta(np.stack([np.abs(p[:, 0]), p[:, 1] + .25 * np.abs(p[:, 0]), p[:, 2]], 1), [.1, 6.79, 1.45], [.15, .045, .35]) * (1 - pele.labio(p)) * (p[:, 1] < 6.87)
+        n = 11500; P, Q, N, R = c.raizes(rng, n, lambda p: np.clip(zona(p) * (.45 + .55 * ss(.62, .3, np.abs(p[:, 0]))) + buco(p), 0, 1)); D = np.stack([.45 * Q[:, 0], np.full(n, -1.), np.full(n, .25)], 1) + rng.normal(0, .28, (n, 3))
+        queixo = pele.manta(Q, [0, 6.36, 1.45], [.2, .17, .5]) + .6 * (pele.manta(Q, [.27, 6.5, 1.35], [.06, .1, .3]) + pele.manta(Q, [-.27, 6.5, 1.35], [.06, .1, .3]))
+        branco = rng.random(n) < .12 + .75 * queixo
+        L.append(lote('barba', fio(c, P, N, lambda p, m: D, (.028 + .03 * rng.random(n)) * (.7 + .7 * np.clip(queixo + buco(Q) * .5, 0, 1)), 3, lambda t: .004 + .018 * t), R, np.where(branco, .75 + .25 * rng.random(n), .3 * rng.random(n)), .0021, True))
     if quem == 'lin':
         # corte de quartel já crescido: curto dos lados, o topo penteado para o lado com os dedos, testa à mostra
         n = 7600; P, Q, N, R = c.raizes(rng, n, lambda p: couro(p, q) ** 1.5 * (.42 + .58 * ss(-.7, .5, p[:, 2]))); topo = ss(7.72, 8.08, Q[:, 1]); frente = ss(.45, 1.05, Q[:, 2]) * topo
