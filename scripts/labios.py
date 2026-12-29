@@ -9,13 +9,13 @@ Uso: apt-get install espeak-ng && python3 scripts/labios.py [--ver]
 
 Sons: a A(ã) e E(é, ẽ) i I(ĩ) o O(ó) u y(u francês) 2(eu francês) | m, p = p b, f v, t = t d, n = n l, s = s z, S = ch j, k = k g h, r, T = th, w, j = i curto
 """
-import ctypes as C, re, subprocess, sys
+import ctypes as C, json, re, subprocess, sys
 import numpy as np
 
 SR, HOP = 22050, 0.01
 SAY = {
     'pt': {
-        'abertura-bemvindo': 'komAntAtSi peInvIntu | estSi E u sew pais',
+        'abertura-bemvindo': 'komAntAtSi | peInvIntu | Esta E sua nasAw',
         'abertura-guerra': 'teklararAw kEra kOntra nOs',
         'abertura-patrulha': 'atesAw | patruna inimika si aprosimAntu',
         'abertura-atacar': 'selesjoni as suas trOpas i kniki kow u potAw tSirejtu nu inimiku para atakar',
@@ -66,7 +66,7 @@ SAY = {
 }
 # as mesmas falas em letras, para o espeak-ng
 TEXT = {
-    'pt': {'abertura-bemvindo': 'Comandante, bem-vindo. Este é o seu país.', 'abertura-guerra': 'Declararam guerra contra nós!', 'abertura-patrulha': 'Atenção! Patrulha inimiga se aproximando.', 'abertura-atacar': 'Selecione as suas tropas e clique com o botão direito no inimigo para atacar.', 'abertura-eliminada': 'Patrulha eliminada. Bom trabalho, comandante!', 'abertura-camera': 'Mova a câmera: W, A, S, D no teclado, ou arraste com o dedo.', 'abertura-reforcos': 'Agora, treine duas infantarias.', 'abertura-ataque': 'Comandante, estamos sob ataque!', 'abertura-vitoria': 'Vitória! Você já sabe o essencial.', 'abertura-pronto': 'Unidade pronta para o combate. Às ordens, comandante.', 'abertura-ordens': 'Aguardando ordens.'},
+    'pt': {'abertura-bemvindo': 'Comandante, bem-vindo. Esta é sua nação.', 'abertura-guerra': 'Declararam guerra contra nós!', 'abertura-patrulha': 'Atenção! Patrulha inimiga se aproximando.', 'abertura-atacar': 'Selecione as suas tropas e clique com o botão direito no inimigo para atacar.', 'abertura-eliminada': 'Patrulha eliminada. Bom trabalho, comandante!', 'abertura-camera': 'Mova a câmera: W, A, S, D no teclado, ou arraste com o dedo.', 'abertura-reforcos': 'Agora, treine duas infantarias.', 'abertura-ataque': 'Comandante, estamos sob ataque!', 'abertura-vitoria': 'Vitória! Você já sabe o essencial.', 'abertura-pronto': 'Unidade pronta para o combate. Às ordens, comandante.', 'abertura-ordens': 'Aguardando ordens.'},
     'en': {'abertura-bemvindo': 'Welcome, Commander. This is your country.', 'abertura-guerra': 'War has been declared on us!', 'abertura-patrulha': 'Attention! Enemy patrol approaching.', 'abertura-atacar': 'Select your troops and right-click the enemy to attack.', 'abertura-eliminada': 'Patrol eliminated. Good work, Commander!', 'abertura-camera': 'Move the camera: W, A, S, D on the keyboard, or drag with one finger.', 'abertura-reforcos': 'Now, train two infantry.', 'abertura-ataque': "Commander, we're under attack!", 'abertura-vitoria': 'Victory! You now know the essentials.', 'abertura-pronto': 'Unit ready for action. Awaiting orders.', 'abertura-ordens': 'Awaiting orders.'},
     'es': {'abertura-bemvindo': 'Bienvenido, comandante. Este es su país.', 'abertura-guerra': '¡Nos han declarado la guerra!', 'abertura-patrulha': '¡Atención! Patrulla enemiga acercándose.', 'abertura-atacar': 'Seleccione sus tropas y haga clic derecho en el enemigo para atacar.', 'abertura-eliminada': 'Patrulla eliminada. ¡Buen trabajo, comandante!', 'abertura-camera': 'Mueva la cámara: W, A, S, D en el teclado, o arrastre con un dedo.', 'abertura-reforcos': 'Ahora, entrene dos infanterías.', 'abertura-ataque': '¡Comandante, nos atacan!', 'abertura-vitoria': '¡Victoria! Ya sabe lo esencial.', 'abertura-pronto': 'Unidad lista para el combate. A sus órdenes, comandante.', 'abertura-ordens': 'Esperando órdenes.'},
     'fr': {'abertura-bemvindo': 'Bienvenue, commandant. Voici votre pays.', 'abertura-guerra': 'On nous a déclaré la guerre !', 'abertura-camera': 'Déplacez la caméra : W, A, S, D au clavier, ou faites glisser un doigt.', 'abertura-reforcos': 'Maintenant, formez deux fantassins.', 'abertura-ataque': 'Commandant, nous sommes attaqués !', 'abertura-vitoria': 'Victoire ! Vous connaissez maintenant l’essentiel.', 'abertura-pronto': 'Troupe en position. À vos ordres, commandant.', 'abertura-ordens': 'En attente d’ordres.'},
@@ -207,7 +207,24 @@ def sounds_of(phones: str) -> list[str]:
     return ['|'] + [c for c in re.sub(r'\s*\|\s*', '|', phones).replace(' ', '')] + ['|']
 
 
-def align(P: list[str], F: np.ndarray, near: list[float | None]) -> list[tuple[str, float, float]]:
+KNOWN = json.load(open('scripts/abertura-palavras.json'))
+
+
+def words_of(phones: str, starts: list[float] | None) -> dict[int, float]:
+    """Posição do primeiro som de cada palavra e o segundo em que ela começa, quando a gravação veio com isso."""
+    if not starts:
+        return {}
+    out, i, k = {}, 1, 0
+    for word in phones.split():
+        if word != '|':
+            out[i] = starts[k]
+            k += 1
+        i += len(word)
+    assert k == len(starts), (phones, k, len(starts))
+    return out
+
+
+def align(P: list[str], F: np.ndarray, near: list[float | None], first: dict[int, float]) -> list[tuple[str, float, float]]:
     T, W = len(F), np.array([3.0, 2.2, 0.8, 1.3])
     cost = np.zeros((len(P), T))
     for i, p in enumerate(P):
@@ -234,7 +251,10 @@ def align(P: list[str], F: np.ndarray, near: list[float | None]) -> list[tuple[s
             pen = 0 if edge else 1.1 * ((d * HOP - mu) / sd) ** 2 * (0.3 if p == '|' else 1)
             end = np.arange(d, T + 1)
             v = best[i, end - d] + C[i, end] - C[i, end - d] + pen
-            if near[i] is not None:
+            if i in first:
+                # o começo da palavra veio com a gravação: vale mais que as duas opiniões
+                v = v + np.minimum(30, 0.5 * (((end - d) * HOP - first[i]) / 0.035) ** 2)
+            elif near[i] is not None:
                 # discordar da segunda opinião custa, mas até um limite: ela também erra
                 v = v + np.minimum(3, 0.5 * (((end - d) * HOP - near[i]) / 0.045) ** 2)
             up = v < best[i + 1, end]
@@ -257,7 +277,7 @@ def main() -> None:
             F, dur, x = features(f'public/narration/{lang}/{cid}.mp3')
             P = sounds_of(phones)
             voice, sounds = other.say(lang, TEXT[lang][cid])
-            seg = align(P, F, hint(P, x, voice, other.sr, sounds))
+            seg = align(P, F, hint(P, x, voice, other.sr, sounds), words_of(phones, KNOWN.get(lang, {}).get(cid)))
             if '--ver' in sys.argv:
                 # lábio fechado pede queda de voz: quanto a força no meio de cada m/p/f fica abaixo da vizinhança
                 for p, a, b in seg:

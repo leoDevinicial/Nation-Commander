@@ -999,3 +999,7 @@ permite uso comercial e não exige crédito (damos mesmo assim).
 ElevenLabs e recortadas pelos tempos de `cortes.json`. `python3 scripts/radio-1914.py` recorta, iguala o volume, aplica o mesmo tratamento de rádio e grava
 `public/narration/<língua>/1914-*.mp3`. Conferido por medição (volume, faixa e duração); falta o responsável ouvir. Teste em `src/test/audio.test.ts`.
 27/12: foram feitas gravações novas do aviso do V-2 (`v2-en.mp3`, `v2-pt.mp3`), mas o responsável preferiu manter a voz publicada: ficam só guardadas e o script não as usa.
+
+## General Henderson (29/12, 3.10.0)
+`assets/narration/originais/henderson-pt.mp3` (36 s, ElevenLabs v4, voz "Sergio - Deep, Resonant and Clear"): as 8 falas do General na abertura, em português, separadas por pausa.
+Recortadas por `scripts/abertura-vozes.py` (`HENDERSON`). Falta gravar en, es e fr.

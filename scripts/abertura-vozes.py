@@ -3,7 +3,7 @@
 
 **Nunca mudar altura, garganta (formantes) ou ritmo da voz**: a primeira versão fazia isso e soava como testemunha com a voz disfarçada no
 jornal (recusada em 29/12). Aqui só há recorte, volume e um pouco do lugar onde a pessoa está.
-- General Henderson: o narrador do tutorial.
+- General Henderson: voz própria, idosa e grave, em português (`henderson-pt.mp3`, ElevenLabs, voz "Sergio"); nas outras línguas, ainda o narrador do tutorial.
 - Cabo Lin: a voz do rádio de 1914, antes do efeito.
 - Sargento Moreno: a voz militar do rádio das tropas ("Jerry B."), antes do efeito. Não existe em francês: lá é a voz de Lin.
 Saída: public/narration/<idioma>/abertura-<fala>.mp3. Depois, rodar scripts/labios.py. Uso: python3 scripts/abertura-vozes.py [--ver]
@@ -17,12 +17,18 @@ OUT = 'public/narration'
 # sala: (atraso do primeiro eco, duração da cauda, quanto se ouve); graves e agudos em dB, só o do lugar
 GENTE = {
     'vidal': dict(sala=(0.012, 0.35, 0.05), graves=0.5, agudos=0.0),
+    # a gravação dele veio com menos grave que as outras: a prateleira só iguala o microfone, o tom é o gravado
+    'henderson': dict(sala=(0.012, 0.35, 0.05), graves=4.0, agudos=0.0),
     'lin': dict(sala=(0.005, 0.14, 0.05), graves=-1.0, agudos=0.0),
     'moreno': dict(sala=(0.07, 0.4, 0.015), graves=0.0, agudos=0.0),
 }
 # fala: (quem, de onde, até que segundo da gravação original do tutorial, por língua)
 CORTE = {'bemvindo': dict(pt=3, en=3.12, es=2.95, fr=2.6), 'atacar': dict(pt=4.25, en=3.05, es=4.03), 'vitoria': dict(pt=2.6, en=2.8, es=2.6, fr=3.18)}
 NARRADOR = {'bemvindo': '1.1', 'patrulha': '5.1', 'atacar': '5.2', 'eliminada': '5.3', 'camera': '1.2', 'reforcos': '4.3', 'vitoria': '9.4', 'final': '9.1'}
+# gravação própria do General (início e fim de cada fala)
+HENDERSON = {
+    'pt': {'bemvindo': (0.02, 3.8), 'patrulha': (4.88, 7.56), 'atacar': (8.7, 13.18), 'eliminada': (14.26, 17.1), 'camera': (17.98, 23.0), 'reforcos': (23.9, 26.3), 'vitoria': (27.1, 29.6), 'final': (30.4, 36.14)},
+}
 RADIO = {'guerra': ('lin', [15]), 'ataque': ('lin', [13])}
 # rádio das tropas (`radio2-<língua>-a.mp3`, 7 falas): "Unidade pronta para o combate." e a resposta ao comandante
 TROPA = {'pronto': dict(pt=[3, 0], en=[3, 2], es=[3, 0]), 'ordens': dict(pt=[2], en=[2], es=[2])}
@@ -84,22 +90,33 @@ def grava(x: np.ndarray, dst: str) -> None:
 def main() -> None:
     caps = preparar.steps_by_chapter()
     cortes = json.load(open('assets/sfx/originais/radio-1914/cortes.json'))
+    palavras: dict = {}
     for lang in ('pt', 'en', 'es', 'fr'):
         rng = np.random.default_rng(11)
         segs = {}
 
-        def fala(quem: str, partes: list, nome: str) -> None:
+        def fala(quem: str, partes: list, nome: str) -> float:
+            """Grava a fala e devolve o segundo da gravação original em que ela começa."""
             g = GENTE[quem]
-            falas = []
+            falas, comeco = [], None
             for s, a, b in partes:
                 y = corta(s, a, b)
                 on = np.where(np.abs(y) > 0.02 * np.abs(y).max())[0]
+                comeco = a + max(0, on[0] / SR - 0.03) if comeco is None else comeco
                 falas += [y[max(0, on[0] - int(0.03 * SR)) : on[-1] + int(0.05 * SR)], np.zeros(int(0.3 * SR))]
             x = np.concatenate(falas[:-1])
             x = sala(prateleira(prateleira(x, 260, g['graves'], False), 4200, g['agudos'], True), g, rng)
             grava(x, f'{OUT}/{lang}/abertura-{nome}.mp3')
+            return comeco
 
+        for nome, (a, b) in HENDERSON.get(lang, {}).items():
+            t0 = fala('henderson', [(f'{preparar.SRC}/henderson-{lang}.mp3', a, b)], nome)
+            # quando começa cada palavra do clipe: a boca (`labios.py`) se guia por isso
+            inicio = json.load(open(f'{preparar.SRC}/henderson-{lang}.palavras.json'))
+            palavras.setdefault(lang, {})[f'abertura-{nome}'] = [round(w - t0, 3) for w in inicio if a <= w < b]
         for nome, sid in NARRADOR.items():
+            if nome in HENDERSON.get(lang, {}):
+                continue
             ch = int(sid.split('.')[0])
             for take in ('a', 'b'):
                 src = f'{preparar.SRC}/{lang}-{ch}-{take}.mp3'
@@ -120,6 +137,7 @@ def main() -> None:
             src, cs = vozes.pick(f'assets/sfx/originais/radio/radio2-{lang}', len(vozes.RADIO))
             for nome, quais in TROPA.items():
                 fala('moreno', [(src, max(0, cs[i][0] - 0.04), cs[i][1] + 0.1) for i in quais[lang]], nome)
+    json.dump(palavras, open('scripts/abertura-palavras.json', 'w'), indent=1)
 
 
 def ver() -> None:
