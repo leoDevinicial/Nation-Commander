@@ -2,7 +2,7 @@
 Precisa do bpy e de ANNY (dados CC0, ver docs/AJUDANTE_DE_ORDENS.md). FILME_CACHE guarda as pessoas montadas; FILME_SAIDA recebe as imagens."""
 import os, sys
 import numpy as np
-from pessoa import CACHE, bpy, camera, coque, pessoa, render, simples, solto
+from pessoa import CACHE, bpy, camera, longo, pessoa, render, simples, solto
 from mathutils import Vector
 
 SAIDA = os.environ.get('FILME_SAIDA', CACHE); os.makedirs(SAIDA, exist_ok=True); os.makedirs(CACHE, exist_ok=True)
@@ -17,7 +17,7 @@ def monta(q):
     import roupa
     zera()
     if q == 'amanda':
-        pessoa('amanda', ELENCO['amanda'], 2048, veste=roupa.vestida, olhar=(-2.6, .5, 10), cabelo=coque)
+        pessoa('amanda', ELENCO['amanda'], 2048, veste=roupa.vestida, olhar=(-2.6, .5, 10), cabelo=longo)
     else:
         pessoa('amanda-foto', ELENCO['amanda-foto'], 1024, veste=lambda X, p: roupa.vestida(X, p, blusa=(.62, .60, .55), risca=(.52, .50, .46), la=(.055, .05, .05)), cabelo=solto, molhado=1., olhar=(1.8, .2, 10))
     bpy.ops.wm.save_as_mainfile(filepath=f'{CACHE}/{q}.blend')

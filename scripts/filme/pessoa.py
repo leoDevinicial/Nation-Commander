@@ -200,6 +200,25 @@ def solto(P, X, N0, tri, rng, molhado=0.):
     return [(S, np.clip(.45 + .5 * onda[:, 1] + rng.normal(0, .14, n), 0, 1), .00125), (S1, np.full(len(S1), .4), .0013)]
 
 
+def longo(P, X, N0, tri, rng, molhado=0.):
+    """Cabelo comprido, seco e solto: risca de lado, passa por trás de uma orelha e cai sobre o casaco."""
+    q = P['pele']; c = pelos.Couro(X, N0, tri); k = 30; n = 32000
+    # o pano também segura o fio
+    Vs, Ns = [c.nuvem], [c.nn]
+    for o in bpy.data.objects:
+        if o.name.split('.')[0] in ('cardiga', 'blusa', 'gola', 'barra'):
+            m = o.data; v = np.zeros(3 * len(m.vertices), np.float32); m.vertices.foreach_get('co', v); w = np.array([a.vector for a in m.vertex_normals]); v = v.reshape(-1, 3); e = np.array([a.vertices for a in m.edges]); v2 = np.concatenate([v, v[e].mean(1)]); w2 = np.concatenate([w, w[e].mean(1)]); f = v2 - [0, 0, -.5]; f[:, 1] = np.where(v2[:, 1] < -1.3, .8, 0); w2 = un(w2 * np.sign((w2 * f).sum(1, keepdims=True) + 1e-9)); Vs.append(v2 + .07 * w2); Ns.append(w2)
+    c.nuvem, c.nn = np.concatenate(Vs), np.concatenate(Ns); c.kd = pelos.cKDTree(c.nuvem)
+    R0, Q, N, _ = c.raizes(rng, n, lambda p: raiz(p, q) ** 1.3); onda = pelos.mechas(Q, 3.0, 47); fina = pelos.mechas(Q, 12, 53); s = np.where(Q[:, 0] > .16, 1., -1.); fase = onda[:, 0] * 5 + 3 * s; tras = .75 * ss(.45, .1, Q[:, 2] + .15 * onda[:, 2]); passo = [0]
+    def d(p, m):
+        passo[0] += 1; z = passo[0]; alto = ss(.0, 1.0, p[:, 1]); f = ss(-.2, .5, p[:, 2]); on = .30 * np.sin(z * .46 + fase) * min(1, z / 8)
+        return np.stack([s * (.75 * alto + .10) + on, .10 * alto * f - 1.15 * (1 - alto) - .15, -.85 * f * ss(-1.4, -.2, p[:, 1]) - .12 - tras * ss(-.4, -1.3, p[:, 1]) + .7 * on], 1) + .24 * onda + .15 * fina
+    vol = .035 + .05 * rng.random(n) + .05 * np.maximum(0, onda[:, 1]); S = pelos.fio(c, R0, N, d, 2.85 + .35 * rng.random(n) + .7 * onda[:, 2], k, lambda t: .008 + vol * min(1, t * 3.5), .012)
+    ch = np.round((Q + .05 * onda) * 11).astype(int); _, inv = np.unique(ch, axis=0, return_inverse=True); inv = inv.ravel(); ct = np.bincount(inv); w = ss(.25, 1, np.linspace(0, 1, k))[None, :, None] * .5; md = np.stack([np.stack([np.bincount(inv, S[:, i, j]) / ct for j in range(3)], 1) for i in range(k)], 1); S = S * (1 - w) + md[inv] * w
+    m = 260; R1, Q1, N1, _ = c.raizes(rng, m, lambda p: raiz(p, q) ** 2); s1 = np.where(Q1[:, 0] > .16, 1., -1.); D = np.stack([s1 * .5, np.full(m, -.7), np.full(m, -.4)], 1) + rng.normal(0, .25, (m, 3))
+    return [(S, np.where(rng.random(n) < P['cabelo']['brancos'], 2., np.clip(.48 + .45 * onda[:, 1] + rng.normal(0, .15, n), 0, 1)), .00125), (pelos.fio(c, R1, N1, lambda p, mm: D + .2 * mm, .5 + .6 * rng.random(m), 12, lambda t: .07 + .08 * t, .03, .4), np.full(m, .5), .0008)]
+
+
 def coque(P, X, N0, tri, rng, molhado=0.):
     """Cabelo comprido preso às pressas num coque baixo, com fios que escapam na têmpora e na nuca."""
     q = P['pele']; c = pelos.Couro(X, N0, tri); brancos = P['cabelo']['brancos']; tras = X[(np.abs(X[:, 0]) < .2) & (np.abs(X[:, 1] + .12) < .2)][:, 2].min(); T = np.array([.05, -.10, tras - .17]); L = []

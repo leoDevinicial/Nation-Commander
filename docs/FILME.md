@@ -9,6 +9,9 @@ Curta de 4 a 5 minutos sobre o mundo do Nations Commander, **sem nenhuma cena do
 - **Henderson é o Comandante** no filme (no jogo segue General, e "Comandante" é quem joga). Sério, rabugento, ácido. O humor é dele, raro e no tempo certo:
   só o rapaz da fila e o "É o registro". Ele nunca percebe que foi engraçado, e na cena 5 não há piada.
 - Alejandro Alarcón, 45, veterano chamado de volta, manca. Amanda Winston, a mulher dele. O medalhão abre e fecha, e dentro está a foto que ela detesta.
+- **O filme é só em inglês** (29/12). O roteiro em português abaixo é a referência de sentido; o que se grava é a versão em inglês.
+- Amanda: feições suaves sem exagero, cabelo comprido e solto (`longo`). Mandar pouquíssimas imagens, só as importantes.
+- Voz do Wùfēi no filme: "Zhou" (`sUwUXDH6UxBV2WsrS6bs`, eleven_v4), baixa, cansada e sem locução. Não muda a do jogo.
 - Vozes sem nenhum tratamento de altura, timbre ou andamento. A da Amanda ainda não existe.
 - Gente inventada, sem semelhança com pessoa real; nenhum símbolo em farda. Todo mundo sempre vestido: abaixo da gola a pele nem é montada.
 - O rapaz da cena 2 é visto de costas.
@@ -49,6 +52,13 @@ E vai embora.
 Ele puxa o ar para responder. Corta.
 
 **6. Cozinha.** A borracha nova em cima da mesa; ela não trocou. A torneira pinga. Preto. NATIONS COMMANDER.
+
+## Falas em inglês (as que se gravam)
+1. A: It's weak. We're out of coffee. / Al: It's fine. / A: It's not. / Al: If the tap gets worse, it's only the washer. There's a spare in the drawer. / A: You said. / Al: Did I? / A: Yesterday. Twice. / Al: You hate this picture. / A: I do. / A: You'll miss your train.
+2. H: Age. / B: Eighteen, sir. / H: Since when? / B: Since... today, sir. / H: Congratulations. Go celebrate at home. Next. / H: Alejandro Alarcón. Served before? / Al: Yes, sir. / H: Under who? / Al: You, sir. / H: That was a lot of men. / Al: It was. / H: Who do we notify, if it comes to that? / Al: Amanda Winston. / H: With a W? / Al: With a W. / H: That shines. Inside the coat. / H: Alarcón. You're the one with the mule. / Al: I am. / H: I ordered that mule left behind. / Al: You did. / H: And? / Al: Lived another eleven years. / H: Next.
+3. W: Say something. / Al: Like what? / W: Anything. It's just for the level. / Al: The tap at home is dripping. / W: Again. Further back. / Al: The tap at home is dripping. / W: Yeah, that's good. That's the washer, by the way. / H: It's the valve.
+4. W: Alarcón. The bridge stopped answering. / Al: How long? / W: Twenty minutes. Probably the rain. / Al: Probably. I'll go look. / W: Nobody told you to go. / W: Alarcón?
+5. W: Alarcón went to the bridge. / H: On whose order? / W: Nobody's, sir. / H: Alone? / W: Alone. / H: That man went back for a mule. / W: Sir? / W: Do I call him back? Or send someone after him? / W: Commander?
 
 ## Como é feito (`scripts/filme/`)
 - `elenco.py`: quem só existe no filme. `pessoa.py`: monta a pessoa (pele em folha pintada, olho com córnea, cabelo e penugem fio a fio, água de chuva). `dentes.py`: dente por dente.
