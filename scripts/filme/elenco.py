@@ -22,24 +22,25 @@ ELENCO = {
                   testa=7.97, entrada=.04, grossa=.95, firme=.1, pintas=[(.245, 6.77, .013), (-.44, 6.98, .010)]),
         olhos=dict(cor=[.115, .135, .105], borda=[.05, .065, .06], cansaco=.55),
         cabelo=dict(melanina=.66, vermelho=.45, brancos=.03)),
-    # Karl Mckanne, 32: 1,82 m, esguio sem ser magro. Rosto comprido e seco sem ser cavado, nariz reto com um desvio leve, boca que já vem com a piada pronta de um lado só.
+    # Karl Mckanne, 32: 1,82 m, esguio sem ser magro. Escocês: rosto comprido e ossudo, testa que faz sombra no olho, nariz alto que já quebrou uma vez, queixo com furo, boca que já vem com a piada pronta de um lado só.
     # Olho verde quase preto, cabelo preto curto caído para a frente com gel. Dormiu mal; barba de dois dias
     'karl': dict(
-        idade=36, origem={'caucasian': .86, 'asian': .06, 'african': .08}, musculo=.58, peso=.44,
+        idade=36, origem={'caucasian': 1}, musculo=.62, peso=.43,
         formas={
-            'head/head-rectangular': .22, 'head/head-oval': .28, 'head/head-fat-decr': .32, 'head/head-scale-horiz-decr': .1,
-            'nose/nose-hump-incr': .14, 'nose/nose-scale-vert-incr': .1, 'nose/nose-width1-decr': .25, 'nose/nose-width3-decr': .3, 'nose/nose-point-width-decr': .2, 'nose/nose-scale-depth-incr': .12,
-            'mouth/mouth-scale-horiz-incr': .18, 'mouth/mouth-upperlip-volume-decr': .2, 'mouth/mouth-lowerlip-volume-incr': .1,
-            'chin/chin-width-incr': .16, 'chin/chin-prominent-incr': .16, 'chin/chin-bones-incr': .35, 'chin/chin-cleft-incr': .15,
-            'eyebrows/eyebrows-trans-down': .22, 'eyebrows/eyebrows-trans-forward': .15, 'forehead/forehead-scale-vert-incr': .08,
-            **par('eyes/*-eye-bag-incr', .34, .42), **par('eyes/*-eye-corner2-down', .02, .08), **par('eyes/*-eye-eyefold-down', .10, .16),
-            **par('cheek/*-cheek-bones-incr', .24, .2), **par('cheek/*-cheek-volume-decr', .42, .48), **par('ears/*-ear-wing-incr', .12, .18),
-            'asym/asym-nose-2-l': .55, 'asym/asym-mouth-2-r': .35, 'asym/asym-brown-1-l': .3, 'asym/asym-jaw-1-l': .3, 'asym/asym-eye-3-r': .25, 'asym/asym-ear-1-r': .3,
+            'head/head-rectangular': .14, 'head/head-oval': .32, 'head/head-fat-decr': .34, 'head/head-scale-horiz-decr': .1, 'head/head-scale-vert-incr': .03, 'head/head-scale-depth-incr': .15,
+            'nose/nose-hump-incr': .34, 'nose/nose-scale-vert-incr': .08, 'nose/nose-width1-decr': .25, 'nose/nose-width3-decr': .25, 'nose/nose-scale-depth-incr': .45, 'nose/nose-point-down': .12, 'nose/nose-nostrils-angle-up': .15,
+            'mouth/mouth-scale-horiz-incr': .12, 'mouth/mouth-upperlip-volume-decr': .15, 'mouth/mouth-lowerlip-volume-incr': .15, 'mouth/mouth-laugh-lines-in': .2,
+            'chin/chin-width-incr': .06, 'chin/chin-prominent-incr': .28, 'chin/chin-bones-incr': .42, 'chin/chin-cleft-incr': .3,
+            'eyebrows/eyebrows-trans-down': .34, 'eyebrows/eyebrows-trans-forward': .5, 'forehead/forehead-temple-decr': .1,
+            # olho fundo sob a testa, com o canto de fora mais baixo. Na malha, corner1 é o canto de fora e corner2 o de dentro
+            **par('eyes/*-eye-push1-in', .45), **par('eyes/*-eye-corner1-down', .42, .52), **par('eyes/*-eye-corner2-up', .25, .2), **par('eyes/*-eye-epicanthus-in', .5), **par('eyes/*-eye-height2-incr', .35, .28), **par('eyes/*-eye-height3-incr', .2, .15), **par('eyes/*-eye-bag-incr', .34, .42),
+            **par('cheek/*-cheek-bones-incr', .22, .18), **par('cheek/*-cheek-volume-decr', .54, .60), **par('cheek/*-cheek-inner-decr', .25), **par('ears/*-ear-wing-incr', .12, .18),
+            'asym/asym-nose-2-l': .8, 'asym/asym-mouth-2-r': .35, 'asym/asym-brown-1-l': .4, 'asym/asym-jaw-1-l': .35, 'asym/asym-eye-3-r': .25, 'asym/asym-ear-1-r': .3,
         },
         # um canto da boca sobe antes dele decidir
-        cara={'mouthSmileLeft': .30, 'mouthSmileRight': .10, 'mouthDimpleLeft': .28, 'browOuterUpRight': .16, 'eyeBlinkLeft': .0, 'eyeBlinkRight': .02, 'eyeSquintLeft': .10, 'eyeSquintRight': .05, 'mouthPressRight': .06},
-        pele=dict(velho=.26, semente=21, torto=-.4, tom=[.535, .352, .245], labio=[.40, .20, .155], fio=[.035, .03, .03], raiz=[.10, .078, .066], corado=.95, vasos=.2, manchas=.06, olheira=.42, cenho=.7, barba=.34,
-                  testa=7.98, entrada=.10, grossa=1.08, firme=.35, sujo=.12, pintas=[(-.30, 6.93, .010), (.47, 6.80, .012)]),
+        cara={'mouthSmileLeft': .34, 'mouthSmileRight': .06, 'mouthDimpleLeft': .28, 'browOuterUpRight': .06, 'browDownLeft': .16, 'eyeWideLeft': .14, 'eyeWideRight': .10, 'mouthPressRight': .06},
+        pele=dict(velho=.32, semente=21, torto=-.4, tom=[.575, .388, .285], labio=[.40, .20, .155], fio=[.035, .03, .03], raiz=[.10, .078, .066], corado=1.15, vasos=.3, sardas=.12, manchas=.06, olheira=.38, cenho=.95, barba=.44,
+                  testa=7.96, entrada=.09, grossa=1.25, firme=.9, sujo=.12, pintas=[(-.30, 6.93, .010), (.47, 6.80, .012)]),
         olhos=dict(cor=[.028, .064, .030], borda=[.009, .017, .010], cansaco=.55),
         cabelo=dict(melanina=.95, vermelho=.2, brancos=.0, gel=.55, sobr=.95, sobr_raio=.00092)),
 }
