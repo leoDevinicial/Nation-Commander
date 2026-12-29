@@ -11,3 +11,4 @@ scripts/desktop/*.syso
 dist-desktop/
 
 scripts/patentes/__pycache__/
+scripts/filme/__pycache__/

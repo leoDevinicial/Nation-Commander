@@ -45,18 +45,18 @@ def alvo(nome):
     return d
 
 
-def macro(idade, origem, musculo, peso):
-    """Corpo masculino de `idade` anos: mistura do jovem (25) com o velho (90), das origens e do porte (0 a 1)."""
+def macro(idade, origem, musculo, peso, sexo='male'):
+    """Corpo (`male` ou `female`) de `idade` anos: mistura do jovem (25) com o velho (90), das origens e do porte (0 a 1)."""
     velho = np.clip((idade - 25) / 65, 0, 1)
     d = np.zeros((19158, 3))
     par = lambda x, n: [(f'min{n}', max(0, 1 - 2 * x)), (f'average{n}', 1 - abs(2 * x - 1)), (f'max{n}', max(0, 2 * x - 1))]
     for fase, w in (('young', 1 - velho), ('old', velho)):
         for o, k in origem.items():
-            d += w * k * alvo(f'macrodetails/{o}-male-{fase}')
+            d += w * k * alvo(f'macrodetails/{o}-{sexo}-{fase}')
         for m, a in par(musculo, 'muscle'):
             for p, b in par(peso, 'weight'):
                 if w * a * b > 0:
-                    d += w * a * b * alvo(f'macrodetails/universal-male-{fase}-{m}-{p}')
+                    d += w * a * b * alvo(f'macrodetails/universal-{sexo}-{fase}-{m}-{p}')
     return d
 
 

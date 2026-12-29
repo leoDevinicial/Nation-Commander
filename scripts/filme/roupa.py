@@ -1,0 +1,122 @@
+"""Roupa do filme: pano simulado sobre o corpo (scripts/rostos/fardas.py) com material de Cycles. Ninguém entra em cena sem ela: `vestida` devolve
+também a altura da gola, e `pessoa(..., gola=)` nem chega a montar a pele de baixo."""
+import bpy
+import numpy as np
+import fardas
+from fardas import Chao, Pescoco, alisa, botao, curva, gola, remendo, simular, tubo, ss, un
+
+GOLA = -1.40
+
+
+def pano(nome, cor, trama='algodao', risca=None):
+    m = bpy.data.materials.new(nome); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']; L = t.links.new
+    def no(tipo, **k):
+        n = t.nodes.new('ShaderNode' + tipo)
+        for a, v in k.items():
+            setattr(n, a[1:], v) if a[0] == '_' else setattr(n.inputs[a.replace('_', ' ')], 'default_value', v)
+        return n
+    g = no('TexCoord'); sp = no('SeparateXYZ'); L(g.outputs['Object'], sp.inputs[0])
+    # lavada muitas vezes: a cor não é a mesma em lugar nenhum
+    r = no('TexNoise', Scale=1.6, Detail=8., Roughness=.62); L(g.outputs['Object'], r.inputs['Vector']); mr = no('MapRange'); L(r.outputs['Fac'], mr.inputs['Value']); mr.inputs['From Min'].default_value = .3; mr.inputs['From Max'].default_value = .7; mr.inputs['To Min'].default_value = .74; mr.inputs['To Max'].default_value = 1.16
+    base = no('RGB'); base.outputs[0].default_value = (*cor, 1); saida = base.outputs[0]
+    if risca:
+        w = no('Math', _operation='MULTIPLY'); L(sp.outputs[0], w.inputs[0]); w.inputs[1].default_value = 2 * np.pi / .085; s = no('Math', _operation='SINE'); L(w.outputs[0], s.inputs[0]); q = no('MapRange'); L(s.outputs[0], q.inputs['Value']); q.inputs['From Min'].default_value = .72; q.inputs['From Max'].default_value = .86
+        mx = no('Mix', _data_type='RGBA'); L(q.outputs[0], mx.inputs[0]); L(saida, mx.inputs[6]); mx.inputs[7].default_value = (*risca, 1); saida = mx.outputs[2]
+    v = no('VectorMath', _operation='SCALE'); L(saida, v.inputs[0]); L(mr.outputs[0], v.inputs['Scale']); L(v.outputs[0], b.inputs['Base Color'])
+    b.inputs['Roughness'].default_value = .92; b.inputs['Specular IOR Level'].default_value = .18; b.inputs['Sheen Weight'].default_value = .35 if trama == 'trico' else .12; b.inputs['Sheen Roughness'].default_value = .45
+    if trama == 'trico':
+        # ponto meia: colunas em V, com o fio irregular
+        def onda(k, x):
+            n = no('Math', _operation='MULTIPLY'); L(x, n.inputs[0]); n.inputs[1].default_value = k; return n.outputs[0]
+        c = no('Math', _operation='PINGPONG'); L(sp.outputs[0], c.inputs[0]); c.inputs[1].default_value = .017; d = no('Math', _operation='MULTIPLY_ADD'); L(c.outputs[0], d.inputs[0]); d.inputs[1].default_value = 1.1; L(sp.outputs[1], d.inputs[2]); s = no('Math', _operation='SINE'); L(onda(2 * np.pi / .024, d.outputs[0]), s.inputs[0])
+        f = no('Math', _operation='SINE'); L(onda(np.pi / .017, sp.outputs[0]), f.inputs[0]); a = no('Math', _operation='ABSOLUTE'); L(f.outputs[0], a.inputs[0]); h = no('Math', _operation='MULTIPLY_ADD'); L(s.outputs[0], h.inputs[0]); h.inputs[1].default_value = .5; L(a.outputs[0], h.inputs[2]); z = no('TexNoise', Scale=26., Detail=5.); L(g.outputs['Object'], z.inputs['Vector']); e = no('Math', _operation='ADD'); L(h.outputs[0], e.inputs[0]); L(z.outputs['Fac'], e.inputs[1]); alt, dist = e.outputs[0], .0075
+    else:
+        z = no('TexNoise', Scale=60., Detail=3.); L(g.outputs['Object'], z.inputs['Vector']); alt, dist = z.outputs['Fac'], .003
+        am = no('TexNoise', Scale=4.5, Detail=4., Distortion=1.1); L(g.outputs['Object'], am.inputs['Vector']); bm = no('Bump', Strength=.5, Distance=.05); L(am.outputs['Fac'], bm.inputs['Height'])
+    bu = no('Bump', Strength=.8, Distance=dist); L(alt, bu.inputs['Height'])
+    if trama != 'trico':
+        L(bm.outputs[0], bu.inputs['Normal'])
+    L(bu.outputs[0], b.inputs['Normal']); return m
+
+
+def peca(nome, vf, mat, pai, subd=1, esp=0.):
+    o = fardas.objeto(nome, vf[0], vf[1]); me = o.data; me.materials.append(mat); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
+    import bmesh
+    b = bmesh.new(); b.from_mesh(me); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(me); b.free()
+    if esp:
+        s = o.modifiers.new('e', 'SOLIDIFY'); s.thickness = esp; s.offset = 1
+    if subd:
+        s = o.modifiers.new('s', 'SUBSURF'); s.levels = 0; s.render_levels = subd
+    o.parent = pai; return o
+
+
+def folgado(X):
+    """Corpo de prova sem detalhe: pano grosso cai do ombro, não desenha o que está embaixo."""
+    fs = np.array([[i for i, _ in f] for f in fardas.F['body']]); X = X.copy(); w = ss(-1.9, -2.7, X[:, 1])[:, None] * .6; e = np.concatenate([fs[:, [0, 1]], fs[:, [1, 2]], fs[:, [2, 3]], fs[:, [3, 0]]]); n = len(X); g = np.maximum(1, np.bincount(e.ravel(), minlength=n))[:, None]
+    # a frente do tronco vira uma superfície só, por fora do que havia
+    for _ in range(60):
+        s = np.zeros_like(X); np.add.at(s, e[:, 0], X[e[:, 1]]); np.add.at(s, e[:, 1], X[e[:, 0]]); X = X * (1 - w) + s / g * w
+    return X
+
+
+def solta(X, *a, **k):
+    """`simular` deixa o corpo de prova na cena: some com ele."""
+    antes = set(bpy.data.objects); r = simular(X, *a, **k)
+    for o in set(bpy.data.objects) - antes:
+        bpy.data.objects.remove(o)
+    bpy.context.scene.frame_set(1); return r
+
+
+def vestida(X, pai, blusa=(.36, .40, .42), risca=(.17, .20, .24), la=(.20, .115, .085)):
+    """Blusa de algodão riscado abotoada até em cima e cardigã de tricô por cima."""
+    pe = Pescoco(X); topo = GOLA; Vb, Fb = solta(folgado(X), .15, .05, 1.2, topo); ma, mk = pano('algodao', blusa, 'algodao', risca), pano('trico', la, 'trico'); cb = Chao(Vb, Fb)
+    peca('blusa', (Vb, Fb), ma, pai)
+    base = lambda th: topo + .02 - .22 * np.exp(-((min(th, 2 * np.pi - th)) / .75) ** 2) + .1 * (1 - np.cos(th)) / 2
+    def perfil(t):
+        b = .22 * np.exp(-((t - .12) / .42) ** 2); return [(-.06, .035), (.06, .035), (.18, .04), (.25, .06), (.26, .1), (.21, .145), (.08, .19 + .2 * b), (-.08 - .7 * b, .22 + .55 * b)]
+    peca('gola', alisa(*gola(pe, base, perfil, .10, esp=.014)), ma, pai)
+    peca('vista', remendo(cb, lambda u, v: (.0 + .13 * (1 - 2 * v), topo - .26 - u * 3.4, 0), 40, 7, .012, .014), ma, pai)
+    ms = bpy.data.materials.new('madreperola'); ms.use_nodes = True; q = ms.node_tree.nodes['Principled BSDF']; q.inputs['Base Color'].default_value = (.55, .50, .42, 1); q.inputs['Roughness'].default_value = .3; q.inputs['Coat Weight'].default_value = .4
+    for i in range(5):
+        peca('botao', botao(cb, .0, topo - .42 - i * .62, .05), ms, pai)
+    # cardigã aberto: a mesma simulação com mais folga, cortada em V na frente
+    Vc, Fc = solta(folgado(X), .27, .05, 2.4, topo - .04); abre = lambda y: .30 + .16 * ss(topo - 2.6, topo - .4, y)
+    cen = np.array([Vc[list(f)].mean(0) for f in Fc]); fica = ~((np.abs(cen[:, 0]) < abre(cen[:, 1])) & (cen[:, 2] > -.6)); Fc = [f for f, k in zip(Fc, fica) if k]; Vc, beira = _beira(Vc, Fc, topo - 5.2); peca('cardiga', (Vc, Fc), mk, pai, esp=.05)
+    # a barra corre inteira na beira do corte, da frente à nuca
+    peca('barra', _fita(beira, .115, .042, np.array([0, topo - 2., -.4])), mk, pai)
+
+
+def _beira(V, F, baixo):
+    """Acha a beira aberta de cima e da frente, alisa e encosta os vértices nela."""
+    from collections import defaultdict
+    V = np.array(V, float); c = defaultdict(int)
+    for f in F:
+        for a, b in zip(f, (*f[1:], f[0])):
+            c[(min(a, b), max(a, b))] += 1
+    viz = defaultdict(list)
+    for (a, b), n in c.items():
+        if n == 1:
+            viz[a].append(b); viz[b].append(a)
+    # a corrente que passa pelo ponto mais alto da nuca
+    ini = max(viz, key=lambda i: V[i, 1] - .5 * abs(V[i, 0]) - .3 * V[i, 2]); lados = []
+    for prox in viz[ini][:2]:
+        ant, at, l = ini, prox, []
+        while V[at, 1] > baixo and at != ini and len(l) < 4000:
+            l.append(at); s = [q for q in viz[at] if q != ant]
+            if not s:
+                break
+            ant, at = at, s[0]
+        lados.append(l)
+    ids = lados[0][::-1] + [ini] + (lados[1] if len(lados) > 1 else []); P = V[ids]; Q = P.copy()
+    for _ in range(90):
+        Q[1:-1] = Q[1:-1] * .5 + (Q[:-2] + Q[2:]) * .25
+    V[ids] = Q; return V, Q
+
+
+def _fita(P, larg, alt, centro):
+    """Fita grossa e arredondada ao longo de uma linha, deitada sobre o corpo."""
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; n = 260; u = np.linspace(0, s[-1], n); P = np.stack([np.interp(u, s, P[:, i]) for i in range(3)], 1); T = un(np.gradient(P, axis=0)); eixo = np.stack([P[:, 0] * 0, P[:, 1] * .8 + centro[1] * .2, P[:, 0] * 0 + centro[2]], 1); N = P - eixo; N = un(N - T * (N * T).sum(1, keepdims=True)); B = np.cross(T, N); m = 14; V = []
+    for i in range(n):
+        for j in range(m):
+            a = 2 * np.pi * j / m; c, d = np.cos(a), np.sin(a); V.append(P[i] + B[i] * larg * np.sign(c) * abs(c) ** .75 + N[i] * (alt * d + .035))
+    return np.array(V), [(i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j) for i in range(n - 1) for j in range(m)]

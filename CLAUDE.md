@@ -489,6 +489,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   `server/skirmish/Opening.ts`, `OpeningOverlay`), com "Pular abertura" desde o começo. Uma vez por aparelho e fora da conta de partidas. Vozes por `scripts/abertura-vozes.py`.
 - Rostos da abertura (29/12, 3.10.0, `docs/AJUDANTE_DE_ORDENS.md`): General Henderson, Cabo Wùfēi e Sargento Alarcón, em `src/game/render/aide/`. Única exceção a "soldados sem rosto", só em cena de perto.
   Gente natural, puxada para o realismo e contida (nunca triangular, plastificada ou genérica), gerada por `scripts/rostos/` de malha CC0; a boca segue `audio.speaking()` sem filtro. Trocar gravação: rodar `scripts/labios.py`.
+- Filme "A Próxima Ordem" (29/12, `docs/FILME.md`, `scripts/filme/`): curta em Blender, sem cena do jogo, fora do `public/`. Nele o Henderson é o Comandante; mostrar a aparência antes de animar; gente sempre vestida.
 - Primeira partida (29/12, 3.8.3, `docs/PRIMEIRA_PARTIDA.md`): quem nunca abriu partida no aparelho vê a Batalha Rápida no botão grande; a primeira contra a IA nasce no Fácil com três objetivos
   (`lib/firstGoals.ts`, `hud/FirstGoals.tsx`; serraria primeiro, sem ela a madeira nunca chega à Base Militar). Só cliente, sem prêmio nem prazo.
 - Diário da partida (27/12, 3.4.0, `docs/DIARIO_DA_PARTIDA.md`): `shared/sim/chronicle.ts` no servidor anota fatos e manda (`news`, `legends`, `match_end.chronicle`); nunca escreve na simulação.
