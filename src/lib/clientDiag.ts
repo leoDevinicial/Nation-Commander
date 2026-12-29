@@ -12,6 +12,7 @@ import { forgetStop, noteStop } from './stopAsk.ts';
 import { useHudStore } from '../state/useHudStore.ts';
 import { useNationalStore } from '../state/useNationalStore.ts';
 import { useSkirmishStore } from '../state/useSkirmishStore.ts';
+import { useOpeningStore } from '../state/useOpeningStore.ts';
 import { useTutorialStore } from '../state/useTutorialStore.ts';
 import { perfProbe, watchLongFrames } from './perfProbe.ts';
 import { PROFILES, type GraphicsPreset } from './graphics.ts';
@@ -112,6 +113,7 @@ function whereNow(): string {
                 ? 'cidadãos selecionados'
                 : 'nada aberto';
   const fight = useSkirmishStore.getState().view;
+  if (fight?.opening) return `${place}, abertura ${fight.opening.step}`;
   if (fight) return `${place}, batalha ${fight.phase} ${fight.wave}/${fight.waves}`;
   return tut ? `${place}, tutorial ${tut.index + 1}/${tut.total}` : place + goalStep();
 }
@@ -141,7 +143,7 @@ function context(at: number): DiagContext {
   if (srv) c.srv = srv;
   if (srv === 'local') c.local = true;
   if (inMatch && room) {
-    c.mode = room.mode;
+    c.mode = playMode ?? room.mode;
     if (room.mapType) c.map = room.mapType;
     if (journey) c.min = Math.floor(journey.secs(at) / 60);
   }
@@ -389,11 +391,13 @@ export function setInMatch(v: boolean): void {
     perfSent = Date.now();
     perfProbe.begin(performance.now());
     const n = read<{ visits: number; matches: number }>(COUNT_KEY) ?? { visits: 1, matches: 0 };
-    write(COUNT_KEY, { ...n, matches: n.matches + 1 });
+    // a abertura (29/12) não gasta a primeira visita: quem pula ainda encontra o menu de quem está chegando
+    const opening = useOpeningStore.getState().on;
+    if (!opening) write(COUNT_KEY, { ...n, matches: n.matches + 1 });
     outcome = null;
     leaving = null;
     frameMs = 0;
-    playMode = useAppStore.getState().room?.mode;
+    playMode = opening ? 'abertura' : useAppStore.getState().room?.mode;
     forgetStop();
     // conta desde que a tela da partida foi pedida: baixar e montar a cena faz parte do carregamento
     const now = Date.now();

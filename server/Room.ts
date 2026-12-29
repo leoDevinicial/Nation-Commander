@@ -343,6 +343,8 @@ export class Room {
   private tutorial: TutorialDirector | null = null;
   /** Diretor da Batalha Rápida (só no modo `skirmish`). */
   private skirmish: SkirmishDirector | null = null;
+  /** Batalha Rápida pedida com a abertura de quem nunca jogou (29/12). */
+  private withOpening = false;
   /** KAC-06: chave secreta da permutação dos ids desta partida (nunca vai para o cliente). */
   private idKey: string | null = null;
 
@@ -790,14 +792,16 @@ export class Room {
   }
 
   /** Tutorial e Batalha Rápida: a partida começa na hora, sem lobby. */
-  beginScripted(): void {
+  beginScripted(opening = false): void {
     if (!this.scripted || this.status !== 'lobby') return;
+    this.withOpening = opening;
     this.beginMatch();
   }
 
-  /** Tutorial: fato da tela ou pedido de pular, só do jogador humano da sala. */
+  /** Tutorial e abertura: fato da tela ou pedido de pular, só do jogador humano da sala. */
   tutorialInput(conn: Connection, msg: { fact?: TutorialFact; skip?: 'step' | 'chapter' }): void {
     const p = this.playerOf(conn);
+    if (this.skirmish && p?.slot === this.skirmish.human) return this.skirmish.input(msg);
     if (!this.tutorial || !p || p.slot !== this.tutorial.human) return;
     if (msg.skip) this.tutorial.skip(msg.skip);
     else if (msg.fact) this.tutorial.fact(msg.fact);
@@ -871,7 +875,7 @@ export class Room {
       // `sim.tutorial`: obras e treinos mais rápidos e sem vitória territorial ou política
       sim.tutorial = { slot: 0, timeDiv: SKIRMISH.timeDiv };
       sim.groundRule = false;
-      this.skirmish = new SkirmishDirector(sim, national, 0, 1, (view) => this.playerBySlot(0)?.conn?.send({ t: 'skirmish', view }));
+      this.skirmish = new SkirmishDirector(sim, national, 0, 1, (view) => this.playerBySlot(0)?.conn?.send({ t: 'skirmish', view }), this.withOpening);
       this.skirmish.setup();
     }
     // eventos globais (23/11): só nas partidas normais, se o anfitrião deixou ligados

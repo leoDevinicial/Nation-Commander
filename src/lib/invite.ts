@@ -29,6 +29,15 @@ export function captureInvite(): void {
 
 let pending: string | null = null;
 
+/** Há convite esperando? (sem gastá-lo) */
+export function invitePending(): boolean {
+  try {
+    return pending !== null || sessionStorage.getItem(KEY) !== null;
+  } catch {
+    return pending !== null;
+  }
+}
+
 /** Pega o convite pendente (uma vez). */
 export function takeInvite(): string | null {
   let c = pending;

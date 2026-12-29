@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.9.0',
+    date: '29/12/2026',
+    title: 'Primeiro comando',
+    items: [
+      "Quem entra pela primeira vez já começa no campo: uma cena curta mostra a sua capital, o inimigo a caminho e as suas tropas, com a voz do narrador.",
+      "Em cerca de um minuto e meio, três ordens guiadas ensinam a atacar, a mover o mapa e a chamar reforços. Depois é escolher: continuar a batalha, aprender a construir ou ir para o menu.",
+      "Dá para pular segurando o botão no alto da tela. Para ver de novo: Configurações, Rever a abertura do jogo.",
+    ],
+  },
+  {
     version: '3.8.3',
     date: '29/12/2026',
     items: [

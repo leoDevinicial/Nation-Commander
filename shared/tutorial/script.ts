@@ -19,7 +19,9 @@ export type TutorialFact =
   | 'nation_tab_research'
   | 'nation_tab_diplomacy'
   | 'nation_tab_trade'
-  | 'nation_closed';
+  | 'nation_closed'
+  /** Abertura jogável (29/12): a cena começou a aparecer na tela. */
+  | 'scene_on';
 export const TUTORIAL_FACTS: readonly TutorialFact[] = [
   'camera_moved',
   'zoomed',
@@ -31,6 +33,7 @@ export const TUTORIAL_FACTS: readonly TutorialFact[] = [
   'nation_tab_diplomacy',
   'nation_tab_trade',
   'nation_closed',
+  'scene_on',
 ];
 
 /** Pontos do mapa que o diretor calcula na hora (marcador pulsando no chão e alvo da câmera). */

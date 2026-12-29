@@ -1208,6 +1208,224 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   display: none;
 }
 
+/* Abertura jogável (29/12): faixas de cinema, legenda, seta no mapa, cartão da ordem e o pular */
+.op-bars::before,
+.op-bars::after {
+  content: '';
+  position: absolute;
+  z-index: 35;
+  right: 0;
+  left: 0;
+  height: 9vh;
+  background: #050608;
+  pointer-events: none;
+  transition: transform 0.9s cubic-bezier(0.6, 0, 0.3, 1);
+}
+.op-bars::before {
+  top: 0;
+  transform: translateY(-101%);
+}
+.op-bars::after {
+  bottom: 0;
+  transform: translateY(101%);
+}
+.op-bars.is-on::before,
+.op-bars.is-on::after {
+  transform: none;
+}
+.op-cut {
+  pointer-events: none;
+  animation: op-cut 0.55s ease-out both;
+}
+@keyframes op-cut {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes op-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.op-line {
+  right: 5vw;
+  bottom: calc(9vh + 22px);
+  left: 5vw;
+  text-align: center;
+  font: 600 clamp(19px, 3.2vh, 30px) / 1.3 var(--font-sans);
+  color: var(--color-ink-100);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.9), 0 0 22px rgb(0 0 0 / 0.8);
+  animation: op-in 0.5s 0.2s ease-out backwards;
+}
+.op-place {
+  top: calc(9vh + 20px);
+  left: clamp(18px, 5vw, 72px);
+  padding-left: 14px;
+  border-left: 3px solid var(--color-brass-400);
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.85);
+  animation: op-in 0.7s 0.45s ease-out backwards;
+}
+.op-place b {
+  display: block;
+  font: 700 clamp(30px, 6vh, 58px) / 1 var(--font-display);
+  letter-spacing: 0.05em;
+  color: var(--color-ink-100);
+  text-transform: uppercase;
+}
+.op-place span {
+  display: block;
+  margin-top: 4px;
+  font-size: 17px;
+  color: var(--color-ink-200);
+}
+.op-choice {
+  background: rgb(5 8 12 / 0.55);
+  animation: op-in 0.45s 0.7s ease-out backwards;
+}
+.op-card {
+  top: 4rem;
+  left: 0.75rem;
+  width: 320px;
+  max-width: calc(100vw - 1rem);
+  animation: op-in 0.35s ease-out backwards;
+}
+@media (max-width: 639px) and (orientation: portrait) {
+  .op-card {
+    top: 3.4rem;
+    left: 0.5rem;
+    width: calc(100vw - 1rem);
+  }
+  .op-card.is-low {
+    top: 6.6rem;
+  }
+}
+@media (max-height: 520px) {
+  .op-card {
+    top: 3.4rem;
+    left: 0.5rem;
+    width: 262px;
+  }
+}
+.op-keys {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+.op-keys b {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 1px solid var(--color-brass-400);
+  border-radius: 2px;
+  font: 600 12px var(--font-mono);
+  color: var(--color-brass-300);
+}
+.op-skip {
+  --held: 0;
+  position: absolute;
+  z-index: 41;
+  top: calc(4.5vh - 17px);
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 5px 10px 5px 13px;
+  overflow: hidden;
+  font: 600 13px var(--font-sans);
+  color: var(--color-ink-200);
+  background: linear-gradient(90deg, rgb(224 180 76 / 0.5) calc(var(--held) * 100%), rgb(8 11 16 / 0.72) calc(var(--held) * 100%));
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 3px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.op-skip.is-top {
+  top: 0.75rem;
+}
+.op-skip.is-low {
+  top: 4rem;
+}
+.op-skip i {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--color-ink-400);
+}
+.op-skip:focus-visible {
+  outline: 2px solid var(--color-brass-400);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .op-skip:hover {
+    color: var(--color-ink-100);
+    border-color: var(--color-brass-400);
+  }
+}
+.op-pointer {
+  will-change: transform;
+}
+.op-pointer-arrow {
+  position: absolute;
+  top: -30px;
+  left: -17px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  color: var(--color-brass-300);
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.9));
+  transform: rotate(var(--turn, 0deg));
+}
+.op-pointer-arrow svg {
+  animation: op-nod 1s ease-in-out infinite;
+}
+@keyframes op-nod {
+  50% {
+    transform: translateY(6px);
+  }
+}
+.op-pointer-label {
+  position: absolute;
+  bottom: 34px;
+  left: 0;
+  padding: 3px 9px;
+  font: 600 14px var(--font-sans);
+  color: var(--color-ink-100);
+  white-space: nowrap;
+  background: rgb(8 11 16 / 0.82);
+  border-radius: 3px;
+  transform: translateX(-50%);
+}
+.op-pointer[data-off] .op-pointer-label {
+  bottom: auto;
+  top: -27px;
+  left: 24px;
+  transform: none;
+}
+.op-pointer[data-left] .op-pointer-label {
+  right: 24px;
+  left: auto;
+  bottom: auto;
+  top: -27px;
+  transform: none;
+}
+.reduce-motion :is(.op-line, .op-place, .op-card, .op-choice, .op-pointer-arrow svg) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .op-line,
+  .op-place,
+  .op-card,
+  .op-choice,
+  .op-pointer-arrow svg {
+    animation: none;
+  }
+}
+
 /* tutorial (07/11): moldura de latão pulsando em volta do botão do passo */
 .tutorial-spot {
   box-shadow: 0 0 0 2px rgb(10 14 20 / 0.6), 0 0 18px 4px rgb(224 180 76 / 0.55);

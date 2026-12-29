@@ -8,6 +8,9 @@ import type { NationalSimulation } from '../../shared/strategic/NationalSimulati
 import { TECHNOLOGIES, TECH_IDS } from '../../shared/strategic/technologies.ts';
 import type { Simulation } from '../../shared/sim/Simulation.ts';
 import type { Building, EntityId, Slot, Unit, Vec2 } from '../../shared/sim/types.ts';
+import type { TutorialFact } from '../../shared/tutorial/script.ts';
+import { OPENING } from '../../shared/skirmish/opening.ts';
+import { Opening } from './Opening.ts';
 import { SKIRMISH as S, SKIRMISH_TEXT as T, type Force, type SkirmishPhase, type SkirmishView } from '../../shared/skirmish/script.ts';
 
 const EVAL_TICKS = TICK_RATE / 2;
@@ -35,14 +38,24 @@ export class SkirmishDirector {
   private news: { text: string; until: number } | null = null;
   private camera: Vec2 | null = null;
   private lastSent = '';
+  /** Abertura jogável de quem nunca jogou (29/12); null na Batalha Rápida comum e depois que ela termina. */
+  private opening: Opening | null = null;
 
   constructor(
-    private readonly sim: Simulation,
+    readonly sim: Simulation,
     private readonly national: NationalSimulation,
     readonly human: Slot,
     readonly enemy: Slot,
     private readonly send: (view: SkirmishView) => void,
-  ) {}
+    opening = false,
+  ) {
+    if (opening) this.opening = new Opening(this);
+  }
+
+  /** Pedido da tela na abertura (cena vista, mapa movido, continuar); fora dela, nada. */
+  input(msg: { fact?: TutorialFact; skip?: 'step' | 'chapter' }): void {
+    this.opening?.input(msg);
+  }
 
   setup(): void {
     const { sim, national, human, enemy } = this;
@@ -75,6 +88,7 @@ export class SkirmishDirector {
 
     this.topUp();
     this.camera = this.toward(14);
+    this.opening?.setup();
   }
 
   /** Um tick (chamado pela sala depois de `sim.step`). */
@@ -90,7 +104,8 @@ export class SkirmishDirector {
     }
     const late = this.alive(this.stragglers);
     if (late.length) this.press(late);
-    if (this.phase === 'hold') this.hold();
+    if (this.opening) this.open(this.opening);
+    else if (this.phase === 'hold') this.hold();
     else this.offensive();
     this.publish();
   }
@@ -102,10 +117,11 @@ export class SkirmishDirector {
       return hq ? Math.round((hq.hp / hq.maxHp) * 50) / 50 : 0;
     };
     const live = this.alive(this.waveIds);
+    const op = this.opening;
     const at =
-      this.phase === 'push' ? T.push : this.phase === 'finish' ? T.finish : live.length ? T.wave[this.wave - 1]! : this.wave ? T.rest : T.ready;
+      op ? op.text() : this.phase === 'push' ? T.push : this.phase === 'finish' ? T.finish : live.length ? T.wave[this.wave - 1]! : this.wave ? T.rest : T.ready;
     const marks =
-      this.phase === 'push' ? [this.outpostPos()] : this.phase === 'finish' ? [sim.hqOf(this.enemy)?.pos].flatMap((p) => (p ? [{ ...p }] : [])) : live.length ? [this.center(live)] : [];
+      op ? op.marks() : this.phase === 'push' ? [this.outpostPos()] : this.phase === 'finish' ? [sim.hqOf(this.enemy)?.pos].flatMap((p) => (p ? [{ ...p }] : [])) : live.length ? [this.center(live)] : [];
     return {
       phase: this.phase,
       wave: this.wave,
@@ -116,6 +132,7 @@ export class SkirmishDirector {
       health: { own: part(this.human), enemy: part(this.enemy) },
       marks: marks.map((m) => ({ x: Math.round(m.x), y: Math.round(m.y) })),
       camera: this.camera,
+      ...(op ? { opening: op.view() } : {}),
     };
   }
 
@@ -126,6 +143,17 @@ export class SkirmishDirector {
     this.lastSent = key;
     this.send(v);
     this.camera = null;
+  }
+
+  /** Abertura: ela conduz; quando o jogador escolhe continuar, a batalha segue da segunda onda. */
+  private open(op: Opening): void {
+    op.tick();
+    if (!op.over) return;
+    this.opening = null;
+    this.wave = 1;
+    this.stragglers = op.leftovers();
+    this.nextAt = this.sim.tick + OPENING.restAfter * TICK_RATE;
+    this.arrive(S.waves[0]!.reward, T.news.reward);
   }
 
   // ------------------------------------------------------------ defesa
@@ -156,7 +184,7 @@ export class SkirmishDirector {
   }
 
   /** As tropas da onda avançam para o Centro de Comando; quem parou no caminho retoma. */
-  private press(units: Unit[], now = false): void {
+  press(units: Unit[], now = false): void {
     const { sim } = this;
     if (!now && sim.tick % (NUDGE_S * TICK_RATE) !== 0) return;
     const idle = units.filter((u) => u.order.kind === 'idle' && u.engageId === null);
@@ -221,19 +249,19 @@ export class SkirmishDirector {
 
   // ------------------------------------------------------------ ajudantes
 
-  private alive(ids: readonly EntityId[]): Unit[] {
+  alive(ids: readonly EntityId[]): Unit[] {
     return ids.flatMap((id) => {
       const u = this.sim.entities.get(id);
       return u && u.kind === 'unit' && u.hp > 0 ? [u] : [];
     });
   }
 
-  private center(us: readonly Unit[]): Vec2 {
+  center(us: readonly Unit[]): Vec2 {
     return { x: us.reduce((s, u) => s + u.pos.x, 0) / us.length, y: us.reduce((s, u) => s + u.pos.y, 0) / us.length };
   }
 
   /** Tropas próprias que chegam por trás da base e o aviso na tela. */
-  private arrive(force: Force, text: string): void {
+  arrive(force: Force, text: string = T.news.reward): void {
     const ids = this.deploy(this.human, force, this.toward(5));
     const to = this.toward(11);
     this.sim.applyCommand(this.human, { type: 'attack_move', unitIds: ids, x: to.x, y: to.y });
@@ -247,7 +275,7 @@ export class SkirmishDirector {
   }
 
   /** Ponto na linha entre as bases, a `cells` do jogador (negativo: a partir da base inimiga), com desvio lateral. */
-  private toward(cells: number, side = 0): Vec2 {
+  toward(cells: number, side = 0): Vec2 {
     const { map } = this.sim;
     const a = map.spawns[this.human]!;
     const b = map.spawns[this.enemy]!;
@@ -263,7 +291,7 @@ export class SkirmishDirector {
   }
 
   /** Põe as tropas em volta de um ponto, só em chão livre. */
-  private deploy(owner: Slot, force: Force, at: Vec2): EntityId[] {
+  deploy(owner: Slot, force: Force, at: Vec2): EntityId[] {
     const { sim } = this;
     const { grid } = sim;
     const c = grid.worldToCell(at);

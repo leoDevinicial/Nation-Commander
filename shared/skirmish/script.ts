@@ -6,6 +6,7 @@
  * Regra de escrita: cada momento diz uma coisa só, em uma linha. Não é um tutorial.
  */
 import type { UnitType } from '../sim/config.ts';
+import type { OpeningView } from './opening.ts';
 
 export type SkirmishPhase = 'hold' | 'push' | 'finish';
 
@@ -80,6 +81,8 @@ export interface SkirmishView {
   marks: { x: number; y: number }[];
   /** Para onde a câmera vai (só no começo; depois ela é do jogador). */
   camera: { x: number; y: number } | null;
+  /** Abertura de quem nunca jogou (29/12); ausente na Batalha Rápida comum. */
+  opening?: OpeningView;
 }
 
 export const SKIRMISH_TEXT = {

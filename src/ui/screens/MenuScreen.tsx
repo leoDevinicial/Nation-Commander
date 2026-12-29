@@ -4,7 +4,9 @@ import { ArrowRight, BookOpen, Bot, Check, FileDown, Flag, FlaskConical, Globe, 
 import { whenNext } from '../../app/nextMatch.ts';
 import { skirmishSeen } from '../../state/useSkirmishStore.ts';
 import { markTutorial, tutorialSeen } from '../../state/useTutorialStore.ts';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSkirmishStore } from '../../state/useSkirmishStore.ts';
+import { openingDue, useOpeningStore } from '../../state/useOpeningStore.ts';
 import { askEasy, matchesPlayed } from '../../lib/firstGoals.ts';
 import { gameClient } from '../../net/client.ts';
 import { localAdvisorStore, type Advice } from '../../game/perf/advisor.ts';
@@ -31,7 +33,13 @@ import { StopQuestion } from '../components/StopQuestion.tsx';
 import { SavedMatches } from '../components/SavedMatches.tsx';
 import { TournamentCard } from '../components/TournamentCard.tsx';
 import { RankPlaque } from '../ranks/RankPlaque.tsx';
+import { MatchCover } from '../components/MatchCover.tsx';
 import { autoFullscreen, FullscreenButton } from '../components/FullscreenButton.tsx';
+
+/** Com conexão, a folga para o servidor avisar de uma partida em andamento; sem ela, a espera até abrir assim mesmo (roda no aparelho). */
+const OPENING_AFTER_MS = 350;
+const OPENING_OFFLINE_MS = 3500;
+const OPENING_GIVE_UP_MS = 14_000;
 
 /**
  * Menu inicial (16/11, maquete aprovada em `docs/ui_maquete/9–11`): o globo de fundo vira o cenário da tela inteira, com
@@ -63,22 +71,47 @@ export function MenuScreen() {
   const [asking, setAsking] = useState(false);
   const [changelogClosed, setChangelogClosed] = useState(false);
   const keys = playerKeys(profile, guest, user);
-  const create = async (mode: 'pvp' | 'vs_ai' | 'sandbox' | 'tutorial' | 'skirmish') => {
+  const create = async (mode: 'pvp' | 'vs_ai' | 'sandbox' | 'tutorial' | 'skirmish', opening = false) => {
     autoFullscreen();
+    useOpeningStore.setState({ on: opening });
+    if (mode === 'skirmish') useSkirmishStore.getState().set(null);
     if (mode === 'vs_ai') askEasy();
     // 22/11: contra a IA, a partida roda no próprio aparelho (servidor local num Web Worker); se não der, no remoto
     if ((mode === 'vs_ai' || mode === 'skirmish') && wantsLocal() && (await goLocal())) {
-      gameClient.send({ t: 'create_room', mode, countryId: country });
+      gameClient.send({ t: 'create_room', mode, countryId: country, ...(opening ? { opening: true } : {}) });
       return;
     }
     if (!(await ensureRemote())) return;
     // KNPS-08: a sala nasce na região de menor ping (com várias regiões configuradas)
     if (!(await prepareNewRoom())) return;
-    gameClient.send({ t: 'create_room', mode, countryId: country });
+    gameClient.send({ t: 'create_room', mode, countryId: country, ...(opening ? { opening: true } : {}) });
   };
+  /**
+   * Abertura jogável (29/12): quem nunca jogou sai do login direto para ela, atrás da mesma cobertura do carregamento da partida. O menu
+   * espera um instante pela conexão (uma partida em andamento tem preferência) e, se ela não abrir, aparece no lugar.
+   */
+  const [opening, setOpening] = useState(() => openingDue(profile?.created_at ?? null, { guest: !!guest, known: !!profile }));
+  const asked = useRef(false);
+  const startOpening = () => {
+    if (asked.current) return;
+    asked.current = true;
+    setOpening(true);
+    void create('skirmish', true);
+  };
+  useEffect(() => {
+    if (!opening) return;
+    const wait = asked.current ? 0 : window.setTimeout(startOpening, online ? OPENING_AFTER_MS : OPENING_OFFLINE_MS);
+    return () => window.clearTimeout(wait);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opening, online]);
+  useEffect(() => {
+    if (!opening) return;
+    const give = window.setTimeout(() => setOpening(false), OPENING_GIVE_UP_MS);
+    return () => window.clearTimeout(give);
+  }, [opening]);
   // partida pedida na tela de resultado (27/12): nasce assim que o menu volta ao servidor remoto
   useEffect(() => {
-    return whenNext((mode) => void create(mode));
+    return whenNext((mode) => (mode === 'opening' ? startOpening() : void create(mode)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const join = async () => {
@@ -111,10 +144,11 @@ export function MenuScreen() {
 
   return (
     <div className="menu relative z-10 h-full w-full overflow-y-auto">
+      {opening && <MatchCover />}
       {/* novidades: uma vez por jogador a cada versão (16/11) */}
       {/* a chave vem do login no aparelho: aparece mesmo com o servidor de jogo fora do ar ou reiniciando (20/11) */}
       {/* quem nunca jogou não tem o que mudou para ler: as duas janelas ficam para a visita seguinte (29/12) */}
-      {!firstTime && <ChangelogPopup players={keys} onOpenAll={() => setScreen('feedback')} onClosed={() => setChangelogClosed(true)} />}
+      {!firstTime && !opening && <ChangelogPopup players={keys} onOpenAll={() => setScreen('feedback')} onClosed={() => setChangelogClosed(true)} />}
       {/* convite para o Discord: uma vez no aparelho, depois das novidades (21/11) */}
       <DiscordInvite ready={!firstTime && (changelogClosed || !changelogPending(keys))} />
       {/* o globo fica à direita (GlobeBackdrop "hero"); o degradê deixa o texto legível por cima */}

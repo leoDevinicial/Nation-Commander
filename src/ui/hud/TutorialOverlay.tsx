@@ -142,6 +142,9 @@ function useFactWatcher(runtime: GameRuntime, fact: TutorialFact | null, step: s
           return nat.panelOpen && nat.shownTab === 'trade';
         case 'nation_closed':
           return !nat.panelOpen;
+        // só da abertura jogável; nenhum passo do tutorial a pede
+        case 'scene_on':
+          return false;
       }
     };
     const id = window.setInterval(() => {

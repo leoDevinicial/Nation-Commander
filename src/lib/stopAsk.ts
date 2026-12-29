@@ -44,7 +44,8 @@ const tutorialDone = (): boolean => {
 /** A partida foi largada no meio? Só então vale perguntar. */
 export function worthAsking(p: StopPending): boolean {
   // o sandbox não tem fim: sair dele não é desistir
-  if (p.mode === 'sandbox' || (p.mode === 'tutorial' && tutorialDone())) return false;
+  // pular a abertura também não: o botão está lá para isso
+  if (p.mode === 'sandbox' || p.mode === 'abertura' || (p.mode === 'tutorial' && tutorialDone())) return false;
   return p.match <= FIRST_MATCHES && p.secs >= MIN_SECS && (p.end === 'left' || p.end === 'closed' || p.end === 'gone');
 }
 

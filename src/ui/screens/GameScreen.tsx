@@ -22,7 +22,11 @@ import { RouteInspector } from '../hud/RouteInspector.tsx';
 import { UpgradePanel } from '../hud/UpgradePanel.tsx';
 import { FirstGoals } from '../hud/FirstGoals.tsx';
 import { useGoalsShown } from '../../lib/firstGoals.ts';
+import { MatchCover } from '../components/MatchCover.tsx';
 import { SkirmishOverlay } from '../hud/SkirmishOverlay.tsx';
+import { useSkirmishStore } from '../../state/useSkirmishStore.ts';
+import { useOpeningStore } from '../../state/useOpeningStore.ts';
+import { OPENING_STEPS } from '../../../shared/skirmish/opening.ts';
 import { TutorialOverlay } from '../hud/TutorialOverlay.tsx';
 import { GlobePanel } from '../geo/GlobePanel.tsx';
 import { useEpoch } from '../epoch/epoch.ts';
@@ -67,17 +71,7 @@ function MatchLoading({ stage }: { stage: 'build' | 'warm' | 'open' }) {
     return () => window.clearTimeout(id);
   }, [stage]);
   if (gone && stage === 'open') return null;
-  const done = stage === 'open';
-  return (
-    <div className={`absolute inset-0 z-[45] flex items-center justify-center bg-ink-950 ${done ? 'scene-fade pointer-events-none' : ''}`} role="status" aria-live="polite" aria-hidden={done}>
-      <div className="text-center text-ink-400">
-        Preparando o teatro de operações…
-        <div className="mx-auto mt-3 h-1 w-40 overflow-hidden rounded bg-ink-800">
-          <div className={`h-full origin-left bg-brass-400 transition-transform duration-1000 ${done ? 'scale-x-100' : stage === 'warm' ? 'scale-x-90' : 'scale-x-[0.33]'}`} />
-        </div>
-      </div>
-    </div>
-  );
+  return <MatchCover part={stage === 'open' ? 1 : stage === 'warm' ? 0.9 : 0.33} done={stage === 'open'} />;
 }
 
 export function GameScreen() {
@@ -99,6 +93,10 @@ export function GameScreen() {
   const touchUi = useHudStore((s) => s.touchUi);
   const goalsShown = useGoalsShown((s) => s.on);
   const globeOpen = useNationalStore((s) => s.globeOpen);
+  // abertura de quem nunca jogou (29/12): a interface entra aos poucos, só o que o passo usa; 99 = partida comum, tudo à vista
+  const inOpening = useOpeningStore((s) => s.on);
+  const openingAt = useSkirmishStore((s) => (s.view ? (s.view.opening ? OPENING_STEPS.indexOf(s.view.opening.step) : 99) : 0));
+  const stage = inOpening && match?.mode === 'skirmish' ? openingAt : 99;
   const epoch = useEpoch();
   const turning = useTurnStore((s) => s.phase !== null);
   // filme da virada: a abertura de 1939 já começa atrás dele, e a cena 3D para enquanto ele cobre a tela
@@ -408,7 +406,7 @@ export function GameScreen() {
               {epoch === 2 && !turning && !globeOpen && !nationalOpen && !battleActive && <EpochArsenal seed={match.seed} />}
             </Suspense>
           )}
-          {battleActive && !globeOpen ? <BattleBar runtime={active} /> : <TopBar runtime={runtime} onMenu={() => setMenuOpen(true)} canControlSpeed={match.canControlSpeed} />}
+          {battleActive && !globeOpen ? <BattleBar runtime={active} /> : stage >= 3 && <TopBar runtime={runtime} onMenu={() => setMenuOpen(true)} canControlSpeed={match.canControlSpeed} />}
           {!battleActive && !globeOpen && !nationalOpen && <OperationChip />}
           {!battleActive && !opMap && <BattlePrompt />}
           {epoch ? (
@@ -431,30 +429,30 @@ export function GameScreen() {
             </Suspense>
           )}
           {match.mode !== 'tutorial' && match.mode !== 'skirmish' && <MatchPaper epoch={epoch} quiet={globeOpen || nationalOpen || battleActive || turning || matchEnd !== null} />}
-          <EventLog low={match.mode === 'skirmish' || goalsShown} />
-          <WorldAlerts />
+          {stage === 99 && <EventLog low={match.mode === 'skirmish' || goalsShown} />}
+          {stage === 99 && <WorldAlerts />}
           <SuspendVote />
-          {!globeOpen && (
+          {!globeOpen && stage >= 1 && (
             // HUD compacta (21/11): minimapa à esquerda, cartão da seleção ao lado (só com algo selecionado) e a roda de
             // ferramentas no canto direito (a folga à direita é dela)
             <div className="pointer-events-none absolute right-[4.5rem] bottom-2 left-2 flex items-end gap-2 max-sm:portrait:right-2 max-sm:portrait:flex-col max-sm:portrait:items-stretch sm:right-[5.5rem] sm:bottom-3 sm:left-3 sm:gap-3">
-              <Minimap key={battleActive ? 'b' : 't'} runtime={active} />
+              {stage >= 2 && <Minimap key={battleActive ? 'b' : 't'} runtime={active} />}
               <CommandPanel runtime={active} />
               {!battleActive && <SpringPanel runtime={runtime} />}
             </div>
           )}
-          {!globeOpen && !nationalOpen && !battleActive && <ToolWheel runtime={runtime} />}
+          {!globeOpen && !nationalOpen && !battleActive && stage === 99 && <ToolWheel runtime={runtime} />}
           {!globeOpen && !nationalOpen && !battleActive && !fpv && (
             <div className="pointer-events-none absolute top-28 right-2 z-20 flex w-[min(20rem,calc(100vw-1rem))] flex-col gap-2 sm:top-24 sm:right-3">
               <PeaceAlert mySlot={match.yourSlot} nameOf={makeNameOf(match.players, [])} />
               <PowerAlert runtime={runtime} />
             </div>
           )}
-          {!globeOpen && !nationalOpen && <GpuSlowAlert runtime={runtime} />}
+          {!globeOpen && !nationalOpen && stage === 99 && <GpuSlowAlert runtime={runtime} />}
           {!globeOpen && !battleActive && <CapitalAlert runtime={runtime} />}
-          {touchUi && !nationalOpen && !globeOpen && <TouchToolbar runtime={active} />}
+          {touchUi && !nationalOpen && !globeOpen && stage === 99 && <TouchToolbar runtime={active} />}
           {!nationalOpen && !globeOpen && !battleActive && <RouteInspector />}
-          {touchUi && !nationalOpen && !globeOpen && !menuOpen && <FullscreenPrompt lowRoom={match.mode === 'skirmish'} />}
+          {touchUi && !nationalOpen && !globeOpen && !menuOpen && stage === 99 && <FullscreenPrompt lowRoom={match.mode === 'skirmish'} />}
           {!globeOpen && !nationalOpen && !battleActive && <UpgradePanel runtime={runtime} />}
           {opMap !== null && <OperationalMap runtime={runtime} target={opMap} />}
           <OutcomeDialog />
@@ -495,7 +493,7 @@ export function GameScreen() {
               }}
             />
           )}
-          {!chatOpen && !nationalOpen && !globeOpen && (
+          {!chatOpen && !nationalOpen && !globeOpen && stage === 99 && (
             <div className="absolute top-15 right-2 flex items-center gap-1 sm:top-14 sm:right-3">
               <VoiceMini />
               <button className="btn hud-chat px-2 py-1 text-xs" onClick={() => setChatOpen(true)} title="Chat (Enter)" aria-label="Chat">

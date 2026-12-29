@@ -485,6 +485,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
 - Batalha Rápida (27/12, 3.5.0, `docs/BATALHA_RAPIDA.md`): modo de sala `skirmish`, no navegador como a partida contra a IA; base e tropas prontas, 4 ondas, contra-ataque.
   Números e textos em `shared/skirmish/script.ts`, diretor em `server/skirmish/Director.ts` (a IA fica desligada). Sem patente, histórico, diário nem salvamento.
   Ao mexer nos números ou no combate, rodar `npx tsx scripts/sim-batalha-rapida.ts atento|distraido|parado`.
+- Abertura jogável (29/12, 3.9.0, `docs/ABERTURA_JOGAVEL.md`): a primeira visita vai do login direto para uma cena e três ordens guiadas por cima da Batalha Rápida (`create_room.opening`,
+  `server/skirmish/Opening.ts`, `OpeningOverlay`), com "Pular abertura" desde o começo. Uma vez por aparelho e fora da conta de partidas. Voz: gravações do tutorial, cortadas por `CUT` (`openingVoice.ts`).
 - Primeira partida (29/12, 3.8.3, `docs/PRIMEIRA_PARTIDA.md`): quem nunca abriu partida no aparelho vê a Batalha Rápida no botão grande; a primeira contra a IA nasce no Fácil com três objetivos
   (`lib/firstGoals.ts`, `hud/FirstGoals.tsx`; serraria primeiro, sem ela a madeira nunca chega à Base Militar). Só cliente, sem prêmio nem prazo.
 - Diário da partida (27/12, 3.4.0, `docs/DIARIO_DA_PARTIDA.md`): `shared/sim/chronicle.ts` no servidor anota fatos e manda (`news`, `legends`, `match_end.chronicle`); nunca escreve na simulação.

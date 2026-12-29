@@ -1,3 +1,4 @@
+import type { OpeningView } from '../../shared/skirmish/opening.ts';
 import { buildingName, isGreatWarMatch, unitName } from '../ui/epoch/arsenal.ts';
 import { APC_BURST, BAR_FIRE, DEPTH_CHARGE, MG_BURST, SHOT_SPEED, TORPEDO_SECONDS } from '../../shared/sim/ballistics.ts';
 import { keepSame } from './keepSame';
@@ -329,6 +330,20 @@ const HEAVY_FIRE_SHAKE: Partial<Record<UnitType, number>> = { tank: 0.3, mbt: 0.
 
 /** Giro da câmera na abertura da Grande Guerra (rad). */
 const OPENING_YAW = 0.5;
+/** Uma tomada da câmera: de onde (null = de onde ela está) até onde, em `secs` segundos. */
+interface CamPose {
+  x: number;
+  z: number;
+  d: number;
+  yaw: number;
+}
+interface CamShot {
+  secs: number;
+  from: CamPose | null;
+  to: CamPose;
+  /** O centro acompanha as tropas inimigas à vista (a distância e o giro seguem a tomada). */
+  chase?: boolean;
+}
 
 /** País de cada vaga da partida, na ordem das vagas. */
 function countriesBySlot(players: readonly { slot: number; countryId: string }[]): (string | null)[] {
@@ -3046,6 +3061,7 @@ export class GameRuntime {
       this.cameraCtl.distance = this.intro.from + (this.intro.to - this.intro.from) * e;
       if (this.intro.t >= 1) this.intro = null;
     }
+    if (this.film && !this.suspended && this.open) this.stepFilm(performance.now());
     if (this.placed.length) this.settlePlaced(now);
     if (this.carry) this.carryEdge(dt);
     this.updateFollow(dt);
@@ -4556,6 +4572,145 @@ export class GameRuntime {
     this.intro = null;
   }
 
+  /** Filme da abertura jogável (29/12) ou passeio curto da câmera: tomadas em sequência. `held`: só acaba em `endFilm`. */
+  private film: { shots: CamShot[]; i: number; since: number; t: number; held: boolean; last: { x: number; z: number } | null; waitUntil?: number; firm?: boolean } | null = null;
+
+  /**
+   * Cena da abertura jogável (29/12): a base vista do alto, o inimigo marchando de perto e as tropas, com a câmera subindo até a vista de
+   * comando. Com animações reduzidas, as tomadas ficam paradas.
+   */
+  openingFilm(scene: NonNullable<OpeningView['scene']>, secs: readonly number[]): void {
+    const cam = this.cameraCtl;
+    const { home, army, enemy, halt } = scene;
+    const far = cam.distance;
+    const yaw = cam.yaw;
+    // rumo da marcha inimiga (da patrulha para a base): a câmera olha de lado, contra ela
+    const dx = home.x - enemy.x;
+    const dz = home.y - enemy.y;
+    const len = Math.hypot(dx, dz) || 1;
+    const side = Math.atan2(dx, dz) + 0.75;
+    const shots: CamShot[] = [
+      { secs: secs[0]!, from: { x: home.x, z: home.y, d: far * 1.15, yaw: yaw + 0.55 }, to: { x: home.x, z: home.y, d: far * 0.72, yaw: yaw + 0.1 } },
+      { secs: secs[1]!, from: { x: enemy.x + (dx / len) * 4, z: enemy.y + (dz / len) * 4, d: 13, yaw: side }, to: { x: enemy.x + (dx / len) * 12, z: enemy.y + (dz / len) * 12, d: 15, yaw: side + 0.25 }, chase: true },
+      { secs: secs[2]!, from: { x: army.x, z: army.y, d: 11, yaw: yaw + 0.9 }, to: this.commandPose(army, halt, far * 1.2, yaw) },
+    ];
+    const still = useSettingsStore.getState().reducedMotion || prefersReducedMotion();
+    if (still) for (const s of shots) s.from = s.to;
+    // de perto, a inclinação da visão aproximada: tropas no horizonte, sem barras de vida
+    cam.closeUp = !still;
+    this.film = { shots, i: 0, since: performance.now(), t: 0, held: true, last: null };
+  }
+
+  /** Fim da cena, no tempo dela ou por um toque: a câmera segue de onde está até a vista de comando. */
+  endFilm(): void {
+    const f = this.film;
+    if (!f?.held) return;
+    this.cameraCtl.closeUp = false;
+    const to = f.shots.at(-1)!.to;
+    if (f.i === f.shots.length - 1 && f.t >= 1) {
+      this.cameraCtl.distance = to.d;
+      this.film = null;
+    } else this.film = { shots: [{ secs: 0.9, from: null, to }], i: 0, since: performance.now(), t: 0, held: false, last: null };
+  }
+
+  /**
+   * Leva a câmera a um ponto num passeio curto (0,9 s). O passo da abertura costuma mudar com a tecla ou o dedo ainda no mapa: o passeio
+   * espera a câmera sossegar (até 1,2 s) e vai até o fim, sem ser desfeito pelo embalo do gesto que acabou de dar certo.
+   */
+  glideTo(x: number, y: number, d = this.cameraCtl.distance): void {
+    if (this.film?.held) return;
+    const cam = this.cameraCtl;
+    if (useSettingsStore.getState().reducedMotion || prefersReducedMotion()) return cam.lookAt(x, y);
+    this.film = { shots: [{ secs: 0.9, from: null, to: { x, z: y, d: Math.min(d, cam.maxDistance), yaw: cam.yaw } }], i: 0, since: performance.now(), t: 0, held: false, last: { x: cam.target.x, z: cam.target.z }, waitUntil: performance.now() + 1200, firm: true };
+  }
+
+  /** Leva a câmera a um prédio, acima do painel da seleção. */
+  showPlace(x: number, y: number): void {
+    const p = { x, y };
+    const to = this.commandPose(p, p, this.cameraCtl.distance, this.cameraCtl.yaw);
+    this.glideTo(to.x, to.z);
+  }
+
+  /** Mostra as tropas armadas e um ponto juntos na tela. */
+  frameArmy(x: number, y: number): void {
+    const mine = [...this.units.values()].filter((u) => u.snap.owner === this.mySlot && UNITS[u.snap.type].weapon && !UNITS[u.snap.type].naval);
+    if (!mine.length) return this.glideTo(x, y);
+    const cx = mine.reduce((a, u) => a + u.snap.x, 0) / mine.length;
+    const cy = mine.reduce((a, u) => a + u.snap.y, 0) / mine.length;
+    const v = this.view();
+    // em pé cabe menos campo dos lados
+    const to = this.commandPose({ x: cx, y: cy }, { x, y }, Math.max(48, Math.hypot(cx - x, cy - y) * (v.w < v.h ? 1.9 : 1.5)), this.cameraCtl.yaw);
+    this.glideTo(to.x, to.z, to.d);
+  }
+
+  /** Vista de comando com dois pontos na tela, um pouco acima do meio: embaixo fica o painel da seleção. */
+  private commandPose(a: { x: number; y: number }, b: { x: number; y: number }, d: number, yaw: number): CamPose {
+    const v = this.view();
+    // em pé o cartão da ordem ocupa o alto da tela inteira: sobe menos; no celular deitado o painel leva quase metade da altura
+    const up = d * (v.w < v.h ? 0.03 : v.h < 500 ? 0.12 : 0.09);
+    return { x: (a.x + b.x) / 2 + Math.sin(yaw) * up, z: (a.y + b.y) / 2 + Math.cos(yaw) * up, d, yaw };
+  }
+
+  private enemyCenter(): { x: number; y: number } | null {
+    let n = 0;
+    let x = 0;
+    let y = 0;
+    for (const u of this.units.values()) {
+      if (u.snap.owner === this.mySlot) continue;
+      const p = u.visual.drawnXY;
+      n++;
+      x += p.x;
+      y += p.y;
+    }
+    return n ? { x: x / n, y: y / n } : null;
+  }
+
+  /** Pelo relógio, não pelos quadros: num aparelho lento a câmera e a legenda da cena andam juntas. */
+  private stepFilm(now: number): void {
+    const f = this.film;
+    if (!f) return;
+    const cam = this.cameraCtl;
+    const moved = !f.held && !!f.last && Math.hypot(cam.target.x - f.last.x, cam.target.z - f.last.z) > 0.01;
+    if (f.waitUntil) {
+      if (moved && now < f.waitUntil) {
+        f.last = { x: cam.target.x, z: cam.target.z };
+        f.since = now;
+        return;
+      }
+      f.waitUntil = undefined;
+      f.since = now;
+    } else if (moved && !f.firm) return void (this.film = null); // o jogador mexeu na câmera durante o passeio: ela é dele
+    let shot = f.shots[f.i]!;
+    shot.from ??= { x: cam.target.x, z: cam.target.z, d: cam.distance, yaw: cam.yaw };
+    while (now - f.since >= shot.secs * 1000 && f.i < f.shots.length - 1) {
+      f.since += shot.secs * 1000;
+      shot = f.shots[++f.i]!;
+    }
+    if (f.firm) cam.stopGlide();
+    f.t = Math.max(0, (now - f.since) / 1000 / shot.secs);
+    const t = Math.min(1, f.t);
+    // tomadas do meio andam por igual; a chegada à vista de comando e os passeios partem e param devagar
+    const e = f.held && f.i < f.shots.length - 1 ? t : t * t * t * (t * (6 * t - 15) + 10);
+    const a = shot.from!;
+    const b = shot.to;
+    const foe = shot.chase ? this.enemyCenter() : null;
+    if (foe) cam.lookAt(foe.x, foe.y);
+    else cam.lookAt(a.x + (b.x - a.x) * e, a.z + (b.z - a.z) * e);
+    cam.distance = a.d + (b.d - a.d) * e;
+    cam.yaw = a.yaw + (b.yaw - a.yaw) * e;
+    f.last = { x: cam.target.x, z: cam.target.z };
+    if (!f.held && f.t >= 1) this.film = null;
+  }
+
+  /** Ponto do mapa em pixels da janela; atrás da câmera, sai espelhado para fora da tela (para uma seta na borda). */
+  fieldPoint(x: number, y: number): { x: number; y: number } {
+    const v = this.view();
+    const p = this.fieldV.set(x, this.groundHeight(x, y) + 0.4, y).project(this.camera);
+    const back = p.z > 1 ? -4 : 1;
+    return { x: v.x + ((p.x * back + 1) / 2) * v.w, y: v.y + ((1 - p.y * back) / 2) * v.h };
+  }
+  private readonly fieldV = new THREE.Vector3();
+
   /** Só a cena ativa escreve no HUD, ouve o teclado e posiciona o áudio. */
   private hudActive = true;
 
@@ -4885,6 +5040,7 @@ export class GameRuntime {
 
   zoomBy(factor: number): void {
     this.intro = null;
+    if (this.film && !this.film.held) this.film = null;
     this.cameraCtl.zoomStep(factor);
   }
 
@@ -5722,6 +5878,9 @@ export class GameRuntime {
 
   // ------------------------------------------------------------ áudio (Fase 7)
 
+  /** Liga o som sem esperar um toque dentro da partida: na abertura, o clique do login já serve de permissão. */
+  wakeAudio: () => void = () => {};
+
   /** Volumes das configurações e desbloqueio do áudio no primeiro gesto (exigência dos navegadores). */
   private bindAudio(): void {
     audio.configure({ mobile: isTouchDevice() || this.opts.profile.terrain === 'low' });
@@ -5744,6 +5903,7 @@ export class GameRuntime {
     };
     window.addEventListener('pointerdown', unlock, true);
     window.addEventListener('keydown', unlock, true);
+    this.wakeAudio = unlock;
     this.cleanup.push(() => {
       window.removeEventListener('pointerdown', unlock, true);
       window.removeEventListener('keydown', unlock, true);

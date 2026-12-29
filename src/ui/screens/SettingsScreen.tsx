@@ -6,6 +6,7 @@ import { fullscreenMode } from '../../lib/fullscreen.ts';
 import { useSettingsStore, type FpsTarget } from '../../state/useSettingsStore.ts';
 import { currentDeviceClass, CLASS_TARGET, DEVICE_CLASS_TEXT } from '../../game/perf/device.ts';
 import { lastMeasurement, localAdvisorStore, measurementText } from '../../game/perf/advisor.ts';
+import { startFromMenu } from '../../app/nextMatch.ts';
 import { Shell } from '../components/Shell.tsx';
 import { exitSafeMode, forgetSafeMode, safeModeInfo } from '../../lib/clientDiag.ts';
 import { AudioSettings } from '../components/AudioSettings.tsx';
@@ -164,9 +165,16 @@ export function SettingsForm({ inGame = false }: { inGame?: boolean }) {
             ? 'Qualidade gráfica e sombras valem a partir da próxima partida; câmera, FPS, qualidade adaptativa, animações e áudio mudam na hora.'
             : 'Mudanças gráficas valem a partir da próxima partida (o globo do menu se atualiza na hora).'}
         </p>
-        <button className="btn" onClick={s.reset}>
-          Restaurar Padrões
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn" onClick={s.reset}>
+            Restaurar Padrões
+          </button>
+          {!inGame && (
+            <button className="btn" onClick={() => startFromMenu('opening')}>
+              Rever a abertura do jogo
+            </button>
+          )}
+        </div>
       </div>
       {pending && (
         <PerformanceWarning

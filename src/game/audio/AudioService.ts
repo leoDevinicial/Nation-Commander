@@ -637,6 +637,11 @@ export type RadioReply = 'move' | 'attack' | 'select' | 'ready' | 'built';
 const RADIO_LANGS = ['pt', 'en', 'es'] as const;
 /** Narrador do tutorial e avisos do assessor: o francês (2.5.11) tem narrador e avisos, mas o rádio segue em inglês. */
 const VOICE_LANGS = ['pt', 'en', 'es', 'fr'] as const;
+/** Uma fala do narrador; `to` = segundo em que ela é cortada (só a primeira frase da gravação serve). */
+export interface Clip {
+  id: string;
+  to?: number;
+}
 const RADIO_FILE: Record<RadioReply, [string, number]> = { move: ['movendo', 3], attack: ['atacando', 3], select: ['selecao', 3], ready: ['pronta', 2], built: ['obra', 2] };
 const radioFiles = (lang: string, kind: RadioReply) => Array.from({ length: RADIO_FILE[kind][1] }, (_, i) => `radio-${lang}-${RADIO_FILE[kind][0]}-${i + 1}`);
 /** Intervalo mínimo (s) de cada tipo de resposta: selecionar e obras acontecem toda hora e não podem virar falatório. */
@@ -664,6 +669,8 @@ const TANK_CREW_EVERY = 240;
 const TANK_CREW_CHANCE = 0.25;
 /** Narrador do tutorial: no nível da resposta pelo rádio (fala clara por cima do jogo). */
 const NARRATION_GAIN = 0.42;
+/** Respiro entre duas falas seguidas (s). */
+const CLIP_GAP = 0.18;
 /** Enquanto o narrador fala: música e o resto do mundo (ambiente, combate, produção) descem; a interface não. */
 const TALK_MUSIC = 0.3;
 const TALK_WORLD = 0.55;
@@ -4298,35 +4305,63 @@ export class AudioService {
   /**
    * Narrador do tutorial (07/11): a fala do passo `id` no idioma da tela (`public/narration/<idioma>/<id>.mp3`; idioma
    * sem gravação usa o inglês), no canal da interface, com a música abaixada. A fala anterior para. Sem o arquivo, fica
-   * só a legenda. `null` cala o narrador.
+   * só a legenda. `null` cala o narrador. Uma lista toca as falas em sequência (abertura jogável, 29/12).
    */
-  narrate(id: string | null): boolean {
+  narrate(what: string | readonly Clip[] | null): boolean {
     this.narration?.stop();
     this.narration = null;
     this.announceStop?.();
     this.talkDuck(false);
-    if (!id) return true;
+    const clips: readonly Clip[] = typeof what === 'string' ? [{ id: what }] : (what ?? []);
+    if (!clips.length) return true;
     // áudio ainda travado (o navegador só libera depois de um toque): quem chamou tenta de novo depois
     if (!this.ready || !this.ctx) return false;
-    const buf = this.narrationBuf(`${this.spokenLang}/${id}`);
+    // todas pedidas já: a segunda fala emenda na primeira, sem esperar o arquivo
+    const bufs = clips.map((c) => this.narrationBuf(`${this.spokenLang}/${c.id}`));
+    this.speak(clips, bufs, 0);
+    return true;
+  }
+
+  private speak(clips: readonly Clip[], bufs: readonly Promise<AudioBuffer | null>[], i: number): void {
+    const clip = clips[i]!;
     let cancelled = false;
-    this.narration = { id, stop: () => (cancelled = true) };
-    void buf.then((b) => {
-      if (!b || cancelled || !this.ctx) return;
+    const waiting = { id: clip.id, stop: () => (cancelled = true) };
+    this.narration = waiting;
+    void bufs[i]!.then((b) => {
+      if (cancelled || !this.ctx) return;
+      const more = i + 1 < clips.length;
+      if (!b) {
+        if (more) this.speak(clips, bufs, i + 1);
+        // sem a gravação, uma fala anterior da lista pode ter deixado a música baixa
+        else if (i) {
+          this.narration = null;
+          this.talkDuck(false);
+        }
+        return;
+      }
       const src = this.ctx.createBufferSource();
       src.buffer = b;
-      src.connect(this.out('ui', NARRATION_GAIN, 0));
-      const playing = { id, stop: () => src.stop() };
+      const out = this.out('ui', NARRATION_GAIN, 0);
+      src.connect(out);
+      const playing = { id: clip.id, stop: () => src.stop() };
       src.onended = () => {
         if (this.narration !== playing) return;
+        if (more) return this.speak(clips, bufs, i + 1);
         this.narration = null;
         this.talkDuck(false);
       };
-      src.start();
+      const now = this.ctx.currentTime;
+      const at = i ? now + CLIP_GAP : now;
+      src.start(at);
+      if (clip.to !== undefined && clip.to < b.duration) {
+        // corte no silêncio entre as frases, com um fim curto para não estalar
+        out.gain.setValueAtTime(out.gain.value, at + clip.to - 0.05);
+        out.gain.linearRampToValueAtTime(0, at + clip.to);
+        src.stop(at + clip.to + 0.01);
+      }
       this.talkDuck(true);
       this.narration = playing;
     });
-    return true;
   }
 
   /** Música e mundo abaixados durante a fala do narrador: descem em ~0,25 s e voltam em ~1 s depois dela. */

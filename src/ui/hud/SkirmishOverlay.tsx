@@ -9,6 +9,12 @@ import { useHudStore } from '../../state/useHudStore.ts';
 import { useSettingsStore } from '../../state/useSettingsStore.ts';
 import { markSkirmish, useSkirmishStore } from '../../state/useSkirmishStore.ts';
 import { Frame } from '../components/Frame.tsx';
+import type { SkirmishView } from '../../../shared/skirmish/script.ts';
+import { audio } from '../../game/audio/AudioService.ts';
+import { useLangStore } from '../../i18n/index.ts';
+import { useOpeningStore } from '../../state/useOpeningStore.ts';
+import { OpeningOverlay } from './OpeningOverlay.tsx';
+import { phaseVoice } from './openingVoice.ts';
 
 function BaseBar({ label, part, own }: { label: string; part: number; own?: boolean }) {
   return (
@@ -26,6 +32,16 @@ function BaseBar({ label, part, own }: { label: string; part: number; own?: bool
 
 export function SkirmishOverlay({ runtime }: { runtime: GameRuntime }) {
   const view = useSkirmishStore((s) => s.view);
+  const marks = JSON.stringify(view?.marks ?? []);
+  useEffect(() => {
+    runtime.setTutorialMarks(JSON.parse(marks) as { x: number; y: number }[]);
+  }, [marks, runtime]);
+  useEffect(() => () => runtime.setTutorialMarks([]), [runtime]);
+  if (!view) return null;
+  return view.opening ? <OpeningOverlay runtime={runtime} view={view.opening} /> : <Battle runtime={runtime} view={view} />;
+}
+
+function Battle({ runtime, view }: { runtime: GameRuntime; view: SkirmishView }) {
   const touch = useHudStore((s) => s.touchUi);
   const tapOrders = useSettingsStore((s) => s.tapOrders);
 
@@ -33,20 +49,20 @@ export function SkirmishOverlay({ runtime }: { runtime: GameRuntime }) {
   // a câmera só é levada ao começo; as tropas já entram selecionadas, prontas para a primeira ordem
   useEffect(() => {
     const cam = useSkirmishStore.getState().view?.camera;
-    if (cam) runtime.tutorialFocus(cam.x, cam.y);
+    // quem vem da abertura já está no campo: a câmera fica onde a pessoa a deixou
+    if (cam && !useOpeningStore.getState().on) runtime.tutorialFocus(cam.x, cam.y);
     const id = window.setTimeout(() => {
       if (!useHudStore.getState().selectedUnits.length) runtime.selectArmy();
     }, 1200);
     return () => window.clearTimeout(id);
   }, [runtime]);
 
-  const marks = JSON.stringify(view?.marks ?? []);
+  // quem veio da abertura ouve o narrador mais uma vez, no ataque final
+  const phase = view.phase;
   useEffect(() => {
-    runtime.setTutorialMarks(JSON.parse(marks) as { x: number; y: number }[]);
-  }, [marks, runtime]);
-  useEffect(() => () => runtime.setTutorialMarks([]), [runtime]);
+    if (useOpeningStore.getState().on && phase === 'finish') audio.narrate(phaseVoice(phase, useLangStore.getState().lang));
+  }, [phase]);
 
-  if (!view) return null;
   const attacking = view.phase !== 'hold';
   return (
     <>

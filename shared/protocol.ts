@@ -265,7 +265,8 @@ export type ClientMessage =
   | { t: 'view'; rect: [number, number, number, number] | null }
   /** A página foi escondida ou voltou (26/12): só para o registro de quedas. O navegador manda com `awayNotes` no `welcome`. */
   | { t: 'away'; on: boolean }
-  | { t: 'create_room'; mode: RoomMode; countryId: string; isPublic?: boolean }
+  /** `opening` (29/12): a Batalha Rápida com a abertura de quem nunca jogou. */
+  | { t: 'create_room'; mode: RoomMode; countryId: string; isPublic?: boolean; opening?: boolean }
   | { t: 'list_rooms' }
   | { t: 'community_join' }
   | { t: 'community_leave' }

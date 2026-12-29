@@ -195,7 +195,7 @@ export async function handleMessage(conn: Connection, msg: ClientMessage, deps: 
       if (typeof created === 'string') conn.send({ t: 'error', code: 'room', message: created });
       else {
         // tutorial: começa na hora, sem lobby (a partida já avisa a sala)
-        if (msg.mode === 'tutorial' || msg.mode === 'skirmish') created.beginScripted();
+        if (msg.mode === 'tutorial' || msg.mode === 'skirmish') created.beginScripted(msg.opening);
         else created.broadcastRoom();
       }
       return;
