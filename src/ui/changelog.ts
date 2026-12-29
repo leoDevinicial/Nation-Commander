@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.8.3',
+    date: '29/12/2026',
+    items: [
+      "Quem está chegando agora encontra a Batalha Rápida como botão principal do menu.",
+      "A primeira partida contra a IA começa no Fácil e mostra três objetivos, um de cada vez, com o lugar certo marcado no mapa.",
+    ],
+  },
+  {
     version: '3.8.2',
     date: '28/12/2026',
     items: [

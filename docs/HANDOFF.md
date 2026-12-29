@@ -27,6 +27,7 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**29/12 (3.8.3, a publicar):** primeira partida do novato: Batalha Rápida no botão grande, Fácil e três objetivos (`docs/PRIMEIRA_PARTIDA.md`).
 **28/12 (3.8.2, publicada):** ruína de prédio destruído fica 95 s em vez de 150 s (`RUIN_LIFE`, `docs/DANO_EM_PREDIOS.md`, seção 6).
 **28/12 (3.8.1, publicada):** o zepelim e a primeira obra de cada tipo não travam mais: os programas de vídeo deles entram no pré-aquecimento (fim do `docs/OTIMIZACAO_PC.md`).
 **28/12 (3.8.0, publicada):** miniaturas dos botões em worker no celular (`docs/MOBILE_UPDATE.md`) e PC Update: poço de desenho, formas juntas nos passes de sombra e oclusão e luzes num bloco, só no computador (`docs/OTIMIZACAO_PC.md`).

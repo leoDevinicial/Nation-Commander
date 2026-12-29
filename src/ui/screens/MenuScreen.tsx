@@ -5,6 +5,7 @@ import { whenNext } from '../../app/nextMatch.ts';
 import { skirmishSeen } from '../../state/useSkirmishStore.ts';
 import { markTutorial, tutorialSeen } from '../../state/useTutorialStore.ts';
 import { useEffect, useState } from 'react';
+import { askEasy, matchesPlayed } from '../../lib/firstGoals.ts';
 import { gameClient } from '../../net/client.ts';
 import { localAdvisorStore, type Advice } from '../../game/perf/advisor.ts';
 import { PRESET_LABELS } from '../../lib/graphics.ts';
@@ -57,11 +58,14 @@ export function MenuScreen() {
   const [invite, setInvite] = useState(() => !tutorialSeen());
   // quem ainda não jogou a Batalha Rápida (27/12) é chamado para ela; depois, para o tutorial
   const [fresh] = useState(() => !skirmishSeen());
+  // nunca abriu partida neste aparelho (29/12): o botão grande é a Batalha Rápida, não a partida longa
+  const [firstTime] = useState(() => !skirmishSeen() && matchesPlayed() === 0);
   const [asking, setAsking] = useState(false);
   const [changelogClosed, setChangelogClosed] = useState(false);
   const keys = playerKeys(profile, guest, user);
   const create = async (mode: 'pvp' | 'vs_ai' | 'sandbox' | 'tutorial' | 'skirmish') => {
     autoFullscreen();
+    if (mode === 'vs_ai') askEasy();
     // 22/11: contra a IA, a partida roda no próprio aparelho (servidor local num Web Worker); se não der, no remoto
     if ((mode === 'vs_ai' || mode === 'skirmish') && wantsLocal() && (await goLocal())) {
       gameClient.send({ t: 'create_room', mode, countryId: country });
@@ -109,9 +113,10 @@ export function MenuScreen() {
     <div className="menu relative z-10 h-full w-full overflow-y-auto">
       {/* novidades: uma vez por jogador a cada versão (16/11) */}
       {/* a chave vem do login no aparelho: aparece mesmo com o servidor de jogo fora do ar ou reiniciando (20/11) */}
-      <ChangelogPopup players={keys} onOpenAll={() => setScreen('feedback')} onClosed={() => setChangelogClosed(true)} />
+      {/* quem nunca jogou não tem o que mudou para ler: as duas janelas ficam para a visita seguinte (29/12) */}
+      {!firstTime && <ChangelogPopup players={keys} onOpenAll={() => setScreen('feedback')} onClosed={() => setChangelogClosed(true)} />}
       {/* convite para o Discord: uma vez no aparelho, depois das novidades (21/11) */}
-      <DiscordInvite ready={changelogClosed || !changelogPending(keys)} />
+      <DiscordInvite ready={!firstTime && (changelogClosed || !changelogPending(keys))} />
       {/* o globo fica à direita (GlobeBackdrop "hero"); o degradê deixa o texto legível por cima */}
       <div
         aria-hidden
@@ -209,8 +214,13 @@ export function MenuScreen() {
             Construa a economia, governe as cidades, ganhe aliados e vença a guerra num mapa vivo, da Guerra Fria ao futuro próximo.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3 [@media(max-height:520px)]:mt-3">
-            <button className="btn btn-primary btn-hero menu-cta" disabled={!aiReady} title={aiReady ? undefined : offlineHint} onClick={() => void create('vs_ai')}>
-              <Play size={20} aria-hidden /> Jogar contra a IA
+            {firstTime && (
+              <button className="btn btn-primary btn-hero menu-cta" disabled={!aiReady} title={aiReady ? undefined : offlineHint} onClick={() => void create('skirmish')}>
+                <Swords size={20} aria-hidden /> Batalha Rápida
+              </button>
+            )}
+            <button className={`btn btn-hero menu-cta ${firstTime ? '' : 'btn-primary'}`} disabled={!aiReady} title={aiReady ? undefined : offlineHint} onClick={() => void create('vs_ai')}>
+              <Play size={firstTime ? 18 : 20} aria-hidden /> Jogar contra a IA
             </button>
             <button className="btn btn-hero menu-cta" disabled={!online} title={offlineHint} onClick={() => {
                 void ensureRemote();
@@ -229,8 +239,8 @@ export function MenuScreen() {
               }}
             >
               <GraduationCap size={16} className="text-brass-400" aria-hidden />
-              <span className="min-w-[180px] flex-1 text-sm text-ink-200">{fresh ? 'Primeira vez no comando? Entre numa batalha já montada, de menos de 10 minutos.' : 'Primeira vez no comando? Um tutorial narrado de uns 15 minutos.'}</span>
-              {fresh && (
+              <span className="min-w-[180px] flex-1 text-sm text-ink-200">{firstTime ? 'Primeira vez no comando? Comece pela Batalha Rápida: base e tropas prontas, menos de 10 minutos.' : fresh ? 'Primeira vez no comando? Entre numa batalha já montada, de menos de 10 minutos.' : 'Primeira vez no comando? Um tutorial narrado de uns 15 minutos.'}</span>
+              {fresh && !firstTime && (
                 <button className="btn btn-primary min-h-8 px-3 text-xs" disabled={!aiReady} title={aiReady ? undefined : offlineHint} onClick={() => void create('skirmish')}>
                   Entrar na batalha
                 </button>

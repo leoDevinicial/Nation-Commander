@@ -5,7 +5,7 @@ import { lotStrideOf } from './render/ZoneLayers.ts';
 import * as THREE from 'three';
 import type { GameSpeed, MatchStartInfo, ServerMessage } from '../../shared/protocol.ts';
 import type { Command, SandboxToggle } from '../../shared/sim/commands.ts';
-import { BUILDINGS, sizeOf, sizeIn, CITIZEN, CITY, REPAIR, MILITARY_RESEARCH, MILITARY_RESEARCH_IDS, RECRUIT, RESOURCE_TYPES, OFFSHORE, ROAD, HIGHWAY, TUNNEL_TERRAIN, SERVICES, TICK_RATE, UNITS, emptyStockpile, type BuildingType, type MilitaryResearchId, type Terrain, type UnitType } from '../../shared/sim/config.ts';
+import { BUILDINGS, sizeOf, sizeIn, CITIZEN, CITY, REPAIR, MILITARY_RESEARCH, MILITARY_RESEARCH_IDS, RECRUIT, RESOURCE_TYPES, OFFSHORE, ROAD, HIGHWAY, TUNNEL_TERRAIN, SERVICES, TICK_RATE, UNITS, emptyStockpile, type BuildingType, type MilitaryResearchId, type Terrain, type UnitType, buildingCost, type Cost, type Stockpile } from '../../shared/sim/config.ts';
 import { waterField } from './render/water/WaterField.ts';
 import { FoamField } from './render/water/FoamField.ts';
 import { DepthCharges } from './render/water/DepthCharges.ts';
@@ -63,7 +63,7 @@ import { combineEffects } from '../../shared/strategic/technologies.ts';
 import { useNationalStore } from '../state/useNationalStore.ts';
 import { atPeaceWith, withoutWar } from '../lib/peace.ts';
 import { TREASURY } from '../../shared/strategic/treasury.ts';
-import { Terrain as T } from '../../shared/sim/config.ts';
+import { Terrain as T} from '../../shared/sim/config.ts';
 import { MineLayer } from './render/MineLayer.ts';
 import { RoadPreview } from './render/RoadPreview.ts';
 import { PowerGridLayer } from './render/PowerGridLayer.ts';
@@ -194,6 +194,9 @@ interface TrackedBuilding {
 
 /** Prazo da tela de carregamento depois do primeiro quadro desenhado (em tempo de quadro): o que faltar termina com a cena à vista (28/12). */
 const OPEN_LIMIT_MS = 4000;
+/** Objetivos da primeira partida: até onde procurar lugar em volta do QG (células), sem contar o preço. */
+const GOAL_REACH = 18;
+const RICH = Object.fromEntries(RESOURCE_TYPES.map((r) => [r, Infinity])) as Stockpile;
 
 const HUD_INTERVAL_MS = 150;
 /** Com o dedo movendo o mapa, os painéis esperam mais: ninguém os lê nessa hora. */
@@ -5504,6 +5507,59 @@ export class GameRuntime {
     this.cameraCtl.lookAt(x, y);
   }
 
+  /** O que os objetivos da primeira partida olham (29/12): prédios próprios, recursos e o custo da próxima obra. */
+  goalState(): { own: { type: BuildingType; progress: number }[]; resources: Stockpile | null; costOf: (type: BuildingType) => Cost } | null {
+    const s = this.snapshot;
+    if (!s) return null;
+    const own = s.buildings.filter((b) => b.owner === this.mySlot);
+    return { own, resources: s.players.find((p) => p.slot === this.mySlot)?.resources ?? null, costOf: (type) => buildingCost(type, own.filter((b) => b.type === type).length) };
+  }
+
+  private cellAt(type: BuildingType, p: { x: number; y: number }): Cell {
+    const half = sizeIn(type, this.isEpoch) / 2;
+    return { cx: Math.round(p.x / this.map.cellSize - half), cy: Math.round(p.y / this.map.cellSize - half) };
+  }
+
+  /** O lugar sugerido ainda serve (sem contar o preço)? */
+  siteOk(type: BuildingType, p: { x: number; y: number }): boolean {
+    return !!this.snapshot && this.localPlacementError(type, this.cellAt(type, p), RICH) === null;
+  }
+
+  /** Bom lugar perto do QG para uma obra (centro, em unidades de mundo): com luz ao alcance ou com o terreno que ela explora. */
+  goalSite(type: BuildingType): { x: number; y: number } | null {
+    const hq = this.snapshot?.buildings.find((b) => b.owner === this.mySlot && b.type === 'hq');
+    if (!hq) return null;
+    const size = sizeIn(type, this.isEpoch);
+    const W = this.map.width;
+    const mid = (sizeOf(hq) - size) / 2;
+    const cells: { c: Cell; d: number }[] = [];
+    for (let dy = -GOAL_REACH; dy <= GOAL_REACH; dy++)
+      for (let dx = -GOAL_REACH; dx <= GOAL_REACH; dx++) {
+        const c = { cx: hq.cx + dx, cy: hq.cy + dy };
+        if (c.cx < 0 || c.cy < 0 || c.cx >= W || c.cy >= this.map.height || this.territory[c.cy * W + c.cx] !== this.mySlot) continue;
+        cells.push({ c, d: Math.hypot(dx - mid, dy - mid) });
+      }
+    cells.sort((a, b) => a.d - b.d);
+    const g = BUILDINGS[type].gather;
+    const list = this.placementBuildings();
+    const claimed = claimedBy(list, type);
+    const mine = (i: number) => this.territory[i] === this.mySlot;
+    let best: Cell | null = null;
+    let most = 0;
+    let tries = 0;
+    for (const { c } of cells) {
+      // o primeiro terreno que enche o prédio de trabalho já serve; senão, o melhor dos mais próximos
+      if (best && (!g || g.terrain === null || most >= g.maxCells || tries >= 40)) break;
+      const near = g && g.terrain !== null ? claimableCells(this.map, type, c, claimed, mine).length : 1;
+      if (near <= most || this.localPlacementError(type, c, RICH) !== null) continue;
+      tries++;
+      best = c;
+      most = near;
+    }
+    const cs = this.map.cellSize;
+    return best && { x: (best.cx + size / 2) * cs, y: (best.cy + size / 2) * cs };
+  }
+
   private animateTutorialMarks(): void {
     if (!this.tutorialMarks.length) return;
     const t = performance.now() / 1000;
@@ -7070,7 +7126,7 @@ export class GameRuntime {
     this.scene.add(this.powerArea);
   }
 
-  private localPlacementError(type: BuildingType, cell: Cell): string | null {
+  private localPlacementError(type: BuildingType, cell: Cell, resources?: Stockpile): string | null {
     const s = this.snapshot!;
     const me = s.players.find((p) => p.slot === this.mySlot);
     return placementError(
@@ -7086,7 +7142,7 @@ export class GameRuntime {
         ...(BUILDINGS[type].offshore && this.shipNearCell(cell) ? { offshoreOk: () => true } : {}),
         buildings: this.placementBuildings(),
         units: [...this.units.values()].map((t) => ({ type: t.snap.type, pos: { x: t.visual.renderPos.x, y: t.visual.renderPos.y } })),
-        resources: me?.resources ?? emptyStockpile(),
+        resources: resources ?? me?.resources ?? emptyStockpile(),
         territory: this.territory,
         // obstáculos perto de um engenheiro próprio: fora do território (a guerra o servidor confere)
         ...(BUILDINGS[type].engineerOutside && this.engineerNearCell(cell) ? { outsideOk: () => true } : {}),

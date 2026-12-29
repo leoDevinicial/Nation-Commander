@@ -47,6 +47,7 @@ import { VICTORY } from '../../../shared/sim/config.ts';
 import { greatWarOf } from '../../../shared/data/greatWar.ts';
 import { countryReference } from '../../../shared/strategic/reference.ts';
 import type { RoomInfo } from '../../../shared/protocol.ts';
+import { takeEasy } from '../../lib/firstGoals.ts';
 import { gameClient } from '../../net/client.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { factionColor } from '../../game/factions.ts';
@@ -153,6 +154,11 @@ export function LobbyScreen() {
   const [tab, setTab] = useState<'nations' | 'ops' | 'chat'>('nations');
   const [seenChat, setSeenChat] = useState(-1);
   const [open, setOpen] = useState<number | null>(null);
+  // quem está começando joga no Fácil (29/12): só na sala que o próprio menu acabou de criar, e dá para trocar aqui
+  const own = !!room && room.mode === 'vs_ai' && room.hostUserId === me?.id;
+  useEffect(() => {
+    if (own && takeEasy()) gameClient.send({ t: 'set_difficulty', difficulty: 'easy' });
+  }, [own]);
   if (!room || !me) return null;
 
   // torneio diário (07/12): ninguém é anfitrião de verdade; o servidor completa com bots e começa no horário

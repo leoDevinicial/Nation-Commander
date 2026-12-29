@@ -20,6 +20,8 @@ import { TopBar } from '../hud/TopBar.tsx';
 import { TouchToolbar } from '../hud/TouchToolbar.tsx';
 import { RouteInspector } from '../hud/RouteInspector.tsx';
 import { UpgradePanel } from '../hud/UpgradePanel.tsx';
+import { FirstGoals } from '../hud/FirstGoals.tsx';
+import { useGoalsShown } from '../../lib/firstGoals.ts';
 import { SkirmishOverlay } from '../hud/SkirmishOverlay.tsx';
 import { TutorialOverlay } from '../hud/TutorialOverlay.tsx';
 import { GlobePanel } from '../geo/GlobePanel.tsx';
@@ -95,6 +97,7 @@ export function GameScreen() {
   const setNationalOpen = useNationalStore((s) => s.setPanelOpen);
   const nationalTab = useNationalStore((s) => s.panelTab);
   const touchUi = useHudStore((s) => s.touchUi);
+  const goalsShown = useGoalsShown((s) => s.on);
   const globeOpen = useNationalStore((s) => s.globeOpen);
   const epoch = useEpoch();
   const turning = useTurnStore((s) => s.phase !== null);
@@ -428,7 +431,7 @@ export function GameScreen() {
             </Suspense>
           )}
           {match.mode !== 'tutorial' && match.mode !== 'skirmish' && <MatchPaper epoch={epoch} quiet={globeOpen || nationalOpen || battleActive || turning || matchEnd !== null} />}
-          <EventLog low={match.mode === 'skirmish'} />
+          <EventLog low={match.mode === 'skirmish' || goalsShown} />
           <WorldAlerts />
           <SuspendVote />
           {!globeOpen && (
@@ -502,6 +505,7 @@ export function GameScreen() {
           )}
           {open && match.mode === 'tutorial' && !matchEnd && !battleActive && <TutorialOverlay runtime={runtime} />}
           {open && match.mode === 'skirmish' && !matchEnd && !battleActive && <SkirmishOverlay runtime={runtime} />}
+          {open && match.mode === 'vs_ai' && !matchEnd && !battleActive && !globeOpen && !nationalOpen && <FirstGoals runtime={runtime} />}
           {menuOpen && !matchEnd && <PauseMenu runtime={runtime} onClose={() => setMenuOpen(false)} />}
         </>
       )}

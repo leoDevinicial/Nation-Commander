@@ -6,6 +6,7 @@ import { useSettingsStore } from '../state/useSettingsStore.ts';
 import { GAME_VERSION } from '../../shared/version.ts';
 import type { DiagContext, PlayDetail } from '../../shared/kap/telemetry.ts';
 import { FrameMeter } from './frameMeter.ts';
+import { goalStep } from './firstGoals.ts';
 import { Journey, stepOf, Trail } from './kapTrail.ts';
 import { forgetStop, noteStop } from './stopAsk.ts';
 import { useHudStore } from '../state/useHudStore.ts';
@@ -112,7 +113,7 @@ function whereNow(): string {
                 : 'nada aberto';
   const fight = useSkirmishStore.getState().view;
   if (fight) return `${place}, batalha ${fight.phase} ${fight.wave}/${fight.waves}`;
-  return tut ? `${place}, tutorial ${tut.index + 1}/${tut.total}` : place;
+  return tut ? `${place}, tutorial ${tut.index + 1}/${tut.total}` : place + goalStep();
 }
 /** Quando a tela da partida foi pedida (0: não foi). */
 let gameAskedAt = 0;
