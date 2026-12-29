@@ -103,6 +103,8 @@ Ele puxa o ar para responder. Corta.
 
 ## Andamento
 - 29/12: aparência da Amanda e do medalhão prontas para aprovação. **Nada animado antes do sim do responsável.**
+- 29/12: rosto da Amanda refeito a pedido, nem quadrado nem oval: afina da maçã do rosto ao queixo, testa mais baixa, boca com forma, sobrancelha mais fina. Não pode lembrar nenhuma
+  atriz real. A foto do medalhão foi refeita com o rosto novo (`monta-foto`, `foto`, `aberto`); a aprovar.
 - 29/12: cenas 3 (caminhão) e 4 (pátio de armas) escritas a pedido, com o Karl; a STG 44 segue em primeira prova.
 - Karl aprovado em 29/12 (rosto e voz), e é ele o homem da ponte que para de responder na cena 6. É por ele que o Alarcón vai, sem ninguém dizer.
 - Falta: mãos, Alarcón, Henderson e Wùfēi nesta qualidade, os outros soldados (sem fala), QG, pátio, sala de rádio, linha de frente, abrigo, sons, montagem.

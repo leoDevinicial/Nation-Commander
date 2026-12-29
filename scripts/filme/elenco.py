@@ -7,19 +7,19 @@ ELENCO = {
     'amanda': dict(
         sexo='female', idade=43, origem={'caucasian': 1}, musculo=.45, peso=.5,
         formas={
-            'head/head-oval': .45, 'head/head-rectangular': .08, 'head/head-scale-vert-incr': .1, 'head/head-fat-decr': .22,
+            'head/head-invertedtriangular': .42, 'head/head-oval': .12, 'head/head-fat-decr': .38, 'head/head-scale-horiz-decr': .16,
             'nose/nose-hump-incr': .16, 'nose/nose-scale-vert-incr': .15, 'nose/nose-width2-incr': .06, 'nose/nose-point-down': .1, 'nose/nose-volume-incr': .1,
-            'mouth/mouth-scale-horiz-incr': .15, 'mouth/mouth-lowerlip-volume-incr': .1, 'mouth/mouth-angles-up': .15,
-            'chin/chin-prominent-incr': .08,
-            'forehead/forehead-scale-vert-incr': .1, 'eyebrows/eyebrows-trans-down': .1,
-            **par('eyes/*-eye-bag-incr', .36, .28), **par('eyes/*-eye-corner1-down', .2, .3), **par('eyes/*-eye-eyefold-up', .2, .25), **par('eyes/*-eye-height2-incr', .35, .4), **par('eyes/*-eye-scale-decr', .06),
-            **par('cheek/*-cheek-bones-incr', .2, .15), **par('cheek/*-cheek-volume-decr', .32, .26), **par('ears/*-ear-lobe-incr', .2),
+            'mouth/mouth-scale-horiz-incr': .1, 'mouth/mouth-lowerlip-volume-incr': .38, 'mouth/mouth-upperlip-volume-incr': .3, 'mouth/mouth-cupidsbow-incr': .3, 'mouth/mouth-angles-up': .15,
+            'chin/chin-prominent-incr': .14, 'chin/chin-width-decr': .38, 'chin/chin-bones-decr': .3, 'chin/chin-height-decr': .1,
+            'forehead/forehead-scale-vert-decr': .22, 'eyebrows/eyebrows-angle-up': .15,
+            **par('eyes/*-eye-bag-incr', .36, .28), **par('eyes/*-eye-corner1-down', .2, .3), **par('eyes/*-eye-eyefold-up', .2, .25), **par('eyes/*-eye-height2-incr', .35, .4), **par('eyes/*-eye-scale-incr', .1), **par('eyes/*-eye-trans-in', .22),
+            **par('cheek/*-cheek-bones-incr', .42, .36), **par('cheek/*-cheek-volume-decr', .36, .30), **par('ears/*-ear-lobe-incr', .2),
             'asym/asym-nose-1-r': .3, 'asym/asym-mouth-1-l': .35, 'asym/asym-brown-1-r': .2, 'asym/asym-jaw-1-r': .25, 'asym/asym-eye-3-l': .25,
         },
         # cara em repouso: cansada, sem tristeza de novela
-        cara={'browInnerUp': .08, 'eyeSquintLeft': .06, 'eyeSquintRight': .04, 'eyeWideLeft': .12, 'eyeWideRight': .14, 'mouthPressLeft': .06},
+        cara={'browInnerUp': .08, 'eyeSquintLeft': .06, 'eyeSquintRight': .04, 'eyeWideLeft': .02, 'eyeWideRight': .04, 'mouthPressLeft': .06},
         pele=dict(velho=.46, semente=12, torto=.4, tom=[.62, .445, .355], labio=[.46, .235, .195], fio=[.34, .235, .17], raiz=[.17, .11, .08], corado=.8, vasos=.3, sardas=.42, olheira=.40, cenho=.5,
-                  testa=7.97, entrada=.04, grossa=.95, firme=.1, pintas=[(.245, 6.77, .013), (-.44, 6.98, .010)]),
+                  testa=7.88, entrada=.0, grossa=.78, firme=.1, pintas=[(.245, 6.77, .013), (-.44, 6.98, .010)]),
         olhos=dict(cor=[.115, .135, .105], borda=[.05, .065, .06], cansaco=.55),
         cabelo=dict(melanina=.66, vermelho=.45, brancos=.03)),
     # Karl Mckanne, 32: 1,82 m, esguio sem ser magro. Escocês: rosto comprido e ossudo, testa que faz sombra no olho, nariz alto que já quebrou uma vez, queixo com furo, boca que já vem com a piada pronta de um lado só.
@@ -46,5 +46,5 @@ ELENCO = {
 }
 _A = ELENCO['amanda']
 # a foto do medalhão: dez anos antes, molhada de chuva, pega no meio de uma risada. A foto que ela detesta
-ELENCO['amanda-foto'] = {**_A, 'idade': 34, 'formas': {**_A['formas'], 'head/head-fat-decr': .6, 'cheek/l-cheek-volume-decr': .7, 'cheek/r-cheek-volume-decr': .62, 'mouth/mouth-angles-up': .6, 'mouth/mouth-upperlip-volume-incr': .55, 'mouth/mouth-lowerlip-volume-incr': .3}, 'pele': {**_A['pele'], 'velho': .22, 'olheira': .2, 'cenho': .3},
-    'cara': {'mouthSmileLeft': .74, 'mouthSmileRight': .60, 'jawOpen': .30, 'mouthUpperUpLeft': .10, 'mouthUpperUpRight': .04, 'eyeSquintLeft': .30, 'eyeSquintRight': .36, 'cheekSquintLeft': .42, 'cheekSquintRight': .5, 'browInnerUp': .25}}
+ELENCO['amanda-foto'] = {**_A, 'idade': 34, 'formas': {**_A['formas'], 'head/head-fat-decr': .5, 'cheek/l-cheek-volume-decr': .5, 'cheek/r-cheek-volume-decr': .44, 'mouth/mouth-angles-up': .6, 'mouth/mouth-cupidsbow-incr': 0, 'mouth/mouth-upperlip-volume-incr': .12, 'mouth/mouth-lowerlip-volume-incr': .2}, 'pele': {**_A['pele'], 'velho': .22, 'olheira': .2, 'cenho': .3},
+    'cara': {'mouthSmileLeft': .74, 'mouthSmileRight': .60, 'jawOpen': .22, 'mouthUpperUpLeft': .10, 'mouthUpperUpRight': .04, 'eyeSquintLeft': .30, 'eyeSquintRight': .36, 'cheekSquintLeft': .42, 'cheekSquintRight': .5, 'browInnerUp': .25}}
