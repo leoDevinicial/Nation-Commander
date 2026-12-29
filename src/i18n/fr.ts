@@ -4621,6 +4621,7 @@ export const FR: Dict = {
   "Na Segunda Guerra": "Pendant la Seconde Guerre",
   "Na Primeira Guerra": "Pendant la Première Guerre",
   "Este é o seu país.": "Voici votre pays.",
+  "Esta é sua nação.": "Voici votre nation.",
   "Fora desta partida.": "Hors de cette partie.",
   "Relações diplomáticas": "Relations diplomatiques",
   "Campo de batalha": "Champ de bataille",

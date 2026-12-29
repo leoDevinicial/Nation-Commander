@@ -21,7 +21,7 @@ const MORENO: Speaker = { name: 'Sargento Moreno', post: 'Linha de frente' };
 export const SCENE_SPEAKER: Partial<Record<SceneShot, Speaker>> = { greet: VIDAL, alarm: LIN, post: MORENO };
 export const stepSpeaker = (step: OpeningStep, lang: Lang): Speaker => (step === 'stand' ? LIN : step === 'order' && lang === 'fr' ? MORENO : VIDAL);
 
-/** Segundo em que acaba o cumprimento e começa "Este é o seu país.": é ali que a imagem corta para a capital. */
+/** Segundo em que acaba o cumprimento e começa "Esta é sua nação.": é ali que a imagem corta para a capital. */
 const WELCOME: Record<Lang, number> = { pt: 1.74, en: 1.43, es: 1.63, fr: 1.36 };
 /** Duração das outras duas falas da cena. */
 const WAR: Record<Lang, number> = { pt: 2.19, en: 1.78, es: 1.71, fr: 2.08 };

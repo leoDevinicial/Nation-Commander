@@ -28,7 +28,7 @@ const ORDERS: readonly OpeningStep[] = OPENING_STEPS.filter((s) => s !== 'scene'
 /** `cue`: a legenda espera a voz. */
 const SHOTS: { id: SceneShot; line: string; cue?: number }[] = [
   { id: 'greet', line: 'Comandante, bem-vindo.', cue: SCENE_CUE.greet },
-  { id: 'home', line: 'Este é o seu país.' },
+  { id: 'home', line: 'Esta é sua nação.' },
   { id: 'alarm', line: 'Declararam guerra contra nós!', cue: SCENE_CUE.alarm },
   { id: 'enemy', line: '' },
   { id: 'post', line: 'Unidade pronta para o combate. Às ordens, comandante.', cue: SCENE_CUE.post },

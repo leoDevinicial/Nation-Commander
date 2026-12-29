@@ -4377,6 +4377,7 @@ export const ES: Dict = {
   "Na Segunda Guerra": "En la Segunda Guerra",
   "Na Primeira Guerra": "En la Primera Guerra",
   "Este é o seu país.": "Este es su país.",
+  "Esta é sua nação.": "Esta es su nación.",
   "Fora desta partida.": "Fuera de esta partida.",
   "Relações diplomáticas": "Relaciones diplomáticas",
   "Campo de batalha": "Campo de batalla",
