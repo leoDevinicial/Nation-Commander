@@ -12,7 +12,7 @@ Sons: a A(ã) e E(é, ẽ) i I(ĩ) o O(ó) u y(u francês) 2(eu francês) | m, p
 import ctypes as C, json, re, subprocess, sys
 import numpy as np
 
-SR, HOP = 22050, 0.01
+SR, HOP = 24000, 0.01
 SAY = {
     'pt': {
         'abertura-bemvindo': 'komAntAtSi | peInvIntu | Esta E sua nasAw',
@@ -79,6 +79,8 @@ LOOK = {
     'm': (0.6, 0.0, 0.95, None), 'p': (0.3, 0.1, 0.7, None), 'f': (0.4, 0.55, 0.4, None), 't': (0.4, 0.35, 0.6, None), 'n': (0.65, 0.05, 0.9, None), 's': (0.5, 1.0, 0.05, None),
     'S': (0.6, 0.85, 0.05, None), 'k': (0.4, 0.3, 0.5, None), 'r': (0.65, 0.2, 0.6, None), 'v': (0.55, 0.15, 0.8, None), 'T': (0.45, 0.4, 0.6, None), 'w': (0.75, 0.05, 0.8, 0.08), 'j': (0.75, 0.2, 0.8, 0.95), '|': (0.0, 0.2, 0.4, None),
 }
+# quanto a voz passa pela boca aberta (faixa de 450 a 1300 Hz) em cada som: fechado, a faixa some
+OPEN = dict(zip('aAEeiIOo2uUymptnkrwjfvTsS|', (1, 0.85, 0.9, 0.62, 0.35, 0.42, 0.95, 0.7, 0.6, 0.4, 0.45, 0.3, 0.15, 0.0, 0.12, 0.25, 0.18, 0.5, 0.45, 0.4, 0.05, 0.3, 0.1, 0.0, 0.05, 0.0)))
 DUR = {'v': (0.095, 0.045), 'c': (0.065, 0.03), 'p': (0.07, 0.03), 's': (0.09, 0.035), '|': (0.3, 0.4)}
 
 
@@ -100,7 +102,12 @@ def features(path: str):
     m = (f > 750) & (f < 3000)
     cen = (S[:, m] * f[m]).sum(1) / S[:, m].sum(1)
     sharp = np.clip((cen - 1000) / 1100, 0, 1)
-    return np.stack([force, hiss, low, sharp], 1), len(x) / SR, x
+    o = 10 * np.log10(band(450, 1300))
+    # comparada com a sílaba forte vizinha: no fim da frase a voz baixa, mas a boca segue articulando
+    top = np.percentile(o, 97)
+    near = np.array([o[max(0, i - 45) : i + 46].max() for i in range(T)])
+    opened = np.clip((o - (np.clip(near, top - 12, top) - 28)) / 28, 0, 1)
+    return np.stack([force, hiss, low, sharp, opened], 1), len(x) / SR, x
 
 
 class Event(C.Structure):
@@ -230,6 +237,7 @@ def align(P: list[str], F: np.ndarray, near: list[float | None], first: dict[int
         for k, v in enumerate(LOOK[p]):
             if v is not None:
                 cost[i] += W[k] * (F[:, k] - v) ** 2 * (1 if k < 3 or p in VOWELS + 'wj' else 0)
+        cost[i] += 3.2 * (F[:, 4] - OPEN[p]) ** 2
         if p == '|':
             cost[i] *= 1.6
     C = np.concatenate([np.zeros((len(P), 1)), np.cumsum(cost, 1)], 1)
@@ -290,14 +298,17 @@ def main() -> None:
             at = ','.join(str(round((b - (seg[i - 1][1] if i else 0)) * 100)) for i, (_, b, _) in enumerate(seg))
             e = F[:, 0]
             force = ''.join(b36[int(round(float(e[i : i + 4].mean()) * 35))] for i in range(0, len(e), 4))
-            rows.append(f"    '{cid}': {{ secs: {dur:.2f}, sounds: '{sounds}', gaps: [{at}], force: '{force}' }},")
+            # abertura medida na voz, a cada 20 ms: é ela que manda no queixo
+            g = np.convolve(np.pad(F[:, 4], 4, 'edge'), np.exp(-0.5 * (np.arange(-4, 5) / 1.6) ** 2) / 4.01, 'valid')
+            opened = ''.join(b36[int(round(min(1.0, float(v)) * 35))] for v in g[::2])
+            rows.append(f"    '{cid}': {{ secs: {dur:.2f}, sounds: '{sounds}', gaps: [{at}], force: '{force}', open: '{opened}' }},")
         rows.append('  },')
     if dips:
         print(f'{len(dips)} lábios fechados, {sum(d < 0 for d in dips)} em queda de voz, média {np.mean(dips):.3f}')
     open('src/game/render/aide/lips.ts', 'w', encoding='utf8').write(
         "/** Gerado por `scripts/labios.py`: não editar. Sons de cada fala da abertura e quando saem. */\n"
         'export interface Lips {\n  secs: number;\n  /** Um som por letra (a lista está no script); `_` é silêncio. */\n  sounds: string;\n'
-        '  /** Centésimos de segundo entre o começo de um som e o do anterior. */\n  gaps: number[];\n  /** Força da voz a cada 40 ms, de 0 a z. */\n  force: string;\n}\n\n'
+        '  /** Centésimos de segundo entre o começo de um som e o do anterior. */\n  gaps: number[];\n  /** Força da voz a cada 40 ms, de 0 a z. */\n  force: string;\n  /** Quanto a boca está aberta, medido na própria voz, a cada 20 ms. */\n  open: string;\n}\n\n'
         '// prettier-ignore\nexport const LIPS: Record<string, Record<string, Lips>> = {\n' + '\n'.join(rows) + '\n};\n')
 
 

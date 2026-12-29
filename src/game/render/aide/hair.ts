@@ -3,40 +3,109 @@ import * as THREE from 'three';
 import type { HairLot, PersonData } from './head.ts';
 
 /** Quantos fios saem de cada um gravado. */
-const CLUMP: Record<string, number> = { cabelo: 6, bigode: 3, sobrancelha: 2, barba: 1, cilio: 1 };
+const CLUMP: Record<string, number> = {
+  cabelo: 6,
+  bigode: 3,
+  sobrancelha: 2,
+  barba: 1,
+  cilio: 1,
+};
 const hash = (n: number): number => {
   const x = Math.sin(n * 91.345 + 47.853) * 47453.5453;
   return x - Math.floor(x);
 };
 
+/** Alarga o fio de frente para quem olha (a câmera ou, na sombra, a lâmpada). */
+const WIDEN = /* glsl */ `
+	vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );
+	vec3 hairT = normalize( mat3( modelViewMatrix ) * aAlong );`;
+
+/**
+ * A luz no fio, e não numa chapa: cada fio é um cilindro. O primeiro brilho é a luz que bate por fora e sai da cor da lâmpada; o segundo entrou,
+ * bateu no fundo e saiu mais largo, mais perto da ponta e da cor do cabelo; contra a luz, o fio deixa passar. Nenhum dos três é um reflexo liso.
+ */
+const STRAND = /* glsl */ `#include <lights_physical_pars_fragment>
+varying vec3 vHairT; varying vec3 vHeadN; varying vec2 vLook;
+void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+	vec3 T = normalize( vHairT );
+	vec3 L = directLight.direction;
+	float tl = clamp( dot( T, L ), - 1.0, 1.0 ), tv = clamp( dot( T, geometryViewDir ), - 1.0, 1.0 );
+	float cl = sqrt( 1.0 - tl * tl );
+	float bend = asin( tl ) + asin( tv ) + ( vLook.y - 0.5 ) * 0.16;
+	vec3 lp = L - T * tl, vp = geometryViewDir - T * tv;
+	float around = dot( lp, vp ) / max( 1e-4, length( lp ) * length( vp ) );
+	float face = dot( normalize( vHeadN ), L );
+	float lit = smoothstep( - 0.3, 0.8, face );
+	vec3 tint = material.diffuseColor;
+	reflectedLight.directDiffuse += directLight.color * tint * RECIPROCAL_PI * lit * ( 0.3 + 0.7 * cl );
+	float outer = exp( - pow( ( bend + 0.07 ) / 0.13, 2.0 ) ) * sqrt( max( 0.0, 0.5 + 0.5 * around ) );
+	float inner = exp( - pow( ( bend - 0.15 ) / 0.26, 2.0 ) ) * ( 0.35 + 0.65 * max( 0.0, around ) );
+	float through = exp( - pow( bend / 0.4, 2.0 ) ) * pow( max( 0.0, - around ), 5.0 ) * smoothstep( - 0.9, 0.15, face );
+	float tip = smoothstep( 0.05, 0.5, vLook.x );
+	reflectedLight.directSpecular += directLight.color * cl * tip * ( vec3( 0.022 ) * outer * lit + sqrt( tint ) * tint * 0.26 * inner * lit + sqrt( tint ) * 0.045 * through );
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Hair`;
+
 /** `fine`: fio solto na pele (sobrancelha, cílio, barba); mais fino que um ponto da tela, fica transparente em vez de serrilhar. */
 function material(fine: boolean, wide: { value: number }, pixel: { value: number }): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.4, side: THREE.DoubleSide, transparent: fine, depthWrite: !fine });
+  const m = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.9,
+    envMapIntensity: 0.55,
+    side: THREE.DoubleSide,
+    transparent: fine,
+    depthWrite: !fine,
+    alphaToCoverage: !fine,
+  });
   m.onBeforeCompile = (s) => {
     s.uniforms.uWide = wide;
     s.uniforms.uPixel = pixel;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aAlong;\nattribute float aSide;\nuniform float uWide;\nuniform float uPixel;\nvarying float vThin;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec3 aAlong;\nattribute float aSide;\nattribute vec2 aLook;\nuniform float uWide;\nuniform float uPixel;\nvarying float vThin;\nvarying vec3 vHairT;\nvarying vec3 vHeadN;\nvarying vec2 vLook;',
+      )
       .replace(
         '#include <project_vertex>',
-        /* glsl */ `
-	vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );
-	vec3 hairT = normalize( normalMatrix * aAlong );
+        /* glsl */ `${WIDEN}
 	vec3 hairS = normalize( cross( hairT, normalize( - mvPosition.xyz ) ) );
 	float hairW = abs( aSide ) * uWide;
 	float hairMin = - mvPosition.z * uPixel * 0.55;
 	vThin = clamp( hairW / hairMin, 0.0, 1.0 );
 	mvPosition.xyz += hairS * sign( aSide ) * max( hairW, hairMin );
-	// arredonda o fio: a luz corre de um lado para o outro
-	vNormal = normalize( vNormal * 0.8 + hairS * sign( aSide ) * 0.55 );
+	vHairT = hairT;
+	vHeadN = vNormal;
+	vLook = aLook;
+	vNormal = normalize( vNormal + hairS * sign( aSide ) * 0.35 );
 	gl_Position = projectionMatrix * mvPosition;`,
       );
     s.fragmentShader = s.fragmentShader
       .replace('normal *= faceDirection;', '')
       .replace('#include <common>', '#include <common>\nvarying float vThin;')
-      .replace('#include <color_fragment>', `#include <color_fragment>${fine ? '\n\tdiffuseColor.a *= vThin;' : ''}`);
+      .replace('#include <lights_physical_pars_fragment>', STRAND)
+      // a ponta some aos poucos
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>\n\tdiffuseColor.a *= vThin * ${fine ? 'smoothstep( 1.05, 0.6, vLook.x )' : '( 1.0 - 0.75 * smoothstep( 0.72, 1.0, vLook.x ) )'};`,
+      );
   };
   m.customProgramCacheKey = () => (fine ? 'nc-fio-fino' : 'nc-fio');
+  return m;
+}
+
+/** O mesmo fio visto da lâmpada: o cabelo faz sombra nele mesmo e na testa. */
+function shadowMaterial(): THREE.MeshDepthMaterial {
+  const m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aAlong;\nattribute float aSide;').replace(
+      '#include <project_vertex>',
+      /* glsl */ `${WIDEN}
+	mvPosition.xyz += normalize( cross( hairT, vec3( 0.0, 0.0, 1.0 ) ) ) * sign( aSide ) * 0.0045;
+	gl_Position = projectionMatrix * mvPosition;`,
+    );
+  };
+  m.customProgramCacheKey = () => 'nc-fio-sombra';
   return m;
 }
 
@@ -46,8 +115,13 @@ export class Hair {
   private readonly wide = { value: 1 };
   private readonly pixel = { value: 0.001 };
   private readonly mats = [material(false, this.wide, this.pixel), material(true, this.wide, this.pixel)] as const;
+  private readonly shade = shadowMaterial();
   private readonly thick: { mesh: THREE.Mesh; many: number }[] = [];
-  private readonly moving: { geo: THREE.BufferGeometry; base: Float32Array; at: Uint16Array }[] = [];
+  private readonly moving: {
+    geo: THREE.BufferGeometry;
+    base: Float32Array;
+    at: Uint16Array;
+  }[] = [];
 
   constructor(who: PersonData) {
     const h = who.hair;
@@ -62,13 +136,17 @@ export class Hair {
   }
 
   private build(lot: HairLot, h: NonNullable<PersonData['hair']>, who: PersonData, s0: number, p0: number): THREE.Mesh {
-    const many = CLUMP[lot.name] ?? 1;
+    // cabelo raspado não faz mecha
+    const many = lot.points < 4 ? 1 : (CLUMP[lot.name] ?? 1);
     const n = lot.points;
     const verts = lot.strands * many * n * 2;
     const pos = new Float32Array(verts * 3);
     const along = new Float32Array(verts * 3);
     const nor = new Float32Array(verts * 3);
     const side = new Float32Array(verts);
+    const look = new Float32Array(verts * 2);
+    // mecha solta (cabelo) junta as pontas; pelo do rosto cresce cada um por si
+    const lock = lot.moves ? 0 : 0.55;
     const col = new Float32Array(verts * 3);
     const at = new Uint16Array(verts);
     const index = new Uint32Array(lot.strands * many * (n - 1) * 6);
@@ -88,29 +166,38 @@ export class Hair {
       for (let m = 0; m < many; m++) {
         let t = m * layer + s * (n - 1) * 6;
         const id = (s0 + s) * 7 + m;
-        const spread = m ? lot.width * 2.6 : 0;
+        const own = hash(id + 0.53);
+        // um ou outro fio escapa da mecha
+        const stray = !lot.moves && own > 0.95 ? 1.7 : 1;
+        const spread = m ? lot.width * 3.4 * stray : 0;
+        const thick = lot.width * (0.65 + 0.7 * hash(id + 0.17));
         const jx = (hash(id) - 0.5) * 2 * spread;
         const jy = (hash(id + 0.31) - 0.5) * 2 * spread;
         const jz = (hash(id + 0.67) - 0.5) * 2 * spread;
-        const tone = Math.min(1, Math.max(0, h.look[s0 + s]! / 255 + (hash(id + 0.9) - 0.5) * 0.5));
+        const tone = Math.min(1, Math.max(0, h.look[s0 + s]! / 255 + (hash(id + 0.9) - 0.5) * 0.3));
         for (let k = 0; k < n; k++) {
           const f = k / (n - 1);
           const a = Math.max(0, k - 1) * 3;
           const b = Math.min(n - 1, k + 1) * 3;
           c.copy(dark).lerp(light, tone * (0.75 + 0.25 * f));
-          const root = lot.moves ? 0.8 + 0.2 * f : 0.42 + 0.58 * Math.min(1, f * 2.2);
+          // junto do couro a luz quase não chega; fios de dentro da mecha, menos ainda
+          const root = lot.moves ? 0.72 + 0.28 * f : (0.3 + 0.7 * Math.min(1, f * 1.9)) * (0.78 + 0.22 * own);
+          const fan = stray > 1 ? 0.5 + 1.6 * f * f : 1 + 0.35 * f - lock * f * f * 1.4;
+          const wave = lot.moves ? 0 : Math.sin(f * 5 + own * 40) * lot.width * 0.8 * f;
           for (let e = 0; e < 2; e++) {
             const i = v * 3;
-            pos[i] = rx + pt[k * 3]! + jx * (0.6 + f);
-            pos[i + 1] = ry + pt[k * 3 + 1]! + jy * (0.6 + f);
-            pos[i + 2] = rz + pt[k * 3 + 2]! + jz * (0.6 + f);
+            pos[i] = rx + pt[k * 3]! + jx * fan + wave;
+            pos[i + 1] = ry + pt[k * 3 + 1]! + jy * fan;
+            pos[i + 2] = rz + pt[k * 3 + 2]! + jz * fan + wave;
             along[i] = pt[b]! - pt[a]!;
             along[i + 1] = pt[b + 1]! - pt[a + 1]!;
             along[i + 2] = pt[b + 2]! - pt[a + 2]!;
             nor[i] = rx / out;
             nor[i + 1] = (ry - 0.1) / out;
             nor[i + 2] = (rz + 0.75) / out;
-            side[v] = ((e ? 1 : -1) * lot.width * (k === n - 1 ? 0.12 : 1 - 0.55 * f * f)) / 2;
+            side[v] = ((e ? 1 : -1) * thick * (k === n - 1 ? 0.12 : 1 - 0.55 * f * f)) / 2;
+            look[v * 2] = f;
+            look[v * 2 + 1] = own;
             col[i] = c.r * root;
             col[i + 1] = c.g * root;
             col[i + 2] = c.b * root;
@@ -132,12 +219,24 @@ export class Hair {
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setAttribute('aAlong', new THREE.BufferAttribute(along, 3));
     g.setAttribute('aSide', new THREE.BufferAttribute(side, 1));
+    g.setAttribute('aLook', new THREE.BufferAttribute(look, 2));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 4);
     if (lot.moves) this.moving.push({ geo: g, base: pos.slice(), at });
     const fine = (lot.moves && lot.name !== 'bigode') || lot.width < 0.004;
     const mesh = new THREE.Mesh(g, this.mats[fine ? 1 : 0]);
-    if (!lot.moves && !fine) this.thick.push({ mesh, many });
+    if (!lot.moves && !fine) {
+      this.thick.push({ mesh, many });
+      // na sombra bastam duas camadas
+      mesh.castShadow = true;
+      mesh.customDepthMaterial = this.shade;
+      const full = { count: Infinity };
+      mesh.onBeforeShadow = () => {
+        full.count = g.drawRange.count;
+        g.setDrawRange(0, (index.length / many) * 2);
+      };
+      mesh.onAfterShadow = () => g.setDrawRange(0, full.count);
+    }
     if (fine) mesh.renderOrder = 2;
     mesh.receiveShadow = true;
     mesh.name = lot.name;

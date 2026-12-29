@@ -35,7 +35,10 @@ export class Person {
   private readonly inner: { smooth: Smooth; mesh: THREE.Mesh }[] = [];
   private readonly eyes: THREE.Mesh[] = [];
   private readonly hair: Hair;
-  private readonly lids = { value: new THREE.Vector3(0.36, -0.36, 0) };
+  /** Altura da beira das duas pálpebras (raios do olho) e a pupila, um por olho. */
+  private readonly lids = [new THREE.Vector3(0.36, -0.36, 0), new THREE.Vector3(0.36, -0.36, 0)];
+  /** Pontos da beira de cima e da de baixo, no meio de cada olho. */
+  private readonly edge: (readonly [number, number])[];
   private readonly wrinkle = { value: new THREE.Vector4() };
 
   static async load(who: Who, accent: string): Promise<Person> {
@@ -86,16 +89,16 @@ export class Person {
       this.skull.add(mesh);
     }
     const ball = new THREE.SphereGeometry(1, 40, 28);
-    const wet = eyeMaterial(who.iris, this.lids);
-    for (const [x, y, z, r] of who.eyes) {
-      const e = new THREE.Mesh(ball, wet);
+    this.edge = who.eyes.map((e) => lidEdge(who.rest, e));
+    who.eyes.forEach(([x, y, z, r], i) => {
+      const e = new THREE.Mesh(ball, eyeMaterial(who.iris, { value: this.lids[i]! }));
       e.position.set(x, y, z);
       e.scale.setScalar(r);
       e.receiveShadow = true;
       e.rotation.order = 'YXZ';
       this.eyes.push(e);
       this.skull.add(e);
-    }
+    });
     const cloth = gearMaterial(accent);
     for (const [name, g] of gear) {
       const mesh = new THREE.Mesh(g, cloth);
@@ -119,7 +122,7 @@ export class Person {
   }
 
   /** Expressão (0 a 1 por unidade) e para onde os olhos vão, em radianos (x para a esquerda dele, y para cima). */
-  pose(weights: Readonly<Record<string, number>>, gazeX: number, gazeY: number): void {
+  pose(weights: Readonly<Record<string, number>>, gazeX: number, gazeY: number, pupil = 0): void {
     express(this.data, this.who.rest, weights, this.points);
     for (const { smooth, mesh } of [{ smooth: this.skin, mesh: this.mesh }, ...this.inner]) {
       smooth.update(this.points);
@@ -127,16 +130,20 @@ export class Person {
       mesh.geometry.attributes.normal!.needsUpdate = true;
     }
     this.hair.follow(this.points, this.who.rest);
-    for (const e of this.eyes) e.rotation.set(-gazeY, gazeX, 0);
+    // os dois olhos se encontram em quem está na frente
+    this.eyes.forEach((e, i) => e.rotation.set(-gazeY, gazeX + (i ? 0.018 : -0.018), 0));
     const w = (k: string): number => weights[k] ?? 0;
     this.wrinkle.value.set(
       1.5 * w('browInnerUp') + 1.1 * (w('browOuterUpLeft') + w('browOuterUpRight')),
       1.3 * (w('browDownLeft') + w('browDownRight')),
       1.1 * (w('mouthSmileLeft') + w('mouthSmileRight')) + w('noseSneerLeft'),
-      0,
+      0.5 * (w('cheekSquintLeft') + w('cheekSquintRight')),
     );
-    const shut = Math.max(weights.eyeBlinkLeft ?? 0, weights.eyeBlinkRight ?? 0);
-    this.lids.value.set(0.37 - shut * 0.5 + 0.12 * (weights.eyeWideLeft ?? 0) + gazeY * 0.35, -0.36, 0);
+    // a sombra e a lágrima seguem a pálpebra de verdade, ponto a ponto
+    this.edge.forEach(([up, low], i) => {
+      const [, y, , r] = this.who.eyes[i]!;
+      this.lids[i]!.set((this.points[up * 3 + 1]! - y) / r, (this.points[low * 3 + 1]! - y) / r, pupil);
+    });
   }
 
   /** Cabelo mais leve quando o rosto aparece pequeno. */
@@ -153,5 +160,20 @@ export class Person {
       m.dispose();
     });
   }
+}
+/** Os pontos da pele que encostam no olho, bem no meio dele: o mais baixo de cima e o mais alto de baixo. */
+function lidEdge(rest: Float32Array, [x, y, z, r]: readonly [number, number, number, number]): readonly [number, number] {
+  let up = 0;
+  let low = 0;
+  let a = Infinity;
+  let b = -Infinity;
+  for (let p = 0; p < rest.length; p += 3) {
+    const dy = (rest[p + 1]! - y) / r;
+    const far = Math.hypot(rest[p]! - x, rest[p + 1]! - y, rest[p + 2]! - z) / r;
+    if (Math.abs(rest[p]! - x) > 0.22 * r || rest[p + 2]! < z + 0.6 * r || far > 1.16) continue;
+    if (dy > 0 && dy < a) [a, up] = [dy, p / 3];
+    if (dy < 0 && dy > b) [b, low] = [dy, p / 3];
+  }
+  return [up, low];
 }
 const readHeadFile = async (): Promise<HeadData> => readHead(await file('cabeca.bin'));

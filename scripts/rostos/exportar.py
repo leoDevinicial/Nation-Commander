@@ -1,5 +1,6 @@
 """Rostos da abertura: junta a malha, as expressões e a pele pintada e grava em public/rostos/.
-Uso: ANNY=<anny/data> python scripts/rostos/exportar.py [vidal,moreno,lin] [px]"""
+Uso: ANNY=<anny/data> python scripts/rostos/exportar.py [vidal,moreno,lin] [px]
+Só o cabelo e os pelos (segundos, sem Blender): ... exportar.py vidal,moreno,lin pelos"""
 import gzip, json, os, struct, sys
 import numpy as np
 from PIL import Image
@@ -7,7 +8,6 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from malha import *
 from pessoas import PESSOAS
-import bpy  # noqa: F401  (traz o mathutils)
 import pele
 import pelos
 
@@ -127,6 +127,7 @@ def i16(a, k):
 
 def sombra(X, olho):
     """Luz do ambiente que chega a cada ponto: raios contra a própria cabeça (e um ombro largo embaixo)."""
+    import bpy  # noqa: F401  (traz o mathutils)
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
     qs = [[int(vu[i, 0]) for i in q] for q in quads]; Y = X.copy()
@@ -173,11 +174,20 @@ def grava(nome, cab, corpo_b):
     open(f'{SAIDA}/{nome}.bin', 'wb').write(gzip.compress(struct.pack('<I', len(j)) + j + corpo_b, 9, mtime=0))
 
 
+def ja_feita(nome, n):
+    """A sombra que já está gravada: penteado novo não muda a cabeça."""
+    b = gzip.open(f'{SAIDA}/{nome}.bin').read(); k = 4 + struct.unpack('<I', b[:4])[0]
+    return b[k + n * 6:k + n * 7 + n % 2]
+
+
 def main():
-    os.makedirs(SAIDA, exist_ok=True); quem = (sys.argv[1] if len(sys.argv) > 1 else ','.join(PESSOAS)).split(','); px = int(sys.argv[2]) if len(sys.argv) > 2 else 1024
-    tri, dono, peso = raster(px); cabeca()
+    os.makedirs(SAIDA, exist_ok=True); quem = (sys.argv[1] if len(sys.argv) > 1 else ','.join(PESSOAS)).split(','); so = sys.argv[2:] == ['pelos']; px = int(sys.argv[2]) if len(sys.argv) > 2 and not so else 1024
+    if not so:
+        tri, dono, peso = raster(px); cabeca()
     for n in quem:
-        P = PESSOAS[n]; X, olho = montar(P); texturas(n, P, X, tri, dono, peso)
+        P = PESSOAS[n]; X, olho = montar(P)
+        if not so:
+            texturas(n, P, X, tri, dono, peso)
         # olho: esfera que melhor cabe nos pontos
         es = []
         for O in olho:
@@ -186,7 +196,7 @@ def main():
         fora = np.array([ilha(f) in ('rosto', 'pescoco') for f in corpo]); L = pelos.pentear(n, P['pele'], X, N0, tp[np.concatenate([fora, fora])], es)
         lots = [dict(name=l['nome'], strands=len(l['S']), points=l['S'].shape[1], width=l['larg'], moves=l['move']) for l in L]
         raiz = np.concatenate([l['R'] for l in L]).astype('<u2').tobytes(); des = b''.join(i16(l['S'] - X[l['R']][:, None], 8192) for l in L); tom = np.concatenate([(l['tom'] * 255).clip(0, 255) for l in L]).astype('u1').tobytes()
-        grava(n, dict(olhos=es, iris=P['olhos'], pelos=lots, fios=P['fios']), i16(X, 8192) + sombra(X, olho) + raiz + des + tom)
+        grava(n, dict(olhos=es, iris=P['olhos'], pelos=lots, fios=P['fios']), i16(X, 8192) + (ja_feita(n, len(X)) if so else sombra(X, olho)) + raiz + des + tom)
         print(n, X.min(0).round(2), X.max(0).round(2), np.round(es, 3).tolist(), os.path.getsize(f'{SAIDA}/{n}-cor.webp') // 1024, os.path.getsize(f'{SAIDA}/{n}-relevo.webp') // 1024, 'KB')
 
 

@@ -22,6 +22,7 @@ const SOUNDS: Record<string, Shape> = {
 };
 /** O olho aceita a boca um pouco antes do som, nunca depois. */
 const LEAD = 0.035;
+const VOWELS = 'aAeEiIoOuUy2';
 
 export interface Sound {
   at: number;
@@ -35,7 +36,11 @@ export interface Track {
   sounds: Sound[];
   /** Trechos entre pausas: começo, fim e o instante da sílaba mais forte. */
   phrases: { at: number; end: number; beat: number }[];
+  /** Sílabas fortes: instante e força (1 = a maior do trecho). É nelas que a testa e a cabeça acompanham a fala. */
+  beats: { at: number; k: number }[];
   force: (t: number) => number;
+  /** Abertura medida na voz. */
+  open: (t: number) => number;
 }
 
 export function readLips(l: Lips): Track {
@@ -46,13 +51,17 @@ export function readLips(l: Lips): Track {
     at: at[i]!,
     end: at[i + 1] ?? l.secs,
   }));
-  const power = [...l.force].map((c) => parseInt(c, 36) / 35);
-  const force = (x: number): number => {
-    const i = x / 0.04 - 0.5;
-    const a = Math.floor(i);
-    return (power[a] ?? 0) * (1 - (i - a)) + (power[a + 1] ?? 0) * (i - a);
+  const curve = (text: string, each: number, first: number) => {
+    const v = [...text].map((c) => parseInt(c, 36) / 35);
+    return (x: number): number => {
+      const i = x / each - first;
+      const a = Math.floor(i);
+      return (v[a] ?? 0) * (1 - (i - a)) + (v[a + 1] ?? 0) * (i - a);
+    };
   };
+  const force = curve(l.force, 0.04, 0.5);
   const phrases: Track['phrases'] = [];
+  const stress = new Map<Track['phrases'][number], number>();
   let best = 0;
   sounds.forEach((q, i) => {
     if (q.s === '_') return;
@@ -62,49 +71,77 @@ export function readLips(l: Lips): Track {
     }
     const p = phrases[phrases.length - 1]!;
     p.end = q.end;
-    const k = 'aAeEiIoOuUy2'.includes(q.s) ? (q.end - q.at) * force((q.at + q.end) / 2) : 0;
+    const k = VOWELS.includes(q.s) ? (q.end - q.at) * force((q.at + q.end) / 2) : 0;
     if (k > best) {
       best = k;
+      stress.set(p, k);
       p.beat = (q.at + q.end) / 2;
     }
   });
-  return { secs: l.secs, sounds, phrases, force };
+  const beats: Track['beats'] = [];
+  for (const p of phrases) {
+    const all = sounds
+      .filter((q) => q.at >= p.at && q.end <= p.end + 0.001 && VOWELS.includes(q.s))
+      .map((q) => ({
+        at: (q.at + q.end) / 2,
+        k: ((q.end - q.at) * force((q.at + q.end) / 2)) / (stress.get(p) || 1),
+      }))
+      .sort((a, b) => b.k - a.k);
+    const kept: Track['beats'] = [];
+    for (const b of all) if (b.k > 0.5 && kept.every((o) => Math.abs(o.at - b.at) > 0.32)) kept.push(b);
+    beats.push(...kept.sort((a, b) => a.at - b.at));
+  }
+  return {
+    secs: l.secs,
+    sounds,
+    phrases,
+    beats,
+    force,
+    open: curve(l.open, 0.02, 0),
+  };
 }
 
-/** Boca no segundo `t` da fala. `loud` abre mais (grito). */
+/**
+ * Boca no segundo `t` da fala. `loud` abre mais (grito). Cada parte tem o próprio tempo, como na boca de verdade: o lábio que encosta é o mais
+ * rápido e não espera ninguém; o bico se arma sílabas antes; o queixo é pesado e obedece ao que a gravação deixa ouvir.
+ */
 export function mouthAt(track: Track, t: number, loud: number, out: Mouth): Mouth {
   const at = t + LEAD;
   const sum = SUM;
   for (const k of MOUTH_KEYS) out[k] = sum[k] = 0;
-  let total = 0;
   for (const q of track.sounds) {
     if (q.end < at - 0.3) continue;
-    if (q.at > at + 0.3) break;
+    if (q.at > at + 0.35) break;
     const shape = SOUNDS[q.s] ?? SOUNDS._!;
     const half = (q.end - q.at) / 2;
-    const off = Math.max(0, Math.abs(at - (q.at + half)) - half * 0.55);
+    const d = at - (q.at + half);
+    const off = Math.max(0, Math.abs(d) - half * 0.55);
     // sons longos se espalham mais; nenhum tão pouco que a boca pule
     const reach = 0.032 + Math.min(0.05, half * 0.45);
     const w = Math.exp(-((off / reach) ** 2)) + 1e-5;
-    total += w;
+    const quick = Math.exp(-((Math.max(0, Math.abs(d) - half * 0.7) / 0.026) ** 2)) + 1e-5;
+    const early = d < 0 ? Math.exp(-((off / (reach * 1.9)) ** 2)) + 1e-5 : w;
     for (const k in shape) {
       const key = k as keyof Mouth;
       const [v, want] = shape[key]!;
-      out[key] += v * w * want;
-      sum[key] += w * want;
+      const c = (key === 'seal' || key === 'bite' ? quick : key === 'round' ? early : w) * want;
+      out[key] += v * c;
+      sum[key] += c;
     }
   }
-  if (!total) return out;
+  if (!sum.jaw) return out;
   // voz fraca, boca menor: a força da gravação manda na abertura
   const size = (0.68 + 0.42 * track.force(t)) * loud;
   for (const k of MOUTH_KEYS) out[k] = sum[k] ? out[k] / sum[k] : 0;
-  out.jaw *= size;
-  out.low *= size;
+  // o som diz a forma da boca; quanto o queixo desce, quem diz é a gravação
+  const heard = track.open(at);
+  out.jaw = (0.64 * out.jaw + 0.28 * heard) * (0.38 + 0.77 * heard) * loud;
+  out.low *= size * (0.5 + 0.5 * heard);
   out.up *= 0.5 + 0.5 * size;
   // lábio que fecha, fecha de vez
-  out.seal = ss(0.35, 0.8, out.seal);
+  out.seal = ss(0.3, 0.75, out.seal);
   out.bite = ss(0.3, 0.8, out.bite);
-  out.jaw *= 1 - 0.45 * Math.max(out.seal, out.bite);
+  out.jaw *= 1 - 0.5 * Math.max(out.seal, out.bite);
   return out;
 }
 const SUM = restMouth();
@@ -116,11 +153,13 @@ interface Pose extends Partial<Look> {
   roll?: number;
   lift?: number;
   lean?: number;
+  /** Quanto encara quem joga (1 = olho no olho); 0 olha para onde a pose manda. */
+  you?: number;
 }
-/** Quem diz cada fala, com que cara em cada trecho entre pausas e a que fica depois dela. */
+/** Quem diz cada fala e o que sente ao longo dela: em que altura da fala (0 a 1) cada momento começa, e a cara que fica depois. */
 interface Score {
   who: Who;
-  phrases: readonly Pose[];
+  beats: readonly (readonly [number, Pose])[];
   after: Pose;
   /** Força do aceno na sílaba mais forte. */
   nod: number;
@@ -128,23 +167,74 @@ interface Score {
 }
 // prettier-ignore
 export const SCORES: Record<string, Score> = {
-  // General Henderson: mede quem chegou, cumprimenta com o queixo e indica o mapa com o olhar
-  'abertura-bemvindo': { who: 'vidal', nod: 0.09, phrases: [{ browR: 0.4, lid: 1.04, pitch: 0.03 }, { frown: 0.2, yaw: 0.3, gazeX: 0.18, pitch: 0.02 }], after: { frown: 0.15, browR: 0.15 } },
-  'abertura-patrulha': { who: 'vidal', nod: 0.08, loud: 1.05, phrases: [{ frown: 0.55, browR: 0.3, lid: 1.08, lean: 0.1 }, { frown: 0.7, squint: 0.25, gazeY: -0.12, pitch: 0.07 }], after: { frown: 0.5, squint: 0.2 } },
+  // General Henderson: reconhece quem chegou, amolece um instante no "bem-vindo" e volta ao assunto
+  'abertura-bemvindo': { who: 'vidal', nod: 0.08, beats: [
+    [0, { you: 1, frown: -0.2, browR: 0.55, browL: 0.35, lid: 1.08, pitch: 0.02 }],
+    [0.25, { you: 1, frown: -0.3, smileR: 0.75, smileL: 0.52, squint: 0.35, browR: 0.2, browL: 0.1, pitch: 0.05, roll: 0.03 }],
+    [0.58, { frown: 0.25, browR: 0.2, yaw: 0.3, gazeX: 0.18, pitch: 0.02 }],
+  ], after: { you: 1, frown: 0.18, browR: 0.15, press: 0.25 } },
+  // chama a atenção, confere no mapa e volta a encarar
+  'abertura-patrulha': { who: 'vidal', nod: 0.08, loud: 1.05, beats: [
+    [0, { you: 1, frown: 0.45, browR: 0.45, browL: 0.2, lid: 1.12, lean: 0.1 }],
+    [0.37, { frown: 0.75, squint: 0.35, gazeY: -0.2, gazeX: 0.1, pitch: 0.08 }],
+    [0.74, { you: 1, frown: 0.7, squint: 0.3, lean: 0.12 }],
+  ], after: { you: 1, frown: 0.5, squint: 0.3, press: 0.4 } },
   // lê o mapa, levanta os olhos e manda
-  'abertura-atacar': { who: 'vidal', nod: 0.06, phrases: [{ frown: 0.25, gazeY: -0.24, pitch: 0.13, yaw: -0.1 }, { frown: 0.5, browR: 0.25, lean: 0.12 }], after: { frown: 0.4, browR: 0.2 } },
-  // solta o ar; o reconhecimento é um canto de boca
-  'abertura-eliminada': { who: 'vidal', nod: 0.09, phrases: [{ lid: 0.88, pitch: 0.04, lift: -0.06 }, { smileR: 0.32, squint: 0.3, browR: 0.2, pitch: 0.03 }], after: { smileR: 0.22, squint: 0.2 } },
-  'abertura-camera': { who: 'vidal', nod: 0.04, phrases: [{ browR: 0.3, yaw: 0.12 }, { gazeY: -0.18, pitch: 0.08, gazeX: -0.12 }, { frown: 0.2, browR: 0.25 }], after: { frown: 0.2, browR: 0.25 } },
-  'abertura-reforcos': { who: 'vidal', nod: 0.07, phrases: [{ frown: 0.25, yaw: -0.2, gazeX: -0.15 }, { frown: 0.45, lean: 0.06 }], after: { frown: 0.3 } },
-  'abertura-vitoria': { who: 'vidal', nod: 0.08, phrases: [{ browR: 0.3, browL: 0.15, lid: 0.94, pitch: -0.05, lift: 0.05 }, { smileR: 0.3, squint: 0.25, frown: 0.1, roll: -0.03 }], after: { smileR: 0.2, squint: 0.2, pitch: 0.03 } },
-  // Cabo Lin: acabou de ouvir no fone; custa a acreditar no que diz
-  'abertura-guerra': { who: 'lin', nod: 0.07, loud: 1.05, phrases: [{ worry: 0.8, browL: 0.3, browR: 0.45, lid: 1.14, lean: 0.16, pitch: -0.02 }], after: { worry: 0.65, lid: 1.08, frown: 0.25, gazeX: -0.06, gazeY: -0.06 } },
-  'abertura-ataque': { who: 'lin', nod: 0.08, loud: 1.05, phrases: [{ worry: 0.5, frown: 0.35, lid: 1.1, lean: 0.14 }, { worry: 0.6, frown: 0.45, lid: 1.12, lean: 0.2, pitch: 0.02 }], after: { worry: 0.45, frown: 0.4, lid: 1.05 } },
-  // Sargento Moreno: responde sem tirar o corpo da linha
-  'abertura-pronto': { who: 'moreno', nod: 0.11, phrases: [{ frown: 0.35, squint: 0.15, pitch: -0.02, yaw: 0.06 }, { frown: 0.25, squint: 0.05, browL: 0.25, pitch: 0.01 }], after: { frown: 0.3, squint: 0.15 } },
+  'abertura-atacar': { who: 'vidal', nod: 0.06, beats: [
+    [0, { frown: 0.3, gazeY: -0.26, pitch: 0.13, yaw: -0.1 }],
+    [0.34, { you: 1, frown: 0.35, browR: 0.35, lid: 1.04, lean: 0.08 }],
+    [0.78, { you: 1, frown: 0.75, squint: 0.35, lean: 0.14, pitch: 0.04 }],
+  ], after: { you: 1, frown: 0.45, squint: 0.2, press: 0.35 } },
+  // solta o ar que prendia; o reconhecimento é um canto de boca que chega aos olhos
+  'abertura-eliminada': { who: 'vidal', nod: 0.09, beats: [
+    [0, { lid: 0.9, gazeY: -0.12, pitch: 0.05, lift: -0.08, browL: 0.1, browR: 0.1 }],
+    [0.52, { you: 1, frown: -0.3, smileR: 0.85, smileL: 0.58, squint: 0.35, browR: 0.25, pitch: 0.03, roll: -0.03 }],
+  ], after: { you: 1, frown: -0.2, smileR: 0.42, smileL: 0.24, squint: 0.3 } },
+  'abertura-camera': { who: 'vidal', nod: 0.04, beats: [
+    [0, { you: 1, browR: 0.4, browL: 0.15, lid: 1.04 }],
+    [0.23, { gazeY: -0.2, pitch: 0.09, gazeX: -0.12, frown: 0.2 }],
+    [0.55, { you: 1, frown: 0.1, browR: 0.2 }],
+    [0.76, { you: 1, browR: 0.4, browL: 0.25, smileR: 0.15, roll: 0.03 }],
+  ], after: { you: 1, frown: 0.15, browR: 0.25 } },
+  'abertura-reforcos': { who: 'vidal', nod: 0.07, beats: [
+    [0, { frown: 0.35, yaw: -0.15, gazeX: -0.18, gazeY: -0.06, squint: 0.2 }],
+    [0.3, { you: 1, frown: 0.5, browR: 0.2, lean: 0.08 }],
+  ], after: { you: 1, frown: 0.35, press: 0.3 } },
+  'abertura-vitoria': { who: 'vidal', nod: 0.08, beats: [
+    [0, { you: 1, browR: 0.45, browL: 0.35, lid: 1.05, pitch: -0.05, lift: 0.06, smileR: 0.3, smileL: 0.2 }],
+    [0.38, { you: 1, frown: -0.3, smileR: 0.85, smileL: 0.62, squint: 0.35, roll: -0.03 }],
+  ], after: { you: 1, smileR: 0.32, smileL: 0.18, squint: 0.3, pitch: 0.03 } },
+  // Cabo Lin: acabou de ouvir no fone; custa a acreditar no que diz, e ao calar o olho foge
+  'abertura-guerra': { who: 'lin', nod: 0.06, loud: 1.05, beats: [
+    [0, { you: 1, worry: 0.75, browL: 0.35, browR: 0.5, lid: 1.18, lean: 0.14, pitch: -0.02, pupil: 0.5 }],
+    [0.5, { you: 1, worry: 0.95, frown: 0.45, lid: 1.1, smileL: -0.35, smileR: -0.25, lean: 0.2, chin: 0.2, pupil: 0.6 }],
+  ], after: { worry: 0.9, frown: 0.3, lid: 0.98, gazeX: -0.1, gazeY: -0.16, pitch: 0.04, press: 0.45, chin: 0.45, smileL: -0.3, smileR: -0.25, pupil: 0.5 } },
+  'abertura-ataque': { who: 'lin', nod: 0.08, loud: 1.05, beats: [
+    [0, { you: 1, worry: 0.5, frown: 0.3, browR: 0.3, lid: 1.14, lean: 0.14, pupil: 0.3 }],
+    [0.32, { you: 1, worry: 0.7, frown: 0.6, lid: 1.12, squint: 0.15, lean: 0.2, pitch: 0.02, pupil: 0.5 }],
+  ], after: { you: 1, worry: 0.6, frown: 0.45, lid: 1.05, press: 0.6, chin: 0.3, pupil: 0.3 } },
+  // Sargento Moreno: responde sem tirar o corpo da linha; na segunda frase, encara e assume
+  'abertura-pronto': { who: 'moreno', nod: 0.1, beats: [
+    [0, { you: 1, frown: 0.45, squint: 0.35, pitch: -0.02, yaw: -0.08 }],
+    [0.32, { frown: 0.5, squint: 0.45, yaw: -0.25, gazeX: -0.25, pitch: -0.01 }],
+    [0.6, { you: 1, frown: 0.2, browL: 0.35, browR: 0.2, lid: 1.04, pitch: 0.02 }],
+  ], after: { you: 1, frown: 0.35, squint: 0.2, press: 0.5, chin: 0.2, pitch: 0.03 } },
 };
-const PLAIN: Score = { who: 'vidal', phrases: [{}], after: {}, nod: 0.05 };
+const PLAIN: Score = { who: 'vidal', beats: [[0, {}]], after: {}, nod: 0.05 };
+
+/** Qual momento da fala vale agora. Quem começa perto de um trecho novo espera por ele: a cara muda na pausa, um pouco antes da palavra. */
+function moment(score: Score, track: Track, at: number): number {
+  const first = track.phrases[0]!.at;
+  const span = track.phrases[track.phrases.length - 1]!.end - first;
+  let i = 0;
+  for (let k = 1; k < score.beats.length; k++) {
+    let from = first + score.beats[k]![0] * span;
+    const near = track.phrases.reduce((a, p) => (Math.abs(p.at - from) < Math.abs(a - from) ? p.at : a), Infinity);
+    if (Math.abs(near - from) < 0.32) from = near;
+    if (at > from - 0.18) i = k;
+  }
+  return i;
+}
 
 /** Molas: vezes por segundo e quanto passam do ponto (1 = nada). A testa responde antes da cabeça. */
 const EXTRA = ['pitch', 'yaw', 'roll', 'lift', 'lean'] as const;
@@ -152,7 +242,8 @@ type Key = keyof Look | (typeof EXTRA)[number];
 const KEYS: readonly Key[] = [...LOOK_KEYS, ...EXTRA];
 // prettier-ignore
 const FEEL: Record<Key, readonly [number, number]> = {
-  browL: [4.6, 0.72], browR: [4.2, 0.72], frown: [4.6, 0.8], worry: [4, 0.8], lid: [6, 0.8], squint: [4, 0.9], smileL: [2.6, 0.9], smileR: [3, 0.85], sneer: [4.5, 0.8], gazeX: [11, 1], gazeY: [11, 1],
+  browL: [4.6, 0.72], browR: [4.2, 0.72], frown: [4.6, 0.8], worry: [4, 0.8], lid: [6, 0.8], squint: [4, 0.9], smileL: [2.6, 0.9], smileR: [3, 0.85], sneer: [4.5, 0.8], press: [3.2, 0.9], chin: [3, 0.9],
+  gazeX: [11, 1], gazeY: [11, 1], shutL: [20, 1], shutR: [20, 1], pupil: [0.8, 1],
   pitch: [2.7, 0.7], yaw: [2.3, 0.78], roll: [1.9, 0.8], lift: [2, 0.8], lean: [1.8, 0.85],
 };
 
@@ -173,9 +264,16 @@ export interface Direction {
   stage: Pose | null;
   /** Segundos desde o clarão que o assustou; infinito, nada. */
   shock: number;
+  /** Onde está quem joga, visto do rosto, em radianos (x para a esquerda da pessoa, y para cima). */
+  lens: { x: number; y: number };
+  /** A fala foi pedida e a voz ainda não chegou: enche o peito. */
+  soon: boolean;
   /** Animações reduzidas: cabeça e corpo quase parados. */
   still: boolean;
 }
+
+/** Vaivém lento que nunca se repete igual: ninguém fica imóvel, mas também não balança no compasso. */
+const drift = (t: number, s: number): number => (Math.sin(t * 0.63 + s) + 0.6 * Math.sin(t * 1.07 + s * 2.1) + 0.35 * Math.sin(t * 1.93 + s * 3.7)) / 1.95;
 
 export class Acting {
   readonly mouth = restMouth();
@@ -185,11 +283,30 @@ export class Acting {
   private readonly x = new Float64Array(KEYS.length);
   private readonly v = new Float64Array(KEYS.length);
   private readonly want = {} as Record<Key, number>;
+  private you = 0;
   private clock = 0;
   private blinkAt = 1.6;
+  private blinkK = 1;
   private spot = '';
   private held: Score = PLAIN;
+  /** Segundos desde a última palavra. */
+  private hush = 9;
+  private breath = 0;
   private fresh = true;
+  /** O olho: onde está fixado no mundo, de onde saltou, quando e em quanto tempo, e o ponto do rosto da outra pessoa em que descansa. */
+  private readonly eye = {
+    x: 0,
+    y: 0,
+    fromX: 0,
+    fromY: 0,
+    toX: 0,
+    toY: 0,
+    go: -1,
+    secs: 0.03,
+    offX: 0,
+    offY: 0,
+    next: 0,
+  };
 
   private readonly manner: Manner;
 
@@ -205,37 +322,63 @@ export class Acting {
     this.fresh = true;
     this.v.fill(0);
     this.held = PLAIN;
+    this.hush = 9;
+    for (const k of MOUTH_KEYS) this.mouth[k] = 0;
   }
 
   step(dt: number, d: Direction): void {
     const t = (this.clock += dt);
-    const { want } = this;
+    const { want, manner } = this;
     for (const k of KEYS) want[k] = 0;
     want.lid = 1;
+    this.you = 0;
     const score = d.line ? (SCORES[d.line] ?? PLAIN) : null;
     if (score) this.held = score;
     let spot = 'calado';
+    let inhale = d.soon ? 1 : 0;
     if (score && d.track) {
-      const { phrases } = d.track;
-      // a expressão chega um pouco antes da palavra: primeiro ele sente, depois diz
-      let i = 0;
-      while (i + 1 < phrases.length && d.at > phrases[i + 1]!.at - 0.16) i++;
-      const over = d.at > phrases[phrases.length - 1]!.end + 0.05;
-      this.put(over ? score.after : score.phrases[Math.min(i, score.phrases.length - 1)]!);
+      const { phrases, beats } = d.track;
+      const end = phrases[phrases.length - 1]!.end;
+      const over = d.at > end + 0.05;
+      const i = moment(score, d.track, d.at);
+      this.put(over ? score.after : score.beats[i]![1]);
       spot = over ? 'fim' : `${d.line}${i}`;
-      // um aceno por trecho, na sílaba mais forte
-      const b = d.at - phrases[i]!.beat;
-      const hit = over ? 0 : ss(-0.2, -0.02, b) * (1 - ss(0.02, 0.4, b));
-      want.pitch += score.nod * hit;
-      want.browL += 0.25 * hit;
-      want.browR += 0.25 * hit;
+      this.hush = Math.max(0, d.at - end);
+      // a sílaba forte puxa a testa e, a mais forte de cada trecho, a cabeça
+      for (const b of beats) {
+        const s = d.at - b.at;
+        if (s < -0.25 || s > 0.45) continue;
+        const main = b.k > 0.99;
+        const hit = ss(-0.2, -0.02, s) * (1 - ss(0.03, 0.42, s)) * b.k;
+        want.pitch += score.nod * hit * (main ? 1 : 0.4);
+        want.browL += (main ? 0.24 : 0.1) * hit;
+        want.browR += (main ? 0.24 : 0.16) * hit;
+        want.squint += 0.08 * hit;
+      }
+      // toma ar nas pausas de verdade
+      phrases.forEach((p, k) => {
+        if (k && p.at - phrases[k - 1]!.end > 0.26) inhale = Math.max(inhale, ss(-0.34, -0.2, d.at - p.at) * (1 - ss(-0.12, -0.02, d.at - p.at)));
+      });
       mouthAt(d.track, d.at, score.loud ?? 1, this.mouth);
     } else {
       this.put(this.held.after);
-      // a boca volta ao repouso sem pressa
-      for (const k of MOUTH_KEYS) this.mouth[k] *= Math.exp(-dt * 14);
+      this.hush += dt;
+      // a boca volta ao repouso sem pressa, os lábios antes do queixo
+      for (const k of MOUTH_KEYS) this.mouth[k] *= Math.exp(-dt * (k === 'jaw' ? 9 : 13));
     }
-    if (d.stage) this.put(d.stage, true);
+    // acabou de falar: junta os lábios e solta
+    const h = this.hush;
+    want.press += 0.45 * ss(0.12, 0.35, h) * (1 - ss(0.6, 1.1, h));
+    this.breath += (inhale - this.breath) * (1 - Math.exp(-dt * 11));
+    this.mouth.jaw = Math.max(this.mouth.jaw, 0.17 * this.breath * (1 - this.mouth.seal));
+    this.mouth.low = Math.max(this.mouth.low, 0.12 * this.breath * (1 - this.mouth.seal));
+    want.lift += 0.09 * this.breath;
+    want.pitch -= 0.02 * this.breath;
+    want.press *= 1 - this.breath;
+    if (d.stage) {
+      this.you = 0;
+      this.put(d.stage, true);
+    }
 
     // susto: tudo fecha num golpe, os olhos abrem depois
     if (!d.still && d.shock >= 0 && d.shock < 1.1) {
@@ -248,30 +391,102 @@ export class Acting {
       want.browL += 0.7 * fear;
       want.browR += 0.7 * fear;
       want.worry += 0.6 * fear;
+      want.press += 0.6 * shut;
+      want.pupil += fear - shut;
       want.pitch += 0.2 * shut - 0.04 * fear;
       want.yaw -= 0.22 * shut;
       want.roll += 0.14 * shut;
       want.lift += 0.2 * shut + 0.1 * fear;
     }
-    // pisca quando muda de ideia (trecho novo) ou depois de um bom tempo; nunca ao acaso no meio da palavra
+    // para onde os olhos vão, no mundo: quem joga, ou o que a pose pede. A cabeça acompanha só uma parte
+    const { you } = this;
+    const lookX = (want.yaw + want.gazeX) * (1 - you) + d.lens.x * you;
+    const lookY = (want.gazeY - (want.gazeY < 0 ? want.pitch * 0.5 : 0)) * (1 - you) + d.lens.y * you;
+    want.yaw += you * d.lens.x * 0.5;
+
+    // respiração e vaivém discretos: a cabeça não fica boiando nem presa
+    const calm = d.still ? 0 : manner.face;
+    want.lift += 0.02 * Math.sin(t * 1.5) * calm;
+    want.yaw += 0.018 * drift(t * manner.pace, 1) * calm;
+    want.pitch += 0.012 * drift(t * manner.pace, 4) * calm;
+    want.roll += 0.014 * drift(t * manner.pace, 7) * calm;
+    if (d.still) for (const k of EXTRA) want[k] *= 0.3;
+    const snap = this.fresh;
+    this.settle(dt);
+    this.gaze(t, lookX, lookY, snap);
+    // muda de momento, quase sempre pisca
     if (spot !== this.spot) {
-      if (this.spot && t > this.blinkAt - this.manner.blink * 0.8) this.blinkAt = t;
+      if (this.spot && t > this.blinkAt - manner.blink * 0.8) this.blinkAt = t + 0.02;
       this.spot = spot;
     }
-    const b = t - this.blinkAt;
-    const q = this.manner.shut;
-    if (b > 0.28 * q) this.blinkAt = t + this.manner.blink * (0.6 + 0.8 * this.random());
-    const blink = b > 0 ? ss(0, 0.07 * q, b) * (1 - ss(0.1 * q, 0.26 * q, b)) : 0;
+    this.blink(t);
+  }
 
-    // respiração discreta no corpo: a cabeça não fica boiando
-    want.lift += 0.018 * Math.sin(t * 1.5);
-    if (d.still) for (const k of EXTRA) want[k] *= 0.3;
-    this.settle(dt);
-    this.look.lid = Math.max(0, this.look.lid * (1 - blink));
+  /**
+   * O olho não desliza: salta em centésimos de segundo e para. Parado, segura o ponto enquanto a cabeça anda (o giro dela é descontado), e de
+   * quando em quando salta entre os olhos e a boca de quem ele encara, ou pelo que está examinando.
+   */
+  private gaze(t: number, x: number, y: number, snap: boolean): void {
+    const { eye: e, manner, you, look, head } = this;
+    const r = this.random;
+    if (t > e.next) {
+      e.next = t + manner.dart * (0.45 + 1.1 * r());
+      const wide = you > 0.5 ? 0.026 : 0.05;
+      e.offX = (r() - 0.5) * 2 * wide;
+      e.offY = (r() - 0.6) * wide;
+    }
+    const toX = x + e.offX;
+    const toY = y + e.offY;
+    if (snap) Object.assign(e, { x: toX, y: toY, toX, toY, go: -1 });
+    const moving = t - e.go < e.secs;
+    const far = Math.hypot(toX - e.toX, toY - e.toY);
+    if (!moving && far > 0.012) {
+      Object.assign(e, {
+        fromX: e.x,
+        fromY: e.y,
+        toX,
+        toY,
+        go: t,
+        secs: 0.024 + 0.12 * far,
+      });
+      // num salto grande a pálpebra quase sempre desce junto
+      if (far > 0.2 && t > this.blinkAt - manner.blink * 0.75) this.blinkAt = t;
+    }
+    const k = ss(0, 1, (t - e.go) / e.secs);
+    e.x = e.fromX + (e.toX - e.fromX) * k;
+    e.y = e.fromY + (e.toY - e.fromY) * k;
+    if (snap) [e.x, e.y, e.fromX, e.fromY] = [toX, toY, toX, toY];
+    look.gazeX = clamp(e.x - head.yaw, -0.5, 0.5);
+    look.gazeY = clamp(e.y + head.pitch, -0.32, 0.26);
+  }
+
+  /** Desce num golpe e sobe devagar; um olho sai na frente do outro, algumas nem chegam a fechar, algumas vêm em par. */
+  private blink(t: number): void {
+    const { manner, look } = this;
+    const q = manner.shut;
+    const b = t - this.blinkAt;
+    if (b > 0.34 * q) {
+      const r = this.random();
+      this.blinkAt = r < 0.12 && this.blinkK === 1 ? t + 0.05 : t + manner.blink * (0.5 + 1.1 * this.random());
+      this.blinkK = r > 0.78 ? 0.72 : 1;
+    }
+    const at = (s: number): number => {
+      if (s <= 0) return 0;
+      const up = clamp((s - 0.1 * q) / (0.22 * q));
+      return this.blinkK * ss(0, 0.075 * q, s) * (1 - up) ** 1.7;
+    };
+    look.shutL = at(b);
+    look.shutR = at(b - 0.012);
+    // o globo desce um nada junto com a pálpebra
+    look.gazeY -= 0.05 * look.shutL;
   }
 
   private put(p: Pose, over = false): void {
     for (const k in p) {
+      if (k === 'you') {
+        this.you = p.you!;
+        continue;
+      }
       const key = k as Key;
       if (over || key === 'lid') this.want[key] = p[key]!;
       else this.want[key] += p[key]!;
@@ -304,8 +519,5 @@ export class Acting {
     this.fresh = false;
     LOOK_KEYS.forEach((k, i) => (this.look[k] = x[i]!));
     EXTRA.forEach((k, i) => (this.head[k] = x[LOOK_KEYS.length + i]!));
-    // os olhos chegam antes e seguram o alvo enquanto a cabeça vai atrás
-    this.look.gazeX = clamp(this.look.gazeX + (want.yaw - this.head.yaw), -0.45, 0.45);
-    this.look.gazeY = clamp(this.look.gazeY + (this.head.pitch - (want.gazeY < 0 ? this.head.pitch * 0.5 : 0)) * 0.9, -0.3, 0.25);
   }
 }

@@ -18,7 +18,7 @@ PESSOAS = {
         pele=dict(velho=.95, semente=1, torto=.6, tom=[.60, .435, .35], labio=[.40, .20, .16], fio=[.42, .41, .40], raiz=[.36, .31, .27], barba=.28, corado=.9, vasos=.8, manchas=.4, olheira=.3,
                   testa=8.02, entrada=.2, grossa=1.25, firme=1, pintas=[(-.41, 6.86, .02)]),
         olhos=dict(cor=[.20, .27, .32], borda=[.05, .07, .09], cansaco=.7),
-        fios=dict(sobrancelha=['#6b645c', '#b4ada2'], cilio=['#4a3f38', '#6a5d54'], bigode=['#a39b8f', '#e2dcd2'], cabelo=['#6b655e', '#cfcac2'])),
+        fios=dict(sobrancelha=['#4a433d', '#a8a096'], cilio=['#4a3f38', '#6a5d54'], bigode=['#59524b', '#cbc4b9'], cabelo=['#55524e', '#bcbab6'])),
     # 43 anos: rosto largo e cheio, nariz quebrado, testa forte, pescoço grosso
     'moreno': dict(
         idade=48, origem={'african': .5, 'caucasian': .5}, musculo=.8, peso=.62,

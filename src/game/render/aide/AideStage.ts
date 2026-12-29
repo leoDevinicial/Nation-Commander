@@ -18,7 +18,11 @@ export interface Box {
   w: number;
   h: number;
 }
-const SHOT_WHO: Record<AideShot, Who> = { greet: 'vidal', alarm: 'lin', post: 'moreno' };
+const SHOT_WHO: Record<AideShot, Who> = {
+  greet: 'vidal',
+  alarm: 'lin',
+  post: 'moreno',
+};
 /** O estrondo espera a imagem abrir depois do corte (s). */
 const FLASH_AT = 0.2;
 /** Pausa entre duas falas em sequência, quando o som está travado e só a legenda corre. */
@@ -61,13 +65,38 @@ export class AideStage {
   private readonly key = new THREE.DirectionalLight();
   private readonly rim = new THREE.DirectionalLight();
   private readonly sky = new THREE.HemisphereLight();
-  private readonly plate = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ toneMapped: false, depthWrite: false, depthTest: false }));
+  private readonly plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      toneMapped: false,
+      depthWrite: false,
+      depthTest: false,
+    }),
+  );
   private readonly motes: THREE.InstancedMesh;
-  private readonly cast = {} as Record<Who, { person: Person; acting: Acting; plate: THREE.Texture; env: THREE.Texture; weights: Weights }>;
+  private readonly cast = {} as Record<
+    Who,
+    {
+      person: Person;
+      acting: Acting;
+      plate: THREE.Texture;
+      env: THREE.Texture;
+      weights: Weights;
+    }
+  >;
   private readonly envs: THREE.WebGLRenderTarget[] = [];
   private readonly turn = new THREE.Euler(0, 0, 0, 'YXZ');
   private readonly tracks = new Map<string, Track>();
-  private readonly dir: Direction = { line: null, track: null, at: 0, stage: null, shock: Infinity, still: false };
+  private readonly dir: Direction = {
+    line: null,
+    track: null,
+    at: 0,
+    stage: null,
+    shock: Infinity,
+    lens: { x: 0, y: 0 },
+    soon: false,
+    still: false,
+  };
 
   shot: AideShot | null = null;
   /** Retrato aberto também em silêncio. */
@@ -75,7 +104,11 @@ export class AideStage {
   /** Quem está em cena agora. */
   who: Who = 'vidal';
   private shotAt = 0;
-  private line: { clips: readonly Clip[]; since: number; heard: number } | null = null;
+  private line: {
+    clips: readonly Clip[];
+    since: number;
+    heard: number;
+  } | null = null;
   private quietAt = -Infinity;
   private open = 0;
   private odd = false;
@@ -95,7 +128,14 @@ export class AideStage {
     const { scene, key, rim, sky, cam, plate } = this;
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
-    Object.assign(key.shadow.camera, { left: -2.6, right: 2.6, top: 2.2, bottom: -4, near: 1, far: 18 });
+    Object.assign(key.shadow.camera, {
+      left: -2.6,
+      right: 2.6,
+      top: 2.2,
+      bottom: -4,
+      near: 1,
+      far: 18,
+    });
     key.shadow.bias = -0.0012;
     key.shadow.normalBias = 0.018;
     key.shadow.radius = 3;
@@ -111,11 +151,25 @@ export class AideStage {
         this.envs.push(env);
         person.root.visible = false;
         scene.add(person.root);
-        this.cast[who] = { person, acting: new Acting(who), plate: tex, env: env.texture, weights: {} };
+        this.cast[who] = {
+          person,
+          acting: new Acting(who),
+          plate: tex,
+          env: env.texture,
+          weights: {},
+        };
       }
     });
     pm.dispose();
-    this.motes = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.012), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false }), 34);
+    this.motes = new THREE.InstancedMesh(
+      new THREE.TetrahedronGeometry(0.012),
+      new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+      }),
+      34,
+    );
     this.motes.frustumCulled = false;
     scene.add(this.motes);
     this.enter('vidal');
@@ -153,6 +207,8 @@ export class AideStage {
     if (!shot) return;
     this.cast[SHOT_WHO[shot]].acting.reset();
     this.enter(SHOT_WHO[shot]);
+    // de onde a câmera olha, já no primeiro quadro
+    this.frame(this.last.w, this.last.h);
   }
 
   /** Falando agora, ou acabou de falar. */
@@ -193,15 +249,38 @@ export class AideStage {
     dir.line = track ? said!.id : null;
     dir.track = track;
     dir.at = said?.at ?? 0;
+    dir.soon = !said && this.line !== null && !this.line.heard;
     dir.stage = null;
     dir.shock = Infinity;
     // estudava o mapa; percebe quem chegou e levanta os olhos
-    if (shot === 'greet' && s < 0.42) dir.stage = { yaw: 0.55, gazeX: 0.12, gazeY: -0.16, pitch: 0.1, frown: 0.35 };
+    if (shot === 'greet' && s < 0.42)
+      dir.stage = {
+        yaw: 0.55,
+        gazeX: 0.12,
+        gazeY: -0.16,
+        pitch: 0.1,
+        frown: 0.35,
+      };
     else if (shot === 'alarm') {
       dir.shock = s - FLASH_AT;
       // escutava o fone; o abrigo treme, procura o teto e só então encara e avisa
-      if (s < FLASH_AT) dir.stage = { yaw: -0.42, gazeX: -0.1, gazeY: -0.2, pitch: 0.1, roll: 0.08, frown: 0.4 };
-      else if (s < FLASH_AT + 0.42) dir.stage = { yaw: -0.2, gazeY: 0.2, pitch: -0.08, worry: 0.6, lid: 1.15 };
+      if (s < FLASH_AT)
+        dir.stage = {
+          yaw: -0.42,
+          gazeX: -0.1,
+          gazeY: -0.2,
+          pitch: 0.1,
+          roll: 0.08,
+          frown: 0.4,
+        };
+      else if (s < FLASH_AT + 0.42)
+        dir.stage = {
+          yaw: -0.2,
+          gazeY: 0.2,
+          pitch: -0.08,
+          worry: 0.6,
+          lid: 1.15,
+        };
     } else if (shot === 'post' && s < 0.3) dir.stage = { yaw: -0.7, gazeX: -0.12, squint: 0.4, frown: 0.4 };
     const { acting: a, person, weights } = this.cast[this.who];
     a.step(step, dir);
@@ -218,7 +297,7 @@ export class AideStage {
     root.rotation.x = h.lean * 0.1;
     // no retrato, o rosto muda quadro sim, quadro não: pequeno assim ninguém percebe, e o mapa segue leve
     this.odd = !this.odd;
-    if (shot || only || this.odd) person.pose(weigh(a.mouth, a.look, MANNERS[this.who], weights), a.look.gazeX, a.look.gazeY);
+    if (shot || only || this.odd) person.pose(weigh(a.mouth, a.look, MANNERS[this.who], weights), a.look.gazeX, a.look.gazeY, a.look.pupil);
 
     const p = PLACES[this.who];
     const boom = shot === 'alarm' && s > FLASH_AT ? Math.exp(-(s - FLASH_AT) * 2.4) : 0;
@@ -234,6 +313,7 @@ export class AideStage {
   }
 
   private readonly pivot = new THREE.Vector3();
+  private readonly last = { w: 16, h: 9 };
   private shake = 0;
 
   /** Desenha em tela cheia, no lugar do mapa. `w`, `h` em px da página. */
@@ -301,6 +381,7 @@ export class AideStage {
 
   /** Enquadra a pessoa na proporção pedida: em pé, mais longe; deitado, fora do centro, com o lugar ao lado. */
   private frame(w: number, h: number, s = 0): void {
+    if (this.shot && w > 1) Object.assign(this.last, { w, h });
     const { cam, shot } = this;
     const aspect = w / h;
     const full = shot !== null;
@@ -327,6 +408,8 @@ export class AideStage {
     }
     cam.position.set(tx + Math.sin(ang) * d + Math.sin(s * 71) * this.shake, ty + 0.12 + Math.sin(s * 83 + 1) * this.shake, Math.cos(ang) * d);
     cam.lookAt(tx, ty, -0.1);
+    this.dir.lens.x = Math.atan2(cam.position.x, cam.position.z);
+    this.dir.lens.y = Math.atan2(cam.position.y, d);
     cam.aspect = aspect;
     cam.updateProjectionMatrix();
     // o fundo cobre a tela toda e anda menos que o rosto: longe
@@ -343,7 +426,14 @@ export class AideStage {
   /** Roda com as sombras e o tom deste estúdio, e devolve o renderizador como o jogo deixou. */
   private with<R>(run: () => R): R {
     const { gl } = this;
-    const keep = { on: gl.shadowMap.enabled, due: gl.shadowMap.needsUpdate, exp: gl.toneMappingExposure, map: gl.toneMapping, clear: gl.autoClear, to: gl.getRenderTarget() };
+    const keep = {
+      on: gl.shadowMap.enabled,
+      due: gl.shadowMap.needsUpdate,
+      exp: gl.toneMappingExposure,
+      map: gl.toneMapping,
+      clear: gl.autoClear,
+      to: gl.getRenderTarget(),
+    };
     gl.shadowMap.enabled = true;
     gl.shadowMap.needsUpdate = true;
     gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -367,7 +457,10 @@ export class AideStage {
 
   private smooth(w: number, h: number): NonNullable<AideStage['soft']> {
     this.soft ??= {
-      to: new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }),
+      to: new THREE.WebGLRenderTarget(1, 1, {
+        type: THREE.HalfFloatType,
+        samples: 4,
+      }),
       quad: new FullScreenQuad(
         new THREE.ShaderMaterial({
           uniforms: { map: { value: null } },
@@ -440,7 +533,11 @@ function room(p: Place): THREE.Scene {
   for (const [color, k, at, size] of p.around) {
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(size, size),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide, toneMapped: false }),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(color).multiplyScalar(k),
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
     );
     m.position.set(...at);
     m.lookAt(0, 0, 0);

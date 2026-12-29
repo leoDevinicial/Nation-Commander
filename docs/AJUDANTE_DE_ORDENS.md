@@ -21,12 +21,12 @@ natural, puxado para o realismo, cada um com a sua marca, seriedade de Grande Gu
 - **Forma de gente:** proporções humanas de uma malha anatômica, sem queixo pontudo, mandíbula angulosa nem maçã saliente. Lados sempre desiguais (`asym/*` e os pares em `pessoas.py`).
 - **Pele com história:** poros, rugas que aprofundam quando o rosto se dobra, manchas, sarda, olheira, sujeira. Nunca lisa e brilhante.
 - **Fio a fio:** cabelo, sobrancelha, cílio, bigode e barba são fios presos à pele.
-- **Atuação contida:** ninguém arregala os olhos nem sorri aberto. O General Henderson aprova com um canto da boca.
+- **Atuação contida, mas viva:** ninguém arregala os olhos nem sorri aberto. O General Henderson aprova com um canto da boca, que chega aos olhos.
 - **Lugar sério:** luz de uma fonte só, cores baixas, fundo desfocado.
 
 ## De onde vem
 
-`scripts/rostos/` gera `public/rostos/` (1,9 MB ao todo, baixados só na abertura). Nada disso roda no jogo:
+`scripts/rostos/` gera `public/rostos/` (2,2 MB ao todo, baixados só na abertura). Nada disso roda no jogo:
 
 | Script | Faz |
 | --- | --- |
@@ -34,6 +34,7 @@ natural, puxado para o realismo, cada um com a sua marca, seriedade de Grande Gu
 | `pessoas.py` | **quem é cada um**: idade, formas do rosto, pele, olhos, cores dos fios |
 | `pele.py`, `pelos.py` | pintura e relevo da pele; fios |
 | `exportar.py [quem] [px]` | `cabeca.bin` (o que é comum) e `<quem>.bin`, `-cor.webp`, `-relevo.webp` |
+| `exportar.py <quem> pelos` | só o penteado e os pelos, em segundos e sem Blender (reaproveita a sombra gravada) |
 | `fardas.py <quem>` | farda com o pano simulado no Blender, fones, capacete: `<quem>-farda.bin` |
 | `cenarios.py <quem>` | o lugar, renderizado e desfocado: `<quem>-lugar.webp` |
 
@@ -58,6 +59,23 @@ casada quadro a quadro com a gravação. Trocar uma voz pede rodar de novo e con
 
 - A boca é função direta do segundo da voz (`mouthAt`), lido do relógio do áudio (`audio.speaking()`). Nenhum filtro no meio, então ela não atrasa.
 - Cada som só exige o que é dele: M, P e B colam os lábios; F e V põem o dente no lábio; o resto vem dos vizinhos.
+- **Quem abre o queixo é a gravação.** `labios.py` mede, a cada 20 ms, quanto a voz passa pela boca aberta (faixa de 450 a 1300 Hz, comparada com a sílaba forte vizinha) e grava em
+  `open`; o som diz só a forma (larga, em bico, fechada). A mesma medida ajuda a achar onde cada som cai. Correlação entre queixo e voz nas 40 falas: 0,64 antes, 0,86 agora (o teste cobra).
+- Cada parte tem o próprio tempo: o lábio que encosta é o mais rápido, o bico se arma antes do som, o queixo é o mais lento.
+
+## Olhar e atuação (29/12, segunda rodada)
+
+Pedido do responsável: "Detroit Become Human low poly", menos artificial, olhar condizente com a reação, sem perder a contenção.
+
+- **O olho salta e para** (`Acting.gaze`): 25 a 70 ms por salto, depois segura o ponto enquanto a cabeça anda (o giro dela é descontado). Parado, passeia entre os olhos e a boca de quem
+  encara, no ritmo de cada um (`dart`). Nunca desliza.
+- **Encara quem joga** (`you` na pose, `Direction.lens` = onde está a câmera): os olhos chegam primeiro, a cabeça vai metade do caminho. Desvia quando a pose pede (mapa, linha de frente, medo).
+- **Piscada** (`blink`): desce num golpe, sobe devagar, um olho um nada na frente do outro; algumas não fecham de todo, algumas vêm em par; acompanha os saltos grandes e a troca de ideia.
+- **Momentos** (`SCORES.beats`): a cara muda dentro da frase (altura da fala de 0 a 1, puxada para a pausa mais próxima, então vale nas quatro línguas). Sílabas fortes mexem a testa e a cabeça.
+- Enche o peito e abre os lábios antes de falar e nas pausas; junta os lábios ao terminar; a pupila abre no medo e fecha no clarão.
+- **Olho** (`eyeMaterial`): sombra da pálpebra e fio de lágrima seguem a beira real da pele (`lidEdge`); a córnea é mais curva e traz o reflexo da lâmpada. Sem esse ponto de luz o olhar morre.
+- **Fio** (`hair.ts`): luz de cabelo de verdade (um brilho da lâmpada, um segundo mais largo da cor do fio, e a luz que atravessa contra a claridade), sombra do cabelo nele mesmo e na
+  testa, mechas que se juntam na ponta, fios que escapam, pontas que somem. O brilho liso de antes era o "plástico".
 - Com o som travado pelo navegador, a fala corre pelo relógio, junto com a legenda.
 
 ## No código (`src/game/render/aide/`)

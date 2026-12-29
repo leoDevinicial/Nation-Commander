@@ -47,6 +47,16 @@ def fio(couro, P, N, dire, comp, pts, alt, cai=0., solto=None):
     return np.stack(out, 1)
 
 
+def mechas(P, f, s):
+    """Desvio que os fios vizinhos têm em comum: o cabelo se junta em mechas, não se espalha fio a fio."""
+    return np.stack([pele.ruido(P, f, s + i) for i in range(3)], 1)
+
+
+def couro(P, q):
+    """Onde nasce cabelo, menos atrás do lóbulo da orelha."""
+    x = np.abs(P[:, 0]); return pele.cabelo(P, q) * ~((x > .69) & (P[:, 1] > 6.6) & (P[:, 1] < 7.42) & (P[:, 2] > 0) & (P[:, 2] < .78))
+
+
 def lote(nome, S, R, tom, larg, move):
     return dict(nome=nome, S=S, R=R, tom=tom, larg=larg, move=move)
 
@@ -54,45 +64,52 @@ def lote(nome, S, R, tom, larg, move):
 def pentear(quem, q, X, N0, tri, olhos):
     c = Couro(X, N0, tri); rng = np.random.default_rng(q.get('semente', 1)); L = []; lado = lambda Q: np.where(Q[:, 0] >= 0, 1., -1.)
     # sobrancelha: sobe no começo, deita no meio, desce na ponta; alguns fios rebeldes
-    n = int(330 * q.get('grossa', 1)); P, Q, N, R = c.raizes(rng, n, lambda p: pele.sobrancelha(p, q)); s = lado(Q); k = np.clip((np.abs(Q[:, 0]) - .1) / .4, 0, 1); b = rng.normal(0, .13 + .12 * q['velho'], n)
+    n = int(520 * q.get('grossa', 1)); P, Q, N, R = c.raizes(rng, n, lambda p: pele.sobrancelha(p, q)); s = lado(Q); k = np.clip((np.abs(Q[:, 0]) - .1) / .4, 0, 1); b = rng.normal(0, .13 + .12 * q['velho'], n)
     ang = np.interp(k, [0, .18, .5, 1], [1.1, .62, .16, -.42]) + b; D = np.stack([s * np.cos(ang), np.sin(ang), np.full(n, .1)], 1)
     comp = (.05 + .028 * rng.random(n)) * np.interp(k, [0, .3, 1], [.75, 1.1, .8]) * (1 + .4 * q['velho'] * rng.random(n))
-    L.append(lote('sobrancelha', fio(c, P, N, lambda p, m: D, comp, 4, lambda t: .003 + .009 * t), R, rng.random(n), .0027, True))
-    # cílios: na beira da pálpebra, para fora e curvados
+    L.append(lote('sobrancelha', fio(c, P, N, lambda p, m: D, comp, 4, lambda t: .003 + .009 * t), R, rng.random(n), .0021, True))
+    # cílios: um atrás do outro ao longo da beira da pálpebra, saindo para fora e virando para cima; os de baixo, curtos e ralos
     fr = N0[:, 2] > 1.15; ids = np.where(fr)[0]; kd = cKDTree(N0[ids][:, :2]); roots, tip = [], []
     for s in (1, -1):
-        for cima, m in ((1, 96), (-1, 30)):
-            for a in np.linspace(.12, .95, m) * np.pi:
-                alvo = [s * .312 + s * .158 * -np.cos(a), 7.283 + cima * .052 * np.sin(a)]; _, i = kd.query(alvo, k=4); i = ids[i]; i = i[N0[i, 2].argmax()]
-                o = X[i] - olhos[0 if s > 0 else 1][:3]; f = un(o); g = (.027 if cima > 0 else .01) * (.75 + .5 * rng.random()) * (.7 + .5 * (1 - np.cos(a)) / 2)
-                f0 = un(f + [s * -.25 * np.cos(a), -.25 * cima, .5]); f1 = un(f + [s * -.45 * np.cos(a) + rng.normal(0, .12), .9 * cima, .55])
-                roots.append(i); tip.append([X[i] + f * .002, X[i] + f0 * g * .4, X[i] + f0 * g * .4 + un(f0 + f1) * g * .35, X[i] + f0 * g * .4 + un(f0 + f1) * g * .35 + f1 * g * .3])
-    L.append(lote('cilio', np.array(tip), np.array(roots), rng.random(len(roots)) * .3, .0014, True))
+        o = np.array(olhos[0 if s > 0 else 1][:3])
+        for cima, m in ((1, 120), (-1, 26)):
+            beira = []
+            for a in np.linspace(.2 if cima > 0 else .42, .97, 70) * np.pi:
+                _, i = kd.query([s * .312 + s * .158 * -np.cos(a), 7.283 + cima * .052 * np.sin(a)], k=4); i = ids[i]; i = i[N0[i, 2].argmax()]
+                if i not in beira:
+                    beira.append(i)
+            B = X[beira]; ac = np.r_[0, np.cumsum(np.linalg.norm(np.diff(B, axis=0), axis=1))]
+            for u in (np.arange(m) + rng.random(m)) / m:
+                p = np.array([np.interp(u * ac[-1], ac, B[:, k]) for k in range(3)]); r = beira[np.abs(ac - u * ac[-1]).argmin()]; fora = u - .5
+                f = un(p - o); g = (.05 if cima > 0 else .026) * (.7 + .5 * rng.random()) * (.62 + .5 * ss(.05, .8, u))
+                junta = .12 * np.sin(u * m * .9); f0 = un(f * .8 + [s * .5 * fora, -.3 * cima, .35]); f1 = un(f * .5 + [s * (1.1 * fora + junta), .95 * cima, .5]); q0 = p + f * .001
+                roots.append(r); tip.append([q0, q0 + f0 * g * .38, q0 + f0 * g * .38 + un(f0 + f1) * g * .34, q0 + f0 * g * .38 + un(f0 + f1) * g * .34 + f1 * g * .32])
+    L.append(lote('cilio', np.array(tip), np.array(roots), rng.random(len(roots)) * .3, .0022, True))
     if quem == 'vidal':
         # bigode aparado, grisalho, penteado para os lados
         def m(p):
             x = np.abs(p[:, 0]); return ss(.265, .21, x) * ss(6.70 - .05 * ss(.1, .26, x), 6.725 - .05 * ss(.1, .26, x), p[:, 1]) * ss(6.845 - .13 * ss(.06, .26, x), 6.81 - .13 * ss(.06, .26, x), p[:, 1]) * (p[:, 2] > 1) * (.6 + .4 * ss(0, .03, x))
-        n = 1250; P, Q, N, R = c.raizes(rng, n, m); s = lado(Q); x = np.abs(Q[:, 0]); D = np.stack([s * (.3 + 2.4 * x) + rng.normal(0, .12, n), -.9 + 1.7 * x + rng.normal(0, .1, n), np.full(n, .25)], 1)
-        L.append(lote('bigode', fio(c, P, N, lambda p, m: D, .055 + .035 * rng.random(n), 5, lambda t: .008 + .026 * np.sin(min(1, t * 1.2) * np.pi * .62), .05), R, rng.random(n), .0032, True))
+        n = 2300; P, Q, N, R = c.raizes(rng, n, m); s = lado(Q); x = np.abs(Q[:, 0]); D = np.stack([s * (.35 + 3. * x) + rng.normal(0, .1, n), -1. + 1.2 * x + rng.normal(0, .08, n), np.full(n, .25)], 1) + .38 * mechas(Q, 16, 20)
+        L.append(lote('bigode', fio(c, P, N, lambda p, m: D, (.05 + .05 * rng.random(n)) * (.8 + .5 * np.clip(x / .2, 0, 1)), 5, lambda t: .006 + .024 * np.sin(min(1, t * 1.2) * np.pi * .66), .05), R, np.where(rng.random(n) < .22, .1 * rng.random(n), .35 + .65 * rng.random(n)), .0023, True))
         # cabelo grisalho para trás, risca de lado
-        n = 4200; P, Q, N, R = c.raizes(rng, n, lambda p: pele.cabelo(p, q) * (.45 + .55 * ss(-.7, .5, p[:, 2]))); s = lado(Q); risca = .32
-        alto = ss(7.6, 8.1, Q[:, 1])
+        n = 5600; P, Q, N, R = c.raizes(rng, n, lambda p: couro(p, q) ** 1.5 * (.4 + .6 * ss(-.7, .5, p[:, 2]))); s = lado(Q); risca = .32
+        alto = ss(7.6, 8.1, Q[:, 1]); onda = mechas(Q, 5.5, 30); beira = couro(Q, q); solto = rng.random(n) > .965; torto = rng.normal(0, .035, (n, 3)) + rng.normal(0, .16, (n, 3)) * solto[:, None]
         def d(p, m):
             r = np.where(p[:, 0] > risca, 1., -1.); a = ss(.25, .8, p[:, 1])
-            return np.stack([r * (.55 * a + .05), .18 * a - .85 * (1 - a), -1.0 * np.ones(len(p))], 1) + rng.normal(0, .035, (len(p), 3))
-        comp = np.interp(alto, [0, .3, 1], [.13, .28, .85]) * (.75 + .4 * rng.random(n)) * ss(6.55, 7.05, Q[:, 1]).clip(.35, 1); cr = 1 + .8 * alto
+            return np.stack([r * (.32 * a + .05), .2 * a - .8 * (1 - a), -1.1 * np.ones(len(p))], 1) + .3 * onda + torto
+        comp = np.interp(alto, [0, .3, 1], [.13, .28, .85]) * (.75 + .4 * rng.random(n)) * ss(6.55, 7.05, Q[:, 1]).clip(.35, 1) * (.45 + .55 * ss(.2, .95, beira)) * (1 + .3 * onda[:, 0]); som = (.35 + 1.2 * onda[:, 1].clip(-.25, .5) + .5 * rng.random(n)).clip(0, 1)
         S = fio(c, P, N, d, comp, 7, lambda t: .012 + .055 * np.sin(min(1, t * 1.3) * np.pi * .5))
-        L.append(lote('cabelo', S, R, rng.random(n) * .8 + .2 * (np.abs(Q[:, 0]) > .55), .0058, False))
+        L.append(lote('cabelo', S, R, (som * .8 + .2 * (np.abs(Q[:, 0]) > .55)).clip(0, 1), .0046, False))
     if quem == 'moreno':
-        n = 4200; P, Q, N, R = c.raizes(rng, n, lambda p: pele.cabelo(p, q) * ss(.95, .4, p[:, 2] - .0) * (p[:, 1] < 7.75))
-        L.append(lote('cabelo', fio(c, P, N, lambda p, m: np.tile([0, -1., -.6], (len(p), 1)) + rng.normal(0, .3, (len(p), 3)), .02 + .014 * rng.random(n), 3, lambda t: .003 + .006 * t), R, rng.random(n), .0019, False))
+        n = 15000; P, Q, N, R = c.raizes(rng, n, lambda p: couro(p, q) ** 2 * ss(.95, .4, p[:, 2] - .0) * (p[:, 1] < 7.75))
+        L.append(lote('cabelo', fio(c, P, N, lambda p, m: np.tile([0, -1., -.6], (len(p), 1)) + rng.normal(0, .16, (len(p), 3)), .013 + .012 * rng.random(n), 3, lambda t: .002 + .004 * t), R, rng.random(n), .0013, False))
         zona = lambda p: ss(6.72, 6.55, p[:, 1] - .8 * np.clip(np.abs(p[:, 0]) - .33, 0, .3)) * ss(6.12, 6.24, p[:, 1]) * (1 - pele.labio(p)) * ss(.35, .75, p[:, 2]) + .8 * pele.manta(p, [0, 6.76, 1.45], [.2, .045, .3])
-        n = 3800; P, Q, N, R = c.raizes(rng, n, zona); D = np.stack([.5 * Q[:, 0], np.full(n, -1.), np.full(n, .2)], 1) + rng.normal(0, .35, (n, 3))
-        L.append(lote('barba', fio(c, P, N, lambda p, m: D, .014 + .013 * rng.random(n), 3, lambda t: .002 + .008 * t), R, rng.random(n), .0017, True))
+        n = 6000; P, Q, N, R = c.raizes(rng, n, zona); D = np.stack([.5 * Q[:, 0], np.full(n, -1.), np.full(n, .2)], 1) + rng.normal(0, .35, (n, 3))
+        L.append(lote('barba', fio(c, P, N, lambda p, m: D, .01 + .014 * rng.random(n) ** 2, 3, lambda t: .002 + .006 * t), R, rng.random(n), .0012, True))
     if quem == 'lin':
         # curto e desalinhado, caído para a frente
-        n = 5400; P, Q, N, R = c.raizes(rng, n, lambda p: pele.cabelo(p, q) * (.4 + .6 * ss(-.7, .5, p[:, 2]))); topo = ss(7.6, 8.05, Q[:, 1]); s = lado(Q)
-        D = np.stack([.35 * Q[:, 0] + .45 + rng.normal(0, .16, n), -.35 - .9 * (1 - topo), .1 + .9 * topo + rng.normal(0, .12, n)], 1)
+        n = 6800; P, Q, N, R = c.raizes(rng, n, lambda p: couro(p, q) ** 1.5 * (.4 + .6 * ss(-.7, .5, p[:, 2]))); topo = ss(7.6, 8.05, Q[:, 1]); s = lado(Q)
+        D = np.stack([.35 * Q[:, 0] + .45 + rng.normal(0, .16, n), -.35 - .9 * (1 - topo), .1 + .9 * topo + rng.normal(0, .12, n)], 1) * [.7, 1, 1]; onda = mechas(Q, 6.5, 40); D = D + .75 * onda * [1.1, .5, .6]; beira = couro(Q, q)
         frente = ss(.5, 1.05, Q[:, 2]) * topo
-        L.append(lote('cabelo', fio(c, P, N, lambda p, m: D + .1 * m, (.09 + .06 * rng.random(n)) * (1 + 1.5 * topo) + .04 * frente, 5, lambda t: .012 + .045 * np.sin(t * np.pi * .5), .02, .1), R, rng.random(n), .0055, False))
+        L.append(lote('cabelo', fio(c, P, N, lambda p, m: D + .1 * m, (.085 + .06 * rng.random(n)) * (1 + 1.5 * topo) * (.4 + .6 * ss(.2, .95, beira)) * (1 + .9 * onda[:, 1]).clip(.45, 1.5) + .03 * frente, 6, lambda t: .012 + .06 * np.sin(t * np.pi * .55), .02, .1), R, (.5 + .9 * onda[:, 2] + .5 * (rng.random(n) - .5)).clip(0, 1), .0044, False))
     return L

@@ -13,7 +13,16 @@ import { sceneSecs, SCENE_CUE, SCENE_SPEAKER, sceneVoice, stepSpeaker, stepVoice
 
 const WHO = Object.keys(MANNERS) as Who[];
 const FACES = ['greet', 'alarm', 'post'] as SceneShot[];
-const quiet: Direction = { line: null, track: null, at: 0, stage: null, shock: Infinity, still: false };
+const quiet: Direction = {
+  line: null,
+  track: null,
+  at: 0,
+  stage: null,
+  shock: Infinity,
+  lens: { x: 0, y: 0 },
+  soon: false,
+  still: false,
+};
 const bin = (name: string): ArrayBuffer => new Uint8Array(gunzipSync(readFileSync(`public/rostos/${name}.bin`))).buffer;
 const head = readHead(bin('cabeca'));
 const moved = (who: Who, m: Partial<Mouth>, l: Partial<Look> = {}): Float32Array => {
@@ -21,7 +30,11 @@ const moved = (who: Who, m: Partial<Mouth>, l: Partial<Look> = {}): Float32Array
   express(head, new Float32Array(head.points * 3), weigh({ ...restMouth(), ...m }, { ...restLook(), ...l }, MANNERS[who], {}), out);
   return out;
 };
-const FIRST: Record<string, Who> = { General: 'vidal', Cabo: 'lin', Sargento: 'moreno' };
+const FIRST: Record<string, Who> = {
+  General: 'vidal',
+  Cabo: 'lin',
+  Sargento: 'moreno',
+};
 
 describe('rostos da abertura', () => {
   it('sabem a boca de toda fala, em todas as línguas, e a legenda diz o nome de quem fala', () => {
@@ -49,9 +62,61 @@ describe('rostos da abertura', () => {
           const mid = (q.at + q.end) / 2 - 0.035;
           mouthAt(t, mid, 1, m);
           if (q.s === 'm' || q.s === 'p') expect(m.seal, `${lang}/${id} ${q.s} ${q.at}`).toBeGreaterThan(0.9);
-          if (q.s === 'a') expect(m.jaw, `${lang}/${id} a ${q.at}`).toBeGreaterThan(0.2);
+          // quem abre o queixo é a gravação: sílaba engolida, boca quase fechada
+          if (q.s === 'a' && t.open(mid + 0.035) > 0.3) expect(m.jaw, `${lang}/${id} a ${q.at}`).toBeGreaterThan(0.2);
         }
       }
+  });
+
+  it('o queixo anda junto com a abertura medida na voz, em todas as falas', () => {
+    const m = restMouth();
+    const all: number[] = [];
+    for (const lang of LANGS)
+      for (const [id, l] of Object.entries(LIPS[lang]!)) {
+        const t = readLips(l);
+        const a: number[] = [];
+        const b: number[] = [];
+        for (let s = 0; s < l.secs; s += 0.01) {
+          a.push(mouthAt(t, s - 0.035, 1, m).jaw * (1 - m.seal));
+          b.push(t.open(s));
+        }
+        const mean = (v: number[]) => v.reduce((x, y) => x + y, 0) / v.length;
+        const [ma, mb] = [mean(a), mean(b)];
+        const dot = (p: number[], mp: number, q: number[], mq: number) => p.reduce((n, v, i) => n + (v - mp) * (q[i]! - mq), 0);
+        const k = dot(a, ma, b, mb) / Math.sqrt(dot(a, ma, a, ma) * dot(b, mb, b, mb));
+        all.push(k);
+        expect(k, `${lang}/${id}`).toBeGreaterThan(0.7);
+      }
+    expect(all.reduce((x, y) => x + y) / all.length).toBeGreaterThan(0.85);
+  });
+
+  it('o olho salta e para, encara quem joga enquanto a cabeça ainda vira, e pisca com um olho um nada na frente do outro', () => {
+    let n = 0;
+    const a = new Acting('vidal', () => (n = (n * 16807 + 11) % 2147483647) / 2147483647);
+    const track = readLips(LIPS.pt!['abertura-bemvindo']!);
+    const lens = { x: -0.35, y: 0 };
+    a.step(1 / 60, { ...quiet, lens, stage: { yaw: 0.5, gazeX: 0.1 } });
+    let still = 0;
+    let uneven = 0;
+    let met = Infinity;
+    let was = a.look.gazeX + a.head.yaw;
+    for (let i = 1; i <= 120; i++) {
+      a.step(1 / 60, {
+        ...quiet,
+        lens,
+        line: 'abertura-bemvindo',
+        track,
+        at: i / 60,
+      });
+      const at = a.look.gazeX + a.head.yaw;
+      if (Math.abs(at - was) < 0.002) still++;
+      if (Math.abs(at - lens.x) < 0.06) met = Math.min(met, i / 60);
+      if (Math.abs(a.look.shutL - a.look.shutR) > 0.05) uneven++;
+      was = at;
+    }
+    expect(met).toBeLessThan(0.25);
+    expect(still).toBeGreaterThan(60);
+    expect(uneven).toBeGreaterThan(0);
   });
 
   it('a cena cabe no prazo, o corte cai na pausa entre as frases e ninguém é cortado no meio da fala', () => {
@@ -69,7 +134,22 @@ describe('rostos da abertura', () => {
   it('todo músculo pedido existe na malha, e a boca fechada desfaz o queixo aberto', () => {
     const all = Object.fromEntries(Object.keys(restLook()).map((k) => [k, 0.5])) as unknown as Look;
     const w: Weights = {};
-    for (const who of WHO) weigh({ jaw: 1, wide: 1, round: 1, up: 1, low: 1, seal: 1, bite: 1, tongue: 1 }, all, MANNERS[who], w);
+    for (const who of WHO)
+      weigh(
+        {
+          jaw: 1,
+          wide: 1,
+          round: 1,
+          up: 1,
+          low: 1,
+          seal: 1,
+          bite: 1,
+          tongue: 1,
+        },
+        all,
+        MANNERS[who],
+        w,
+      );
     for (const k in w) expect(head.shapes.has(k), k).toBe(true);
     // ponto do lábio de baixo que mais desce com o queixo
     const wide = moved('vidal', { jaw: 1 });
@@ -103,7 +183,13 @@ describe('rostos da abertura', () => {
         const a = new Acting(who, () => 0.5);
         for (let i = 0; i < fps * 3; i++) {
           const t = i / fps;
-          a.step(1 / fps, { ...quiet, line: 'abertura-guerra', track, at: t - 0.5, shock: t - 0.1 });
+          a.step(1 / fps, {
+            ...quiet,
+            line: 'abertura-guerra',
+            track,
+            at: t - 0.5,
+            shock: t - 0.1,
+          });
           for (const v of [...Object.values(a.look), ...Object.values(a.head), ...Object.values(a.mouth)]) expect(Math.abs(v)).toBeLessThan(2.5);
         }
         return a.head.yaw;
