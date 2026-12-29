@@ -7,7 +7,7 @@ por cima da Batalha Rápida (`docs/BATALHA_RAPIDA.md`): mesma base, mesmas tropa
 
 | Passo | O que a pessoa vê | O que ela faz | Se não fizer nada |
 |---|---|---|---|
-| `scene` | o coronel recebe, a capital, a cabo do rádio avisa da guerra, a patrulha marchando, o sargento responde da linha e as tropas, com faixas de cinema (`docs/AJUDANTE_DE_ORDENS.md`, 3.10.0) | assiste; clique, toque, Enter ou espaço assumem o comando | acaba sozinha (~17 s) |
+| `scene` | o comandante Henderson recebe, a capital, a cabo do rádio avisa da guerra, a patrulha marchando, o sargento responde da linha e as tropas, com faixas de cinema (`docs/AJUDANTE_DE_ORDENS.md`, 3.10.0) | assiste; clique, toque, Enter ou espaço assumem o comando | acaba sozinha (~17 s) |
 | `order` | anel dourado na patrulha, tropas já selecionadas | manda atacar | 28 s: a patrulha avança e as tropas se defendem |
 | `look` | seta para o anel no flanco | move o mapa até ele | 25 s: segue |
 | `reinforce` | câmera na Base Militar, moldura no cartão Infantaria | treina duas | 40 s: elas chegam |

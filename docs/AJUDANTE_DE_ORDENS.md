@@ -5,9 +5,11 @@ Três pessoas falam na abertura jogável (`docs/ABERTURA_JOGAVEL.md`): em tela c
 
 | Quem | Onde | Marca | Jeito de falar |
 | --- | --- | --- | --- |
-| Coronel Vidal, 61 | sala do estado-maior, abajur e mapa | nariz longo, bigode grisalho, pálpebra pesada | firme, sem pressa, mexe pouco o rosto, uma sobrancelha só |
+| Comandante Henderson, 61 | sala do estado-maior, abajur e mapa | nariz longo, bigode grisalho, pálpebra pesada | firme, sem pressa, mexe pouco o rosto, uma sobrancelha só |
 | Cabo Lin, 23 | abrigo do rádio, uma lâmpada nua | sardas, franja curta, fones de campanha | leve e rápido; a testa entrega a tensão, pisca muito |
 | Sargento Moreno, 43 | linha de frente, fim da tarde | cicatriz na sobrancelha, nariz quebrado, barba por fazer, capacete | de rádio de tropa, pelo canto da boca, queixo para a frente |
+
+Nos arquivos e no código o Comandante Henderson segue com o id `vidal` (o nome mudou em 29/12, a pedido do responsável).
 
 Gente inventada, sem relação com pessoa real. Nenhum símbolo na farda nem no capacete; a cor da nação fica só na alça do ombro. O gênero de Cabo Lin não é dito no jogo.
 
@@ -19,7 +21,7 @@ natural, puxado para o realismo, cada um com a sua marca, seriedade de Grande Gu
 - **Forma de gente:** proporções humanas de uma malha anatômica, sem queixo pontudo, mandíbula angulosa nem maçã saliente. Lados sempre desiguais (`asym/*` e os pares em `pessoas.py`).
 - **Pele com história:** poros, rugas que aprofundam quando o rosto se dobra, manchas, sarda, olheira, sujeira. Nunca lisa e brilhante.
 - **Fio a fio:** cabelo, sobrancelha, cílio, bigode e barba são fios presos à pele.
-- **Atuação contida:** ninguém arregala os olhos nem sorri aberto. O coronel aprova com um canto da boca.
+- **Atuação contida:** ninguém arregala os olhos nem sorri aberto. O comandante Henderson aprova com um canto da boca.
 - **Lugar sério:** luz de uma fonte só, cores baixas, fundo desfocado.
 
 ## De onde vem
@@ -42,7 +44,7 @@ Os `.bin` são gravados em gzip e abertos no navegador (`DecompressionStream`).
 
 ## Voz
 
-`scripts/abertura-vozes.py` faz `public/narration/<língua>/abertura-<fala>.mp3` recortando gravações limpas que o jogo já tinha, uma voz real por pessoa: Vidal é o narrador do
+`scripts/abertura-vozes.py` faz `public/narration/<língua>/abertura-<fala>.mp3` recortando gravações limpas que o jogo já tinha, uma voz real por pessoa: Henderson é o narrador do
 tutorial; Lin, a voz do rádio de 1914 antes do efeito; Moreno, a voz militar do rádio das tropas ("Jerry B."), também antes do efeito (não existe em francês: lá é a de Lin).
 
 **Nunca mudar altura, garganta ou ritmo da voz.** A primeira versão engrossava e afinava as gravações e soava como testemunha com a voz disfarçada no jornal: recusada pelo

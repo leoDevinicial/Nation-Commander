@@ -128,7 +128,7 @@ interface Score {
 }
 // prettier-ignore
 export const SCORES: Record<string, Score> = {
-  // Coronel Vidal: mede quem chegou, cumprimenta com o queixo e indica o mapa com o olhar
+  // Comandante Henderson: mede quem chegou, cumprimenta com o queixo e indica o mapa com o olhar
   'abertura-bemvindo': { who: 'vidal', nod: 0.09, phrases: [{ browR: 0.4, lid: 1.04, pitch: 0.03 }, { frown: 0.2, yaw: 0.3, gazeX: 0.18, pitch: 0.02 }], after: { frown: 0.15, browR: 0.15 } },
   'abertura-patrulha': { who: 'vidal', nod: 0.08, loud: 1.05, phrases: [{ frown: 0.55, browR: 0.3, lid: 1.08, lean: 0.1 }, { frown: 0.7, squint: 0.25, gazeY: -0.12, pitch: 0.07 }], after: { frown: 0.5, squint: 0.2 } },
   // lê o mapa, levanta os olhos e manda

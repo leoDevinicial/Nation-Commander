@@ -21,7 +21,7 @@ const moved = (who: Who, m: Partial<Mouth>, l: Partial<Look> = {}): Float32Array
   express(head, new Float32Array(head.points * 3), weigh({ ...restMouth(), ...m }, { ...restLook(), ...l }, MANNERS[who], {}), out);
   return out;
 };
-const FIRST: Record<string, Who> = { Coronel: 'vidal', Cabo: 'lin', Sargento: 'moreno' };
+const FIRST: Record<string, Who> = { Comandante: 'vidal', Cabo: 'lin', Sargento: 'moreno' };
 
 describe('rostos da abertura', () => {
   it('sabem a boca de toda fala, em todas as línguas, e a legenda diz o nome de quem fala', () => {

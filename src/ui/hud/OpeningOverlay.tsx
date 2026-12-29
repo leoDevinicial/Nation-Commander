@@ -1,5 +1,5 @@
 /**
- * Abertura jogável (29/12, `docs/ABERTURA_JOGAVEL.md`): a cena (o coronel, a cabo do rádio e o sargento, com o mapa entre eles), o cartão de cada ordem com a seta no
+ * Abertura jogável (29/12, `docs/ABERTURA_JOGAVEL.md`): a cena (o comandante Henderson, a cabo do rádio e o sargento, com o mapa entre eles), o cartão de cada ordem com a seta no
  * mapa e a escolha do fim. O passo vem do servidor; daqui só saem "cena vista", "mapa movido" e "continuar".
  */
 import { Crosshair, GraduationCap, House, MouseRight, Pointer, Swords, type LucideIcon } from 'lucide-react';
@@ -88,7 +88,7 @@ export function OpeningOverlay({ runtime, view }: { runtime: GameRuntime; view: 
   );
 }
 
-/** O coronel recebe, a capital, a cabo avisa da guerra, o inimigo a caminho, o sargento responde e as tropas, com a câmera subindo até a vista de comando. */
+/** O comandante Henderson recebe, a capital, a cabo avisa da guerra, o inimigo a caminho, o sargento responde e as tropas, com a câmera subindo até a vista de comando. */
 function Scene({ runtime, scene }: { runtime: GameRuntime; scene: NonNullable<OpeningView['scene']> }) {
   const [shot, setShot] = useState(0);
   const country = useAppStore((s) => s.match?.players.find((p) => p.slot === s.match?.yourSlot)?.countryId ?? '');
