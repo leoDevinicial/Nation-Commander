@@ -5,8 +5,7 @@ import type { OpeningStep, SceneShot } from '../../../shared/skirmish/opening.ts
 
 /**
  * Vozes da abertura (29/12, `docs/AJUDANTE_DE_ORDENS.md`): três pessoas, cada uma com a sua. Os arquivos saem de `scripts/abertura-vozes.py`, já
- * recortados; mudou algum, rodar também `scripts/labios.py` e conferir os tempos daqui. O francês não tem o capítulo 5 gravado: nele, quem pede a
- * primeira ordem é o sargento.
+ * recortados; mudou algum, rodar também `scripts/labios.py` e conferir os tempos daqui.
  */
 const say = (...lines: string[]): Clip[] => lines.map((l) => ({ id: `abertura-${l}` }));
 
@@ -19,10 +18,10 @@ const VIDAL: Speaker = { name: 'General Henderson', post: 'Estado-maior' };
 const LIN: Speaker = { name: 'Cabo Lin', post: 'Central de rádio' };
 const MORENO: Speaker = { name: 'Sargento Moreno', post: 'Linha de frente' };
 export const SCENE_SPEAKER: Partial<Record<SceneShot, Speaker>> = { greet: VIDAL, alarm: LIN, post: MORENO };
-export const stepSpeaker = (step: OpeningStep, lang: Lang): Speaker => (step === 'stand' ? LIN : step === 'order' && lang === 'fr' ? MORENO : VIDAL);
+export const stepSpeaker = (step: OpeningStep): Speaker => (step === 'stand' ? LIN : VIDAL);
 
 /** Segundo em que acaba o cumprimento e começa "Esta é sua nação.": é ali que a imagem corta para a capital. */
-const WELCOME: Record<Lang, number> = { pt: 2.05, en: 1.8, es: 1.63, fr: 1.36 };
+const WELCOME: Record<Lang, number> = { pt: 2.05, en: 1.8, es: 2.07, fr: 1.85 };
 /** Duração das outras duas falas da cena. */
 const WAR: Record<Lang, number> = { pt: 2.19, en: 1.78, es: 1.71, fr: 2.08 };
 const READY: Record<Lang, number> = { pt: 3.58, en: 3.03, es: 3.79, fr: 2.56 };
@@ -37,12 +36,12 @@ export function sceneVoice(shot: SceneShot): Clip[] {
 export const sceneSecs = (lang: Lang): Record<SceneShot, number> => ({ greet: SCENE_CUE.greet! + WELCOME[lang], home: 2.6, alarm: SCENE_CUE.alarm! + WAR[lang] + 0.2, enemy: 2.2, post: SCENE_CUE.post! + READY[lang] + 0.1, army: 2.7 });
 
 /** Fala de cada passo; no toque, a que manda usar o botão direito não toca. */
-export function stepVoice(step: OpeningStep, lang: Lang, touch: boolean): Clip[] {
+export function stepVoice(step: OpeningStep, touch: boolean): Clip[] {
   switch (step) {
     case 'order':
-      return lang === 'fr' ? say('ordens') : touch ? say('patrulha') : say('patrulha', 'atacar');
+      return touch ? say('patrulha') : say('patrulha', 'atacar');
     case 'look':
-      return lang === 'fr' ? say('camera') : say('eliminada', 'camera');
+      return say('eliminada', 'camera');
     case 'reinforce':
       return say('reforcos');
     case 'stand':

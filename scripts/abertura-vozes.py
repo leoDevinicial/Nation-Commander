@@ -3,7 +3,8 @@
 
 **Nunca mudar altura, garganta (formantes) ou ritmo da voz**: a primeira versão fazia isso e soava como testemunha com a voz disfarçada no
 jornal (recusada em 29/12). Aqui só há recorte, volume e um pouco do lugar onde a pessoa está.
-- General Henderson: voz própria, idosa e grave, em português (`henderson-pt.mp3`, ElevenLabs, voz "Sergio") e inglês (`henderson-en.mp3`, voz "Victor"); em es e fr, ainda o narrador do tutorial.
+- General Henderson: gravação própria nas quatro línguas (`henderson-<língua>.mp3`, ElevenLabs v4), homem idoso de voz grave: "Sergio" (pt), "Victor" (en),
+  "Augusto" (es) e "Alain" (fr).
 - Cabo Lin: a voz do rádio de 1914, antes do efeito.
 - Sargento Moreno: a voz militar do rádio das tropas ("Jerry B."), antes do efeito. Não existe em francês: lá é a voz de Lin.
 Saída: public/narration/<idioma>/abertura-<fala>.mp3. Depois, rodar scripts/labios.py. Uso: python3 scripts/abertura-vozes.py [--ver]
@@ -13,7 +14,7 @@ import numpy as np
 from scipy.signal import butter, sosfilt
 
 SR = 44100
-OUT = 'public/narration'
+SRC, OUT = 'assets/narration/originais', 'public/narration'
 # sala: (atraso do primeiro eco, duração da cauda, quanto se ouve); graves e agudos em dB, só o do lugar
 GENTE = {
     'vidal': dict(sala=(0.012, 0.35, 0.05), graves=0.5, agudos=0.0),
@@ -22,22 +23,18 @@ GENTE = {
     'lin': dict(sala=(0.005, 0.14, 0.05), graves=-1.0, agudos=0.0),
     'moreno': dict(sala=(0.07, 0.4, 0.015), graves=0.0, agudos=0.0),
 }
-# fala: (quem, de onde, até que segundo da gravação original do tutorial, por língua)
-CORTE = {'bemvindo': dict(pt=3, en=3.12, es=2.95, fr=2.6), 'atacar': dict(pt=4.25, en=3.05, es=4.03), 'vitoria': dict(pt=2.6, en=2.8, es=2.6, fr=3.18)}
-NARRADOR = {'bemvindo': '1.1', 'patrulha': '5.1', 'atacar': '5.2', 'eliminada': '5.3', 'camera': '1.2', 'reforcos': '4.3', 'vitoria': '9.4', 'final': '9.1'}
 # gravação própria do General (início e fim de cada fala)
 HENDERSON = {
     'pt': {'bemvindo': (0.02, 3.8), 'patrulha': (4.88, 7.56), 'atacar': (8.7, 13.18), 'eliminada': (14.26, 17.1), 'camera': (17.98, 23.0), 'reforcos': (23.9, 26.3), 'vitoria': (27.1, 29.6), 'final': (30.4, 36.14)},
     'en': {'bemvindo': (0.02, 3.8), 'patrulha': (4.8, 7.6), 'atacar': (8.42, 11.68), 'eliminada': (12.52, 15.35), 'camera': (16.05, 21.4), 'reforcos': (22.1, 24.26), 'vitoria': (25.02, 27.96), 'final': (28.64, 33.84)},
+    'es': {'bemvindo': (0.02, 3.55), 'patrulha': (4.6, 7.65), 'atacar': (8.88, 12.85), 'eliminada': (14.0, 17.1), 'camera': (18.1, 23.1), 'reforcos': (24.19, 26.8), 'vitoria': (27.7, 30.15), 'final': (31.15, 36.72)},
+    'fr': {'bemvindo': (0.02, 3.12), 'patrulha': (4.01, 6.72), 'atacar': (7.77, 11.25), 'eliminada': (12.32, 15.05), 'camera': (16.21, 21.45), 'reforcos': (22.36, 24.45), 'vitoria': (25.42, 28.25), 'final': (29.09, 34.64)},
 }
 RADIO = {'guerra': ('lin', [15]), 'ataque': ('lin', [13])}
 # rádio das tropas (`radio2-<língua>-a.mp3`, 7 falas): "Unidade pronta para o combate." e a resposta ao comandante
-TROPA = {'pronto': dict(pt=[3, 0], en=[3, 2], es=[3, 0]), 'ordens': dict(pt=[2], en=[2], es=[2])}
-TROPA_FR = {'pronto': [7, 6], 'ordens': [8]}
+TROPA = {'pronto': dict(pt=[3, 0], en=[3, 2], es=[3, 0])}
+TROPA_FR = {'pronto': [7, 6]}
 
-spec = importlib.util.spec_from_file_location('preparar', 'scripts/narracao-preparar.py')
-preparar = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(preparar)
 spec = importlib.util.spec_from_file_location('vozes', 'scripts/vozes-preparar.py')
 vozes = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vozes)
@@ -89,12 +86,10 @@ def grava(x: np.ndarray, dst: str) -> None:
 
 
 def main() -> None:
-    caps = preparar.steps_by_chapter()
     cortes = json.load(open('assets/sfx/originais/radio-1914/cortes.json'))
     palavras: dict = {}
     for lang in ('pt', 'en', 'es', 'fr'):
         rng = np.random.default_rng(11)
-        segs = {}
 
         def fala(quem: str, partes: list, nome: str) -> float:
             """Grava a fala e devolve o segundo da gravação original em que ela começa."""
@@ -110,26 +105,11 @@ def main() -> None:
             grava(x, f'{OUT}/{lang}/abertura-{nome}.mp3')
             return comeco
 
-        for nome, (a, b) in HENDERSON.get(lang, {}).items():
-            t0 = fala('henderson' if lang == 'pt' else 'vidal', [(f'{preparar.SRC}/henderson-{lang}.mp3', a, b)], nome)
+        for nome, (a, b) in HENDERSON[lang].items():
+            t0 = fala('henderson' if lang == 'pt' else 'vidal', [(f'{SRC}/henderson-{lang}.mp3', a, b)], nome)
             # quando começa cada palavra do clipe: a boca (`labios.py`) se guia por isso
-            inicio = json.load(open(f'{preparar.SRC}/henderson-{lang}.palavras.json'))
+            inicio = json.load(open(f'{SRC}/henderson-{lang}.palavras.json'))
             palavras.setdefault(lang, {})[f'abertura-{nome}'] = [round(w - t0, 3) for w in inicio if a <= w < b]
-        for nome, sid in NARRADOR.items():
-            if nome in HENDERSON.get(lang, {}):
-                continue
-            ch = int(sid.split('.')[0])
-            for take in ('a', 'b'):
-                src = f'{preparar.SRC}/{lang}-{ch}-{take}.mp3'
-                if os.path.exists(src) and (src in segs or segs.setdefault(src, preparar.segments(src, len(caps[ch])))):
-                    a, b = segs[src][caps[ch].index(sid)]
-                    a, b = max(0.0, a - 0.05), b + 0.15
-                    if nome in CORTE:
-                        b = a + CORTE[nome][lang]
-                    fala('vidal', [(src, a, b)], nome)
-                    break
-            else:
-                print(f'{lang}: sem {nome}')
         src = f'assets/sfx/originais/radio-1914/tts-{lang}.mp3'
         linhas = RADIO | ({nome: ('moreno', q) for nome, q in TROPA_FR.items()} if lang == 'fr' else {})
         for nome, (quem, quais) in linhas.items():
@@ -142,7 +122,7 @@ def main() -> None:
 
 
 def ver() -> None:
-    for nome in [*NARRADOR, *RADIO, *TROPA]:
+    for nome in [*HENDERSON['pt'], *RADIO, *TROPA]:
         for lang in ('pt', 'en', 'es', 'fr'):
             p = f'{OUT}/{lang}/abertura-{nome}.mp3'
             if os.path.exists(p):

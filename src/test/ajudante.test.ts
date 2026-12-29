@@ -36,7 +36,7 @@ describe('rostos da abertura', () => {
         }
       };
       for (const s of FACES) check(sceneVoice(s), SCENE_SPEAKER[s]!.name);
-      for (const s of OPENING_STEPS) for (const touch of [false, true]) check(stepVoice(s, lang, touch), stepSpeaker(s, lang).name);
+      for (const s of OPENING_STEPS) for (const touch of [false, true]) check(stepVoice(s, touch), stepSpeaker(s).name);
     }
   });
 

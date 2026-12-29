@@ -1002,4 +1002,4 @@ ElevenLabs e recortadas pelos tempos de `cortes.json`. `python3 scripts/radio-19
 
 ## General Henderson (29/12, 3.10.0)
 `assets/narration/originais/henderson-pt.mp3` (36 s, ElevenLabs v4, voz "Sergio - Deep, Resonant and Clear"): as 8 falas do General na abertura, em português, separadas por pausa.
-Recortadas por `scripts/abertura-vozes.py` (`HENDERSON`). `henderson-en.mp3` (34 s): o mesmo em inglês, voz "Victor - American Documentary Narrator". Falta gravar es e fr.
+Recortadas por `scripts/abertura-vozes.py` (`HENDERSON`). `henderson-en.mp3` (34 s): o mesmo em inglês, voz "Victor - American Documentary Narrator". `henderson-es.mp3` (37 s, voz "Augusto - Serious and Authoritative") e `henderson-fr.mp3` (35 s, voz "Alain - Seasoned and Trustworthy"). O início de cada palavra está em `henderson-<língua>.palavras.json`.

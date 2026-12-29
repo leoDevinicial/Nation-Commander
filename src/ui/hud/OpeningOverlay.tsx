@@ -191,7 +191,6 @@ function howTo(step: OpeningStep, touch: boolean, tapOrders: boolean): string {
 }
 
 function Order({ runtime, view, step }: { runtime: GameRuntime; view: OpeningView; step: OpeningStep }) {
-  const lang = useLangStore((s) => s.lang);
   const touch = useHudStore((s) => s.touchUi);
   const tapOrders = useSettingsStore((s) => s.tapOrders);
   const picked = useHudStore((s) => s.selectedUnits.length > 0);
@@ -199,7 +198,7 @@ function Order({ runtime, view, step }: { runtime: GameRuntime; view: OpeningVie
   const main = useSkirmishStore((s) => s.view);
   const mark = main?.marks[0] ?? null;
   const fights = step === 'order' || step === 'stand';
-  useVoice(runtime, step, () => stepVoice(step, lang, touch));
+  useVoice(runtime, step, () => stepVoice(step, touch));
 
   // a câmera volta à base para os reforços e, com eles pedidos, às tropas
   const seen = useRef<OpeningStep | null>(null);
@@ -268,7 +267,7 @@ function Order({ runtime, view, step }: { runtime: GameRuntime; view: OpeningVie
             </button>
           )}
         </Frame>
-        {runtime.hasAide && <Portrait runtime={runtime} who={stepSpeaker(step, lang)} />}
+        {runtime.hasAide && <Portrait runtime={runtime} who={stepSpeaker(step)} />}
       </div>
     </>
   );
@@ -311,12 +310,11 @@ function Keys() {
 
 /** Fim da abertura: seguir lutando, aprender a construir ou ir ao menu. */
 function Choice({ runtime }: { runtime: GameRuntime }) {
-  const lang = useLangStore((s) => s.lang);
   const main = useSkirmishStore((s) => s.view);
-  useVoice(runtime, 'choice', () => stepVoice('choice', lang, false));
+  useVoice(runtime, 'choice', () => stepVoice('choice', false));
   return (
     <div className={`op-choice pointer-events-auto absolute inset-0 z-40 flex items-center justify-center gap-3 p-4 ${runtime.hasAide ? 'has-aide' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
-      {runtime.hasAide && <Portrait runtime={runtime} who={stepSpeaker('choice', lang)} hold />}
+      {runtime.hasAide && <Portrait runtime={runtime} who={stepSpeaker('choice')} hold />}
       <Frame className="relative w-full max-w-md" innerClassName="space-y-3 p-5 text-center">
         <div role="dialog" aria-label="Linha mantida" className="space-y-1.5">
           <h2 className="font-display text-3xl font-bold tracking-wider text-ink-100 uppercase">{main?.title}</h2>

@@ -143,7 +143,6 @@ export const SCORES: Record<string, Score> = {
   'abertura-ataque': { who: 'lin', nod: 0.08, loud: 1.05, phrases: [{ worry: 0.5, frown: 0.35, lid: 1.1, lean: 0.14 }, { worry: 0.6, frown: 0.45, lid: 1.12, lean: 0.2, pitch: 0.02 }], after: { worry: 0.45, frown: 0.4, lid: 1.05 } },
   // Sargento Moreno: responde sem tirar o corpo da linha
   'abertura-pronto': { who: 'moreno', nod: 0.11, phrases: [{ frown: 0.35, squint: 0.15, pitch: -0.02, yaw: 0.06 }, { frown: 0.25, squint: 0.05, browL: 0.25, pitch: 0.01 }], after: { frown: 0.3, squint: 0.15 } },
-  'abertura-ordens': { who: 'moreno', nod: 0.09, phrases: [{ frown: 0.35, squint: 0.3, browL: 0.2 }], after: { frown: 0.35, squint: 0.35 } },
 };
 const PLAIN: Score = { who: 'vidal', phrases: [{}], after: {}, nod: 0.05 };
 
