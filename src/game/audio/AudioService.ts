@@ -12,6 +12,7 @@
  *
  * O contexto de áudio só nasce no primeiro gesto do jogador (exigência dos navegadores).
  */
+import { VoiceClock } from './voiceClock.ts';
 import { threatRank, type Threat } from './threat.ts';
 
 export type Channel = 'music' | 'ui' | 'ambient' | 'combat' | 'production';
@@ -4344,7 +4345,8 @@ export class AudioService {
       const out = this.out('ui', NARRATION_GAIN, 0);
       src.connect(out);
       const now = this.ctx.currentTime;
-      const at = i ? now + CLIP_GAP : now;
+      // com hora marcada além do bloco que já está sendo preparado: pedida para "agora", a voz sairia até um bloco depois do que a boca pensa
+      const at = now + Math.max(i ? CLIP_GAP : 0, Math.min(0.15, (this.ctx.baseLatency || 0) * 1.1 + 0.01));
       const playing = { id: clip.id, stop: () => src.stop(), since: at };
       src.onended = () => {
         if (this.narration !== playing) return;
@@ -4364,12 +4366,16 @@ export class AudioService {
     });
   }
 
-  /** Fala do narrador que se ouve agora e o segundo dela, já contado o atraso da saída de som: a boca de quem fala na abertura segue isto (29/12). */
+  private readonly voiceClock = new VoiceClock();
+  /** Fala do narrador e o segundo dela que se ouve agora (negativo: já vai sair). A boca de quem fala na abertura segue isto (29/12), quadro a quadro. */
   speaking(): { id: string; at: number } | null {
     const n = this.narration;
-    if (!this.ctx || n?.since === undefined || this.ctx.state !== 'running') return null;
-    const at = this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0) - n.since;
-    return at < 0 ? null : { id: n.id, at };
+    const { ctx } = this;
+    if (!ctx || ctx.state !== 'running') return null;
+    // lido também antes da voz: quando ela sai, o relógio já está assentado
+    const heard = this.voiceClock.at(performance.now() / 1000, ctx.currentTime, ctx.outputLatency || ctx.baseLatency || 0, ctx.getOutputTimestamp?.());
+    if (n?.since === undefined) return null;
+    return { id: n.id, at: heard - n.since };
   }
 
   /** Música e mundo abaixados durante a fala do narrador: descem em ~0,25 s e voltam em ~1 s depois dela. */

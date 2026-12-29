@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { LANGS, type Lang } from '../i18n/index.ts';
 import { OPENING, OPENING_STEPS, type SceneShot } from '../../shared/skirmish/opening.ts';
+import { VoiceClock } from '../game/audio/voiceClock.ts';
 import { Acting, mouthAt, readLips, SCORES, type Direction } from '../game/render/aide/acting.ts';
 import { MANNERS, restLook, restMouth, weigh, type Look, type Mouth, type Weights, type Who } from '../game/render/aide/express.ts';
 import { express, readHead } from '../game/render/aide/head.ts';
@@ -87,7 +88,27 @@ describe('rostos da abertura', () => {
         all.push(k);
         expect(k, `${lang}/${id}`).toBeGreaterThan(0.7);
       }
-    expect(all.reduce((x, y) => x + y) / all.length).toBeGreaterThan(0.85);
+    expect(all.reduce((x, y) => x + y) / all.length).toBeGreaterThan(0.88);
+  });
+
+  it('o relógio da voz anda liso mesmo com o som do celular em blocos de 100 ms, com ou sem carimbo', () => {
+    for (const stamped of [true, false]) {
+      const c = new VoiceClock();
+      let before = 0;
+      for (let i = 0; i < 400; i++) {
+        const now = 5 + i / 60;
+        const block = Math.floor((now - 5) / 0.1) * 0.1 + 0.1;
+        const t = c.at(now, 1 + block, 0.2, stamped ? { contextTime: 1 + block - 0.25, performanceTime: (5 + block - 0.1) * 1000 } : { contextTime: 0, performanceTime: 0 });
+        if (i > 90) {
+          expect(t - before, `${stamped} ${i}`).toBeGreaterThan(0.008);
+          expect(t - before, `${stamped} ${i}`).toBeLessThan(0.026);
+          expect(Math.abs(t - (1 + (now - 5) - 0.15))).toBeLessThan(0.03);
+        }
+        before = t;
+      }
+      // saiu da aba e voltou: acerta na hora
+      expect(c.at(60, 8, 0.2)).toBeCloseTo(7.8, 5);
+    }
   });
 
   it('o olho salta e para, encara quem joga enquanto a cabeça ainda vira, e pisca com um olho um nada na frente do outro', () => {

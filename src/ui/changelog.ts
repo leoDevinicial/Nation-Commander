@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.10.3',
+    date: '29/12/2026',
+    title: 'Boca e voz no mesmo tempo',
+    items: [
+      "Boca e voz juntas na abertura: no celular, a boca travava e pulava cerca de dez vezes por segundo. Agora ela acompanha a voz de forma contínua, e a abertura do queixo segue mais de perto cada sílaba gravada.",
+    ],
+  },
+  {
     version: '3.10.2',
     date: '29/12/2026',
     title: 'Rostos no celular',

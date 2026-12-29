@@ -137,8 +137,8 @@ export function mouthAt(track: Track, t: number, loud: number, out: Mouth): Mout
   for (const k of MOUTH_KEYS) out[k] = sum[k] ? out[k] / sum[k] : 0;
   // o som diz a forma da boca; quanto o queixo desce, quem diz é a gravação
   // o queixo tem peso: a medida é alisada em volta do instante (antes e depois por igual, então não atrasa)
-  const heard = 0.34 * track.open(at) + 0.24 * (track.open(at - 0.022) + track.open(at + 0.022)) + 0.09 * (track.open(at - 0.045) + track.open(at + 0.045));
-  out.jaw = (0.64 * out.jaw + 0.28 * heard) * (0.38 + 0.77 * heard) * loud;
+  const heard = 0.5 * track.open(at) + 0.2 * (track.open(at - 0.02) + track.open(at + 0.02)) + 0.05 * (track.open(at - 0.04) + track.open(at + 0.04));
+  out.jaw = (0.45 * out.jaw + 0.46 * heard) * (0.3 + 0.86 * heard) * loud;
   out.low *= size * (0.5 + 0.5 * heard);
   out.up *= 0.5 + 0.5 * size;
   // lábio que fecha, fecha de vez

@@ -59,9 +59,11 @@ responsável em 29/12. Só entram recorte, volume e um pouco do lugar. **Sotaque
 casada quadro a quadro com a gravação. Trocar uma voz pede rodar de novo e conferir `WELCOME`, `WAR` e `READY` em `openingVoice.ts`.
 
 - A boca é função direta do segundo da voz (`mouthAt`), lido do relógio do áudio (`audio.speaking()`). Nenhum filtro no meio, então ela não atrasa.
+- **O relógio é contínuo** (3.10.3, `audio/voiceClock.ts`): no celular o som sai em blocos de 100 ms e o `currentTime` fica parado e salta, e a boca saltava junto (28 ms de erro
+  médio por quadro, 85 no pior; agora 0 a 2). A voz sai com hora marcada além do bloco em preparo, e a boca é calculada 1,5 quadro à frente, que é a demora da tela (`AideStage.lag`).
 - Cada som só exige o que é dele: M, P e B colam os lábios; F e V põem o dente no lábio; o resto vem dos vizinhos.
 - **Quem abre o queixo é a gravação.** `labios.py` mede, a cada 20 ms, quanto a voz passa pela boca aberta (faixa de 450 a 1300 Hz, comparada com a sílaba forte vizinha) e grava em
-  `open`; o som diz só a forma (larga, em bico, fechada). A mesma medida ajuda a achar onde cada som cai. Correlação entre queixo e voz nas 40 falas: 0,64 antes, 0,86 agora (o teste cobra).
+  `open`; o som diz só a forma (larga, em bico, fechada). A mesma medida ajuda a achar onde cada som cai. Correlação entre queixo e voz nas 40 falas: 0,64 no começo, 0,86 na 3.10.0 e acima de 0,88 na 3.10.3 (o teste cobra).
 - Cada parte tem o próprio tempo: o lábio que encosta é o mais rápido, o bico se arma antes do som, o queixo é o mais lento.
 
 ## Olhar e atuação (29/12, segunda rodada)

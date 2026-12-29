@@ -311,6 +311,9 @@ export class AideStage {
     (this.motes?.material as THREE.MeshBasicMaterial | undefined)?.color.set(p.dust);
   }
 
+  /** Duração média do quadro (s). */
+  private lag = 1 / 60;
+
   update(now: number, dt: number, only?: Who): void {
     const said = this.speech(now);
     if (this.leaving && now - this.leaving.at >= this.leaving.secs * 1000) this.shot = this.leaving = null;
@@ -326,7 +329,9 @@ export class AideStage {
     dir.still = this.still;
     dir.line = track ? said!.id : null;
     dir.track = track;
-    dir.at = said?.at ?? 0;
+    // o quadro calculado agora só aparece na tela um pouco depois, e mais ainda em aparelho lento: a boca é a daquele instante
+    this.lag += (Math.min(dt, 0.1) - this.lag) * 0.1;
+    dir.at = said ? said.at + Math.min(0.06, 1.5 * this.lag) : 0;
     dir.soon = !said && this.line !== null && !this.line.heard;
     dir.stage = null;
     dir.shock = Infinity;
@@ -438,10 +443,12 @@ export class AideStage {
 
   /** O que se ouve agora; com o som travado, a fala corre pelo relógio, junto com a legenda. */
   private speech(now: number): { id: string; at: number } | null {
+    const v = this.voice();
     const l = this.line;
     if (!l) return null;
-    const v = this.voice();
     if (v && l.clips.some((c) => c.id === v.id)) {
+      // já tem hora para sair: a boca espera por ela, fechada
+      if (v.at < 0) return null;
       l.heard = now;
       return v;
     }
