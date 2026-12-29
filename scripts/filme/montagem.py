@@ -101,6 +101,8 @@ def quadro(n):
         elif tom == 'ponte':
             im = chuva(im, t, LW, LH, 260, True)
         q = im
+        if tom in REVELA:  # revelação por tomada: a água pedia sombra mais funda
+            g_, k_ = REVELA[tom]; q = 255 * k_ * np.clip(q / 255, 0, 1) ** g_
         if kw.get('frio'):
             l = q.mean(-1, keepdims=True); q = (l + (q - l) * .62) * np.array([.86, .97, 1.08], np.float32)
         if kw.get('entra'):
@@ -133,6 +135,7 @@ def desenha(tm, tom, t, t0, kw):
     return tm.desenha(px, py, C, est)
 
 
+REVELA = {'bacia': (1.45, 1.12)}
 ATE = {'amanda': .80, 'alarcon': .66, 'henderson': .62, 'karl': .80, 'wufei': .75}
 SOBE_OLHAR = ('qg-larga', 'abr-henderson')
 
