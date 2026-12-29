@@ -211,7 +211,7 @@ export const SCORES: Record<string, Score> = {
     [0, { you: 1, browR: 0.45, browL: 0.35, lid: 1.05, pitch: -0.05, lift: 0.06, smileR: 0.3, smileL: 0.2 }],
     [0.38, { you: 1, frown: -0.3, smileR: 0.85, smileL: 0.62, squint: 0.35, roll: -0.03 }],
   ], after: { you: 1, smileR: 0.32, smileL: 0.18, squint: 0.3, pitch: 0.03 } },
-  // Cabo Lin: já entendeu o que ouviu e dá a notícia de pé firme; o peso dela só aparece quando ele se cala
+  // Cabo Wùfēi: já entendeu o que ouviu e dá a notícia de pé firme; o peso dela só aparece quando ele se cala
   'abertura-guerra': { who: 'lin', nod: 0.07, loud: 1.05, beats: [
     [0, { you: 1, frown: 0.28, browR: 0.3, browL: 0.2, lid: 1.08, lean: 0.12, pupil: 0.3 }],
     [0.5, { you: 1, frown: 0.42, worry: 0.15, squint: 0.2, lid: 1.05, lean: 0.17, pitch: 0.03, pupil: 0.4 }],

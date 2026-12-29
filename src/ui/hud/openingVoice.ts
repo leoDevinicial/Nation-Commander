@@ -15,10 +15,10 @@ export interface Speaker {
   post: string;
 }
 const VIDAL: Speaker = { name: 'General Henderson', post: 'Estado-maior' };
-const LIN: Speaker = { name: 'Cabo Lin', post: 'Central de rádio' };
+const WUFEI: Speaker = { name: 'Cabo Wùfēi', post: 'Central de rádio' };
 const ALARCON: Speaker = { name: 'Sargento Alarcón', post: 'Linha de frente' };
-export const SCENE_SPEAKER: Partial<Record<SceneShot, Speaker>> = { greet: VIDAL, alarm: LIN, post: ALARCON };
-export const stepSpeaker = (step: OpeningStep): Speaker => (step === 'stand' ? LIN : VIDAL);
+export const SCENE_SPEAKER: Partial<Record<SceneShot, Speaker>> = { greet: VIDAL, alarm: WUFEI, post: ALARCON };
+export const stepSpeaker = (step: OpeningStep): Speaker => (step === 'stand' ? WUFEI : VIDAL);
 
 /** Segundo em que acaba o cumprimento e começa "Esta é sua nação.": é ali que a imagem corta para a capital. */
 const WELCOME: Record<Lang, number> = { pt: 2.05, en: 1.8, es: 2.07, fr: 1.85 };

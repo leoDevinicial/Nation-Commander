@@ -6,12 +6,12 @@ Três pessoas falam na abertura jogável (`docs/ABERTURA_JOGAVEL.md`): em tela c
 | Quem | Onde | Marca | Jeito de falar |
 | --- | --- | --- | --- |
 | General Henderson, 61 | sala do estado-maior, abajur e mapa | nariz longo, bigode grisalho, pálpebra pesada | firme, sem pressa, mexe pouco o rosto, uma sobrancelha só |
-| Cabo Lin, 25 | abrigo do rádio, uma lâmpada nua | maçã e maxilar definidos, cicatriz fina no rosto, cabelo curto de lado, fones de campanha | sério além da idade: segura o que sente; a tensão só escapa no cenho e no maxilar |
+| Cabo Wùfēi, 25 | abrigo do rádio, uma lâmpada nua | maçã e maxilar definidos, cicatriz fina no rosto, cabelo curto de lado, fones de campanha | sério além da idade: segura o que sente; a tensão só escapa no cenho e no maxilar |
 | Sargento Alarcón, 43 | linha de frente, fim da tarde | cicatriz na sobrancelha, nariz quebrado, barba por fazer, capacete | de rádio de tropa, pelo canto da boca, queixo para a frente |
 
-Nos arquivos e no código o General Henderson segue com o id `vidal` e o Sargento Alarcón com o id `moreno` (os nomes mudaram em 29/12, a pedido do responsável).
+Nos arquivos e no código o General Henderson segue com o id `vidal`, o Cabo Wùfēi com o id `lin` e o Sargento Alarcón com o id `moreno` (os nomes mudaram em 29/12, a pedido do responsável).
 
-Gente inventada, sem relação com pessoa real. Nenhum símbolo na farda nem no capacete; a cor da nação fica só na alça do ombro. Cabo Lin é homem, do Leste Asiático (refeito em 29/12, a pedido do responsável: marcante, sério, maduro para a idade e sem clichê): os olhos
+Gente inventada, sem relação com pessoa real. Nenhum símbolo na farda nem no capacete; a cor da nação fica só na alça do ombro. Cabo Wùfēi é homem, do Leste Asiático (refeito em 29/12, a pedido do responsável: marcante, sério, maduro para a idade e sem clichê): os olhos
 são os da malha, sem puxar canto, nada de sobrancelha de vilão, cabelo espetado de desenho nem pele amarelada; o que o marca é o osso, o olhar e a postura.
 
 ## Direção de arte
@@ -48,7 +48,7 @@ Os `.bin` são gravados em gzip e abertos no navegador (`DecompressionStream`).
 
 `scripts/abertura-vozes.py` faz `public/narration/<língua>/abertura-<fala>.mp3` recortando gravações limpas, uma voz real por pessoa: Henderson tem gravação própria nas quatro línguas
 (`henderson-<língua>.mp3`, ElevenLabs v4, homem idoso de voz grave: "Sergio" em português, "Victor" em inglês, "Augusto" em espanhol e "Alain" em francês); o tempo de cada palavra
-veio com a gravação (`henderson-<língua>.palavras.json` → `scripts/abertura-palavras.json`) e a boca se guia por ele; Lin, a voz do rádio de 1914 antes do efeito; Alarcón, a voz militar do rádio das tropas ("Jerry B."), também antes do efeito (não existe em francês: lá é a de Lin).
+veio com a gravação (`henderson-<língua>.palavras.json` → `scripts/abertura-palavras.json`) e a boca se guia por ele; Wùfēi, a voz do rádio de 1914 antes do efeito; Alarcón, a voz militar do rádio das tropas ("Jerry B."), também antes do efeito (não existe em francês: lá é a de Wùfēi).
 
 **Nunca mudar altura, garganta ou ritmo da voz.** A primeira versão engrossava e afinava as gravações e soava como testemunha com a voz disfarçada no jornal: recusada pelo
 responsável em 29/12. Só entram recorte, volume e um pouco do lugar. **Sotaque de verdade pede gravação nova.**

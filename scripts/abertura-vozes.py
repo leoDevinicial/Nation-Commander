@@ -5,8 +5,8 @@
 jornal (recusada em 29/12). Aqui só há recorte, volume e um pouco do lugar onde a pessoa está.
 - General Henderson: gravação própria nas quatro línguas (`henderson-<língua>.mp3`, ElevenLabs v4), homem idoso de voz grave: "Sergio" (pt), "Victor" (en),
   "Augusto" (es) e "Alain" (fr).
-- Cabo Lin: a voz do rádio de 1914, antes do efeito.
-- Sargento Alarcón: a voz militar do rádio das tropas ("Jerry B."), antes do efeito. Não existe em francês: lá é a voz de Lin.
+- Cabo Wùfēi: a voz do rádio de 1914, antes do efeito.
+- Sargento Alarcón: a voz militar do rádio das tropas ("Jerry B."), antes do efeito. Não existe em francês: lá é a voz de Wùfēi.
 Saída: public/narration/<idioma>/abertura-<fala>.mp3. Depois, rodar scripts/labios.py. Uso: python3 scripts/abertura-vozes.py [--ver]
 """
 import importlib.util, json, os, subprocess, sys

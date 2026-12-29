@@ -1,0 +1,33 @@
+/* Letras com mácron (ē), como em "Wùfēi": o pedaço da fonte embutida no jogo não as tem. Só baixa quando uma delas aparece na tela. */
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-017F;
+}
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-ext-500-normal.woff2') format('woff2');
+  unicode-range: U+0100-017F;
+}
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url('@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: U+0100-017F;
+}
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+0100-017F;
+}
