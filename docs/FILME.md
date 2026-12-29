@@ -94,6 +94,8 @@ Ele puxa o ar para responder. Corta.
 - `roupa.py`: pano simulado. `cozinha.py`: o cenário das cenas 1 e 8. `medalhao.py`, `mesa.py`: o medalhão (dobradiça de verdade, `abre` em graus) e o tampo.
 - Na malha, `eye-corner1` é o canto de **fora** do olho e `eye-corner2` o de **dentro**: baixar o corner2 puxa o olho.
 - `caminhao.py`: a caçamba da cena 3. `stg.py`: a STG 44, com o contorno da arma do jogo. `roupa.farda`: a farda de todos. `gel`: o cabelo do Karl.
+- `som_caminhao.py`: o som da cena 3. O motor é o do caminhão do obuseiro de 1939 do jogo (`guerra2-motor-caminhao.mp3`, CC0), abafado pela lona, com o grave do blindado por baixo e chuva
+  fina; prova em `assets/filme/caminhao-prova-1.mp3`.
 - `provas.py`: as imagens de aparência. Primeiro `monta-amanda` e `monta-foto`, depois `cozinha`, `perto`, `foto`, `aberto`, `fechado`; `monta-karl` (com `768`, rascunho em 1 min), `karl`, `arma`.
 - Unidades: gente e cozinha em 10 cm, medalhão em 1 cm; o diafragma da câmera se divide pela mesma escala. O foco vai no olho (ponto `(.05, -.12, 0)`), nunca na ponta do nariz.
 - Dados: malha CC0 em `ANNY` e `bpy` 4.5, como nos rostos da abertura.
