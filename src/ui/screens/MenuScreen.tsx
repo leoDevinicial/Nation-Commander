@@ -6,6 +6,7 @@ import { skirmishSeen } from '../../state/useSkirmishStore.ts';
 import { markTutorial, tutorialSeen } from '../../state/useTutorialStore.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useSkirmishStore } from '../../state/useSkirmishStore.ts';
+import { preloadAide } from '../../game/render/aide/preload.ts';
 import { openingDue, useOpeningStore } from '../../state/useOpeningStore.ts';
 import { askEasy, matchesPlayed } from '../../lib/firstGoals.ts';
 import { gameClient } from '../../net/client.ts';
@@ -95,6 +96,7 @@ export function MenuScreen() {
   const startOpening = () => {
     if (asked.current) return;
     asked.current = true;
+    preloadAide();
     setOpening(true);
     void create('skirmish', true);
   };

@@ -7,12 +7,13 @@ import { express, readHead, readPerson, Smooth, type HeadData, type PersonData }
 import type { Who } from './express.ts';
 import { gearMaterial, readGear } from './gear.ts';
 import { Hair } from './hair.ts';
+import { fetchFace } from './preload.ts';
 import { eyeMaterial, mouthMaterial, skinMaterial } from './skin.ts';
 
 const DIR = '/rostos/';
 let head: Promise<HeadData> | null = null;
 const file = async (name: string): Promise<ArrayBuffer> => {
-  const r = await fetch(DIR + name);
+  const r = await fetchFace(name);
   if (!r.ok) throw new Error(`${name}: ${r.status}`);
   // gravados comprimidos: o servidor não comprime este tipo de arquivo
   return new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();

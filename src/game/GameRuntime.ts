@@ -1002,7 +1002,8 @@ export class GameRuntime {
     // na batalha local não há miniaturas
     const done = this.snapshot && !this.rehearsal && !this.models.pending && (this.thumbsReady || this.battleOp !== null) && this.bushesReady && this.aideDone() && interval < 50;
     this.coveredMs += Math.min(interval, 250);
-    if (!done && this.coveredMs < OPEN_LIMIT_MS) return;
+    // o prazo geral não vale para os rostos: eles têm o próprio (até a 3.10.1, a internet do celular os deixava de fora)
+    if (!done && (this.coveredMs < OPEN_LIMIT_MS || !this.aideDone())) return;
     this.open = true;
     for (const cb of this.openers.splice(0)) cb();
   }
@@ -4594,11 +4595,11 @@ export class GameRuntime {
   private aideBox: HTMLElement | null = null;
   private aideRect: { x: number; y: number; w: number; h: number; at: number } | null = null;
 
-  /** Tudo o mais já pronto, os rostos têm mais 8 s para chegar: internet lenta não segura a abertura. */
+  /** Tudo o mais já pronto, os rostos têm mais 12 s para chegar: internet lenta não segura a abertura. */
   private aideDone(): boolean {
     if (this.aideReady) return true;
     this.aideSince ||= performance.now();
-    return performance.now() - this.aideSince > 8000;
+    return performance.now() - this.aideSince > 12_000;
   }
   private aideSince = 0;
 

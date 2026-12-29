@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.10.2',
+    date: '29/12/2026',
+    title: 'Rostos no celular',
+    items: [
+      "Abertura no celular: com internet mais lenta, o General, o Cabo Wùfēi e o Sargento Alarcón não apareciam, só o mapa e a voz. Agora o jogo começa a baixá-los mais cedo e espera por eles.",
+    ],
+  },
+  {
     version: '3.10.1',
     date: '29/12/2026',
     title: 'Passagem limpa',
