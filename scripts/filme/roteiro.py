@@ -44,10 +44,12 @@ def filme(F):
     T.corte('coz-perto', -.35).f(M0, 4, .55).corte('coz-alarcon', -.25).g('coz-alarcon', 'o0', 1.0, -.2).p(.45).f(A, 4, .40)
     T.corte('coz-perto').p(1.35).f(M, 0, 1.5, sorri=.3)  # ela poderia dizer; ele também
     T.corte('coz-alarcon', -.95).p(.2).som('fecho', .8).corte('med-fechado').p(1.7)
-    T.corte('coz-larga').p(.55).f(M0, 5, 1.0).corte('coz-alarcon', -.55).p(.9).f(A, 5, .9)
-    T.corte('coz-perto', -.45).p(.55).f(M, 1, 1.0, sorri=.4)
-    T.som('passo', .5).som('passo2', .5, .62).som('passo', .4, 1.12).som('passo2', .4, 1.74).som('porta', .9, 2.7).p(1.0).g('coz-perto', 'o0', 6., 1.2)
-    T.p(1.9).corte('torneira', 1.0, ini='pinga').som('pingo', 1., 1.95).p(3.4); c1 = T.t
+    T.corte('coz-larga').p(.55).f(M0, 5, 1.0).corte('coz-alarcon', -.45).g('coz-alarcon', 'o0', .9, .6).p(1.9)
+    T.corte('coz-perto').g('coz-perto', 'o0', .9, .9).som('passo', .6, .2).som('passo2', .6, .82).som('passo', .55, 1.36).som('passo2', .5, 1.98).p(2.5)  # o passo manco, antes de a gente saber o que ele é
+    T.corte('porta').p(1.5).f(A, 5, .9)  # ele para no vão e não se vira: se virar, não vai
+    T.corte('coz-perto', -.35).p(.55).f(M, 1, .9, sorri=.4).corte('porta', -.45).p(1.7)
+    T.som('passo', .6).som('passo2', .55, .62).corte('porta-vazia', .5).som('passo', .42, 1.16).som('passo2', .32, 1.78).som('passo', .22, 2.32).som('passo2', .14, 2.94).p(4.0)
+    T.corte('coz-perto').som('porta', .55, .5).g('coz-perto', 'o0', 6., 1.1).p(3.0).corte('torneira', ini='pinga').som('pingo', 1., .95).p(2.4); c1 = T.t
 
     # ---------------- 2. o QG
     T.corte('preto').p(.55); q0 = T.t

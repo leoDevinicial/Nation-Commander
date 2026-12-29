@@ -58,6 +58,26 @@ def coz_alarcon():
     abre('alarcon-civil', -.36, .05); lugar(cz.cozinha, 1., (4.5, 0, 1.4), espelha=True); cz.luzes((-5.5, -6.5, 6.5), 1050., 620.); area((9, 5, 4), (.40, .60, 1.), 420, 5); olho((2.6, -13, 2.4)); camera((-1.0, -14.5, -.1), (.85, 0, -.22), 80, .24, (-.05, -.12, 0)); vai('coz-alarcon', 'alarcon-civil', exp=.35, olhar=(2.2, -1.0, 9), olhares=[((1.0, -6.5, 6), BAIXO)])
 
 
+def _porta(nome, com):
+    """A porta da casa aberta para a rua antes do amanhecer. `com`: ele parado no vão, de costas; sem ele, só o vão."""
+    if com:
+        abre('alarcon-civil', np.pi - .20, .0)
+    else:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+    par = cz.mat('parede-p', (.30, .285, .215), .85, rel=.12, esc=.35, var=.4); mad = cz.mat('batente-p', (.13, .075, .040), .5, rel=.03, esc=1.6, var=.4, coat=.2); rua = cz.mat('rua', (.045, .045, .045), .35, rel=.12, esc=.8, var=.4); casa = cz.mat('casa', (.075, .070, .062), .9, rel=.1, esc=.5, var=.4); tel = cz.mat('telha', (.045, .030, .026), .8, rel=.1, esc=2.); lat = cz.mat('macaneta', (.40, .28, .13), .3, 1., .01, 6.)
+    cz.caixa((-26.2, 5, 0), (42, 1.4, 60), par, 0); cz.caixa((26.2, 5, 0), (42, 1.4, 60), par, 0); cz.caixa((0, 5, 16), (12, 1.4, 22), par, 0)
+    for x in (-5.0, 5.0):
+        cz.caixa((x, 4.2, -5), (.75, 1.0, 21), mad, .08)
+    cz.caixa((0, 4.2, 5.2), (10.8, 1.0, .75), mad, .08); cz.caixa((4.4, 9.2, -5), (.42, 8.6, 20), mad, .06); cz.torno([(.001, -.3), (.26, -.2), (.30, 0), (.26, .2), (.001, .3)], (4.0, 12.6, -5.6), lat, 32)
+    cz.caixa((0, 160, -17.5), (400, 300, .5), rua, 0)
+    for x, l, h in ((-46, 34, 24), (-8, 30, 19), (30, 34, 26), (72, 36, 21)):
+        cz.caixa((x, 130, -17 + h / 2), (l, 24, h), casa, .3); o = fardas.objeto('telhado', [(x - l / 2 - 1, 116, -17 + h), (x + l / 2 + 1, 116, -17 + h), (x + l / 2 + 1, 144, -17 + h), (x - l / 2 - 1, 144, -17 + h), (x - l / 2 - 1, 130, -7 + h), (x + l / 2 + 1, 130, -7 + h)], [(0, 1, 5, 4), (3, 4, 5, 2), (0, 4, 3), (1, 2, 5)]); o.data.materials.append(tel)
+    v = bpy.data.materials.new('janela-acesa'); v.use_nodes = True; b = v.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (1, .55, .20, 1); b.inputs['Emission Strength'].default_value = 1.1
+    cz.caixa((-14, 117.8, -8), (3.2, .3, 4.6), v, 0); cz.caixa((26, 117.8, -5), (3.2, .3, 4.6), v, 0); cz.caixa((-24, 80, -4), (.7, .7, 27), tel, 0); cz.caixa((-24, 80, 9.6), (2, 2, 2.4), v, .3)
+    area((-7, -6, 8), (1, .66, .34), 300, 2.4, (0, 2, -3)); area((7, 26, 10), (.42, .60, 1.), 5200, 9, (0, 0, -1)); area((0, 60, 60), (.42, .58, 1.), 90000, 50, (0, 125, -10), 'SQUARE'); mundo((.050, .078, .125))
+    camera((-1.6, -19, .3), (.4, 4, -1.0), 50, .16, (0, 0 if com else 4, 0)); parada(nome, .4)
+
+
 def torneira():
     """A torneira que pinga: a gota cresce, estica e cai (seis pedaços)."""
     from scipy.interpolate import make_interp_spline
@@ -285,7 +305,7 @@ def arma():
     pr.SAIDA = os.environ['FILME_SAIDA']; pr.arma(W, AM); import shutil; d = f'{SAIDA}/arma'; os.makedirs(d, exist_ok=True); shutil.copy(f'{pr.SAIDA}/arma.png', d + '/base.png'); json.dump(dict(w=W, h=int(W / 2.39), pedacos={}), open(d + '/info.json', 'w'))
 
 
-T = {'coz-larga': coz_larga, 'coz-perto': coz_perto, 'coz-alarcon': coz_alarcon, 'torneira': torneira, 'borracha': borracha, 'medalhoes': medalhoes, 'med-molhado': med_molhado, 'qg-larga': qg_larga, 'qg-henderson': qg_henderson, 'qg-alarcon': qg_alarcon,
+T = {'porta': lambda: _porta('porta', True), 'porta-vazia': lambda: _porta('porta-vazia', False), 'coz-larga': coz_larga, 'coz-perto': coz_perto, 'coz-alarcon': coz_alarcon, 'torneira': torneira, 'borracha': borracha, 'medalhoes': medalhoes, 'med-molhado': med_molhado, 'qg-larga': qg_larga, 'qg-henderson': qg_henderson, 'qg-alarcon': qg_alarcon,
      'bronze-seaman': lambda: _bronze(0, 'bronze-seaman', 1), 'bronze-knight': lambda: _bronze(1, 'bronze-knight', 1), 'bronze-chad': lambda: _bronze(2, 'bronze-chad', -1), 'pat-karl': pat_karl, 'pat-alarcon': pat_alarcon, 'arma': arma, 'cam-karl': cam_karl, 'cam-alarcon': cam_alarcon,
      'rad-wufei': rad_wufei, 'rad-alarcon': rad_alarcon, 'rad-henderson': rad_henderson, 'abr-henderson': abr_henderson, 'abr-wufei': abr_wufei, 'fre-alarcon': fre_alarcon, 'fre-vazia': fre_vazia, 'ponte': ponte}
 

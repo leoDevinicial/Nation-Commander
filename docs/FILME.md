@@ -31,7 +31,7 @@ O fio que ninguém explica em voz alta:
 - **Os três bronzes**: SeaMan, Fire Knight e Commander Chad (as estátuas dos fundadores no jogo) são gente que o Henderson comandou. Nas três histórias alguém volta para buscar os outros, contra a ordem ou a conta.
   É por isso que o Henderson reconhece o homem da mula, e é por isso que na cena 7 ele demora a responder.
 
-**1. Cozinha, antes do amanhecer.** Preto; só a torneira. Alarcón de casaco, Amanda à mesa. Ele abre o medalhão.
+**1. Cozinha, antes do amanhecer.** Preto; só a torneira. Alarcón de casaco, Amanda à mesa. Ele abre o medalhão. Na saída (pedido de 29/12) ele para no vão da porta, de costas, e diz o nome dela sem se virar; depois, a porta vazia e o passo manco indo embora.
 **2. QG.** O rapaz da fila (só a voz) e Henderson sem levantar os olhos. Alarcón. O olhar dele escapa para os três bronzes que seguram os papéis: "Todo mundo olha. Ninguém pergunta." Ele pergunta.
 Henderson conta quem foi cada um, seco, sem enfeite. Alarcón sai mancando; Henderson escuta o passo e só então lembra.
 **3. Caminhão.** Karl faz graça para os outros até a graça acabar ("Agora vou ter que voltar"). O medalhão passa de mão.
