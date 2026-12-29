@@ -7,7 +7,7 @@ O rosto que fala na abertura jogável (`docs/ABERTURA_JOGAVEL.md`): recebe o com
 
 A primeira amostra tinha 1.374 triângulos só na pele, íris com anéis, cílios e dentes contados: caía no vale da estranheza e foi recusada. A regra que ficou:
 
-- **É desenho, não retrato.** Planos grandes de escultura (testa, órbita, malar, queixo), modelados à mão ponto por ponto em `face.ts`; ~300 triângulos no rosto, ~1.500 no
+- **É desenho, não retrato.** Planos grandes de escultura (testa, órbita, malar, queixo), modelados à mão ponto por ponto em `face.ts`; 222 triângulos no rosto, ~1.500 no
   busto inteiro com o cenário.
 - **Um plano, uma cor, uma luz.** A luz é calculada por plano, não por triângulo: nada de mosaico. Paleta curta em `TONES` (`Bust.ts`).
 - **Olho de duas formas** (branco apagado e íris escura) e um ponto de luz. Sem pupila, veia, cílio ou reflexo do cenário. Lábio quase da cor da pele. Dentes em faixa lisa.

@@ -1293,11 +1293,12 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
     linear-gradient(var(--color-brass-400), var(--color-brass-400)) 100% 100% / 14px 2px no-repeat,
     linear-gradient(var(--color-brass-400), var(--color-brass-400)) 100% 100% / 2px 14px no-repeat;
   pointer-events: none;
+  /* some junto com o rosto: esmaecer na saída deixava a moldura vazia */
   opacity: 0;
-  transition: opacity 0.18s;
 }
 .op-aide[data-open='true'] {
   opacity: 1;
+  transition: opacity 0.18s;
 }
 .op-choice.has-aide {
   flex-direction: column;

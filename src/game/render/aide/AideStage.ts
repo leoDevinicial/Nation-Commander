@@ -16,6 +16,8 @@ export interface Box {
   w: number;
   h: number;
 }
+/** O clarão espera a imagem abrir depois do corte (s). */
+const FLASH_AT = 0.2;
 /** Pausa entre duas falas em sequência, quando o som está travado e só a legenda corre. */
 const GAP = 0.18;
 /** O retrato abre e fecha em tanto (s) e fica mais um pouco depois da fala. */
@@ -39,7 +41,7 @@ export class AideStage {
   private readonly flash = new THREE.Mesh(
     new THREE.CircleGeometry(1, 9),
     new THREE.MeshBasicMaterial({
-      color: '#ffc98a',
+      color: '#ffb65c',
       toneMapped: false,
       transparent: true,
     }),
@@ -147,10 +149,10 @@ export class AideStage {
       // olhava o campo; percebe quem chegou e vira
       if (s < 0.32) dir.stage = { yaw: 0.7, gazeX: 0.12, squint: 0.35, browR: 0.1 };
     } else if (shot === 'alarm') {
-      dir.shock = s - 0.12;
+      dir.shock = s - FLASH_AT;
       // depois do clarão procura de onde veio e só então encara e avisa
-      if (s < 0.3) dir.stage = { smileL: 0, smileR: 0, squint: 0.15 };
-      else if (s < 0.72) dir.stage = { yaw: 0.5, gazeX: 0.25, smileL: 0, smileR: 0 };
+      if (s < FLASH_AT + 0.16) dir.stage = { smileL: 0, smileR: 0, squint: 0.15 };
+      else if (s < FLASH_AT + 0.56) dir.stage = { yaw: 0.5, gazeX: 0.25, smileL: 0, smileR: 0 };
       else if (s > 2.45) dir.stage = { yaw: 0.45, gazeX: 0.3 };
     }
     const step = Math.min(dt, 0.1);
@@ -170,7 +172,7 @@ export class AideStage {
     this.bust.pose(a.mouth, a.look);
 
     const war = shot === 'alarm';
-    const boom = war && s > 0.12 ? Math.exp(-(s - 0.12) * (this.still ? 6 : 2.6)) : 0;
+    const boom = war && s > FLASH_AT ? Math.exp(-(s - FLASH_AT) * (this.still ? 6 : 2.6)) : 0;
     this.blast.intensity = (war ? 14 * (0.75 + 0.25 * Math.sin(now / 77) * Math.sin(now / 137)) : 0) + (this.still ? 60 : 210) * boom;
     this.key.intensity = war ? 1.9 : 3.4;
     this.rim.intensity = war ? 1.5 : 2.2;
