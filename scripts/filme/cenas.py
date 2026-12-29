@@ -7,11 +7,12 @@ from mathutils import Vector
 import cenarios as ce, cozinha as cz, fardas, provas as pr
 from bronzes import bronze
 from elenco import ELENCO
-from vivo import par, prepara, tomada
+from vivo import _tamanho as _tam, par, prepara, tomada
 
 SAIDA = os.environ.get('FILME_SAIDA', CACHE) + '/tomadas'; W = int(sys.argv[2]) if len(sys.argv) > 2 else 1400; AM = int(sys.argv[3]) if len(sys.argv) > 3 else 26
 area, mundo = pr.area, pr.mundo
 Q = {'henderson': 'henderson', 'alarcon': 'alarcon', 'alarcon-civil': 'alarcon', 'alarcon-frente': 'alarcon', 'wufei': 'wufei', 'amanda': 'amanda', 'karl': 'karl'}
+FICHA = {**par('eyeLookDown', .74), **par('eyeBlink', .20)}
 BAIXO = {**par('eyeLookDown', .62), **par('eyeBlink', .16)}
 
 
@@ -78,29 +79,84 @@ def _porta(nome, com):
     camera((-1.6, -19, .3), (.4, 4, -1.0), 50, .16, (0, 0 if com else 4, 0)); parada(nome, .4)
 
 
+def agua_mat():
+    """Água: vidro para o olho, transparente para a sombra (o fundo não fica preto)."""
+    m = bpy.data.materials.new('agua'); m.use_nodes = True; t = m.node_tree; L = t.links.new; t.nodes.remove(t.nodes['Principled BSDF']); g = no(t, 'BsdfGlass', IOR=1.333, Roughness=0.); tr = no(t, 'BsdfTransparent'); lp = no(t, 'LightPath'); mi = no(t, 'MixShader'); L(lp.outputs['Is Shadow Ray'], mi.inputs[0]); L(g.outputs[0], mi.inputs[1]); L(tr.outputs[0], mi.inputs[2]); L(mi.outputs[0], t.nodes['Material Output'].inputs['Surface']); return m
+
+
+def filmada(nome, n, quadro, exp=0., amostras=14, corte=None):
+    """Tomada desenhada quadro a quadro. `corte`: só este pedaço da imagem muda (fração x0, y0, x1, y1). Retoma de onde parou."""
+    d = f'{SAIDA}/{nome}'; os.makedirs(d, exist_ok=True); h = int(round(W / 2.39 / 2)) * 2; s = bpy.context.scene; so = [int(i) for i in os.environ['QUADROS'].split(',')] if os.environ.get('QUADROS') else range(n); prepara(W, h, int(os.environ.get('AMOSTRAS', amostras)), exp); s.cycles.max_bounces, s.cycles.diffuse_bounces, s.cycles.adaptive_threshold = 5, 2, .06; s.render.use_border = False; quadro(0)
+    if corte and not os.path.exists(d + '/base.png'):
+        s.render.filepath = d + '/base.png'; bpy.ops.render.render(write_still=True)
+    if corte:
+        x0, y0, x1, y1 = [int(round(a)) for a in np.array(corte) * (W, h, W, h)]; s.render.use_border = s.render.use_crop_to_border = True; s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = x0 / W, x1 / W, 1 - y1 / h, 1 - y0 / h
+    for i in so:
+        f = f'{d}/q{i:03d}.png'
+        if os.path.exists(f) and not os.environ.get('QUADROS'):
+            continue
+        quadro(i); s.render.filepath = f; bpy.ops.render.render(write_still=True)
+        if corte and _tam(f) != (x1 - x0, y1 - y0):
+            bpy.ops.render.render(write_still=True)
+    json.dump(dict(w=W, h=h, pedacos={}, quadros=n, canto=[x0, y0] if corte else None), open(f'{d}/info.json', 'w')); print(nome, 'pronta', flush=True)
+
+
+def _malha(nome, m):
+    me = bpy.data.meshes.new(nome); me.materials.append(m); o = bpy.data.objects.new(nome, me); bpy.context.scene.collection.objects.link(o); return o
+
+
+def _troca(o, V, F_):
+    m = o.data.materials[0]; velha = o.data; me = bpy.data.meshes.new(o.name); me.from_pydata([tuple(v) for v in V], [], F_); me.materials.append(m); me.polygons.foreach_set('use_smooth', [True] * len(F_)); o.data = me; bpy.data.meshes.remove(velha)
+
+
+BICA = (-2.6, 15.0, -1.6)
+
+
 def torneira():
-    """A torneira que pinga: a gota cresce, estica e cai (seis pedaços)."""
-    from scipy.interpolate import make_interp_spline
-    import medalhao as md
-    pr.zera(); cz.cozinha(); cz.luzes(); tx, y, z = -2.6, 15.4, -2.12
+    """A torneira que pinga, de muito perto e em câmera lenta: a gota pesa, afina no pescoço, arrebenta e cai tremendo. O movimento é o de `agua.gota`."""
+    import agua
+    from scipy.ndimage import gaussian_filter1d
+    pr.zera(); cz.cozinha(); cz.luzes(); tx, y, z = BICA
     for o in list(bpy.data.objects):  # a torneira de fundo de cena sai; entra a de perto
         if o.type == 'MESH' and o.data.materials and o.data.materials[0].name.startswith('latao') and abs(o.matrix_world.translation.x - tx) < 2.5:
             bpy.data.objects.remove(o)
-    la = cz.mat('latao-velho', (.34, .235, .11), .30, 1., .012, 7., var=.55); cr = cz.mat('calcario', (.46, .44, .36), .85, rel=.03, esc=11.); q = np.array([(tx, y + 3.4, z + 1.35), (tx, y + 2.0, z + 1.75), (tx, y + .9, z + 1.85), (tx, y + .22, z + 1.45), (tx, y, z + .75), (tx, y, z + .10)])
-    def liso(V, F_, m):
-        o = fardas.objeto('bica', V, F_); o.data.materials.append(m); o.data.polygons.foreach_set('use_smooth', [True] * len(F_)); return o
-    liso(*md.tubo(make_interp_spline(np.linspace(0, 1, 6), q, 3)(np.linspace(0, 1, 90)), .30, 48), la)
-    for a, b in ((.0, .36), (.62, .345)):
-        cz.torno([(.20, a), (b, a), (b + .025, a + .03), (b + .025, a + .13), (b, a + .16), (.28, a + .17)], (tx, y, z), la, 96)
-    cz.torno([(.19, -.004), (.27, -.018), (.31, .0), (.30, .02), (.19, .012)], (tx, y, z), cr, 96); cz.torno([(.001, .02), (.21, .02)], (tx, y, z), cz.mat('escuro', (.01, .01, .01), .6), 48)
-    area((tx - 4, y - 4, z + 3), (1, .76, .48), 260, 1.6, (tx, y, z)); area((tx + 4.5, y + 1, z + 1), (.42, .62, 1.), 260, 2.2, (tx, y, z)); camera((tx - 2.4, y - 9.0, z + .9), (tx + .75, y, z - .20), 92, .15, (tx, y - .25, z)); parada('torneira', .2)
-    g = bpy.data.materials.new('agua'); g.use_nodes = True; b = g.node_tree.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .01; b.inputs['IOR'].default_value = 1.333; b.inputs['Transmission Weight'].default_value = 1
-    s = bpy.context.scene; bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=32, location=(tx, y, z)); o = bpy.context.object; o.data.materials.append(g); bpy.ops.object.shade_smooth(); d = f'{SAIDA}/torneira'; info = json.load(open(d + '/info.json')); w, h = info['w'], info['h']
-    from bpy_extras.object_utils import world_to_camera_view as proj
-    q = [proj(s, s.camera, Vector(p)) for p in ((tx - .5, y, z + .25), (tx + .5, y, z - 3.4))]; x0, x1 = int(q[0].x * w), int(q[1].x * w); y0, y1 = int((1 - q[0].y) * h), min(h, int((1 - q[1].y) * h))
-    for k, (dz, rx, rz) in enumerate(((.02, .07, .05), (-.01, .09, .09), (-.04, .10, .125), (-.30, .085, .11), (-.80, .080, .125), (-1.5, .076, .145))):
-        o.location.z = z + dz; o.scale = (rx, rx, rz); s.render.use_border = s.render.use_crop_to_border = True; s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = x0 / w, x1 / w, 1 - y1 / h, 1 - y0 / h; s.render.filepath = f'{d}/g{k}.png'; bpy.ops.render.render(write_still=True); info['pedacos'][f'g{k}'] = [x0, y0, x1, y1]
-    json.dump(info, open(d + '/info.json', 'w'))
+    la = cz.mat('latao-velho', (.36, .25, .115), .26, 1., .010, 26., var=.6); cr = cz.mat('calcario', (.46, .44, .37), .8, rel=.02, esc=60.); R = .023
+    cz.torno([(R * .9, .30), (R * .9, .012), (R, .0), (.031, -.001), (.0335, .003), (.034, .010), (.034, .050), (.040, .058), (.050, .062), (.054, .070), (.054, .092), (.050, .099), (.046, .104), (.046, .30), (.062, .34), (.062, .9), (R * .9, .9)], (tx, y, z), la, 128)
+    cz.torno([(R, .0005), (.0305, -.0020), (.0338, .001), (.0345, .007), (.0338, .009)], (tx, y, z), cr, 96)
+    luz = np.array([tx, y, z]); area(tuple(luz + (.9, -.5, .35)), (1, .76, .48), 5.0, .35, tuple(luz)); area(tuple(luz + (-1.1, .7, .1)), (.42, .62, 1.), 8., 1.0, tuple(luz + (0, 0, -.06))); area(tuple(luz + (.8, .9, -.3)), (.46, .64, 1.), 5., .4, tuple(luz + (0, 0, -.06)))
+    d = np.array([-4.6, 3.6, -.10]); d /= np.linalg.norm(d); al = luz + (.035, .02, -.066); camera(tuple(al - d * 2.6), tuple(al), 190, .42, tuple(luz + (0, 0, -.06)))
+    f = bpy.data.materials.new('azul-longe'); f.use_nodes = True; b = f.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (0, 0, 0, 1); b.inputs['Emission Color'].default_value = (.10, .19, .36, 1); b.inputs['Emission Strength'].default_value = .30; e = cz.caixa(tuple(luz + d * 3.2 + (.55, .3, .25)), (.02, 1.3, 1.1), f, 0); e.rotation_euler = (0, 0, np.arctan2(d[1], d[0]))
+    Q = agua.gota(antes=.75, depois=.20); ts = np.array([q[0] for q in Q]); n = 84; u = np.arange(n) / 24; S = lambda a, b: np.clip((u - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((u - a) / (b - a), 0, 1)); v = .021 + .40 * (1 - S(.2, 1.55)) + .020 * S(2.3, 3.2); t = np.cumsum(v) / 24; t -= np.interp(1.95, u, t); o = _malha('gota', agua_mat())
+    def quadro(i):
+        V, F_ = [], []; m = 64
+        for zz, r in Q[int(np.argmin(abs(ts - t[i])))][1]:
+            zz, r = np.array(zz) * 10, np.array(r) * 10; s = np.r_[0, np.cumsum(np.hypot(np.diff(zz), np.diff(r)))]; k = max(24, min(220, int(s[-1] / .0009))); q = np.linspace(0, s[-1], k); a, b = np.interp(q, s, zz), np.interp(q, s, r); f = np.pad(b, 8, 'reflect', reflect_type='odd'); g = np.pad(a, 8, 'reflect', reflect_type='odd'); b2, a2 = gaussian_filter1d(f, 2.2)[8:-8], gaussian_filter1d(g, 2.2)[8:-8]; b2[0], b2[-1], a2[0], a2[-1] = b[0], b[-1], a[0], a[-1]; b = np.maximum(b2, 0); a = a2; j0 = len(V)
+            for h_, r_ in zip(a, b):
+                V += [(tx + max(r_, 1e-6) * np.cos(p), y + max(r_, 1e-6) * np.sin(p), z - h_) for p in np.linspace(0, 2 * np.pi, m, endpoint=False)]
+            F_ += [(j0 + e * m + c, j0 + e * m + (c + 1) % m, j0 + (e + 1) * m + (c + 1) % m, j0 + (e + 1) * m + c) for e in range(len(a) - 1) for c in range(m)]
+        _troca(o, V, F_)
+    filmada('torneira', n, quadro, .25, 24, (.30, .0, .72, 1.))
+
+
+def bacia():
+    """Onde a gota cai: bacia esmaltada com dois dedos de água, a janela azul no reflexo."""
+    import agua
+    pr.zera(); cz.cozinha(); cz.luzes(forca=260., azul=300.); x, y, z = BICA[0], BICA[1], -3.6; esm = cz.mat('esmalte-b', (.17, .175, .17), .16, rel=.004, esc=4., var=.3, coat=.6); bor = cz.mat('borda-b', (.030, .040, .070), .2, rel=.004, esc=6., coat=.6)
+    cz.torno([(.001, -.52), (.80, -.52), (1.02, -.40), (1.25, .10), (1.30, .30), (1.38, .32), (1.42, .29)], (x, y, z), esm, 160); cz.torno([(1.42, .29), (1.40, .335), (1.35, .335), (1.32, .32)], (x, y, z), bor, 160)
+    luz = np.array([x, y, z]); [area(tuple(luz + (-2.45 + i * .92, 3.0, 1.12 + k * .92)), (.40, .60, 1.), 3.8, .74, tuple(luz), 'SQUARE') for i in (0, 1) for k in (0, 1)]; area(tuple(luz + (3, -2.5, 3.2)), (1, .74, .46), 46, 1.0, tuple(luz)); d = np.array([-.50, .80, -.44]); d /= np.linalg.norm(d); camera(tuple(luz + (-.02, .02, -.01) - d * 4.2), tuple(luz + (-.05, .06, .0)), 128, .9, tuple(luz + (0, -.02, 0)))
+    n = 62; u = np.arange(n) / 24; q = np.clip((u - .1) / 1.1, 0, 1); v = .040 + .15 * q * q * (3 - 2 * q); t = np.cumsum(v) / 24; t -= np.interp(.17, u, t); r = np.r_[np.linspace(0, .030, 110), np.linspace(.0304, .118, 200)[1:]]; E, D = agua.anel(t, r); m = 200; w = _malha('agua', agua_mat()); g = _malha('gota', w.data.materials[0]); me = g.data; beira = 1 - np.clip((r - .10) / .017, 0, 1)
+    import bmesh
+    b = bmesh.new(); bmesh.ops.create_uvsphere(b, u_segments=48, v_segments=32, radius=.025); b.to_mesh(me); b.free(); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); g.scale = (.96, .96, 1.06)
+    F_ = [(i * m + j, (i + 1) * m + j, (i + 1) * m + (j + 1) % m, i * m + (j + 1) % m) for i in range(len(r) - 1) for j in range(m)]; c, s_ = np.cos(np.linspace(0, 2 * np.pi, m, endpoint=False)), np.sin(np.linspace(0, 2 * np.pi, m, endpoint=False)); sc = bpy.context.scene
+    def quadro(i):
+        R_ = np.maximum.accumulate((r + D[i] * beira) * 10); H = E[i] * beira * 10; R_[0] = 1e-5; V = np.stack([x + np.outer(R_, c), y + np.outer(R_, s_), z + np.repeat(H[:, None], m, 1)], -1).reshape(-1, 3); _troca(w, V, F_); g.animation_data_clear(); cai = lambda q: z + .02 - q * 1.55 * 10; g.hide_render = t[i] > .0015
+        if t[i] < .004:  # ainda no ar: rastro do próprio movimento
+            for f, dt in ((0, -v[i] / 48), (2, v[i] / 48)):
+                g.location = (x, y, cai(t[i] + dt)); g.keyframe_insert('location', frame=f)
+            sc.frame_set(1); sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = 1.
+        else:
+            sc.render.use_motion_blur = False
+    filmada('bacia', n, quadro, .15, 18)
 
 
 def borracha():
@@ -142,6 +198,78 @@ def med_molhado():
     area((-50, 60, 40), (.52, .68, 1.), 120000, 40, forma='SQUARE'); area((30, 30, 14), (1, .50, .20), 16000, 8); area((-10, -26, 26), (.6, .74, 1.), 7000, 14); mundo((.004, .006, .010)); camera((1.8, -14.5, 15.5), (-.75, .85, .3), 88, .07, (0, -.1, .28)); parada('med-molhado', .1)
 
 
+# ---- mãos
+def coz_mao():
+    """Depois que ele sai: a mão dela na caneca que esfriou."""
+    import mesa as ms
+    from maos import Mao
+    from roupa import pano
+    pr.zera(); ms.mesa(); esm = cz.mat('esmalte-c', (.46, .455, .41), .2, rel=.004, esc=6., var=.35, coat=.5); bor = cz.mat('borda-c', (.020, .030, .055), .22, esc=8., coat=.5); caf = cz.mat('cafe', (.012, .006, .003), .04); z = .0
+    cz.torno([(.001, .03), (.36, .03), (.41, .07), (.43, .14), (.435, .82), (.455, .85), (.45, .875), (.425, .87), (.41, .82), (.405, .12), (.001, .10)], (0, 0, z), esm, 128); cz.torno([(.436, .835), (.462, .85), (.455, .885), (.422, .88), (.418, .84)], (0, 0, z), bor, 128); cz.torno([(.001, .46), (.406, .46), (.412, .475)], (0, 0, z), caf, 96)
+    v, f = fardas.tubo(fardas.curva([(-.42, -.10, z + .70), (-.66, -.20, z + .72), (-.76, -.24, z + .48), (-.64, -.20, z + .24), (-.42, -.10, z + .22)], 40), .045, 14); o = fardas.objeto('asa', v, f); o.data.materials.append(esm); o.data.polygons.foreach_set('use_smooth', [True] * len(f))
+    m = Mao('amanda', 'r').monta(); m.manga(pano('trico-m', (.20, .115, .085), 'trico'), .50, .36, 5., 4, .07); m.manga(pano('algodao-m', (.36, .40, .42), 'algodao', (.17, .20, .24)), .36, .30, 1.2, 5, .02)
+    area((-5, 6, 5), (.42, .62, 1.), 260, 3.5, (0, 0, .5), 'SQUARE'); area((3.4, -3.6, 4.6), (1, .74, .46), 210, 1.6, (.4, 0, .5)); area((-5, -5, 3), (.55, .70, 1.), 60, 3., (0, 0, .5)); mundo((.010, .012, .016)); camera((-3.0, -7.8, 4.3), (.22, .02, .42), 86, .24, (.30, -.25, .6))
+    from maos import DEDOS
+    onde, dd, pp = [.80, -.60, z + .46], (-.34, .94, .06), (-.94, -.34, 0.); fora = lambda P: np.where((P[:, 2] < z + .885) & (P[:, 2] > z), np.hypot(P[:, 0], P[:, 1]) - .452, 1.); PO = (58., -14., 2., 4.)
+    while fora(m.pose(onde, dd, pp, (0, 4, 3), PO, 0., (-14, 4))).min() < 0:
+        onde[0] += .01
+    base, pol = m.agarra(fora, (0., 4., 3.), (75., 80., 50.), (PO, (58., 30., 40., 30.)), onde=onde, dedos=dd, palma=pp, abre=0., pulso=(-14, 4)); print('pegou', {k: np.round(v) for k, v in base.items()}, np.round(pol), 'folga', round(float(fora(m.pose(onde, dd, pp, base, pol, 0., (-14, 4))).min()), 3), flush=True)
+    def quadro(k):
+        t = k / 24; a = .5 - .5 * np.cos(np.clip((t - .5) / 1.3, 0, 1) * np.pi); b = .5 - .5 * np.cos(np.clip((t - 2.0) / 1.0, 0, 1) * np.pi); ar = np.sin(2 * np.pi * t * .24)
+        D = {d: base[d] - np.array([5., 7, 4]) * (1 - a) * (.6 + .2 * i) for i, d in enumerate(DEDOS)}; m.poe((onde[0], onde[1] + .004 * ar, onde[2] + .006 * ar), (dd[0], dd[1], dd[2] + .008 * ar), pp, D, pol - np.array([0, 3 + 3 * np.sin(2.2 * t), 3, 0]) * (1 - .5 * a) - np.array([3., 0, 0, 0]) * b, 0., (-14, 4))
+    filmada('coz-mao', 84, quadro, .25, 16)
+
+
+def carimbo():
+    """A mão do Comandante carimba a ficha: sobe, desce com peso, pressiona e larga."""
+    from maos import Mao
+    from roupa import pano
+    pr.zera(); z, _, _ = mesa_qg(); luzes_qg(.5); x, y, h = .6, -4.6, z + .11
+    for o in list(bpy.data.objects):  # o carimbo pousado na mesa é o que ele está segurando
+        if o.type == 'MESH' and abs(o.matrix_world.translation.x - 2.4) < .06 and abs(o.matrix_world.translation.y + 5.0) < .06:
+            bpy.data.objects.remove(o)
+    mad = cz.mat('cabo', (.10, .045, .020), .3, rel=.004, esc=10., var=.4, coat=.4); lat = cz.mat('latao-c', (.40, .27, .12), .32, 1., .004, 12.); bor = cz.mat('borracha-c', (.09, .015, .012), .7); e = bpy.data.objects.new('carimbo', None); bpy.context.scene.collection.objects.link(e); tin = cz.mat('tinta', (.13, .006, .006), .95, var=.7, esc=16.)
+    for o in (cz.caixa((0, 0, .03), (.92, .50, .06), bor, .01), cz.caixa((0, 0, .13), (.96, .54, .14), lat, .03), cz.torno([(.001, .20), (.17, .20), (.18, .26), (.10, .36), (.085, .62), (.13, .84), (.20, 1.0), (.21, 1.12), (.15, 1.24), (.001, 1.28)], (0, 0, 0), mad, 64)):
+        o.parent = e
+    e.rotation_euler = (0, 0, .10); marca = [cz.caixa((x + a, y + b, h + .0015), (c, d, .001), tin, 0) for a, b, c, d in ((0, .20, .84, .028), (0, -.20, .84, .028), (-.41, 0, .028, .42), (.41, 0, .028, .42), (0, .04, .62, .075), (0, -.08, .44, .03))]
+    m = Mao('henderson', 'r').monta(); m.manga(pano('sarja-m', (.070, .069, .054)), .62, .47, 5.5, 6, .06); m.manga(pano('camisa-m', (.30, .275, .21), 'camisa'), .46, .38, 1.2, 7, .03)
+    area((x + 4, y - 4, z + 5), (1, .82, .58), 210, 1.4, (x, y, z)); area((x - 6, y + 4, z + 4), (.60, .76, 1.), 170, 3., (x, y, z)); camera((x + 7.4, y - 4.6, z + 4.6), (x + .15, y - .25, z + .80), 80, .22, (x + .3, y - .1, z + .8)); S = lambda a: np.clip(a, 0, 1) ** 2 * (3 - 2 * np.clip(a, 0, 1))
+    def quadro(k):
+        t = k / 24; cai = np.clip((t - .10) / .38, 0, 1) ** 2.2; vai_ = S((t - .86) / .75); alto = 1.45 * (1 - cai) + 1.7 * vai_; bate = np.exp(-max(0, t - .48) * 16) * .035 * np.sin(max(0, t - .48) * 60); px = .16 * (1 - cai) + .9 * vai_; a = .10 * (1 - cai) + .16 * vai_; p = np.array([x + px, y + .10 * (1 - cai) - .25 * vai_, h + alto + bate]); e.location = p; e.rotation_euler = (-.6 * a, a, .10); ap = 3 * S((t - .42) / .1) * (1 - S((t - .8) / .2))
+        for q in marca:
+            q.hide_render = t < .5
+        m.poe(p + (.50, -.80, .80 - .1 * a), (-.20, .95, .10 - a), (-.95, -.22, -.12), {'index': (42 + ap, 74 + ap, 40), 'middle': (48 + ap, 80 + ap, 44), 'ring': (52 + ap, 80 + ap, 44), 'pinky': (55 + ap, 74 + ap, 42)}, (46, 6, 22, 34), 0., (-10, 6))
+    filmada('carimbo', 40, quadro, .3, 16)
+
+
+# ---- a chegada ao QG
+def _garoa(m=None):
+    m = bpy.data.materials.new('risco'); m.use_nodes = True; t = m.node_tree; t.nodes.remove(t.nodes['Principled BSDF']); a = no(t, 'BsdfTranslucent'); a.inputs[0].default_value = (.85, .9, 1, 1); d = no(t, 'BsdfDiffuse'); d.inputs[0].default_value = (.7, .8, .95, 1); s = no(t, 'AddShader'); tr = no(t, 'BsdfTransparent'); x = no(t, 'MixShader'); x.inputs[0].default_value = .30; t.links.new(a.outputs[0], s.inputs[0]); t.links.new(d.outputs[0], s.inputs[1]); t.links.new(tr.outputs[0], x.inputs[1]); t.links.new(s.outputs[0], x.inputs[2]); t.links.new(x.outputs[0], t.nodes['Material Output'].inputs['Surface']); o = _malha('riscos', m); o.visible_shadow = o.visible_glossy = False; return o
+
+
+def _chegada(nome, n, ini, cam, exp, am, pinga=2600):
+    """O mesmo lugar e o mesmo passo, de dois pontos de vista. `cam(k)`: posição, alvo, lente, abertura e foco no quadro k."""
+    import chegada as cg
+    bpy.ops.wm.open_mainfile(filepath=CACHE + '/alarcon-civil.blend'); D = np.load(cg.ARQ); D = {k: D[k] for k in D.files}; H = cg.chuva_anel(n); eixo, poe = cg.boneco(D); troca = cg.fachada(H); garoa = _garoa(); area((0, 88.8, 33.6), (1, .68, .36), 2600, 1.6, (0, 78, 0)); area((-30, -10, 120), (.40, .56, 1.), 60000, 90, (0, 60, 0), 'SQUARE'); area((0, 96, 16), (1, .60, .28), 700, 9, (0, 60, 2), 'SQUARE'); mundo((.016, .026, .046)); c = camera((0, 0, 10), (0, 90, 10), 50, 1., (0, 50, 10))
+    def quadro(k):
+        ps, al, mm, ab, fo = cam(k); c.location = ps; c.rotation_euler = (Vector(al) - Vector(ps)).to_track_quat('-Z', 'Y').to_euler(); c.data.lens = mm; c.data.dof.aperture_fstop = ab; c.data.dof.focus_distance = (Vector(fo) - Vector(ps)).length; poe(ini + k, 0., 38.); bpy.context.view_layer.update(); troca(k); _troca(garoa, *cg.riscos(k, c, pinga))
+    filmada(nome, n, quadro, exp, am)
+
+
+def chegada():
+    """De costas, andando para a única luz da rua."""
+    def cam(k):
+        u = k / 24; y = 6. + 2.6 * u; return (5.6 - .10 * u, y, 11.2), (1.2, 80, 13.6), 44, .9, (0, 38 + 6 * u, 10)
+    _chegada('chegada', 112, 12, cam, .9, 16)
+
+
+def poca():
+    """Rente ao chão: a garoa nas poças, a luz da porta tremendo nelas, e o passo que manca."""
+    def cam(k):
+        return (7.5, 24., 1.9), (-1.2, 60, 3.4), 60, .5, (0, 44, 1)
+    _chegada('poca', 60, 0, cam, 1.0, 16, 900)
+
+
 # ---- 2. QG
 def mesa_qg():
     """A mesa do Comandante: couro gasto, fichas em pilhas, carimbo, e três bronzes segurando papel."""
@@ -162,7 +290,7 @@ def luzes_qg(k=1.):
 
 
 def qg_larga():
-    abre('henderson', .10, .02); lugar(ce.estado_maior, 9.5, (4, -2, -1.2)); mesa_qg(); luzes_qg(); olho((-2, -14, 2.6)); camera((-.6, -18.5, 2.5), (-1.7, 0, -1.75), 37, .10, (.05, -.12, 0)); vai('qg-larga', 'henderson', exp=.35, olhar=(1.6, -4.6, 7), extra=BAIXO, olhares=[((-1.6, .6, 10), {**par('eyeLookDown', -.62), **par('eyeBlink', -.16)})])
+    abre('henderson', .10, .02); lugar(ce.estado_maior, 9.5, (4, -2, -1.2)); mesa_qg(); luzes_qg(); olho((-2, -14, 2.6)); camera((-.6, -18.5, 2.5), (-1.7, 0, -1.75), 37, .10, (.05, -.12, 0)); vai('qg-larga', 'henderson', exp=.35, olhar=(1.4, -4.0, 9), extra=FICHA, olhares=[((-1.6, .6, 10), {})])
 
 
 def qg_henderson():
@@ -302,10 +430,27 @@ def _barra(a, b, e, m):
 
 
 def arma():
-    pr.SAIDA = os.environ['FILME_SAIDA']; pr.arma(W, AM); import shutil; d = f'{SAIDA}/arma'; os.makedirs(d, exist_ok=True); shutil.copy(f'{pr.SAIDA}/arma.png', d + '/base.png'); json.dump(dict(w=W, h=int(W / 2.39), pedacos={}), open(d + '/info.json', 'w'))
+    """A STG 44 no balcão; a mão do Karl chega, pousa na telha do fuzil e fecha."""
+    from maos import Mao
+    from roupa import pano
+    pr.SAIDA = os.environ['FILME_SAIDA']; monta = pr.render; pr.render = lambda *a, **k: None; pr.arma(W, AM); pr.render = monta; e = bpy.data.objects.new('escala', None); bpy.context.scene.collection.objects.link(e); e.scale = (10, 10, 10); antes = set(bpy.data.objects); mats = set(bpy.data.materials)
+    m = Mao('karl', 'r').monta(); m.manga(pano('sarja-k', (.115, .105, .070)), .55, .46, 5.5, 8, .06); m.manga(pano('camisa-k', (.27, .25, .18), 'camisa'), .40, .37, 1.2, 9, .03)
+    for o in set(bpy.data.objects) - antes:
+        o.parent = e
+    for q in set(bpy.data.materials) - mats:  # aqui a unidade é o centímetro: relevo e luz por dentro da pele dez vezes maiores
+        for n in q.node_tree.nodes:
+            if n.type == 'BUMP':
+                n.inputs['Distance'].default_value *= 10
+            if n.type == 'BSDF_PRINCIPLED':
+                n.inputs['Subsurface Scale'].default_value *= 10
+    S = lambda a: np.clip(a, 0, 1) ** 2 * (3 - 2 * np.clip(a, 0, 1))
+    def quadro(k):
+        t = k / 24; v = S((t - .05) / .85); f = S((t - .72) / .55); ap = S((t - 1.5) / .5); y = -2.85 + 1.66 * v; z = .80 + .55 * np.sin(np.pi * min(1, v)) + .28 * (1 - v)
+        D = {d: (4 + (16 + 3 * i) * f + 3 * ap, 12 + (40 + 2 * i - 16 * (i == 3)) * f + 4 * ap, 7 + (24 - 8 * (i == 3)) * f) for i, d in enumerate(('index', 'middle', 'ring', 'pinky'))}; m.poe((1.92 - .12 * v, y, z), (-.10 - .05 * (1 - v), .97, .04 - .10 * v + .02 * f), (.05, -.10, -1), D, (2 + 10 * f, 4 + 8 * f, 10 + 14 * f, 8 + 10 * f), 5 - 3 * f, (-8 + 10 * (1 - v), 0))
+    filmada('arma', 58, quadro, 0, 16)
 
 
-T = {'porta': lambda: _porta('porta', True), 'porta-vazia': lambda: _porta('porta-vazia', False), 'coz-larga': coz_larga, 'coz-perto': coz_perto, 'coz-alarcon': coz_alarcon, 'torneira': torneira, 'borracha': borracha, 'medalhoes': medalhoes, 'med-molhado': med_molhado, 'qg-larga': qg_larga, 'qg-henderson': qg_henderson, 'qg-alarcon': qg_alarcon,
+T = {'porta': lambda: _porta('porta', True), 'porta-vazia': lambda: _porta('porta-vazia', False), 'coz-larga': coz_larga, 'coz-perto': coz_perto, 'coz-alarcon': coz_alarcon, 'torneira': torneira, 'bacia': bacia, 'coz-mao': coz_mao, 'carimbo': carimbo, 'chegada': chegada, 'poca': poca, 'borracha': borracha, 'medalhoes': medalhoes, 'med-molhado': med_molhado, 'qg-larga': qg_larga, 'qg-henderson': qg_henderson, 'qg-alarcon': qg_alarcon,
      'bronze-seaman': lambda: _bronze(0, 'bronze-seaman', 1), 'bronze-knight': lambda: _bronze(1, 'bronze-knight', 1), 'bronze-chad': lambda: _bronze(2, 'bronze-chad', -1), 'pat-karl': pat_karl, 'pat-alarcon': pat_alarcon, 'arma': arma, 'cam-karl': cam_karl, 'cam-alarcon': cam_alarcon,
      'rad-wufei': rad_wufei, 'rad-alarcon': rad_alarcon, 'rad-henderson': rad_henderson, 'abr-henderson': abr_henderson, 'abr-wufei': abr_wufei, 'fre-alarcon': fre_alarcon, 'fre-vazia': fre_vazia, 'ponte': ponte}
 

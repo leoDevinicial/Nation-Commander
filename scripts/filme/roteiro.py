@@ -27,12 +27,15 @@ class Tempo:
         s.lacos.append((ini, fim, nome, ganho, entra, sai))
 
 
+PISA_POCA = [.4, .95, 1.5, 2.05]; PISA_CHEGA = [.1, .7, 1.25, 1.8, 2.35, 2.9, 3.45, 4.0]  # medidos no corpo que anda (`chegada.py pisadas`)
+
+
 def filme(F):
     T = Tempo(); T.F = F; H, A, K, W, M, M0, K0, W0, R = 'henderson', 'alarcon', 'karl', 'wufei', 'amanda', 'amanda0', 'karl0', 'wufei0', 'rapaz'
 
     # ---------------- 0. preto: a torneira antes da imagem
     T.corte('preto').p(1.2).som('pingo', .9).p(1.5).som('pingo', .9).p(1.35); c0 = .3
-    T.corte('torneira', ini='pinga').som('pingo', 1., .42).p(2.5).som('pingo', .8, .1).p(1.0)
+    T.corte('torneira').p(3.40).corte('bacia').som('pingo', 1., .20).p(2.45)
 
     # ---------------- 1. a cozinha
     T.corte('coz-larga').p(.9).g('coz-larga', 'o0', 1.1).p(.6)
@@ -45,15 +48,18 @@ def filme(F):
     T.corte('coz-perto').p(1.35).f(M, 0, 1.5, sorri=.3)  # ela poderia dizer; ele também
     T.corte('coz-alarcon', -.95).p(.2).som('fecho', .8).corte('med-fechado').p(1.7)
     T.corte('coz-larga').p(.55).f(M0, 5, 1.0).corte('coz-alarcon', -.45).g('coz-alarcon', 'o0', .9, .6).p(1.9)
-    T.corte('coz-perto').g('coz-perto', 'o0', .9, .9).som('passo', .6, .2).som('passo2', .6, .82).som('passo', .55, 1.36).som('passo2', .5, 1.98).p(2.5)  # o passo manco, antes de a gente saber o que ele é
-    T.corte('porta').p(1.5).f(A, 5, .9)  # ele para no vão e não se vira: se virar, não vai
-    T.corte('coz-perto', -.35).p(.55).f(M, 1, .9, sorri=.4).corte('porta', -.45).p(1.7)
-    T.som('passo', .6).som('passo2', .55, .62).corte('porta-vazia', .5).som('passo', .42, 1.16).som('passo2', .32, 1.78).som('passo', .22, 2.32).som('passo2', .14, 2.94).p(4.0)
-    T.corte('coz-perto').som('porta', .55, .5).g('coz-perto', 'o0', 6., 1.1).p(3.0).corte('torneira', ini='pinga').som('pingo', 1., .95).p(2.4); c1 = T.t
+    # a despedida fica nela: ele só existe na voz e no passo que manca
+    T.corte('coz-perto').som('roupa', .8, .0).g('coz-perto', 'd', 1.6, .5, .45).p(1.1).som('passo', .5, -.75).som('passo2', .5, -.12).f(A, 5, .75, .8)
+    T.f(M, 1, .30, sorri=.75); T.g('coz-perto', 'c', .9, -.3, .55).g('coz-perto', 'd', 6., .65, .75).som('passo', .46, .2).som('passo2', .42, .84).som('passo', .36, 1.42).som('passo2', .30, 2.06).som('passo', .22, 2.64).som('trinco', .5, 3.05).som('passo2', .12, 3.55)
+    T.g('coz-perto', 'fixo', 1.5, .1).g('coz-perto', 'o0', 6., 3.35).g('coz-perto', 'nod', 6., 3.4, 2.).g('coz-perto', 'ombro', .8, 2.5, .8).p(4.75).corte('coz-mao').p(3.0); c1 = T.t  # o café que ele não terminou
+
+    # ---------------- a chegada
+    x0 = T.t; T.corte('poca'); [T.som(('pedra', 'pedra2')[i % 2], (.75, .62)[i % 2], e) for i, e in enumerate(PISA_POCA)]; T.p(2.45)
+    T.corte('chegada'); [T.som(('pedra', 'pedra2')[i % 2], (.52, .42)[i % 2] * (1 - .05 * i), e) for i, e in enumerate(PISA_CHEGA)]; T.p(4.6); x1 = T.t
 
     # ---------------- 2. o QG
-    T.corte('preto').p(.55); q0 = T.t
-    T.corte('qg-larga').som('carimbo', .8, .5).p(1.5).f(H, 0, .22).f(R, 0, .30, .8).f(H, 1, .30).f(R, 1, 1.0, .8)  # o olhar sobe da ficha
+    q0 = T.t
+    T.corte('qg-larga').som('carimbo', .8, .35).p(1.5).f(H, 0, .22).f(R, 0, .30, .8).f(H, 1, .30).f(R, 1, 1.0, .8)  # o olhar sobe da ficha
     T.g('qg-larga', 'o0', 6., -.7).f(H, 2, .95)
     T.corte('qg-alarcon', -.7).som('passo', .5, -.55).som('passo2', .5, .1).som('passo', .5, .62).p(1.3)
     T.corte('qg-henderson', -.05).g('qg-henderson', 'o0', 1.5, -.2).p(.1).f(H, 3, .30, seco=.4).corte('qg-alarcon', -.2).f(A, 6, .28)
@@ -78,7 +84,7 @@ def filme(F):
     T.corte('qg-henderson').g('qg-henderson', 't', 1.2, .2, .6).p(1.5).f(H, 19, .45).corte('qg-alarcon', -.2).f(A, 18, 1.1)
     T.corte('qg-henderson', -.8, perto=1.18).p(.4).f(H, 20, 1.0, .95).f(H, 21, .55).corte('qg-alarcon', -.3).f(A, 19, .7)
     T.corte('qg-henderson', -.4, perto=1.18).f(H, 22, .45, seco=.4).corte('qg-alarcon', -.35, perto=1.16).f(A, 20, .7).corte('qg-henderson', -.35, perto=1.18).f(H, 23, .35).corte('qg-alarcon', -.15, perto=1.18).p(.3).f(A, 21, 1.0)
-    T.corte('qg-henderson', -.6, perto=1.20).p(1.5).g('qg-henderson', 'o0', 3., -.35).f(H, 24, .15).som('carimbo', .9, .05).p(.9); q1 = T.t
+    T.corte('qg-henderson', -.6, perto=1.20).p(1.5).g('qg-henderson', 'o0', 3., -.35).f(H, 24, .10).corte('carimbo').som('carimbo', .9, .47).p(1.55); q1 = T.t
 
     # ---------------- 3. o caminhão
     c = T.t; T.corte('cam-alarcon', entra=.5).p(2.4).corte('cam-karl', -.4).p(.3).f(K0, 0, .55).corte('cam-alarcon', -.2).f(A, 22, .45)
@@ -119,10 +125,10 @@ def filme(F):
     T.g('abr-henderson', 'm1n', .8, -.42, .8, .3); T.corte('preto', -.12); af = T.t
 
     # ---------------- 8. a cozinha, sem ninguém
-    T.p(1.5); z = T.t; T.corte('borracha', entra=.7).p(1.4).som('pingo', .9).p(.62).som('pingo', .9).corte('torneira', .6, ini='pinga').p(2.05).som('pingo', 1.).p(1.35)
+    T.p(1.5); z = T.t; T.corte('borracha', entra=.7).p(1.4).som('pingo', .9).p(.62).som('pingo', .9).corte('torneira', .6).p(2.05).som('pingo', 1.).p(1.35)
     T.corte('preto'); zf = T.t; T.titulo.append((T.t + 1.3, T.t + 7.2, 'NATIONS COMMANDER', 'THE NEXT ORDER')); T.som('tema', .5, .9); T.p(9.2); T.corte('preto')
 
-    L = T.laco; L('quarto', c0, c1 + .3, .5); L('chuva-leve', c0, c1 + .3, .10); L('escritorio', q0 - .4, q1 + .1, .16); L('quarto', q0 - .4, q1, .6); L('caminhao', c - .5, cf + .4, 1., .7, .5); L('vento', y, yf + .3, .22); L('patio-longe', y, yf, .12); L('chuva-leve', r - .2, rf, .22); L('zumbido', r - .2, rf, .07)
+    L = T.laco; L('quarto', c0, c1 + .3, .5); L('chuva-leve', c0, c1 + .1, .15); L('chuva', x0 - .25, x1 + .15, .42, .5, .25); L('chuva-leve', q0 - .1, q1 + .1, .10); L('escritorio', q0 - .4, q1 + .1, .16); L('quarto', q0 - .4, q1, .6); L('caminhao', c - .5, cf + .4, 1., .7, .5); L('vento', y, yf + .3, .22); L('patio-longe', y, yf, .12); L('chuva-leve', r - .2, rf, .22); L('zumbido', r - .2, rf, .07)
     L('chuva', n - .8, nf + .15, .34, 1.4, .05); L('vento', n, nf, .13); L('chuva-leve', a, af, .30, .1, .02); L('zumbido', a, af, .06, .1, .02); L('chuva-leve', z - .6, zf, .10); L('quarto', z - .6, zf, .5)
     for t, g in ((n + 1.2, .5), (n + 9., .35), (n + 17., .42), (a + 5., .22), (a + 16., .2)):
         T.sons.append((t, 'canhoes', g, -.2))

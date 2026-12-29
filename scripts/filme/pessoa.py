@@ -25,7 +25,7 @@ def forma(P, cara=None):
     for k, w in {**P['formas'], **(P.get('cara', {}) if cara is None else cara)}.items():
         X = X + w * alvo(k)
     c = X[[i for g in ('helper-l-eye', 'helper-r-eye') for f in F[g] for i, _ in f]].mean(0); X = X - c
-    x = np.abs(X[:, 0]); w = ss(1.35, 2.5, x) * ss(-7, -5.5, X[:, 1]); a = np.radians(33) * w; s = np.sign(X[:, 0]); px, py = x - 1.75, X[:, 1] + 2.2
+    x = np.abs(X[:, 0]); w = ss(1.35, 2.5, x) * np.maximum(ss(-7, -5.5, X[:, 1]), ss(2.3, 2.9, x)); a = np.radians(33) * w; s = np.sign(X[:, 0]); px, py = x - 1.75, X[:, 1] + 2.2
     X[:, 0] = s * (1.75 + px * np.cos(a) + py * np.sin(a)); X[:, 1] = -2.2 - px * np.sin(a) + py * np.cos(a)
     return X
 

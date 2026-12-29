@@ -8,6 +8,8 @@ from PIL import Image, ImageDraw, ImageFont
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from scipy.signal import butter, sosfilt
 import roteiro
+from atuacao import Atuacao
+from rosto import tomada
 
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); VOZES = RAIZ + '/assets/filme/vozes/'; SAIDA = os.environ['FILME_SAIDA'] + '/tomadas'; SR, FPS, LW, LH = 44100, 24, 1280, 536
 F = json.load(open(VOZES + 'fones.json')); T = roteiro.filme(F); CACHE = os.environ['FILME_SAIDA'] + '/voz'; os.makedirs(CACHE, exist_ok=True)
@@ -56,72 +58,21 @@ def estado_boca(quem, t):
 
 
 # ---------------- imagem
-@lru_cache(4)
-def pecas(tom):
-    d = f'{SAIDA}/{tom}'; info = json.load(open(d + '/info.json')); base = np.asarray(Image.open(d + '/base.png').convert('RGB'), np.float32); P = {}
-    for k, (x0, y0, x1, y1) in info['pedacos'].items():
-        im = np.asarray(Image.open(f'{d}/{k}.png').convert('RGB'), np.float32); h, w = im.shape[:2]; m = np.ones((h, w), np.float32); f = 12; rx = np.clip(np.minimum(np.arange(w) + .5, w - np.arange(w) - .5) / f, 0, 1); ry = np.clip(np.minimum(np.arange(h) + .5, h - np.arange(h) - .5) / f, 0, 1); m = (rx * rx * (3 - 2 * rx))[None] * (ry * ry * (3 - 2 * ry))[:, None]; b = base[y0:y0 + h, x0:x0 + w]; dif = im - b; q = gaussian_filter(np.abs(dif).max(-1), 3.); m = m * np.clip((q - 1.2) / 2.5, 0, 1); P[k] = (x0, y0, dif * gaussian_filter(m, 1.5)[..., None])
-    return info, base, P
-
-
 def ruido(t, s, f=1.):
     """Ruído lento e contínuo, entre -1 e 1."""
     return float(sum(np.sin(2 * np.pi * f * k * t + (s * 12.9898 * (j + 1)) % 6.283) * w for j, (k, w) in enumerate(((.21, .5), (.37, .3), (.83, .16), (1.57, .06)))))
 
 
-def piscadas(tom, t0, t1):
-    r = np.random.default_rng(abs(hash_(tom)) + int(t0 * 10)); q = t0 + r.uniform(.5, 2.4); L = []
-    while q < t1:
-        L.append(q); q += r.choice([.42, 1.]) * r.uniform(2.2, 5.2) + .3
-    return L
+SOBE = lambda x: x * x * (3 - 2 * x)
 
 
 def hash_(s):
     return sum(ord(c) * 31 ** i for i, c in enumerate(s)) % 100003
 
 
-SOBE = lambda x: x * x * (3 - 2 * x)
-
-
-def pesos(tom, t, t0, t1, P, kw):
-    """Quanto de cada pedaço entra neste instante."""
-    W = {}; soma = lambda k, v: W.__setitem__(k, W.get(k, 0) + v); quem = ROSTO.get(tom); est, k = estado_boca(quem, t) if quem else (None, {}); forca = 0.
-    if est and 'm1n' in P:
-        a, r, f, p, e = est; forca = e; a = min(1., a); r = np.clip(r, -1, 1); g = (0, .22, .45, .72, 1.); i = min(3, max(j for j in range(4) if g[j] <= a)); u = (a - g[i]) / (g[i + 1] - g[i]); fala = min(1., a * 4)
-        for j, w in ((i, 1 - u), (i + 1, u)):
-            for c, v in (('e', max(0, -r)), ('n', 1 - abs(r)), ('o', max(0, r))):
-                (j, c) != (0, 'n') and soma(f'm{j}{c}', w * v * (1 if j else fala))
-        soma('f', f * .9); soma('p', p * .75)
-    ab = 0
-    for q in piscadas(tom, t0, t1):
-        d = t - q; ab = max(ab, d / .085 if 0 <= d < .085 else 1 - (d - .085) / .19 if .085 <= d < .275 else 0)
-    ge = {}
-    for q0, quando, pose, dur, fo, so, de in T.gestos:
-        if quando == tom and q0 - .001 <= t < q0 + dur + de:
-            d = t - q0; ge[pose] = max(ge.get(pose, 0), fo * SOBE(np.clip(d / so, 0, 1)) * SOBE(np.clip((dur + de - d) / de, 0, 1)))
-    if kw.get('rosto'):
-        ge[kw['rosto']] = 1
-    for pose, v in ge.items():
-        if pose[0] == 'b':
-            ab = max(ab, v * .72)
-        elif pose[0] == 'o':
-            ab = max(ab, .30 * 4 * v * (1 - v))  # o olho que muda de alvo quase pisca
-    ab = SOBE(np.clip(ab, 0, 1)); g = (0, .35, .72, 1.); i = min(2, max(j for j in range(3) if g[j] <= ab)); u = (ab - g[i]) / (g[i + 1] - g[i]); i and soma(f'b{i}', 1 - u); soma(f'b{i + 1}', u); cheio = 1 - ab
-    for pose, v in ge.items():
-        if pose[0] != 'b':
-            soma(pose, v * (cheio if pose[0] == 'o' else 1))
-    if quem:
-        soma('s', max(0, .10 + .12 * ruido(t, hash_(tom), 1.1) + .42 * max(0, forca - .55) * (1 - k.get('seco', 0)) + .35 * k.get('amolece', 0) * min(1, forca * 3))); soma('t', .55 * k.get('seco', 0) * min(1, forca * 3))
-    return {k: v for k, v in W.items() if k in P and v > .004}, forca
-
-
 @lru_cache(None)
-def forcas(quem):
-    """Força da voz ao longo do filme inteiro, macia: a cabeça acompanha a frase, não a sílaba."""
-    n = int(T.fim * FPS) + 60; x = np.zeros(n)
-    for i in range(n):
-        e, _ = estado_boca(quem, i / FPS); x[i] = e[4] if e else 0
-    return gaussian_filter1d(x, 2.2), gaussian_filter1d(x, 9.)
+def ator(tom):
+    return Atuacao(T, F, boca, tom, ROSTO[tom], DONO)
 
 
 def chuva(q, t, w, h, dens=170, longe=False):
@@ -139,22 +90,12 @@ def quadro(n):
             if a <= t < b:
                 q = titulo(x, y) * SOBE(np.clip(min((t - a) / 1.6, (b - t) / 1.4), 0, 1))
     else:
-        info, base, P = pecas(tom); im = base.copy(); W, _ = pesos(tom, t, t0, t1, P, kw)
-        for k, v in W.items():
-            x, y, d = P[k]; im[y:y + d.shape[0], x:x + d.shape[1]] += d * v
-        if tom == 'torneira' and 'g0' in P:
-            C = [c for c, nome, *_ in T.sons if nome == 'pingo']; prox = min((c - t for c in C if c - t > -.02), default=9.); fase = 1.15 - prox  # a gota cai ~0,13 s antes do som
-            k = 'g5' if .06 > prox >= 0 else 'g4' if .10 > prox >= .06 else 'g3' if .145 > prox >= .10 else None
-            if k:
-                x, y, d = P[k]; im[y:y + d.shape[0], x:x + d.shape[1]] += d
-            else:
-                u = np.clip(fase / 1.0, 0, 1) ** 1.4 * 2; a = int(min(1, u)); x, y, d = P[f'g{a}']; im[y:y + d.shape[0], x:x + d.shape[1]] += d * (1 - (u - a)); x, y, d = P[f'g{a + 1}']; im[y:y + d.shape[0], x:x + d.shape[1]] += d * (u - a)
+        tm = tomada(f'{SAIDA}/{tom}'); info = tm.info; tm.passa(t - t0); im = desenha(tm, tom, t, t0, kw)
         if 'tiros' in kw and 'boca' in info:
             for c in kw['tiros']:
                 d = t - t0 - c
                 if 0 <= d < .10:
                     X, Y = info['boca']; g = np.exp(-(((np.arange(info['w']) - X) / 3.2) ** 2))[None] * np.exp(-(((np.arange(info['h']) - Y) / 2.4) ** 2))[:, None]; hal = np.exp(-(((np.arange(info['w']) - X) / 34) ** 2))[None] * np.exp(-(((np.arange(info['h']) - Y) / 22) ** 2))[:, None]; im += ((g * 420 + hal * 34) * (1 - d / .13))[..., None] * np.array([1, .72, .36], np.float32)
-        im = desenha(im, info, tom, t, t0, kw.get('perto', 1.))
         if tom.startswith('fre-'):
             im = chuva(im, t, LW, LH)
         elif tom == 'ponte':
@@ -168,25 +109,42 @@ def quadro(n):
     g = gaussian_filter(rg.normal(0, 1, (LH, LW)).astype(np.float32), .55); l = q.mean(-1, keepdims=True) / 255; q = q + g[..., None] * (1.6 + 7. * np.sqrt(np.clip(l, 0, 1)) * (1.15 - np.clip(l, 0, 1))); return np.clip(q, 0, 255).astype(np.uint8).tobytes()
 
 
-yy, xx = np.mgrid[0:LH, 0:LW]; VINH = (1 - .20 * np.clip(((xx / LW - .5) / .5) ** 2 * .8 + ((yy / LH - .5) / .5) ** 2 * .45, 0, 1.2) ** 1.5).astype(np.float32)[..., None]
+yy, xx = np.mgrid[0:LH, 0:LW].astype(np.float32); VINH = (1 - .20 * np.clip(((xx / LW - .5) / .5) ** 2 * .8 + ((yy / LH - .5) / .5) ** 2 * .45, 0, 1.2) ** 1.5).astype(np.float32)[..., None]
 
 
-def desenha(im, info, tom, t, t0, perto=1.):
-    """Uma reamostragem só: aproximação lenta, câmera na mão e a cabeça que acompanha a fala, presa no pescoço."""
-    w, h = info['w'], info['h']; s = hash_(tom); u = t - t0; esc = min(w / LW, h / LH) / (1.018 + .0032 * u) / perto; mao = {'cam': 1.0, 'fre': 1.5, 'pat': 1.2}.get(tom[:3], .75); cx = w / 2 + mao * 3.0 * ruido(t, s, 1.); cy = h / 2 + mao * 2.2 * ruido(t, s + 7, 1.15)
+def desenha(tm, tom, t, t0, kw):
+    """A câmera (na mão, ou no caminhão) e a pessoa, numa reamostragem só."""
+    info = tm.info; w, h = info['w'], info['h']; s = hash_(tom); u = t - t0; perto = kw.get('perto', 1.); esc = min(w / LW, h / LH) / (1.020 + .0032 * u) / perto; mao = {'cam': .8, 'fre': 1.4, 'pat': 1.1}.get(tom[:3], .7); cx = w / 2 + mao * 3.0 * ruido(t, s, .8); cy = h / 2 + mao * 2.2 * ruido(t, s + 7, .9)
     if perto > 1:  # plano mais fechado na mesma tomada: anda para o rosto sem sair do quadro
         c = info['cabeca'][0]; fx, fy = (w - LW * esc) / 2 - 8, (h - LH * esc) / 2 - 6; cx += np.clip((c[0] - w / 2) * .5, -fx, fx); cy += np.clip((c[1] + 20 - h / 2) * .8, -fy, fy)
     if tom[:3] == 'cam':
-        cy += 1.5 * ruido(t, 3, 5.) + 1.0 * ruido(t, 4, 9.); cx += .7 * ruido(t, 5, 6.)
-    nx, ny = 32, 14; X, Y = np.meshgrid(np.linspace(0, LW, nx + 1), np.linspace(0, LH, ny + 1)); x = cx + (X - LW / 2) * esc; y = cy + (Y - LH / 2) * esc
-    if tom in ROSTO:
-        q = np.array(info['cabeca']); c, topo, qx, pe = q; R = np.hypot(*(topo - qx)); f1, f2 = forcas(ROSTO[tom]); k = t * FPS; e1, e2 = np.interp(k, np.arange(len(f1)), f1), np.interp(k, np.arange(len(f2)), f2); cal = .55 + .9 * e2; gi = .0085 * cal * ruido(t, s + 1, 1.7) + .004 * e1; dy = R * (.012 * cal * ruido(t, s + 2, 1.9) + .018 * (e1 - e2)); dx = R * .010 * cal * ruido(t, s + 3, 1.3); resp = R * .0035 * np.sin(2 * np.pi * t * .24 + s)
-        d = np.hypot((x - c[0]) / (R * .95), (y - c[1]) / (R * 1.0)); m = SOBE(np.clip((1.45 - d) / .75, 0, 1)) * SOBE(np.clip((pe[1] + R * .30 - y) / (R * .55), 0, 1)); corpo = SOBE(np.clip((y - qx[1]) / (R * .6), 0, 1)); rx, ry = x - pe[0], y - pe[1]; x = x - m * (dx - gi * ry); y = y - m * (dy + gi * rx) - corpo * resp
-    P = []; xs, ys = np.linspace(0, LW, nx + 1).round().astype(int), np.linspace(0, LH, ny + 1).round().astype(int)
-    for j in range(ny):
-        for i in range(nx):
-            P.append(((xs[i], ys[j], xs[i + 1], ys[j + 1]), (x[j, i], y[j, i], x[j + 1, i], y[j + 1, i], x[j + 1, i + 1], y[j + 1, i + 1], x[j, i + 1], y[j, i + 1])))
-    return np.asarray(Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).transform((LW, LH), Image.MESH, P, Image.BICUBIC), np.float32)
+        cy += 1.5 * solavanco(t); cx += .5 * solavanco(t + 3.7)
+    ang = np.radians(.10 * mao * ruido(t, s + 13, .7)); X = (xx - LW / 2) * esc; Y = (yy - LH / 2) * esc; px = (cx + X * np.cos(ang) - Y * np.sin(ang)).astype(np.float32); py = (cy + X * np.sin(ang) + Y * np.cos(ang)).astype(np.float32); C = est = None
+    if tm.vivo:
+        C = ator(tom).em(t); est, _ = estado_boca(ROSTO[tom], t); C['sinal'] = -1. if tom in SOBE_OLHAR else 1.; C['pende'] = 5. if tom in SOBE_OLHAR else 6.5
+        for p, v in kw.get('fica', {}).items():
+            C[p] = v
+        if kw.get('rosto'):
+            C['olhar'] = {int(kw['rosto'][1]): 1.}; C['segue'] = {0: 1.}
+        if tom not in SOBE_OLHAR:  # olhar baixo com a íris à vista: até o fim do caminho, a pálpebra de alguns fecha
+            C['olhar'] = {k: v * ATE[ROSTO[tom]] for k, v in C['olhar'].items()}
+        if tom[:3] == 'cam':  # o corpo responde ao buraco da estrada um instante depois da câmera
+            C['lado'] += .16 * solavanco(t - .09); C['nod'] += .35 * solavanco(t - .14); C['tomba'] += .30 * solavanco(t + 3.6)
+    return tm.desenha(px, py, C, est)
+
+
+ATE = {'amanda': .80, 'alarcon': .66, 'henderson': .62, 'karl': .80, 'wufei': .75}
+SOBE_OLHAR = ('qg-larga', 'abr-henderson')
+
+
+def solavanco(t):
+    """Estrada ruim: baque curto que a suspensão amortece, sobre um tremor fino."""
+    r = 0.; k = int(t / .9)
+    for j in range(k - 3, k + 1):
+        q = np.random.default_rng(j * 7 + 5); d = t - (j + q.random()) * .9
+        if d > 0:
+            r += q.uniform(.4, 1.9) * q.choice([-1, 1]) * np.exp(-d * 4.2) * np.sin(2 * np.pi * 2.3 * d)
+    return r + .16 * ruido(t, 3, 6.)
 
 
 @lru_cache(None)
@@ -206,11 +164,13 @@ def filtra(x, tipo, f, o=2):
 
 def efeitos():
     r = np.random.default_rng(1); S = RAIZ + '/public/sfx/'; O = RAIZ + '/assets/sfx/originais/'; E = {}; t = lambda d: np.arange(int(d * SR)) / SR
-    q = t(.5); f = 780 + 900 * np.clip(q / .035, 0, 1) ** 1.5; E['pingo'] = .15 * np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-q * 46) * np.clip(q / .002, 0, 1) + .05 * np.sin(2 * np.pi * 412 * q) * np.exp(-q * 24) + .025 * filtra(r.normal(0, 1, len(q)), 'highpass', 3000) * np.exp(-q * 190)
-    def passo(g, s):
-        q = t(.4); n = np.random.default_rng(s).normal(0, 1, len(q)); return g * (.6 * np.sin(2 * np.pi * (82 - 40 * q) * q) * np.exp(-q * 32) + 1.4 * filtra(n, 'lowpass', 420) * np.exp(-q * 38) + .10 * filtra(n, 'bandpass', (1200, 3200)) * np.exp(-q * 85)) * np.clip(q / .004, 0, 1)
-    E['passo'], E['passo2'] = passo(.72, 2), passo(.40, 3); q = t(1.2); n = r.normal(0, 1, len(q)); E['porta'] = .9 * np.sin(2 * np.pi * (64 - 12 * q) * q) * np.exp(-q * 11) + 1.5 * filtra(n, 'lowpass', 300) * np.exp(-q * 16) + .16 * filtra(n, 'bandpass', (900, 2600)) * np.exp(-q * 55); k = int(.10 * SR); E['porta'][k:] += .10 * (filtra(n, 'bandpass', (2200, 5200)) * np.exp(-q * 70))[:-k]; E['porta'] *= .30
-    q = t(.35); E['fecho'] = sum(a * np.sin(2 * np.pi * f * q) * np.exp(-q * d) for f, a, d in ((2310, .04, 46), (3890, .032, 60), (5720, .02, 85), (1190, .025, 70))) + .04 * filtra(r.normal(0, 1, len(q)), 'highpass', 2500) * np.exp(-q * 260); q = t(.5); n = r.normal(0, 1, len(q)); E['carimbo'] = .5 * np.sin(2 * np.pi * 96 * q) * np.exp(-q * 30) + .9 * filtra(n, 'lowpass', 700) * np.exp(-q * 45); E['carimbo'] *= .34; E['mao'] = .22 * filtra(n, 'bandpass', (500, 2600)) * np.exp(-q * 36); E['chave'] = E['fecho'] * .8
+    G = RAIZ + '/assets/filme/sons/'
+    def corta(arq, ini, dur, pico, grave=None, agudo=None, sai=.35):
+        """Um som gravado, sem nenhum tratamento além do corte, da beira macia e do volume."""
+        x = ler(G + arq + '.mp3')[int(ini * SR):int((ini + dur) * SR)].copy(); x = filtra(x, 'highpass', grave) if grave else x; x = filtra(x, 'lowpass', agudo) if agudo else x; x[:int(.004 * SR)] *= np.linspace(0, 1, int(.004 * SR)); k = int(sai * SR); x[-k:] *= np.linspace(1, 0, k) ** 2; return pico * x / np.abs(x).max()
+    E['pingo'] = [corta('gota', a - .06, .85, .085) for a in (.70, 2.74, 12.08, 4.77, 14.19)]; md, pd = (.49, 1.35, 2.01, 2.74, 3.35, 3.99, 4.66, 5.34, 5.98, 6.67), (.90, 1.58, 2.27, 2.97, 3.69, 4.32, 5.01, 5.67, 6.37, 7.05)
+    E['passo'] = [corta('passos-madeira', a - .05, .52, .15, sai=.2) for a in md[::2]]; E['passo2'] = [corta('passos-madeira', a - .05, .52, .10, sai=.2) for a in md[1::2]]; E['pedra'] = [corta('passos-pedra', a - .05, .55, .15, sai=.2) for a in pd[::2]]; E['pedra2'] = [corta('passos-pedra', a - .05, .55, .10, sai=.2) for a in pd[1::2]]
+    E['fecho'] = corta('fecho', .33, .5, .12, sai=.2); E['trinco'] = corta('fecho', .33, .5, .10, agudo=1800, sai=.2); E['chave'] = E['fecho'] * .8; E['carimbo'] = corta('carimbo', .62, .95, .22, sai=.4); E['roupa'] = corta('roupa', .5, 2.6, .05, sai=.8); E['mao'] = corta('roupa', 1.95, 1.0, .06, sai=.4)
     q = t(1.6); n = r.normal(0, 1, len(q)); E['chiado'] = .05 * filtra(n, 'bandpass', (900, 3400)) * np.exp(-q * 2.2) * np.clip(q / .02, 0, 1); E['freio'] = .035 * filtra(n, 'bandpass', (1900, 2500), 3) * np.sin(np.pi * q / 1.6) ** 2
     # a STG 44 do jogo (public/sfx/guerra2-stg44-*.mp3): o último tiro de cada rajada, com a cauda da própria gravação
     for nome, arq, i in (('stg', 1, .205), ('stg2', 3, .206), ('stg3', 2, .338)):
@@ -232,8 +192,10 @@ def laco(x, n, emenda=1.2):
 
 def lacos():
     S = RAIZ + '/public/sfx/'; r = np.random.default_rng(2); q = filtra(filtra(r.normal(0, 1, SR * 20), 'lowpass', 260), 'highpass', 40); L = {'quarto': .010 * q / q.std()}
-    for n, a, c, g in (('chuva', 'chuva-1', None, .10), ('chuva-leve', 'chuva-2', 1900, .10), ('vento', 'vento-1', 900, .10), ('escritorio', 'producao-escritorio-1', 1500, .10), ('zumbido', 'producao-zumbido-1', 600, .10), ('patio-longe', 'producao-fabrica-1', 600, .10)):
+    for n, a, c, g in (('vento', 'vento-1', 900, .10), ('escritorio', 'producao-escritorio-1', 1500, .10), ('zumbido', 'producao-zumbido-1', 600, .10), ('patio-longe', 'producao-fabrica-1', 600, .10)):
         x = ler(S + a + '.mp3'); x = x if c is None else filtra(x, 'lowpass', c); L[n] = g * x / x.std()
+    for n, a, c in (('chuva', 'chuva-patio', 7500), ('chuva-leve', 'chuva-janela', 4200)):  # a chuva é gravação de garoa, só mais escura nas pontas
+        x = ler(RAIZ + '/assets/filme/sons/' + a + '.mp3'); x = filtra(filtra(x, 'lowpass', c, 1), 'highpass', 60); L[n] = .10 * x / x.std()
     x = ler(S + 'guerra2-motor-caminhao.mp3'); x = filtra(x, 'lowpass', 1100); L['caminhao'] = .040 * x / x.std(); return L, laco
 
 
@@ -244,9 +206,14 @@ def mistura(arq):
     for ini, fim, nome, g, en, sa in T.lacos:
         a = int(max(0, ini) * SR); m = int((fim - max(0, ini)) * SR); x = laco(L[nome], m); u = np.arange(m) / SR; x = g * x[:m] * np.sin(np.clip(u / en, 0, 1) * np.pi / 2) * np.sin(np.clip((m / SR - u) / sa, 0, 1) * np.pi / 2); y = np.roll(x, int(.011 * SR)); est[a:a + m, 0] += x; est[a:a + m, 1] += .55 * x + .45 * y
     duck = 1 - .30 * np.clip(gaussian_filter1d(np.abs(vz[::441]), 14) / .03, 0, 1); est *= np.interp(np.arange(n), np.arange(len(duck)) * 441, duck)[:, None]
-    for t, nome, g, pan in T.sons:
-        x = E[nome] * g * r.uniform(.93, 1.0); p = int(t * SR); x = x[:n - p]; est[p:p + len(x), 0] += x * (1 - max(0, pan)); est[p:p + len(x), 1] += x * (1 + min(0, pan))
-    est += vz[:, None]; pico = np.abs(est).max(); est = np.tanh(est * 1.15) / 1.05 if pico > .95 else est; subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'pcm_s16le', arq], input=est.astype(np.float32).tobytes(), check=True); print('som', round(T.fim, 1), 's, pico', round(pico, 2))
+    vez = {}
+    for t, nome, g, pan in sorted(T.sons):
+        x = E[nome]
+        if isinstance(x, list):  # nunca o mesmo pingo nem o mesmo passo duas vezes seguidas
+            vez[nome] = vez.get(nome, -1) + 1; x = x[vez[nome] % len(x)]
+        x = x * g * r.uniform(.93, 1.0); p = int(t * SR); x = x[:n - p]; est[p:p + len(x), 0] += x * (1 - max(0, pan)); est[p:p + len(x), 1] += x * (1 + min(0, pan))
+    est = np.where(np.abs(est) > .5, np.sign(est) * (.5 + .35 * np.tanh((np.abs(est) - .5) / .35)), est); est += vz[:, None]; pico = np.abs(est).max(); est *= min(1., .95 / pico);  # o limite é só dos efeitos: a voz passa inteira
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'pcm_s16le', arq], input=est.astype(np.float32).tobytes(), check=True); print('som', round(T.fim, 1), 's, pico', round(pico, 2))
 
 
 @lru_cache(None)
