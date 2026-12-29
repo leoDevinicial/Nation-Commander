@@ -287,6 +287,8 @@ export class Acting {
   private clock = 0;
   private blinkAt = 1.6;
   private blinkK = 1;
+  /** Quando fechou os olhos pela última vez. */
+  private blinked = -9;
   private spot = '';
   private held: Score = PLAIN;
   /** Segundos desde a última palavra. */
@@ -416,7 +418,7 @@ export class Acting {
     this.gaze(t, lookX, lookY, snap);
     // muda de momento, quase sempre pisca
     if (spot !== this.spot) {
-      if (this.spot && t > this.blinkAt - manner.blink * 0.8) this.blinkAt = t + 0.02;
+      if (this.spot && t - this.blinked > manner.blink * 0.62) this.blinkAt = t + 0.02;
       this.spot = spot;
     }
     this.blink(t);
@@ -450,7 +452,7 @@ export class Acting {
         secs: 0.024 + 0.12 * far,
       });
       // num salto grande a pálpebra quase sempre desce junto
-      if (far > 0.2 && t > this.blinkAt - manner.blink * 0.75) this.blinkAt = t;
+      if (far > 0.2 && t - this.blinked > manner.blink * 0.62) this.blinkAt = t;
     }
     const k = ss(0, 1, (t - e.go) / e.secs);
     e.x = e.fromX + (e.toX - e.fromX) * k;
@@ -470,6 +472,7 @@ export class Acting {
       this.blinkAt = r < 0.12 && this.blinkK === 1 ? t + 0.05 : t + manner.blink * (0.5 + 1.1 * this.random());
       this.blinkK = r > 0.78 ? 0.72 : 1;
     }
+    if (b > 0 && b < 0.2) this.blinked = t;
     const at = (s: number): number => {
       if (s <= 0) return 0;
       const up = clamp((s - 0.1 * q) / (0.22 * q));

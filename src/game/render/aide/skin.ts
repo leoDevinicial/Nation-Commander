@@ -24,7 +24,7 @@ export function skinMaterial(color: THREE.Texture, relief: THREE.Texture, wrinkl
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform sampler2D uRelief;\nuniform vec4 uWrinkle;\nuniform mat3 normalMatrix;\nvarying float vShade;\nvarying vec3 vAt;',
+        '#include <common>\nuniform sampler2D uRelief;\nuniform vec4 uWrinkle;\nuniform mat3 normalMatrix;\nfloat hq( float x ) { return x * x; }\nvarying float vShade;\nvarying vec3 vAt;',
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -32,9 +32,9 @@ export function skinMaterial(color: THREE.Texture, relief: THREE.Texture, wrinkl
 	vec3 skinDent = texture2D( uRelief, vMapUv ).xyz * 2.0 - 1.0;
 	// a ruga aprofunda onde o rosto se dobra: testa, entre as sobrancelhas e do nariz à boca
 	float foldBrow = smoothstep( 0.16, 0.3, vAt.y ) * smoothstep( 0.0, 0.2, vAt.z );
-	float foldGlab = exp( - pow( vAt.x / 0.12, 2.0 ) - pow( ( vAt.y - 0.14 ) / 0.13, 2.0 ) );
-	float foldLip = exp( - pow( ( abs( vAt.x ) - 0.32 ) / 0.13, 2.0 ) - pow( ( vAt.y + 0.55 ) / 0.3, 2.0 ) );
-	float foldEye = exp( - pow( ( abs( vAt.x ) - 0.52 ) / 0.13, 2.0 ) - pow( ( vAt.y + 0.03 ) / 0.13, 2.0 ) );
+	float foldGlab = exp( - hq( vAt.x / 0.12 ) - hq( ( vAt.y - 0.14 ) / 0.13 ) );
+	float foldLip = exp( - hq( ( abs( vAt.x ) - 0.32 ) / 0.13 ) - hq( ( vAt.y + 0.55 ) / 0.3 ) );
+	float foldEye = exp( - hq( ( abs( vAt.x ) - 0.52 ) / 0.13 ) - hq( ( vAt.y + 0.03 ) / 0.13 ) );
 	skinDent *= 1.0 + dot( vec4( foldBrow, foldGlab, foldLip, foldEye ), uWrinkle );
 	normal = normalize( normal + normalMatrix * skinDent * 1.15 );`,
       )
@@ -46,7 +46,7 @@ export function skinMaterial(color: THREE.Texture, relief: THREE.Texture, wrinkl
       .replace(
         '#include <aomap_fragment>',
         /* glsl */ `
-	vec3 skinShade = pow( vec3( vShade ), vec3( 0.75, 1.05, 1.15 ) );
+	vec3 skinShade = pow( vec3( saturate( vShade ) ), vec3( 0.75, 1.05, 1.15 ) );
 	reflectedLight.indirectDiffuse *= skinShade;
 	reflectedLight.directDiffuse *= mix( vec3( 1.0 ), skinShade, 0.45 );
 	reflectedLight.indirectSpecular *= vShade * vShade;

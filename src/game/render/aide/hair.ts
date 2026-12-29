@@ -26,11 +26,13 @@ const WIDEN = /* glsl */ `
  */
 const STRAND = /* glsl */ `#include <lights_physical_pars_fragment>
 varying vec3 vHairT; varying vec3 vHeadN; varying vec2 vLook;
+// quadrado sem pow(): com base negativa, ele devolve lixo em algumas placas
+float hq( float x ) { return x * x; }
 void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
-	vec3 T = normalize( vHairT );
+	vec3 T = normalize( vHairT + vec3( 1e-5 ) );
 	vec3 L = directLight.direction;
 	float tl = clamp( dot( T, L ), - 1.0, 1.0 ), tv = clamp( dot( T, geometryViewDir ), - 1.0, 1.0 );
-	float cl = sqrt( 1.0 - tl * tl );
+	float cl = sqrt( max( 0.0, 1.0 - tl * tl ) );
 	float bend = asin( tl ) + asin( tv ) + ( vLook.y - 0.5 ) * 0.16;
 	vec3 lp = L - T * tl, vp = geometryViewDir - T * tv;
 	float around = dot( lp, vp ) / max( 1e-4, length( lp ) * length( vp ) );
@@ -38,9 +40,9 @@ void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 geometryP
 	float lit = smoothstep( - 0.3, 0.8, face );
 	vec3 tint = material.diffuseColor;
 	reflectedLight.directDiffuse += directLight.color * tint * RECIPROCAL_PI * lit * ( 0.3 + 0.7 * cl );
-	float outer = exp( - pow( ( bend + 0.07 ) / 0.13, 2.0 ) ) * sqrt( max( 0.0, 0.5 + 0.5 * around ) );
-	float inner = exp( - pow( ( bend - 0.15 ) / 0.26, 2.0 ) ) * ( 0.35 + 0.65 * max( 0.0, around ) );
-	float through = exp( - pow( bend / 0.4, 2.0 ) ) * pow( max( 0.0, - around ), 5.0 ) * smoothstep( - 0.9, 0.15, face );
+	float outer = exp( - hq( ( bend + 0.07 ) / 0.13 ) ) * sqrt( max( 0.0, 0.5 + 0.5 * around ) );
+	float inner = exp( - hq( ( bend - 0.15 ) / 0.26 ) ) * ( 0.35 + 0.65 * max( 0.0, around ) );
+	float through = exp( - hq( bend / 0.4 ) ) * pow( max( 0.0, - around ), 5.0 ) * smoothstep( - 0.9, 0.15, face );
 	float tip = smoothstep( 0.05, 0.5, vLook.x );
 	reflectedLight.directSpecular += directLight.color * cl * tip * ( vec3( 0.022 ) * outer * lit + sqrt( tint ) * tint * 0.26 * inner * lit + sqrt( tint ) * 0.045 * through );
 }
@@ -69,7 +71,8 @@ function material(fine: boolean, wide: { value: number }, pixel: { value: number
       .replace(
         '#include <project_vertex>',
         /* glsl */ `${WIDEN}
-	vec3 hairS = normalize( cross( hairT, normalize( - mvPosition.xyz ) ) );
+	// apontado bem para a câmera, o fio não tem lado: a sobra mínima evita dividir por zero
+	vec3 hairS = normalize( cross( hairT, normalize( - mvPosition.xyz ) ) + vec3( 1e-4, 0.0, 0.0 ) );
 	float hairW = abs( aSide ) * uWide;
 	float hairMin = - mvPosition.z * uPixel * 0.55;
 	vThin = clamp( hairW / hairMin, 0.0, 1.0 );
@@ -84,10 +87,10 @@ function material(fine: boolean, wide: { value: number }, pixel: { value: number
       .replace('normal *= faceDirection;', '')
       .replace('#include <common>', '#include <common>\nvarying float vThin;')
       .replace('#include <lights_physical_pars_fragment>', STRAND)
-      // a ponta some aos poucos
+      // a ponta some aos poucos. No cabelo cheio só ela: fio fino meio transparente deixaria ver o fundo através da cabeça
       .replace(
         '#include <color_fragment>',
-        `#include <color_fragment>\n\tdiffuseColor.a *= vThin * ${fine ? 'smoothstep( 1.05, 0.6, vLook.x )' : '( 1.0 - 0.75 * smoothstep( 0.72, 1.0, vLook.x ) )'};`,
+        `#include <color_fragment>\n\t// na borda de uma fita tão fina, a cor interpolada passa do ponto\n\tdiffuseColor.rgb = clamp( diffuseColor.rgb, 0.0, 1.0 );\n\tdiffuseColor.a *= ${fine ? 'vThin * smoothstep( 1.05, 0.6, vLook.x )' : '1.0 - 0.8 * smoothstep( 0.8 + 0.15 * vLook.y, 1.0, vLook.x )'};`,
       );
   };
   m.customProgramCacheKey = () => (fine ? 'nc-fio-fino' : 'nc-fio');
@@ -101,7 +104,7 @@ function shadowMaterial(): THREE.MeshDepthMaterial {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aAlong;\nattribute float aSide;').replace(
       '#include <project_vertex>',
       /* glsl */ `${WIDEN}
-	mvPosition.xyz += normalize( cross( hairT, vec3( 0.0, 0.0, 1.0 ) ) ) * sign( aSide ) * 0.0045;
+	mvPosition.xyz += normalize( cross( hairT, vec3( 0.0, 0.0, 1.0 ) ) + vec3( 1e-4, 0.0, 0.0 ) ) * sign( aSide ) * 0.0045;
 	gl_Position = projectionMatrix * mvPosition;`,
     );
   };

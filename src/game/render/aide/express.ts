@@ -102,7 +102,7 @@ export const MANNERS: Record<Who, Manner> = {
     face: 0.92,
     pace: 0.72,
     blink: 4.6,
-    shut: 1.25,
+    shut: 1.08,
     dart: 1.5,
   },
   // fala com o canto da boca e o queixo para a frente
