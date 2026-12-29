@@ -1,6 +1,15 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.10.0',
+    date: '29/12/2026',
+    title: 'O ajudante de ordens',
+    items: [
+      "A abertura ganhou um rosto: o ajudante de ordens recebe você, reage à explosão e avisa da guerra, com a boca acompanhando a voz.",
+      "Durante as primeiras ordens ele aparece num retrato ao lado do cartão sempre que fala. A boina e as ombreiras levam a cor da sua nação.",
+    ],
+  },
+  {
     version: '3.9.0',
     date: '29/12/2026',
     title: 'Primeiro comando',

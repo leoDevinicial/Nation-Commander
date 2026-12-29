@@ -217,7 +217,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   pela foto; triângulos por esquadra em `npx tsx scripts/tris-tropas.ts` (padrão ~5,4–6,2 mil; seção 5 do doc).
   Animação (13/12, seção 7): `render/squadGait.ts` (passada pela velocidade, pé plantado por IK, molas), pé como peça
   própria (`LEG`) e mola da arma por tipo (`WEAPON_PROFILES`); teste "marcham sem pular e sem escorregar o pé de apoio".
-  14/12 (seção 8): **soldados sem rosto** (decisão de arte; nunca desenhar olho, boca ou pele) com máscaras e coberturas
+  14/12 (seção 8): **soldados sem rosto** (decisão de arte; nunca desenhar olho, boca ou pele; exceção: o ajudante de ordens da abertura) com máscaras e coberturas
   em `render/models/headgear.ts`, uma aparência por posição da esquadra (`lookFor`, `soldier(..., slot)`), primitivas e
   material por superfície em `render/models/soldierPrims.ts` (`paint`, `finishSoldierPart` → `aSurf` no `unitPartMaterial`).
   Espião com andar furtivo (`stealth`, `gaitFor(v, out, stealth)`) e chapéu no tamanho da cabeça.
@@ -487,6 +487,8 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   Ao mexer nos números ou no combate, rodar `npx tsx scripts/sim-batalha-rapida.ts atento|distraido|parado`.
 - Abertura jogável (29/12, 3.9.0, `docs/ABERTURA_JOGAVEL.md`): a primeira visita vai do login direto para uma cena e três ordens guiadas por cima da Batalha Rápida (`create_room.opening`,
   `server/skirmish/Opening.ts`, `OpeningOverlay`), com "Pular abertura" desde o começo. Uma vez por aparelho e fora da conta de partidas. Voz: gravações do tutorial, cortadas por `CUT` (`openingVoice.ts`).
+- Ajudante de ordens (29/12, 3.10.0, `docs/AJUDANTE_DE_ORDENS.md`): o rosto que fala na abertura, em `src/game/render/aide/`. Única exceção a "soldados sem rosto", só em cena de perto.
+  Desenho limpo de planos grandes, nunca realismo (sem poro, cílio, íris detalhada); a boca segue `audio.speaking()` sem filtro. Trocar gravação ou `CUT` da abertura: rodar `scripts/labios.py`.
 - Primeira partida (29/12, 3.8.3, `docs/PRIMEIRA_PARTIDA.md`): quem nunca abriu partida no aparelho vê a Batalha Rápida no botão grande; a primeira contra a IA nasce no Fácil com três objetivos
   (`lib/firstGoals.ts`, `hud/FirstGoals.tsx`; serraria primeiro, sem ela a madeira nunca chega à Base Militar). Só cliente, sem prêmio nem prazo.
 - Diário da partida (27/12, 3.4.0, `docs/DIARIO_DA_PARTIDA.md`): `shared/sim/chronicle.ts` no servidor anota fatos e manda (`news`, `legends`, `match_end.chronicle`); nunca escreve na simulação.

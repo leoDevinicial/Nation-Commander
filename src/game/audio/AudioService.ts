@@ -4299,7 +4299,7 @@ export class AudioService {
     });
   }
 
-  private narration: { id: string; stop: () => void } | null = null;
+  private narration: { id: string; stop: () => void; since?: number } | null = null;
   private narrationBufs = new Map<string, Promise<AudioBuffer | null>>();
 
   /**
@@ -4343,15 +4343,15 @@ export class AudioService {
       src.buffer = b;
       const out = this.out('ui', NARRATION_GAIN, 0);
       src.connect(out);
-      const playing = { id: clip.id, stop: () => src.stop() };
+      const now = this.ctx.currentTime;
+      const at = i ? now + CLIP_GAP : now;
+      const playing = { id: clip.id, stop: () => src.stop(), since: at };
       src.onended = () => {
         if (this.narration !== playing) return;
         if (more) return this.speak(clips, bufs, i + 1);
         this.narration = null;
         this.talkDuck(false);
       };
-      const now = this.ctx.currentTime;
-      const at = i ? now + CLIP_GAP : now;
       src.start(at);
       if (clip.to !== undefined && clip.to < b.duration) {
         // corte no silêncio entre as frases, com um fim curto para não estalar
@@ -4362,6 +4362,14 @@ export class AudioService {
       this.talkDuck(true);
       this.narration = playing;
     });
+  }
+
+  /** Fala do narrador que se ouve agora e o segundo dela, já contado o atraso da saída de som: a boca do ajudante segue isto (29/12). */
+  speaking(): { id: string; at: number } | null {
+    const n = this.narration;
+    if (!this.ctx || n?.since === undefined || this.ctx.state !== 'running') return null;
+    const at = this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0) - n.since;
+    return at < 0 ? null : { id: n.id, at };
   }
 
   /** Música e mundo abaixados durante a fala do narrador: descem em ~0,25 s e voltam em ~1 s depois dela. */

@@ -1,4 +1,4 @@
-import type { OpeningView } from '../../shared/skirmish/opening.ts';
+import type { OpeningView, SceneShot } from '../../shared/skirmish/opening.ts';
 import { buildingName, isGreatWarMatch, unitName } from '../ui/epoch/arsenal.ts';
 import { APC_BURST, BAR_FIRE, DEPTH_CHARGE, MG_BURST, SHOT_SPEED, TORPEDO_SECONDS } from '../../shared/sim/ballistics.ts';
 import { keepSame } from './keepSame';
@@ -116,7 +116,9 @@ import { DomeLayer } from './render/DomeLayer.ts';
 import { AIR, AIRCRAFT, AIRLIFT, CRUISE, FLIGHT_SIGHT, NUCLEAR, launcherRange, missileSpec } from '../../shared/sim/air.ts';
 import { ERAS, buildingEra, unitEra, type Era } from '../../shared/sim/eras.ts';
 import { SPACE_PAD } from './render/models/projects.ts';
-import { PRODUCTION_SOUND, ENGINE_CLASSES, audio, spatialMix, type CombatSound, type EngineClass } from './audio/AudioService.ts';
+import { PRODUCTION_SOUND, ENGINE_CLASSES, audio, spatialMix, type Clip, type CombatSound, type EngineClass } from './audio/AudioService.ts';
+import type { AideShot, AideStage } from './render/aide/AideStage.ts';
+import { useOpeningStore } from '../state/useOpeningStore.ts';
 import { useSettingsStore } from '../state/useSettingsStore.ts';
 import { AdaptiveExposure, EnvironmentProbe, ShadowFollow } from './render/Lighting.ts';
 import { springCenter, springGap } from '../../shared/sim/spring.ts';
@@ -343,6 +345,8 @@ interface CamShot {
   to: CamPose;
   /** O centro acompanha as tropas inimigas à vista (a distância e o giro seguem a tomada). */
   chase?: boolean;
+  /** O ajudante de ordens em tela cheia; a câmera do mapa já espera na tomada seguinte. */
+  aide?: AideShot;
 }
 
 /** País de cada vaga da partida, na ordem das vagas. */
@@ -945,6 +949,7 @@ export class GameRuntime {
     });
     if (initial) this.onSnapshot(initial);
     this.prewarm();
+    if (this.battleOp === null && match.mode === 'skirmish' && useOpeningStore.getState().on) void this.loadAide();
     this.raf = requestAnimationFrame(this.frame);
     // miniaturas 3D dos botões: logo depois do primeiro quadro, para não atrasar a entrada
     window.setTimeout(() => {
@@ -995,7 +1000,7 @@ export class GameRuntime {
   private tryOpen(interval: number): void {
     if (this.open || this.holdDraw) return;
     // na batalha local não há miniaturas
-    const done = this.snapshot && !this.rehearsal && !this.models.pending && (this.thumbsReady || this.battleOp !== null) && this.bushesReady && interval < 50;
+    const done = this.snapshot && !this.rehearsal && !this.models.pending && (this.thumbsReady || this.battleOp !== null) && this.bushesReady && this.aideReady && interval < 50;
     this.coveredMs += Math.min(interval, 250);
     if (!done && this.coveredMs < OPEN_LIMIT_MS) return;
     this.open = true;
@@ -3236,6 +3241,7 @@ export class GameRuntime {
     if (this.feteUntil) this.fete(performance.now());
     if (!this.open) this.warmModels();
     if (!this.suspended && !this.holdDraw) {
+      this.aide?.update(now, dt);
       // clima e hora: o relógio anda com a velocidade do jogo entre um snapshot e outro
       if (!this.paused) this.clockSeconds += dt * this.speed;
       this.clockSeconds += (this.simSeconds - this.clockSeconds) * Math.min(1, dt * 0.5);
@@ -3290,9 +3296,16 @@ export class GameRuntime {
       }
       this.frameScene.collect(this.camera);
       this.frameScene.run(() => {
-        this.terrain.reflect(this.renderer, this.scene, this.camera);
-        if (this.postFx && this.postFxOn && this.postFx.needed) this.postFx.render();
-        else this.renderer.render(this.scene, this.camera);
+        if (this.aide?.shot) {
+          // rosto em tela cheia: o mapa não é desenhado neste quadro; a sombra dele fica para o próximo
+          this.shadowDirty = true;
+          this.aide.drawFull(now, this.sized.w, this.sized.h);
+        } else {
+          this.terrain.reflect(this.renderer, this.scene, this.camera);
+          if (this.postFx && this.postFxOn && this.postFx.needed) this.postFx.render();
+          else this.renderer.render(this.scene, this.camera);
+          if (this.aide && this.aideBox) this.drawAide();
+        }
         // reflexos do cenário e medição da exposição: um por quadro, no quadro que tem folga (agenda do KGPS)
         // enquanto os shaders compilam (abertura da partida), os modelos adiantam sem esperar folga
         if (now < this.compilingUntil && this.models.pending) this.models.step();
@@ -4572,14 +4585,67 @@ export class GameRuntime {
     this.intro = null;
   }
 
+  /** Ajudante de ordens (29/12, `docs/AJUDANTE_DE_ORDENS.md`): o rosto que dá as ordens da abertura. Só existe nela. */
+  private aide: AideStage | null = null;
+  private aideReady = true;
+  private aideBox: HTMLElement | null = null;
+  private aideRect: { x: number; y: number; w: number; h: number; at: number } | null = null;
+
+  private async loadAide(): Promise<void> {
+    this.aideReady = false;
+    try {
+      const { AideStage } = await import('./render/aide/AideStage.ts');
+      if (this.disposed) return;
+      const still = useSettingsStore.getState().reducedMotion || prefersReducedMotion();
+      const stage = new AideStage(this.renderer, factionColor(this.mySlot), () => audio.speaking(), still);
+      await stage.warm();
+      if (this.disposed) stage.dispose();
+      else this.aide = stage;
+    } catch (err) {
+      // sem o rosto, a abertura segue só com a voz e o mapa
+      console.warn('ajudante de ordens indisponível', err);
+    }
+    this.aideReady = true;
+  }
+
+  /** O ajudante diz estas falas (a voz é tocada à parte, por `audio.narrate`). */
+  aideSay(clips: readonly Clip[], lang: string): void {
+    this.aide?.say(clips, lang);
+  }
+
+  get hasAide(): boolean {
+    return this.aide !== null;
+  }
+
+  /** Moldura da tela em que o retrato dele aparece enquanto fala (`hold`: também calado). */
+  aideFrame(el: HTMLElement | null, hold = false): void {
+    this.aideBox = el;
+    this.aideRect = null;
+    if (this.aide) this.aide.hold = el !== null && hold;
+  }
+
+  private drawAide(): void {
+    const el = this.aideBox!;
+    const now = performance.now();
+    // o lugar da moldura muda pouco: pedir ao navegador a cada quadro refaria as contas do painel
+    if (!this.aideRect || now - this.aideRect.at > 200) {
+      const r = el.getBoundingClientRect();
+      const v = this.view();
+      this.aideRect = { x: r.left - v.x, y: r.top - v.y, w: r.width, h: r.height, at: now };
+    }
+    const k = this.aide!.drawInset(this.aideRect, this.sized.h) ? this.aide!.insetOpen : 0;
+    if (el.dataset.open !== String(k > 0)) el.dataset.open = String(k > 0);
+  }
+
   /** Filme da abertura jogável (29/12) ou passeio curto da câmera: tomadas em sequência. `held`: só acaba em `endFilm`. */
   private film: { shots: CamShot[]; i: number; since: number; t: number; held: boolean; last: { x: number; z: number } | null; waitUntil?: number; firm?: boolean } | null = null;
 
   /**
    * Cena da abertura jogável (29/12): a base vista do alto, o inimigo marchando de perto e as tropas, com a câmera subindo até a vista de
-   * comando. Com animações reduzidas, as tomadas ficam paradas.
+   * comando. Com animações reduzidas, as tomadas ficam paradas. Enquanto o ajudante ocupa a tela (`secs.greet`, `secs.alarm`), a câmera
+   * já espera no começo da tomada seguinte.
    */
-  openingFilm(scene: NonNullable<OpeningView['scene']>, secs: readonly number[]): void {
+  openingFilm(scene: NonNullable<OpeningView['scene']>, secs: Record<SceneShot, number>): void {
     const cam = this.cameraCtl;
     const { home, army, enemy, halt } = scene;
     const far = cam.distance;
@@ -4590,21 +4656,26 @@ export class GameRuntime {
     const len = Math.hypot(dx, dz) || 1;
     const side = Math.atan2(dx, dz) + 0.75;
     const shots: CamShot[] = [
-      { secs: secs[0]!, from: { x: home.x, z: home.y, d: far * 1.15, yaw: yaw + 0.55 }, to: { x: home.x, z: home.y, d: far * 0.72, yaw: yaw + 0.1 } },
-      { secs: secs[1]!, from: { x: enemy.x + (dx / len) * 4, z: enemy.y + (dz / len) * 4, d: 13, yaw: side }, to: { x: enemy.x + (dx / len) * 12, z: enemy.y + (dz / len) * 12, d: 15, yaw: side + 0.25 }, chase: true },
-      { secs: secs[2]!, from: { x: army.x, z: army.y, d: 11, yaw: yaw + 0.9 }, to: this.commandPose(army, halt, far * 1.2, yaw) },
+      { secs: secs.home, from: { x: home.x, z: home.y, d: far * 1.15, yaw: yaw + 0.55 }, to: { x: home.x, z: home.y, d: far * 0.72, yaw: yaw + 0.1 } },
+      { secs: secs.enemy, from: { x: enemy.x + (dx / len) * 4, z: enemy.y + (dz / len) * 4, d: 13, yaw: side }, to: { x: enemy.x + (dx / len) * 12, z: enemy.y + (dz / len) * 12, d: 15, yaw: side + 0.25 }, chase: true },
+      { secs: secs.army, from: { x: army.x, z: army.y, d: 11, yaw: yaw + 0.9 }, to: this.commandPose(army, halt, far * 1.2, yaw) },
     ];
     const still = useSettingsStore.getState().reducedMotion || prefersReducedMotion();
     if (still) for (const s of shots) s.from = s.to;
+    const wait = (s: CamShot, aide: 'greet' | 'alarm'): CamShot => ({ secs: secs[aide], from: s.from, to: s.from!, chase: s.chase, aide });
+    shots.splice(1, 0, wait(shots[1]!, 'alarm'));
+    shots.unshift(wait(shots[0]!, 'greet'));
     // de perto, a inclinação da visão aproximada: tropas no horizonte, sem barras de vida
     cam.closeUp = !still;
     this.film = { shots, i: 0, since: performance.now(), t: 0, held: true, last: null };
+    this.aide?.play('greet');
   }
 
   /** Fim da cena, no tempo dela ou por um toque: a câmera segue de onde está até a vista de comando. */
   endFilm(): void {
     const f = this.film;
     if (!f?.held) return;
+    this.aide?.play(null);
     this.cameraCtl.closeUp = false;
     const to = f.shots.at(-1)!.to;
     if (f.i === f.shots.length - 1 && f.t >= 1) {
@@ -4685,6 +4756,9 @@ export class GameRuntime {
     while (now - f.since >= shot.secs * 1000 && f.i < f.shots.length - 1) {
       f.since += shot.secs * 1000;
       shot = f.shots[++f.i]!;
+      // rosto e mapa trocam no mesmo quadro; o clarão que o ilumina tem som: uma explosão ao longe
+      if (f.held) this.aide?.play(shot.aide ?? null);
+      if (shot.aide === 'alarm') audio.play('explosion_big', 0.4);
     }
     if (f.firm) cam.stopGlide();
     f.t = Math.max(0, (now - f.since) / 1000 / shot.secs);
@@ -7579,6 +7653,7 @@ export class GameRuntime {
     for (const w of this.tsunamis) w.wave.dispose();
     this.tsunamis.length = 0;
     this.postFx?.dispose();
+    this.aide?.dispose();
     this.citizens.dispose();
     this.squads.dispose();
     this.solids.dispose();

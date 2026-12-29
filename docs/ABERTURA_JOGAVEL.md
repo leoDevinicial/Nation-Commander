@@ -7,7 +7,7 @@ por cima da Batalha Rápida (`docs/BATALHA_RAPIDA.md`): mesma base, mesmas tropa
 
 | Passo | O que a pessoa vê | O que ela faz | Se não fizer nada |
 |---|---|---|---|
-| `scene` | três tomadas (a capital, a patrulha marchando, as tropas) com faixas de cinema | assiste; clique, toque, Enter ou espaço assumem o comando | acaba sozinha (~10,6 s) |
+| `scene` | o ajudante de ordens cumprimenta, a capital, o clarão no rosto dele, a patrulha marchando e as tropas, com faixas de cinema (`docs/AJUDANTE_DE_ORDENS.md`, 3.10.0) | assiste; clique, toque, Enter ou espaço assumem o comando | acaba sozinha (~13 s) |
 | `order` | anel dourado na patrulha, tropas já selecionadas | manda atacar | 28 s: a patrulha avança e as tropas se defendem |
 | `look` | seta para o anel no flanco | move o mapa até ele | 25 s: segue |
 | `reinforce` | câmera na Base Militar, moldura no cartão Infantaria | treina duas | 40 s: elas chegam |

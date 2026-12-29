@@ -30,6 +30,9 @@ export const OPENING = {
   restAfter: 12,
 } as const;
 
+/** Tomadas da cena, na ordem: o ajudante cumprimenta, a capital, o clarão com a guerra declarada, o inimigo a caminho e as tropas. */
+export type SceneShot = 'greet' | 'home' | 'alarm' | 'enemy' | 'army';
+
 interface Spot {
   x: number;
   y: number;

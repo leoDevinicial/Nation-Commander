@@ -1279,6 +1279,57 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   font-size: 17px;
   color: var(--color-ink-200);
 }
+/* Retrato do ajudante (29/12): moldura vazada, o rosto é desenhado no canvas embaixo */
+.op-aide {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  width: 112px;
+  height: 128px;
+  border: 1px solid rgb(201 166 94 / 0.75);
+  background:
+    linear-gradient(var(--color-brass-400), var(--color-brass-400)) 0 0 / 14px 2px no-repeat,
+    linear-gradient(var(--color-brass-400), var(--color-brass-400)) 0 0 / 2px 14px no-repeat,
+    linear-gradient(var(--color-brass-400), var(--color-brass-400)) 100% 100% / 14px 2px no-repeat,
+    linear-gradient(var(--color-brass-400), var(--color-brass-400)) 100% 100% / 2px 14px no-repeat;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.op-aide[data-open='true'] {
+  opacity: 1;
+}
+.op-choice.has-aide {
+  flex-direction: column;
+  background: none;
+}
+/* o escurecido em volta nasce da própria moldura: o rosto fica claro */
+.op-aide.is-held {
+  position: relative;
+  left: auto;
+  flex: none;
+  width: 148px;
+  height: 164px;
+  opacity: 1;
+  box-shadow: 0 0 0 200vmax rgb(5 8 12 / 0.55);
+}
+@media (max-width: 639px) and (orientation: portrait) {
+  .op-aide:not(.is-held) {
+    top: calc(100% + 6px);
+    left: 0;
+    width: 92px;
+    height: 106px;
+  }
+}
+@media (max-height: 520px) {
+  .op-aide:not(.is-held) {
+    width: 92px;
+    height: 106px;
+  }
+  .op-choice.has-aide {
+    flex-direction: row;
+  }
+}
 .op-choice {
   background: rgb(5 8 12 / 0.55);
   animation: op-in 0.45s 0.7s ease-out backwards;

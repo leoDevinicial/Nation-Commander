@@ -6,7 +6,7 @@ import { Crosshair, GraduationCap, House, MouseRight, Pointer, Swords, type Luci
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { countryName } from '../../../shared/data/countries.ts';
 import { geoOf } from '../../../shared/data/geography.ts';
-import { OPENING_STEPS, type OpeningStep, type OpeningView } from '../../../shared/skirmish/opening.ts';
+import { OPENING_STEPS, type OpeningStep, type OpeningView, type SceneShot } from '../../../shared/skirmish/opening.ts';
 import { leaveMatch } from '../../app/nextMatch.ts';
 import { audio, type Clip } from '../../game/audio/AudioService.ts';
 import type { GameRuntime } from '../../game/GameRuntime.ts';
@@ -20,24 +20,28 @@ import { useSkirmishStore } from '../../state/useSkirmishStore.ts';
 import { Frame } from '../components/Frame.tsx';
 import { FieldPointer } from './FieldPointer.tsx';
 import { OpeningSkip } from './OpeningSkip.tsx';
-import { sceneVoice, stepVoice, type SceneShot } from './openingVoice.ts';
+import { SCENE_CUE, sceneSecs, sceneVoice, stepVoice } from './openingVoice.ts';
 import { Spotlight } from './Spotlight.tsx';
 
 /** Ordens do meio: as que contam na barra do cartão. */
 const ORDERS: readonly OpeningStep[] = OPENING_STEPS.filter((s) => s !== 'scene' && s !== 'choice');
-const SHOTS: { id: SceneShot; secs: number; line: string }[] = [
-  { id: 'home', secs: 4, line: 'Comandante, bem-vindo. Este é o seu país.' },
-  { id: 'enemy', secs: 3.2, line: 'Declararam guerra contra nós!' },
-  { id: 'army', secs: 3.4, line: 'Suas tropas estão prontas.' },
+/** `cue`: a legenda espera a voz. */
+const SHOTS: { id: SceneShot; line: string; cue?: number }[] = [
+  { id: 'greet', line: 'Comandante, bem-vindo.', cue: SCENE_CUE.greet },
+  { id: 'home', line: 'Este é o seu país.' },
+  { id: 'alarm', line: 'Declararam guerra contra nós!', cue: SCENE_CUE.alarm },
+  { id: 'enemy', line: '' },
+  { id: 'army', line: 'Suas tropas estão prontas.' },
 ];
 
 /** Espera máxima pelos quadros firmes antes de começar a cena. */
 const SETTLE_MS = 3000;
 
-/** Toca a fala agora ou, com o som ainda travado pelo navegador, logo depois do primeiro toque. */
-function useVoice(key: string, clips: () => Clip[]): void {
+/** Toca a fala agora ou, com o som ainda travado pelo navegador, logo depois do primeiro toque. O ajudante a diz de qualquer jeito. */
+function useVoice(runtime: GameRuntime, key: string, clips: () => Clip[]): void {
   useEffect(() => {
     const list = clips();
+    runtime.aideSay(list, useLangStore.getState().lang);
     if (audio.narrate(list.length ? list : null)) return;
     let spoke = false;
     let gone = false;
@@ -66,18 +70,24 @@ export function OpeningOverlay({ runtime, view }: { runtime: GameRuntime; view: 
     const id = window.setTimeout(() => runtime.wakeAudio(), 400);
     return () => window.clearTimeout(id);
   }, [runtime]);
-  useEffect(() => () => void audio.narrate(null), []);
+  useEffect(
+    () => () => {
+      audio.narrate(null);
+      runtime.aideSay([], '');
+    },
+    [runtime],
+  );
   const toMenu = useCallback(() => leaveMatch(), []);
   return (
     <>
-      {view.step === 'scene' ? view.scene && <Scene runtime={runtime} scene={view.scene} /> : view.step === 'choice' ? <Choice /> : <Order runtime={runtime} view={view} step={view.step} />}
+      {view.step === 'scene' ? view.scene && <Scene runtime={runtime} scene={view.scene} /> : view.step === 'choice' ? <Choice runtime={runtime} /> : <Order runtime={runtime} view={view} step={view.step} />}
       <div className={`op-bars ${view.step === 'scene' ? 'is-on' : ''}`} aria-hidden />
       {view.step !== 'choice' && <OpeningSkip onSkip={toMenu} place={view.step === 'scene' ? 'bar' : view.step === 'order' || view.step === 'look' ? 'top' : 'low'} />}
     </>
   );
 }
 
-/** Três tomadas: a capital, o inimigo a caminho e as tropas, com a câmera subindo até a vista de comando. */
+/** O ajudante cumprimenta, a capital, o clarão da guerra, o inimigo a caminho e as tropas, com a câmera subindo até a vista de comando. */
 function Scene({ runtime, scene }: { runtime: GameRuntime; scene: NonNullable<OpeningView['scene']> }) {
   const [shot, setShot] = useState(0);
   const lang = useLangStore((s) => s.lang);
@@ -111,22 +121,35 @@ function Scene({ runtime, scene }: { runtime: GameRuntime; scene: NonNullable<Op
 
   useEffect(() => {
     if (!rolling) return;
-    runtime.openingFilm(scene, SHOTS.map((s) => s.secs));
+    const secs = sceneSecs(useLangStore.getState().lang);
+    runtime.openingFilm(scene, secs);
     gameClient.send({ t: 'tutorial', fact: 'scene_on' });
     let at = 0;
     const timers = SHOTS.map((s, i) => {
       const id = window.setTimeout(() => (i ? setShot(i) : undefined), at * 1000);
-      at += s.secs;
+      at += secs[s.id];
       return id;
     });
     timers.push(window.setTimeout(finish, at * 1000));
     // o toque que fechou a tela anterior ainda pode estar chegando
     timers.push(window.setTimeout(() => (armed.current = true), 600));
-    return () => timers.forEach((id) => window.clearTimeout(id));
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      // o servidor também encerra a cena que demora: o mapa volta de qualquer jeito
+      runtime.endFilm();
+    };
     // as tomadas saem do primeiro retrato da cena
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runtime, finish, rolling]);
-  useVoice(rolling ? `cena${shot}` : 'espera', () => (rolling ? sceneVoice(SHOTS[shot]!.id, lang) : []));
+  const s = SHOTS[shot]!;
+  // a fala entra um instante depois da imagem; a do cumprimento segue por cima do corte para a capital
+  const [spoken, setSpoken] = useState<SceneShot | null>(null);
+  useEffect(() => {
+    if (!rolling || s.cue === undefined) return;
+    const id = window.setTimeout(() => setSpoken(s.id), s.cue * 1000);
+    return () => window.clearTimeout(id);
+  }, [rolling, s]);
+  useVoice(runtime, spoken ?? 'espera', () => (spoken ? sceneVoice(spoken, lang) : []));
 
   // Enter ou espaço também assumem o comando; as outras teclas esperam a cena acabar
   useEffect(() => {
@@ -142,7 +165,6 @@ function Scene({ runtime, scene }: { runtime: GameRuntime; scene: NonNullable<Op
     return () => window.removeEventListener('keydown', onKey, true);
   }, [finish]);
 
-  const s = SHOTS[shot]!;
   return (
     <div className="op-scene pointer-events-auto absolute inset-0 z-[34]" onPointerDown={(e) => e.stopPropagation()} onClick={finish}>
       <div key={shot} className={`absolute inset-0 bg-ink-950 ${rolling ? 'op-cut' : ''}`} aria-hidden />
@@ -152,7 +174,7 @@ function Scene({ runtime, scene }: { runtime: GameRuntime; scene: NonNullable<Op
           <span>{countryName(country)}</span>
         </div>
       )}
-      {rolling && (
+      {rolling && s.line && (s.cue === undefined || spoken === s.id) && (
         <p key={s.id} className="op-line absolute" role="status">
           {s.line}
         </p>
@@ -176,7 +198,7 @@ function Order({ runtime, view, step }: { runtime: GameRuntime; view: OpeningVie
   const main = useSkirmishStore((s) => s.view);
   const mark = main?.marks[0] ?? null;
   const fights = step === 'order' || step === 'stand';
-  useVoice(step, () => stepVoice(step, lang, touch));
+  useVoice(runtime, step, () => stepVoice(step, lang, touch));
 
   // a câmera volta à base para os reforços e, com eles pedidos, às tropas
   const seen = useRef<OpeningStep | null>(null);
@@ -215,37 +237,50 @@ function Order({ runtime, view, step }: { runtime: GameRuntime; view: OpeningVie
     <>
       {mark && !(step === 'reinforce' && atBarracks) && <FieldPointer runtime={runtime} at={mark} label={step === 'look' ? 'Leve o mapa até aqui' : step === 'reinforce' ? 'Base Militar' : 'Mande as tropas para cá'} />}
       {step === 'reinforce' && atBarracks && <Spotlight anchors={['Infantaria']} />}
-      <Frame className={`op-card pointer-events-auto absolute z-30 ${step === 'reinforce' || step === 'stand' ? 'is-low' : ''}`} innerClassName="space-y-2 p-3.5 [@media(max-height:520px)]:p-2.5" onPointerDown={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-3">
-          <span key={step} className="nc-title text-lg leading-tight">
-            {main.title}
-          </span>
-          <span className="flex shrink-0 gap-1" role="img" aria-label={`${n + 1} de ${ORDERS.length}`}>
-            {ORDERS.map((o, i) => (
-              <span key={o} className={`h-2.5 w-1.5 -skew-x-12 ${i <= n ? 'bg-brass-400' : 'bg-white/15'}`} />
-            ))}
-          </span>
-        </div>
-        <p className="text-[15px] leading-snug text-ink-100" role="status">
-          {main.text}
-        </p>
-        <p className={`flex items-center gap-2 text-[13px] leading-snug ${view.stuck ? 'text-signal-amber' : 'text-ink-300'}`}>
-          {step === 'look' && !touch ? <Keys /> : <Hand size={18} className="shrink-0 text-brass-400" aria-hidden />}
-          <span>{howTo(step, touch, tapOrders)}</span>
-          {view.progress && (
-            <span className="nc-num ml-auto text-ink-100">
-              {view.progress.have}/{view.progress.need}
+      <div className={`op-card absolute z-30 ${step === 'reinforce' || step === 'stand' ? 'is-low' : ''}`}>
+        <Frame className="pointer-events-auto" innerClassName="space-y-2 p-3.5 [@media(max-height:520px)]:p-2.5" onPointerDown={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between gap-3">
+            <span key={step} className="nc-title text-lg leading-tight">
+              {main.title}
             </span>
+            <span className="flex shrink-0 gap-1" role="img" aria-label={`${n + 1} de ${ORDERS.length}`}>
+              {ORDERS.map((o, i) => (
+                <span key={o} className={`h-2.5 w-1.5 -skew-x-12 ${i <= n ? 'bg-brass-400' : 'bg-white/15'}`} />
+              ))}
+            </span>
+          </div>
+          <p className="text-[15px] leading-snug text-ink-100" role="status">
+            {main.text}
+          </p>
+          <p className={`flex items-center gap-2 text-[13px] leading-snug ${view.stuck ? 'text-signal-amber' : 'text-ink-300'}`}>
+            {step === 'look' && !touch ? <Keys /> : <Hand size={18} className="shrink-0 text-brass-400" aria-hidden />}
+            <span>{howTo(step, touch, tapOrders)}</span>
+            {view.progress && (
+              <span className="nc-num ml-auto text-ink-100">
+                {view.progress.have}/{view.progress.need}
+              </span>
+            )}
+          </p>
+          {fights && !picked && (
+            <button className="btn btn-primary min-h-9 w-full px-2 text-xs" onClick={() => runtime.selectArmy()}>
+              <Crosshair size={14} aria-hidden /> Selecionar todas as tropas
+            </button>
           )}
-        </p>
-        {fights && !picked && (
-          <button className="btn btn-primary min-h-9 w-full px-2 text-xs" onClick={() => runtime.selectArmy()}>
-            <Crosshair size={14} aria-hidden /> Selecionar todas as tropas
-          </button>
-        )}
-      </Frame>
+        </Frame>
+        {runtime.hasAide && <Portrait runtime={runtime} />}
+      </div>
     </>
   );
+}
+
+/** Moldura do retrato do ajudante: vazada, porque o rosto é desenhado no canvas do mapa, embaixo dela. Só aparece enquanto ele fala. */
+function Portrait({ runtime, hold = false }: { runtime: GameRuntime; hold?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    runtime.aideFrame(ref.current, hold);
+    return () => runtime.aideFrame(null);
+  }, [runtime, hold]);
+  return <div ref={ref} className={`op-aide ${hold ? 'is-held' : ''}`} data-open="false" aria-hidden />;
 }
 
 /** As quatro teclas da câmera, desenhadas. */
@@ -260,13 +295,14 @@ function Keys() {
 }
 
 /** Fim da abertura: seguir lutando, aprender a construir ou ir ao menu. */
-function Choice() {
+function Choice({ runtime }: { runtime: GameRuntime }) {
   const lang = useLangStore((s) => s.lang);
   const main = useSkirmishStore((s) => s.view);
-  useVoice('choice', () => stepVoice('choice', lang, false));
+  useVoice(runtime, 'choice', () => stepVoice('choice', lang, false));
   return (
-    <div className="op-choice pointer-events-auto absolute inset-0 z-40 flex items-center justify-center p-4" onPointerDown={(e) => e.stopPropagation()}>
-      <Frame className="w-full max-w-md" innerClassName="space-y-3 p-5 text-center">
+    <div className={`op-choice pointer-events-auto absolute inset-0 z-40 flex items-center justify-center gap-3 p-4 ${runtime.hasAide ? 'has-aide' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
+      {runtime.hasAide && <Portrait runtime={runtime} hold />}
+      <Frame className="relative w-full max-w-md" innerClassName="space-y-3 p-5 text-center">
         <div role="dialog" aria-label="Linha mantida" className="space-y-1.5">
           <h2 className="font-display text-3xl font-bold tracking-wider text-ink-100 uppercase">{main?.title}</h2>
           <p className="text-[15px] text-ink-200">{main?.text}</p>

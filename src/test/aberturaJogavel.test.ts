@@ -53,7 +53,7 @@ describe('abertura jogável', () => {
   it('todo texto tem tradução e toda fala tem gravação', () => {
     for (const t of Object.values(OPENING_TEXT).flatMap((x) => [x.title, x.text])) for (const d of [EN, ES, FR]) expect(d[t], t).toBeTruthy();
     for (const lang of LANGS) {
-      const clips = [...sceneVoice('home', lang), ...sceneVoice('enemy', lang), ...phaseVoice('finish', lang)];
+      const clips = [...sceneVoice('greet', lang), ...sceneVoice('alarm', lang), ...phaseVoice('finish', lang)];
       for (const s of OPENING_STEPS) for (const touch of [false, true]) clips.push(...stepVoice(s, lang, touch));
       for (const c of clips) {
         expect(RECORDED.has(`/public/narration/${lang}/${c.id}.mp3`), `${lang}/${c.id}`).toBe(true);

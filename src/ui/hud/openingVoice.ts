@@ -1,7 +1,7 @@
 import type { Clip } from '../../game/audio/AudioService.ts';
 import type { Lang } from '../../i18n/index.ts';
 import type { SkirmishPhase } from '../../../shared/skirmish/script.ts';
-import type { OpeningStep } from '../../../shared/skirmish/opening.ts';
+import type { OpeningStep, SceneShot } from '../../../shared/skirmish/opening.ts';
 
 /**
  * Voz da abertura (29/12): o narrador do tutorial, com as falas que já existem (`public/narration/`). Algumas servem só até certo ponto:
@@ -18,12 +18,17 @@ const CUT: Record<string, Record<Lang, number>> = {
 };
 const say = (id: string, lang: Lang): Clip => ({ id, ...(CUT[id]?.[lang] ? { to: CUT[id][lang] } : {}) });
 
-export type SceneShot = 'home' | 'enemy' | 'army';
+/** Segundo de "1.1" em que acaba o cumprimento e começa "Este é o seu país.": é ali que a imagem corta para a capital. */
+const WELCOME: Record<Lang, number> = { pt: 1.66, en: 1.34, es: 1.5, fr: 1.24 };
+/** Falas da cena: a tomada em que cada uma começa, e quantos segundos depois. O cumprimento atravessa o corte para a capital. */
+export const SCENE_CUE: Partial<Record<SceneShot, number>> = { greet: 0.75, alarm: 0.85 };
 
-/** Falas da cena, uma por tomada (a última é só a legenda). */
 export function sceneVoice(shot: SceneShot, lang: Lang): Clip[] {
-  return shot === 'home' ? [say('1.1', lang)] : shot === 'enemy' ? [say('aviso-war_us', lang)] : [];
+  return shot === 'greet' ? [say('1.1', lang)] : shot === 'alarm' ? [say('aviso-war_us', lang)] : [];
 }
+
+/** Duração de cada tomada (s): as do ajudante acompanham a fala na língua da pessoa. */
+export const sceneSecs = (lang: Lang): Record<SceneShot, number> => ({ greet: SCENE_CUE.greet! + WELCOME[lang], home: 2.7, alarm: 2.95, enemy: 2.3, army: 2.9 });
 
 /** Fala de cada passo; no toque, a que manda usar o botão direito não toca. */
 export function stepVoice(step: OpeningStep, lang: Lang, touch: boolean): Clip[] {
