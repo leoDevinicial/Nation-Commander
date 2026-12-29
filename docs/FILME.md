@@ -11,7 +11,7 @@ Curta de 4 a 5 minutos sobre o mundo do Nations Commander, **sem nenhuma cena do
 - Alejandro Alarcón, 45, veterano chamado de volta, manca. Amanda Winston, a mulher dele. O medalhão abre e fecha, e dentro está a foto que ela detesta.
 - **O filme é só em inglês** (29/12). O roteiro em português abaixo é a referência de sentido; o que se grava é a versão em inglês.
 - Amanda: feições suaves sem exagero, cabelo comprido e solto (`longo`). Mandar pouquíssimas imagens, só as importantes.
-- Voz do Wùfēi no filme: "Zhou" (`sUwUXDH6UxBV2WsrS6bs`, eleven_v4), em volume de conversa, com corpo, nunca sussurrada (pedido de 29/12; referência `wufei-prova-2.mp3`). Não muda a do jogo.
+- Voz do Wùfēi no filme: "Zhou" (`sUwUXDH6UxBV2WsrS6bs`, eleven_v4), em volume de conversa, com corpo, nunca sussurrada (pedido de 29/12; referência `wufei-prova-3.mp3`), com leve sotaque de falante de mandarim fluente em inglês: só no som, nunca erro de gramática nem caricatura. Não muda a do jogo.
 - Vozes sem nenhum tratamento de altura, timbre ou andamento. A da Amanda ainda não existe.
 - Gente inventada, sem semelhança com pessoa real; nenhum símbolo em farda. Todo mundo sempre vestido: abaixo da gola a pele nem é montada.
 - O rapaz da cena 2 é visto de costas.
