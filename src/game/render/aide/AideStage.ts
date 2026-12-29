@@ -286,18 +286,20 @@ export class AideStage {
     a.step(step, dir);
     const h = a.head;
     this.turn.set(h.pitch, h.yaw, h.roll);
-    // a cabeça gira na base do crânio; os ombros acompanham de leve
+    // a cabeça gira na base do crânio, e o pescoço se inclina junto (a cabeça anda um pouco para o lado que olha); o tronco tem o próprio tempo
     const { skull, body, root } = person;
     skull.rotation.copy(this.turn);
     skull.position.set(0, -0.9, -0.62).add(this.pivot.set(0, 0.9, 0.62).applyEuler(this.turn));
-    skull.position.y += h.lift * 0.35;
-    body.position.y = h.lift;
-    body.rotation.y = h.yaw * 0.16;
-    root.position.z = h.lean;
-    root.rotation.x = h.lean * 0.1;
-    // no retrato, o rosto muda quadro sim, quadro não: pequeno assim ninguém percebe, e o mapa segue leve
+    skull.position.x += h.yaw * 0.07 - h.roll * 0.28;
+    skull.position.z += h.pitch * 0.22;
+    skull.position.y += h.lift * 0.35 + h.lung * 0.012;
+    body.position.y = h.lift + h.lung * 0.035;
+    body.rotation.set(-0.014 * h.lung, h.turn, h.roll * 0.12);
+    root.position.set(h.sway, 0, h.lean);
+    root.rotation.set(h.lean * 0.1, 0, -h.sway * 0.22);
+    // no retrato, com o jogo acima de 45 quadros, o rosto muda quadro sim, quadro não, e o mapa segue leve; abaixo disso, em todos, senão engasga
     this.odd = !this.odd;
-    if (shot || only || this.odd) person.pose(weigh(a.mouth, a.look, MANNERS[this.who], weights), a.look.gazeX, a.look.gazeY, a.look.pupil);
+    if (shot || only || this.odd || dt > 1 / 45) person.pose(weigh(a.mouth, a.look, MANNERS[this.who], weights), a.look.gazeX, a.look.gazeY, a.look.pupil);
 
     const p = PLACES[this.who];
     const boom = shot === 'alarm' && s > FLASH_AT ? Math.exp(-(s - FLASH_AT) * 2.4) : 0;

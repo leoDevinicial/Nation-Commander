@@ -78,6 +78,19 @@ Pedido do responsável: "Detroit Become Human low poly", menos artificial, olhar
   testa, mechas que se juntam na ponta, fios que escapam, pontas que somem. O brilho liso de antes era o "plástico".
 - Com o som travado pelo navegador, a fala corre pelo relógio, junto com a legenda.
 
+## Movimento sem cara de máquina (29/12, terceira rodada)
+
+Pedido do responsável: "mais natural, menos travado ou robótico". Medido antes: cabeça e tronco saíam no mesmo instante e a cabeça ficava congelada de 26% a 56% da fala.
+
+- **Arranque macio** (`EASE`): cada pedido passa por um amaciador antes da mola, então nada parte de uma vez, e as partes saem em fila: olhos, testa, cabeça, ombros. O tranco da cabeça caiu
+  de 8 a 9 vezes; o tempo congelada foi para 4% a 11%.
+- **Pescoço e tronco próprios:** a cabeça anda com o pescoço em vez de girar num ponto só; o tronco (`turn`) vai atrás, só um terço e mais tarde; o peso passa de um lado para o outro (`sway`).
+- **Curva no giro:** no meio da virada a cabeça baixa um pouco e tomba para dentro.
+- **Gestos que não se repetem:** o aceno na sílaba forte toma impulso antes e cada um pega o seu caminho (`chance`, sorteio fixo pela fala: sai igual toda vez, mas nenhum igual ao outro).
+- **Respiração** (`air`): enche rápido, solta devagar, gasta o ar falando e recupera na pausa.
+- Rosto calado também mexe, com os dois lados diferentes. O queixo tem peso, os lábios seguem rápidos. No retrato, abaixo de 45 quadros por segundo o rosto é calculado em todos os quadros.
+
+
 ## No código (`src/game/render/aide/`)
 
 - `acting.ts`: `SCORES` diz quem fala cada linha, com que cara em cada trecho. `express.ts`: `MANNERS` é o jeito de cada um; `weigh` traduz boca e expressão para os 52 músculos.

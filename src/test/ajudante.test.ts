@@ -119,6 +119,38 @@ describe('rostos da abertura', () => {
     expect(uneven).toBeGreaterThan(0);
   });
 
+  it('ninguém se mexe como máquina: a cabeça parte macia, o tronco vem depois e ninguém fica congelado', () => {
+    for (const [who, id] of [
+      ['vidal', 'abertura-bemvindo'],
+      ['lin', 'abertura-guerra'],
+      ['moreno', 'abertura-pronto'],
+    ] as const) {
+      const a = new Acting(who, () => 0.4);
+      const track = readLips(LIPS.pt![id]!);
+      const fps = 120;
+      const yaw: number[] = [];
+      const turn: number[] = [];
+      let frozen = 0;
+      let last = { ...a.head };
+      for (let i = 0; i < fps * (track.secs + 1); i++) {
+        const at = i / fps - 0.6;
+        const on = at >= 0 && at < track.secs;
+        a.step(1 / fps, { ...quiet, line: on ? id : null, track: on ? track : null, at, stage: i < fps * 0.4 ? { yaw: 0.6 } : null });
+        yaw.push(a.head.yaw);
+        turn.push(a.head.turn);
+        const speed = Math.hypot(a.head.yaw - last.yaw, a.head.pitch - last.pitch, a.head.roll - last.roll) * fps;
+        if (at > 0.6 && speed < 0.02) frozen++;
+        last = { ...a.head };
+      }
+      // quando cada um chega à metade do caminho
+      const half = (v: number[]) => v.findIndex((x, i) => i > fps * 0.4 && x < v[Math.floor(fps * 0.4)]! / 2);
+      expect(half(turn) - half(yaw), who).toBeGreaterThan(fps * 0.05);
+      const jolt = Math.max(...yaw.slice(2).map((v, i) => Math.abs(v - 2 * yaw[i + 1]! + yaw[i]!) * fps * fps));
+      expect(jolt, who).toBeLessThan(60);
+      expect(frozen / (fps * (track.secs + 0.4)), who).toBeLessThan(0.2);
+    }
+  });
+
   it('a cena cabe no prazo, o corte cai na pausa entre as frases e ninguém é cortado no meio da fala', () => {
     for (const lang of LANGS as readonly Lang[]) {
       const secs = sceneSecs(lang);

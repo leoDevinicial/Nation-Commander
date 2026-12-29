@@ -27,7 +27,7 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
-**29/12 (3.10.0, a publicar):** três pessoas falam na abertura (General Henderson, Cabo Lin, Sargento Alarcón), naturais, cada uma com o seu lugar e a sua voz (`docs/AJUDANTE_DE_ORDENS.md`). Segunda rodada: queixo guiado pela abertura medida na voz, olhos que saltam e encaram quem joga, momentos dentro da frase, luz de fio no cabelo.
+**29/12 (3.10.0, a publicar):** três pessoas falam na abertura (General Henderson, Cabo Lin, Sargento Alarcón), naturais, cada uma com o seu lugar e a sua voz (`docs/AJUDANTE_DE_ORDENS.md`). Segunda rodada: queixo guiado pela abertura medida na voz, olhos que saltam e encaram quem joga, momentos dentro da frase, luz de fio no cabelo. Terceira: movimento em fila (olhos, testa, cabeça, ombros), pescoço e tronco próprios, respiração.
 **29/12 (3.9.0, publicada):** abertura jogável com narração para quem nunca jogou (`docs/ABERTURA_JOGAVEL.md`).
 **29/12 (3.8.3, publicada):** primeira partida do novato: Batalha Rápida no botão grande, Fácil e três objetivos (`docs/PRIMEIRA_PARTIDA.md`).
 **28/12 (3.8.2, publicada):** ruína de prédio destruído fica 95 s em vez de 150 s (`RUIN_LIFE`, `docs/DANO_EM_PREDIOS.md`, seção 6).

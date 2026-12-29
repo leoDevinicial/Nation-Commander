@@ -109,6 +109,7 @@ export function mouthAt(track: Track, t: number, loud: number, out: Mouth): Mout
   const at = t + LEAD;
   const sum = SUM;
   for (const k of MOUTH_KEYS) out[k] = sum[k] = 0;
+  let near = 0;
   for (const q of track.sounds) {
     if (q.end < at - 0.3) continue;
     if (q.at > at + 0.35) break;
@@ -121,6 +122,7 @@ export function mouthAt(track: Track, t: number, loud: number, out: Mouth): Mout
     const w = Math.exp(-((off / reach) ** 2)) + 1e-5;
     const quick = Math.exp(-((Math.max(0, Math.abs(d) - half * 0.7) / 0.026) ** 2)) + 1e-5;
     const early = d < 0 ? Math.exp(-((off / (reach * 1.9)) ** 2)) + 1e-5 : w;
+    if (shape.seal?.[0] || shape.bite?.[0]) near = Math.max(near, w);
     for (const k in shape) {
       const key = k as keyof Mouth;
       const [v, want] = shape[key]!;
@@ -134,14 +136,16 @@ export function mouthAt(track: Track, t: number, loud: number, out: Mouth): Mout
   const size = (0.68 + 0.42 * track.force(t)) * loud;
   for (const k of MOUTH_KEYS) out[k] = sum[k] ? out[k] / sum[k] : 0;
   // o som diz a forma da boca; quanto o queixo desce, quem diz é a gravação
-  const heard = track.open(at);
+  // o queixo tem peso: a medida é alisada em volta do instante (antes e depois por igual, então não atrasa)
+  const heard = 0.34 * track.open(at) + 0.24 * (track.open(at - 0.022) + track.open(at + 0.022)) + 0.09 * (track.open(at - 0.045) + track.open(at + 0.045));
   out.jaw = (0.64 * out.jaw + 0.28 * heard) * (0.38 + 0.77 * heard) * loud;
   out.low *= size * (0.5 + 0.5 * heard);
   out.up *= 0.5 + 0.5 * size;
   // lábio que fecha, fecha de vez
   out.seal = ss(0.3, 0.75, out.seal);
   out.bite = ss(0.3, 0.8, out.bite);
-  out.jaw *= 1 - 0.5 * Math.max(out.seal, out.bite);
+  // o lábio encosta num estalo, mas o queixo sobe até ele com calma
+  out.jaw *= 1 - 0.5 * near;
   return out;
 }
 const SUM = restMouth();
@@ -231,21 +235,27 @@ function moment(score: Score, track: Track, at: number): number {
     let from = first + score.beats[k]![0] * span;
     const near = track.phrases.reduce((a, p) => (Math.abs(p.at - from) < Math.abs(a - from) ? p.at : a), Infinity);
     if (Math.abs(near - from) < 0.32) from = near;
-    if (at > from - 0.18) i = k;
+    if (at > from - 0.24) i = k;
   }
   return i;
 }
 
 /** Molas: vezes por segundo e quanto passam do ponto (1 = nada). A testa responde antes da cabeça. */
-const EXTRA = ['pitch', 'yaw', 'roll', 'lift', 'lean'] as const;
+const EXTRA = ['pitch', 'yaw', 'roll', 'lift', 'lean', 'turn', 'sway'] as const;
 type Key = keyof Look | (typeof EXTRA)[number];
 const KEYS: readonly Key[] = [...LOOK_KEYS, ...EXTRA];
 // prettier-ignore
 const FEEL: Record<Key, readonly [number, number]> = {
   browL: [4.6, 0.72], browR: [4.2, 0.72], frown: [4.6, 0.8], worry: [4, 0.8], lid: [6, 0.8], squint: [4, 0.9], smileL: [2.6, 0.9], smileR: [3, 0.85], sneer: [4.5, 0.8], press: [3.2, 0.9], chin: [3, 0.9],
   gazeX: [11, 1], gazeY: [11, 1], shutL: [20, 1], shutR: [20, 1], pupil: [0.8, 1],
-  pitch: [2.7, 0.7], yaw: [2.3, 0.78], roll: [1.9, 0.8], lift: [2, 0.8], lean: [1.8, 0.85],
+  pitch: [2.7, 0.7], yaw: [2.3, 0.78], roll: [1.9, 0.8], lift: [2, 0.8], lean: [1.5, 0.85], turn: [1.15, 0.85], sway: [0.8, 1],
 };
+/**
+ * Antes da mola, o pedido passa por um arranque macio (vezes por segundo): músculo nenhum parte de uma vez. Como cada parte tem o seu, elas saem em
+ * fila, como em gente: olhos, testa, cabeça e por último os ombros.
+ */
+const EASE = (k: Key): number =>
+  k === 'turn' || k === 'sway' || k === 'lean' ? 2.4 : k === 'pitch' || k === 'yaw' || k === 'roll' || k === 'lift' ? 4.6 : k.startsWith('smile') ? 4.5 : 8;
 
 const clamp = (x: number, a = 0, b = 1): number => Math.min(b, Math.max(a, x));
 function ss(a: number, b: number, t: number): number {
@@ -273,15 +283,24 @@ export interface Direction {
 }
 
 /** Vaivém lento que nunca se repete igual: ninguém fica imóvel, mas também não balança no compasso. */
-const drift = (t: number, s: number): number => (Math.sin(t * 0.63 + s) + 0.6 * Math.sin(t * 1.07 + s * 2.1) + 0.35 * Math.sin(t * 1.93 + s * 3.7)) / 1.95;
+const drift = (t: number, s: number): number =>
+  (Math.sin(t * 0.71 + s) + 0.7 * Math.sin(t * 1.63 + s * 2.1) + 0.42 * Math.sin(t * 2.87 + s * 3.7) + 0.16 * Math.sin(t * 5.3 + s * 5.9)) / 2.28;
+/** Sorteio fixo por instante: a mesma fala sai sempre com os mesmos gestos, mas nenhum igual ao outro. De -1 a 1. */
+const chance = (x: number): number => {
+  const v = Math.sin(x * 127.1 + 3.7) * 43758.5453;
+  return (v - Math.floor(v)) * 2 - 1;
+};
 
 export class Acting {
   readonly mouth = restMouth();
   readonly look = restLook();
-  /** Cabeça: baixar, girar, tombar; corpo: ombros e avanço. */
-  readonly head = { pitch: 0, yaw: 0, roll: 0, lift: 0, lean: 0 };
+  /** Cabeça: baixar, girar, tombar; corpo: ombros, avanço, giro do tronco, peso de um lado para o outro e ar no peito. */
+  readonly head = { pitch: 0, yaw: 0, roll: 0, lift: 0, lean: 0, turn: 0, sway: 0, lung: 0 };
   private readonly x = new Float64Array(KEYS.length);
   private readonly v = new Float64Array(KEYS.length);
+  /** O pedido já amaciado, e a velocidade dele. */
+  private readonly gx = new Float64Array(KEYS.length);
+  private readonly gv = new Float64Array(KEYS.length);
   private readonly want = {} as Record<Key, number>;
   private you = 0;
   private clock = 0;
@@ -293,7 +312,10 @@ export class Acting {
   private held: Score = PLAIN;
   /** Segundos desde a última palavra. */
   private hush = 9;
+  /** Segundos desde que a gravação acabou. */
+  private quiet = 9;
   private breath = 0;
+  private pull = 0;
   private fresh = true;
   /** O olho: onde está fixado no mundo, de onde saltou, quando e em quanto tempo, e o ponto do rosto da outra pessoa em que descansa. */
   private readonly eye = {
@@ -323,6 +345,7 @@ export class Acting {
   reset(): void {
     this.fresh = true;
     this.v.fill(0);
+    this.gv.fill(0);
     this.held = PLAIN;
     this.hush = 9;
     for (const k of MOUTH_KEYS) this.mouth[k] = 0;
@@ -348,33 +371,56 @@ export class Acting {
       this.hush = Math.max(0, d.at - end);
       // a sílaba forte puxa a testa e, a mais forte de cada trecho, a cabeça
       for (const b of beats) {
-        const s = d.at - b.at;
-        if (s < -0.25 || s > 0.45) continue;
+        // o pedido sai um pouco antes: a cabeça tem peso e só chega em cima da sílaba
+        const s = d.at - b.at + 0.07;
+        if (s < -0.45 || s > 0.6) continue;
         const main = b.k > 0.99;
-        const hit = ss(-0.2, -0.02, s) * (1 - ss(0.03, 0.42, s)) * b.k;
-        want.pitch += score.nod * hit * (main ? 1 : 0.4);
+        const hit = ss(-0.2, -0.02, s) * (1 - ss(0.03, 0.55, s)) * b.k;
+        // toma impulso para o outro lado antes de descer, e cada gesto pega um caminho: nunca é o mesmo aceno repetido
+        const wind = ss(-0.45, -0.22, s) * (1 - ss(-0.2, -0.04, s)) * b.k;
+        const own = chance(b.at);
+        const size = score.nod * (main ? 1.15 : 0.55) * (1 + 0.3 * own);
+        want.pitch += size * (hit - 0.35 * wind);
+        want.yaw += size * 0.7 * chance(b.at + 0.31) * hit;
+        want.roll += size * 0.6 * chance(b.at + 0.67) * hit;
+        want.lean += size * 0.5 * hit;
         want.browL += (main ? 0.24 : 0.1) * hit;
         want.browR += (main ? 0.24 : 0.16) * hit;
         want.squint += 0.08 * hit;
       }
       // toma ar nas pausas de verdade
       phrases.forEach((p, k) => {
-        if (k && p.at - phrases[k - 1]!.end > 0.26) inhale = Math.max(inhale, ss(-0.34, -0.2, d.at - p.at) * (1 - ss(-0.12, -0.02, d.at - p.at)));
+        if (k && p.at - phrases[k - 1]!.end > 0.26) inhale = Math.max(inhale, ss(-0.34, -0.2, d.at - p.at) * (1 - ss(-0.2, -0.09, d.at - p.at)));
       });
       mouthAt(d.track, d.at, score.loud ?? 1, this.mouth);
+      // a voz entra já no meio do som: a boca chega nele em poucos centésimos, sem aparecer aberta de um quadro para o outro
+      const enter = ss(-0.02, 0.07, d.at);
+      this.mouth.jaw *= enter;
+      this.mouth.low *= enter;
+      this.mouth.up *= enter;
+      this.quiet = 0;
+      // entre um gesto e outro a cabeça segue a melodia da voz
+      const { force } = d.track;
+      const tune = (force(d.at - 0.05) + force(d.at + 0.07) + force(d.at + 0.19)) / 3 - 0.45;
+      want.pitch -= 0.05 * tune;
+      want.browL += 0.12 * tune;
+      want.browR += 0.16 * tune;
     } else {
       this.put(this.held.after);
       this.hush += dt;
       // a boca volta ao repouso sem pressa, os lábios antes do queixo
-      for (const k of MOUTH_KEYS) this.mouth[k] *= Math.exp(-dt * (k === 'jaw' ? 9 : 13));
+      const go = 0.25 + 0.75 * ss(0, 0.12, this.quiet);
+      for (const k of MOUTH_KEYS) this.mouth[k] *= Math.exp(-dt * go * (k === 'jaw' ? 9 : 13));
+      this.quiet += dt;
     }
     // acabou de falar: junta os lábios e solta
     const h = this.hush;
     want.press += 0.45 * ss(0.12, 0.35, h) * (1 - ss(0.6, 1.1, h));
-    this.breath += (inhale - this.breath) * (1 - Math.exp(-dt * 11));
-    this.mouth.jaw = Math.max(this.mouth.jaw, 0.17 * this.breath * (1 - this.mouth.seal));
-    this.mouth.low = Math.max(this.mouth.low, 0.12 * this.breath * (1 - this.mouth.seal));
-    want.lift += 0.09 * this.breath;
+    this.pull += (inhale - this.pull) * (1 - Math.exp(-dt * 26));
+    this.breath += (this.pull - this.breath) * (1 - Math.exp(-dt * 20));
+    this.mouth.jaw = Math.hypot(this.mouth.jaw, 0.16 * this.breath);
+    this.mouth.low = Math.hypot(this.mouth.low, 0.12 * this.breath * (1 - this.mouth.seal));
+    want.lift += 0.05 * this.breath;
     want.pitch -= 0.02 * this.breath;
     want.press *= 1 - this.breath;
     if (d.stage) {
@@ -405,16 +451,32 @@ export class Acting {
     const lookX = (want.yaw + want.gazeX) * (1 - you) + d.lens.x * you;
     const lookY = (want.gazeY - (want.gazeY < 0 ? want.pitch * 0.5 : 0)) * (1 - you) + d.lens.y * you;
     want.yaw += you * d.lens.x * 0.5;
+    // o tronco vai atrás da cabeça, só uma parte, e bem depois
+    want.turn += want.yaw * 0.34;
 
     // respiração e vaivém discretos: a cabeça não fica boiando nem presa
     const calm = d.still ? 0 : manner.face;
-    want.lift += 0.02 * Math.sin(t * 1.5) * calm;
-    want.yaw += 0.018 * drift(t * manner.pace, 1) * calm;
-    want.pitch += 0.012 * drift(t * manner.pace, 4) * calm;
-    want.roll += 0.014 * drift(t * manner.pace, 7) * calm;
+    const p = t * manner.pace;
+    want.yaw += 0.034 * drift(p, 1) * calm;
+    want.pitch += 0.022 * drift(p, 4) * calm;
+    want.roll += 0.026 * drift(p, 7) * calm;
+    want.lean += 0.03 * drift(p * 0.7, 2) * calm;
+    want.sway += 0.05 * drift(p * 0.6, 5) * calm;
+    want.turn += 0.03 * drift(p * 0.6, 8) * calm;
+    // o rosto calado também não congela, e os dois lados nunca fazem o mesmo
+    want.browL += 0.07 * drift(p, 11) * calm;
+    want.browR += 0.07 * drift(p, 14) * calm;
+    want.frown += 0.05 * drift(p, 17) * calm;
+    want.squint += 0.05 * drift(p, 20) * calm;
+    want.press += 0.08 * Math.max(0, drift(p, 23)) * calm;
+    this.air(dt, inhale, d.line !== null);
     if (d.still) for (const k of EXTRA) want[k] *= 0.3;
     const snap = this.fresh;
     this.settle(dt);
+    // ninguém vira a cabeça em linha reta: no meio do giro ela baixa um pouco e tomba para dentro da curva
+    const spin = this.v[KEYS.indexOf('yaw')]! / (d.still ? 6 : 1.6);
+    this.head.pitch += (0.05 * spin * spin) / (1 + spin * spin);
+    this.head.roll -= (0.05 * spin) / Math.sqrt(1 + spin * spin);
     this.gaze(t, lookX, lookY, snap);
     // muda de momento, quase sempre pisca
     if (spot !== this.spot) {
@@ -484,6 +546,18 @@ export class Acting {
     look.gazeY -= 0.05 * look.shutL;
   }
 
+  private lungs = 0.4;
+  private tide = 0;
+  /** Ar no peito: calado, vai e vem sem compasso certo (encher é mais rápido que soltar); falando, gasta-se ao longo da frase e volta na pausa. */
+  private air(dt: number, inhale: number, talking: boolean): void {
+    this.tide += (dt * this.manner.pace) / (3.9 + 0.7 * drift(this.clock, 30));
+    const c = this.tide % 1;
+    const rest = c < 0.38 ? ss(0, 0.38, c) : 1 - ss(0.38, 0.92, c);
+    const to = inhale > 0.05 ? 1.25 : talking ? 0.1 : 0.15 + 0.7 * rest;
+    this.lungs += (to - this.lungs) * (1 - Math.exp(-dt * (inhale > 0.05 ? 7 : talking ? 1.1 : 5)));
+    this.head.lung = this.lungs;
+  }
+
   private put(p: Pose, over = false): void {
     for (const k in p) {
       if (k === 'you') {
@@ -496,31 +570,36 @@ export class Acting {
     }
   }
 
-  /** Mola resolvida exata: qualquer ritmo de quadros dá o mesmo movimento e ela nunca estoura. */
   private settle(dt: number): void {
-    const { x, v, want } = this;
+    const { x, v, gx, gv, want } = this;
+    const { pace } = this.manner;
     KEYS.forEach((k, i) => {
-      const to = want[k];
-      if (this.fresh) x[i] = to;
+      if (this.fresh) x[i] = gx[i] = want[k];
+      spring(gx, gv, i, want[k], EASE(k), 1, dt);
       const [hz, z] = FEEL[k];
-      const w = hz * this.manner.pace * 2 * Math.PI;
-      const a = x[i]! - to;
-      const b = v[i]!;
-      const e = Math.exp(-z * w * dt);
-      if (z >= 1) {
-        const c = b + w * a;
-        x[i] = to + (a + c * dt) * e;
-        v[i] = (b - w * c * dt) * e;
-      } else {
-        const wd = w * Math.sqrt(1 - z * z);
-        const c = (b + z * w * a) / wd;
-        const [co, si] = [Math.cos(wd * dt), Math.sin(wd * dt)];
-        x[i] = to + e * (a * co + c * si);
-        v[i] = e * ((c * wd - z * w * a) * co - (a * wd + z * w * c) * si);
-      }
+      spring(x, v, i, gx[i]!, hz * pace, z, dt);
     });
     this.fresh = false;
     LOOK_KEYS.forEach((k, i) => (this.look[k] = x[i]!));
     EXTRA.forEach((k, i) => (this.head[k] = x[LOOK_KEYS.length + i]!));
   }
+}
+
+/** Mola resolvida exata: qualquer ritmo de quadros dá o mesmo movimento e ela nunca estoura. */
+function spring(x: Float64Array, v: Float64Array, i: number, to: number, hz: number, z: number, dt: number): void {
+  const w = hz * 2 * Math.PI;
+  const a = x[i]! - to;
+  const b = v[i]!;
+  const e = Math.exp(-z * w * dt);
+  if (z >= 1) {
+    const c = b + w * a;
+    x[i] = to + (a + c * dt) * e;
+    v[i] = (b - w * c * dt) * e;
+    return;
+  }
+  const wd = w * Math.sqrt(1 - z * z);
+  const c = (b + z * w * a) / wd;
+  const [co, si] = [Math.cos(wd * dt), Math.sin(wd * dt)];
+  x[i] = to + e * (a * co + c * si);
+  v[i] = e * ((c * wd - z * w * a) * co - (a * wd + z * w * c) * si);
 }
