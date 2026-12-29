@@ -140,9 +140,9 @@ export const SCORES: Record<string, Score> = {
   'abertura-vitoria': { who: 'vidal', nod: 0.08, phrases: [{ browR: 0.3, browL: 0.15, lid: 0.94, pitch: -0.05, lift: 0.05 }, { smileR: 0.3, squint: 0.25, frown: 0.1, roll: -0.03 }], after: { smileR: 0.2, squint: 0.2, pitch: 0.03 } },
   // Cabo Lin: acabou de ouvir no fone; custa a acreditar no que diz
   'abertura-guerra': { who: 'lin', nod: 0.07, loud: 1.05, phrases: [{ worry: 0.8, browL: 0.3, browR: 0.45, lid: 1.14, lean: 0.16, pitch: -0.02 }], after: { worry: 0.65, lid: 1.08, frown: 0.25, gazeX: -0.06, gazeY: -0.06 } },
+  'abertura-ataque': { who: 'lin', nod: 0.08, loud: 1.05, phrases: [{ worry: 0.5, frown: 0.35, lid: 1.1, lean: 0.14 }, { worry: 0.6, frown: 0.45, lid: 1.12, lean: 0.2, pitch: 0.02 }], after: { worry: 0.45, frown: 0.4, lid: 1.05 } },
   // Sargento Moreno: responde sem tirar o corpo da linha
   'abertura-pronto': { who: 'moreno', nod: 0.11, phrases: [{ frown: 0.35, squint: 0.15, pitch: -0.02, yaw: 0.06 }, { frown: 0.25, squint: 0.05, browL: 0.25, pitch: 0.01 }], after: { frown: 0.3, squint: 0.15 } },
-  'abertura-ataque': { who: 'moreno', nod: 0.12, loud: 1.2, phrases: [{ frown: 0.7, lid: 1.1, yaw: 0.3, gazeX: 0.2, lift: 0.08 }, { frown: 1, squint: 0.3, sneer: 0.45, lean: 0.22, pitch: 0.05 }], after: { frown: 0.8, squint: 0.35, yaw: 0.2, gazeX: 0.2 } },
   'abertura-ordens': { who: 'moreno', nod: 0.09, phrases: [{ frown: 0.35, squint: 0.3, browL: 0.2 }], after: { frown: 0.35, squint: 0.35 } },
 };
 const PLAIN: Score = { who: 'vidal', phrases: [{}], after: {}, nod: 0.05 };

@@ -5475,7 +5475,7 @@ export const FR: Dict = {
   "Central de rádio": "Poste radio",
   "Sargento Moreno": "Sergent Moreno",
   "Linha de frente": "Première ligne",
-  "Tropa em posição. Às ordens, comandante.": "Troupe en position. À vos ordres, commandant.",
+  "Unidade pronta para o combate. Às ordens, comandante.": "Troupe en position. À vos ordres, commandant.",
   "Três vozes, três rostos": "Trois voix, trois visages",
   "A abertura agora tem gente: o Coronel Vidal recebe você no estado-maior, a Central de rádio avisa da guerra pela voz de Cabo Lin e o Sargento Moreno responde da linha de frente.": "L'ouverture a maintenant des visages : le Colonel Vidal vous reçoit à l'état-major, Caporal Lin annonce la guerre depuis le poste radio et le Sergent Moreno répond depuis la première ligne.",
   "Cada um tem o próprio rosto, a própria voz e o próprio jeito, com a boca acompanhando a fala. Durante as primeiras ordens, quem fala aparece num retrato ao lado do cartão.": "Chacun a son visage, sa voix et sa manière d'être, avec des lèvres qui suivent la parole. Pendant les premiers ordres, celui qui parle apparaît dans un portrait à côté de la carte.",

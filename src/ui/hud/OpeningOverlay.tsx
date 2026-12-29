@@ -31,7 +31,7 @@ const SHOTS: { id: SceneShot; line: string; cue?: number }[] = [
   { id: 'home', line: 'Este é o seu país.' },
   { id: 'alarm', line: 'Declararam guerra contra nós!', cue: SCENE_CUE.alarm },
   { id: 'enemy', line: '' },
-  { id: 'post', line: 'Tropa em posição. Às ordens, comandante.', cue: SCENE_CUE.post },
+  { id: 'post', line: 'Unidade pronta para o combate. Às ordens, comandante.', cue: SCENE_CUE.post },
   { id: 'army', line: '' },
 ];
 

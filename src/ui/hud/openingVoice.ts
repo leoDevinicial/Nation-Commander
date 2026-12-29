@@ -19,13 +19,13 @@ const VIDAL: Speaker = { name: 'Coronel Vidal', post: 'Estado-maior' };
 const LIN: Speaker = { name: 'Cabo Lin', post: 'Central de rádio' };
 const MORENO: Speaker = { name: 'Sargento Moreno', post: 'Linha de frente' };
 export const SCENE_SPEAKER: Partial<Record<SceneShot, Speaker>> = { greet: VIDAL, alarm: LIN, post: MORENO };
-export const stepSpeaker = (step: OpeningStep, lang: Lang): Speaker => (step === 'stand' || (step === 'order' && lang === 'fr') ? MORENO : VIDAL);
+export const stepSpeaker = (step: OpeningStep, lang: Lang): Speaker => (step === 'stand' ? LIN : step === 'order' && lang === 'fr' ? MORENO : VIDAL);
 
 /** Segundo em que acaba o cumprimento e começa "Este é o seu país.": é ali que a imagem corta para a capital. */
-const WELCOME: Record<Lang, number> = { pt: 1.8, en: 1.46, es: 1.62, fr: 1.33 };
+const WELCOME: Record<Lang, number> = { pt: 1.74, en: 1.43, es: 1.63, fr: 1.36 };
 /** Duração das outras duas falas da cena. */
-const WAR: Record<Lang, number> = { pt: 2.24, en: 1.83, es: 1.76, fr: 2.12 };
-const READY: Record<Lang, number> = { pt: 3.1, en: 3.19, es: 3.34, fr: 2.64 };
+const WAR: Record<Lang, number> = { pt: 2.19, en: 1.78, es: 1.71, fr: 2.08 };
+const READY: Record<Lang, number> = { pt: 3.58, en: 3.03, es: 3.79, fr: 2.56 };
 /** Falas da cena: a tomada em que cada uma começa, e quantos segundos depois. O cumprimento atravessa o corte para a capital. */
 export const SCENE_CUE: Partial<Record<SceneShot, number>> = { greet: 0.75, alarm: 0.9, post: 0.4 };
 

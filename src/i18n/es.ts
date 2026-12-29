@@ -5216,7 +5216,7 @@ export const ES: Dict = {
   "Central de rádio": "Central de radio",
   "Sargento Moreno": "Sargento Moreno",
   "Linha de frente": "Línea del frente",
-  "Tropa em posição. Às ordens, comandante.": "Tropa en posición. A sus órdenes, comandante.",
+  "Unidade pronta para o combate. Às ordens, comandante.": "Unidad lista para el combate. A sus órdenes, comandante.",
   "Três vozes, três rostos": "Tres voces, tres rostros",
   "A abertura agora tem gente: o Coronel Vidal recebe você no estado-maior, a Central de rádio avisa da guerra pela voz de Cabo Lin e o Sargento Moreno responde da linha de frente.": "La apertura ahora tiene gente: el Coronel Vidal lo recibe en el Estado Mayor, Cabo Lin avisa de la guerra desde la central de radio y el Sargento Moreno responde desde la línea del frente.",
   "Cada um tem o próprio rosto, a própria voz e o próprio jeito, com a boca acompanhando a fala. Durante as primeiras ordens, quem fala aparece num retrato ao lado do cartão.": "Cada uno tiene su propio rostro, su voz y su manera de ser, con los labios siguiendo el habla. Durante las primeras órdenes, quien habla aparece en un retrato junto a la tarjeta.",
