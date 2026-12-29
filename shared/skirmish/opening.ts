@@ -16,7 +16,7 @@ export const OPENING = {
   /** A patrulha só marcha quando a cena aparece na tela (aparelho lento ainda está carregando); sem esse aviso, a batalha segue depois disto (s). */
   loadMax: 90,
   /** Prazo da cena já na tela (s). */
-  sceneMax: 16,
+  sceneMax: 22,
   /** Segundos num passo até a ajuda ficar em destaque. */
   stuckAfter: 12,
   /** Sem ordem nenhuma, a patrulha avança sozinha: nada trava. */
@@ -30,8 +30,8 @@ export const OPENING = {
   restAfter: 12,
 } as const;
 
-/** Tomadas da cena, na ordem: o ajudante cumprimenta, a capital, o clarão com a guerra declarada, o inimigo a caminho e as tropas. */
-export type SceneShot = 'greet' | 'home' | 'alarm' | 'enemy' | 'army';
+/** Tomadas da cena, na ordem: o coronel recebe, a capital, a cabo do rádio avisa da guerra, o inimigo a caminho, o sargento responde da linha e as tropas. */
+export type SceneShot = 'greet' | 'home' | 'alarm' | 'enemy' | 'post' | 'army';
 
 interface Spot {
   x: number;

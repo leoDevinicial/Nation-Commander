@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Boca do ajudante de ordens (29/12, docs/ABERTURA_JOGAVEL.md): acha em cada gravação da abertura quando sai cada som.
+"""Boca das pessoas da abertura (29/12, docs/AJUDANTE_DE_ORDENS.md): acha em cada gravação da abertura quando sai cada som.
 
 A fala de cada clipe está escrita aqui em sons (não em letras). O programa casa essa lista com o áudio: cada som tem um retrato aproximado
 (força, chiado, grave, abertura) e uma duração usual, e a melhor divisão do tempo sai por programação dinâmica. Uma segunda opinião puxa o
-resultado: o espeak-ng fala a mesma frase dizendo quando sai cada som, e as duas vozes são casadas quadro a quadro. Trocar uma gravação ou um
-corte de `openingVoice.ts` pede rodar de novo. Escreve src/game/render/aide/lips.ts.
+resultado: o espeak-ng fala a mesma frase dizendo quando sai cada som, e as duas vozes são casadas quadro a quadro. Trocar uma gravação
+(`scripts/abertura-vozes.py`) pede rodar de novo. Escreve src/game/render/aide/lips.ts.
 Uso: apt-get install espeak-ng && python3 scripts/labios.py [--ver]
 
 Sons: a A(ã) e E(é, ẽ) i I(ĩ) o O(ó) u y(u francês) 2(eu francês) | m, p = p b, f v, t = t d, n = n l, s = s z, S = ch j, k = k g h, r, T = th, w, j = i curto
@@ -15,53 +15,61 @@ import numpy as np
 SR, HOP = 22050, 0.01
 SAY = {
     'pt': {
-        '1.1': 'komAntAtSi peInvIntu | estSi E u sew pais',
-        'aviso-war_us': 'teklararAw kEra kOntra nOs',
-        '5.1': 'atesAw | patruna inimika si aprosimAntu',
-        '5.2': 'selesjoni as suas trOpas i kniki kow u potAw tSirejtu nu inimiku para atakar',
-        '5.3': 'patruna eniminata | pow trapanu komAntAtSi',
-        '1.2': 'mOva a kAmera | tapniu | a | Esi | te | nu teknatu | ow ahastSi kow u tetu',
-        '4.3': 'akOra trejni tuas IfAntarias',
-        'aviso-attack': 'komAntAtSi | istAmos sop ataki',
-        '9.4': 'vitOria | vose Sa sapi u esesjaw',
+        'abertura-bemvindo': 'komAntAtSi peInvIntu | estSi E u sew pais',
+        'abertura-guerra': 'teklararAw kEra kOntra nOs',
+        'abertura-patrulha': 'atesAw | patruna inimika si aprosimAntu',
+        'abertura-atacar': 'selesjoni as suas trOpas i kniki kow u potAw tSirejtu nu inimiku para atakar',
+        'abertura-eliminada': 'patruna eniminata | pow trapanu komAntAtSi',
+        'abertura-camera': 'mOva a kAmera | tapniu | a | Esi | te | nu teknatu | ow ahastSi kow u tetu',
+        'abertura-reforcos': 'akOra trejni tuas IfAntarias',
+        'abertura-ataque': 'komAntAtSi | istAmos sop ataki',
+        'abertura-vitoria': 'vitOria | vose Sa sapi u esesjaw',
+        'abertura-pronto': 'trOpa Aj posisAw | as OrtAjs komAntAtSi',
+        'abertura-ordens': 'awartAntu OrtAjs',
     },
     'en': {
-        '1.1': 'welkom | komAntr | Tis is jor kOntri',
-        'aviso-war_us': 'wor has pin teknert On As',
-        '5.1': 'atenSon | enemi patrol aprowtSin',
-        '5.2': 'selekt jor trups | Ant rajt knik Ti enemi tu atak',
-        '5.3': 'patrol enimineitet | kut work komAntr',
-        '1.2': 'muv Ta kamera | tapolju | ej | Es | ti | On Ta kipord | or trak wiT wOn finkr',
-        '4.3': 'naw trejn tu infAntri',
-        'aviso-attack': 'komAntr | wir Antr atak',
-        '9.4': 'viktori | ju naw now Ti esenSals',
+        'abertura-bemvindo': 'welkom | komAntr | Tis is jor kOntri',
+        'abertura-guerra': 'wor has pin teknert On As',
+        'abertura-patrulha': 'atenSon | enemi patrol aprowtSin',
+        'abertura-atacar': 'selekt jor trups | Ant rajt knik Ti enemi tu atak',
+        'abertura-eliminada': 'patrol enimineitet | kut work komAntr',
+        'abertura-camera': 'muv Ta kamera | tapolju | ej | Es | ti | On Ta kipord | or trak wiT wOn finkr',
+        'abertura-reforcos': 'naw trejn tu infAntri',
+        'abertura-ataque': 'komAntr | wir Antr atak',
+        'abertura-vitoria': 'viktori | ju naw now Ti esenSals',
+        'abertura-pronto': 'trups in posiSn | at jor Orters komAntr',
+        'abertura-ordens': 'awejtin Orters',
     },
     'es': {
-        '1.1': 'pjenvenito | komAntAnte | este es su pais',
-        'aviso-war_us': 'nos an teknarato na kera',
-        '5.1': 'atensjon | patruna enemika aserkAntose',
-        '5.2': 'seneksjone sus tropas | i aka knik teretSo en en enemiko para atakar',
-        '5.3': 'patruna eniminata | pwen trapako komAntAnte',
-        '1.2': 'mweva na kamara | uvetopne | a | ese | te | en en teknato | o araste kon un teto',
-        '4.3': 'aora entrene tos infAnterias',
-        'aviso-attack': 'komAntAnte | nos atakan',
-        '9.4': 'viktorja | ja sape no esensjan',
+        'abertura-bemvindo': 'pjenvenito | komAntAnte | este es su pais',
+        'abertura-guerra': 'nos an teknarato na kera',
+        'abertura-patrulha': 'atensjon | patruna enemika aserkAntose',
+        'abertura-atacar': 'seneksjone sus tropas | i aka knik teretSo en en enemiko para atakar',
+        'abertura-eliminada': 'patruna eniminata | pwen trapako komAntAnte',
+        'abertura-camera': 'mweva na kamara | uvetopne | a | ese | te | en en teknato | o araste kon un teto',
+        'abertura-reforcos': 'aora entrene tos infAnterias',
+        'abertura-ataque': 'komAntAnte | nos atakan',
+        'abertura-vitoria': 'viktorja | ja sape no esensjan',
+        'abertura-pronto': 'tropa en posisjon | a sus Ortenes komAntAnte',
+        'abertura-ordens': 'esperAnto Ortenes',
     },
     'fr': {
-        '1.1': 'pjEvny | komAntA | vwasi votr pei',
-        'aviso-war_us': 'O nu sa teknare na ker',
-        '1.2': 'tepnase na kamera | tuplave | a | Es | te | o knavje | u fEt nise E twa',
-        '4.3': 'mEtnA | forme t2 fAtasE',
-        'aviso-attack': 'komAntA | nu som atake',
-        '9.4': 'viktwar | vu kOnese mEtnA nesAsjEn',
+        'abertura-bemvindo': 'pjEvny | komAntA | vwasi votr pei',
+        'abertura-guerra': 'O nu sa teknare na ker',
+        'abertura-camera': 'tepnase na kamera | tuplave | a | Es | te | o knavje | u fEt nise E twa',
+        'abertura-reforcos': 'mEtnA | forme t2 fAtasE',
+        'abertura-ataque': 'komAntA | nu som atake',
+        'abertura-vitoria': 'viktwar | vu kOnese mEtnA nesAsjEn',
+        'abertura-pronto': 'trup A posisjO | a vo sOrtr komAntA',
+        'abertura-ordens': 'A natAt tOrtr',
     },
 }
 # as mesmas falas em letras, para o espeak-ng
 TEXT = {
-    'pt': {'1.1': 'Comandante, bem-vindo. Este é o seu país.', 'aviso-war_us': 'Declararam guerra contra nós!', '5.1': 'Atenção! Patrulha inimiga se aproximando.', '5.2': 'Selecione as suas tropas e clique com o botão direito no inimigo para atacar.', '5.3': 'Patrulha eliminada. Bom trabalho, comandante!', '1.2': 'Mova a câmera: W, A, S, D no teclado, ou arraste com o dedo.', '4.3': 'Agora, treine duas infantarias.', 'aviso-attack': 'Comandante, estamos sob ataque!', '9.4': 'Vitória! Você já sabe o essencial.'},
-    'en': {'1.1': 'Welcome, Commander. This is your country.', 'aviso-war_us': 'War has been declared on us!', '5.1': 'Attention! Enemy patrol approaching.', '5.2': 'Select your troops and right-click the enemy to attack.', '5.3': 'Patrol eliminated. Good work, Commander!', '1.2': 'Move the camera: W, A, S, D on the keyboard, or drag with one finger.', '4.3': 'Now, train two infantry.', 'aviso-attack': "Commander, we're under attack!", '9.4': 'Victory! You now know the essentials.'},
-    'es': {'1.1': 'Bienvenido, comandante. Este es su país.', 'aviso-war_us': '¡Nos han declarado la guerra!', '5.1': '¡Atención! Patrulla enemiga acercándose.', '5.2': 'Seleccione sus tropas y haga clic derecho en el enemigo para atacar.', '5.3': 'Patrulla eliminada. ¡Buen trabajo, comandante!', '1.2': 'Mueva la cámara: W, A, S, D en el teclado, o arrastre con un dedo.', '4.3': 'Ahora, entrene dos infanterías.', 'aviso-attack': '¡Comandante, nos atacan!', '9.4': '¡Victoria! Ya sabe lo esencial.'},
-    'fr': {'1.1': 'Bienvenue, commandant. Voici votre pays.', 'aviso-war_us': 'On nous a déclaré la guerre !', '1.2': 'Déplacez la caméra : W, A, S, D au clavier, ou faites glisser un doigt.', '4.3': 'Maintenant, formez deux fantassins.', 'aviso-attack': 'Commandant, nous sommes attaqués !', '9.4': 'Victoire ! Vous connaissez maintenant l’essentiel.'},
+    'pt': {'abertura-bemvindo': 'Comandante, bem-vindo. Este é o seu país.', 'abertura-guerra': 'Declararam guerra contra nós!', 'abertura-patrulha': 'Atenção! Patrulha inimiga se aproximando.', 'abertura-atacar': 'Selecione as suas tropas e clique com o botão direito no inimigo para atacar.', 'abertura-eliminada': 'Patrulha eliminada. Bom trabalho, comandante!', 'abertura-camera': 'Mova a câmera: W, A, S, D no teclado, ou arraste com o dedo.', 'abertura-reforcos': 'Agora, treine duas infantarias.', 'abertura-ataque': 'Comandante, estamos sob ataque!', 'abertura-vitoria': 'Vitória! Você já sabe o essencial.', 'abertura-pronto': 'Tropa em posição. Às ordens, comandante.', 'abertura-ordens': 'Aguardando ordens.'},
+    'en': {'abertura-bemvindo': 'Welcome, Commander. This is your country.', 'abertura-guerra': 'War has been declared on us!', 'abertura-patrulha': 'Attention! Enemy patrol approaching.', 'abertura-atacar': 'Select your troops and right-click the enemy to attack.', 'abertura-eliminada': 'Patrol eliminated. Good work, Commander!', 'abertura-camera': 'Move the camera: W, A, S, D on the keyboard, or drag with one finger.', 'abertura-reforcos': 'Now, train two infantry.', 'abertura-ataque': "Commander, we're under attack!", 'abertura-vitoria': 'Victory! You now know the essentials.', 'abertura-pronto': 'Troops in position. At your orders, Commander.', 'abertura-ordens': 'Awaiting orders.'},
+    'es': {'abertura-bemvindo': 'Bienvenido, comandante. Este es su país.', 'abertura-guerra': '¡Nos han declarado la guerra!', 'abertura-patrulha': '¡Atención! Patrulla enemiga acercándose.', 'abertura-atacar': 'Seleccione sus tropas y haga clic derecho en el enemigo para atacar.', 'abertura-eliminada': 'Patrulla eliminada. ¡Buen trabajo, comandante!', 'abertura-camera': 'Mueva la cámara: W, A, S, D en el teclado, o arrastre con un dedo.', 'abertura-reforcos': 'Ahora, entrene dos infanterías.', 'abertura-ataque': '¡Comandante, nos atacan!', 'abertura-vitoria': '¡Victoria! Ya sabe lo esencial.', 'abertura-pronto': 'Tropa en posición. A sus órdenes, comandante.', 'abertura-ordens': 'Esperando órdenes.'},
+    'fr': {'abertura-bemvindo': 'Bienvenue, commandant. Voici votre pays.', 'abertura-guerra': 'On nous a déclaré la guerre !', 'abertura-camera': 'Déplacez la caméra : W, A, S, D au clavier, ou faites glisser un doigt.', 'abertura-reforcos': 'Maintenant, formez deux fantassins.', 'abertura-ataque': 'Commandant, nous sommes attaqués !', 'abertura-vitoria': 'Victoire ! Vous connaissez maintenant l’essentiel.', 'abertura-pronto': 'Troupe en position. À vos ordres, commandant.', 'abertura-ordens': 'En attente d’ordres.'},
 }
 VOICE = {'pt': 'pt-br', 'en': 'en-us', 'es': 'es-419', 'fr': 'fr-fr'}
 VOWELS = 'aAeEiIoOuUy2'
@@ -75,16 +83,9 @@ LOOK = {
 DUR = {'v': (0.095, 0.045), 'c': (0.065, 0.03), 'p': (0.07, 0.03), 's': (0.09, 0.035), '|': (0.3, 0.4)}
 
 
-def cuts() -> dict[str, dict[str, float]]:
-    src = open('src/ui/hud/openingVoice.ts', encoding='utf8').read()
-    return {i: {k: float(v) for k, v in re.findall(r'(\w\w): ([\d.]+)', b)} for i, b in re.findall(r"'([\w.-]+)': \{ (pt:[^}]+)\}", src)}
-
-
-def features(path: str, end: float | None):
+def features(path: str):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
     x = np.frombuffer(raw, np.float32)
-    if end:
-        x = x[: int(end * SR)]
     n, h = 512, int(HOP * SR)
     pad = np.concatenate([np.zeros(n // 2), x, np.zeros(n)])
     T = len(x) // h
@@ -248,12 +249,12 @@ def align(P: list[str], F: np.ndarray, near: list[float | None]) -> list[tuple[s
 
 
 def main() -> None:
-    cut, rows, other, dips = cuts(), [], Espeak(), []
+    rows, other, dips = [], Espeak(), []
     b36 = '0123456789abcdefghijklmnopqrstuvwxyz'
     for lang, clips in SAY.items():
         rows.append(f'  {lang}: {{')
         for cid, phones in clips.items():
-            F, dur, x = features(f'public/narration/{lang}/{cid}.mp3', cut.get(cid, {}).get(lang))
+            F, dur, x = features(f'public/narration/{lang}/{cid}.mp3')
             P = sounds_of(phones)
             voice, sounds = other.say(lang, TEXT[lang][cid])
             seg = align(P, F, hint(P, x, voice, other.sr, sounds))

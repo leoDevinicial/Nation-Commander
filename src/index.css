@@ -1279,7 +1279,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   font-size: 17px;
   color: var(--color-ink-200);
 }
-/* Retrato do ajudante (29/12): moldura vazada, o rosto é desenhado no canvas embaixo */
+/* Retrato de quem fala (29/12): moldura vazada, o rosto é desenhado no canvas embaixo */
 .op-aide {
   position: absolute;
   top: 0;
@@ -1295,6 +1295,32 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
   pointer-events: none;
   /* some junto com o rosto: esmaecer na saída deixava a moldura vazia */
   opacity: 0;
+}
+.op-aide b {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 12px 5px 3px;
+  background: linear-gradient(transparent, rgb(5 8 12 / 0.85));
+  font: 600 11px / 1.1 var(--font-sans);
+  text-align: center;
+  color: var(--color-ink-100);
+}
+.op-who {
+  display: block;
+  margin-bottom: 5px;
+  font-size: clamp(13px, 2vh, 17px);
+}
+.op-who b {
+  font-weight: 700;
+  color: var(--color-brass-400);
+}
+.op-who i {
+  margin-left: 0.7em;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--color-ink-200);
 }
 .op-aide[data-open='true'] {
   opacity: 1;

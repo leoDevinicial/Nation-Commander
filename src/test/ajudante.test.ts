@@ -1,34 +1,46 @@
+// @ts-expect-error a pasta do cliente não tem os tipos do Node
+import { readFileSync, statSync } from 'node:fs';
+// @ts-expect-error a pasta do cliente não tem os tipos do Node
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { LANGS } from '../i18n/index.ts';
-import { OPENING_STEPS, type SceneShot } from '../../shared/skirmish/opening.ts';
-import { Acting, mouthAt, readLips, type Direction } from '../game/render/aide/acting.ts';
-import { buildFace, restLook, restMouth, shapeFace } from '../game/render/aide/face.ts';
+import { LANGS, type Lang } from '../i18n/index.ts';
+import { OPENING, OPENING_STEPS, type SceneShot } from '../../shared/skirmish/opening.ts';
+import { Acting, mouthAt, readLips, SCORES, type Direction } from '../game/render/aide/acting.ts';
+import { MANNERS, restLook, restMouth, weigh, type Look, type Mouth, type Weights, type Who } from '../game/render/aide/express.ts';
+import { express, readHead } from '../game/render/aide/head.ts';
 import { LIPS } from '../game/render/aide/lips.ts';
-import { sceneSecs, sceneVoice, stepVoice } from '../ui/hud/openingVoice.ts';
+import { sceneSecs, SCENE_CUE, SCENE_SPEAKER, sceneVoice, stepSpeaker, stepVoice } from '../ui/hud/openingVoice.ts';
 
+const WHO = Object.keys(MANNERS) as Who[];
+const FACES = ['greet', 'alarm', 'post'] as SceneShot[];
 const quiet: Direction = { line: null, track: null, at: 0, stage: null, shock: Infinity, still: false };
-const f = buildFace();
-const shaped = (m: Partial<ReturnType<typeof restMouth>>, l: Partial<ReturnType<typeof restLook>> = {}) => {
-  const out = new Float32Array(f.rest.length);
-  shapeFace(f, { ...restMouth(), ...m }, { ...restLook(), ...l }, out);
-  return (k: string) => [...out.subarray(f.at[k]! * 3, f.at[k]! * 3 + 3)] as [number, number, number];
+const bin = (name: string): ArrayBuffer => new Uint8Array(gunzipSync(readFileSync(`public/rostos/${name}.bin`))).buffer;
+const head = readHead(bin('cabeca'));
+const moved = (who: Who, m: Partial<Mouth>, l: Partial<Look> = {}): Float32Array => {
+  const out = new Float32Array(head.points * 3);
+  express(head, new Float32Array(head.points * 3), weigh({ ...restMouth(), ...m }, { ...restLook(), ...l }, MANNERS[who], {}), out);
+  return out;
 };
+const FIRST: Record<string, Who> = { Coronel: 'vidal', Cabo: 'lin', Sargento: 'moreno' };
 
-describe('ajudante de ordens', () => {
-  it('sabe a boca de toda fala da abertura, em todas as línguas', () => {
+describe('rostos da abertura', () => {
+  it('sabem a boca de toda fala, em todas as línguas, e a legenda diz o nome de quem fala', () => {
     for (const lang of LANGS) {
-      const clips = (['greet', 'alarm'] as SceneShot[]).flatMap((s) => sceneVoice(s, lang));
-      for (const s of OPENING_STEPS) for (const touch of [false, true]) clips.push(...stepVoice(s, lang, touch));
-      for (const c of clips) {
-        const l = LIPS[lang]?.[c.id];
-        expect(l, `${lang}/${c.id}`).toBeTruthy();
-        expect(l!.gaps.length).toBe(l!.sounds.length);
-        if (c.to) expect(l!.secs).toBeCloseTo(c.to, 1);
-      }
+      const check = (ids: { id: string }[], name: string) => {
+        for (const c of ids) {
+          const l = LIPS[lang]?.[c.id];
+          expect(l, `${lang}/${c.id}`).toBeTruthy();
+          expect(l!.gaps.length).toBe(l!.sounds.length);
+          expect(statSync(`public/narration/${lang}/${c.id}.mp3`).size).toBeGreaterThan(5000);
+          expect(SCORES[c.id]!.who, c.id).toBe(FIRST[name.split(' ')[0]!]);
+        }
+      };
+      for (const s of FACES) check(sceneVoice(s), SCENE_SPEAKER[s]!.name);
+      for (const s of OPENING_STEPS) for (const touch of [false, true]) check(stepVoice(s, lang, touch), stepSpeaker(s, lang).name);
     }
   });
 
-  it('fecha os lábios no M, no P e no B e abre nas vogais, no instante da voz', () => {
+  it('fecham os lábios no M, no P e no B e abrem nas vogais, no instante da voz', () => {
     const m = restMouth();
     for (const lang of LANGS)
       for (const [id, l] of Object.entries(LIPS[lang]!)) {
@@ -42,41 +54,62 @@ describe('ajudante de ordens', () => {
       }
   });
 
-  it('o corte para a capital cai na pausa entre as duas frases', () => {
-    for (const lang of LANGS) {
-      const cut = sceneSecs(lang).greet - 0.75;
-      const t = readLips(LIPS[lang]!['1.1']!);
-      const last = t.phrases.at(-1)!;
-      expect(cut).toBeLessThan(last.at);
+  it('a cena cabe no prazo, o corte cai na pausa entre as frases e ninguém é cortado no meio da fala', () => {
+    for (const lang of LANGS as readonly Lang[]) {
+      const secs = sceneSecs(lang);
+      expect(Object.values(secs).reduce((a, b) => a + b)).toBeLessThan(OPENING.sceneMax - 2);
+      const cut = secs.greet - SCENE_CUE.greet!;
+      const t = readLips(LIPS[lang]!['abertura-bemvindo']!);
+      expect(cut).toBeLessThan(t.phrases.at(-1)!.at);
       expect(cut).toBeGreaterThan(t.phrases.at(-2)!.end);
+      for (const s of ['alarm', 'post'] as const) expect(secs[s] - SCENE_CUE[s]!, `${lang} ${s}`).toBeGreaterThan(LIPS[lang]![sceneVoice(s)[0]!.id]!.secs);
     }
   });
 
-  it('o rosto é simétrico, fecha a boca de vez e fecha os olhos', () => {
-    const p = shaped({ jaw: 0.3, seal: 1 });
-    for (const [a, b] of [['ui', 'li'], ['q1', 'r1'], ['q2', 'r2']] as const) expect(p(a)[1]).toBeCloseTo(p(b)[1], 5); // prettier-ignore
-    const o = shaped({ jaw: 0.8, wide: 0.3 });
-    expect(o('ui')[1] - o('li')[1]).toBeGreaterThan(0.15);
-    for (const k of ['co', 'bM', 'kF', 'u2']) {
-      expect(o(k)[0]).toBeCloseTo(-o('-' + k)[0], 5);
-      expect(o(k)[1]).toBeCloseTo(o('-' + k)[1], 5);
+  it('todo músculo pedido existe na malha, e a boca fechada desfaz o queixo aberto', () => {
+    const all = Object.fromEntries(Object.keys(restLook()).map((k) => [k, 0.5])) as unknown as Look;
+    const w: Weights = {};
+    for (const who of WHO) weigh({ jaw: 1, wide: 1, round: 1, up: 1, low: 1, seal: 1, bite: 1, tongue: 1 }, all, MANNERS[who], w);
+    for (const k in w) expect(head.shapes.has(k), k).toBe(true);
+    // ponto do lábio de baixo que mais desce com o queixo
+    const wide = moved('vidal', { jaw: 1 });
+    const closed = moved('vidal', { jaw: 1, seal: 1 });
+    const shut = head.shapes.get('mouthClose')!;
+    let p = 0;
+    let best = 0;
+    shut.at.forEach((q, i) => {
+      if (shut.d[i * 3 + 1]! > best) [best, p] = [shut.d[i * 3 + 1]!, q];
+    });
+    expect(closed[p * 3 + 1]! - wide[p * 3 + 1]!).toBeGreaterThan(0.03);
+  });
+
+  it('cada pessoa diz a mesma coisa do seu jeito', () => {
+    const faces = WHO.map((w) => moved(w, { jaw: 0.5, wide: 0.4, up: 0.3, low: 0.3 }, { frown: 0.4 }));
+    for (const [a, b] of [
+      [0, 1],
+      [0, 2],
+      [1, 2],
+    ] as const) {
+      // prettier-ignore
+      const far = faces[a]!.reduce((n, v, i) => Math.max(n, Math.abs(v - faces[b]![i]!)), 0);
+      expect(far, `${WHO[a]} e ${WHO[b]}`).toBeGreaterThan(0.01);
     }
-    const s = shaped({}, { lid: 0 });
-    expect(s('u2')[1]).toBeCloseTo(s('d2')[1], 2);
   });
 
   it('a atuação é a mesma em qualquer ritmo de quadros e nunca estoura', () => {
-    const track = readLips(LIPS.pt!['aviso-war_us']!);
-    const run = (fps: number) => {
-      const a = new Acting(() => 0.5);
-      for (let i = 0; i < fps * 3; i++) {
-        const t = i / fps;
-        a.step(1 / fps, { ...quiet, line: 'aviso-war_us', track, at: t - 0.5, shock: t - 0.1 });
-        for (const v of [...Object.values(a.look), ...Object.values(a.head), ...Object.values(a.mouth)]) expect(Math.abs(v)).toBeLessThan(2.5);
-      }
-      return a.head.yaw;
-    };
-    expect(run(20)).toBeCloseTo(run(144), 1);
-    run(8);
+    const track = readLips(LIPS.pt!['abertura-guerra']!);
+    for (const who of WHO) {
+      const run = (fps: number) => {
+        const a = new Acting(who, () => 0.5);
+        for (let i = 0; i < fps * 3; i++) {
+          const t = i / fps;
+          a.step(1 / fps, { ...quiet, line: 'abertura-guerra', track, at: t - 0.5, shock: t - 0.1 });
+          for (const v of [...Object.values(a.look), ...Object.values(a.head), ...Object.values(a.mouth)]) expect(Math.abs(v)).toBeLessThan(2.5);
+        }
+        return a.head.yaw;
+      };
+      expect(run(20)).toBeCloseTo(run(144), 1);
+      run(8);
+    }
   });
 });

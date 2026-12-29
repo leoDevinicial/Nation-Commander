@@ -4364,7 +4364,7 @@ export class AudioService {
     });
   }
 
-  /** Fala do narrador que se ouve agora e o segundo dela, já contado o atraso da saída de som: a boca do ajudante segue isto (29/12). */
+  /** Fala do narrador que se ouve agora e o segundo dela, já contado o atraso da saída de som: a boca de quem fala na abertura segue isto (29/12). */
   speaking(): { id: string; at: number } | null {
     const n = this.narration;
     if (!this.ctx || n?.since === undefined || this.ctx.state !== 'running') return null;

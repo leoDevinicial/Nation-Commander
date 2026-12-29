@@ -345,7 +345,7 @@ interface CamShot {
   to: CamPose;
   /** O centro acompanha as tropas inimigas à vista (a distância e o giro seguem a tomada). */
   chase?: boolean;
-  /** O ajudante de ordens em tela cheia; a câmera do mapa já espera na tomada seguinte. */
+  /** Um rosto em tela cheia; a câmera do mapa já espera na tomada seguinte. */
   aide?: AideShot;
 }
 
@@ -1000,7 +1000,7 @@ export class GameRuntime {
   private tryOpen(interval: number): void {
     if (this.open || this.holdDraw) return;
     // na batalha local não há miniaturas
-    const done = this.snapshot && !this.rehearsal && !this.models.pending && (this.thumbsReady || this.battleOp !== null) && this.bushesReady && this.aideReady && interval < 50;
+    const done = this.snapshot && !this.rehearsal && !this.models.pending && (this.thumbsReady || this.battleOp !== null) && this.bushesReady && this.aideDone() && interval < 50;
     this.coveredMs += Math.min(interval, 250);
     if (!done && this.coveredMs < OPEN_LIMIT_MS) return;
     this.open = true;
@@ -4585,11 +4585,19 @@ export class GameRuntime {
     this.intro = null;
   }
 
-  /** Ajudante de ordens (29/12, `docs/AJUDANTE_DE_ORDENS.md`): o rosto que dá as ordens da abertura. Só existe nela. */
+  /** Rostos da abertura (29/12, `docs/AJUDANTE_DE_ORDENS.md`): quem dá as ordens e quem responde. Só existem nela. */
   private aide: AideStage | null = null;
   private aideReady = true;
   private aideBox: HTMLElement | null = null;
   private aideRect: { x: number; y: number; w: number; h: number; at: number } | null = null;
+
+  /** Tudo o mais já pronto, os rostos têm mais 8 s para chegar: internet lenta não segura a abertura. */
+  private aideDone(): boolean {
+    if (this.aideReady) return true;
+    this.aideSince ||= performance.now();
+    return performance.now() - this.aideSince > 8000;
+  }
+  private aideSince = 0;
 
   private async loadAide(): Promise<void> {
     this.aideReady = false;
@@ -4597,18 +4605,20 @@ export class GameRuntime {
       const { AideStage } = await import('./render/aide/AideStage.ts');
       if (this.disposed) return;
       const still = useSettingsStore.getState().reducedMotion || prefersReducedMotion();
-      const stage = new AideStage(this.renderer, factionColor(this.mySlot), () => audio.speaking(), still);
+      const stage = await AideStage.load(this.renderer, factionColor(this.mySlot), () => audio.speaking(), still);
+      // a cena já começou sem eles: preparar agora daria um tranco
+      if (this.disposed || this.open) return stage.dispose();
       await stage.warm();
       if (this.disposed) stage.dispose();
       else this.aide = stage;
     } catch (err) {
       // sem o rosto, a abertura segue só com a voz e o mapa
-      console.warn('ajudante de ordens indisponível', err);
+      console.warn('rostos da abertura indisponíveis', err);
     }
     this.aideReady = true;
   }
 
-  /** O ajudante diz estas falas (a voz é tocada à parte, por `audio.narrate`). */
+  /** Os rostos dizem estas falas (a voz é tocada à parte, por `audio.narrate`). */
   aideSay(clips: readonly Clip[], lang: string): void {
     this.aide?.say(clips, lang);
   }
@@ -4642,7 +4652,7 @@ export class GameRuntime {
 
   /**
    * Cena da abertura jogável (29/12): a base vista do alto, o inimigo marchando de perto e as tropas, com a câmera subindo até a vista de
-   * comando. Com animações reduzidas, as tomadas ficam paradas. Enquanto o ajudante ocupa a tela (`secs.greet`, `secs.alarm`), a câmera
+   * comando. Com animações reduzidas, as tomadas ficam paradas. Enquanto um rosto ocupa a tela (`secs.greet`, `secs.alarm`, `secs.post`), a câmera
    * já espera no começo da tomada seguinte.
    */
   openingFilm(scene: NonNullable<OpeningView['scene']>, secs: Record<SceneShot, number>): void {
@@ -4662,7 +4672,8 @@ export class GameRuntime {
     ];
     const still = useSettingsStore.getState().reducedMotion || prefersReducedMotion();
     if (still) for (const s of shots) s.from = s.to;
-    const wait = (s: CamShot, aide: 'greet' | 'alarm'): CamShot => ({ secs: secs[aide], from: s.from, to: s.from!, chase: s.chase, aide });
+    const wait = (s: CamShot, aide: 'greet' | 'alarm' | 'post'): CamShot => ({ secs: secs[aide], from: s.from, to: s.from!, chase: s.chase, aide });
+    shots.splice(2, 0, wait(shots[2]!, 'post'));
     shots.splice(1, 0, wait(shots[1]!, 'alarm'));
     shots.unshift(wait(shots[0]!, 'greet'));
     // de perto, a inclinação da visão aproximada: tropas no horizonte, sem barras de vida

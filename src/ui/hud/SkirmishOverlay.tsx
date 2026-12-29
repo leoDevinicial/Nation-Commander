@@ -11,7 +11,6 @@ import { markSkirmish, useSkirmishStore } from '../../state/useSkirmishStore.ts'
 import { Frame } from '../components/Frame.tsx';
 import type { SkirmishView } from '../../../shared/skirmish/script.ts';
 import { audio } from '../../game/audio/AudioService.ts';
-import { useLangStore } from '../../i18n/index.ts';
 import { useOpeningStore } from '../../state/useOpeningStore.ts';
 import { OpeningOverlay } from './OpeningOverlay.tsx';
 import { phaseVoice } from './openingVoice.ts';
@@ -60,7 +59,7 @@ function Battle({ runtime, view }: { runtime: GameRuntime; view: SkirmishView })
   // quem veio da abertura ouve o narrador mais uma vez, no ataque final
   const phase = view.phase;
   useEffect(() => {
-    if (useOpeningStore.getState().on && phase === 'finish') audio.narrate(phaseVoice(phase, useLangStore.getState().lang));
+    if (useOpeningStore.getState().on && phase === 'finish') audio.narrate(phaseVoice(phase));
   }, [phase]);
 
   const attacking = view.phase !== 'hold';

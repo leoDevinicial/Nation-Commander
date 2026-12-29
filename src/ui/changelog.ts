@@ -3,10 +3,10 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
   {
     version: '3.10.0',
     date: '29/12/2026',
-    title: 'O ajudante de ordens',
+    title: 'Três vozes, três rostos',
     items: [
-      "A abertura ganhou um rosto: o ajudante de ordens recebe você, reage à explosão e avisa da guerra, com a boca acompanhando a voz.",
-      "Durante as primeiras ordens ele aparece num retrato ao lado do cartão sempre que fala. A boina e as ombreiras levam a cor da sua nação.",
+      "A abertura agora tem gente: o Coronel Vidal recebe você no estado-maior, a Central de rádio avisa da guerra pela voz de Cabo Lin e o Sargento Moreno responde da linha de frente.",
+      "Cada um tem o próprio rosto, a própria voz e o próprio jeito, com a boca acompanhando a fala. Durante as primeiras ordens, quem fala aparece num retrato ao lado do cartão.",
     ],
   },
   {

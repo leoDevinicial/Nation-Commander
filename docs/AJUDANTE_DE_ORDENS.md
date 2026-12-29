@@ -1,40 +1,67 @@
-# Ajudante de ordens (29/12/2026, 3.10.0)
+# Rostos da abertura (29/12/2026, 3.10.0)
 
-O rosto que fala na abertura jogável (`docs/ABERTURA_JOGAVEL.md`): recebe o comandante, reage ao clarão, avisa da guerra e dá as ordens num retrato ao lado do cartão.
+Três pessoas falam na abertura jogável (`docs/ABERTURA_JOGAVEL.md`): em tela cheia na cena e num retrato ao lado do cartão durante as ordens.
 **É a única exceção à regra "soldados sem rosto"**, autorizada pelo responsável em 29/12 para cenas de perto. As tropas do mapa seguem sem olho, boca nem pele.
+
+| Quem | Onde | Marca | Jeito de falar |
+| --- | --- | --- | --- |
+| Coronel Vidal, 61 | sala do estado-maior, abajur e mapa | nariz longo, bigode grisalho, pálpebra pesada | grave, sem pressa, mexe pouco o rosto, uma sobrancelha só |
+| Cabo Lin, 23 | abrigo do rádio, uma lâmpada nua | sardas, franja curta, fones de campanha | leve e rápido; a testa entrega a tensão, pisca muito |
+| Sargento Moreno, 43 | linha de frente, fim da tarde | cicatriz na sobrancelha, nariz quebrado, barba por fazer, capacete | rouco, pelo canto da boca, queixo para a frente |
+
+Gente inventada, sem relação com pessoa real. Nenhum símbolo na farda nem no capacete; a cor da nação fica só na alça do ombro. O gênero de Cabo Lin não é dito no jogo.
 
 ## Direção de arte
 
-A primeira amostra tinha 1.374 triângulos só na pele, íris com anéis, cílios e dentes contados: caía no vale da estranheza e foi recusada. A regra que ficou:
+Duas versões foram recusadas em 29/12: a facetada caía no vale da estranheza; a de planos grandes ficou "triangular", "plastificada" e genérica. O pedido do responsável:
+natural, puxado para o realismo, cada um com a sua marca, seriedade de Grande Guerra. A regra que ficou:
 
-- **É desenho, não retrato.** Planos grandes de escultura (testa, órbita, malar, queixo), modelados à mão ponto por ponto em `face.ts`; 222 triângulos no rosto, ~1.500 no
-  busto inteiro com o cenário.
-- **Um plano, uma cor, uma luz.** A luz é calculada por plano, não por triângulo: nada de mosaico. Paleta curta em `TONES` (`Bust.ts`).
-- **Olho de duas formas** (branco apagado e íris escura) e um ponto de luz. Sem pupila, veia, cílio ou reflexo do cenário. Lábio quase da cor da pele. Dentes em faixa lisa.
-- **Personagem, não modelo genérico:** veterano de têmpora grisalha, sobrancelhas em bloco, uma delas com a falha de uma cicatriz, boina caída para um lado e gola alta. Boina e
-  ombreiras na cor da nação. Rosto inventado, sem relação com pessoa real; nenhum símbolo.
-- **Fundo de cartaz** em cores chapadas: a alvorada sobre as serras e o mesmo horizonte em chamas.
+- **Forma de gente:** proporções humanas de uma malha anatômica, sem queixo pontudo, mandíbula angulosa nem maçã saliente. Lados sempre desiguais (`asym/*` e os pares em `pessoas.py`).
+- **Pele com história:** poros, rugas que aprofundam quando o rosto se dobra, manchas, sarda, olheira, sujeira. Nunca lisa e brilhante.
+- **Fio a fio:** cabelo, sobrancelha, cílio, bigode e barba são fios presos à pele.
+- **Atuação contida:** ninguém arregala os olhos nem sorri aberto. O coronel aprova com um canto da boca.
+- **Lugar sério:** luz de uma fonte só, cores baixas, fundo desfocado.
+
+## De onde vem
+
+`scripts/rostos/` gera `public/rostos/` (1,9 MB ao todo, baixados só na abertura). Nada disso roda no jogo:
+
+| Script | Faz |
+| --- | --- |
+| `malha.py` | lê a malha e as formas de partida (CC0) |
+| `pessoas.py` | **quem é cada um**: idade, formas do rosto, pele, olhos, cores dos fios |
+| `pele.py`, `pelos.py` | pintura e relevo da pele; fios |
+| `exportar.py [quem] [px]` | `cabeca.bin` (o que é comum) e `<quem>.bin`, `-cor.webp`, `-relevo.webp` |
+| `fardas.py <quem>` | farda com o pano simulado no Blender, fones, capacete: `<quem>-farda.bin` |
+| `cenarios.py <quem>` | o lugar, renderizado e desfocado: `<quem>-lugar.webp` |
+
+Pedem Python com `bpy` 4.5, scipy, Pillow e a pasta de dados do pacote `anny` em `ANNY`. **Crédito (CC0):** malha e formas do MakeHuman e do MPFB2, reunidas no `anny` (Naver Labs);
+as 52 expressões são as "Face Units" de Mika Suominen. As peles do MakeHuman 1.1.1 são AGPL e não foram usadas.
+
+Os `.bin` são gravados em gzip e abertos no navegador (`DecompressionStream`).
+
+## Voz
+
+`scripts/abertura-vozes.py` faz `public/narration/<língua>/abertura-<fala>.mp3` a partir das gravações limpas que o jogo já tinha: o coronel é o narrador do tutorial; Lin e Moreno, a voz
+do rádio de 1914, cada um com garganta, altura, ritmo e sala próprios. **Sotaque de verdade pede gravação nova:** ainda são duas vozes de origem. O francês não tem o capítulo 5: nele,
+a primeira ordem é do sargento.
 
 ## Boca
 
-`scripts/labios.py` acha quando sai cada som em cada gravação (pt, en, es, fr) e escreve `lips.ts`. Dois métodos se corrigem: o retrato acústico de cada som e a mesma frase
-dita pelo espeak-ng, que sabe a hora de cada som, casada quadro a quadro com a gravação. Trocar uma gravação ou um corte (`CUT`) pede rodar de novo.
+`scripts/labios.py` acha quando sai cada som em cada gravação e escreve `lips.ts`. Dois métodos se corrigem: o retrato acústico de cada som e a mesma frase dita pelo espeak-ng,
+casada quadro a quadro com a gravação. Trocar uma voz pede rodar de novo e conferir `WELCOME`, `WAR` e `READY` em `openingVoice.ts`.
 
-- A boca é função direta do segundo da voz (`mouthAt`), lido do relógio do áudio (`audio.speaking()`, já sem o atraso da saída de som). Nenhum filtro no meio, então ela não atrasa.
-- Cada som só exige o que é dele: M, P e B colam os lábios; F e V põem o dente no lábio; T, N e L sobem a língua; o resto vem dos vizinhos (num "tu", o T já sai de bico).
-- A força da gravação manda na abertura. Com o som travado pelo navegador, a fala corre pelo relógio, junto com a legenda.
+- A boca é função direta do segundo da voz (`mouthAt`), lido do relógio do áudio (`audio.speaking()`). Nenhum filtro no meio, então ela não atrasa.
+- Cada som só exige o que é dele: M, P e B colam os lábios; F e V põem o dente no lábio; o resto vem dos vizinhos.
+- Com o som travado pelo navegador, a fala corre pelo relógio, junto com a legenda.
 
-## Atuação
+## No código (`src/game/render/aide/`)
 
-`SCORES` em `acting.ts`: cada fala tem uma pose por trecho entre pausas e uma que fica depois. A expressão chega um pouco antes da palavra; os olhos chegam antes da cabeça; um aceno
-por trecho, na sílaba mais forte; pisca quando muda de ideia, nunca ao acaso no meio da palavra. Nada balança sem motivo. Com animações reduzidas não há susto nem tremor.
-
-## No jogo
-
-- Desenhado pelo mesmo renderizador (nenhum contexto a mais). Em tela cheia ocupa o lugar do quadro do mapa, que não é desenhado; o retrato entra num retângulo por cima do quadro
-  pronto, sob uma moldura vazada (`.op-aide`), e só existe enquanto ele fala.
-- `GameRuntime`: `loadAide` (só na abertura; carrega e aquece atrás da cobertura; se falhar, a cena segue sem ele), `openingFilm` (as tomadas `greet` e `alarm` trocam no mesmo quadro
-  que a câmera), `aideSay`, `aideFrame`.
-- Fala nova: texto em sons (`SAY`) e em letras (`TEXT`) no script, e a atuação em `SCORES`.
+- `acting.ts`: `SCORES` diz quem fala cada linha, com que cara em cada trecho. `express.ts`: `MANNERS` é o jeito de cada um; `weigh` traduz boca e expressão para os 52 músculos.
+- `Person.ts` monta a pessoa (`head.ts` alisa a malha a cada quadro, ~2 ms; `skin.ts` pele, olho e dentes; `hair.ts`; `gear.ts`). `AideStage.ts` põe em cena: lugar, luz, câmera, retrato.
+- Mesmo renderizador do jogo. Em tela cheia ocupa o lugar do quadro do mapa; o retrato entra num retângulo por cima do quadro pronto, sob uma moldura vazada (`.op-aide`). Onde o jogo
+  não suaviza bordas, só o rosto passa por um quadro suavizado (`crisp`).
+- `GameRuntime`: `loadAide` (só na abertura; se falhar, ou se faltarem 8 s depois de todo o resto pronto, a cena segue sem eles), `openingFilm` (tomadas `greet`, `alarm` e `post`), `aideSay`, `aideFrame`.
+- Fala nova: gravação em `abertura-vozes.py`, sons (`SAY`) e letras (`TEXT`) em `labios.py`, atuação em `SCORES`.
 
 Testes: `src/test/ajudante.test.ts`.

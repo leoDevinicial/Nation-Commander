@@ -7,7 +7,7 @@ por cima da Batalha Rápida (`docs/BATALHA_RAPIDA.md`): mesma base, mesmas tropa
 
 | Passo | O que a pessoa vê | O que ela faz | Se não fizer nada |
 |---|---|---|---|
-| `scene` | o ajudante de ordens cumprimenta, a capital, o clarão no rosto dele, a patrulha marchando e as tropas, com faixas de cinema (`docs/AJUDANTE_DE_ORDENS.md`, 3.10.0) | assiste; clique, toque, Enter ou espaço assumem o comando | acaba sozinha (~13 s) |
+| `scene` | o coronel recebe, a capital, a cabo do rádio avisa da guerra, a patrulha marchando, o sargento responde da linha e as tropas, com faixas de cinema (`docs/AJUDANTE_DE_ORDENS.md`, 3.10.0) | assiste; clique, toque, Enter ou espaço assumem o comando | acaba sozinha (~17 s) |
 | `order` | anel dourado na patrulha, tropas já selecionadas | manda atacar | 28 s: a patrulha avança e as tropas se defendem |
 | `look` | seta para o anel no flanco | move o mapa até ele | 25 s: segue |
 | `reinforce` | câmera na Base Militar, moldura no cartão Infantaria | treina duas | 40 s: elas chegam |
@@ -39,9 +39,8 @@ esperando (esse vai direto à sala). Uma vez só, mesmo para quem pula. Se a par
 
 O som liga ao entrar na cena (`GameRuntime.wakeAudio`), com o clique do login como permissão; se o navegador não deixar, liga no primeiro toque.
 
-São as gravações do narrador do tutorial e do assessor que já existiam, escolhidas em `openingVoice.ts`. Três são cortadas no silêncio entre duas frases (`CUT`, medido por
-língua): trocar a gravação pede medir de novo. As legendas da cena dizem o que a voz diz. Só com legenda: "Suas tropas estão prontas." em todas as línguas e, no francês, que não tem o
-capítulo 5 gravado, "Segure a linha". Para gravar falas próprias, trocar os ids em `sceneVoice` e `stepVoice`.
+Falam três pessoas, com arquivos próprios feitos das gravações que já existiam (`scripts/abertura-vozes.py`, `docs/AJUDANTE_DE_ORDENS.md`) e escolhidos em `openingVoice.ts`.
+As legendas da cena dizem o que a voz diz e o nome de quem fala. Os cortes da cena seguem os tempos medidos por língua: trocar uma gravação pede medir de novo.
 
 ## Conferir
 

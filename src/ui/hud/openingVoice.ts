@@ -4,50 +4,55 @@ import type { SkirmishPhase } from '../../../shared/skirmish/script.ts';
 import type { OpeningStep, SceneShot } from '../../../shared/skirmish/opening.ts';
 
 /**
- * Voz da abertura (29/12): o narrador do tutorial, com as falas que já existem (`public/narration/`). Algumas servem só até certo ponto:
- * `CUT` diz o segundo em que a frase certa acaba em cada língua (medido no silêncio entre as frases). Trocar uma gravação pede medir de novo.
- * O francês não tem o capítulo 5 gravado: ali fica o aviso do assessor, ou só a legenda.
+ * Vozes da abertura (29/12, `docs/AJUDANTE_DE_ORDENS.md`): três pessoas, cada uma com a sua. Os arquivos saem de `scripts/abertura-vozes.py`, já
+ * recortados; mudou algum, rodar também `scripts/labios.py` e conferir os tempos daqui. O francês não tem o capítulo 5 gravado: nele, quem pede a
+ * primeira ordem é o sargento.
  */
-const CUT: Record<string, Record<Lang, number>> = {
-  /** "Comandante, bem-vindo. Este é o seu país." */
-  '1.1': { pt: 3, en: 3.12, es: 2.95, fr: 2.6 },
-  /** "Selecione as suas tropas e clique com o botão direito no inimigo para atacar." */
-  '5.2': { pt: 4.25, en: 3.05, es: 4.03, fr: 0 },
-  /** "Vitória! Você já sabe o essencial." */
-  '9.4': { pt: 2.6, en: 2.8, es: 2.6, fr: 3.18 },
-};
-const say = (id: string, lang: Lang): Clip => ({ id, ...(CUT[id]?.[lang] ? { to: CUT[id][lang] } : {}) });
+const say = (...lines: string[]): Clip[] => lines.map((l) => ({ id: `abertura-${l}` }));
 
-/** Segundo de "1.1" em que acaba o cumprimento e começa "Este é o seu país.": é ali que a imagem corta para a capital. */
-const WELCOME: Record<Lang, number> = { pt: 1.66, en: 1.34, es: 1.5, fr: 1.24 };
+/** Quem fala, para a legenda e o retrato: nome e onde está. */
+export interface Speaker {
+  name: string;
+  post: string;
+}
+const VIDAL: Speaker = { name: 'Coronel Vidal', post: 'Estado-maior' };
+const LIN: Speaker = { name: 'Cabo Lin', post: 'Central de rádio' };
+const MORENO: Speaker = { name: 'Sargento Moreno', post: 'Linha de frente' };
+export const SCENE_SPEAKER: Partial<Record<SceneShot, Speaker>> = { greet: VIDAL, alarm: LIN, post: MORENO };
+export const stepSpeaker = (step: OpeningStep, lang: Lang): Speaker => (step === 'stand' || (step === 'order' && lang === 'fr') ? MORENO : VIDAL);
+
+/** Segundo em que acaba o cumprimento e começa "Este é o seu país.": é ali que a imagem corta para a capital. */
+const WELCOME: Record<Lang, number> = { pt: 1.8, en: 1.46, es: 1.62, fr: 1.33 };
+/** Duração das outras duas falas da cena. */
+const WAR: Record<Lang, number> = { pt: 2.24, en: 1.83, es: 1.76, fr: 2.12 };
+const READY: Record<Lang, number> = { pt: 3.1, en: 3.19, es: 3.34, fr: 2.64 };
 /** Falas da cena: a tomada em que cada uma começa, e quantos segundos depois. O cumprimento atravessa o corte para a capital. */
-export const SCENE_CUE: Partial<Record<SceneShot, number>> = { greet: 0.75, alarm: 0.85 };
+export const SCENE_CUE: Partial<Record<SceneShot, number>> = { greet: 0.75, alarm: 0.9, post: 0.4 };
 
-export function sceneVoice(shot: SceneShot, lang: Lang): Clip[] {
-  return shot === 'greet' ? [say('1.1', lang)] : shot === 'alarm' ? [say('aviso-war_us', lang)] : [];
+export function sceneVoice(shot: SceneShot): Clip[] {
+  return shot === 'greet' ? say('bemvindo') : shot === 'alarm' ? say('guerra') : shot === 'post' ? say('pronto') : [];
 }
 
-/** Duração de cada tomada (s): as do ajudante acompanham a fala na língua da pessoa. */
-export const sceneSecs = (lang: Lang): Record<SceneShot, number> => ({ greet: SCENE_CUE.greet! + WELCOME[lang], home: 2.7, alarm: 2.95, enemy: 2.3, army: 2.9 });
+/** Duração de cada tomada (s): as dos rostos acompanham a fala na língua da pessoa. */
+export const sceneSecs = (lang: Lang): Record<SceneShot, number> => ({ greet: SCENE_CUE.greet! + WELCOME[lang], home: 2.6, alarm: SCENE_CUE.alarm! + WAR[lang] + 0.2, enemy: 2.2, post: SCENE_CUE.post! + READY[lang] + 0.1, army: 2.7 });
 
 /** Fala de cada passo; no toque, a que manda usar o botão direito não toca. */
 export function stepVoice(step: OpeningStep, lang: Lang, touch: boolean): Clip[] {
   switch (step) {
     case 'order':
-      if (lang === 'fr') return [say('aviso-attack', lang)];
-      return touch ? [say('5.1', lang)] : [say('5.1', lang), say('5.2', lang)];
+      return lang === 'fr' ? say('ordens') : touch ? say('patrulha') : say('patrulha', 'atacar');
     case 'look':
-      return [...(lang === 'fr' ? [] : [say('5.3', lang)]), say('1.2', lang)];
+      return lang === 'fr' ? say('camera') : say('eliminada', 'camera');
     case 'reinforce':
-      return [say('4.3', lang)];
+      return say('reforcos');
     case 'stand':
-      return lang === 'fr' ? [] : [say('aviso-attack', lang)];
+      return say('ataque');
     case 'choice':
-      return [say('9.4', lang)];
+      return say('vitoria');
     default:
       return [];
   }
 }
 
-/** Quem continua a batalha ouve o narrador mais uma vez, no ataque final. */
-export const phaseVoice = (phase: SkirmishPhase, lang: Lang): Clip[] => (phase === 'finish' ? [say('9.1', lang)] : []);
+/** Quem continua a batalha ouve o coronel mais uma vez, no ataque final. */
+export const phaseVoice = (phase: SkirmishPhase): Clip[] => (phase === 'finish' ? say('final') : []);

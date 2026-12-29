@@ -1,8 +1,8 @@
 /**
- * Atuação do ajudante de ordens (29/12). A boca é função direta do segundo da voz (nenhum filtro entre o som e o lábio, então ela não atrasa); a
- * expressão é marcada fala por fala, em poses que ele alcança e segura, como num desenho animado. Não sabe nada de three.js.
+ * Atuação das pessoas da abertura (29/12). A boca é função direta do segundo da voz (nenhum filtro entre o som e o lábio, então ela não atrasa); a
+ * expressão é marcada fala por fala, contida, no tempo de cada pessoa. Não sabe nada de three.js.
  */
-import { LOOK_KEYS, MOUTH_KEYS, restLook, restMouth, type Look, type Mouth } from './face.ts';
+import { LOOK_KEYS, MANNERS, MOUTH_KEYS, restLook, restMouth, type Look, type Manner, type Mouth, type Who } from './express.ts';
 import type { Lips } from './lips.ts';
 
 /** Forma da boca por som: [valor, quanto o som exige aquilo]. O que falta vem dos vizinhos: num "tu", o T já sai de bico. */
@@ -117,48 +117,35 @@ interface Pose extends Partial<Look> {
   lift?: number;
   lean?: number;
 }
-/** Como ele diz cada fala: uma pose por trecho entre pausas e a que fica depois dela. */
+/** Quem diz cada fala, com que cara em cada trecho entre pausas e a que fica depois dela. */
 interface Score {
+  who: Who;
   phrases: readonly Pose[];
   after: Pose;
   /** Força do aceno na sílaba mais forte. */
   nod: number;
   loud?: number;
 }
-const STERN: Pose = { frown: 0.55, squint: 0.3 };
-const WARM: Pose = {
-  smileR: 0.55,
-  smileL: 0.25,
-  squint: 0.35,
-  browL: 0.15,
-  browR: 0.3,
-};
-const SHOUT: Pose = {
-  frown: 1,
-  squint: 0.25,
-  sneer: 0.75,
-  lid: 1.12,
-  pitch: 0.06,
-  lean: 0.3,
-  lift: 0.12,
-};
 // prettier-ignore
-const SCORES: Record<string, Score> = {
-  // chega, reconhece quem manda e, no fim, mostra o país com orgulho
-  '1.1': { nod: 0.1, phrases: [{ browL: 0.45, browR: 0.6, smileR: 0.3, lid: 1.1, pitch: -0.05 }, { ...WARM, pitch: 0.05, roll: -0.05 }, { ...WARM, yaw: 0.35, gazeX: 0.2 }], after: WARM },
-  'aviso-war_us': { nod: 0.12, loud: 1.3, phrases: [{ ...SHOUT, yaw: -0.06 }], after: { ...STERN, frown: 0.9, lift: 0.08 } },
-  // viu primeiro: os olhos vão ao inimigo e voltam
-  '5.1': { nod: 0.1, loud: 1.15, phrases: [{ browL: 0.6, browR: 0.6, lid: 1.25, frown: 0.3, lean: 0.12 }, { ...STERN, yaw: 0.28, gazeX: 0.28, lid: 1.08 }], after: STERN },
-  // baixa os olhos para o mapa, depois manda
-  '5.2': { nod: 0.07, phrases: [{ frown: 0.25, gazeY: -0.24, pitch: 0.12, yaw: -0.08 }, { ...STERN, browR: 0.35, lean: 0.1 }], after: { ...STERN, browR: 0.35 } },
-  '5.3': { nod: 0.1, phrases: [{ browL: 0.35, browR: 0.35, lid: 0.95, pitch: -0.05, lift: -0.05 }, { ...WARM, smileR: 0.8, smileL: 0.5, roll: 0.05 }], after: { ...WARM, smileR: 0.7, smileL: 0.4 } },
-  '1.2': { nod: 0.05, phrases: [{ browR: 0.35, browL: 0.2, yaw: 0.12 }, { gazeY: -0.2, pitch: 0.08, gazeX: -0.12 }, { browR: 0.3, browL: 0.3 }], after: { browR: 0.35, smileR: 0.25 } },
-  '4.3': { nod: 0.08, phrases: [{ browL: 0.3, browR: 0.5, yaw: -0.2, gazeX: -0.15 }, { ...STERN, frown: 0.35 }], after: { frown: 0.25, browR: 0.3 } },
-  'aviso-attack': { nod: 0.12, loud: 1.3, phrases: [{ browL: 0.7, browR: 0.7, worry: 0.6, lid: 1.35, yaw: 0.3, gazeX: 0.15, lift: 0.1 }, { ...SHOUT }], after: { ...STERN, frown: 0.85, worry: 0.2 } },
-  // orgulho contido: sorri e fecha com um aceno
-  '9.4': { nod: 0.11, phrases: [{ browL: 0.6, browR: 0.6, lid: 1.15, smileR: 0.75, smileL: 0.7, pitch: -0.09, lift: 0.08 }, { ...WARM, smileR: 0.75, smileL: 0.5, roll: -0.05 }], after: { ...WARM, smileR: 0.75, smileL: 0.5, pitch: 0.04 } },
+export const SCORES: Record<string, Score> = {
+  // Coronel Vidal: mede quem chegou, cumprimenta com o queixo e indica o mapa com o olhar
+  'abertura-bemvindo': { who: 'vidal', nod: 0.09, phrases: [{ browR: 0.4, lid: 1.04, pitch: 0.03 }, { frown: 0.2, yaw: 0.3, gazeX: 0.18, pitch: 0.02 }], after: { frown: 0.15, browR: 0.15 } },
+  'abertura-patrulha': { who: 'vidal', nod: 0.08, loud: 1.05, phrases: [{ frown: 0.55, browR: 0.3, lid: 1.08, lean: 0.1 }, { frown: 0.7, squint: 0.25, gazeY: -0.12, pitch: 0.07 }], after: { frown: 0.5, squint: 0.2 } },
+  // lê o mapa, levanta os olhos e manda
+  'abertura-atacar': { who: 'vidal', nod: 0.06, phrases: [{ frown: 0.25, gazeY: -0.24, pitch: 0.13, yaw: -0.1 }, { frown: 0.5, browR: 0.25, lean: 0.12 }], after: { frown: 0.4, browR: 0.2 } },
+  // solta o ar; o reconhecimento é um canto de boca
+  'abertura-eliminada': { who: 'vidal', nod: 0.09, phrases: [{ lid: 0.88, pitch: 0.04, lift: -0.06 }, { smileR: 0.32, squint: 0.3, browR: 0.2, pitch: 0.03 }], after: { smileR: 0.22, squint: 0.2 } },
+  'abertura-camera': { who: 'vidal', nod: 0.04, phrases: [{ browR: 0.3, yaw: 0.12 }, { gazeY: -0.18, pitch: 0.08, gazeX: -0.12 }, { frown: 0.2, browR: 0.25 }], after: { frown: 0.2, browR: 0.25 } },
+  'abertura-reforcos': { who: 'vidal', nod: 0.07, phrases: [{ frown: 0.25, yaw: -0.2, gazeX: -0.15 }, { frown: 0.45, lean: 0.06 }], after: { frown: 0.3 } },
+  'abertura-vitoria': { who: 'vidal', nod: 0.08, phrases: [{ browR: 0.3, browL: 0.15, lid: 0.94, pitch: -0.05, lift: 0.05 }, { smileR: 0.3, squint: 0.25, frown: 0.1, roll: -0.03 }], after: { smileR: 0.2, squint: 0.2, pitch: 0.03 } },
+  // Cabo Lin: acabou de ouvir no fone; custa a acreditar no que diz
+  'abertura-guerra': { who: 'lin', nod: 0.07, loud: 1.05, phrases: [{ worry: 0.8, browL: 0.3, browR: 0.45, lid: 1.14, lean: 0.16, pitch: -0.02 }], after: { worry: 0.65, lid: 1.08, frown: 0.25, gazeX: -0.06, gazeY: -0.06 } },
+  // Sargento Moreno: responde sem tirar o corpo da linha
+  'abertura-pronto': { who: 'moreno', nod: 0.11, phrases: [{ frown: 0.35, squint: 0.15, pitch: -0.02, yaw: 0.06 }, { frown: 0.25, squint: 0.05, browL: 0.25, pitch: 0.01 }], after: { frown: 0.3, squint: 0.15 } },
+  'abertura-ataque': { who: 'moreno', nod: 0.12, loud: 1.2, phrases: [{ frown: 0.7, lid: 1.1, yaw: 0.3, gazeX: 0.2, lift: 0.08 }, { frown: 1, squint: 0.3, sneer: 0.45, lean: 0.22, pitch: 0.05 }], after: { frown: 0.8, squint: 0.35, yaw: 0.2, gazeX: 0.2 } },
+  'abertura-ordens': { who: 'moreno', nod: 0.09, phrases: [{ frown: 0.35, squint: 0.3, browL: 0.2 }], after: { frown: 0.35, squint: 0.35 } },
 };
-const PLAIN: Score = { phrases: [{}], after: {}, nod: 0.05 };
+const PLAIN: Score = { who: 'vidal', phrases: [{}], after: {}, nod: 0.05 };
 
 /** Molas: vezes por segundo e quanto passam do ponto (1 = nada). A testa responde antes da cabeça. */
 const EXTRA = ['pitch', 'yaw', 'roll', 'lift', 'lean'] as const;
@@ -176,7 +163,7 @@ function ss(a: number, b: number, t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-/** O que a cena pede ao ajudante agora. */
+/** O que a cena pede à pessoa agora. */
 export interface Direction {
   /** Qual fala é (`null`: calado). */
   line: string | null;
@@ -205,7 +192,21 @@ export class Acting {
   private held: Score = PLAIN;
   private fresh = true;
 
-  constructor(private readonly random: () => number = Math.random) {}
+  private readonly manner: Manner;
+
+  constructor(
+    who: Who,
+    private readonly random: () => number = Math.random,
+  ) {
+    this.manner = MANNERS[who];
+  }
+
+  /** Esquece a pose de antes: na tomada nova a pessoa já aparece como está. */
+  reset(): void {
+    this.fresh = true;
+    this.v.fill(0);
+    this.held = PLAIN;
+  }
 
   step(dt: number, d: Direction): void {
     const t = (this.clock += dt);
@@ -255,12 +256,13 @@ export class Acting {
     }
     // pisca quando muda de ideia (trecho novo) ou depois de um bom tempo; nunca ao acaso no meio da palavra
     if (spot !== this.spot) {
-      if (this.spot && t > this.blinkAt - 2.2) this.blinkAt = t;
+      if (this.spot && t > this.blinkAt - this.manner.blink * 0.8) this.blinkAt = t;
       this.spot = spot;
     }
     const b = t - this.blinkAt;
-    if (b > 0.24) this.blinkAt = t + 2.6 + this.random() * 2;
-    const blink = b > 0 ? ss(0, 0.07, b) * (1 - ss(0.1, 0.22, b)) : 0;
+    const q = this.manner.shut;
+    if (b > 0.28 * q) this.blinkAt = t + this.manner.blink * (0.6 + 0.8 * this.random());
+    const blink = b > 0 ? ss(0, 0.07 * q, b) * (1 - ss(0.1 * q, 0.26 * q, b)) : 0;
 
     // respiração discreta no corpo: a cabeça não fica boiando
     want.lift += 0.018 * Math.sin(t * 1.5);
@@ -284,7 +286,7 @@ export class Acting {
       const to = want[k];
       if (this.fresh) x[i] = to;
       const [hz, z] = FEEL[k];
-      const w = hz * 2 * Math.PI;
+      const w = hz * this.manner.pace * 2 * Math.PI;
       const a = x[i]! - to;
       const b = v[i]!;
       const e = Math.exp(-z * w * dt);

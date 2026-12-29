@@ -1,5 +1,5 @@
 /**
- * Abertura jogável (29/12, `docs/ABERTURA_JOGAVEL.md`): a cena (três tomadas com a voz do narrador), o cartão de cada ordem com a seta no
+ * Abertura jogável (29/12, `docs/ABERTURA_JOGAVEL.md`): a cena (o coronel, a cabo do rádio e o sargento, com o mapa entre eles), o cartão de cada ordem com a seta no
  * mapa e a escolha do fim. O passo vem do servidor; daqui só saem "cena vista", "mapa movido" e "continuar".
  */
 import { Crosshair, GraduationCap, House, MouseRight, Pointer, Swords, type LucideIcon } from 'lucide-react';
@@ -20,7 +20,7 @@ import { useSkirmishStore } from '../../state/useSkirmishStore.ts';
 import { Frame } from '../components/Frame.tsx';
 import { FieldPointer } from './FieldPointer.tsx';
 import { OpeningSkip } from './OpeningSkip.tsx';
-import { SCENE_CUE, sceneSecs, sceneVoice, stepVoice } from './openingVoice.ts';
+import { SCENE_CUE, SCENE_SPEAKER, sceneSecs, sceneVoice, stepSpeaker, stepVoice, type Speaker } from './openingVoice.ts';
 import { Spotlight } from './Spotlight.tsx';
 
 /** Ordens do meio: as que contam na barra do cartão. */
@@ -31,13 +31,14 @@ const SHOTS: { id: SceneShot; line: string; cue?: number }[] = [
   { id: 'home', line: 'Este é o seu país.' },
   { id: 'alarm', line: 'Declararam guerra contra nós!', cue: SCENE_CUE.alarm },
   { id: 'enemy', line: '' },
-  { id: 'army', line: 'Suas tropas estão prontas.' },
+  { id: 'post', line: 'Tropa em posição. Às ordens, comandante.', cue: SCENE_CUE.post },
+  { id: 'army', line: '' },
 ];
 
 /** Espera máxima pelos quadros firmes antes de começar a cena. */
 const SETTLE_MS = 3000;
 
-/** Toca a fala agora ou, com o som ainda travado pelo navegador, logo depois do primeiro toque. O ajudante a diz de qualquer jeito. */
+/** Toca a fala agora ou, com o som ainda travado pelo navegador, logo depois do primeiro toque. O rosto a diz de qualquer jeito. */
 function useVoice(runtime: GameRuntime, key: string, clips: () => Clip[]): void {
   useEffect(() => {
     const list = clips();
@@ -87,10 +88,9 @@ export function OpeningOverlay({ runtime, view }: { runtime: GameRuntime; view: 
   );
 }
 
-/** O ajudante cumprimenta, a capital, o clarão da guerra, o inimigo a caminho e as tropas, com a câmera subindo até a vista de comando. */
+/** O coronel recebe, a capital, a cabo avisa da guerra, o inimigo a caminho, o sargento responde e as tropas, com a câmera subindo até a vista de comando. */
 function Scene({ runtime, scene }: { runtime: GameRuntime; scene: NonNullable<OpeningView['scene']> }) {
   const [shot, setShot] = useState(0);
-  const lang = useLangStore((s) => s.lang);
   const country = useAppStore((s) => s.match?.players.find((p) => p.slot === s.match?.yourSlot)?.countryId ?? '');
   const done = useRef(false);
   const armed = useRef(false);
@@ -149,7 +149,7 @@ function Scene({ runtime, scene }: { runtime: GameRuntime; scene: NonNullable<Op
     const id = window.setTimeout(() => setSpoken(s.id), s.cue * 1000);
     return () => window.clearTimeout(id);
   }, [rolling, s]);
-  useVoice(runtime, spoken ?? 'espera', () => (spoken ? sceneVoice(spoken, lang) : []));
+  useVoice(runtime, spoken ?? 'espera', () => (spoken ? sceneVoice(spoken) : []));
 
   // Enter ou espaço também assumem o comando; as outras teclas esperam a cena acabar
   useEffect(() => {
@@ -176,7 +176,8 @@ function Scene({ runtime, scene }: { runtime: GameRuntime; scene: NonNullable<Op
       )}
       {rolling && s.line && (s.cue === undefined || spoken === s.id) && (
         <p key={s.id} className="op-line absolute" role="status">
-          {s.line}
+          {s.cue !== undefined && SCENE_SPEAKER[s.id] && <SpeakerTag who={SCENE_SPEAKER[s.id]!} />}
+          <span>{s.line}</span>
         </p>
       )}
     </div>
@@ -267,20 +268,34 @@ function Order({ runtime, view, step }: { runtime: GameRuntime; view: OpeningVie
             </button>
           )}
         </Frame>
-        {runtime.hasAide && <Portrait runtime={runtime} />}
+        {runtime.hasAide && <Portrait runtime={runtime} who={stepSpeaker(step, lang)} />}
       </div>
     </>
   );
 }
 
-/** Moldura do retrato do ajudante: vazada, porque o rosto é desenhado no canvas do mapa, embaixo dela. Só aparece enquanto ele fala. */
-function Portrait({ runtime, hold = false }: { runtime: GameRuntime; hold?: boolean }) {
+/** Nome e posto de quem fala. */
+function SpeakerTag({ who }: { who: Speaker }) {
+  return (
+    <span className="op-who">
+      <b>{who.name}</b>
+      <i>{who.post}</i>
+    </span>
+  );
+}
+
+/** Moldura do retrato de quem fala: vazada, porque o rosto é desenhado no canvas do mapa, embaixo dela. Só aparece enquanto ele fala. */
+function Portrait({ runtime, who, hold = false }: { runtime: GameRuntime; who: Speaker; hold?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     runtime.aideFrame(ref.current, hold);
     return () => runtime.aideFrame(null);
   }, [runtime, hold]);
-  return <div ref={ref} className={`op-aide ${hold ? 'is-held' : ''}`} data-open="false" aria-hidden />;
+  return (
+    <div ref={ref} className={`op-aide ${hold ? 'is-held' : ''}`} data-open="false" aria-hidden>
+      <b>{who.name}</b>
+    </div>
+  );
 }
 
 /** As quatro teclas da câmera, desenhadas. */
@@ -301,7 +316,7 @@ function Choice({ runtime }: { runtime: GameRuntime }) {
   useVoice(runtime, 'choice', () => stepVoice('choice', lang, false));
   return (
     <div className={`op-choice pointer-events-auto absolute inset-0 z-40 flex items-center justify-center gap-3 p-4 ${runtime.hasAide ? 'has-aide' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
-      {runtime.hasAide && <Portrait runtime={runtime} hold />}
+      {runtime.hasAide && <Portrait runtime={runtime} who={stepSpeaker('choice', lang)} hold />}
       <Frame className="relative w-full max-w-md" innerClassName="space-y-3 p-5 text-center">
         <div role="dialog" aria-label="Linha mantida" className="space-y-1.5">
           <h2 className="font-display text-3xl font-bold tracking-wider text-ink-100 uppercase">{main?.title}</h2>

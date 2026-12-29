@@ -432,7 +432,7 @@ export function GameScreen() {
           {stage === 99 && <EventLog low={match.mode === 'skirmish' || goalsShown} />}
           {stage === 99 && <WorldAlerts />}
           <SuspendVote />
-          {/* na escolha final o painel sai: no celular deitado ele cobria o retrato do ajudante */}
+          {/* na escolha final o painel sai: no celular deitado ele cobria o retrato de quem fala */}
           {!globeOpen && stage >= 1 && stage !== OPENING_STEPS.indexOf('choice') && (
             // HUD compacta (21/11): minimapa à esquerda, cartão da seleção ao lado (só com algo selecionado) e a roda de
             // ferramentas no canto direito (a folga à direita é dela)
