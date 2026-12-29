@@ -86,7 +86,24 @@ def vestida(X, pai, blusa=(.36, .40, .42), risca=(.17, .20, .24), la=(.20, .115,
     peca('barra', _fita(beira, .115, .042, np.array([0, topo - 2., -.4])), mk, pai)
 
 
-def farda(X, pai, la=(.088, .086, .058), camisa=(.17, .155, .115), couro=(.045, .024, .013)):
+def _gravata(Vt, topo):
+    """Lâmina e nó com forma própria (não seguem as dobras do peito): só a linha do meio do corpo é que os assenta."""
+    ys = np.linspace(topo - .30, topo - 1.5, 14); z = [Vt[(np.abs(Vt[:, 0]) < .22) & (np.abs(Vt[:, 1] - y) < .09)][:, 2].max(initial=-9) for y in ys]; ok = np.array(z) > -5; k = np.polyfit(ys[ok], np.array(z)[ok], 2); f = lambda y: np.polyval(k, y) + .055
+    nu, nv = 13, 26; V = []; F = []
+    for j in range(nv):
+        v = j / (nv - 1); y = topo - .50 - 1.0 * v; w = .070 + .055 * v ** .8 + .006 * np.sin(v * 6)
+        for i in range(nu):
+            u = 2 * i / (nu - 1) - 1; V.append((w * u, y, f(y) + .035 * (1 - u * u) + .012 * np.cos(u * 4.5 + v * 2)))
+    F = [(j * nu + i, (j + 1) * nu + i, (j + 1) * nu + i + 1, j * nu + i + 1) for j in range(nv - 1) for i in range(nu - 1)]; N = 28; m = 9; A = []; B = []; y0 = topo - .40
+    for j in range(m):
+        t = j / (m - 1); a = 1 - .30 * abs(2 * t - 1) ** 3.2; w, d = (.098 - .028 * t) * a, .062 * a; y = y0 + .105 - .21 * t
+        for i in range(N):
+            q = 2 * np.pi * i / N; c, s = np.cos(q), np.sin(q); A.append((w * np.sign(c) * abs(c) ** .75, y + .018 * c * (1 - 2 * t), f(y0) + .03 + d * np.sign(s) * abs(s) ** .85))
+    B = [(j * N + i, j * N + (i + 1) % N, (j + 1) * N + (i + 1) % N, (j + 1) * N + i) for j in range(m - 1) for i in range(N)] + [tuple(range(N))[::-1], tuple((m - 1) * N + i for i in range(N))]
+    return (np.array(V), F), (np.array(A), B)
+
+
+def farda(X, pai, la=(.088, .086, .058), camisa=(.17, .155, .115), couro=(.045, .024, .013), alca=True, civil=False, gravata=None):
     """Farda de campanha: jaqueta de sarja grossa com a gola deitada e camisa de lã por baixo. Nenhum símbolo, nenhuma divisa."""
     pe = Pescoco(X); topo = GOLA; ms, mc, mk = pano('sarja', la), pano('camisa', camisa), pano('lona', (.155, .135, .09)); Vt, Ft = solta(folgado(X), .20, .06, 2.0, topo - .02); ch = Chao(Vt, Ft); peca('tunica', (Vt, Ft), ms, pai)
     base = lambda th: topo + .02 - .26 * np.exp(-((min(th, 2 * np.pi - th)) / .75) ** 2) + .1 * (1 - np.cos(th)) / 2
@@ -96,14 +113,21 @@ def farda(X, pai, la=(.088, .086, .058), camisa=(.17, .155, .115), couro=(.045, 
     def jaq(t):
         b = .24 * np.exp(-((t - .5) / .42) ** 2); return [(-.2, .20), (-.02, .20), (.10, .225), (.15, .27), (.12, .33), (.0, .375), (-.16, .42 + .3 * b), (-.34 - b, .46 + .95 * b)]
     peca('gola2', alisa(*gola(pe, base, jaq, .46, esp=.03)), ms, pai)
-    peca('vista', remendo(ch, lambda u, v: (.0 + .17 * (1 - 2 * v) + .015 * np.sin(u * 7), topo - .42 - u * 3.6, 0), 44, 7, .015, .022), ms, pai)
+    ini = 1.15 if gravata else .42
+    peca('vista', remendo(ch, lambda u, v: (.0 + .17 * (1 - 2 * v) + .015 * np.sin(u * 7), topo - ini - u * (4.02 - ini), 0), 44, 7, .015, .022), ms, pai)
+    if gravata:
+        # gravata de lã, nó pequeno, metida para dentro da jaqueta: enche o vão da gola
+        mg = pano('gravata', gravata); peca('peitilho', remendo(ch, lambda u, v: ((.30 - .12 * v) * (1 - 2 * u), topo - .24 - .95 * v, 0), 24, 18, .012, .012), mc, pai)
+        peca('gravata', *_gravata(Vt, topo)[0:1], mg, pai, esp=.02); peca('no', _gravata(Vt, topo)[1], mg, pai)
     chifre = bpy.data.materials.new('chifre'); chifre.use_nodes = True; q = chifre.node_tree.nodes['Principled BSDF']; q.inputs['Base Color'].default_value = (.035, .022, .014, 1); q.inputs['Roughness'].default_value = .38
-    for i in range(5):
+    for i in range(1 if gravata else 0, 5):
         peca('botao', botao(ch, .02, topo - .66 - i * .62, .062), chifre, pai)
     for s in (1, -1):
-        peca('passadeira', remendo(ch, lambda u, v: (s * (.95 + .95 * u), 0, -1.0 + (.15 - .03 * u) * (1 - 2 * v)), 16, 6, .03, .025, (0, -1, 0), 3), ms, pai)
+        civil or peca('passadeira', remendo(ch, lambda u, v: (s * (.95 + .95 * u), 0, -1.0 + (.15 - .03 * u) * (1 - 2 * v)), 16, 6, .03, .025, (0, -1, 0), 3), ms, pai)
         peca('bolso', remendo(ch, lambda u, v: (s * (.60 + .84 * u), -2.95 - .34 * v - .1 * v * (1 - abs(2 * u - 1)) + .03 * s, 0), 14, 8, .025, .028), ms, pai); peca('botao', botao(ch, s * 1.02, -3.24, .055), chifre, pai)
     # a alça da mochila, de um lado só
+    if not alca or civil:
+        return
     peca('alca', remendo(ch, lambda u, v: (1.10 - .12 * u + .15 * (1 - 2 * v), topo - .62 - 3.2 * u, 0), 34, 7, .04, .03), mk, pai); peca('alca', remendo(ch, lambda u, v: (1.10 + .15 * (1 - 2 * v), 0, -.30 - 1.2 * u), 16, 7, .04, .03, (0, -1, 0), 3), mk, pai)
 
 

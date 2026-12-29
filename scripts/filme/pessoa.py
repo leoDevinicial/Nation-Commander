@@ -159,11 +159,11 @@ def olho(nome, e, q, alvo_, pai):
 
 
 # ---- cabelo
-def fios_mat(nome, mel, ver, asp=.28, brancos=0., molhado=0.):
+def fios_mat(nome, mel, ver, asp=.28, brancos=0., molhado=0., prata=.13):
     m = bpy.data.materials.new(nome); m.use_nodes = True; t = m.node_tree; L = t.links.new; t.nodes.remove(t.nodes['Principled BSDF']); h = no(t, 'BsdfHairPrincipled', _parametrization='MELANIN'); a = no(t, 'Attribute', _attribute_name='tom')
     r = no(t, 'MapRange'); L(a.outputs['Fac'], r.inputs['Value']); r.inputs['To Min'].default_value = min(1, mel + .09); r.inputs['To Max'].default_value = mel - .13
     # tom acima de 1 = fio branco
-    g = no(t, 'Math', _operation='GREATER_THAN'); L(a.outputs['Fac'], g.inputs[0]); g.inputs[1].default_value = 1.5; x = no(t, 'Mix'); L(g.outputs[0], x.inputs[0]); L(r.outputs[0], x.inputs[2]); x.inputs[3].default_value = .13; L(x.outputs[0], h.inputs['Melanin'])
+    g = no(t, 'Math', _operation='GREATER_THAN'); L(a.outputs['Fac'], g.inputs[0]); g.inputs[1].default_value = 1.5; x = no(t, 'Mix'); L(g.outputs[0], x.inputs[0]); L(r.outputs[0], x.inputs[2]); x.inputs[3].default_value = prata; L(x.outputs[0], h.inputs['Melanin'])
     h.inputs['Melanin Redness'].default_value = ver; h.inputs['Roughness'].default_value = asp - .1 * molhado; h.inputs['Radial Roughness'].default_value = .42; h.inputs['Coat'].default_value = .5 * molhado; h.inputs['Random Roughness'].default_value = .2
     L(h.outputs[0], t.nodes['Material Output'].inputs['Surface']); return m
 
@@ -295,9 +295,9 @@ def pessoa(nome, P, px=2048, olhar=(0, 0, 12), cara=None, cabelo=coque, molhado=
         olho(f'{nome}-olho{k}', e, P['olhos'], olhar, eixo)
     q = np.array([f for f, c in zip(fs, CABECA) if c]); tri = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); usa = np.unique(tri); de = np.zeros(len(X), int); de[usa] = np.arange(len(usa)); rng = np.random.default_rng(semente)
     lt = {l['nome']: l for l in pelos.pentear(nome, P['pele'], X[usa], V[usa], de[tri], es)}; h = P['cabelo']
-    fios(nome + '-sobr', [(lt['sobrancelha']['S'], np.clip(lt['sobrancelha']['tom'], 0, 1), h.get('sobr_raio', .00085))], fios_mat('sobr', h.get('sobr', .80), .3, .45), eixo); fios(nome + '-cil', [(lt['cilio']['S'], lt['cilio']['tom'] * 0, .0009)], fios_mat('cil', .9, .3, .4), eixo)
+    fios(nome + '-sobr', [(lt['sobrancelha']['S'], np.where(np.random.default_rng(8).random(len(lt['sobrancelha']['tom'])) < h.get('sobr_brancos', 0), 2., np.clip(lt['sobrancelha']['tom'], 0, 1)), h.get('sobr_raio', .00085))], fios_mat('sobr', h.get('sobr', .80), h.get('sobr_ver', .3), .45, prata=h.get('prata', .13)), eixo); fios(nome + '-cil', [(lt['cilio']['S'], lt['cilio']['tom'] * 0, .0009)], fios_mat('cil', .9, .3, .4), eixo)
     if cabelo:
-        fios(nome + '-cabelo', cabelo(P, X[usa], V[usa], de[tri], rng, molhado), fios_mat('cab', h['melanina'], h['vermelho'], .26, molhado=max(molhado, h.get('gel', 0))), eixo)
+        fios(nome + '-cabelo', cabelo(P, X[usa], V[usa], de[tri], rng, molhado), fios_mat('cab', h['melanina'], h['vermelho'], .26, molhado=max(molhado, h.get('gel', 0)), prata=h.get('prata', .13)), eixo)
     if molhado > .3:
         gotas(X[usa], V[usa], de[tri], eixo)
     if P['pele'].get('barba', 0) > .2:  # barba de dois dias: ponta de fio mesmo, não só sombra

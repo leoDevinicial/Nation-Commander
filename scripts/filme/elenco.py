@@ -1,4 +1,6 @@
-"""Quem só existe no filme (docs/FILME.md). Mesmo formato de scripts/rostos/pessoas.py. Gente inventada, sem relação com pessoa real."""
+"""Elenco do filme (docs/FILME.md). Mesmo formato de scripts/rostos/pessoas.py. Gente inventada, sem relação com pessoa real."""
+import os, sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'rostos'))
 par = lambda n, a, b=None: {n.replace('*', 'l'): a, n.replace('*', 'r'): a if b is None else b}
 
 ELENCO = {
@@ -48,3 +50,23 @@ _A = ELENCO['amanda']
 # a foto do medalhão: dez anos antes, molhada de chuva, pega no meio de uma risada. A foto que ela detesta
 ELENCO['amanda-foto'] = {**_A, 'idade': 34, 'formas': {**_A['formas'], 'head/head-fat-decr': .5, 'cheek/l-cheek-volume-decr': .5, 'cheek/r-cheek-volume-decr': .44, 'mouth/mouth-angles-up': .6, 'mouth/mouth-cupidsbow-incr': 0, 'mouth/mouth-upperlip-volume-incr': .12, 'mouth/mouth-lowerlip-volume-incr': .2}, 'pele': {**_A['pele'], 'velho': .22, 'olheira': .2, 'cenho': .3},
     'cara': {'mouthSmileLeft': .74, 'mouthSmileRight': .60, 'jawOpen': .22, 'mouthUpperUpLeft': .10, 'mouthUpperUpRight': .04, 'eyeSquintLeft': .30, 'eyeSquintRight': .36, 'cheekSquintLeft': .42, 'cheekSquintRight': .5, 'browInnerUp': .25}}
+
+
+# ---- os três da abertura, em qualidade de filme: o mesmo rosto de scripts/rostos/pessoas.py, com expressão de repouso e cabelo próprios
+def _da_abertura():
+    from pessoas import PESSOAS
+    extra = {
+        # Henderson, 61: a cara de quem lê fichas há trinta anos e não gostou de nenhuma
+        'vidal': dict(cara={'browDownLeft': .30, 'browDownRight': .22, 'mouthFrownLeft': .20, 'mouthFrownRight': .26, 'mouthPressLeft': .22, 'mouthPressRight': .14, 'eyeSquintLeft': .10, 'eyeSquintRight': .06},
+                      cabelo=dict(melanina=.52, vermelho=.0, brancos=.70, prata=.035, sobr=.52, sobr_ver=.0, sobr_brancos=.45, sobr_raio=.00095)),
+        # Alarcón, 45: cansado e atento, sem dureza de cartaz
+        'moreno': dict(cara={'browInnerUp': .14, 'browDownLeft': .10, 'eyeSquintLeft': .08, 'eyeSquintRight': .05, 'mouthPressRight': .08, 'mouthFrownLeft': .05},
+                       cabelo=dict(melanina=.90, vermelho=.25, brancos=.10, sobr=.92, sobr_raio=.00095)),
+        # Wùfēi, 25: escuta antes de falar
+        'lin': dict(cara={'browInnerUp': .10, 'browDownRight': .06, 'mouthPressLeft': .06, 'eyeWideLeft': .04, 'eyeWideRight': .04},
+                    cabelo=dict(melanina=.97, vermelho=.1, brancos=0, sobr=.95, sobr_raio=.0009)),
+    }
+    return {nome: {**PESSOAS[q], **extra[q], 'abertura': q} for nome, q in (('henderson', 'vidal'), ('alarcon', 'moreno'), ('wufei', 'lin'))}
+
+
+ELENCO.update(_da_abertura())
