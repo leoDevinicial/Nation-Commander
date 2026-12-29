@@ -15,7 +15,7 @@ export interface Speaker {
   name: string;
   post: string;
 }
-const VIDAL: Speaker = { name: 'Comandante Henderson', post: 'Estado-maior' };
+const VIDAL: Speaker = { name: 'General Henderson', post: 'Estado-maior' };
 const LIN: Speaker = { name: 'Cabo Lin', post: 'Central de rádio' };
 const MORENO: Speaker = { name: 'Sargento Moreno', post: 'Linha de frente' };
 export const SCENE_SPEAKER: Partial<Record<SceneShot, Speaker>> = { greet: VIDAL, alarm: LIN, post: MORENO };
@@ -54,5 +54,5 @@ export function stepVoice(step: OpeningStep, lang: Lang, touch: boolean): Clip[]
   }
 }
 
-/** Quem continua a batalha ouve o comandante Henderson mais uma vez, no ataque final. */
+/** Quem continua a batalha ouve o general mais uma vez, no ataque final. */
 export const phaseVoice = (phase: SkirmishPhase): Clip[] => (phase === 'finish' ? say('final') : []);

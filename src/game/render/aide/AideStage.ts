@@ -10,7 +10,7 @@ import { weigh, type Weights, MANNERS, type Who } from './express.ts';
 import { LIPS } from './lips.ts';
 import { Person, picture } from './Person.ts';
 
-/** Tomadas de tela cheia: o comandante Henderson recebe, a cabo avisa da guerra, o sargento responde da linha. */
+/** Tomadas de tela cheia: o General Henderson recebe, a cabo avisa da guerra, o sargento responde da linha. */
 export type AideShot = 'greet' | 'alarm' | 'post';
 export interface Box {
   x: number;

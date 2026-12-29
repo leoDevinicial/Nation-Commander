@@ -3,7 +3,7 @@
 
 **Nunca mudar altura, garganta (formantes) ou ritmo da voz**: a primeira versão fazia isso e soava como testemunha com a voz disfarçada no
 jornal (recusada em 29/12). Aqui só há recorte, volume e um pouco do lugar onde a pessoa está.
-- Comandante Henderson: o narrador do tutorial.
+- General Henderson: o narrador do tutorial.
 - Cabo Lin: a voz do rádio de 1914, antes do efeito.
 - Sargento Moreno: a voz militar do rádio das tropas ("Jerry B."), antes do efeito. Não existe em francês: lá é a voz de Lin.
 Saída: public/narration/<idioma>/abertura-<fala>.mp3. Depois, rodar scripts/labios.py. Uso: python3 scripts/abertura-vozes.py [--ver]

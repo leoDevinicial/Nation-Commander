@@ -30,7 +30,7 @@ export const OPENING = {
   restAfter: 12,
 } as const;
 
-/** Tomadas da cena, na ordem: o comandante Henderson recebe, a capital, a cabo do rádio avisa da guerra, o inimigo a caminho, o sargento responde da linha e as tropas. */
+/** Tomadas da cena, na ordem: o General Henderson recebe, a capital, a cabo do rádio avisa da guerra, o inimigo a caminho, o sargento responde da linha e as tropas. */
 export type SceneShot = 'greet' | 'home' | 'alarm' | 'enemy' | 'post' | 'army';
 
 interface Spot {
