@@ -27,7 +27,7 @@ class Tempo:
         s.lacos.append((ini, fim, nome, ganho, entra, sai))
 
 
-PISA_POCA = [.4, .95, 1.5, 2.05]; PISA_CHEGA = [.1, .7, 1.25, 1.8, 2.35, 2.9, 3.45, 4.0]  # medidos no corpo que anda (`chegada.py pisadas`)
+PISA_POCA = [.51, 1.06, 1.57, 2.12]; PISA_CHEGA = [.01, .56, 1.07, 1.62, 2.13, 2.68, 3.19, 3.74, 4.25]  # o calcanhar no chão em `corpo.andar`: ciclo de 1,06 s, a direita (que manca, e abre as duas listas) .52 de ciclo depois
 
 
 def filme(F):
@@ -54,8 +54,8 @@ def filme(F):
     T.g('coz-perto', 'fixo', 1.5, .1).g('coz-perto', 'o0', 6., 3.35).g('coz-perto', 'nod', 6., 3.4, 2.).g('coz-perto', 'ombro', .8, 2.5, .8).p(4.75).corte('coz-mao').p(3.0); c1 = T.t  # o café que ele não terminou
 
     # ---------------- a chegada
-    x0 = T.t; T.corte('poca'); [T.som(('pedra', 'pedra2')[i % 2], (.75, .62)[i % 2], e) for i, e in enumerate(PISA_POCA)]; T.p(2.45)
-    T.corte('chegada'); [T.som(('pedra', 'pedra2')[i % 2], (.52, .42)[i % 2] * (1 - .05 * i), e) for i, e in enumerate(PISA_CHEGA)]; T.p(4.6); x1 = T.t
+    x0 = T.t; T.corte('poca'); [T.som(('pedra2', 'pedra')[i % 2], (.75, .75)[i % 2], e) for i, e in enumerate(PISA_POCA)]; T.p(2.45)
+    T.corte('chegada'); [T.som(('pedra2', 'pedra')[i % 2], .55 * (1 - .05 * i), e) for i, e in enumerate(PISA_CHEGA)]; T.p(4.6); x1 = T.t
 
     # ---------------- 2. o QG
     q0 = T.t

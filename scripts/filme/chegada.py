@@ -84,42 +84,52 @@ def riscos(k, camera, n=2600, semente=5, perto=5., longe=95., vento=(.55, .1), l
     r = np.random.default_rng(semente); M = np.array(camera.matrix_world); o = M[:3, 3]; dr, up, fr = M[:3, 0], M[:3, 1], -M[:3, 2]; d = perto * (longe / perto) ** r.random(n); a = (r.random(n) - .5) * 1.0 * d; v = r.uniform(48, 68, n); alt = r.random(n) * 40; P = o + fr * d[:, None] + dr * a[:, None]; z = 22 - (alt + v * k / 24) % 40; P = np.stack([P[:, 0], P[:, 1], z], 1); c = v / 62.; q = np.stack([np.full(n, vento[0]), np.full(n, vento[1]), -v / 8.], 1) / 1. * (1 / 7.); q *= c[:, None]; s = dr * (larg * (.6 + d / 40.))[:, None] * .5; V = np.stack([P - s, P + s, P + q * .5 + s, P + q * .5 - s], 1).reshape(-1, 3); return V, [(4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 3) for i in range(n)]
 
 
+def caixa(c, d, m, bis=.04):
+    """Como `cozinha.caixa`, sem passar pelos operadores do Blender: são centenas de pedras."""
+    x, y, z = np.array(d) / 2; V = [(a * x, b * y, e * z) for a in (-1, 1) for b in (-1, 1) for e in (-1, 1)]; o = fardas.objeto('c', np.array(V), [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]); o.location = c; o.data.materials.append(m)
+    if bis:
+        b = o.modifiers.new('b', 'BEVEL'); b.width = bis; b.segments = 3
+    return o
+
+
 def fachada(H, tam=3.2):
     """O QG por fora: pedra velha, uma porta com luz por cima, degraus gastos, sacos de areia; paralelepípedo molhado com poças. Devolve a função que troca a chuva das poças."""
     r = np.random.default_rng(3); ped = cz.mat('pedra', (.115, .105, .092), .82, rel=.22, esc=.55, var=.5); ped2 = cz.mat('pedra2', (.15, .138, .12), .75, rel=.12, esc=.9, var=.4); mad = cz.mat('porta-qg', (.055, .040, .026), .45, rel=.03, esc=1.6, var=.4, coat=.2); fer = cz.mat('ferro-qg', (.03, .032, .03), .4, .8, .02, 3.); sac = cz.mat('saco', (.135, .118, .085), .95, rel=.10, esc=2.2, var=.35); D = 98.
     def acesa(nome, cor, f):
         m = bpy.data.materials.new(nome); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (*cor, 1); b.inputs['Emission Strength'].default_value = f; b.inputs['Base Color'].default_value = (.05, .04, .03, 1); return m
     # parede em fiadas de pedra, com o vão da porta
-    for i in range(26):
-        z = 1.9 + i * 3.8; x = -96 + r.uniform(0, 8)
+    z = 0.
+    while z < 78:
+        a = r.uniform(2.5, 3.5); x = -96 + r.uniform(0, 6)
         while x < 96:
-            l = r.uniform(7, 13); c = x + l / 2
-            if not (abs(c) < 6.6 + l / 2 and z < 26):
-                cz.caixa((c, D + r.uniform(0, .5), z), (l - .22, 5, 3.6), ped if r.random() < .6 else ped2, .22)
-            x += l
-    cz.caixa((0, D + 1.6, 45), (200, 3, 92), cz.mat('junta', (.05, .046, .04), .95), 0)
+            l = r.uniform(4, 9.5); p, q = x, x + l; x += l
+            for p, q in ([(p, min(q, -8.2)), (max(p, 8.2), q)] if z < 27 else [(p, q)]):  # a pedra que chega na ombreira é cortada nela
+                if q - p > .5:
+                    o = caixa(((p + q) / 2, D + r.uniform(0, .45), z + a / 2), (q - p - .12, 5, a - .12), ped if r.random() < .6 else ped2, .13); o.rotation_euler = (0, r.normal() * .004, 0)
+        z += a
+    caixa((0, D + 2.4, 45), (200, 3, 92), cz.mat('junta', (.075, .068, .058), .95), 0)
     for s in (-1, 1):
-        cz.caixa((s * 7.3, D - .7, 13.5), (2.4, 6, 27), ped2, .25)
-    cz.caixa((0, D - .7, 28.2), (17.4, 6.4, 2.8), ped2, .3); cz.caixa((0, D - 3.6, 30.2), (20, 9, .9), ped2, .25)
+        caixa((s * 7.3, D - .7, 13.5), (2.4, 6, 27), ped2, .25)
+    caixa((0, D - .7, 28.2), (17.4, 6.4, 2.8), ped2, .3); caixa((0, D - 3.6, 30.2), (20, 9, .9), ped2, .25)
     for i in range(3):
-        cz.caixa((0, D - 5.4 - i * 3.2, 2.1 - i * .95), (17 + i * 2.4, 7.2, .95), ped2, .22)
+        caixa((0, D - 5.4 - i * 3.2, 2.1 - i * .95), (17 + i * 2.4, 7.2, .95), ped2, .22)
     for s in (-1, 1):  # folha dupla, com vidro em cima de onde sai a luz de dentro
-        cz.caixa((s * 3.0, D + 1.2, 11.5), (5.7, .7, 18), mad, .12); cz.caixa((s * 3.0, D + .75, 7.6), (3.9, .3, 6.6), mad, .15); cz.caixa((s * 3.0, D + .75, 16.2), (3.6, .25, 5.6), acesa('vidro-p%d' % s, (1, .60, .26), 2.4), 0); cz.torno([(.001, 0), (.42, 0), (.42, .5), (.001, .6)], (s * .75, D + .3, 11.), fer, 24)
+        caixa((s * 3.0, D + .1, 11.5), (5.7, .7, 18), mad, .12); caixa((s * 3.0, D - .25, 7.6), (3.9, .3, 6.6), mad, .15); caixa((s * 3.0, D - .25, 16.2), (3.6, .25, 5.6), acesa('vidro-p%d' % s, (1, .60, .26), 2.4), 0); cz.torno([(.001, 0), (.42, 0), (.42, .5), (.001, .6)], (s * .75, D - .6, 11.), fer, 24)
         for k in (-1, 0, 1):
-            cz.caixa((s * 3.0 + k * .95, D + .58, 16.2), (.14, .2, 5.6), mad, 0)
-    cz.caixa((0, D + .6, 23.4), (11.6, .3, 4.6), acesa('bandeira', (1, .58, .25), 1.5), 0)
+            caixa((s * 3.0 + k * .95, D - .42, 16.2), (.14, .2, 5.6), mad, 0)
+    caixa((0, D + .1, 23.4), (11.6, .3, 4.6), acesa('bandeira', (1, .58, .25), 1.5), 0)
     for k in range(-2, 3):
-        cz.caixa((k * 2.3, D + .4, 23.4), (.18, .3, 4.6), mad, 0)
+        caixa((k * 2.3, D - .1, 23.4), (.18, .3, 4.6), mad, 0)
     # luminária de parede sobre a porta
-    cz.torno([(.001, 0), (.5, .0), (.9, -.5), (2.3, -1.3), (2.4, -1.35), (2.2, -1.2), (.8, -.35), (.001, -.2)], (0, D - 9.2, 36.), fer, 48); cz.caixa((0, D - 5.5, 36.6), (.35, 7.6, .35), fer, .1); cz.torno([(.001, -.55), (.5, -.45), (.7, 0), (.5, .45), (.001, .55)], (0, D - 9.2, 34.7), acesa('lampada', (1, .70, .38), 60.), 24)
+    cz.torno([(.001, 0), (.5, .0), (.9, -.5), (2.3, -1.3), (2.4, -1.35), (2.2, -1.2), (.8, -.35), (.001, -.2)], (0, D - 9.2, 36.), fer, 48); caixa((0, D - 5.5, 36.6), (.35, 7.6, .35), fer, .1); cz.torno([(.001, -.55), (.5, -.45), (.7, 0), (.5, .45), (.001, .55)], (0, D - 9.2, 34.7), acesa('lampada', (1, .70, .38), 60.), 24)
     for x, z in ((-34, 40), (36, 40), (-62, 40), (64, 40)):  # janelas: uma acesa, as outras não
-        cz.caixa((x, D - .9, z), (11.5, 1.6, 17), ped2, .2); cz.caixa((x, D - 1.8, z), (8.6, .3, 14), acesa('jan%d' % x, (1, .60, .28) if x == 36 else (.16, .24, .36), .55 if x == 36 else .05), 0); cz.caixa((x, D - 2, z), (.4, .3, 14), mad, 0); cz.caixa((x, D - 2, z + 1.5), (8.6, .3, .4), mad, 0)
-    for s in (-1, 1):  # sacos de areia dos dois lados da porta
+        caixa((x, D - .9, z), (11.5, 1.6, 17), ped2, .2); caixa((x, D - 1.8, z), (8.6, .3, 14), acesa('jan%d' % x, (1, .60, .28) if x == 36 else (.16, .24, .36), .55 if x == 36 else .05), 0); caixa((x, D - 2, z), (.4, .3, 14), mad, 0); caixa((x, D - 2, z + 1.5), (8.6, .3, .4), mad, 0)
+    # sacos de areia dos dois lados da porta: cheios, quadrados nas pontas, chatos em cima
+    a, q = np.meshgrid(np.linspace(0, 2 * np.pi, 29)[:-1], np.linspace(0, np.pi, 17), indexing='ij'); B = np.stack([np.cos(a) * np.sin(q), np.sin(a) * np.sin(q), np.cos(q)], -1).reshape(-1, 3); B = np.sign(B) * np.abs(B) ** np.array([.62, .8, .72]); Fs = [(i * 17 + j, i * 17 + j + 1, (i + 1) % 28 * 17 + j + 1, (i + 1) % 28 * 17 + j) for i in range(28) for j in range(16)]; me = fardas.objeto('saco', B, Fs); me.data.materials.append(sac); me.data.polygons.foreach_set('use_smooth', [True] * len(Fs)); me.location = (0, 0, -50)
+    for s in (-1, 1):
         for f in range(6):
             for k in range(4 - (f > 3)):
-                bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=16, location=(s * (12.6 + k * 4.7 + (f % 2) * 2.2), D - 9 + r.uniform(-.4, .4), 1.05 + f * 1.75)); o = bpy.context.object; o.scale = (2.6, 1.75, 1.02); o.rotation_euler = (r.normal() * .05, r.normal() * .05, r.normal() * .10); o.data.materials.append(sac); bpy.ops.object.shade_smooth()
-                for v in o.data.vertices:  # saco cheio: quadrado nas pontas, chato em cima
-                    q = np.array(v.co); v.co = np.sign(q) * np.abs(q) ** np.array([.62, .8, .72])
+                o = bpy.data.objects.new('saco', me.data); bpy.context.scene.collection.objects.link(o); o.location = (s * (12.6 + k * 4.7 + (f % 2) * 2.2), D - 9 + r.uniform(-.4, .4), 1.05 + f * 1.75); o.scale = (2.6 * r.uniform(.94, 1.05), 1.75, 1.02 * r.uniform(.92, 1.05)); o.rotation_euler = (r.normal() * .05, r.normal() * .05, r.normal() * .10)
     # chão: paralelepípedo, com água onde ele afunda
     m = bpy.data.materials.new('calcamento'); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']; L = t.links.new; co = no(t, 'TexCoord'); tj = no(t, 'TexBrick', Scale=1.); L(co.outputs['Object'], tj.inputs['Vector']); tj.offset = .5
     for k, v in (('Brick Width', 2.1), ('Row Height', 1.35), ('Mortar Size', .16), ('Mortar Smooth', .8), ('Bias', 0.)):
@@ -148,11 +158,15 @@ def boneco(D):
             o.parent = col if o.name.startswith('gola') else cab
     la = pano('paleto-la', (.052, .040, .030)); cal = pano('calca-la', (.050, .048, .044)); cou = cz.mat('couro-bota', (.030, .018, .011), .34, rel=.02, esc=8., var=.4, coat=.3); pl = bpy.data.materials.new('mao'); pl.use_nodes = True; b = pl.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (.34, .19, .125, 1); b.inputs['Roughness'].default_value = .5; b.inputs['Subsurface Weight'].default_value = .2; b.inputs['Subsurface Scale'].default_value = .05; O = {}
     for k, m in (('calca', cal), ('paleto', la), ('maos', pl), ('bota', cou)):
+        if k in ('calca', 'paleto'):  # só a peça: retalhos soltos da malha (dedos que passaram no filtro) saem
+            from scipy.sparse import coo_matrix
+            from scipy.sparse.csgraph import connected_components
+            f = np.array([list(q)[:4] if len(q) > 3 else [*q, q[0]] for q in D[k + '_f']]); n = len(D[k][0]); r = connected_components(coo_matrix((np.ones(3 * len(f)), (np.repeat(f[:, 0], 3), f[:, 1:].ravel())), (n, n)), directed=False)[1]; D[k + '_f'] = f[r[f[:, 0]] == np.bincount(r).argmax()]
         o = fardas.objeto(k, D[k][0], [tuple(f) for f in D[k + '_f']]); o.parent = eixo; o.data.materials.append(m); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons)); q = o.modifiers.new('s', 'SUBSURF'); q.levels = q.render_levels = 1; O[k] = o
         if k in ('calca', 'paleto'):
             q = o.modifiers.new('e', 'SOLIDIFY'); q.thickness = .05; q.offset = -1
     # a mala: papelão duro com cantoneiras de couro
-    mala = bpy.data.objects.new('mala', None); bpy.context.scene.collection.objects.link(mala); pa = cz.mat('mala', (.075, .042, .022), .5, rel=.015, esc=9., var=.4, coat=.15); fe = cz.mat('fecho-mala', (.30, .22, .12), .35, 1.); L = [cz.caixa((0, 0, -2.35), (1.35, 4.9, 3.3), pa, .16)] + [cz.caixa((0, y, -2.35), (1.41, .28, 3.36), cou, .1) for y in (-1.45, 1.45)] + [cz.caixa((0, s * 1.45, -.68), (.5, .4, .3), fe, .05) for s in (-1, 1)]; v, f = fardas.tubo(fardas.curva([(0, -.85, -.72), (0, -.7, -.12), (0, 0, .02), (0, .7, -.12), (0, .85, -.72)], 30), .13, 12); a = fardas.objeto('alca-mala', v, f); a.data.materials.append(cou); L.append(a)
+    mala = bpy.data.objects.new('mala', None); bpy.context.scene.collection.objects.link(mala); pa = cz.mat('mala', (.075, .042, .022), .5, rel=.015, esc=9., var=.4, coat=.15); fe = cz.mat('fecho-mala', (.30, .22, .12), .35, 1.); L = [caixa((0, 0, -2.35), (1.35, 4.9, 3.3), pa, .16)] + [caixa((0, y, -2.35), (1.41, .28, 3.36), cou, .1) for y in (-1.45, 1.45)] + [caixa((0, s * 1.45, -.68), (.5, .4, .3), fe, .05) for s in (-1, 1)]; v, f = fardas.tubo(fardas.curva([(0, -.85, -.72), (0, -.7, -.12), (0, 0, .02), (0, .7, -.12), (0, .85, -.72)], 30), .13, 12); a = fardas.objeto('alca-mala', v, f); a.data.materials.append(cou); L.append(a)
     for o in L:
         o.parent = mala
     p = D['p']; ang = np.arctan2(p[-1, 0] - p[0, 0], p[-1, 2] - p[0, 2]); eixo.rotation_euler = (np.pi / 2, 0, np.pi + ang)

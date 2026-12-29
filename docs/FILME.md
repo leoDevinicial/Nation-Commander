@@ -31,11 +31,13 @@ O fio que ninguém explica em voz alta:
 - **Os três bronzes**: SeaMan, Fire Knight e Commander Chad (as estátuas dos fundadores no jogo) são gente que o Henderson comandou. Nas três histórias alguém volta para buscar os outros, contra a ordem ou a conta.
   É por isso que o Henderson reconhece o homem da mula, e é por isso que na cena 7 ele demora a responder.
 
-**1. Cozinha, antes do amanhecer.** Preto; só a torneira. Alarcón de casaco, Amanda à mesa. Ele abre o medalhão. Na saída (pedido de 29/12) ele para no vão da porta, de costas, e diz o nome dela sem se virar; depois, a porta vazia e o passo manco indo embora.
+**1. Cozinha, antes do amanhecer.** Preto; só a torneira. A gota se forma, arrebenta e cai na bacia. Alarcón de casaco, Amanda à mesa. Ele abre o medalhão. **A despedida fica nela** (pedido de 29/12): ele é só a voz e o
+passo manco que se afasta; ela sorri, o sorriso acaba, e a mão dela segura a caneca que esfriou. Nunca mostrar o Alarcón parado e depois sumido.
+**1b. A chegada.** Garoa. Rente ao chão, o passo que manca passando pelas poças; depois ele de costas, com a mala, andando para a única porta acesa. Corta para dentro.
 **2. QG.** O rapaz da fila (só a voz) e Henderson sem levantar os olhos. Alarcón. O olhar dele escapa para os três bronzes que seguram os papéis: "Todo mundo olha. Ninguém pergunta." Ele pergunta.
-Henderson conta quem foi cada um, seco, sem enfeite. Alarcón sai mancando; Henderson escuta o passo e só então lembra.
+Henderson conta quem foi cada um, seco, sem enfeite. Alarcón sai mancando; Henderson escuta o passo e só então lembra. No fim, a mão dele carimba a ficha.
 **3. Caminhão.** Karl faz graça para os outros até a graça acabar ("Agora vou ter que voltar"). O medalhão passa de mão.
-**4. Pátio.** A STG 44. Karl experimenta a arma: dois, pausa, um. O som é o da STG 44 do jogo.
+**4. Pátio.** A STG 44 no balcão e a mão do Karl que a pega. Karl experimenta a arma: dois, pausa, um. O som é o da STG 44 do jogo.
 **5. Rádio.** O teste de volume com a única frase que o Alarcón tem para dizer. Henderson na porta, sério: "É o registro."
 **6. Linha de frente, noite, chuva.** A ponte parou de responder. Longe: dois, pausa, um. O medalhão fecha. O lugar dele fica vazio.
 **7. Abrigo.** Wùfēi conta. Henderson escuta. Longe, outra vez. "Comandante?" Ele puxa o ar para responder. Corta.
@@ -63,8 +65,16 @@ Fala que ficou de fora por falta de gravação (a conta gratuita estava ocupada)
 - `provas.py`: as imagens de aparência. Primeiro `monta-amanda` e `monta-foto`, depois `cozinha`, `perto`, `foto`, `aberto`, `fechado`; `monta-karl` (com `768`, rascunho em 1 min), `karl`, `arma`.
 - Unidades: gente e cozinha em 10 cm, medalhão em 1 cm; o diafragma da câmera se divide pela mesma escala. O foco vai no olho (ponto `(.05, -.12, 0)`), nunca na ponta do nariz.
 - Dados: malha CC0 em `ANNY` e `bpy` 4.5, como nos rostos da abertura.
-- **Rosto vivo** (`vivo.py`): cada tomada é renderizada inteira uma vez e depois só nos pedaços que mexem (boca em 5 aberturas × 3 larguras, mais o F/V e o lábio fechado do M/B/P; pálpebra em 3 passos; sobrancelha;
-  um ou dois olhares), com a mesma luz. `montagem.py` mistura os pedaços a 24 quadros por segundo pelo som de cada fala e mexe câmera, cabeça e respiração. Mandíbula de fala natural: no máximo 0,30.
+- **Rosto vivo** (refeito em 29/12, segundo pedido: olhos fluidos, sentimento humano). `vivo.py` renderiza a tomada inteira uma vez e, só nos pedaços que mexem, as bocas, o piscar (também de olho baixo), o sorriso, a tristeza e
+  o **caminho do olhar em 7 passos com a pálpebra junto** (é ela que evita o branco do olho). Guarda também `campos.npz`: para onde cada ponto do rosto anda na imagem quando a pessoa sorri, acena, vira, respira.
+  `atuacao.py` escreve a atuação (olhar com arranque e chegada, piscar, microssorriso, cabeça, respiração, ombro) em curvas contínuas; `rosto.py` move o rosto por esses campos. Nunca voltar a fundir duas imagens paradas.
+  `ATE` em `montagem.py` é até onde o olhar de cada um desce sem a pálpebra fechar. Mandíbula de fala natural: no máximo 0,30.
+- **Água** (`agua.py`): `gota` resolve a gota que pesa, afina, arrebenta e cai tremendo; `anel`, a cratera e as ondas de tensão superficial. As duas usam as contas da água real, em câmera lenta.
+- **Corpo** (`corpo.py`): esqueleto CC0, andar de quem manca com o pé de apoio preso no chão. `chegada.py veste` simula calça e paletó sobre o corpo andando (5 min); o resto do arquivo é a rua, a fachada e a garoa.
+- **Mãos** (`maos.py`): a mão da própria pessoa, com manga; `agarra` fecha dedo por dedo até encostar no objeto. `pessoa.forma` baixa os braços girando a mão inteira (antes achatava os dedos).
+- **Tomadas quadro a quadro** (`filmada` em `cenas.py`): torneira, bacia, caneca, poça, chegada, carimbo e fuzil. Retomam de onde pararam.
+- **Sons** (`assets/filme/sons/`): gota, garoa no pátio e na janela, passos em madeira e em pedra, fecho, carimbo e roupa, todos feitos para o filme (ElevenLabs) e só cortados e dosados. O passo toca quando o calcanhar encosta (`PISA_*`).
+  O limitador é só dos efeitos: a voz passa inteira.
 - `assets/filme/vozes/fones.json`: a hora de cada fala, palavra e som, por alinhamento forçado do texto com a gravação. Voz trocada: refazer a entrada dela.
 - `gente.py`: monta e guarda Henderson, Alarcón (civil, farda, capacete na chuva) e Wùfēi; `cabelos.py`: cabelo, barba e bigode dos três. `cenas.py`: todas as tomadas, com cenário, luz e câmera.
 - `bronzes.py` e `bronzes.ts`: as estátuas dos fundadores do jogo em miniatura (`assets/filme/bronzes/bronzes.npz`).
@@ -76,4 +86,5 @@ Fala que ficou de fora por falta de gravação (a conta gratuita estava ocupada)
   atriz real. Rosto e foto do medalhão **aprovados em 29/12**.
 - 29/12: cenas 3 (caminhão) e 4 (pátio de armas) escritas a pedido, com o Karl; a STG 44 segue em primeira prova.
 - Karl aprovado em 29/12 (rosto e voz), e é ele o homem da ponte que para de responder na cena 6. É por ele que o Alarcón vai, sem ninguém dizer.
-- 29/12: primeiro corte montado a pedido ("junta já as cenas"), com os três bronzes no QG. Falta depois dele: mãos, corpo inteiro, outros soldados, o rapaz de costas e as duas falas da cena 3 que não puderam ser gravadas.
+- 29/12: primeiro corte montado a pedido ("junta já as cenas"), com os três bronzes no QG. Falta depois dele: outros soldados, o rapaz de costas e as duas falas da cena 3 que não puderam ser gravadas.
+- 29/12 (segundo corte, só a parte 1, até o fim do pátio): água, olhos, atuação, chegada ao QG, mãos e sons refeitos a pedido. As cenas 5 a 8 ainda precisam dos rostos no sistema novo (`rad-*`, `fre-alarcon`, `abr-*`).

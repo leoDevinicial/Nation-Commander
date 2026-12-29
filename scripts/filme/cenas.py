@@ -59,34 +59,14 @@ def coz_alarcon():
     abre('alarcon-civil', -.36, .05); lugar(cz.cozinha, 1., (4.5, 0, 1.4), espelha=True); cz.luzes((-5.5, -6.5, 6.5), 1050., 620.); area((9, 5, 4), (.40, .60, 1.), 420, 5); olho((2.6, -13, 2.4)); camera((-1.0, -14.5, -.1), (.85, 0, -.22), 80, .24, (-.05, -.12, 0)); vai('coz-alarcon', 'alarcon-civil', exp=.35, olhar=(2.2, -1.0, 9), olhares=[((1.0, -6.5, 6), BAIXO)])
 
 
-def _porta(nome, com):
-    """A porta da casa aberta para a rua antes do amanhecer. `com`: ele parado no vão, de costas; sem ele, só o vão."""
-    if com:
-        abre('alarcon-civil', np.pi - .20, .0)
-    else:
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-    par = cz.mat('parede-p', (.30, .285, .215), .85, rel=.12, esc=.35, var=.4); mad = cz.mat('batente-p', (.13, .075, .040), .5, rel=.03, esc=1.6, var=.4, coat=.2); rua = cz.mat('rua', (.045, .045, .045), .35, rel=.12, esc=.8, var=.4); casa = cz.mat('casa', (.075, .070, .062), .9, rel=.1, esc=.5, var=.4); tel = cz.mat('telha', (.045, .030, .026), .8, rel=.1, esc=2.); lat = cz.mat('macaneta', (.40, .28, .13), .3, 1., .01, 6.)
-    cz.caixa((-26.2, 5, 0), (42, 1.4, 60), par, 0); cz.caixa((26.2, 5, 0), (42, 1.4, 60), par, 0); cz.caixa((0, 5, 16), (12, 1.4, 22), par, 0)
-    for x in (-5.0, 5.0):
-        cz.caixa((x, 4.2, -5), (.75, 1.0, 21), mad, .08)
-    cz.caixa((0, 4.2, 5.2), (10.8, 1.0, .75), mad, .08); cz.caixa((4.4, 9.2, -5), (.42, 8.6, 20), mad, .06); cz.torno([(.001, -.3), (.26, -.2), (.30, 0), (.26, .2), (.001, .3)], (4.0, 12.6, -5.6), lat, 32)
-    cz.caixa((0, 160, -17.5), (400, 300, .5), rua, 0)
-    for x, l, h in ((-46, 34, 24), (-8, 30, 19), (30, 34, 26), (72, 36, 21)):
-        cz.caixa((x, 130, -17 + h / 2), (l, 24, h), casa, .3); o = fardas.objeto('telhado', [(x - l / 2 - 1, 116, -17 + h), (x + l / 2 + 1, 116, -17 + h), (x + l / 2 + 1, 144, -17 + h), (x - l / 2 - 1, 144, -17 + h), (x - l / 2 - 1, 130, -7 + h), (x + l / 2 + 1, 130, -7 + h)], [(0, 1, 5, 4), (3, 4, 5, 2), (0, 4, 3), (1, 2, 5)]); o.data.materials.append(tel)
-    v = bpy.data.materials.new('janela-acesa'); v.use_nodes = True; b = v.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (1, .55, .20, 1); b.inputs['Emission Strength'].default_value = 1.1
-    cz.caixa((-14, 117.8, -8), (3.2, .3, 4.6), v, 0); cz.caixa((26, 117.8, -5), (3.2, .3, 4.6), v, 0); cz.caixa((-24, 80, -4), (.7, .7, 27), tel, 0); cz.caixa((-24, 80, 9.6), (2, 2, 2.4), v, .3)
-    area((-7, -6, 8), (1, .66, .34), 300, 2.4, (0, 2, -3)); area((7, 26, 10), (.42, .60, 1.), 5200, 9, (0, 0, -1)); area((0, 60, 60), (.42, .58, 1.), 90000, 50, (0, 125, -10), 'SQUARE'); mundo((.050, .078, .125))
-    camera((-1.6, -19, .3), (.4, 4, -1.0), 50, .16, (0, 0 if com else 4, 0)); parada(nome, .4)
-
-
 def agua_mat():
     """Água: vidro para o olho, transparente para a sombra (o fundo não fica preto)."""
     m = bpy.data.materials.new('agua'); m.use_nodes = True; t = m.node_tree; L = t.links.new; t.nodes.remove(t.nodes['Principled BSDF']); g = no(t, 'BsdfGlass', IOR=1.333, Roughness=0.); tr = no(t, 'BsdfTransparent'); lp = no(t, 'LightPath'); mi = no(t, 'MixShader'); L(lp.outputs['Is Shadow Ray'], mi.inputs[0]); L(g.outputs[0], mi.inputs[1]); L(tr.outputs[0], mi.inputs[2]); L(mi.outputs[0], t.nodes['Material Output'].inputs['Surface']); return m
 
 
-def filmada(nome, n, quadro, exp=0., amostras=14, corte=None):
+def filmada(nome, n, quadro, exp=0., amostras=14, corte=None, passo=1):
     """Tomada desenhada quadro a quadro. `corte`: só este pedaço da imagem muda (fração x0, y0, x1, y1). Retoma de onde parou."""
-    d = f'{SAIDA}/{nome}'; os.makedirs(d, exist_ok=True); h = int(round(W / 2.39 / 2)) * 2; s = bpy.context.scene; so = [int(i) for i in os.environ['QUADROS'].split(',')] if os.environ.get('QUADROS') else range(n); prepara(W, h, int(os.environ.get('AMOSTRAS', amostras)), exp); s.cycles.max_bounces, s.cycles.diffuse_bounces, s.cycles.adaptive_threshold = 5, 2, .06; s.render.use_border = False; quadro(0)
+    d = f'{SAIDA}/{nome}'; os.makedirs(d, exist_ok=True); h = int(round(W / 2.39 / 2)) * 2; s = bpy.context.scene; so = [int(i) for i in os.environ['QUADROS'].split(',')] if os.environ.get('QUADROS') else range(0, n, passo); prepara(W, h, int(os.environ.get('AMOSTRAS', amostras)), exp); s.cycles.max_bounces, s.cycles.diffuse_bounces, s.cycles.adaptive_threshold = 5, 2, .06; s.render.use_border = False; quadro(0)
     if corte and not os.path.exists(d + '/base.png'):
         s.render.filepath = d + '/base.png'; bpy.ops.render.render(write_still=True)
     if corte:
@@ -98,7 +78,7 @@ def filmada(nome, n, quadro, exp=0., amostras=14, corte=None):
         quadro(i); s.render.filepath = f; bpy.ops.render.render(write_still=True)
         if corte and _tam(f) != (x1 - x0, y1 - y0):
             bpy.ops.render.render(write_still=True)
-    json.dump(dict(w=W, h=h, pedacos={}, quadros=n, canto=[x0, y0] if corte else None), open(f'{d}/info.json', 'w')); print(nome, 'pronta', flush=True)
+    json.dump(dict(w=W, h=h, pedacos={}, quadros=n, passo=passo, canto=[x0, y0] if corte else None), open(f'{d}/info.json', 'w')); print(nome, 'pronta', flush=True)
 
 
 def _malha(nome, m):
@@ -217,7 +197,7 @@ def coz_mao():
     def quadro(k):
         t = k / 24; a = .5 - .5 * np.cos(np.clip((t - .5) / 1.3, 0, 1) * np.pi); b = .5 - .5 * np.cos(np.clip((t - 2.0) / 1.0, 0, 1) * np.pi); ar = np.sin(2 * np.pi * t * .24)
         D = {d: base[d] - np.array([5., 7, 4]) * (1 - a) * (.6 + .2 * i) for i, d in enumerate(DEDOS)}; m.poe((onde[0], onde[1] + .004 * ar, onde[2] + .006 * ar), (dd[0], dd[1], dd[2] + .008 * ar), pp, D, pol - np.array([0, 3 + 3 * np.sin(2.2 * t), 3, 0]) * (1 - .5 * a) - np.array([3., 0, 0, 0]) * b, 0., (-14, 4))
-    filmada('coz-mao', 84, quadro, .25, 16)
+    filmada('coz-mao', 76, quadro, .25, 16, passo=3)
 
 
 def carimbo():
@@ -250,7 +230,7 @@ def _garoa(m=None):
 def _chegada(nome, n, ini, cam, exp, am, pinga=2600):
     """O mesmo lugar e o mesmo passo, de dois pontos de vista. `cam(k)`: posição, alvo, lente, abertura e foco no quadro k."""
     import chegada as cg
-    bpy.ops.wm.open_mainfile(filepath=CACHE + '/alarcon-civil.blend'); D = np.load(cg.ARQ); D = {k: D[k] for k in D.files}; H = cg.chuva_anel(n); eixo, poe = cg.boneco(D); troca = cg.fachada(H); garoa = _garoa(); area((0, 88.8, 33.6), (1, .68, .36), 2600, 1.6, (0, 78, 0)); area((-30, -10, 120), (.40, .56, 1.), 60000, 90, (0, 60, 0), 'SQUARE'); area((0, 96, 16), (1, .60, .28), 700, 9, (0, 60, 2), 'SQUARE'); mundo((.016, .026, .046)); c = camera((0, 0, 10), (0, 90, 10), 50, 1., (0, 50, 10))
+    bpy.ops.wm.open_mainfile(filepath=CACHE + '/alarcon-civil.blend'); D = np.load(cg.ARQ); D = {k: D[k] for k in D.files}; H = cg.chuva_anel(n); eixo, poe = cg.boneco(D); troca = cg.fachada(H); garoa = _garoa(); area((0, 88.8, 33.6), (1, .68, .36), 9000, 1.6, (0, 78, 0)); area((-30, -10, 120), (.40, .56, 1.), 90000, 90, (0, 60, 0), 'SQUARE'); area((0, 94, 16), (1, .60, .28), 2600, 9, (0, 60, 2), 'SQUARE'); mundo((.016, .026, .046)); c = camera((0, 0, 10), (0, 90, 10), 50, 1., (0, 50, 10))
     def quadro(k):
         ps, al, mm, ab, fo = cam(k); c.location = ps; c.rotation_euler = (Vector(al) - Vector(ps)).to_track_quat('-Z', 'Y').to_euler(); c.data.lens = mm; c.data.dof.aperture_fstop = ab; c.data.dof.focus_distance = (Vector(fo) - Vector(ps)).length; poe(ini + k, 0., 38.); bpy.context.view_layer.update(); troca(k); _troca(garoa, *cg.riscos(k, c, pinga))
     filmada(nome, n, quadro, exp, am)
@@ -259,7 +239,7 @@ def _chegada(nome, n, ini, cam, exp, am, pinga=2600):
 def chegada():
     """De costas, andando para a única luz da rua."""
     def cam(k):
-        u = k / 24; y = 6. + 2.6 * u; return (5.6 - .10 * u, y, 11.2), (1.2, 80, 13.6), 44, .9, (0, 38 + 6 * u, 10)
+        u = k / 24; y = -27. + 3.2 * u; return (6.4 - .15 * u, y, 7.4), (1.0, 60, 11.2), 44, .9, (0, 38 + 6 * u, 10)
     _chegada('chegada', 112, 12, cam, .9, 16)
 
 
@@ -450,7 +430,7 @@ def arma():
     filmada('arma', 58, quadro, 0, 16)
 
 
-T = {'porta': lambda: _porta('porta', True), 'porta-vazia': lambda: _porta('porta-vazia', False), 'coz-larga': coz_larga, 'coz-perto': coz_perto, 'coz-alarcon': coz_alarcon, 'torneira': torneira, 'bacia': bacia, 'coz-mao': coz_mao, 'carimbo': carimbo, 'chegada': chegada, 'poca': poca, 'borracha': borracha, 'medalhoes': medalhoes, 'med-molhado': med_molhado, 'qg-larga': qg_larga, 'qg-henderson': qg_henderson, 'qg-alarcon': qg_alarcon,
+T = {'coz-larga': coz_larga, 'coz-perto': coz_perto, 'coz-alarcon': coz_alarcon, 'torneira': torneira, 'bacia': bacia, 'coz-mao': coz_mao, 'carimbo': carimbo, 'chegada': chegada, 'poca': poca, 'borracha': borracha, 'medalhoes': medalhoes, 'med-molhado': med_molhado, 'qg-larga': qg_larga, 'qg-henderson': qg_henderson, 'qg-alarcon': qg_alarcon,
      'bronze-seaman': lambda: _bronze(0, 'bronze-seaman', 1), 'bronze-knight': lambda: _bronze(1, 'bronze-knight', 1), 'bronze-chad': lambda: _bronze(2, 'bronze-chad', -1), 'pat-karl': pat_karl, 'pat-alarcon': pat_alarcon, 'arma': arma, 'cam-karl': cam_karl, 'cam-alarcon': cam_alarcon,
      'rad-wufei': rad_wufei, 'rad-alarcon': rad_alarcon, 'rad-henderson': rad_henderson, 'abr-henderson': abr_henderson, 'abr-wufei': abr_wufei, 'fre-alarcon': fre_alarcon, 'fre-vazia': fre_vazia, 'ponte': ponte}
 
