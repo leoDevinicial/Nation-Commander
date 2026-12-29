@@ -6,6 +6,7 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
     title: 'Rostos no celular',
     items: [
       "Abertura no celular: com internet mais lenta, o General, o Cabo Wùfēi e o Sargento Alarcón não apareciam, só o mapa e a voz. Agora o jogo começa a baixá-los mais cedo e espera por eles.",
+      "Quem já joga também conhece a abertura: ela passa uma vez, na próxima Batalha Rápida. Se pular, você vai direto para a batalha.",
     ],
   },
   {

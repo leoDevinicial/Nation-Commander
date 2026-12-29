@@ -14,7 +14,7 @@ import { useLangStore } from '../../i18n/index.ts';
 import { gameClient } from '../../net/client.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { useHudStore } from '../../state/useHudStore.ts';
-import { markOpening } from '../../state/useOpeningStore.ts';
+import { markOpening, useOpeningStore } from '../../state/useOpeningStore.ts';
 import { useSettingsStore } from '../../state/useSettingsStore.ts';
 import { useSkirmishStore } from '../../state/useSkirmishStore.ts';
 import { Frame } from '../components/Frame.tsx';
@@ -78,12 +78,12 @@ export function OpeningOverlay({ runtime, view }: { runtime: GameRuntime; view: 
     },
     [runtime],
   );
-  const toMenu = useCallback(() => leaveMatch(), []);
+  const onward = useCallback(() => leaveMatch(useOpeningStore.getState().battle ? 'skirmish' : null), []);
   return (
     <>
       {view.step === 'scene' ? view.scene && <Scene runtime={runtime} scene={view.scene} /> : view.step === 'choice' ? <Choice runtime={runtime} /> : <Order runtime={runtime} view={view} step={view.step} />}
       <div className={`op-bars ${view.step === 'scene' ? 'is-on' : ''}`} aria-hidden />
-      {view.step !== 'choice' && <OpeningSkip onSkip={toMenu} place={view.step === 'scene' ? 'bar' : view.step === 'order' || view.step === 'look' ? 'top' : 'low'} />}
+      {view.step !== 'choice' && <OpeningSkip onSkip={onward} place={view.step === 'scene' ? 'bar' : view.step === 'order' || view.step === 'look' ? 'top' : 'low'} />}
     </>
   );
 }

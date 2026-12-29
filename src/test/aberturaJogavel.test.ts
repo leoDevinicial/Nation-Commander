@@ -5,7 +5,7 @@ import { ES } from '../i18n/es.ts';
 import { FR } from '../i18n/fr.ts';
 import { LANGS } from '../i18n/index.ts';
 import { worthAsking } from '../lib/stopAsk.ts';
-import { markOpening, openingDue } from '../state/useOpeningStore.ts';
+import { markOpening, openingDue, openingOnBattle } from '../state/useOpeningStore.ts';
 import { phaseVoice, sceneVoice, stepVoice } from '../ui/hud/openingVoice.ts';
 
 /** Só os nomes dos arquivos: nada é carregado. */
@@ -23,6 +23,18 @@ describe('abertura jogável', () => {
     session.clear();
     vi.stubGlobal('localStorage', box(store));
     vi.stubGlobal('sessionStorage', box(session));
+  });
+
+  // antes de qualquer `markOpening`: a marca também vale na memória
+  it('quem já joga a encontra uma vez, na Batalha Rápida, mesmo tendo visto a versão sem rostos', () => {
+    store.set('nc.skirmish.v1', '1');
+    store.set('nc.opening.v1', '1');
+    expect(openingDue(null, guest)).toBe(false);
+    expect(openingOnBattle()).toBe(true);
+    markOpening();
+    expect(openingOnBattle()).toBe(false);
+    store.clear();
+    expect(openingOnBattle()).toBe(false);
   });
 
   it('abre uma vez, só para quem nunca jogou', () => {

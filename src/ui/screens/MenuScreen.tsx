@@ -7,7 +7,7 @@ import { markTutorial, tutorialSeen } from '../../state/useTutorialStore.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useSkirmishStore } from '../../state/useSkirmishStore.ts';
 import { preloadAide } from '../../game/render/aide/preload.ts';
-import { openingDue, useOpeningStore } from '../../state/useOpeningStore.ts';
+import { openingDue, openingOnBattle, useOpeningStore } from '../../state/useOpeningStore.ts';
 import { askEasy, matchesPlayed } from '../../lib/firstGoals.ts';
 import { gameClient } from '../../net/client.ts';
 import { localAdvisorStore, type Advice } from '../../game/perf/advisor.ts';
@@ -72,9 +72,12 @@ export function MenuScreen() {
   const [asking, setAsking] = useState(false);
   const [changelogClosed, setChangelogClosed] = useState(false);
   const keys = playerKeys(profile, guest, user);
-  const create = async (mode: 'pvp' | 'vs_ai' | 'sandbox' | 'tutorial' | 'skirmish', opening = false) => {
+  const create = async (mode: 'pvp' | 'vs_ai' | 'sandbox' | 'tutorial' | 'skirmish', asOpening = false) => {
+    const met = mode === 'skirmish' && !asOpening && openingOnBattle();
+    const opening = asOpening || met;
+    if (opening) preloadAide();
     autoFullscreen();
-    useOpeningStore.setState({ on: opening });
+    useOpeningStore.setState({ on: opening, battle: met });
     if (mode === 'skirmish') useSkirmishStore.getState().set(null);
     if (mode === 'vs_ai') askEasy();
     // 22/11: contra a IA, a partida roda no próprio aparelho (servidor local num Web Worker); se não der, no remoto
@@ -96,7 +99,6 @@ export function MenuScreen() {
   const startOpening = () => {
     if (asked.current) return;
     asked.current = true;
-    preloadAide();
     setOpening(true);
     void create('skirmish', true);
   };

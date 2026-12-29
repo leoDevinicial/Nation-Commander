@@ -22,7 +22,7 @@ A interface entra aos poucos (`stage` no `GameScreen`): painel da seleção, dep
 `openingDue` (`src/state/useOpeningStore.ts`): aparelho sem partida, sem Batalha Rápida e sem tutorial, convidado ou conta com menos de 7 dias, sem convite de amigo
 esperando (esse vai direto à sala). Uma vez só, mesmo para quem pula. Se a partida não abrir em 14 s, o menu aparece no lugar.
 **Pular abertura** fica à vista desde o primeiro quadro: segurar por 1 s (ou Esc); Enter e leitor de tela pulam direto. Quem pula cai no menu de quem está chegando
-(a abertura não conta como partida) e não recebe a pergunta "por que parou". Rever: Configurações, "Rever a abertura do jogo".
+(a abertura não conta como partida) e não recebe a pergunta "por que parou". **Quem já joga** (3.10.2, `openingOnBattle`): passa uma vez, ao pedir a Batalha Rápida; pular leva direto à batalha. Rever: Configurações, "Rever a abertura do jogo".
 
 ## Peças
 
