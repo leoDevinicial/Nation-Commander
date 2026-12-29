@@ -16,8 +16,8 @@ export interface Speaker {
 }
 const VIDAL: Speaker = { name: 'General Henderson', post: 'Estado-maior' };
 const LIN: Speaker = { name: 'Cabo Lin', post: 'Central de rádio' };
-const MORENO: Speaker = { name: 'Sargento Moreno', post: 'Linha de frente' };
-export const SCENE_SPEAKER: Partial<Record<SceneShot, Speaker>> = { greet: VIDAL, alarm: LIN, post: MORENO };
+const ALARCON: Speaker = { name: 'Sargento Alarcón', post: 'Linha de frente' };
+export const SCENE_SPEAKER: Partial<Record<SceneShot, Speaker>> = { greet: VIDAL, alarm: LIN, post: ALARCON };
 export const stepSpeaker = (step: OpeningStep): Speaker => (step === 'stand' ? LIN : VIDAL);
 
 /** Segundo em que acaba o cumprimento e começa "Esta é sua nação.": é ali que a imagem corta para a capital. */

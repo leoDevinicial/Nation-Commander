@@ -7,9 +7,9 @@ Três pessoas falam na abertura jogável (`docs/ABERTURA_JOGAVEL.md`): em tela c
 | --- | --- | --- | --- |
 | General Henderson, 61 | sala do estado-maior, abajur e mapa | nariz longo, bigode grisalho, pálpebra pesada | firme, sem pressa, mexe pouco o rosto, uma sobrancelha só |
 | Cabo Lin, 23 | abrigo do rádio, uma lâmpada nua | sardas, franja curta, fones de campanha | leve e rápido; a testa entrega a tensão, pisca muito |
-| Sargento Moreno, 43 | linha de frente, fim da tarde | cicatriz na sobrancelha, nariz quebrado, barba por fazer, capacete | de rádio de tropa, pelo canto da boca, queixo para a frente |
+| Sargento Alarcón, 43 | linha de frente, fim da tarde | cicatriz na sobrancelha, nariz quebrado, barba por fazer, capacete | de rádio de tropa, pelo canto da boca, queixo para a frente |
 
-Nos arquivos e no código o General Henderson segue com o id `vidal` (o nome mudou em 29/12, a pedido do responsável).
+Nos arquivos e no código o General Henderson segue com o id `vidal` e o Sargento Alarcón com o id `moreno` (os nomes mudaram em 29/12, a pedido do responsável).
 
 Gente inventada, sem relação com pessoa real. Nenhum símbolo na farda nem no capacete; a cor da nação fica só na alça do ombro. O gênero de Cabo Lin não é dito no jogo.
 
@@ -47,7 +47,7 @@ Os `.bin` são gravados em gzip e abertos no navegador (`DecompressionStream`).
 
 `scripts/abertura-vozes.py` faz `public/narration/<língua>/abertura-<fala>.mp3` recortando gravações limpas, uma voz real por pessoa: Henderson tem gravação própria nas quatro línguas
 (`henderson-<língua>.mp3`, ElevenLabs v4, homem idoso de voz grave: "Sergio" em português, "Victor" em inglês, "Augusto" em espanhol e "Alain" em francês); o tempo de cada palavra
-veio com a gravação (`henderson-<língua>.palavras.json` → `scripts/abertura-palavras.json`) e a boca se guia por ele; Lin, a voz do rádio de 1914 antes do efeito; Moreno, a voz militar do rádio das tropas ("Jerry B."), também antes do efeito (não existe em francês: lá é a de Lin).
+veio com a gravação (`henderson-<língua>.palavras.json` → `scripts/abertura-palavras.json`) e a boca se guia por ele; Lin, a voz do rádio de 1914 antes do efeito; Alarcón, a voz militar do rádio das tropas ("Jerry B."), também antes do efeito (não existe em francês: lá é a de Lin).
 
 **Nunca mudar altura, garganta ou ritmo da voz.** A primeira versão engrossava e afinava as gravações e soava como testemunha com a voz disfarçada no jornal: recusada pelo
 responsável em 29/12. Só entram recorte, volume e um pouco do lugar. **Sotaque de verdade pede gravação nova.**

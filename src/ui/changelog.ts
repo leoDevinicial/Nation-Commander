@@ -5,7 +5,7 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
     date: '29/12/2026',
     title: 'Três vozes, três rostos',
     items: [
-      "A abertura agora tem gente: o General Henderson recebe você no estado-maior, a Central de rádio avisa da guerra pela voz de Cabo Lin e o Sargento Moreno responde da linha de frente.",
+      "A abertura agora tem gente: o General Henderson recebe você no estado-maior, a Central de rádio avisa da guerra pela voz de Cabo Lin e o Sargento Alarcón responde da linha de frente.",
       "Cada um tem o próprio rosto, a própria voz e o próprio jeito, com a boca acompanhando a fala. Durante as primeiras ordens, quem fala aparece num retrato ao lado do cartão.",
     ],
   },

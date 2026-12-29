@@ -213,7 +213,7 @@ export const SCORES: Record<string, Score> = {
     [0, { you: 1, worry: 0.5, frown: 0.3, browR: 0.3, lid: 1.14, lean: 0.14, pupil: 0.3 }],
     [0.32, { you: 1, worry: 0.7, frown: 0.6, lid: 1.12, squint: 0.15, lean: 0.2, pitch: 0.02, pupil: 0.5 }],
   ], after: { you: 1, worry: 0.6, frown: 0.45, lid: 1.05, press: 0.6, chin: 0.3, pupil: 0.3 } },
-  // Sargento Moreno: responde sem tirar o corpo da linha; na segunda frase, encara e assume
+  // Sargento Alarcón: responde sem tirar o corpo da linha; na segunda frase, encara e assume
   'abertura-pronto': { who: 'moreno', nod: 0.1, beats: [
     [0, { you: 1, frown: 0.45, squint: 0.35, pitch: -0.02, yaw: -0.08 }],
     [0.32, { frown: 0.5, squint: 0.45, yaw: -0.25, gazeX: -0.25, pitch: -0.01 }],
