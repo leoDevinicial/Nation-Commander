@@ -210,14 +210,14 @@ def vestir(quem):
         def perfil(t):
             b = .2 * np.exp(-((t - .55) / .4) ** 2); return [(-.12, .17), (0, .2), (.1, .235), (.13, .28), (.1, .33), (0, .37), (-.14, .41 + .3 * b), (-.3 - b, .44 + .9 * b)]
         add('gola', alisa(*gola(pe, base, perfil, .5)), 'la')
-        # fone de campanha: arco de couro, conchas e fio
+        # fone de campanha: arco de couro, conchas e fio; a almofada aperta a orelha, sem folga
         cr = Chao(X, [tuple(i for i, _ in f) for f in F['body'] if min(X[i, 1] for i, _ in f) > -1.2]); arco = []
         for a in np.linspace(-1.42, 1.42, 40):
             d = np.array([np.sin(a), np.cos(a), .02]); h = cr.raio(np.array([0, .05, -.55]) + d * 3, -d); arco.append(h[0] + d * .085)
         arco = np.array(arco); w = np.array([0, 0, 1.]); nn = un(np.gradient(arco, axis=0)); up = un(np.cross(w, nn)); up *= np.sign((up * (arco - [0, 0, -.55])).sum(1, keepdims=True)); p = np.stack([arco + w * k for k in np.linspace(-.13, .13, 5)], 1); q = np.repeat(up[:, None], 5, 1)
         add('arco', grade((p[::-1], q[::-1]), .045), 'couro', None, 'cabeca')
         for s in (1, -1):
-            e = cr.raio((s * 3, -.12, -.52), (-s, 0, 0))[0]; x0 = max(abs(e[0]), .92) + .0
+            e = cr.raio((s * 3, -.12, -.52), (-s, 0, 0))[0]; x0 = .83
             def deita(vf, s=s):
                 v, f = vf; return np.stack([s * (x0 + v[:, 1]), -.14 + v[:, 2] * 1.12, -.5 + v[:, 0]], 1), ([g[::-1] for g in f] if s > 0 else f)
             add('almofada', deita(alisa(*torno([(.12, -.02), (.25, -.05), (.34, -.02), (.36, .06), (.3, .13), (.2, .14)], 0, 0, 0, n=24))), 'couro', None, 'cabeca')

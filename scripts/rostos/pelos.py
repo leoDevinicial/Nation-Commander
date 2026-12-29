@@ -107,9 +107,12 @@ def pentear(quem, q, X, N0, tri, olhos):
         n = 6000; P, Q, N, R = c.raizes(rng, n, zona); D = np.stack([.5 * Q[:, 0], np.full(n, -1.), np.full(n, .2)], 1) + rng.normal(0, .35, (n, 3))
         L.append(lote('barba', fio(c, P, N, lambda p, m: D, .01 + .014 * rng.random(n) ** 2, 3, lambda t: .002 + .006 * t), R, rng.random(n), .0012, True))
     if quem == 'lin':
-        # curto e desalinhado, caído para a frente
-        n = 6800; P, Q, N, R = c.raizes(rng, n, lambda p: couro(p, q) ** 1.5 * (.4 + .6 * ss(-.7, .5, p[:, 2]))); topo = ss(7.6, 8.05, Q[:, 1]); s = lado(Q)
-        D = np.stack([.35 * Q[:, 0] + .45 + rng.normal(0, .16, n), -.35 - .9 * (1 - topo), .1 + .9 * topo + rng.normal(0, .12, n)], 1) * [.7, 1, 1]; onda = mechas(Q, 6.5, 40); D = D + .75 * onda * [1.1, .5, .6]; beira = couro(Q, q)
-        frente = ss(.5, 1.05, Q[:, 2]) * topo
-        L.append(lote('cabelo', fio(c, P, N, lambda p, m: D + .1 * m, (.085 + .06 * rng.random(n)) * (1 + 1.5 * topo) * (.4 + .6 * ss(.2, .95, beira)) * (1 + .9 * onda[:, 1]).clip(.45, 1.5) + .03 * frente, 6, lambda t: .012 + .06 * np.sin(t * np.pi * .55), .02, .1), R, (.5 + .9 * onda[:, 2] + .5 * (rng.random(n) - .5)).clip(0, 1), .0044, False))
+        # corte de quartel já crescido: curto dos lados, o topo penteado para o lado com os dedos, testa à mostra
+        n = 7600; P, Q, N, R = c.raizes(rng, n, lambda p: couro(p, q) ** 1.5 * (.42 + .58 * ss(-.7, .5, p[:, 2]))); topo = ss(7.72, 8.08, Q[:, 1]); frente = ss(.45, 1.05, Q[:, 2]) * topo
+        onda = mechas(Q, 5.5, 40); beira = couro(Q, q); s = lado(Q)
+        fim = ss(.1, .6, Q[:, 0])
+        cima = np.stack([.8 - .65 * fim, .05 + .3 * frente - .7 * fim, -.1 + .45 * frente], 1); lados = np.stack([.08 * s, np.full(n, -1.), np.full(n, -.42)], 1)
+        D = lados + (cima - lados) * topo[:, None] + .6 * onda * [.8, .45, .8] + rng.normal(0, .08, (n, 3))
+        comp = (.045 + .025 * rng.random(n) + (.14 + .07 * rng.random(n)) * topo + .05 * frente) * (.45 + .55 * ss(.2, .95, beira)) * (1 + .6 * onda[:, 1]).clip(.6, 1.4)
+        L.append(lote('cabelo', fio(c, P, N, lambda p, m: D + (.1 + (.06 * topo + .3 * frente)[:, None]) * m, comp, 6, lambda t: .012 + .066 * np.sin(t * np.pi * .75), .03, .2), R, (.5 + .9 * onda[:, 2] + .5 * (rng.random(n) - .5)).clip(0, 1), .0042, False))
     return L

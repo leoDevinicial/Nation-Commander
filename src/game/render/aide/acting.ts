@@ -211,15 +211,15 @@ export const SCORES: Record<string, Score> = {
     [0, { you: 1, browR: 0.45, browL: 0.35, lid: 1.05, pitch: -0.05, lift: 0.06, smileR: 0.3, smileL: 0.2 }],
     [0.38, { you: 1, frown: -0.3, smileR: 0.85, smileL: 0.62, squint: 0.35, roll: -0.03 }],
   ], after: { you: 1, smileR: 0.32, smileL: 0.18, squint: 0.3, pitch: 0.03 } },
-  // Cabo Lin: acabou de ouvir no fone; custa a acreditar no que diz, e ao calar o olho foge
-  'abertura-guerra': { who: 'lin', nod: 0.06, loud: 1.05, beats: [
-    [0, { you: 1, worry: 0.75, browL: 0.35, browR: 0.5, lid: 1.18, lean: 0.14, pitch: -0.02, pupil: 0.5 }],
-    [0.5, { you: 1, worry: 0.95, frown: 0.45, lid: 1.1, smileL: -0.35, smileR: -0.25, lean: 0.2, chin: 0.2, pupil: 0.6 }],
-  ], after: { worry: 0.9, frown: 0.3, lid: 0.98, gazeX: -0.1, gazeY: -0.16, pitch: 0.04, press: 0.45, chin: 0.45, smileL: -0.3, smileR: -0.25, pupil: 0.5 } },
+  // Cabo Lin: já entendeu o que ouviu e dá a notícia de pé firme; o peso dela só aparece quando ele se cala
+  'abertura-guerra': { who: 'lin', nod: 0.07, loud: 1.05, beats: [
+    [0, { you: 1, frown: 0.28, browR: 0.3, browL: 0.2, lid: 1.08, lean: 0.12, pupil: 0.3 }],
+    [0.5, { you: 1, frown: 0.42, worry: 0.15, squint: 0.2, lid: 1.05, lean: 0.17, pitch: 0.03, pupil: 0.4 }],
+  ], after: { you: 1, frown: 0.35, worry: 0.2, lid: 0.98, pitch: 0.05, press: 0.6, chin: 0.25, pupil: 0.3 } },
   'abertura-ataque': { who: 'lin', nod: 0.08, loud: 1.05, beats: [
-    [0, { you: 1, worry: 0.5, frown: 0.3, browR: 0.3, lid: 1.14, lean: 0.14, pupil: 0.3 }],
-    [0.32, { you: 1, worry: 0.7, frown: 0.6, lid: 1.12, squint: 0.15, lean: 0.2, pitch: 0.02, pupil: 0.5 }],
-  ], after: { you: 1, worry: 0.6, frown: 0.45, lid: 1.05, press: 0.6, chin: 0.3, pupil: 0.3 } },
+    [0, { you: 1, frown: 0.3, browR: 0.25, lid: 1.08, lean: 0.12, pupil: 0.2 }],
+    [0.32, { you: 1, frown: 0.5, squint: 0.25, lid: 1.05, lean: 0.17, pitch: 0.03, pupil: 0.3 }],
+  ], after: { you: 1, frown: 0.38, squint: 0.15, press: 0.6, chin: 0.2, pupil: 0.2 } },
   // Sargento Alarcón: responde sem tirar o corpo da linha; na segunda frase, encara e assume
   'abertura-pronto': { who: 'moreno', nod: 0.1, beats: [
     [0, { you: 1, frown: 0.45, squint: 0.35, pitch: -0.02, yaw: -0.08 }],

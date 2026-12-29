@@ -125,16 +125,16 @@ export const MANNERS: Record<Who, Manner> = {
     shut: 0.95,
     dart: 1.1,
   },
-  // tudo rápido, a testa entrega a tensão
+  // moço e sério além da idade: segura o que sente, olha firme; a tensão só escapa no cenho e no maxilar
   lin: {
-    rest: { browInnerUp: 0.1, mouthPressLeft: 0.08, mouthPressRight: 0.08 },
-    side: 0.1,
-    open: 0.78,
-    face: 1,
-    pace: 1.3,
-    blink: 2.3,
-    shut: 0.8,
-    dart: 0.55,
+    rest: { browDownLeft: 0.14, browDownRight: 0.1, eyeSquintLeft: 0.06, eyeSquintRight: 0.03, mouthPressLeft: 0.14, mouthPressRight: 0.1 },
+    side: 0.15,
+    open: 0.85,
+    face: 0.92,
+    pace: 1.1,
+    blink: 3.4,
+    shut: 0.88,
+    dart: 0.95,
   },
 };
 
