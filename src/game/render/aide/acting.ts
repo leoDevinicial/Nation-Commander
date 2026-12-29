@@ -157,6 +157,9 @@ interface Pose extends Partial<Look> {
   roll?: number;
   lift?: number;
   lean?: number;
+  /** Giro do tronco e peso para o lado. */
+  turn?: number;
+  sway?: number;
   /** Quanto encara quem joga (1 = olho no olho); 0 olha para onde a pose manda. */
   you?: number;
 }
