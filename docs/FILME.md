@@ -18,7 +18,7 @@ Curta de 6 a 7 minutos sobre o mundo do Nations Commander, **sem nenhuma cena do
   bem escuro, pele médio-clara. Barítono médio, natural, meio cansado; o humor é ácido e serve para distrair os outros, nunca para aparecer.
   Escocês (pedido de 29/12): traços britânicos e marcantes sem caricatura, olho aberto com o canto de fora mais baixo, e leve sotaque escocês, só no som. É a segunda referência
   escocesa do projeto, junto da música do filme da virada para a Segunda Guerra.
-  Voz: "Stu", de Ayrshire (`8jAuCTOg7BDOOZmw3vZy`, eleven_v4; referência `karl-prova-2.mp3`, a aprovar).
+  Voz: "Stu", de Ayrshire (`8jAuCTOg7BDOOZmw3vZy`, eleven_v4; referência `karl-prova-2.mp3`, aprovada em 29/12).
 - **Época:** parecida com a Segunda Guerra, só que levemente mais moderna; não representa uma época exata. A arma do exército é a STG 44, a da Infantaria do jogo em 1939.
 - Gente inventada, sem semelhança com pessoa real; nenhum símbolo em farda. Todo mundo sempre vestido: abaixo da gola a pele nem é montada.
 - O rapaz da cena 2 é visto de costas.
@@ -93,6 +93,7 @@ Ele puxa o ar para responder. Corta.
 - `elenco.py`: quem só existe no filme. `pessoa.py`: monta a pessoa (pele em folha pintada, olho com córnea, cabelo e penugem fio a fio, água de chuva). `dentes.py`: dente por dente.
 - `roupa.py`: pano simulado. `cozinha.py`: o cenário das cenas 1 e 8. `medalhao.py`, `mesa.py`: o medalhão (dobradiça de verdade, `abre` em graus) e o tampo.
 - Na malha, `eye-corner1` é o canto de **fora** do olho e `eye-corner2` o de **dentro**: baixar o corner2 puxa o olho.
+- Olhos (29/12): `luz_de_olho` em `provas.py` põe o ponto de luz ligado só às córneas, sem clarear a pele; toda cena de perto precisa dela, senão o olhar fica apagado. A pupila fica inteira à vista.
 - `caminhao.py`: a caçamba da cena 3. `stg.py`: a STG 44, com o contorno da arma do jogo. `roupa.farda`: a farda de todos. `gel`: o cabelo do Karl.
 - `som_caminhao.py`: o som da cena 3. O motor é o do caminhão do obuseiro de 1939 do jogo (`guerra2-motor-caminhao.mp3`, CC0), abafado pela lona, com o grave do blindado por baixo e chuva
   fina; prova em `assets/filme/caminhao-prova-1.mp3`.
@@ -102,6 +103,6 @@ Ele puxa o ar para responder. Corta.
 
 ## Andamento
 - 29/12: aparência da Amanda e do medalhão prontas para aprovação. **Nada animado antes do sim do responsável.**
-- 29/12: cenas 3 (caminhão) e 4 (pátio de armas) escritas a pedido, com o Karl; rosto, voz e a STG 44 em primeira prova, a aprovar.
-- Proposta nossa, a confirmar: o Karl é mandado para a ponte que para de responder na cena 6. É por ele que o Alarcón vai, sem ninguém dizer.
+- 29/12: cenas 3 (caminhão) e 4 (pátio de armas) escritas a pedido, com o Karl; a STG 44 segue em primeira prova.
+- Karl aprovado em 29/12 (rosto e voz), e é ele o homem da ponte que para de responder na cena 6. É por ele que o Alarcón vai, sem ninguém dizer.
 - Falta: mãos, Alarcón, Henderson e Wùfēi nesta qualidade, os outros soldados (sem fala), QG, pátio, sala de rádio, linha de frente, abrigo, sons, montagem.

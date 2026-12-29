@@ -17,7 +17,7 @@ def monta(q, px=2048):
     import roupa
     zera()
     if q == 'amanda':
-        pessoa('amanda', ELENCO['amanda'], 2048, veste=roupa.vestida, olhar=(-2.6, .5, 10), cabelo=longo)
+        pessoa('amanda', ELENCO['amanda'], 2048, veste=roupa.vestida, olhar=(-2.6, -.2, 10), cabelo=longo)
     elif q == 'karl':
         pessoa('karl', ELENCO['karl'], px, veste=roupa.farda, olhar=(3.0, -.1, 10), cabelo=gel)
     else:
@@ -29,6 +29,14 @@ def area(p, cor, w, t, al=(0, 0, 0), forma='DISK'):
     l = bpy.data.lights.new('l', 'AREA'); l.energy = w; l.color = cor; l.size = t; l.shape = forma; o = bpy.data.objects.new('l', l); bpy.context.scene.collection.objects.link(o); o.location = p; o.rotation_euler = (Vector(al) - Vector(p)).to_track_quat('-Z', 'Y').to_euler()
 
 
+def luz_de_olho(p, al, w=4500, t=1.3, cor=(1, .97, .92)):
+    """O ponto de luz no olho, como no cinema: ligado só às córneas, não clareia o rosto. Sem ele o olhar fica apagado."""
+    area(p, cor, w, t, al); o = bpy.context.scene.collection.objects[-1]; o.visible_diffuse = False; o.visible_transmission = False; o.visible_volume_scatter = False; o.name = 'luz-de-olho'; k = bpy.data.collections.new('corneas'); o.light_linking.receiver_collection = k
+    for c in bpy.data.objects:
+        if '-olho' in c.name and c.name.endswith('v'):
+            k.objects.link(c)
+
+
 def mundo(cor):
     w = bpy.data.worlds.new('w'); bpy.context.scene.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (*cor, 1)
 
@@ -37,6 +45,7 @@ def amanda(perto, w, a):
     """Unidade 10 cm: o diafragma vai dividido por 10 (.26 = f/2.6). O foco é no olho, sempre."""
     import cozinha as cz
     bpy.ops.wm.open_mainfile(filepath=f'{CACHE}/amanda.blend'); bpy.data.objects['amanda'].rotation_euler = (np.pi / 2 + .03, .02, .30 if perto else .42); cz.cozinha(); cz.luzes()
+    luz_de_olho((-2.4, -13, 2.3), (0, 0, 0))
     if perto:
         camera((.9, -13.5, 0), (-.62, 0, -.10), 86, .26, (.05, -.12, 0))
     else:
@@ -47,6 +56,7 @@ def amanda(perto, w, a):
 def karl(w, a):
     import caminhao as cm
     bpy.ops.wm.open_mainfile(filepath=f'{CACHE}/karl.blend'); bpy.data.objects['karl'].rotation_euler = (np.pi / 2 + .02, -.03, -.20); cm.caminhao(); cm.luzes()
+    luz_de_olho((-2.6, -13, 2.6), (0, 0, 0))
     camera((-1.2, -15.5, .35), (1.05, 0, -.25), 78, .22, (-.05, -.12, 0)); render(f'{SAIDA}/karl.png', w, int(w / 2.39), a, exp=.2)
 
 
