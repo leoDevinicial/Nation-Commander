@@ -1,6 +1,14 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.10.1',
+    date: '29/12/2026',
+    title: 'Passagem limpa',
+    items: [
+      "Abertura: a câmera agora desliza e tira o Cabo Wùfēi e o Sargento Alarcón de cena antes de o mapa aparecer. O rosto não fica mais transparente por cima das tropas.",
+    ],
+  },
+  {
     version: '3.10.0',
     date: '29/12/2026',
     title: 'Três vozes, três rostos',

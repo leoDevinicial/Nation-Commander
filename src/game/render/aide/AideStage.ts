@@ -25,7 +25,7 @@ const SHOT_WHO: Record<AideShot, Who> = {
   post: 'moreno',
 };
 /** O estrondo espera a imagem abrir depois do corte (s). */
-const FLASH_AT = 0.2;
+const FLASH_AT = 0.42;
 /** Pausa entre duas falas em sequência, quando o som está travado e só a legenda corre. */
 const GAP = 0.18;
 /** A carta na parede do estado-maior, atrás do general: centro dela na imagem do lugar (0 a 1, de baixo para cima). */
@@ -33,11 +33,15 @@ const WALL_MAP = { x: 0.35, y: 0.72 };
 /** Quanto dura a saída de cada rosto para o mapa (s), a poeira na passagem e a luz com que o mapa começa. */
 const LEAVE: Record<AideShot, { secs: number; dust: number; tint: V3 }> = {
   greet: { secs: 1.4, dust: 0, tint: [1, 0.84, 0.58] },
-  alarm: { secs: 0.75, dust: 0, tint: [0.56, 0.64, 0.62] },
-  post: { secs: 0.8, dust: 0.75, tint: [1, 0.76, 0.58] },
+  alarm: { secs: 1, dust: 0, tint: [0.56, 0.64, 0.62] },
+  post: { secs: 1, dust: 0.75, tint: [1, 0.76, 0.58] },
 };
 /** Chegada de um rosto por cima do mapa, e quanto tempo a luz do lugar leva para sair dele (s). */
-export const ARRIVE_S = 0.4;
+const ARRIVE_S = 0.3;
+/** Só com o lugar já inteiro na tela a câmera encontra a pessoa, até este segundo. */
+const FOUND_S = 0.78;
+/** Parte da saída em que a pessoa deixa o quadro; o mapa só aparece no fim dela. */
+const AWAY = 0.5;
 const TINT_S = 1.7;
 /** O retrato abre e fecha em tanto (s) e fica mais um pouco depois da fala. */
 const OPEN_S = 0.22;
@@ -118,7 +122,7 @@ export class AideStage {
   private shotAt = 0;
   private readonly passage: Passage;
   /** Rosto saindo de cena por cima do mapa: desde quando, em quanto tempo e se a câmera entra na carta. */
-  private leaving: { at: number; secs: number; dive: boolean } | null = null;
+  private leaving: { at: number; secs: number; dive: boolean; from: number } | null = null;
   private arriving = false;
   private left: { at: number; tint: V3 } | null = null;
   private line: {
@@ -240,9 +244,19 @@ export class AideStage {
     if (this.still) return this.play(null);
     const at = performance.now();
     const { secs, tint } = LEAVE[this.shot];
+    const from = this.away(at);
     this.arriving = false;
-    this.leaving = { at, secs: quick ? 0.4 : secs, dive: !quick && this.shot === 'greet' };
+    this.leaving = { from, at, secs: quick ? 0.6 : secs, dive: !quick && this.shot === 'greet' };
     this.left = quick ? null : { at, tint };
+  }
+
+  /** Quanto a pessoa está fora do quadro (0 a 1): um rosto transparente em cima do mapa seria assombração, então ela nunca está nele quando os dois se misturam. */
+  private away(now: number): number {
+    const { leaving: l } = this;
+    if (l) return l.from + (1 - l.from) * smooth(Math.min(1, (now - l.at) / 1000 / l.secs / AWAY));
+    if (this.still || !this.shot || this.shot === 'greet') return 0;
+    const s = (now - this.shotAt) / 1000;
+    return 1 - smooth(Math.min(1, Math.max(0, (s - ARRIVE_S * 0.8) / (FOUND_S - ARRIVE_S * 0.8))));
   }
 
   /** O mapa também precisa ser desenhado, embaixo do rosto. */
@@ -267,7 +281,7 @@ export class AideStage {
     let gone = 1;
     if (shot && leaving) {
       const t = (now - leaving.at) / 1000 / leaving.secs;
-      gone = leaving.dive ? (t - 0.46) / 0.54 : t;
+      gone = (t - 0.46) / 0.54;
     } else if (shot && this.arriving) gone = 1 - (now - this.shotAt) / 1000 / ARRIVE_S;
     if (!tint && gone >= 1) return;
     this.passage.lay(tint, Math.min(1, Math.max(0, gone)), shot ? LEAVE[shot].dust : 0, now / 1000);
@@ -493,7 +507,7 @@ export class AideStage {
       // passa pelo ombro dele e entra na carta
       const t = Math.min(1, (performance.now() - this.leaving.at) / 1000 / this.leaving.secs);
       const e = smooth(t);
-      // ele sai de lado primeiro: um rosto transparente em cima da cidade seria assombração
+      // ele sai de lado primeiro
       const by = 4.1 * smooth(Math.min(1, t / 0.62));
       const on = d * 0.5 * e;
       cam.position.x -= Math.cos(ang) * by + Math.sin(ang) * on;
@@ -502,6 +516,15 @@ export class AideStage {
       p.scale.multiplyScalar(1 + 1.1 * e);
       p.position.x += ((0.5 - WALL_MAP.x) * wide - p.position.x) * e;
       p.position.y += ((0.5 - WALL_MAP.y) * p.scale.y - p.position.y) * e;
+    } else if (full) {
+      // a câmera desliza para o lado vazio e a pessoa sai pela borda mais perto; o fundo, longe, anda menos
+      const out = this.away(performance.now());
+      const by = side * (d * HALF * aspect - Math.abs(tx) + 2.5) * out;
+      cam.position.x += Math.cos(ang) * by;
+      cam.position.z -= Math.sin(ang) * by;
+      const wide = p.scale.x;
+      p.scale.multiplyScalar(1 + 0.3 * out);
+      p.position.x -= side * 0.12 * wide * out;
     }
     this.cast[this.who].person.detail(full ? (h < 520 || w < 520 ? 0.67 : 1) : 0.34, (2 * HALF) / (h * this.gl.getPixelRatio()));
   }

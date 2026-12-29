@@ -5479,6 +5479,8 @@ export const FR: Dict = {
   "Unidade pronta para o combate. Às ordens, comandante.": "Troupe en position. À vos ordres, commandant.",
   "Três vozes, três rostos": "Trois voix, trois visages",
   "Sem cortes entre as cenas e o mapa: a câmera passa pelo ombro do General e entra no mapa da parede, que vira a sua nação.": "Aucune coupure entre les scènes et la carte : la caméra passe derrière l'épaule du Général et entre dans la carte au mur, qui devient votre nation.",
+  "Passagem limpa": "Transition nette",
+  "Abertura: a câmera agora desliza e tira o Cabo Wùfēi e o Sargento Alarcón de cena antes de o mapa aparecer. O rosto não fica mais transparente por cima das tropas.": "Ouverture : la caméra glisse désormais et sort le Caporal Wùfēi et le Sergent Alarcón du cadre avant l'apparition de la carte. Leur visage n'apparaît plus en transparence sur les troupes.",
   "A abertura agora tem gente: o General Henderson recebe você no estado-maior, a Central de rádio avisa da guerra pela voz do Cabo Wùfēi e o Sargento Alarcón responde da linha de frente.": "L'ouverture a maintenant des visages : le Général Henderson vous reçoit à l'état-major, le Caporal Wùfēi annonce la guerre depuis le poste radio et le Sergent Alarcón répond depuis la première ligne.",
   "Cada um tem o próprio rosto, a própria voz e o próprio jeito, com a boca acompanhando a fala. Durante as primeiras ordens, quem fala aparece num retrato ao lado do cartão.": "Chacun a son visage, sa voix et sa manière d'être, avec des lèvres qui suivent la parole. Pendant les premiers ordres, celui qui parle apparaît dans un portrait à côté de la carte.",
   "Comandante, bem-vindo.": "Bienvenue, Commandant.",

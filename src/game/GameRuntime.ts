@@ -4778,7 +4778,8 @@ export class GameRuntime {
       // rosto e mapa trocam no mesmo quadro; o clarão que o ilumina tem som: uma explosão ao longe
       if (f.held && shot.aide) this.aide?.play(shot.aide);
       else if (f.held) this.aide?.leave();
-      if (shot.aide === 'alarm') audio.play('explosion_big', 0.4);
+      // junto com o clarão no abrigo (`FLASH_AT`)
+      if (shot.aide === 'alarm') window.setTimeout(() => this.aide?.shot === 'alarm' && audio.play('explosion_big', 0.4), 220);
     }
     if (f.firm) cam.stopGlide();
     f.t = Math.max(0, (now - f.since) / 1000 / shot.secs);

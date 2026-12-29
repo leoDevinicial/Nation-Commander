@@ -26,7 +26,7 @@ const WELCOME: Record<Lang, number> = { pt: 2.05, en: 1.8, es: 2.07, fr: 1.85 };
 const WAR: Record<Lang, number> = { pt: 2.19, en: 1.78, es: 1.71, fr: 2.08 };
 const READY: Record<Lang, number> = { pt: 3.58, en: 3.03, es: 3.79, fr: 2.56 };
 /** Falas da cena: a tomada em que cada uma começa, e quantos segundos depois. O cumprimento atravessa o corte para a capital. */
-export const SCENE_CUE: Partial<Record<SceneShot, number>> = { greet: 0.75, alarm: 0.9, post: 0.4 };
+export const SCENE_CUE: Partial<Record<SceneShot, number>> = { greet: 0.75, alarm: 0.9, post: 0.65 };
 
 export function sceneVoice(shot: SceneShot): Clip[] {
   return shot === 'greet' ? say('bemvindo') : shot === 'alarm' ? say('guerra') : shot === 'post' ? say('pronto') : [];
