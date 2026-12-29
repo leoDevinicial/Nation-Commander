@@ -24,6 +24,9 @@ export const picture = async (name: string, srgb: boolean): Promise<THREE.Textur
   return t;
 };
 
+/** Cor dos dentes: os do sargento têm vinte anos de café e cigarro de trincheira. */
+const TEETH: Record<Who, string> = { vidal: '#cfc6b2', lin: '#cfc6b2', moreno: '#85745a' };
+
 export class Person {
   readonly root = new THREE.Group();
   /** Gira no alto do pescoço: tudo o que é da cabeça. */
@@ -50,7 +53,7 @@ export class Person {
       picture(`${who}-relevo.webp`, false),
       file(`${who}-farda.bin`),
     ]);
-    return new Person(h, readPerson(bin, h.points), color, relief, readGear(gear), accent);
+    return new Person(h, readPerson(bin, h.points), color, relief, readGear(gear), accent, TEETH[who]);
   }
 
   private constructor(
@@ -60,6 +63,7 @@ export class Person {
     relief: THREE.Texture,
     gear: Map<string, THREE.BufferGeometry>,
     accent: string,
+    teeth: string,
   ) {
     this.points = new Float32Array(who.rest);
     const flat = (quads: Uint16Array): Smooth => new Smooth(data.points, quads, quads, new Float32Array(data.points * 2));
@@ -81,7 +85,7 @@ export class Person {
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.skull.add(this.mesh);
     // prettier-ignore
-    for (const [quads, c, rough] of [[data.teeth, '#cfc6b2', 0.72], [data.tongue, '#7a3a35', 0.85]] as const) {
+    for (const [quads, c, rough] of [[data.teeth, teeth, 0.72], [data.tongue, '#7a3a35', 0.85]] as const) {
       const smooth = flat(quads);
       const mesh = new THREE.Mesh(this.geometry(smooth), mouthMaterial(c, rough, quads === data.teeth));
       mesh.receiveShadow = true;

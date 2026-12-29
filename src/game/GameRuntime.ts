@@ -3300,11 +3300,14 @@ export class GameRuntime {
           // rosto em tela cheia: o mapa não é desenhado neste quadro; a sombra dele fica para o próximo
           this.shadowDirty = true;
           this.aide.drawFull(now, this.sized.w, this.sized.h);
-        } else {
+          if (this.aide.passing) this.aide.keep();
+        }
+        if (!this.aide?.shot || this.aide.passing) {
           this.terrain.reflect(this.renderer, this.scene, this.camera);
           if (this.postFx && this.postFxOn && this.postFx.needed) this.postFx.render();
           else this.renderer.render(this.scene, this.camera);
-          if (this.aide && this.aideBox) this.drawAide();
+          this.aide?.layOver(now);
+          if (this.aide && !this.aide.shot && this.aideBox) this.drawAide();
         }
         // reflexos do cenário e medição da exposição: um por quadro, no quadro que tem folga (agenda do KGPS)
         // enquanto os shaders compilam (abertura da partida), os modelos adiantam sem esperar folga
@@ -4623,6 +4626,11 @@ export class GameRuntime {
     this.aide?.say(clips, lang);
   }
 
+  /** Os rostos passam para o mapa sem corte. */
+  get smoothAide(): boolean {
+    return this.aide !== null && !(useSettingsStore.getState().reducedMotion || prefersReducedMotion());
+  }
+
   get hasAide(): boolean {
     return this.aide !== null;
   }
@@ -4686,7 +4694,7 @@ export class GameRuntime {
   endFilm(): void {
     const f = this.film;
     if (!f?.held) return;
-    this.aide?.play(null);
+    this.aide?.leave(true);
     this.cameraCtl.closeUp = false;
     const to = f.shots.at(-1)!.to;
     if (f.i === f.shots.length - 1 && f.t >= 1) {
@@ -4768,12 +4776,19 @@ export class GameRuntime {
       f.since += shot.secs * 1000;
       shot = f.shots[++f.i]!;
       // rosto e mapa trocam no mesmo quadro; o clarão que o ilumina tem som: uma explosão ao longe
-      if (f.held) this.aide?.play(shot.aide ?? null);
+      if (f.held && shot.aide) this.aide?.play(shot.aide);
+      else if (f.held) this.aide?.leave();
       if (shot.aide === 'alarm') audio.play('explosion_big', 0.4);
     }
     if (f.firm) cam.stopGlide();
     f.t = Math.max(0, (now - f.since) / 1000 / shot.secs);
-    const t = Math.min(1, f.t);
+    // o rosto chega por cima do mapa: por baixo, a tomada anterior segue andando
+    let t = Math.min(1, f.t);
+    if (shot.aide && this.aide?.passing && f.i > 0) {
+      const prev = f.shots[f.i - 1]!;
+      t = 1 + (f.t * shot.secs) / prev.secs;
+      shot = prev;
+    }
     // tomadas do meio andam por igual; a chegada à vista de comando e os passeios partem e param devagar
     const e = f.held && f.i < f.shots.length - 1 ? t : t * t * t * (t * (6 * t - 15) + 10);
     const a = shot.from!;

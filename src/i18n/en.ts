@@ -5460,6 +5460,7 @@ export const EN: Dict = {
   "Linha de frente": "Front line",
   "Unidade pronta para o combate. Às ordens, comandante.": "Unit ready for action. Awaiting orders.",
   "Três vozes, três rostos": "Three voices, three faces",
+  "Sem cortes entre as cenas e o mapa: a câmera passa pelo ombro do General e entra no mapa da parede, que vira a sua nação.": "No cuts between the scenes and the map: the camera moves past the General's shoulder into the map on the wall, which becomes your nation.",
   "A abertura agora tem gente: o General Henderson recebe você no estado-maior, a Central de rádio avisa da guerra pela voz do Cabo Wùfēi e o Sargento Alarcón responde da linha de frente.": "The opening now has people in it: General Henderson receives you at the General Staff, Corporal Wùfēi breaks the news of war from the radio room, and Sergeant Alarcón answers from the front line.",
   "Cada um tem o próprio rosto, a própria voz e o próprio jeito, com a boca acompanhando a fala. Durante as primeiras ordens, quem fala aparece num retrato ao lado do cartão.": "Each has their own face, voice and manner, with lips that follow the speech. During the first orders, whoever is speaking appears in a portrait beside the card.",
   "Comandante, bem-vindo.": "Welcome, Commander.",

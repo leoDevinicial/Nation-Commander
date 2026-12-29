@@ -167,7 +167,8 @@ function Scene({ runtime, scene }: { runtime: GameRuntime; scene: NonNullable<Op
 
   return (
     <div className="op-scene pointer-events-auto absolute inset-0 z-[34]" onPointerDown={(e) => e.stopPropagation()} onClick={finish}>
-      <div key={shot} className={`absolute inset-0 bg-ink-950 ${rolling ? 'op-cut' : ''}`} aria-hidden />
+      {/* com os rostos, só a primeira tomada abre do preto: daí em diante uma imagem se desfaz na outra */}
+      <div key={runtime.smoothAide ? 0 : shot} className={`absolute inset-0 bg-ink-950 ${rolling ? 'op-cut' : ''}`} aria-hidden />
       {rolling && s.id === 'home' && (
         <div className="op-place absolute">
           <b>{geoOf(country)?.capital.name ?? countryName(country)}</b>

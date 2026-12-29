@@ -7,6 +7,7 @@ export const CHANGELOG: { version: string; date: string; title?: string; items: 
     items: [
       "A abertura agora tem gente: o General Henderson recebe você no estado-maior, a Central de rádio avisa da guerra pela voz do Cabo Wùfēi e o Sargento Alarcón responde da linha de frente.",
       "Cada um tem o próprio rosto, a própria voz e o próprio jeito, com a boca acompanhando a fala. Durante as primeiras ordens, quem fala aparece num retrato ao lado do cartão.",
+      "Sem cortes entre as cenas e o mapa: a câmera passa pelo ombro do General e entra no mapa da parede, que vira a sua nação.",
     ],
   },
   {

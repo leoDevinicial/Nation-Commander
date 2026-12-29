@@ -8,6 +8,7 @@ import type { Clip } from '../../audio/AudioService.ts';
 import { Acting, readLips, SCORES, type Direction, type Track } from './acting.ts';
 import { weigh, type Weights, MANNERS, type Who } from './express.ts';
 import { LIPS } from './lips.ts';
+import { Passage } from './passage.ts';
 import { Person, picture } from './Person.ts';
 
 /** Tomadas de tela cheia: o General Henderson recebe, o cabo avisa da guerra, o sargento responde da linha. */
@@ -27,6 +28,17 @@ const SHOT_WHO: Record<AideShot, Who> = {
 const FLASH_AT = 0.2;
 /** Pausa entre duas falas em sequência, quando o som está travado e só a legenda corre. */
 const GAP = 0.18;
+/** A carta na parede do estado-maior, atrás do general: centro dela na imagem do lugar (0 a 1, de baixo para cima). */
+const WALL_MAP = { x: 0.35, y: 0.72 };
+/** Quanto dura a saída de cada rosto para o mapa (s), a poeira na passagem e a luz com que o mapa começa. */
+const LEAVE: Record<AideShot, { secs: number; dust: number; tint: V3 }> = {
+  greet: { secs: 1.4, dust: 0, tint: [1, 0.84, 0.58] },
+  alarm: { secs: 0.75, dust: 0, tint: [0.56, 0.64, 0.62] },
+  post: { secs: 0.8, dust: 0.75, tint: [1, 0.76, 0.58] },
+};
+/** Chegada de um rosto por cima do mapa, e quanto tempo a luz do lugar leva para sair dele (s). */
+export const ARRIVE_S = 0.4;
+const TINT_S = 1.7;
 /** O retrato abre e fecha em tanto (s) e fica mais um pouco depois da fala. */
 const OPEN_S = 0.22;
 const LINGER_S = 0.7;
@@ -104,6 +116,11 @@ export class AideStage {
   /** Quem está em cena agora. */
   who: Who = 'vidal';
   private shotAt = 0;
+  private readonly passage: Passage;
+  /** Rosto saindo de cena por cima do mapa: desde quando, em quanto tempo e se a câmera entra na carta. */
+  private leaving: { at: number; secs: number; dive: boolean } | null = null;
+  private arriving = false;
+  private left: { at: number; tint: V3 } | null = null;
   private line: {
     clips: readonly Clip[];
     since: number;
@@ -125,6 +142,7 @@ export class AideStage {
     private readonly voice: () => { id: string; at: number } | null,
     private readonly still: boolean,
   ) {
+    this.passage = new Passage(gl);
     const { scene, key, rim, sky, cam, plate } = this;
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
@@ -178,6 +196,7 @@ export class AideStage {
   /** Prepara tudo atrás da cobertura de carregamento: programas da placa e o primeiro desenho de cada pessoa, num canto de um pixel. */
   async warm(): Promise<void> {
     this.motes.visible = true;
+    if (!this.still) await this.passage.warm();
     for (const who of WHO) {
       this.enter(who);
       this.update(performance.now(), 1 / 60, who);
@@ -202,6 +221,9 @@ export class AideStage {
   }
 
   play(shot: AideShot | null): void {
+    // da primeira tomada não há mapa de onde vir
+    this.arriving = shot !== null && shot !== 'greet' && !this.still;
+    this.leaving = this.left = null;
     this.shot = shot;
     this.shotAt = performance.now();
     if (!shot) return;
@@ -209,6 +231,46 @@ export class AideStage {
     this.enter(SHOT_WHO[shot]);
     // de onde a câmera olha, já no primeiro quadro
     this.frame(this.last.w, this.last.h);
+  }
+
+  /** O rosto dá lugar ao mapa. `quick`: a pessoa pulou a cena. */
+  leave(quick = false): void {
+    // já saindo: termina como começou, sem pulo da câmera
+    if (!this.shot || (quick && this.leaving)) return;
+    if (this.still) return this.play(null);
+    const at = performance.now();
+    const { secs, tint } = LEAVE[this.shot];
+    this.arriving = false;
+    this.leaving = { at, secs: quick ? 0.4 : secs, dive: !quick && this.shot === 'greet' };
+    this.left = quick ? null : { at, tint };
+  }
+
+  /** O mapa também precisa ser desenhado, embaixo do rosto. */
+  get passing(): boolean {
+    return this.leaving !== null || this.arriving;
+  }
+
+  /** Guarda o rosto recém-desenhado, antes de o mapa entrar no lugar dele. */
+  keep(): void {
+    this.passage.keep();
+  }
+
+  /** Por cima do mapa: a luz do lugar de onde a câmera veio e o que resta do rosto. */
+  layOver(now: number): void {
+    const { shot, leaving, left } = this;
+    let tint: V3 | null = null;
+    if (left) {
+      const k = 1 - (now - left.at) / 1000 / TINT_S;
+      if (k > 0) tint = left.tint.map((v) => 1 + (v - 1) * smooth(k)) as unknown as V3;
+      else this.left = null;
+    }
+    let gone = 1;
+    if (shot && leaving) {
+      const t = (now - leaving.at) / 1000 / leaving.secs;
+      gone = leaving.dive ? (t - 0.46) / 0.54 : t;
+    } else if (shot && this.arriving) gone = 1 - (now - this.shotAt) / 1000 / ARRIVE_S;
+    if (!tint && gone >= 1) return;
+    this.passage.lay(tint, Math.min(1, Math.max(0, gone)), shot ? LEAVE[shot].dust : 0, now / 1000);
   }
 
   /** Falando agora, ou acabou de falar. */
@@ -237,6 +299,8 @@ export class AideStage {
 
   update(now: number, dt: number, only?: Who): void {
     const said = this.speech(now);
+    if (this.leaving && now - this.leaving.at >= this.leaving.secs * 1000) this.shot = this.leaving = null;
+    if (now - this.shotAt >= ARRIVE_S * 1000) this.arriving = false;
     const { dir, shot } = this;
     // fora de cena, nada a calcular
     const step = Math.min(dt, 0.1);
@@ -252,8 +316,10 @@ export class AideStage {
     dir.soon = !said && this.line !== null && !this.line.heard;
     dir.stage = null;
     dir.shock = Infinity;
+    // apresenta a nação: olha para a carta na parede
+    if (this.leaving?.dive) dir.stage = { yaw: -0.75, gazeX: -0.16, gazeY: 0.06, pitch: -0.05 };
     // estudava o mapa; percebe quem chegou e levanta os olhos
-    if (shot === 'greet' && s < 0.42)
+    else if (shot === 'greet' && s < 0.42)
       dir.stage = {
         yaw: 0.55,
         gazeX: 0.12,
@@ -349,6 +415,7 @@ export class AideStage {
       (o.material as THREE.Material).dispose();
     }
     this.motes.dispose();
+    this.passage.dispose();
     this.soft?.to.dispose();
     (this.soft?.quad.material as THREE.Material | undefined)?.dispose();
     this.soft?.quad.dispose();
@@ -422,6 +489,20 @@ export class AideStage {
     const spare = ((size * 16) / 9 - back * aspect) / 2;
     p.position.x = Math.max(-spare, Math.min(spare, (0.5 - PLACES[this.who].focus) * ((size * 16) / 9))) + (ang + side * 0.37) * 5;
     p.position.y = -this.shake * 6;
+    if (full && this.leaving?.dive) {
+      // passa pelo ombro dele e entra na carta
+      const t = Math.min(1, (performance.now() - this.leaving.at) / 1000 / this.leaving.secs);
+      const e = smooth(t);
+      // ele sai de lado primeiro: um rosto transparente em cima da cidade seria assombração
+      const by = 4.1 * smooth(Math.min(1, t / 0.62));
+      const on = d * 0.5 * e;
+      cam.position.x -= Math.cos(ang) * by + Math.sin(ang) * on;
+      cam.position.z += Math.sin(ang) * by - Math.cos(ang) * on;
+      const wide = p.scale.x * (1 + 1.1 * e);
+      p.scale.multiplyScalar(1 + 1.1 * e);
+      p.position.x += ((0.5 - WALL_MAP.x) * wide - p.position.x) * e;
+      p.position.y += ((0.5 - WALL_MAP.y) * p.scale.y - p.position.y) * e;
+    }
     this.cast[this.who].person.detail(full ? (h < 520 || w < 520 ? 0.67 : 1) : 0.34, (2 * HALF) / (h * this.gl.getPixelRatio()));
   }
 
@@ -527,6 +608,8 @@ export class AideStage {
     this.motes.instanceMatrix.needsUpdate = true;
   }
 }
+
+const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 /** Sala vazia com as placas de luz do lugar: só para o reflexo. */
 function room(p: Place): THREE.Scene {

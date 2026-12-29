@@ -92,6 +92,17 @@ Pedido do responsável: "mais natural, menos travado ou robótico". Medido antes
 - Rosto calado também mexe, com os dois lados diferentes. O queixo tem peso, os lábios seguem rápidos. No retrato, abaixo de 45 quadros por segundo o rosto é calculado em todos os quadros.
 
 
+## Do rosto ao mapa, sem corte (29/12, quarta rodada)
+
+- **Sala → nação:** o general olha para a carta na parede ao dizer "Esta é sua nação"; a câmera passa por ele e entra na carta (`WALL_MAP`, `leaving.dive`),
+  que se desfaz sobre o mapa vivo. Ele sai do quadro **antes** de o mapa aparecer: rosto gigante transparente em cima da cidade fica assombrado.
+- **Rádio → inimigo:** o escuro do abrigo cede primeiro e as luzes do painel ficam por último sobre o campo. **Linha de frente → tropas:** em poeira.
+- **Mapa → rosto:** 0,4 s, por cima da tomada anterior, que segue andando (`stepFilm`).
+- **Mesma luz:** o mapa começa na cor do lugar de onde a câmera veio e clareia em 1,7 s (`LEAVE[...].tint`).
+- `passage.ts`: o quadro do rosto é copiado da tela (`FramebufferTexture`, formato `RGB8` exato, senão o navegador recusa) e desfeito por cima do mapa. Só nessas
+  passagens rosto e mapa são desenhados no mesmo quadro. Movimento reduzido ou sem os rostos: o corte simples de antes.
+- Dentes do Alarcón mais escuros que os dos outros (`TEETH`, `Person.ts`).
+
 ## No código (`src/game/render/aide/`)
 
 - `acting.ts`: `SCORES` diz quem fala cada linha, com que cara em cada trecho. `express.ts`: `MANNERS` é o jeito de cada um; `weigh` traduz boca e expressão para os 52 músculos.
