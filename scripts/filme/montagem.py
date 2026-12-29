@@ -154,7 +154,7 @@ def quadro(n):
                 d = t - t0 - c
                 if 0 <= d < .10:
                     X, Y = info['boca']; g = np.exp(-(((np.arange(info['w']) - X) / 3.2) ** 2))[None] * np.exp(-(((np.arange(info['h']) - Y) / 2.4) ** 2))[:, None]; hal = np.exp(-(((np.arange(info['w']) - X) / 34) ** 2))[None] * np.exp(-(((np.arange(info['h']) - Y) / 22) ** 2))[:, None]; im += ((g * 420 + hal * 34) * (1 - d / .13))[..., None] * np.array([1, .72, .36], np.float32)
-        im = desenha(im, info, tom, t, t0, t1)
+        im = desenha(im, info, tom, t, t0, kw.get('perto', 1.))
         if tom.startswith('fre-'):
             im = chuva(im, t, LW, LH)
         elif tom == 'ponte':
@@ -171,9 +171,11 @@ def quadro(n):
 yy, xx = np.mgrid[0:LH, 0:LW]; VINH = (1 - .20 * np.clip(((xx / LW - .5) / .5) ** 2 * .8 + ((yy / LH - .5) / .5) ** 2 * .45, 0, 1.2) ** 1.5).astype(np.float32)[..., None]
 
 
-def desenha(im, info, tom, t, t0, t1):
+def desenha(im, info, tom, t, t0, perto=1.):
     """Uma reamostragem só: aproximação lenta, câmera na mão e a cabeça que acompanha a fala, presa no pescoço."""
-    w, h = info['w'], info['h']; s = hash_(tom); u = t - t0; esc = min(w / LW, h / LH) / (1.018 + .0032 * u); mao = {'cam': 1.0, 'fre': 1.5, 'pat': 1.2}.get(tom[:3], .75); cx = w / 2 + mao * 3.0 * ruido(t, s, 1.); cy = h / 2 + mao * 2.2 * ruido(t, s + 7, 1.15)
+    w, h = info['w'], info['h']; s = hash_(tom); u = t - t0; esc = min(w / LW, h / LH) / (1.018 + .0032 * u) / perto; mao = {'cam': 1.0, 'fre': 1.5, 'pat': 1.2}.get(tom[:3], .75); cx = w / 2 + mao * 3.0 * ruido(t, s, 1.); cy = h / 2 + mao * 2.2 * ruido(t, s + 7, 1.15)
+    if perto > 1:  # plano mais fechado na mesma tomada: anda para o rosto sem sair do quadro
+        c = info['cabeca'][0]; fx, fy = (w - LW * esc) / 2 - 8, (h - LH * esc) / 2 - 6; cx += np.clip((c[0] - w / 2) * .5, -fx, fx); cy += np.clip((c[1] + 20 - h / 2) * .8, -fy, fy)
     if tom[:3] == 'cam':
         cy += 1.5 * ruido(t, 3, 5.) + 1.0 * ruido(t, 4, 9.); cx += .7 * ruido(t, 5, 6.)
     nx, ny = 32, 14; X, Y = np.meshgrid(np.linspace(0, LW, nx + 1), np.linspace(0, LH, ny + 1)); x = cx + (X - LW / 2) * esc; y = cy + (Y - LH / 2) * esc

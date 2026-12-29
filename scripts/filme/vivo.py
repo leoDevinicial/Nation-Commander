@@ -60,7 +60,7 @@ class Vivo:
         soma = dict(self.base)
         for k, v in c.items():
             soma[k] = soma.get(k, 0) + v
-        return forma(self.P, soma) - self.X0
+        D = forma(self.P, soma) - self.X0; return D - np.median(D[self.ids], 0)  # `forma` centra pelos olhos: o olhar para baixo não pode levantar a cabeça
 
     def pose(self, c):
         D = self.desloca(c); d = D[self.ids]
@@ -82,7 +82,9 @@ class Vivo:
 
     def caixa(self, Ds, w, h, folga):
         """Retângulo da imagem que contém tudo o que se mexe."""
-        cena = bpy.context.scene; cam = cena.camera; M = self.eixo.matrix_world; mexe = np.max([np.linalg.norm(D[self.ids], axis=1) for D in Ds], 0) > .006; pts = []
+        cena = bpy.context.scene; cam = cena.camera; M = self.eixo.matrix_world; mexe = np.max([np.linalg.norm(D[self.ids], axis=1) for D in Ds], 0) > .007; pts = []
+        if mexe.sum() < 40:  # só o globo gira: a caixa são os dois olhos
+            mexe = np.min([np.linalg.norm(self.X0[self.ids] - np.array(c), axis=1) for _, c in self.olhos], 0) < .30
         for D in Ds:
             for p in (self.X0 + D)[self.ids[mexe]][::3]:
                 q = proj(cena, cam, M @ Vector(p)); pts.append((q.x * w, (1 - q.y) * h))
@@ -100,18 +102,17 @@ def tomada(nome, quem, P, w=1400, amostras=26, exp=.25, extra=None, olhar=None, 
     """Base + pedaços de uma tomada já montada (luz e câmera prontas). `olhares`: [(alvo, unidades)]."""
     import time
     h = int(round(w / 2.39 / 2)) * 2; t0 = time.time(); prepara(w, h, amostras, exp, int(os.environ.get('FIOS', 0)) or None); s = bpy.context.scene; d = f'{saida}/{nome}'; os.makedirs(d, exist_ok=True); v = Vivo(quem, P, extra); v.pose({}); v.olha(olhar); s.render.use_border = False
-    s.render.filepath = f'{d}/base.png'; bpy.ops.render.render(write_still=True); print(nome, 'base', round(time.time() - t0), 's', flush=True)
+    s.render.filepath = f'{d}/base.png'; so = os.environ.get('PEDACOS', '').split(',') if os.environ.get('PEDACOS') else None; so or bpy.ops.render.render(write_still=True); print(nome, 'base', round(time.time() - t0), 's', flush=True)
     if os.environ.get('SO_BASE'):
         return
     info = dict(w=w, h=h, pedacos={})
     # onde está a cabeça, para o balanço
     q = [proj(s, s.camera, v.eixo.matrix_world @ Vector(p)) for p in ((0, 0, 1), (0, 1.1, 0), (0, -1.3, .3), (0, -1.7, 0))]; info['cabeca'] = [[p.x * w, (1 - p.y) * h] for p in q]
     todas = poses(olhares) if fala else {k: c for k, c in poses(olhares).items() if k[0] in 'bost'}
-    bo = {k: v.desloca(c) for k, c in todas.items() if k[0] in 'mfp'}; ol = {k: v.desloca(c) for k, c in todas.items() if k[0] in 'bost'}; zero = v.desloca({}); cx = {}
-    if bo:
-        cx['boca'] = v.caixa([zero, *bo.values()], w, h, 14)
-    cx['olho'] = v.caixa([zero, *ol.values()], w, h, 12); s.cycles.samples = am_pedaco
+    if so:
+        info = json.load(open(f'{d}/info.json')); todas = {k: c for k, c in todas.items() if k in so}
+    zero = v.desloca({}); s.cycles.samples = am_pedaco
     for k, c in todas.items():
-        x0, y0, x1, y1 = cx['boca' if k in bo else 'olho']; s.render.use_border = s.render.use_crop_to_border = True; s.render.border_min_x, s.render.border_max_x = x0 / w, x1 / w; s.render.border_min_y, s.render.border_max_y = 1 - y1 / h, 1 - y0 / h
+        D = v.desloca(c); x0, y0, x1, y1 = v.caixa([zero, D], w, h, 14 if k[0] != 'o' else 20); s.render.use_border = s.render.use_crop_to_border = True; s.render.border_min_x, s.render.border_max_x = x0 / w, x1 / w; s.render.border_min_y, s.render.border_max_y = 1 - y1 / h, 1 - y0 / h
         v.pose(c); v.olha(olhares[int(k[1])][0] if k[0] == 'o' else olhar); s.render.filepath = f'{d}/{k}.png'; bpy.ops.render.render(write_still=True); info['pedacos'][k] = [x0, y0, x1, y1]
-    json.dump(info, open(f'{d}/info.json', 'w')); print(nome, 'pronta', round(time.time() - t0), 's', cx, flush=True)
+    json.dump(info, open(f'{d}/info.json', 'w')); print(nome, 'pronta', round(time.time() - t0), 's', flush=True)

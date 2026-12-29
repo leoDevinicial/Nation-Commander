@@ -63,20 +63,20 @@ def filme(F):
     T.corte('qg-larga', rosto='o0').p(2.0).corte('qg-henderson', -.0).f(H, 9, .55, seco=.3).corte('qg-alarcon', -.3).g('qg-alarcon', 'o0', 1.2, -.3).p(.3).f(A, 11, .75)
     # SeaMan
     t = T.t; T.corte('qg-henderson', -.35).g('qg-henderson', 'o1', 2.4, .1).corte('bronze-seaman', 3.3).corte('qg-henderson', 7.6).f(H, 10, .85); T.corte('qg-alarcon', -.95).p(.35).f(A, 12, .50)
-    T.corte('qg-henderson', -.25).f(H, 11, 1.1); T.corte('bronze-seaman', -.55).p(.8)
+    T.corte('qg-henderson', -.25, perto=1.16).f(H, 11, 1.1); T.corte('bronze-seaman', -.55).p(.8)
     # Fire Knight
     T.corte('qg-henderson', -.05).g('qg-henderson', 'o1', 1.6, .1).corte('bronze-knight', 3.1).corte('qg-henderson', 7.3).f(H, 12, .75); T.corte('qg-alarcon', -.6).p(.15).f(A, 13, .55)
-    T.corte('qg-henderson', -.3).f(H, 13, .9).corte('qg-alarcon', -.7).p(.2).f(A, 14, .45)
+    T.corte('qg-henderson', -.3, perto=1.16).f(H, 13, .9).corte('qg-alarcon', -.7).p(.2).f(A, 14, .45)
     T.corte('qg-henderson', -.2).g('qg-henderson', 't', .9, .1, .5).f(H, 14, .30).corte('qg-alarcon', -.15).f(A, 15, 1.0)
     # Commander Chad
     T.corte('qg-henderson', -.75).g('qg-henderson', 'o1', 1.6, .2).corte('bronze-chad', .5).f(H, 15, .45).corte('qg-alarcon', -.1).f(A, 16, .5)
-    T.corte('qg-henderson', -.25).f(H, 16, 1.15, seco=.3).corte('bronze-chad', -.55).p(1.1).corte('qg-alarcon', -.2).f(A, 17, .45)
+    T.corte('qg-henderson', -.25, perto=1.10).f(H, 16, 1.15, seco=.3).corte('bronze-chad', -.55).p(1.1).corte('qg-alarcon', -.2).f(A, 17, .45)
     T.corte('qg-henderson', -.2).f(H, 17, 1.2, amolece=.5).corte('qg-henderson', -.0).g('qg-henderson', 'o0', 2.2, -.2).f(H, 18, .8)
     T.corte('qg-larga', -.35).som('passo', .55).som('passo2', .55, .62).som('passo', .5, 1.12).som('passo2', .5, 1.74).som('passo', .45, 2.24).som('passo2', .4, 2.86).g('qg-larga', 'o0', 7., .9).p(2.9)  # o passo manco: ele ouve antes de lembrar
     T.corte('qg-henderson').g('qg-henderson', 't', 1.2, .2, .6).p(1.5).f(H, 19, .45).corte('qg-alarcon', -.2).f(A, 18, 1.1)
-    T.corte('qg-henderson', -.8).p(.4).f(H, 20, 1.0, .95).f(H, 21, .55).corte('qg-alarcon', -.3).f(A, 19, .7)
-    T.corte('qg-henderson', -.4).f(H, 22, .45, seco=.4).corte('qg-alarcon', -.35).f(A, 20, .7).corte('qg-henderson', -.35).f(H, 23, .35).corte('qg-alarcon', -.15).p(.3).f(A, 21, 1.0)
-    T.corte('qg-henderson', -.6).p(1.5).g('qg-henderson', 'o0', 3., -.35).f(H, 24, .15).som('carimbo', .9, .05).p(.9); q1 = T.t
+    T.corte('qg-henderson', -.8, perto=1.18).p(.4).f(H, 20, 1.0, .95).f(H, 21, .55).corte('qg-alarcon', -.3).f(A, 19, .7)
+    T.corte('qg-henderson', -.4, perto=1.18).f(H, 22, .45, seco=.4).corte('qg-alarcon', -.35, perto=1.16).f(A, 20, .7).corte('qg-henderson', -.35, perto=1.18).f(H, 23, .35).corte('qg-alarcon', -.15, perto=1.18).p(.3).f(A, 21, 1.0)
+    T.corte('qg-henderson', -.6, perto=1.20).p(1.5).g('qg-henderson', 'o0', 3., -.35).f(H, 24, .15).som('carimbo', .9, .05).p(.9); q1 = T.t
 
     # ---------------- 3. o caminhão
     c = T.t; T.corte('cam-alarcon', entra=.5).p(2.4).corte('cam-karl', -.4).p(.3).f(K0, 0, .55).corte('cam-alarcon', -.2).f(A, 22, .45)
@@ -106,14 +106,14 @@ def filme(F):
     n = T.t; T.corte('ponte', entra=.8).p(3.4).corte('fre-alarcon', -.0).g('fre-alarcon', 'o1', 1.6, .9).som('chiado', .5, 1.3).p(1.9).f(W0, 7, .35, .62).f(W0, 8, .55, .62).f(A, 35, .45).f(W0, 9, .45, .62).f(W0, 10, .75, .62)
     T.g('fre-alarcon', 'o0', 1.4).som('fecho', .6, .3).corte('med-molhado', .5).p(3.0).corte('fre-alarcon', -.2).f(A, 36, 1.7)
     tiro = T.t; T.g('fre-alarcon', 'o1', 8., .15, sobe=.05).som('stg-longe', 1., 0).som('stg-longe', .95, .62).corte('ponte', .30, tiros=[.32, 2.37]).p(2.37 + .30).som('stg-longe', .9, -.30).p(1.3)  # Ruth, sou eu
-    T.corte('fre-alarcon').g('fre-alarcon', 's', 2.2, 0, .5).p(1.1).f(A, 37, 1.6).g('fre-alarcon', 'o0', 1.0, -1.1).f(A, 38, .55).f(W0, 11, 1.0, .62).som('fecho', .8, -.35)
+    T.corte('fre-alarcon', perto=1.16).g('fre-alarcon', 's', 2.2, 0, .5).p(1.1).f(A, 37, 1.6).g('fre-alarcon', 'o0', 1.0, -1.1).f(A, 38, .55).f(W0, 11, 1.0, .62).som('fecho', .8, -.35)
     T.corte('fre-vazia', -.2).p(1.9).f(W0, 12, 1.5, .62); nf = T.t
 
     # ---------------- 7. o abrigo
     a = T.t; T.corte('abr-wufei').p(.8).f(W, 0, .8).corte('abr-henderson', -.55).g('abr-henderson', 'o0', 7., .2).p(.5).f(H, 27, .45).corte('abr-wufei', -.2).f(W, 1, .7)
     T.corte('abr-henderson', -.45).f(H, 28, .35).corte('abr-wufei', -.1).f(W, 2, 1.5)
     T.corte('abr-henderson', -.95).p(1.1).f(H, 29, 1.5, amolece=.6).corte('abr-wufei', -.8).f(W, 3, 1.2).corte('abr-henderson', -.8).p(1.0).f(W, 4, 1.0).corte('abr-wufei', -.45).f(W, 5, 1.5)
-    T.corte('abr-henderson', -1.1).som('stg-longe', .62, 0).som('stg-longe', .60, .62).som('stg-longe', .58, 2.67).g('abr-henderson', 'o1', 9., .12, sobe=.05).g('abr-henderson', 's', 5., .6, .7).p(4.2).f(W, 6, 1.15)
+    T.corte('abr-henderson', -1.1, perto=1.12).som('stg-longe', .62, 0).som('stg-longe', .60, .62).som('stg-longe', .58, 2.67).g('abr-henderson', 'o1', 9., .12, sobe=.05).g('abr-henderson', 's', 5., .6, .7).p(4.2).f(W, 6, 1.15)
     T.g('abr-henderson', 'm1n', .8, -.42, .8, .3); T.corte('preto', -.12); af = T.t
 
     # ---------------- 8. a cozinha, sem ninguém
