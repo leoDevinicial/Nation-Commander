@@ -219,6 +219,22 @@ def longo(P, X, N0, tri, rng, molhado=0.):
     return [(S, np.where(rng.random(n) < P['cabelo']['brancos'], 2., np.clip(.48 + .45 * onda[:, 1] + rng.normal(0, .15, n), 0, 1)), .00125), (pelos.fio(c, R1, N1, lambda p, mm: D + .2 * mm, .5 + .6 * rng.random(m), 12, lambda t: .07 + .08 * t, .03, .4), np.full(m, .5), .0008)]
 
 
+def gel(P, X, N0, tri, rng, molhado=0.):
+    """Cabelo de homem, curto, penteado para a frente com gel: lados rentes, o topo cai na testa em mechas pontudas de tamanhos diferentes."""
+    q = P['pele']; c = pelos.Couro(X, N0, tri); n = 30000; k = 14; R0, Q, N, _ = c.raizes(rng, n, lambda p: pelos.couro(p, q) ** 1.4 * (.45 + .55 * ss(7.35, 7.95, p[:, 1]))); onda = pelos.mechas(Q, 3.2, 61); fina = pelos.mechas(Q, 11, 67)
+    topo = ss(7.74, 8.10, Q[:, 1] + .10 * onda[:, 0]) * (1 - .72 * ss(.36, .62, np.abs(Q[:, 0]))); frente = ss(.15, .95, Q[:, 2]) * topo; s = np.where(Q[:, 0] > .22, 1., -1.); lado = np.sign(Q[:, 0])
+    # um pouco para a esquerda dele, nunca uma franja reta
+    cai = np.stack([.42 + .5 * onda[:, 0], np.full(n, -.62), .95 + .2 * onda[:, 2]], 1); baixo = np.stack([.05 * lado, np.full(n, -1.), .32 * ss(-.7, .3, Q[:, 2])], 1); D = baixo + (cai - baixo) * topo[:, None] + .30 * fina + .28 * onda * topo[:, None] + rng.normal(0, .06, (n, 3))
+    comp = (.075 + .035 * rng.random(n) + topo * (.50 + .20 * onda[:, 1] + .07 * rng.random(n)) + .16 * frente * onda[:, 2]).clip(.05) * (.55 + .45 * ss(.2, .9, pelos.couro(Q, q)))
+    alt = .006 + topo * (.052 + .05 * np.maximum(0, onda[:, 1]) + .03 * rng.random(n))
+    S = pelos.fio(c, R0, N, lambda p, m: D, comp, k, lambda t: .006 + alt * np.sin(min(1, t * 1.25) * np.pi * .62), .012, .18)
+    # o gel junta o topo em mechas que fecham em ponta; nos lados quase nada
+    ch = np.round((Q + .07 * onda + .03 * fina) * [7.5, 6., 5.5]).astype(int); _, inv = np.unique(ch, axis=0, return_inverse=True); inv = inv.ravel(); ct = np.bincount(inv); w = ss(.12, 1., np.linspace(0, 1, k))[None, :, None] * (.12 + .74 * topo)[:, None, None]
+    md = np.stack([np.stack([np.bincount(inv, S[:, i, j]) / ct for j in range(3)], 1) for i in range(k)], 1); S = S * (1 - w) + md[inv] * w
+    m = 220; R1, Q1, N1, _ = c.raizes(rng, m, lambda p: pelos.couro(p, q) ** 2 * ss(7.8, 8.1, p[:, 1])); D1 = np.array([.3, -.4, .9]) + rng.normal(0, .35, (m, 3))
+    return [(S, np.clip(.5 + .5 * onda[:, 1] + rng.normal(0, .22, n), 0, 1), .00115), (pelos.fio(c, R1, N1, lambda p, mm: D1 + .3 * mm, .25 + .3 * rng.random(m), 9, lambda t: .05 + .06 * t, .02, .4), np.full(m, .5), .0009)]
+
+
 def coque(P, X, N0, tri, rng, molhado=0.):
     """Cabelo comprido preso às pressas num coque baixo, com fios que escapam na têmpora e na nuca."""
     q = P['pele']; c = pelos.Couro(X, N0, tri); brancos = P['cabelo']['brancos']; tras = X[(np.abs(X[:, 0]) < .2) & (np.abs(X[:, 1] + .12) < .2)][:, 2].min(); T = np.array([.05, -.10, tras - .17]); L = []
@@ -279,11 +295,15 @@ def pessoa(nome, P, px=2048, olhar=(0, 0, 12), cara=None, cabelo=coque, molhado=
         olho(f'{nome}-olho{k}', e, P['olhos'], olhar, eixo)
     q = np.array([f for f, c in zip(fs, CABECA) if c]); tri = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); usa = np.unique(tri); de = np.zeros(len(X), int); de[usa] = np.arange(len(usa)); rng = np.random.default_rng(semente)
     lt = {l['nome']: l for l in pelos.pentear(nome, P['pele'], X[usa], V[usa], de[tri], es)}; h = P['cabelo']
-    fios(nome + '-sobr', [(lt['sobrancelha']['S'], np.clip(lt['sobrancelha']['tom'], 0, 1), .00085)], fios_mat('sobr', .80, .3, .45), eixo); fios(nome + '-cil', [(lt['cilio']['S'], lt['cilio']['tom'] * 0, .0009)], fios_mat('cil', .9, .3, .4), eixo)
+    fios(nome + '-sobr', [(lt['sobrancelha']['S'], np.clip(lt['sobrancelha']['tom'], 0, 1), h.get('sobr_raio', .00085))], fios_mat('sobr', h.get('sobr', .80), .3, .45), eixo); fios(nome + '-cil', [(lt['cilio']['S'], lt['cilio']['tom'] * 0, .0009)], fios_mat('cil', .9, .3, .4), eixo)
     if cabelo:
-        fios(nome + '-cabelo', cabelo(P, X[usa], V[usa], de[tri], rng, molhado), fios_mat('cab', h['melanina'], h['vermelho'], .26, molhado=molhado), eixo)
+        fios(nome + '-cabelo', cabelo(P, X[usa], V[usa], de[tri], rng, molhado), fios_mat('cab', h['melanina'], h['vermelho'], .26, molhado=max(molhado, h.get('gel', 0))), eixo)
     if molhado > .3:
         gotas(X[usa], V[usa], de[tri], eixo)
+    if P['pele'].get('barba', 0) > .2:  # barba de dois dias: ponta de fio mesmo, não só sombra
+        c = pelos.Couro(X[usa], V[usa], de[tri]); m = int(16000 * min(1, P['pele']['barba'] * 2)); q_ = P['pele']
+        zona = lambda p: np.clip(ss(6.74, 6.58, p[:, 1] - .9 * np.clip(np.abs(p[:, 0]) - .33, 0, .3)) + pele.manta(p, [0, 6.76, 1.45], [.21, .05, .3]), 0, 1) * ss(6.05, 6.25, p[:, 1]) * (1 - pele.labio(p)) * ss(.2, .75, p[:, 2]) * (1 - .6 * pele.manta(np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1), [.16, 6.46, 1.5], [.06, .045, .3])) * (.35 + .65 * ss(.62, .25, np.abs(p[:, 0])))
+        R, Q, N, _ = c.raizes(rng, m, zona); D = np.stack([.3 * Q[:, 0], np.full(m, -1.), np.full(m, .1)], 1) + rng.normal(0, .3, (m, 3)); fios(nome + '-barba', [(pelos.fio(c, R, N, lambda p, mm: D + .9 * mm, .007 + .009 * rng.random(m), 3, lambda t: .001 + .008 * t, 0, .5), rng.random(m) * .6, .00055)], fios_mat('barba', .93, .3, .4), eixo)
     # penugem do rosto: contra a luz, é ela que tira a cara de cera
     c = pelos.Couro(X[usa], V[usa], de[tri]); m = 9000 if molhado < .3 else 2500; R, Q, N, _ = c.raizes(rng, m, lambda p: ss(.3, .7, p[:, 2]) * (1 - pele.labio(p)) * (1 - pele.cabelo(p, P['pele'])) * (np.hypot((np.abs(p[:, 0]) - .31) / .2, (p[:, 1] - 7.283) / .1) > 1) * (.35 + .65 * ss(.35, .7, np.abs(p[:, 0]))))
     D = np.stack([np.sign(Q[:, 0]) * .5, np.full(m, -1.), np.full(m, -.2)], 1) + rng.normal(0, .25, (m, 3)); fios(nome + '-penugem', [(pelos.fio(c, R, N, lambda p, mm: D + .5 * mm, .013 + .013 * rng.random(m), 4, lambda t: .002 + .008 * t, 0, .35), np.full(m, .5), .00028)], fios_mat('penugem', .16, .2, .4), eixo)

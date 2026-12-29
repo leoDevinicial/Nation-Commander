@@ -1,8 +1,8 @@
-"""Provas de aparência do filme (docs/FILME.md). Uso: python provas.py monta-amanda|monta-foto|cozinha|perto|foto|aberto|fechado [largura] [amostras]
-Precisa do bpy e de ANNY (dados CC0, ver docs/AJUDANTE_DE_ORDENS.md). FILME_CACHE guarda as pessoas montadas; FILME_SAIDA recebe as imagens."""
+"""Provas de aparência do filme (docs/FILME.md). Uso: python provas.py monta-amanda|monta-foto|monta-karl|karl|arma|cozinha|perto|foto|aberto|fechado [largura] [amostras]
+Precisa do bpy e de ANNY (dados CC0, ver docs/AJUDANTE_DE_ORDENS.md). `monta-karl 768` é o rascunho rápido. FILME_CACHE guarda as pessoas montadas; FILME_SAIDA recebe as imagens."""
 import os, sys
 import numpy as np
-from pessoa import CACHE, bpy, camera, longo, pessoa, render, simples, solto
+from pessoa import CACHE, bpy, camera, gel, longo, pessoa, render, simples, solto
 from mathutils import Vector
 
 SAIDA = os.environ.get('FILME_SAIDA', CACHE); os.makedirs(SAIDA, exist_ok=True); os.makedirs(CACHE, exist_ok=True)
@@ -12,12 +12,14 @@ def zera():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def monta(q):
+def monta(q, px=2048):
     from elenco import ELENCO
     import roupa
     zera()
     if q == 'amanda':
         pessoa('amanda', ELENCO['amanda'], 2048, veste=roupa.vestida, olhar=(-2.6, .5, 10), cabelo=longo)
+    elif q == 'karl':
+        pessoa('karl', ELENCO['karl'], px, veste=roupa.farda, olhar=(3.0, -.1, 10), cabelo=gel)
     else:
         pessoa('amanda-foto', ELENCO['amanda-foto'], 1024, veste=lambda X, p: roupa.vestida(X, p, blusa=(.62, .60, .55), risca=(.52, .50, .46), la=(.055, .05, .05)), cabelo=solto, molhado=1., olhar=(1.8, .2, 10))
     bpy.ops.wm.save_as_mainfile(filepath=f'{CACHE}/{q}.blend')
@@ -40,6 +42,24 @@ def amanda(perto, w, a):
     else:
         camera((-1.6, -16.5, .12), (-1.75, 0, 0), 75, .22, (.05, -.12, 0))
     render(f'{SAIDA}/{"perto" if perto else "cozinha"}.png', w, int(w / 2.39), a, exp=.25 if perto else .3)
+
+
+def karl(w, a):
+    import caminhao as cm
+    bpy.ops.wm.open_mainfile(filepath=f'{CACHE}/karl.blend'); bpy.data.objects['karl'].rotation_euler = (np.pi / 2 + .02, -.03, -.20); cm.caminhao(); cm.luzes()
+    camera((-1.2, -15.5, .35), (1.05, 0, -.25), 78, .22, (-.05, -.12, 0)); render(f'{SAIDA}/karl.png', w, int(w / 2.39), a, exp=.2)
+
+
+def arma(w, a):
+    """A STG 44 no balcão de caixotes do pátio, manhã nublada. Unidade 1 cm."""
+    import mesa as ms, roupa, stg
+    zera(); ms.mesa(); g = stg.stg(); g.rotation_euler = (-np.pi / 2, 0, .07); g.location = (0, 0, 2.6)
+    # manta de lona embaixo, com pregas
+    X, Y = np.meshgrid(np.linspace(-62, 66, 260), np.linspace(-46, 26, 120), indexing='ij'); Z = .12 + .22 * np.clip(np.sin(X * .16 + Y * .11 + 1.6 * np.sin(Y * .09)), 0, 1) ** 3 + .3 * np.clip(np.sin(X * .07 - Y * .21 + 2), 0, 1) ** 6; from fardas import objeto
+    o = objeto('manta', np.stack([X, Y, Z], -1).reshape(-1, 3), [(i * 120 + j, (i + 1) * 120 + j, (i + 1) * 120 + j + 1, i * 120 + j + 1) for i in range(259) for j in range(119)]); m = roupa.pano('manta', (.115, .105, .070), fina=.07); o.data.materials.append(m); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons)); e = o.modifiers.new('e', 'SOLIDIFY'); e.thickness = .25
+    stg.bandoleira([(30.4, .1, 2.7), (31.5, -4, 1.3), (30, -11, .6), (22, -18, .6), (8, -22, .6), (-8, -25, .6), (-22, -22, .6), (-29, -14, 1.0), (-27.6, -5.6, 2.7)], roupa.pano('alca', (.17, .14, .085), fina=.1))
+    area((-95, 25, 60), (.82, .91, 1.), 420000, 50, forma='SQUARE'); area((60, 30, 40), (1, .80, .58), 26000, 20); area((0, -60, 50), (.85, .92, 1.), 14000, 50); mundo((.020, .023, .027))
+    camera((14, -78, 84), (1.2, -7.0, 1.5), 38, .14, (4, -2, 4)); render(f'{SAIDA}/arma.png', w, int(w / 2.39), a, exp=0)
 
 
 def foto(w, a):
@@ -81,4 +101,4 @@ def medalhao(abre, w, a):
 
 if __name__ == '__main__':
     q = sys.argv[1]; w = int(sys.argv[2]) if len(sys.argv) > 2 else 1000; a = int(sys.argv[3]) if len(sys.argv) > 3 else 24
-    {'monta-amanda': lambda: monta('amanda'), 'monta-foto': lambda: monta('foto'), 'cozinha': lambda: amanda(False, w, a), 'perto': lambda: amanda(True, w, a), 'foto': lambda: foto(w, a), 'aberto': lambda: medalhao(118., w, a), 'fechado': lambda: medalhao(0., w, a)}[q]()
+    {'monta-amanda': lambda: monta('amanda'), 'monta-foto': lambda: monta('foto'), 'monta-karl': lambda: monta('karl', int(sys.argv[2]) if len(sys.argv) > 2 else 2048), 'karl': lambda: karl(w, a), 'arma': lambda: arma(w, a), 'cozinha': lambda: amanda(False, w, a), 'perto': lambda: amanda(True, w, a), 'foto': lambda: foto(w, a), 'aberto': lambda: medalhao(118., w, a), 'fechado': lambda: medalhao(0., w, a)}[q]()
