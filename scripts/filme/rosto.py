@@ -47,7 +47,7 @@ class Tomada:
     def passa(s, u):
         """Tomada feita quadro a quadro: põe a imagem do instante u."""
         if s.n:
-            p = s.info.get('passo', 1); ler_ = lambda k: np.asarray(Image.open(f'{s.d}/q{min(s.n - 1, max(0, k)) // p * p:03d}.png').convert('RGB'), np.float32); k = int(u * 24 + .5); q = ler_(k)
+            p = s.info.get('passo', 1); wh = (s.info['w'], s.info['h']); ab_ = lambda k: Image.open(f'{s.d}/q{min(s.n - 1, max(0, k)) // p * p:03d}.png').convert('RGB'); ler_ = lambda k: np.asarray((lambda i: i if s.info['canto'] or i.size == wh else i.resize(wh, Image.LANCZOS))(ab_(k)), np.float32); k = int(u * 24 + .5); q = ler_(k)
             if p > 1 and k % p:  # movimento muito lento, desenhado de `passo` em `passo`: o quadro do meio é a mistura dos vizinhos
                 q = q + (ler_(k // p * p + p) - q) * (k % p / p)
             if s.info['canto']:
