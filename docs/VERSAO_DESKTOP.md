@@ -12,7 +12,7 @@ teste em Go (`docs/VERSAO_EXE.md`), que continua lá só para teste.
 | 2 | Launcher: notícias, conta, versão, download e botão Jogar | **feita (30/12)** |
 | 3 | Atualização: o jogo baixado de uma CDN (Cloudflare R2) por diferença, conferido por hash; a casca pelo itch (`butler`) | **feita (30/12)**; falta a chave do R2 para o primeiro envio |
 | 4 | Login: sessão guardada pelo sistema (`safeStorage`); Google/Discord pelo navegador do sistema e volta por `nationscommander://auth` | a fazer (social no fim) |
-| 5 | itch.io: página, canais `windows`/`linux`, `butler push` no roteiro de publicação | a fazer |
+| 5 | itch.io: página, canais `windows`/`linux`, `butler push` no roteiro de publicação | **primeiro envio feito (30/12)**; página em rascunho |
 
 ## Armazenamento das atualizações (30/12)
 
@@ -49,6 +49,19 @@ canal. A chave precisa de permissão de escrita no R2 (Account → R2 Storage �
 Conferido (30/12) com um bucket simulado: 3.10.3 → 3.10.4 baixou só os 2 arquivos mudados, conferiu os 956, trocou de
 versão e o jogo abriu com o arquivo novo; "Verificar arquivos" ok; sem internet, joga a instalada; troca de idioma;
 pacote Linux montado com o launcher; WebSocket do Railway e do Render abertos de dentro do app.
+
+## itch.io (30/12)
+
+Página `nationcommander.itch.io/nation-commander-rts` (em rascunho), textos e prints em `docs/itch/`. A chave de API do itch
+fica nos segredos de rede do ambiente (host `api.itch.io`), nunca no repositório. Envio, depois do `montar.sh`:
+
+```
+BUTLER_API_KEY=proxy-injected butler push desktop/out/win-unpacked nationcommander/nation-commander-rts:windows --userversion <versão>
+BUTLER_API_KEY=proxy-injected butler push desktop/out/linux-unpacked nationcommander/nation-commander-rts:linux --userversion <versão>
+```
+
+Vão as pastas (com o `.itch.toml`), não o zip nem o AppImage: o butler manda só a diferença. O jogo em si se atualiza pelo
+R2; um envio novo ao itch só é preciso quando o launcher muda (`minShell`). 3.10.3 enviada em 30/12 (launcher 1.0.0).
 
 ## Como funciona (fase 1)
 
