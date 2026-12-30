@@ -13,6 +13,7 @@ Curta de 6 a 7 minutos sobre o mundo do Nations Commander, **sem nenhuma cena do
 - Amanda: feições suaves sem exagero, cabelo comprido e solto (`longo`). Mandar pouquíssimas imagens, só as importantes.
 - Voz da Amanda: "Sorrel" (`U8IgIt6wJwcg8P18O4tl`, eleven_v4), tom médio entre jovem e adulta, serena e com graça leve até na despedida (referência `amanda-prova-1.mp3`).
 - Voz do Wùfēi no filme: "Zhou" (`sUwUXDH6UxBV2WsrS6bs`, eleven_v4), em volume de conversa, com corpo, nunca sussurrada (pedido de 29/12; referência `wufei-prova-3.mp3`), com leve sotaque de falante de mandarim fluente em inglês: só no som, nunca erro de gramática nem caricatura. Não muda a do jogo.
+- **As falas não mudam** (regra de 29/12): nenhuma palavra, ordem ou gravação se altera para servir à animação; é a animação que se ajusta.
 - Vozes sem nenhum tratamento de altura, timbre ou andamento.
 - **Karl Mckanne**, 32 (pedido de 29/12): 1,82 m, levemente esguio, nem magro nem pesado; cabelo preto curto caído para a frente com gel, sobrancelha mediana, olho verde
   bem escuro, pele médio-clara. Barítono médio, natural, meio cansado; o humor é ácido e serve para distrair os outros, nunca para aparecer.
@@ -37,7 +38,7 @@ passo manco que se afasta; ela sorri, o sorriso acaba, e a mão dela segura a ca
 **2. QG.** O rapaz da fila (só a voz) e Henderson sem levantar os olhos. Alarcón. O olhar dele escapa para os três bronzes que seguram os papéis: "Todo mundo olha. Ninguém pergunta." Ele pergunta.
 Henderson conta quem foi cada um, seco, sem enfeite. Alarcón sai mancando; Henderson escuta o passo e só então lembra. No fim, a mão dele carimba a ficha.
 **3. Caminhão.** Karl faz graça para os outros até a graça acabar ("Agora vou ter que voltar"). O medalhão passa de mão.
-**4. Pátio.** A STG 44 no balcão e a mão do Karl que a pega. Karl experimenta a arma: dois, pausa, um. O som é o da STG 44 do jogo.
+**4. Pátio.** A STG 44 no balcão e a mão do Karl que a pega e a ergue. Em "Your hands don't know that", as mãos do Alarcón no fuzil, sem errar. Karl experimenta a arma: dois, pausa, um. O som é o da STG 44 do jogo.
 **5. Rádio.** O teste de volume com a única frase que o Alarcón tem para dizer. Henderson na porta, sério: "É o registro."
 **6. Linha de frente, noite, chuva.** A ponte parou de responder. Longe: dois, pausa, um. O medalhão fecha. O lugar dele fica vazio.
 **7. Abrigo.** Wùfēi conta. Henderson escuta. Longe, outra vez. "Comandante?" Ele puxa o ar para responder. Corta.
@@ -67,11 +68,15 @@ Fala que ficou de fora por falta de gravação (a conta gratuita estava ocupada)
 - Dados: malha CC0 em `ANNY` e `bpy` 4.5, como nos rostos da abertura.
 - **Rosto vivo** (refeito em 29/12, segundo pedido: olhos fluidos, sentimento humano). `vivo.py` renderiza a tomada inteira uma vez e, só nos pedaços que mexem, as bocas, o piscar (também de olho baixo), o sorriso, a tristeza e
   o **caminho do olhar em 7 passos com a pálpebra junto** (é ela que evita o branco do olho). Guarda também `campos.npz`: para onde cada ponto do rosto anda na imagem quando a pessoa sorri, acena, vira, respira.
-  `atuacao.py` escreve a atuação (olhar com arranque e chegada, piscar, microssorriso, cabeça, respiração, ombro) em curvas contínuas; `rosto.py` move o rosto por esses campos. Nunca voltar a fundir duas imagens paradas.
+  `atuacao.py` escreve a atuação em curvas contínuas; `rosto.py` move o rosto por esses campos, com a metade de cima e a de baixo separadas e um lado mais forte que o outro (sorriso só de olho, testa triste, canto de boca torto).
+  Regras: cada pessoa tem o seu `JEITO`; expressão nasce numa pressa e se desfaz mais devagar; respiração, piscadas e postura nunca têm período fixo; há trechos quase parados; quem escuta reage pouco, atrasado e nem sempre;
+  o pescoço compensa o tronco. O Alarcón tem um carisma mínimo, mais no olho do que na boca (`olhos=` no roteiro). Nunca voltar a fundir duas imagens paradas.
   `ATE` em `montagem.py` é até onde o olhar de cada um desce sem a pálpebra fechar. Mandíbula de fala natural: no máximo 0,30.
 - **Água** (`agua.py`): `gota` resolve a gota que pesa, afina, arrebenta e cai tremendo; `anel`, a cratera e as ondas de tensão superficial. As duas usam as contas da água real, em câmera lenta.
 - **Corpo** (`corpo.py`): esqueleto CC0, andar de quem manca com o pé de apoio preso no chão. `chegada.py veste` simula calça e paletó sobre o corpo andando (5 min); o resto do arquivo é a rua, a fachada e a garoa.
-- **Mãos** (`maos.py`): a mão da própria pessoa, com manga; `agarra` fecha dedo por dedo até encostar no objeto. `pessoa.forma` baixa os braços girando a mão inteira (antes achatava os dedos).
+- **Mãos** (`maos.py`): a mão da própria pessoa, com manga, e nunca maior que 10,8% da altura dela (`Mao.esc`). Para pegar qualquer objeto: `encosta` traz a palma até tocar, `molda` assenta falange por falange contra a distância
+  até o objeto (sem entrar nele, com as juntas na proporção natural) e `braco_para` dobra o pulso até o antebraço vir de onde o corpo está. Objeto novo só precisa da sua função de distância (`bloco`; `telha` e `punho` são as do fuzil).
+  `pessoa.forma` baixa os braços girando a mão inteira (antes achatava os dedos).
 - **Tomadas quadro a quadro** (`filmada` em `cenas.py`): torneira, bacia, caneca, poça, chegada, carimbo e fuzil. Retomam de onde pararam.
 - **Sons** (`assets/filme/sons/`): gota, garoa no pátio e na janela, passos em madeira e em pedra, fecho, carimbo e roupa, todos feitos para o filme (ElevenLabs) e só cortados e dosados. O passo toca quando o calcanhar encosta (`PISA_*`).
   O limitador é só dos efeitos: a voz passa inteira.

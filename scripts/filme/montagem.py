@@ -136,7 +136,7 @@ def desenha(tm, tom, t, t0, kw):
 
 
 REVELA = {'bacia': (1.45, 1.12)}
-ATE = {'amanda': .80, 'alarcon': .66, 'henderson': .62, 'karl': .80, 'wufei': .75}
+ATE = {'amanda': .56, 'alarcon': .58, 'henderson': .58, 'karl': .66, 'wufei': .62}
 SOBE_OLHAR = ('qg-larga', 'abr-henderson')
 
 

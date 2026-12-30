@@ -409,28 +409,94 @@ def _barra(a, b, e, m):
     a, b = Vector(a), Vector(b); bpy.ops.mesh.primitive_cube_add(size=1, location=(a + b) / 2); o = bpy.context.object; o.scale = (e, e, (b - a).length); o.rotation_euler = (b - a).to_track_quat('Z', 'Y').to_euler(); o.data.materials.append(m)
 
 
-def arma():
-    """A STG 44 no balcão; a mão do Karl chega, pousa na telha do fuzil e fecha."""
-    from maos import Mao
-    from roupa import pano
-    pr.SAIDA = os.environ['FILME_SAIDA']; monta = pr.render; pr.render = lambda *a, **k: None; pr.arma(W, AM); pr.render = monta; e = bpy.data.objects.new('escala', None); bpy.context.scene.collection.objects.link(e); e.scale = (10, 10, 10); antes = set(bpy.data.objects); mats = set(bpy.data.materials)
-    m = Mao('karl', 'r').monta(); m.manga(pano('sarja-k', (.115, .105, .070)), .55, .46, 5.5, 8, .06); m.manga(pano('camisa-k', (.27, .25, .18), 'camisa'), .40, .37, 1.2, 9, .03)
-    for o in set(bpy.data.objects) - antes:
-        o.parent = e
-    for q in set(bpy.data.materials) - mats:  # aqui a unidade é o centímetro: relevo e luz por dentro da pele dez vezes maiores
+PUNHO = ((-.54, 0, -.84), (.84, 0, -.54), (0, 1, 0))
+
+
+def telha(P):
+    """Distância à telha do fuzil, nas coordenadas da arma em 10 cm (boca em +x, alto em +z)."""
+    from maos import bloco
+    return bloco(P, (1.9, 0, .10), np.eye(3), (1.0, .225, .235), .10)
+
+
+def punho(P):
+    from maos import bloco
+    return np.minimum(bloco(P, (-1.79, 0, -.96), PUNHO, (.46, .21, .18), .075), bloco(P, (-1.0, 0, -.12), np.eye(3), (1.4, .22, .37), .05))
+
+
+def _em_centimetros(antes, mats):
+    """Tudo que veio depois de `antes` (unidade 10 cm) entra num pai de escala 10; o relevo e a luz por dentro da pele acompanham."""
+    e = bpy.data.objects.new('escala', None); bpy.context.scene.collection.objects.link(e); e.scale = (10, 10, 10)
+    for o in set(bpy.data.objects) - antes - {e}:
+        if o.parent is None:
+            o.parent = e
+    for q in set(bpy.data.materials) - mats:
         for n in q.node_tree.nodes:
             if n.type == 'BUMP':
                 n.inputs['Distance'].default_value *= 10
             if n.type == 'BSDF_PRINCIPLED':
                 n.inputs['Subsurface Scale'].default_value *= 10
-    S = lambda a: np.clip(a, 0, 1) ** 2 * (3 - 2 * np.clip(a, 0, 1))
+    return e
+
+
+def _mistura(A, B, f):
+    return {d: np.array(A[d], float) * (1 - f[d]) + np.array(B[d], float) * f[d] for d in A}
+
+
+def arma():
+    """A STG 44 no balcão; a mão do Karl chega aberta, pousa, fecha dedo a dedo até encostar, e a arma sai do balcão com o peso dela."""
+    from mathutils import Matrix
+    from maos import DEDOS, Mao, un
+    from roupa import pano
+    pr.SAIDA = os.environ['FILME_SAIDA']; monta = pr.render; pr.render = lambda *a, **k: None; pr.arma(W, AM); pr.render = monta; g = bpy.data.objects['stg']; bpy.context.view_layer.update(); M0 = np.array(g.matrix_world); antes = set(bpy.data.objects); mats = set(bpy.data.materials); tira = next(o for o in antes if o.name.startswith('bandoleira')); V0 = np.array([v.co for v in tira.data.vertices])
+    m = Mao('karl', 'r').monta(); m.manga(pano('sarja-k', (.115, .105, .070)), .86, .42, 5.2, 8, .06); m.manga(pano('camisa-k', (.27, .25, .18), 'camisa'), .70, .345, 1.2, 9, .03); _em_centimetros(antes, mats)
+    R0, t0 = M0[:3, :3], M0[:3, 3] / 10; mesa_ = lambda P: P[:, 2] - .045; fuzil = lambda P: telha((P - t0) @ R0); junto = lambda P: np.minimum(fuzil(P), mesa_(P)) + .012
+    dd, pp = un(np.array((-.12, .985, -.10))), np.array((.04, -.10, -1.)); pul = m.braco_para(dd, pp, (.16, -.80, .52)); aberta, PO = (8., 14., 8.), (14., -6., 4., 6.); k_ = dict(dedos=dd, palma=pp, abre=2.5, pulso=pul)
+    onde = m.encosta(junto, (1.86, -.70, .70), (0, 0, -1), (8., 10., 6.), PO, **k_); d1, p1 = m.molda(junto, (8., 10., 6.), PO, onde=onde, **k_)
+    d2, p2 = m.molda(lambda P: fuzil(P) + .012, d1, p1, onde=onde, **k_); print('pegou', np.round(onde, 2), 'pulso', np.round(pul), {d: (np.round(d1[d]), np.round(d2[d])) for d in DEDOS}, np.round(p1), np.round(p2), flush=True)
+    S = lambda a: np.clip(a, 0, 1) ** 3 * (10 - 15 * np.clip(a, 0, 1) + 6 * np.clip(a, 0, 1) ** 2); larga = {d: np.array((10. + 2 * i, 22. + 3 * i, 14.)) for i, d in enumerate(DEDOS)}; cabo = np.array((-46., 0, 0))
     def quadro(k):
-        t = k / 24; v = S((t - .05) / .85); f = S((t - .72) / .55); ap = S((t - 1.5) / .5); y = -2.85 + 1.66 * v; z = .80 + .55 * np.sin(np.pi * min(1, v)) + .28 * (1 - v)
-        D = {d: (4 + (16 + 3 * i) * f + 3 * ap, 12 + (40 + 2 * i - 16 * (i == 3)) * f + 4 * ap, 7 + (24 - 8 * (i == 3)) * f) for i, d in enumerate(('index', 'middle', 'ring', 'pinky'))}; m.poe((1.92 - .12 * v, y, z), (-.10 - .05 * (1 - v), .97, .04 - .10 * v + .02 * f), (.05, -.10, -1), D, (2 + 10 * f, 4 + 8 * f, 10 + 14 * f, 8 + 10 * f), 5 - 3 * f, (-8 + 10 * (1 - v), 0))
+        t = k / 24; v = S(t / .78); h = S((t - .12) / .72); fecha = {d: S((t - .66 - .045 * i) / .34) for i, d in enumerate(DEDOS)}; sai = S((t - 1.18) / 1.25); ap = {d: S((t - 1.16 - .03 * i) / .30) for i, d in enumerate(DEDOS)}
+        D = _mistura(_mistura(larga, d1, fecha), d2, ap); f = S((t - .70) / .36); a_ = S((t - 1.16) / .3); P = np.array((30., -4., 8., 6.)) * (1 - f) + p1 * f * (1 - a_) + p2 * a_
+        # a boca sobe primeiro, em volta da coronha; depois a arma inteira, um pouco torta para o lado do punho
+        ang = -.150 * sai + .004 * np.sin(5.2 * t) * sai; piv = M0[:3, :3] @ cabo + M0[:3, 3]; Q = Matrix.Translation(piv + np.array((0, 0, 1.2 * S((t - 1.7) / .8)))) @ Matrix.Rotation(ang, 4, 'Y') @ Matrix.Rotation(.16 * sai, 4, 'X') @ Matrix.Translation(-piv); g.matrix_world = Q @ Matrix(M0); q = np.array(Q); L = (V0 @ q[:3, :3].T + q[:3, 3]) - V0
+        peso = np.exp(-np.minimum(np.linalg.norm(V0 - V0[0], axis=1), np.linalg.norm(V0 - V0[-1], axis=1)) / 7.); tira.data.vertices.foreach_set('co', (V0 + L * peso[:, None]).astype(np.float32).ravel()); tira.data.update()
+        w = np.array(onde) + np.array((.10, -1.35, .10)) * (1 - v) + np.array((0, 0, .46)) * (1 - h); w = (w * 10 @ q[:3, :3].T + q[:3, 3]) / 10; x = 1 - S((t - .25) / .6); m.poe(w, q[:3, :3] @ un(dd + np.array((0, 0, -.16)) * x), q[:3, :3] @ pp, D, P, 2.5 + 3 * (1 - f), (pul[0] + 9 * x + 5 * sai, pul[1]))
     filmada('arma', 58, quadro, 0, 16)
 
 
-T = {'coz-larga': coz_larga, 'coz-perto': coz_perto, 'coz-alarcon': coz_alarcon, 'torneira': torneira, 'bacia': bacia, 'coz-mao': coz_mao, 'carimbo': carimbo, 'chegada': chegada, 'poca': poca, 'borracha': borracha, 'medalhoes': medalhoes, 'med-molhado': med_molhado, 'qg-larga': qg_larga, 'qg-henderson': qg_henderson, 'qg-alarcon': qg_alarcon,
+def maos_arma():
+    """As mãos do Alarcón no fuzil, doze anos depois: a esquerda sustenta por baixo, a direita acha o punho sozinha, o indicador fica fora do gatilho."""
+    from mathutils import Euler, Matrix
+    import stg
+    from maos import DEDOS, Mao, un
+    from roupa import pano
+    pr.zera(); G = bpy.data.objects.new('G', None); bpy.context.scene.collection.objects.link(G); g = stg.stg(); g.parent = G; antes = set(bpy.data.objects); mats = set(bpy.data.materials); H = {}
+    for l in 'rl':
+        m = H[l] = Mao('alarcon', l).monta(); m.manga(pano('sarja-' + l, (.115, .105, .070)), .55, .40, 5.5, 8, .06); m.manga(pano('camisa-' + l, (.27, .25, .18), 'camisa'), .40, .33, 1.2, 9, .03)
+    _em_centimetros(antes, mats).parent = G; antes = set(bpy.data.objects); mats = set(bpy.data.materials); patio(); f_ = _em_centimetros(antes, mats); f_.location = (0, 60, 30)
+    c = lambda F_: lambda P: F_(P) + .014
+    # direita: a palma envolve o dorso do punho, os dedos fecham pela frente, o indicador corre reto por fora do guarda-mato
+    y = np.array((0, 1., 0)); d_r = un(np.array((.92, .30, -.24))); n_r = un(np.array((-.26, .95, .10))); r = H['r']; pr_ = r.braco_para(d_r, n_r, (-.80, -.30, -.50)); ab = {'index': (6., 8., 6.), **{d: (20., 20., 10.) for d in DEDOS[1:]}}; PO = (62., -14., 0., 0.); k_ = dict(dedos=d_r, palma=n_r, abre=0., pulso=pr_); F0 = un(np.array((.45, .89, 0)))
+    o_r = np.array((-1.52, -.24, -.93)) - d_r * .98 * r.esc; o_r = r.encosta(c(punho), o_r, F0, ab, PO, **k_); dr, pr2 = r.molda(c(punho), ab, PO, np.array((-1.45, .30, -.52)), ('index',), onde=o_r, **k_)
+    # esquerda: a telha deita na palma, os dedos sobem pelo lado de lá, o polegar pelo de cá
+    d_l = un(np.array((.52, -.84, .10))); n_l = un(np.array((0, .10, 1.))); q = H['l']; pl_ = q.braco_para(d_l, n_l, (-.72, .30, -.60)); ab2, PO2 = (10., 8., 5.), (16., -8., 4., 6.); k2 = dict(dedos=d_l, palma=n_l, abre=2., pulso=pl_); o_l = np.array((1.86, 0, -.30)) - d_l * .90 * q.esc; o_l = q.encosta(c(telha), o_l, (0, 0, 1.), ab2, PO2, **k2); dl, pl2 = q.molda(c(telha), ab2, PO2, np.array((2.05, .34, .10)), onde=o_l, **k2)
+    print('maos', np.round(o_r, 2), np.round(pr_), {d: np.round(dr[d]) for d in DEDOS}, np.round(pr2), '|', np.round(o_l, 2), np.round(pl_), {d: np.round(dl[d]) for d in DEDOS}, np.round(pl2), flush=True)
+    area((-120, -60, 130), (.82, .91, 1.), 520000, 80, (0, 0, 0), 'SQUARE'); area((110, -50, 40), (1, .82, .62), 60000, 30); area((0, 160, 120), (.8, .9, 1.), 300000, 90); area((0, -200, 900), (.82, .9, 1.), 3.2e7, 700, (0, 900, 0), 'SQUARE'); mundo((.20, .225, .25)); camera((-14, -108, 20), (1.5, 0, -3.0), 58, .16, (2, -3, -3)); bpy.context.scene.camera.data.clip_end = 1e5
+    S = lambda a: np.clip(a, 0, 1) ** 3 * (10 - 15 * np.clip(a, 0, 1) + 6 * np.clip(a, 0, 1) ** 2)
+    def quadro(k):
+        t = k / 24; ar = np.sin(2 * np.pi * t * .27 + .5); sobe = S((t - .35) / 1.1); assenta = np.exp(-max(0, t - 1.35) * 4.5) * np.sin(max(0, t - 1.35) * 13) * .010; chega = S((t + .15) / .62)
+        G.matrix_world = Matrix.Translation((0, 0, -4.5 + 4.2 * sobe + .22 * ar)) @ Euler((.05 * (1 - sobe), .30 - .17 * sobe + assenta + .004 * ar, np.pi + .16 - .06 * sobe)).to_matrix().to_4x4()
+        # a direita chega ao punho e fecha do mindinho para o médio; o indicador desce por último e fica reto
+        D = {d: np.array(dr[d]) * S((t + .02 - .05 * (3 - i)) / .40) + np.array((14., 18., 10.)) * (1 - S((t + .02 - .05 * (3 - i)) / .40)) for i, d in enumerate(DEDOS)}; D['index'] = np.array((4., 6., 5.)) + np.array((12., 12., 8.)) * (1 - S((t - .55) / .5)); f = S((t - .10) / .45)
+        r.poe(o_r - F0 * .42 * (1 - chega), d_r, n_r, D, np.array(PO) * (1 - f) + pr2 * f, 1.5 * (1 - f), (pr_[0] - 5 * sobe + 3, pr_[1]))
+        # a esquerda já sustenta; cede ao peso e reacomoda dois dedos
+        a = .5 - .5 * np.cos(2 * np.pi * np.clip((t - 1.15) / .75, 0, 1)); E_ = {d: np.array(dl[d]) - np.array((9., 7., 4.)) * a * (.2, .5, 1., 1.)[i] for i, d in enumerate(DEDOS)}
+        q.poe(o_l, d_l, n_l, E_, pl2 - np.array((0, 5., 3., 0)) * a, 2., (pl_[0] + 4 * sobe - 2, pl_[1]))
+    filmada('maos-arma', 54, quadro, -.2, 14)
+
+
+
+T = {'maos-arma': maos_arma, 'coz-larga': coz_larga, 'coz-perto': coz_perto, 'coz-alarcon': coz_alarcon, 'torneira': torneira, 'bacia': bacia, 'coz-mao': coz_mao, 'carimbo': carimbo, 'chegada': chegada, 'poca': poca, 'borracha': borracha, 'medalhoes': medalhoes, 'med-molhado': med_molhado, 'qg-larga': qg_larga, 'qg-henderson': qg_henderson, 'qg-alarcon': qg_alarcon,
      'bronze-seaman': lambda: _bronze(0, 'bronze-seaman', 1), 'bronze-knight': lambda: _bronze(1, 'bronze-knight', 1), 'bronze-chad': lambda: _bronze(2, 'bronze-chad', -1), 'pat-karl': pat_karl, 'pat-alarcon': pat_alarcon, 'arma': arma, 'cam-karl': cam_karl, 'cam-alarcon': cam_alarcon,
      'rad-wufei': rad_wufei, 'rad-alarcon': rad_alarcon, 'rad-henderson': rad_henderson, 'abr-henderson': abr_henderson, 'abr-wufei': abr_wufei, 'fre-alarcon': fre_alarcon, 'fre-vazia': fre_vazia, 'ponte': ponte}
 

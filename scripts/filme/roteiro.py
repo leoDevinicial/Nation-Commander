@@ -39,15 +39,15 @@ def filme(F):
 
     # ---------------- 1. a cozinha
     T.corte('coz-larga').p(.9).g('coz-larga', 'o0', 1.1).p(.6)
-    T.f(M0, 0, .30); T.corte('coz-alarcon').g('coz-alarcon', 'o0', 1.0, .05).p(.85).f(A, 0, .45)  # ele bebe a mentira antes de dizer
+    T.f(M0, 0, .30); T.corte('coz-alarcon').g('coz-alarcon', 'o0', 1.0, .05).p(.85).f(A, 0, .45, sorri=.16, olhos=.3)  # ele bebe a mentira antes de dizer
     T.corte('coz-larga', -.15).f(M0, 1, .75, sorri=.4)
-    T.corte('coz-alarcon', -.35).f(A, 1, .30); T.corte('coz-larga', -.9).p(.35).f(M0, 2, .55)
-    T.corte('coz-alarcon', -.2).f(A, 2, .30); T.corte('coz-perto').p(.25).f(M0, 3, 1.0, sorri=.5).g('coz-perto', 'o0', 1.0, -.45)
-    T.som('fecho', .8).corte('med-aberto').p(2.3).corte('coz-alarcon', -.35).f(A, 3, .55)
-    T.corte('coz-perto', -.35).f(M0, 4, .55).corte('coz-alarcon', -.25).g('coz-alarcon', 'o0', 1.0, -.2).p(.45).f(A, 4, .40)
-    T.corte('coz-perto').p(1.35).f(M, 0, 1.5, sorri=.3)  # ela poderia dizer; ele também
+    T.corte('coz-alarcon', -.35).f(A, 1, .30, olhos=.25); T.g('coz-larga', 'cu', 1.4, -.7, .45).corte('coz-larga', -.9).p(.35).f(M0, 2, .55)
+    T.corte('coz-alarcon', -.2).f(A, 2, .30, sorri=.30); T.corte('coz-perto').p(.25).f(M0, 3, 1.0, sorri=.5).g('coz-perto', 'o0', 1.0, -.45)
+    T.som('fecho', .8).corte('med-aberto').p(2.3).g('coz-alarcon', 'cu', 2.2, -.7, .4).corte('coz-alarcon', -.35).f(A, 3, .55, sorri=.34)
+    T.corte('coz-perto', -.35).f(M0, 4, .55).corte('coz-alarcon', -.25).g('coz-alarcon', 'o0', 1.0, -.2).p(.45).f(A, 4, .40, amolece=.35, olhos=.35)
+    T.corte('coz-perto').g('coz-perto', 'du', 1.6, .2, .45).g('coz-perto', 'su', .5, 1.0, .18).p(1.35).f(M, 0, 1.5, sorri=.3)  # ela poderia dizer; ele também
     T.corte('coz-alarcon', -.95).p(.2).som('fecho', .8).corte('med-fechado').p(1.7)
-    T.corte('coz-larga').p(.55).f(M0, 5, 1.0).corte('coz-alarcon', -.45).g('coz-alarcon', 'o0', .9, .6).p(1.9)
+    T.corte('coz-larga').g('coz-larga', 'du', 2.4, .1, .4).p(.55).f(M0, 5, 1.0).corte('coz-alarcon', -.45).g('coz-alarcon', 'o0', .9, .6).g('coz-alarcon', 'du', 2.2, .3, .5).g('coz-alarcon', 't', .7, 1.15, .28).p(1.9)
     # a despedida fica nela: ele só existe na voz e no passo que manca
     T.corte('coz-perto').som('roupa', .8, .0).g('coz-perto', 'd', 1.6, .5, .45).p(1.1).som('passo', .5, -.75).som('passo2', .5, -.12).f(A, 5, .75, .8)
     T.f(M, 1, .30, sorri=.75); T.g('coz-perto', 'c', .9, -.3, .55).g('coz-perto', 'd', 6., .65, .75).som('passo', .46, .2).som('passo2', .42, .84).som('passo', .36, 1.42).som('passo2', .30, 2.06).som('passo', .22, 2.64).som('trinco', .5, 3.05).som('passo2', .12, 3.55)
@@ -62,46 +62,46 @@ def filme(F):
     T.corte('qg-larga').som('carimbo', .8, .35).p(1.5).f(H, 0, .22).f(R, 0, .30, .8).f(H, 1, .30).f(R, 1, 1.0, .8)  # o olhar sobe da ficha
     T.g('qg-larga', 'o0', 6., -.7).f(H, 2, .95)
     T.corte('qg-alarcon', -.7).som('passo', .5, -.55).som('passo2', .5, .1).som('passo', .5, .62).p(1.3)
-    T.corte('qg-henderson', -.05).g('qg-henderson', 'o0', 1.5, -.2).p(.1).f(H, 3, .30, seco=.4).corte('qg-alarcon', -.2).f(A, 6, .28)
-    T.corte('qg-henderson', -.1).f(H, 4, .30).corte('qg-alarcon', -.15).p(.35).f(A, 7, .85)
-    T.corte('qg-henderson', -.55).f(H, 5, .40).corte('qg-alarcon', -.2).f(A, 8, .75)
-    T.corte('qg-henderson', -.35).g('qg-henderson', 'o0', 1.4, -.1).f(H, 6, .55).corte('qg-alarcon', -.45).p(.45).f(A, 9, .40)
-    T.corte('qg-henderson', -.2).f(H, 7, .30).corte('qg-alarcon', -.1).f(A, 10, .8)
-    T.corte('qg-henderson', -.45).g('qg-henderson', 'o1', .9, -.1).f(H, 8, .5).corte('qg-alarcon', -.7).p(.3).g('qg-alarcon', 'o0', 3.0).p(.9)
+    T.corte('qg-henderson', -.05).g('qg-henderson', 'o0', 1.5, -.2).p(.1).f(H, 3, .30, seco=.4).corte('qg-alarcon', -.2).f(A, 6, .28, olhos=.2)
+    T.corte('qg-henderson', -.1).f(H, 4, .30).corte('qg-alarcon', -.15).p(.35).f(A, 7, .85, sorri=.10, olhos=.3)
+    T.corte('qg-henderson', -.55).f(H, 5, .40).corte('qg-alarcon', -.2).f(A, 8, .75, amolece=.25)
+    T.corte('qg-henderson', -.35).g('qg-henderson', 'o0', 1.4, -.1).f(H, 6, .55).corte('qg-alarcon', -.45).p(.45).f(A, 9, .40, amolece=.35, olhos=.4)
+    T.corte('qg-henderson', -.2).f(H, 7, .30).corte('qg-alarcon', -.1).f(A, 10, .8, sorri=.16)
+    T.corte('qg-henderson', -.45).g('qg-henderson', 'o1', .9, -.1).f(H, 8, .5).corte('qg-alarcon', -.7).p(.3).g('qg-alarcon', 'cu', 2.6, .2, .35).g('qg-alarcon', 'o0', 3.0).p(.9)
     T.corte('qg-larga', rosto='o0').p(2.0).corte('qg-henderson', -.0).f(H, 9, .55, seco=.3).corte('qg-alarcon', -.3).g('qg-alarcon', 'o0', 1.2, -.3).p(.3).f(A, 11, .75)
     # SeaMan
-    t = T.t; T.corte('qg-henderson', -.35).g('qg-henderson', 'o1', 2.4, .1).corte('bronze-seaman', 3.3).corte('qg-henderson', 7.6).f(H, 10, .85); T.corte('qg-alarcon', -.95).p(.35).f(A, 12, .50)
+    t = T.t; T.corte('qg-henderson', -.35).g('qg-henderson', 'o1', 2.4, .1).corte('bronze-seaman', 3.3).corte('qg-henderson', 7.6).f(H, 10, .85); T.corte('qg-alarcon', -.95).p(.35).f(A, 12, .50, olhos=.3)
     T.corte('qg-henderson', -.25, perto=1.16).f(H, 11, 1.1); T.corte('bronze-seaman', -.55).p(.8)
     # Fire Knight
     T.corte('qg-henderson', -.05).g('qg-henderson', 'o1', 1.6, .1).corte('bronze-knight', 3.1).corte('qg-henderson', 7.3).f(H, 12, .75); T.corte('qg-alarcon', -.6).p(.15).f(A, 13, .55)
-    T.corte('qg-henderson', -.3, perto=1.16).f(H, 13, .9).corte('qg-alarcon', -.7).p(.2).f(A, 14, .45)
+    T.corte('qg-henderson', -.3, perto=1.16).f(H, 13, .9).corte('qg-alarcon', -.7).p(.2).f(A, 14, .45, olhos=.25)
     T.corte('qg-henderson', -.2).g('qg-henderson', 't', .9, .1, .5).f(H, 14, .30).corte('qg-alarcon', -.15).f(A, 15, 1.0)
     # Commander Chad
     T.corte('qg-henderson', -.75).g('qg-henderson', 'o1', 1.6, .2).corte('bronze-chad', .5).f(H, 15, .45).corte('qg-alarcon', -.1).f(A, 16, .5)
-    T.corte('qg-henderson', -.25, perto=1.10).f(H, 16, 1.15, seco=.3).corte('bronze-chad', -.55).p(1.1).corte('qg-alarcon', -.2).f(A, 17, .45)
+    T.corte('qg-henderson', -.25, perto=1.10).f(H, 16, 1.15, seco=.3).corte('bronze-chad', -.55).p(1.1).corte('qg-alarcon', -.2).f(A, 17, .45, amolece=.35)
     T.corte('qg-henderson', -.2).f(H, 17, 1.2, amolece=.5).corte('qg-henderson', -.0).g('qg-henderson', 'o0', 2.2, -.2).f(H, 18, .8)
     T.corte('qg-larga', -.35).som('passo', .55).som('passo2', .55, .62).som('passo', .5, 1.12).som('passo2', .5, 1.74).som('passo', .45, 2.24).som('passo2', .4, 2.86).g('qg-larga', 'o0', 7., .9).p(2.9)  # o passo manco: ele ouve antes de lembrar
-    T.corte('qg-henderson').g('qg-henderson', 't', 1.2, .2, .6).p(1.5).f(H, 19, .45).corte('qg-alarcon', -.2).f(A, 18, 1.1)
-    T.corte('qg-henderson', -.8, perto=1.18).p(.4).f(H, 20, 1.0, .95).f(H, 21, .55).corte('qg-alarcon', -.3).f(A, 19, .7)
-    T.corte('qg-henderson', -.4, perto=1.18).f(H, 22, .45, seco=.4).corte('qg-alarcon', -.35, perto=1.16).f(A, 20, .7).corte('qg-henderson', -.35, perto=1.18).f(H, 23, .35).corte('qg-alarcon', -.15, perto=1.18).p(.3).f(A, 21, 1.0)
+    T.corte('qg-henderson').g('qg-henderson', 't', 1.2, .2, .45).g('qg-henderson', 'su', .9, .75, .30).g('qg-henderson', 'du', 1.0, 1.1, .22).p(1.5).f(H, 19, .45).corte('qg-alarcon', -.2).f(A, 18, 1.1)
+    T.corte('qg-henderson', -.8, perto=1.18).p(.4).g('qg-henderson', 'cu', 2.2, .3, .22).f(H, 20, 1.0, .95).f(H, 21, .55).corte('qg-alarcon', -.3).f(A, 19, .7)
+    T.corte('qg-henderson', -.4, perto=1.18).f(H, 22, .45, seco=.4).corte('qg-alarcon', -.35, perto=1.16).f(A, 20, .7, sorri=.12, olhos=.3).corte('qg-henderson', -.35, perto=1.18).f(H, 23, .35).corte('qg-alarcon', -.15, perto=1.18).p(.3).f(A, 21, 1.0)
     T.corte('qg-henderson', -.6, perto=1.20).p(1.5).g('qg-henderson', 'o0', 3., -.35).f(H, 24, .10).corte('carimbo').som('carimbo', .9, .47).p(1.55); q1 = T.t
 
     # ---------------- 3. o caminhão
-    c = T.t; T.corte('cam-alarcon', entra=.5).p(2.4).corte('cam-karl', -.4).p(.3).f(K0, 0, .55).corte('cam-alarcon', -.2).f(A, 22, .45)
-    T.corte('cam-karl', -.2).f(K0, 1, 1.5, sorri=.3).f(K0, 2, .40).corte('cam-alarcon', -.2).f(A, 23, .35).corte('cam-karl', -.1).f(K0, 3, 1.2, sorri=.2)
-    T.corte('cam-alarcon', -.95).f(A, 24, .55).corte('cam-karl', -.35).g('cam-karl', 'o0', 1.3, .5).f(K0, 4, .8).corte('cam-alarcon', -.45).p(.3).corte('cam-karl').f(K0, 5, .45)
-    T.corte('cam-alarcon', -.25).f(A, 25, .55).corte('cam-karl', -.3).g('cam-karl', 'o0', .9, -.2).f(K0, 6, 1.5).f(K0, 7, 1.9)  # a graça acaba aqui
-    T.corte('cam-alarcon', -.95).g('cam-alarcon', 'o0', 2., -.5).p(.5).som('fecho', .8).corte('med-aberto', frio=1).p(2.2)
-    T.corte('cam-karl', -.05).g('cam-karl', 'o0', 1.6, -.05).f(K, 0, .55, sorri=.5).corte('cam-alarcon', -.3).f(A, 26, .50).corte('cam-karl', -.2).f(K, 1, .35).corte('cam-alarcon', -.1).f(A, 27, .75)
-    T.corte('cam-karl', -.45).f(K, 2, .55, sorri=.5).corte('cam-alarcon', -.25).f(A, 28, 1.5, sorri=.3)
-    T.corte('cam-karl', -.6).f(K, 3, .55).corte('cam-alarcon', -.3).p(.55).f(A, 29, 1.2).corte('cam-karl', -.9).g('cam-karl', 'o0', 1.6, -.4).p(1.7)
+    c = T.t; T.corte('cam-alarcon', entra=.5).p(2.4).corte('cam-karl', -.4).p(.3).f(K0, 0, .55).corte('cam-alarcon', -.2).f(A, 22, .45, sorri=.22)
+    T.corte('cam-karl', -.2).f(K0, 1, 1.5, sorri=.3).f(K0, 2, .40).g('cam-alarcon', 'cu', 1.6, -.5, .4).corte('cam-alarcon', -.2).f(A, 23, .35, olhos=.35).corte('cam-karl', -.1).f(K0, 3, 1.2, sorri=.2)
+    T.corte('cam-alarcon', -.95).f(A, 24, .55, amolece=.2, olhos=.3).corte('cam-karl', -.35).g('cam-karl', 'o0', 1.3, .5).f(K0, 4, .8).corte('cam-alarcon', -.45).p(.3).corte('cam-karl').f(K0, 5, .45)
+    T.corte('cam-alarcon', -.25).f(A, 25, .55, sorri=.18).corte('cam-karl', -.3).g('cam-karl', 'o0', .9, -.2).f(K0, 6, 1.5).f(K0, 7, 1.9)  # a graça acaba aqui
+    T.corte('cam-alarcon', -.95).g('cam-alarcon', 'du', 1.8, -.9, .35).g('cam-alarcon', 'o0', 2., -.5).p(.5).som('fecho', .8).corte('med-aberto', frio=1).p(2.2)
+    T.corte('cam-karl', -.05).g('cam-karl', 'o0', 1.6, -.05).f(K, 0, .55, sorri=.5).corte('cam-alarcon', -.3).f(A, 26, .50, sorri=.38).corte('cam-karl', -.2).f(K, 1, .35).corte('cam-alarcon', -.1).f(A, 27, .75, sorri=.30)
+    T.corte('cam-karl', -.45).f(K, 2, .55, sorri=.5).corte('cam-alarcon', -.25).f(A, 28, 1.5, sorri=.46)
+    T.corte('cam-karl', -.6).f(K, 3, .55).corte('cam-alarcon', -.3).p(.55).f(A, 29, 1.2, dor=.30).corte('cam-karl', -.9).g('cam-karl', 'o0', 1.6, -.4).g('cam-karl', 'cu', 1.1, -.6, .4).g('cam-karl', 'du', 2.4, .2, .5).p(1.7)
     T.som('fecho', .8).corte('med-fechado', frio=1).p(1.3).corte('cam-karl').som('freio', .5, .2).p(1.6); cf = T.t
 
     # ---------------- 4. o pátio
-    y = T.t; T.corte('arma').som('mao', .5, .9).p(2.2).corte('pat-karl', -.0).p(.5).f(K, 5, .9, sorri=.2).corte('pat-alarcon', -.6).g('pat-alarcon', 'o0', 1.1, -.4).p(.9)
-    T.corte('pat-karl', -.05).f(K, 6, .45).corte('pat-alarcon', -.2).g('pat-alarcon', 'o0', 1.6, -.1).f(A, 30, .7).corte('pat-karl', -.35).f(K, 7, 1.3)
-    T.corte('pat-alarcon', -.6).p(.4).som('stg', 1.).g('pat-alarcon', 'b2', .06, .02).p(.62).som('stg2', 1.).g('pat-alarcon', 'b2', .05, .02).p(1.75).som('stg3', 1.).p(1.6)  # dois, pausa, um
-    T.f(A, 31, .60).corte('pat-karl', -.25).f(K, 8, 1.1, sorri=.4)
+    y = T.t; T.corte('arma').som('mao', .5, .78).p(2.2).corte('pat-karl', -.0).p(.5).f(K, 5, .9, sorri=.2).corte('pat-alarcon', -.6).g('pat-alarcon', 'o0', 1.1, -.4).p(.9)
+    T.corte('pat-karl', -.05).f(K, 6, .45).corte('pat-alarcon', -.2).g('pat-alarcon', 'o0', 1.6, -.1).f(A, 30, .7, amolece=.2).corte('pat-karl', -.35).f(K, 7, 1.3).corte('maos-arma', -2.05).som('mao', .4, -1.85)
+    T.corte('pat-alarcon', -.10).p(.4).som('stg', 1.).g('pat-alarcon', 'b2', .06, .02).p(.62).som('stg2', 1.).g('pat-alarcon', 'b2', .05, .02).p(1.75).som('stg3', 1.).p(1.6)  # dois, pausa, um
+    T.f(A, 31, .60, ergue=.18, olhos=.3).corte('pat-karl', -.25).f(K, 8, 1.1, sorri=.4)
     T.corte('pat-alarcon', -.45).f(H, 25, .55, .55).corte('pat-karl', -.9).p(.3).f(K, 9, 1.3).f(K, 10, .7, sorri=.4).corte('pat-alarcon', -.4).p(1.9); yf = T.t
 
     # ---------------- 5. o rádio

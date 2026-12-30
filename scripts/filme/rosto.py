@@ -55,6 +55,18 @@ class Tomada:
             else:
                 s.base = q
 
+    def expressao(s, C):
+        """Força de cada expressão ponto a ponto: a metade de cima e a de baixo do rosto separadas, e um lado um pouco mais que o outro."""
+        if not hasattr(s, 'm_cima'):
+            h, w = s.base.shape[:2]; X0, Y0, X1, Y1 = s.info.get('boca_caixa') or (s.olho[0], s.olho[1] + 90, s.olho[0] + s.ol['0'].shape[1], s.olho[1] + 160); oy = s.olho[1] + s.ol['0'].shape[0] / 2; by = (Y0 + Y1) / 2; cx = (X0 + X1) / 2 * .5 + (s.olho[0] + s.ol['0'].shape[1] / 2) * .5; e = s.ol['0'].shape[1] * .22
+            u = np.clip((np.arange(h, dtype=np.float32) - oy - .22 * (by - oy)) / (.42 * (by - oy)), 0, 1); u = 1 - u * u * (3 - 2 * u); s.m_cima = np.repeat(u[:, None], w, 1); s.m_lado = np.tanh((np.arange(w, dtype=np.float32) - cx) / e)[None]
+        r = {}
+        for n in s.res:
+            a, b = C[n], C.get(n + 'u', C[n])
+            if max(a, b) > .01:
+                r[n] = ((s.m_cima * (b - a) + a) * (1 + s.m_lado * C.get('torto', 0.) * (.5 if n in 'sd' else 1.))).astype(np.float32)
+        return r
+
     def olhos(s, C):
         """Mistura só entre passos vizinhos do caminho do olho e da pálpebra."""
         g = C['olhar']; k = max(g, key=g.get) if g else 0; u = g.get(k, 0) if g else 0; tem = f'g{k}{NG}' in s.ol; u = min(1., u) * NG if tem else 0; u = max(u, min(C['micro'], NG)) if f'g{k}1' in s.ol else 0; b = min(1., C['b']); i = min(NG - 1, int(u)); a = u - i; nome = lambda j: f'g{k}{j}' if j else '0'; aberto = s.ol[nome(i)] * (1 - a) + s.ol[nome(i + 1)] * a if a > .01 else s.ol[nome(i)]
@@ -82,9 +94,9 @@ class Tomada:
         for n, v in (('c_nod', (C['nod'] + seg) / 4.), ('c_vira', C['vira'] / 4.), ('c_tomba', C['tomba'] / 4.), ('t_frente', C['frente']), ('t_lado', C['lado']), ('t_vira', C['corpo']), ('t_ar', C['ar']), ('t_ombro', C['ombro'])):
             if abs(v) > .002:
                 F += s.f[n] * v
-        E = np.zeros_like(F); expr = {n: C[n] for n in s.res if C[n] > .01}
+        E = np.zeros_like(F); expr = s.expressao(C)
         for n, v in expr.items():
-            E += s.f['e_' + n] * v
+            E += s.f['e_' + n] * v[..., None]
         def desfaz(F, x, y, n=3):
             a, b = x, y
             for _ in range(n):
@@ -92,8 +104,11 @@ class Tomada:
             return a, b
         x1, y1 = desfaz(F, px, py); x0, y0 = desfaz(E, x1, y1, 3) if expr else (x1, y1); aberta = min(1., est[0] * 2.5) if est else 0.; R = s.base.copy(); dif = np.zeros_like(R)
         for n, v in expr.items():
-            a, b, q = s.res[n]; dif[b:b + q.shape[0], a:a + q.shape[1]] += q * v
-        a, b = s.olho; o = s.olhos(C); hh, ww = o.shape[:2]; calma = 1 - .75 * max(min(1, C['b']), max(C['olhar'].values(), default=0)); dif[b:b + hh, a:a + ww] *= 1 - (1 - calma) * s.mo; R[b:b + hh, a:a + ww] += (o - R[b:b + hh, a:a + ww]) * s.mo; R += dif; im = pega(R, x0, y0, i=cv2.INTER_CUBIC)
+            a, b, q = s.res[n]; dif[b:b + q.shape[0], a:a + q.shape[1]] += q * v[b:b + q.shape[0], a:a + q.shape[1], None]
+        a, b = s.olho; o = s.olhos(C)
+        if abs(C.get('b2', C['b']) - C['b']) > .01:
+            o2 = s.olhos({**C, 'b': C['b2']}); x_ = np.clip((np.arange(o.shape[1], dtype=np.float32) / o.shape[1] - .44) / .12, 0, 1)[None, :, None]; o = o * (1 - x_) + o2 * x_
+        hh, ww = o.shape[:2]; calma = 1 - .75 * max(min(1, C['b']), max(C['olhar'].values(), default=0)); dif[b:b + hh, a:a + ww] *= 1 - (1 - calma) * s.mo; R[b:b + hh, a:a + ww] += (o - R[b:b + hh, a:a + ww]) * s.mo; R += dif; im = pega(R, x0, y0, i=cv2.INTER_CUBIC)
         W = s.pesos_boca(est) if est and hasattr(s, 'bo') else None
         if W and not (len(W) == 1 and 'm0n' in W):
             X0, Y0, X1, Y1 = s.bc; d = (x0 > X0 - 1) & (x0 < X1) & (y0 > Y0 - 1) & (y0 < Y1); li, co = np.where(d.any(1))[0], np.where(d.any(0))[0]

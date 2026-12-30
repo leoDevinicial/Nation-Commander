@@ -7,9 +7,12 @@ from scipy.signal import find_peaks
 
 HZ = 96
 NG = 7
-JEITO = {  # como cada um é: (quanto a cabeça mexe, inclinação de base, respiração, pisca a cada ... s, rosto em repouso)
-    'amanda': dict(cabeca=1.0, tomba=1.6, ar=1.0, pisca=3.2, base={'d': .10}), 'alarcon': dict(cabeca=.75, tomba=-.6, ar=1.1, pisca=3.8, base={'t': .06, 'd': .06}),
-    'henderson': dict(cabeca=.62, tomba=.4, ar=.9, pisca=4.6, base={'t': .10}), 'karl': dict(cabeca=1.35, tomba=1.0, ar=1.0, pisca=2.8, base={}), 'wufei': dict(cabeca=.9, tomba=.5, ar=.9, pisca=3.2, base={'d': .05})}
+# Como cada um é. cabeca: quanto mexe; tomba: inclinação de base; ar: respiração; pisca: a cada tantos segundos; base: rosto em repouso ('cu' = só os olhos do sorriso, 'du' = só a testa da tristeza);
+# torto: para que lado e quanto a expressão nasce torta; acena: quanto responde com a cabeça ao escutar; foge: quanto desvia o olhar ao pensar; some: pressa com que a expressão vai embora
+JEITO = {
+    'amanda': dict(cabeca=1.0, tomba=1.6, ar=1.0, pisca=3.4, base={'cu': .10, 'du': .08}, torto=.16, acena=.7, foge=.8, some=2.2), 'alarcon': dict(cabeca=.78, tomba=-.6, ar=1.1, pisca=3.9, base={'tu': .03, 'cu': .13, 'c': .03, 'du': .06}, torto=-.34, acena=.8, foge=1., some=2.),
+    'henderson': dict(cabeca=.58, tomba=.4, ar=.9, pisca=4.9, base={'tu': .10}, torto=.30, acena=.12, foge=.35, some=3.4), 'karl': dict(cabeca=1.35, tomba=1.0, ar=1.05, pisca=2.7, base={}, torto=.42, acena=.9, foge=1.2, some=3.), 'wufei': dict(cabeca=.95, tomba=.5, ar=.95, pisca=3.1, base={'du': .05}, torto=-.12, acena=1., foge=.7, some=3.)}
+CARAS = ('s', 't', 'c', 'd', 'su', 'tu', 'cu', 'du')
 
 
 def arranco(t, t0, dur):
@@ -19,9 +22,17 @@ def arranco(t, t0, dur):
 
 def mola(alvo, w, z=1., x0=None):
     """Segue o alvo como massa presa por mola: `w` a pressa (rad/s), `z` < 1 passa um pouco e volta."""
-    x = float(alvo[0] if x0 is None else x0); v = 0.; r = np.empty(len(alvo)); d = 1 / HZ
+    x = float(alvo[0] if x0 is None else x0); v = 0.; r = np.empty(len(alvo)); d = 1 / HZ; W = np.broadcast_to(np.asarray(w, float), (len(alvo),)).tolist()
     for i, a in enumerate(alvo):
-        v += (w * w * (a - x) - 2 * z * w * v) * d; x += v * d; r[i] = x
+        w = W[i]; v += (w * w * (a - x) - 2 * z * w * v) * d; x += v * d; r[i] = x
+    return r
+
+
+def nasce(alvo, sobe, some):
+    """Expressão: nasce numa pressa e se desfaz noutra, bem mais devagar; nunca liga nem desliga."""
+    x, y = float(alvo[0]), float(alvo[0]); r = np.empty(len(alvo)); d = 1 / HZ
+    for i, a in enumerate(alvo):
+        w = sobe if a > x else some; x += (a - x) * w * d; y += (x - y) * w * 1.6 * d; r[i] = y
     return r
 
 
@@ -47,7 +58,15 @@ class Atuacao:
         olhar = {}
         for q0, _, pose, dur, fo, so, de in gest:
             if pose[0] == 'o' and pose[1:].isdigit():
-                k = int(pose[1]); g = olhar.setdefault(k, np.zeros(n)); g[:] = np.maximum(g, fo * arranco(t, q0, .27) * (1 - arranco(t, q0 + dur, .25)))
+                k = int(pose[1]); g = olhar.setdefault(k, np.zeros(n)); g[:] = np.maximum(g, fo * arranco(t, q0, .26 + .12 * fo) * (1 - arranco(t, q0 + dur, .24 + .12 * fo)))
+        outros = [(a, a + F[v]['falas'][i]['fim'] - F[v]['falas'][i]['ini']) for a, v, i, _, k in T.falas if dono.get(v, v) != quem]; preso = [(g[0] - .5, g[0] + g[3] + .6) for g in gest if g[2][0] == 'o' and g[2] != 'ombro'] + [(g[0], g[0] + g[3]) for g in gest if g[2] == 'fixo']; solto = lambda a, d: not any(a < y and a + d > x for x, y in preso)
+        # quem procura a palavra tira o olho do outro um instante; quem escuta também descansa o olhar, menos
+        if olhar or tom in ('cam-alarcon', 'cam-karl'):
+            g = olhar.setdefault(min(olhar) if olhar else 0, np.zeros(n))
+            for a, p, m_ in sorted([(a + r.uniform(-.35, .10), .42, .34) for a, d, _, _ in falas if d['fim'] - d['ini'] > .7] + [(a + (b_ - a) * r.uniform(.3, .8), .20, .22) for a, b_ in outros if b_ - a > 1.2]):
+                d = r.uniform(.35, 1.0)
+                if r.random() < p * J['foge'] and solto(a, d):
+                    f = m_ * r.uniform(.55, 1.15); g[:] = np.maximum(g, f * arranco(t, a, .16 + .2 * f) * (1 - arranco(t, a + d, .15 + .2 * f)))
         micro = np.zeros(n); q = 0.
         while q < T.fim:  # o olho parado não é parado: pequenos saltos entre um olho e outro de quem está à frente
             d = r.uniform(.5, 1.9); micro[int(q * HZ):int((q + d) * HZ)] = r.choice([0, 0, .35, .7, .9]) * r.random(); q += d
@@ -56,29 +75,36 @@ class Atuacao:
         P = []; q = r.uniform(.6, 2.); fixo = [(g[0], g[0] + g[3]) for g in gest if g[2] == 'fixo']
         while q < T.fim:
             P.append((q, 1.)); q += max(.7, r.gamma(4., J['pisca'] / 4.)); r.random() < .10 and P.append((q - .3 + .02, .9))
-        P += [(a + d['fim'] - d['ini'] + r.uniform(.05, .25), 1.) for a, d, _, _ in falas if r.random() < .5] + [(g[0] + .02, .85) for g in gest if g[2][0] == 'o' and g[2] != 'ombro' and r.random() < .6] + [(g[0], g[4]) for g in gest if g[2][0] == 'b']; b = np.zeros(n); ult = -9
+        P += [(a + d['fim'] - d['ini'] + r.uniform(.05, .25), 1.) for a, d, _, _ in falas if r.random() < .5] + [(b_ + r.uniform(.0, .3), 1.) for a, b_ in outros if r.random() < .28] + [(g[0] + .02, .85) for g in gest if g[2][0] == 'o' and g[2] != 'ombro' and r.random() < .6] + [(g[0], g[4]) for g in gest if g[2][0] == 'b']; b = np.zeros(n); ult = -9
         for a, f in sorted(P):
             if a - ult < .42 or any(x - .1 < a < y for x, y in fixo):
                 continue
-            ult = a; u = t - a; b = np.maximum(b, f * np.where(u < .10, arranco(t, a, .10), 1 - arranco(t, a + .125, .22)))
-        s.c['b'] = b
+            ult = a; u = t - a; lenta = r.random() < .13; fe, ab = r.uniform(.080, .115) * (1.5 if lenta else 1), r.uniform(.17, .29) * (1.6 if lenta else 1); b = np.maximum(b, f * np.where(u < fe, arranco(t, a, fe), 1 - arranco(t, a + fe + (.06 if lenta else .02), ab)))
+        s.c['b'] = b; s.c['b2'] = np.concatenate([[0.], b[:-1]]) * .985  # um olho chega um nada depois do outro
         # ---- expressão: começa 0,2 s antes da palavra e demora a ir embora
-        for x in 'stcd':
-            alvo = np.full(n, J['base'].get(x, 0.)); s.c[x] = alvo
-        def soma(x, a, b_, f):
-            s.c[x][(t >= a) & (t < b_)] = np.maximum(s.c[x][(t >= a) & (t < b_)], 0) + f
+        # 's' 't' 'c' 'd' movem a boca e a bochecha; com 'u', a testa e os olhos: sorriso de olho, testa triste e canto de boca andam separados, como na gente
+        for x in CARAS:
+            s.c[x] = np.full(n, J['base'].get(x, 0.))
+        def soma(x, a, b_, f, u=1., antes=.10):
+            for y_, g_, q_ in ((x, f, 0.), (x + 'u', f * u, antes)):  # o olho começa antes da boca
+                m = (t >= a - q_) & (t < b_ + q_); s.c[y_][m] = np.maximum(s.c[y_][m], 0) + g_
         for a, d, _, k in falas:
-            fim = a + d['fim'] - d['ini']
-            for chave, x, f in (('sorri', 'c', 1.), ('seco', 't', .8), ('amolece', 'd', .8), ('dor', 'd', 1.), ('ergue', 's', 1.), ('duro', 't', 1.)):
-                k.get(chave) and soma(x, a - .28, fim + (.55 if chave != 'seco' else .2), k[chave] * f)
+            fim = a + d['fim'] - d['ini']; dv = r.uniform(.8, 1.15)
+            for chave, x, f, u in (('sorri', 'c', 1., 1.15), ('seco', 't', .8, 1.), ('amolece', 'd', .55, 1.3), ('dor', 'd', .9, 1.15), ('ergue', 's', 1., 1.), ('duro', 't', 1., 1.), ('olhos', 'c', .25, 3.)):
+                k.get(chave) and soma(x, a - .28 * dv, fim + (.55 if chave != 'seco' else .2) * dv, k[chave] * f, u)
         for q0, _, pose, dur, fo, so, de in gest:
-            if pose in ('s', 't', 'c', 'd'):
-                soma(pose, q0, q0 + dur, fo)
-        for i in picos:  # a sobrancelha marca a palavra forte, uma em cada três
+            if pose in CARAS:
+                soma(pose[0], q0, q0 + dur, fo) if len(pose) == 1 else s.c[pose].__setitem__((t >= q0) & (t < q0 + dur), fo)
+        for i in picos:  # a sobrancelha marca a palavra forte, uma em cada quatro
+            if r.random() < .26:
+                j = max(0, i - int(.06 * HZ)); s.c['su'][j:j + int(.26 * HZ)] += .36 * r.uniform(.4, 1.) * min(1.2, J['cabeca'])
+        for a, b_ in outros:  # escutar: a atenção mexe pouco e atrasada, e nem sempre
             if r.random() < .34:
-                j = max(0, i - int(.06 * HZ)); s.c['s'][j:j + int(.26 * HZ)] += .34 * r.uniform(.5, 1.)
-        for x, w in (('s', 13.), ('t', 9.), ('c', 6.5), ('d', 5.)):
-            s.c[x] = np.clip(mola(s.c[x], w, 1.) + .035 * ruido(t, semente(tom + x), 1.6), 0, 1.1)
+                j = a + (b_ - a) * r.uniform(.35, 1.) + r.uniform(.15, .45); y_, f = [('su', .22), ('tu', .20), ('du', .24), ('t', .0)][r.integers(0, 4)]; m = (t >= j) & (t < j + r.uniform(.5, 1.3)); s.c[y_][m] += f * r.uniform(.5, 1.)
+        for x, w, v in (('s', 13., 4.5), ('t', 8., 2.6), ('c', 5.2, J['some']), ('d', 4., 1.7)):
+            for y_ in (x, x + 'u'):
+                s.c[y_] = np.clip(nasce(s.c[y_], w, v) + .030 * ruido(t, semente(tom + y_), 1.6), 0, 1.1)
+        s.c['torto'] = J['torto'] + .16 * ruido(t, semente(tom) % 83, .5)
         # ---- cabeça: postura nova a cada frase, batida na sílaba forte, e vai atrás dos olhos
         nod, vira, tomba = np.zeros(n), np.zeros(n), np.full(n, J['tomba']); q = 0.; marcos = sorted([(a - .15, 1.) for a, *_ in falas] + [(a + (d['fim'] - d['ini']) * .55, .7) for a, d, *_ in falas if d['fim'] - d['ini'] > 2.4]); i = 0
         while q < T.fim:
@@ -87,7 +113,15 @@ class Atuacao:
             m = (t >= q0) & (t < q0 + dur)
             if pose in ('nod', 'vira', 'tomba'):
                 {'nod': nod, 'vira': vira, 'tomba': tomba}[pose][m] = fo
-        nod, vira, tomba = mola(nod, 5.2, .92), mola(vira, 4.6, .95), mola(tomba, 3.8, 1.); bat = np.zeros(n)
+        pr = np.ones(n); q = 0.
+        while q < T.fim:  # cada mudança tem a sua velocidade: umas decididas, outras arrastadas
+            d = r.uniform(1.2, 4.); pr[int(q * HZ):int((q + d) * HZ)] = r.uniform(.62, 1.3); q += d
+        pr = gaussian_filter1d(pr, .2 * HZ); quieta = gaussian_filter1d((ruido(t, semente(tom) % 61, .45) > .05).astype(float), .5 * HZ) * .55 + .45  # há trechos de quase nenhum movimento
+        nod, vira, tomba = mola(nod * quieta, 5.0 * pr, .90), mola(vira * quieta, 4.4 * pr, .93), mola(J['tomba'] + (tomba - J['tomba']) * quieta, 3.6 * pr, 1.); bat = np.zeros(n); sim = np.zeros(n)
+        for a, b_ in outros:
+            if r.random() < .30 * J['acena']:
+                j = b_ - r.uniform(0, .5) if b_ - a > 1. else b_ + r.uniform(.1, .4); m = (t >= j) & (t < j + r.uniform(.22, .34)); sim[m] = r.uniform(1.2, 2.4)
+        nod += mola(sim, 7.5, .72)
         for i in picos:
             j = slice(i - 2, i + int(.10 * HZ)); bat[max(0, i - 2):j.stop] += r.uniform(.5, 1.5) * J['cabeca']
         nod += mola(bat, 13., .8) * 1.5; desce = {}
@@ -96,7 +130,10 @@ class Atuacao:
                 a = np.zeros(n); a[(t >= q0 + .07) & (t < q0 + dur + .05)] = fo; desce[int(pose[1])] = desce.get(int(pose[1]), 0) + a
         s.segue = {k: mola(a, 6.2, .95) for k, a in desce.items()}; s.c['nod'], s.c['vira'], s.c['tomba'] = nod + .35 * ruido(t, 3, 2.1), vira + .4 * ruido(t, 4, 1.7), tomba + .3 * ruido(t, 5, 1.5)
         # ---- tronco: respira, e puxa o ar antes de cada fala
-        fase = np.cumsum(np.full(n, .235 * J['ar'] / HZ)) + .02 * np.sin(t * .7); u = fase % 1; ar = np.where(u < .38, arranco(u, 0, .38), 1 - arranco(u, .42, .58)) * (1 - .7 * np.clip(frase * 2, 0, 1)); puxa = np.zeros(n)
+        ar = np.zeros(n); q = -r.uniform(0, 3.)
+        while q < T.fim:  # cada fôlego tem a sua duração, a sua fundura e a sua pausa; de vez em quando, um mais fundo
+            d = 4.1 / J['ar'] * r.lognormal(0, .16); fu = r.uniform(.65, 1.05) * (1.45 if r.random() < .07 else 1); i_, x_ = d * r.uniform(.32, .40), d * r.uniform(.44, .52); ar = np.maximum(ar, fu * arranco(t, q, i_) * (1 - arranco(t, q + i_ + .04 * d, x_))); q += d
+        ar = ar * (1 - .7 * np.clip(frase * 2, 0, 1)); puxa = np.zeros(n)
         for a, d, *_ in falas:
             puxa[(t > a - .42) & (t < a - .04)] = .75 + .25 * min(1, (d['fim'] - d['ini']) / 3)
         s.c['ar'] = gaussian_filter1d(ar, .08 * HZ) * .85 + mola(puxa, 7., 1.); fr, la, tv, om = np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
@@ -105,7 +142,10 @@ class Atuacao:
             for nome, v in (('frente', fr), ('lado', la), ('corpo', tv), ('ombro', om)):
                 if pose == nome:
                     v[m] = fo
-        s.c['frente'], s.c['lado'], s.c['corpo'] = mola(fr, 3., 1.) + .16 * ruido(t, 6 + semente(tom) % 9, 1.3) + .22 * gaussian_filter1d(frase, .3 * HZ), mola(la, 2.8, 1.) + .30 * ruido(t, 8 + semente(tom) % 7, 1.), mola(tv, 3., 1.) + .22 * ruido(t, 9 + semente(tom) % 5, .9); s.c['ombro'] = mola(om, 8., .9)
+        q = r.uniform(3., 8.)
+        while q < T.fim:  # de tempos em tempos o peso troca de lado: o tronco vai, o ombro acompanha, a cabeça compensa
+            d = r.uniform(3.5, 9.); m = (t >= q) & (t < q + d); la[m] += r.normal(0, .42) * J['cabeca']; fr[m] += r.normal(0, .26); tv[m & (t > q + .12)] += r.normal(0, .30); om[(t >= q + .05) & (t < q + .5)] += r.uniform(.05, .22); q += d + r.uniform(1., 5.)
+        s.c['frente'], s.c['lado'], s.c['corpo'] = mola(fr, 3., 1.) + .16 * ruido(t, 6 + semente(tom) % 9, 1.3) + .22 * gaussian_filter1d(frase, .3 * HZ), mola(la, 2.8, 1.) + .30 * ruido(t, 8 + semente(tom) % 7, 1.), mola(tv, 3., 1.) + .22 * ruido(t, 9 + semente(tom) % 5, .9); s.c['ombro'] = mola(om, 8., .9); s.c['tomba'] -= .55 * np.concatenate([np.zeros(12), s.c['lado'][:-12]]); s.c['nod'] -= .35 * np.concatenate([np.zeros(9), s.c['frente'][:-9]]); s.c['vira'] -= .30 * np.concatenate([np.zeros(10), s.c['corpo'][:-10]]); s.c['nod'] -= .30 * s.c['ar']  # o pescoço segura o rosto quando o tronco anda e quando o peito enche
 
     def em(s, t):
         x = t * HZ; i = int(x); u = x - i; f = lambda a: float(a[i] * (1 - u) + a[i + 1] * u); r = {k: f(a) for k, a in s.c.items()}; r['olhar'] = {k: f(a) for k, a in s.olhar.items()}; r['segue'] = {k: f(a) for k, a in s.segue.items()}; r['micro'] = f(s.micro); return r

@@ -9,6 +9,12 @@ from pessoa import F, VT, folhas, forma, malha, pele_mat
 DEDOS = ('index', 'middle', 'ring', 'pinky')
 
 
+
+def bloco(P, c, eixos, meio, r):
+    """Distância (negativa dentro) a um bloco de quinas arredondadas: centro, eixos em linhas, meias medidas e raio."""
+    q = np.abs((P - np.array(c)) @ np.array(eixos, float).T) - (np.array(meio) - r); return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - r
+
+
 class Mao:
     def __init__(s, quem, lado='r', px=2048):
         s.X = forma(ELENCO[quem]); s.E = Esqueleto(s.X); s.l = lado; E, l = s.E, lado; a, b = E.a, E.b; s.pulso = a['hand_' + l]; fr = un(a['middle_01_' + l] - s.pulso); lat = un(a['index_01_' + l] - a['pinky_01_' + l]); n = np.cross(fr, lat); n = un(n * (-1 if l == 'r' else 1)); lat = un(lat - fr * (lat @ fr)); s.base = np.stack([fr, lat, n], 1)  # dedos, lado do indicador, palma
@@ -18,6 +24,7 @@ class Mao:
                 o = f'{d}_{k}_{l}'; s.eixo[o] = un(np.cross(un(b[o] - a[o]), n))
             f_ = lambda k: (lambda j: un(j - n * (j @ n)))(un(b[k] - a[k])); j, w_ = f_(f'{d}_01_{l}'), f_(f'middle_01_{l}'); s.junta[d] = np.degrees(np.arctan2(np.cross(j, w_) @ n, j @ w_))
         t = un(b['thumb_02_' + l] - a['thumb_01_' + l]); s.eixo['polegar'] = un(np.cross(t, n)); s.eixo['fecha'] = un(np.cross(t, -lat)); i = [E.nomes.index(k) for k in E.nomes if k.endswith('_' + l) and k.split('_')[0] in ('hand', 'thumb', *DEDOS, 'lowerarm')]; w = E.W[:, i].sum(1); longe = (s.X - s.pulso) @ s.braco; s.fs = [f for f in F['body'] if min(w[j] for j, _ in f) > .55 and max(longe[j] for j, _ in f) < 1.35]; s.ids = np.array(sorted({j for f in s.fs for j, _ in f})); s.quem, s.px = quem, px; s._apara(quem != 'amanda')
+        s.esc = min(1., .1075 * np.ptp(s.X[:, 1]) / np.linalg.norm(b['middle_03_' + l] - s.pulso))  # a mão humana tem perto de 10,8% da altura: nenhuma passa disso
 
     def monta(s, mat=None):
         if mat is None:
@@ -90,18 +97,39 @@ class Mao:
         g['thumb_01_' + l] = rot(s.eixo['polegar'], polegar[0]) @ rot(s.eixo['fecha'], polegar[1]); g['thumb_02_' + l] = rot(s.eixo['fecha'], polegar[2]); g['thumb_03_' + l] = rot(s.eixo['fecha'], polegar[3])
         d = un(np.array(dedos, float)); p = np.array(palma, float); p = un(p - d * (p @ d)); R = np.stack([d, np.cross(p, d) * mao, p], 1) @ s.base.T
         # o antebraço gira no pulso; a mão é quem manda
-        a = s.pulso; gb = rot(s.base[:, 1], pulso[0]) @ rot(s.base[:, 2], pulso[1]); M = E.matrizes(g); W = E.W[s.ids]; wb = W[:, E.nomes.index('lowerarm_' + l)][:, None]; Z = E.pele(M, s.X[s.ids], W) - a; Z = Z * (1 - wb) + (Z @ gb.T) * wb; s.R, s.t, s.gb = R, np.array(onde, float), gb; return Z @ R.T + s.t
+        a = s.pulso; gb = rot(s.base[:, 1], pulso[0]) @ rot(s.base[:, 2], pulso[1]); M = E.matrizes(g); W = E.W[s.ids]; wb = W[:, E.nomes.index('lowerarm_' + l)][:, None]; Z = E.pele(M, s.X[s.ids], W) - a; Z = Z * (1 - wb) + (Z @ gb.T) * wb; Z = Z * s.esc; s.R, s.t, s.gb = R, np.array(onde, float), gb; return Z @ R.T + s.t
 
     def poe(s, *a, **k):
         P = s.pose(*a, **k); s.chave.data.foreach_set('co', P.astype(np.float32).ravel()); s.o.data.update()
         for o, V in s.V:
-            Z = (V - s.pulso) @ s.gb.T @ s.R.T + s.t; o.data.vertices.foreach_set('co', Z.astype(np.float32).ravel()); o.data.update()
+            Z = (V - s.pulso) @ s.gb.T @ s.R.T * s.esc + s.t; o.data.vertices.foreach_set('co', Z.astype(np.float32).ravel()); o.data.update()
         return P
 
-    def agarra(s, fora, aberta, fechada, polegar, **k):
+    def braco_para(s, dedos, palma, alvo, dobra=(-38, 38), desvio=(-26, 26)):
+        """A (dobra, desvio) do pulso que leva o antebraço para a direção `alvo`, dentro do que um pulso faz."""
+        s.pose((0, 0, 0), dedos, palma, 0. * np.ones(3)); alvo = un(np.array(alvo, float)); m = (-9, None)
+        for x in np.linspace(*dobra, 39):
+            for y in np.linspace(*desvio, 27):
+                v = (s.R @ rot(s.base[:, 1], x) @ rot(s.base[:, 2], y) @ s.braco) @ alvo - 2e-5 * (x * x + y * y)
+                if v > m[0]:
+                    m = (v, (float(x), float(y)))
+        return m[1]
+
+    def encosta(s, fora, onde, rumo, dobra, polegar, passo=.01, aperta=.012, sem=('thumb', *DEDOS), **k):
+        """Traz a mão aberta de longe, na direção `rumo`, até a palma encostar (a carne cede `aperta`)."""
+        p = np.array(onde, float) - np.array(rumo, float) * .5; vale = s.E.W[s.ids][:, [i for i, o in enumerate(s.E.nomes) if o.split('_')[0] in sem]].sum(1) < .3
+        for _ in range(120):
+            if fora(s.pose(p, dobra=dobra, polegar=polegar, **k))[vale].min() < -aperta:
+                break
+            p = p + np.array(rumo, float) * passo
+        return p
+
+    def agarra(s, fora, aberta, fechada, polegar, livre=(), **k):
         """Fecha junta por junta até a pele encostar. `fora(P)`: folga de cada ponto até o objeto (negativa: entrou). Devolve a dobra por dedo e o polegar."""
-        D = {d: list(aberta) for d in DEDOS}; T = list(polegar[0]); W = s.E.W[s.ids]; dono = lambda d, a: W[:, [s.E.nomes.index(f'{d}_{q}_{s.l}') for q in ('01', '02', '03')[a:]]].sum(1) > .5
+        D = {d: list(aberta[d] if isinstance(aberta, dict) else aberta) for d in DEDOS}; T = list(polegar[0]); W = s.E.W[s.ids]; dono = lambda d, a: W[:, [s.E.nomes.index(f'{d}_{q}_{s.l}') for q in ('01', '02', '03')[a:]]].sum(1) > .5
         for d in DEDOS:
+            if d in livre:
+                continue
             for a in range(3):
                 I = dono(d, a); q0 = D[d][a]
                 for q in np.arange(q0, fechada[a] + .1, 3.):
@@ -116,6 +144,36 @@ class Mao:
                 if fora(s.pose(dobra=D, polegar=T, **k)[I]).min() < 0:
                     T[a] = v; break
         return {d: np.array(v) for d, v in D.items()}, np.array(T, float)
+
+    def molda(s, fora, inicio, polegar, alvo=None, livre=(), **k):
+        """Assenta os dedos no objeto como a mão faz: cada falange procura encostar, sem entrar, com as juntas perto da proporção natural (a ponta dobra ~0,6 da do meio).
+        `alvo`: onde a polpa do polegar deve ficar. Devolve (dobra por dedo, polegar)."""
+        from scipy.optimize import minimize
+        W = s.E.W[s.ids]; D = {d: np.array(inicio[d] if isinstance(inicio, dict) else inicio, float) for d in DEDOS}; T = np.array(polegar, float); parte = lambda o: W[:, s.E.nomes.index(f'{o}_{s.l}')] > .5; lim = lambda x, a, b: np.sum(np.clip(a - x, 0, None) ** 2 + np.clip(x - b, 0, None) ** 2)
+        def custo(q, I):
+            c = 0.
+            for i, p in zip(I, (.5, 1., 1.)):
+                m = q[i].min(); c += p * min(abs(m), .5) + 14 * max(0, -m - .006) + (4 * abs(m) if m < 0 else 0)
+            return c
+        for d in DEDOS:
+            if d in livre:
+                continue
+            I = [parte(f'{d}_{q}') for q in ('01', '02', '03')]; m = None
+            for x0 in ((25., 40., 24.), (55., 60., 36.), (70., 30., 20.)):
+                def f(x):
+                    D[d] = x; return custo(fora(s.pose(dobra=D, polegar=T, **k)), I) + .02 * lim(x, np.array((-4, 2, 2)), np.array((88, 105, 68))) + 2.5e-5 * (x[2] - .6 * x[1]) ** 2
+                r = minimize(f, x0, method='Nelder-Mead', options=dict(maxfev=130, xatol=.5, fatol=1e-4, initial_simplex=np.array(x0) + np.vstack([np.zeros(3), np.eye(3) * 16])))
+                if m is None or r.fun < m[0]:
+                    m = (r.fun, r.x)
+            D[d] = m[1].copy()
+        I = [parte('thumb_01'), parte('thumb_02'), parte('thumb_03')]; m = None
+        def f(x):
+            P = s.pose(dobra=D, polegar=x, **k); c = custo(fora(P), I) + .02 * lim(x, np.array((-15, -25, -8, -12)), np.array((78, 45, 50, 60))); return c + (.7 * np.linalg.norm(P[I[2]].mean(0) - alvo) if alvo is not None else 0)
+        for x0 in (T, T + np.array((20., 15, 10, 10)), np.array((45., 10., 15., 15.))):
+            r = minimize(f, x0, method='Nelder-Mead', options=dict(maxfev=220, xatol=.5, fatol=1e-4, initial_simplex=x0 + np.vstack([np.zeros(4), np.eye(4) * 14])))
+            if m is None or r.fun < m[0]:
+                m = (r.fun, r.x)
+        return D, m[1]
 
     def manga(s, mat, ini=.42, r0=.40, comp=5.0, semente=3, esp=.055):
         """Manga em volta do antebraço, com as rugas de quem dobra o cotovelo. Vai junto com o antebraço."""
