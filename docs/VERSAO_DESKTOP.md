@@ -14,6 +14,13 @@ teste em Go (`docs/VERSAO_EXE.md`), que continua lá só para teste.
 | 4 | Login: sessão guardada pelo sistema (`safeStorage`); Google/Discord pelo navegador do sistema e volta por `nationscommander://auth` | a fazer (social no fim) |
 | 5 | itch.io: página, canais `windows`/`linux`, `butler push` no roteiro de publicação | a fazer |
 
+## Armazenamento das atualizações (30/12)
+
+Bucket R2 `nations-commander-updates` (região ENAM, conta Cloudflare do jogo), com leitura pública em
+`https://pub-2ea16d9e24424080bc50ff192e7ce27c.r2.dev/`. Conferido: arquivo enviado pela API e lido por esse endereço (200).
+O endereço `r2.dev` tem limite de ritmo e serve para teste; para os jogadores, ligar um domínio próprio ao bucket quando houver.
+O launcher baixa pelo processo principal do Electron, então o bucket não precisa de CORS.
+
 ## Como funciona (fase 1)
 
 - Pasta `desktop/`, com `package.json` próprio (Electron e electron-builder só ali): o build da Vercel e o do Railway não a veem.
