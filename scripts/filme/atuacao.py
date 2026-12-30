@@ -9,9 +9,10 @@ HZ = 96
 NG = 7
 # Como cada um é. cabeca: quanto mexe; tomba: inclinação de base; ar: respiração; pisca: a cada tantos segundos; base: rosto em repouso ('cu' = só os olhos do sorriso, 'du' = só a testa da tristeza);
 # torto: para que lado e quanto a expressão nasce torta; acena: quanto responde com a cabeça ao escutar; foge: quanto desvia o olhar ao pensar; some: pressa com que a expressão vai embora
+# `graca`: quanto o sorriso rende; `eco`: quanto do sorriso (ou da dor) do outro passa para ele enquanto escuta; `marca`: quantas palavras fortes levam a sobrancelha
 JEITO = {
-    'amanda': dict(cabeca=1.0, tomba=1.6, ar=1.0, pisca=3.4, base={'cu': .10, 'du': .08}, torto=.16, acena=.7, foge=.8, some=2.2), 'alarcon': dict(cabeca=.78, tomba=-.6, ar=1.1, pisca=3.9, base={'tu': .03, 'cu': .13, 'c': .03, 'du': .06}, torto=-.34, acena=.8, foge=1., some=2.),
-    'henderson': dict(cabeca=.58, tomba=.4, ar=.9, pisca=4.9, base={'tu': .10}, torto=.30, acena=.12, foge=.35, some=3.4), 'karl': dict(cabeca=1.35, tomba=1.0, ar=1.05, pisca=2.7, base={}, torto=.42, acena=.9, foge=1.2, some=3.), 'wufei': dict(cabeca=.95, tomba=.5, ar=.95, pisca=3.1, base={'du': .05}, torto=-.12, acena=1., foge=.7, some=3.)}
+    'amanda': dict(cabeca=1.0, tomba=1.6, ar=1.0, pisca=3.4, base={'cu': .10, 'du': .08}, torto=.16, acena=.8, foge=.8, some=1.9, graca=1.15, eco=.80, marca=.32), 'alarcon': dict(cabeca=.78, tomba=-.6, ar=1.1, pisca=3.9, base={'tu': .03, 'cu': .13, 'c': .03, 'du': .06}, torto=-.34, acena=.9, foge=1., some=1.7, graca=1.22, eco=.62, marca=.34),
+    'henderson': dict(cabeca=.58, tomba=.4, ar=.9, pisca=4.9, base={'tu': .10}, torto=.30, acena=.12, foge=.35, some=3.0, graca=1., eco=.10, marca=.30), 'karl': dict(cabeca=1.35, tomba=1.0, ar=1.05, pisca=2.7, base={}, torto=.42, acena=1., foge=1.2, some=2.4, graca=1.25, eco=.90, marca=.40), 'wufei': dict(cabeca=.95, tomba=.5, ar=.95, pisca=3.1, base={'du': .05}, torto=-.12, acena=1., foge=.7, some=2.6, graca=1.1, eco=.45, marca=.32)}
 CARAS = ('s', 't', 'c', 'd', 'su', 'tu', 'cu', 'du')
 
 
@@ -90,20 +91,34 @@ class Atuacao:
                 m = (t >= a - q_) & (t < b_ + q_); s.c[y_][m] = np.maximum(s.c[y_][m], 0) + g_
         for a, d, _, k in falas:
             fim = a + d['fim'] - d['ini']; dv = r.uniform(.8, 1.15)
-            for chave, x, f, u in (('sorri', 'c', 1., 1.15), ('seco', 't', .8, 1.), ('amolece', 'd', .55, 1.3), ('dor', 'd', .9, 1.15), ('ergue', 's', 1., 1.), ('duro', 't', 1., 1.), ('olhos', 'c', .25, 3.)):
+            for chave, x, f, u in (('sorri', 'c', J['graca'], 1.32), ('seco', 't', .8, 1.), ('amolece', 'd', .55, 1.3), ('dor', 'd', .9, 1.15), ('ergue', 's', 1., 1.), ('duro', 't', 1., 1.), ('olhos', 'c', .25, 3.)):
                 k.get(chave) and soma(x, a - .28 * dv, fim + (.55 if chave != 'seco' else .2) * dv, k[chave] * f, u)
+        # reação: o sorriso e a dor do outro chegam a quem escuta, menores e com o atraso de gente (0,25 a 0,5 s); ficam um pouco depois
+        gesto = []  # (início, fim, nod, vira, tomba) que a cabeça faz junto com a expressão
+        for a, v, i, _, k in T.falas:
+            if dono.get(v, v) != quem and v in F:
+                fim = a + F[v]['falas'][i]['fim'] - F[v]['falas'][i]['ini']; at = r.uniform(.25, .5)
+                for chave, x, f, u in (('sorri', 'c', .72, 1.5), ('amolece', 'd', .35, 1.4), ('dor', 'd', .55, 1.4), ('olhos', 'c', .20, 3.)):
+                    if k.get(chave):
+                        soma(x, max(a + at, fim - .9), fim + r.uniform(.5, 1.1), k[chave] * f * J['eco'], u); chave == 'sorri' and k[chave] * J['eco'] > .12 and gesto.append((max(a + at, fim - .8), fim + .7, .5, 0., 1.1))
+            elif dono.get(v, v) == quem:
+                fim = a + F[v]['falas'][i]['fim'] - F[v]['falas'][i]['ini']; f = k.get('sorri', 0) * J['graca']
+                f and gesto.append((a - .1, fim + .4, -.9 * min(1, f * 2.4), 0., 1.5 * min(1, f * 2.4)))
+                if k.get('seco'):  # a ironia: depois da palavra seca, o queixo sobe um nada e fica um canto de boca, só de um lado
+                    soma('c', fim - .15, fim + r.uniform(.7, 1.1), .16 * min(1., k['seco'] * 1.6), 1.2); gesto.append((fim - .25, fim + .9, -1.3, 0., -.8))
+                (k.get('amolece') or k.get('dor')) and gesto.append((a, fim + .5, 1.1, 0., .9))
         for q0, _, pose, dur, fo, so, de in gest:
             if pose in CARAS:
                 soma(pose[0], q0, q0 + dur, fo) if len(pose) == 1 else s.c[pose].__setitem__((t >= q0) & (t < q0 + dur), fo)
         for i in picos:  # a sobrancelha marca a palavra forte, uma em cada quatro
-            if r.random() < .26:
+            if r.random() < J['marca']:
                 j = max(0, i - int(.06 * HZ)); s.c['su'][j:j + int(.26 * HZ)] += .36 * r.uniform(.4, 1.) * min(1.2, J['cabeca'])
         for a, b_ in outros:  # escutar: a atenção mexe pouco e atrasada, e nem sempre
             if r.random() < .34:
                 j = a + (b_ - a) * r.uniform(.35, 1.) + r.uniform(.15, .45); y_, f = [('su', .22), ('tu', .20), ('du', .24), ('t', .0)][r.integers(0, 4)]; m = (t >= j) & (t < j + r.uniform(.5, 1.3)); s.c[y_][m] += f * r.uniform(.5, 1.)
         for x, w, v in (('s', 13., 4.5), ('t', 8., 2.6), ('c', 5.2, J['some']), ('d', 4., 1.7)):
             for y_ in (x, x + 'u'):
-                s.c[y_] = np.clip(nasce(s.c[y_], w, v) + .030 * ruido(t, semente(tom + y_), 1.6), 0, 1.1)
+                y0 = np.clip(nasce(s.c[y_], w, v) + .030 * ruido(t, semente(tom + y_), 1.6), 0, 1.4); s.c[y_] = np.where(y0 > .5, .5 + .3 * np.tanh((y0 - .5) / .3), y0) if x == 'c' else np.minimum(y0, 1.1)  # o sorriso cresce cada vez menos: nunca vira careta
         s.c['torto'] = J['torto'] + .16 * ruido(t, semente(tom) % 83, .5)
         # ---- cabeça: postura nova a cada frase, batida na sílaba forte, e vai atrás dos olhos
         nod, vira, tomba = np.zeros(n), np.zeros(n), np.full(n, J['tomba']); q = 0.; marcos = sorted([(a - .15, 1.) for a, *_ in falas] + [(a + (d['fim'] - d['ini']) * .55, .7) for a, d, *_ in falas if d['fim'] - d['ini'] > 2.4]); i = 0
@@ -121,7 +136,12 @@ class Atuacao:
         for a, b_ in outros:
             if r.random() < .30 * J['acena']:
                 j = b_ - r.uniform(0, .5) if b_ - a > 1. else b_ + r.uniform(.1, .4); m = (t >= j) & (t < j + r.uniform(.22, .34)); sim[m] = r.uniform(1.2, 2.4)
-        nod += mola(sim, 7.5, .72)
+        nod += mola(sim, 7.5, .72); lado_ = 1. if J['tomba'] >= 0 else -1.
+        for x, k in ((nod, 2), (vira, 3), (tomba, 4)):
+            g = np.zeros(n)
+            for q in gesto:
+                g[(t >= q[0]) & (t < q[1])] = q[k] * (lado_ if k == 4 else 1.)
+            x += mola(g, 4.6, .95)
         for i in picos:
             j = slice(i - 2, i + int(.10 * HZ)); bat[max(0, i - 2):j.stop] += r.uniform(.5, 1.5) * J['cabeca']
         nod += mola(bat, 13., .8) * 1.5; desce = {}

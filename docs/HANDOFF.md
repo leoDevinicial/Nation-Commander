@@ -27,6 +27,9 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**30/12 (filme, quarto corte da parte 1):** a pedido, o caminhão do filme passou a ser o do jogo (malha exportada), os dedos foram encurtados para a proporção de gente em todos os personagens, a tropa de fundo
+foi refeita (farda em pano simulado, carga com peso, andar sem tranco) e os personagens ganharam carisma sem mudar falas (`docs/FILME.md`). **O responsável pediu muito menos imagens no chat: mandar só o vídeo.**
+
 **30/12 (filme, terceiro corte da parte 1):** a pedido, o andar passou a usar movimento humano gravado, os dedos no fuzil foram refeitos e o pátio ganhou um plano aberto e tropa ao fundo, gritando por armas e munição (`docs/FILME.md`). Nenhuma fala mudou. As tomadas prontas não estão no repositório, só o que as refaz.
 
 **29/12 (filme, fora do jogo):** "A Próxima Ordem", curta em Blender (`docs/FILME.md`, `scripts/filme/`). Amanda, medalhão e Karl aprovados; a pedido, as oito cenas foram juntadas num primeiro corte de cerca de 6 minutos, com os três bronzes dos fundadores no QG. A linha do tempo está em `scripts/filme/roteiro.py`. As tomadas renderizadas ficam fora do repositório e se refazem com `cenas.py`. O filme não muda o jogo. Segundo corte da parte 1 (cenas 1 a 4) no mesmo dia, com água, olhos, atuação, mãos, corpo andando e sons refeitos; as cenas 5 a 8 esperam o mesmo tratamento.

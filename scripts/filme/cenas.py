@@ -295,10 +295,8 @@ def patio():
         v = [(x - l, y - p, -17), (x + l, y - p, -17), (x + l, y - p, -9), (x - l, y - p, -9), (x, y - p, -9 + h), (x - l, y + p, -17), (x + l, y + p, -17), (x + l, y + p, -9), (x - l, y + p, -9), (x, y + p, -9 + h)]; o = fardas.objeto('barraca', v, [(0, 1, 2, 4, 3), (5, 8, 9, 7, 6), (0, 3, 8, 5), (3, 4, 9, 8), (4, 2, 7, 9), (2, 1, 6, 7)]); o.data.materials.append(lon)
     for x, y in ((-62, 120), (-22, 128), (22, 124), (66, 130)):
         prisma(x, y, 15, 20, 13)
-    for x, y in ((-34, 62), (30, 70)):
-        cz.caixa((x, y, -4), (24, 40, 17), lon, 2.); cz.caixa((x, y - 24, -7), (19, 9, 12), fer, 1.); cz.caixa((x, y - 28.6, -3.4), (16, .3, 4), vid, .1); cz.caixa((x, y - 31, -10.5), (17, 7, 5), fer, .8)
-        for s in (-1, 1):
-            cz.torno([(.001, -1.6), (4, -1.6), (4.6, -.8), (4.6, .8), (4, 1.6), (.001, 1.6)], (x + s * 10, y - 26, -13), fer, 32).rotation_euler = (0, np.pi / 2, 0)
+    import caminhao as cm
+    cm.do_jogo(-32, 66, 152); cm.do_jogo(29, 74, 28)  # um de traseira e um de frente, meio de lado: dá para ver que é o caminhão do jogo
     for i in range(7):
         cz.caixa((-15 + 5.2 * i + r.normal() * .4, 27 + r.normal(), -14.95), (4.8, 4, 4.6), mad, .1, r.normal() * .06); i % 2 and cz.caixa((-14 + 5.2 * i, 27, -10.5), (4.6, 4, 4.2), mad, .1, .1)
     for x in (-48, -4, 47):
@@ -326,19 +324,19 @@ def pat_alarcon():
 
 
 # a tropa atrás deles: ninguém em foco, ninguém de rosto à mostra
-CORRE = ('CMU_009_01', 'CMU_009_09', 'CMU_035_26', 'CMU_009_04', 'CMU_035_22', 'CMU_009_11', 'CMU_035_23', 'CMU_016_36')
+# quem passa atrás de cada um: (desempenho, quadro em que entra, onde, rumo). Poucos, cada um com o seu serviço; quem carrega peso anda, só corre quem vai leve
+TROPA = {
+    1: (('pega', 0, (-1.5, 31.5), 200), ('caixa1', -30, (27, 52), 262), ('trilha1', 6, (-14, 60), 97), ('latas1', 40, (-13, 46), 101), ('costas1', 78, (34, 66), 263), ('caixa2', 104, (-13, 55), 96), ('porte1', 138, (27, 50), 260), ('trilha2', 170, (-14, 63), 99), ('latas2', 196, (30, 56), 265), ('caixa1', 226, (-12, 49), 97), ('costas2', 250, (32, 62), 262)),
+    2: (('pega', -20, (-3.5, 33), 160), ('trilha2', -26, (-13, 56), 98), ('caixa2', 4, (28, 50), 264), ('costas2', 46, (-14, 64), 97), ('latas2', 74, (28, 47), 259), ('trilha1', 112, (33, 65), 262), ('caixa1', 140, (-13, 53), 100), ('latas1', 178, (31, 60), 264), ('porte1', 204, (-12, 48), 96), ('costas1', 236, (33, 66), 262)),
+    3: (('caixa1', -30, (-9.5, 24), 176), ('trilha1', -8, (12, 24), 187), ('latas1', 4, (-24, 14), 174), ('costas1', -26, (-44, 92), 97), ('porte1', -20, (-40, 60), 100), ('caixa2', -8, (38, 58), 258), ('trilha2', -2, (-23, -31), 97))}
 
 
-def tropa(total=288, semente=1, perto=40., quantos=11, aberto=False):
-    """Soldados correndo entre os caixotes, as barracas e os caminhões com fuzil e caixa de munição; um abaixa e pega, outro chama com o braço."""
+def tropa(total=288, semente=1, aberto=False):
+    """A companhia carregando os caminhões: caixas e latas de munição, fuzis buscados e levados, um que abaixa e confere o fuzil, outro que espera a ordem."""
     import soldados as so
-    r = np.random.default_rng(semente); C = [so.Corpo('karl'), so.Corpo('henderson', mochila=False), so.Corpo('alarcon')]
-    if aberto:  # plano inteiro: carregam nos caixotes e somem entre os caminhões, de costas; outros cruzam lá atrás; um passa rente à câmera
-        for i, (x, y, g, q, cedo, leva) in enumerate(((-9, 33, 172, 0, -22, 'caixa'), (8, 36, 186, 1, -6, 'fuzil'), (-3, 34, 190, 2, 16, 'caixa'), (11, 35, 178, 0, 34, 'fuzil'), (-52, 93, 95, 1, -8, 'fuzil'), (50, 97, 264, 2, 2, 'caixa'), (-54, 98, 96, 0, 22, 'fuzil'), (-21, -31.5, 97, 1, 25, 'fuzil'))):
-            so.ator(C[q], f'corre{semente}-{i}', CORRE[i], dura=80, vel=r.uniform(.94, 1.04), onde=(x, y), rumo=g, leva=leva, comeca=cedo, total=total)
-    for i in range(0 if aberto else quantos):
-        y = perto + (i * 7.3 % 26) + r.uniform(-1, 1); dir_ = i % 2; larg = .26 * (y + 16) + 8; meio = .11 * (y + 15); n = 74; so.ator(C[i % 3], f'corre{semente}-{i}', CORRE[i % 8], dura=n, vel=r.uniform(.92, 1.06), onde=(meio + larg * (1 if dir_ else -1), y), rumo=(262 if dir_ else 98) + r.uniform(-6, 12) * (-1 if dir_ else 1), leva=('caixa', 'fuzil', 'fuzil', 'caixa', None)[i % 5], comeca=int(i * (total - 30) / quantos) - 14, total=total)
-    so.ator(C[1], f'chama{semente}', 'CMU_013_26', 0, 5.3, dura=total, reto=False, rumo=168, onde=(16.5, 47), total=total); so.ator(C[0], f'pega{semente}', 'CMU_014_20', 23, 28.6, dura=total, reto=False, rumo=200, onde=(-1.5, 31.5), total=total)
+    for i, (q, cedo, onde, rumo) in enumerate(TROPA[semente]):
+        so.poe(f'corre{semente}-{i}', q, onde=onde, rumo=rumo, comeca=cedo, total=total, **({'para': 1} if q == 'pega' else {}))
+    so.poe(f'chama{semente}', 'espera', rumo=212, onde=(17.5, 51) if not aberto else (21, 40), total=total, para=1)
 
 
 def fundo(nome, espelha):
@@ -352,7 +350,7 @@ def fundo(nome, espelha):
                 o.hide_render = True
         i = json.load(open(f'{SAIDA}/{nome}/info.json')); prepara(i['w'], i['h'], 24, 0.); s.render.use_border = False; s.render.film_transparent = True; s.render.image_settings.color_mode = 'RGBA'; s.render.filepath = d + '/alfa.png'; bpy.ops.render.render(write_still=True)
     pr.zera(); s = bpy.context.scene; faz = lambda: (patio(), tropa(n, 2 if espelha else 1)); lugar(faz, 1., (9, 0, 0), espelha=True) if espelha else faz(); luzes_patio(-1 if espelha else 1); camera(*(((.8, -15.5, -.3), (-.85, 0, -.22)) if espelha else ((-.9, -15.5, -.5), (.95, 0, -.22))), 80, .20, (.05 if espelha else -.05, -.12, 0)); prepara(W, int(round(W / 2.39 / 2)) * 2, AM, -.55); s.render.use_border = False; s.render.image_settings.color_mode = 'RGB'; s.cycles.max_bounces, s.cycles.diffuse_bounces, s.cycles.adaptive_threshold = 3, 1, .08; s.render.use_motion_blur = True; s.render.motion_blur_shutter = .5; gente = [o for o in bpy.data.objects if o.name.startswith(('corre', 'chama', 'pega'))]
-    if not os.path.exists(d + '/limpo.png'):
+    if not os.path.exists(d + '/limpo.png') or os.environ.get('SO') == 'limpo':
         for o in gente:
             o.hide_render = True
         s.render.filepath = d + '/limpo.png'; bpy.ops.render.render(write_still=True)
@@ -363,6 +361,28 @@ def fundo(nome, espelha):
         if not os.path.exists(f):
             s.frame_set(k); s.render.filepath = f; bpy.ops.render.render(write_still=True)
     print(nome, 'fundo pronta', flush=True)
+
+
+def troca(nome):
+    """O cenário novo de uma tomada de rosto já desenhada: o recorte da pessoa, o fundo antigo (módulo em CENARIO_VELHO) e o novo, com a mesma câmera e a mesma luz (`rosto.cenario_novo`)."""
+    import importlib.util, caminhao as cm
+    d = f'{SAIDA}/{nome}/fundo'; os.makedirs(d, exist_ok=True); novo = cm.caminhao
+    def cena(f, so_pessoa=False):
+        g = globals(); v, cm.caminhao, g['vai'] = g['vai'], f, lambda *a, **k: g.update(EXP=k.get('exp', 0.))
+        try:
+            T[nome]()
+        finally:
+            g['vai'], cm.caminhao = v, novo
+        q = nome[4:]; s = bpy.context.scene; i = json.load(open(f'{SAIDA}/{nome}/info.json')); prepara(i['w'], i['h'], 40, 0. if so_pessoa else EXP); s.render.use_border = False
+        for o in bpy.data.objects:
+            if o.type not in ('EMPTY', 'CAMERA', 'LIGHT') and bool(o.parent and o.parent.name == q) != so_pessoa:
+                o.hide_render = True
+        s.render.film_transparent = so_pessoa; s.render.image_settings.color_mode = 'RGBA' if so_pessoa else 'RGB'
+    sp = importlib.util.spec_from_file_location('velho', os.environ['CENARIO_VELHO']); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+    for f, c, so in (('alfa', novo, True), ('velho', m.caminhao, False), ('limpo', novo, False)):
+        if not os.path.exists(f'{d}/{f}.png'):
+            cena(c, so); bpy.context.scene.render.filepath = f'{d}/{f}.png'; bpy.ops.render.render(write_still=True)
+    print(nome, 'cenário pronta', flush=True)
 
 
 def _mesa():
@@ -384,8 +404,8 @@ def pat_larga():
     pr.zera(); patio(); s = bpy.context.scene; n = 70; e = bpy.data.objects.new('balcao', None); s.collection.objects.link(e); antes = set(bpy.data.objects); _mesa()
     for o in set(bpy.data.objects) - antes:
         o.parent = e
-    e.location = (3, 22.3, 0); K = so.Corpo('karl', capacete=False, mochila=False, fino=True, cabeca=False); A = so.Corpo('alarcon', capacete=False, mochila=False, fino=True, cabeca=False)
-    so.homem('karl', K, 'karl-i', 'CMU_035_01', dura=n + 2, rumo=177, onde=(5.2, -13), total=n + 2); so.homem('alarcon', A, 'alarcon-i', 'CMU_035_29', dura=n + 2, rumo=173, onde=(-4.8, -18), total=n + 2); tropa(n + 2, 3, aberto=True); _chuvisco(s, n, 'pat-larga', ((-6.5, -47, -5.5), (1.4, 0, -7.2), 45, .15, (0, 0, -8)))
+    e.location = (3, 22.3, 0)
+    so.poe('karl-i', 'karl', rumo=177, onde=(5.2, -13), total=n + 2); so.poe('alarcon-i', 'alarcon', rumo=173, onde=(-4.8, -18), total=n + 2); tropa(n + 2, 3, aberto=True); _chuvisco(s, n, 'pat-larga', ((-6.5, -47, -5.5), (1.4, 0, -7.2), 45, .15, (0, 0, -8)))
 
 
 def _chuvisco(s, n, nome, cam):
@@ -574,7 +594,7 @@ def maos_arma():
 
 T = {'maos-arma': maos_arma, 'coz-larga': coz_larga, 'coz-perto': coz_perto, 'coz-alarcon': coz_alarcon, 'torneira': torneira, 'bacia': bacia, 'coz-mao': coz_mao, 'carimbo': carimbo, 'chegada': chegada, 'poca': poca, 'borracha': borracha, 'medalhoes': medalhoes, 'med-molhado': med_molhado, 'qg-larga': qg_larga, 'qg-henderson': qg_henderson, 'qg-alarcon': qg_alarcon,
      'bronze-seaman': lambda: _bronze(0, 'bronze-seaman', 1), 'bronze-knight': lambda: _bronze(1, 'bronze-knight', 1), 'bronze-chad': lambda: _bronze(2, 'bronze-chad', -1), 'pat-karl-cena': cena_karl, 'pat-alarcon-cena': cena_alarcon, 'pat-larga': pat_larga, 'fundo-karl': lambda: fundo('pat-karl', False), 'fundo-alarcon': lambda: fundo('pat-alarcon', True), 'pat-karl': pat_karl, 'pat-alarcon': pat_alarcon, 'arma': arma, 'cam-karl': cam_karl, 'cam-alarcon': cam_alarcon,
-     'rad-wufei': rad_wufei, 'rad-alarcon': rad_alarcon, 'rad-henderson': rad_henderson, 'abr-henderson': abr_henderson, 'abr-wufei': abr_wufei, 'fre-alarcon': fre_alarcon, 'fre-vazia': fre_vazia, 'ponte': ponte}
+     'troca-karl': lambda: troca('cam-karl'), 'troca-alarcon': lambda: troca('cam-alarcon'), 'rad-wufei': rad_wufei, 'rad-alarcon': rad_alarcon, 'rad-henderson': rad_henderson, 'abr-henderson': abr_henderson, 'abr-wufei': abr_wufei, 'fre-alarcon': fre_alarcon, 'fre-vazia': fre_vazia, 'ponte': ponte}
 
 if __name__ == '__main__':
     os.makedirs(SAIDA, exist_ok=True)

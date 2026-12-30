@@ -19,9 +19,19 @@ def pega(im, x, y, borda=cv2.BORDER_REPLICATE, i=cv2.INTER_LINEAR):
     return cv2.remap(im, x, y, i, borderMode=borda)
 
 
+def cenario_novo(d, info, ler):
+    """O cenário atrás mudou depois de desenhada a tomada: troca o que havia (`velho`) pelo de agora (`limpo`) fora do recorte da pessoa, em todas as imagens dela, sem redesenhar o rosto."""
+    if not os.path.exists(d + '/fundo/velho.png'):
+        return ler
+    wh = (info['w'], info['h']); f = lambda n: cv2.resize(np.asarray(Image.open(f'{d}/fundo/{n}.png').convert('RGB'), np.float32), wh, interpolation=cv2.INTER_CUBIC); D = (f('limpo') - f('velho')) * (1 - cv2.resize(np.asarray(Image.open(d + '/fundo/alfa.png').convert('RGBA'), np.float32)[..., 3] / 255, wh)[..., None])
+    def le(n):
+        q = ler(n); x, y = info['pedacos'][n][:2] if n in info['pedacos'] else (0, 0); h, w = q.shape[:2]; return q + D[y:y + h, x:x + w]
+    return le
+
+
 class Tomada:
     def __init__(s, d):
-        s.d = d; s.info = json.load(open(d + '/info.json')); s.n = s.info.get('quadros'); ler = lambda n: np.asarray(Image.open(f'{d}/{n}.png').convert('RGB'), np.float32); s.base = ler('base') if not s.n or s.info['canto'] else None; s.fixa = s.base; s.vivo = False; P = s.info['pedacos']
+        s.d = d; s.info = json.load(open(d + '/info.json')); s.n = s.info.get('quadros'); ler = lambda n: np.asarray(Image.open(f'{d}/{n}.png').convert('RGB'), np.float32); ler = cenario_novo(d, s.info, ler); s.base = ler('base') if not s.n or s.info['canto'] else None; s.fixa = s.base; s.vivo = False; P = s.info['pedacos']
         if os.path.exists(d + '/fundo/q287.png'):  # a tropa que se mexe atrás: some a diferença para o pátio vazio, fora do recorte da pessoa
             f_ = lambda n: np.asarray(Image.open(f'{d}/fundo/{n}.png').convert('RGB'), np.float32); wh = (s.info['w'], s.info['h']); s.limpo = f_('limpo'); s.vazio = 1 - cv2.resize(np.asarray(Image.open(d + '/fundo/alfa.png').convert('RGBA'), np.float32)[..., 3] / 255, wh)[..., None]; s.tropa = lambda k: s.fixa + cv2.resize(f_(f'q{k % 288:03d}') - s.limpo, wh, interpolation=cv2.INTER_CUBIC) * s.vazio
         else:

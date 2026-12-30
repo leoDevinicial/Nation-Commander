@@ -7,7 +7,7 @@ from scipy.spatial.transform import Rotation as Ro, Slerp
 from corpo import Esqueleto, rot, un
 
 PASTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'filme', 'movimento'); DT = .03
-TRECHOS = ('CMU_035_29', 'CMU_035_01', 'CMU_009_01', 'CMU_009_09', 'CMU_035_26', 'CMU_009_04', 'CMU_035_22', 'CMU_009_11', 'CMU_035_23', 'CMU_016_36', ('CMU_013_26', 6.), ('CMU_014_20', 30.))  # os que o filme usa (e até que segundo)
+TRECHOS = ('CMU_035_29', 'CMU_035_01', 'CMU_035_26', 'CMU_035_22', 'CMU_035_23', 'CMU_008_08', 'CMU_008_02', 'CMU_007_01', 'CMU_007_09', 'CMU_008_09', 'CMU_016_21', ('CMU_014_20', 30.), ('CMU_040_10', 26.))  # os que o filme usa (e até que segundo)
 OSSOS = 'root lfemur ltibia lfoot ltoes rhipjoint rfemur rtibia rfoot rtoes lowerback upperback thorax lowerneck upperneck head nariz lclavicle lhumerus lradius lwrist lhand lfingers lthumb rclavicle rhumerus rradius rwrist rhand rfingers rthumb'.split(); I = OSSOS.index
 MUNDO = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)  # de z para cima a y para cima
 
@@ -57,6 +57,9 @@ def global_de(E, nome, ini=0., fim=None, fps=24, vel=1.):
         # a sola chata é a do apoio: o pé com menos movimento define o zero
         q = np.linalg.norm(np.diff(P[:, I(l + 'toes')], axis=0), axis=1); para = np.where(q < np.percentile(q, 25))[0] * DT; para = para[(para > ini) & (para < fim)]; j = np.unique(np.clip(((para - ini) * fps / vel).astype(int), 0, len(T) - 1)) if len(para) else np.arange(len(T)); a = np.median(np.arcsin(np.clip(-(r @ B)[j, 1], -1, 1))); leva('foot_' + l, r, rot(X, np.degrees(a)) @ B if abs((r[j[0]] @ rot(X, np.degrees(a)) @ B)[1]) < abs((r[j[0]] @ rot(X, -np.degrees(a)) @ B)[1]) else rot(X, -np.degrees(a)) @ B); G['ball_' + l] = np.einsum('nij,njk->nik', G['foot_' + l], np.stack([rot(X, np.degrees(-v)) for v in np.clip(_dobra(R[I(l + 'toes')], r), -.7, .1)]))
         leva('upperarm_' + l, R[I(l + 'humerus')], B); leva('lowerarm_' + l, R[I(l + 'radius')], B); leva('hand_' + l, R[I(l + 'hand')], B); c = Ro.from_matrix(np.einsum('nji,njk->nik', R[I('thorax')], R[I(l + 'clavicle')])).as_rotvec() * .7; G['clavicle_' + l] = R[I('thorax')] @ Ro.from_rotvec(c).as_matrix()
+        # a mão solta: a captura quase não a vê (treme e abre). Ela segue o antebraço, com a palma para a coxa e um pouco para trás
+        an = np.einsum('nij,j->ni', R[I(l + 'radius')], B); to = R[I('thorax')]; m_ = to @ np.array([-1. if l == 'l' else 1., 0, 0]); tr = to @ np.array([0, 0, -1.]); fr = np.einsum('nij,j->ni', R[I(l + 'hand')], B); fr = an + .30 * np.stack([gaussian_filter1d(fr[:, j] - an[:, j], 2.) for j in range(3)], -1); fr /= np.linalg.norm(fr, axis=1, keepdims=True); pa = m_ * .9 + tr * .42; pa -= (pa * fr).sum(1, keepdims=True) * fr; pa /= np.linalg.norm(pa, axis=1, keepdims=True) + 1e-9
+        G['hand_' + l] = np.stack([quadro_de(f, np.cross(f, q)) @ quadro_de(*eu['hand_' + l]).T for f, q in zip(fr, pa)])
     for k, b in (('pelvis', 'root'), ('spine_01', 'lowerback'), ('spine_02', 'upperback'), ('spine_03', 'thorax'), ('neck_01', 'upperneck'), ('head', 'head')):
         G[k] = R[I(b)]
     return G, p, dict(perna=float(np.linalg.norm(P[0, I('lfemur')] - P[0, I('ltibia')]) + np.linalg.norm(P[0, I('ltibia')] - P[0, I('lfoot')])))
@@ -92,7 +95,7 @@ def locais(E, G, n):
     return S
 
 
-def veste(E, nome, ini=0., fim=None, vel=1., mexe=None, fps=24, dedos=None, dura=None, pronto=None):
+def veste(E, nome, ini=0., fim=None, vel=1., mexe=None, fps=24, dedos=None, dura=None, pronto=None, segue_pe=False):
     """Matrizes por quadro e o caminho. `mexe(i, u, g)`: ajuste por cima do gesto (g = giros locais). `dedos`: {'l': (raiz, meio, ponta), 'r': ...} em graus."""
     G, p, inf = global_de(E, nome, ini, fim, fps, vel)
     if dura:
@@ -106,7 +109,7 @@ def veste(E, nome, ini=0., fim=None, vel=1., mexe=None, fps=24, dedos=None, dura
         q.update(F)
         if mexe:
             mexe(i, i / max(1, n - 1), q)
-    return planta(E, g, p * esc)
+    return planta(E, g, p * esc) if segue_pe else pisa(E, g, p * esc)
 
 
 def pisadas(E, M):
@@ -135,7 +138,7 @@ def manca(E, n, quieto=0):
     pena[:] = gaussian_filter1d(((G['calf_r'] @ [0, 1, 0])[:, 1] > .93).astype(float) * (G['thigh_r'][:, 2, 1] > -.25), 2.5)
     def usa(*_):
         return {k: v[:n] for k, v in G.items()}, p[:n]
-    M, c = veste(E, 'CMU_035_29', mexe=mexe, pronto=usa, dedos={'l': (12, 26, 14), 'r': (62, 84, 48)})
+    M, c = veste(E, 'CMU_035_29', segue_pe=True, mexe=mexe, pronto=usa, dedos={'l': (12, 26, 14), 'r': (62, 84, 48)})
     if quieto:  # do corpo parado, como a roupa foi cortada, até o primeiro quadro
         y0 = -E.X[:, 1].min(); K = E.nomes; S = {}
         for k in K:
@@ -156,6 +159,60 @@ def fecha(E, D):
             for s, j in zip(a, ('01', '02', '03')):
                 e = un(E.b[f'{q}_{j}_{l}'] - E.a[f'{q}_{j}_{l}']); r[f'{q}_{j}_{l}'] = rot(np.cross(e, nn), s + (3 * k if s < 40 else 0))
     return r
+
+
+def leva_mao(E, m, eu, l, onde, dedos, palma, polo):
+    """Põe a mão num ponto do mundo sem desmontar o corpo: o cotovelo dobra para o lado de `polo`, o ombro acompanha um pouco. Muda as matrizes `m`."""
+    ua, la, ha = 'upperarm_' + l, 'lowerarm_' + l, 'hand_' + l; velha = m[ha]; S = m[ua][0] @ E.a[ua] + m[ua][1]; L1, L2 = np.linalg.norm(E.a[la] - E.a[ua]), np.linalg.norm(E.a[ha] - E.a[la]); d = onde - S; D = np.linalg.norm(d); u = d / D; D = np.clip(D, abs(L1 - L2) + .1, (L1 + L2) * .992); c = (L1 ** 2 + D ** 2 - L2 ** 2) / (2 * L1 * D); q = polo - (polo @ u) * u; q = un(q); J = S + u * L1 * c + q * L1 * np.sqrt(max(0, 1 - c * c)); H = S + u * D; ex = un(np.cross(J - S, H - J)); de = un(dedos); br = un(H - J); an = np.arccos(np.clip(de @ br, -1, 1)); de = un(br + un(de - (de @ br) * br) * np.tan(min(an, .60))) if an > .60 else de; pa = palma - (palma @ de) * de; Rh = quadro_de(de, np.cross(de, un(pa))) @ quadro_de(*eu[ha]).T
+    Ru = quadro_de(J - S, ex) @ quadro_de(*eu[ua]).T; Rl = quadro_de(H - J, ex) @ quadro_de(*eu[la]).T; e = un(H - J); g = Ro.from_matrix(Rh @ Rl.T).as_rotvec(); Rl = Ro.from_rotvec(e * np.clip(g @ e, -1.6, 1.6) * .55).as_matrix() @ Rl
+    for k, R, P in ((ua, Ru, S), (la, Rl, J), (ha, Rh, H)):
+        m[k] = (R, P - R @ E.a[k])
+    A = m[ha][0] @ velha[0].T; t = m[ha][1] - A @ velha[1]
+    for k in E.nomes:
+        if k.endswith('_' + l) and k.split('_')[0] in ('thumb', 'index', 'middle', 'ring', 'pinky'):
+            m[k] = (A @ m[k][0], A @ m[k][1] + t)
+
+
+def pisa(E, G, p):
+    """O corpo anda pelo caminho gravado, sem tranco; o pé que apoia fica onde pisou e é a perna que se dobra para isso (duas juntas, quadril e joelho)."""
+    n = len(G); M = [E.matrizes(g) for g in G]; rz = np.array([m['pelvis'][0] @ E.a['pelvis'] + m['pelvis'][1] for m in M]); c = np.stack([gaussian_filter1d(p[:, j], 1.1, mode='nearest') for j in range(3)], -1); c[:, [0, 2]] -= c[0, [0, 2]]; D = c - rz; eu = meu_eixo(E); pe = {}; baixo = []
+    for l in 'lr':
+        s = np.where((E.W[:, E.nomes.index('foot_' + l)] + E.W[:, E.nomes.index('ball_' + l)] > .8) & (E.X[:, 1] < E.X[:, 1].min() + .25))[0]; S = np.stack([E.pele(m, E.X[s], E.W[s]) for m in M]) + D[:, None]; B = np.array([m['ball_' + l][0] @ E.a['ball_' + l] + m['ball_' + l][1] for m in M]) + D; pe[l] = [S[..., 1].min(1), B]; baixo.append(pe[l][0])
+    chao = np.percentile(np.minimum(*baixo), 18)
+    for l in 'lr':
+        h, B = pe[l]; h = h - chao; v = np.linalg.norm(np.gradient(gaussian_filter1d(B[:, [0, 2]], .7, axis=0), axis=0), axis=1); vc = np.linalg.norm(np.gradient(c[:, [0, 2]], axis=0), axis=1).mean(); no = (h < .75) & (v < max(.10, .38 * vc)); no = np.convolve(np.r_[no[:1], no, no[-1:]].astype(int), [1, 1, 1], 'valid') >= 2; T = np.zeros((n, 3)); feito = np.zeros(n, bool); i = 0
+        while i < n:
+            if no[i]:
+                j = i
+                while j < n and no[j]:
+                    j += 1
+                m_ = B[i:j].mean(0); T[i:j, 0], T[i:j, 2], T[i:j, 1] = m_[0] - B[i:j, 0], m_[2] - B[i:j, 2], -h[i:j]; feito[i:j] = True; i = j
+            else:
+                i += 1
+        k = np.where(feito)[0]
+        if len(k):
+            for j in range(3):  # no ar, a correção passa de uma pisada para a outra
+                T[:, j] = np.interp(np.arange(n), k, T[k, j])
+        T[:, 1] = np.maximum(T[:, 1], -h); T = np.stack([gaussian_filter1d(T[:, j], .8, mode='nearest') for j in range(3)], -1); pe[l].append(T)
+    for i, m in enumerate(M):
+        for k in m:
+            m[k] = (m[k][0], m[k][1] + D[i] - [0, chao, 0])
+        for l in 'lr':
+            co, jo, to, ba = (k + l for k in ('thigh_', 'calf_', 'foot_', 'ball_')); H = m[co][0] @ E.a[co] + m[co][1]; K = m[jo][0] @ E.a[jo] + m[jo][1]; A = m[to][0] @ E.a[to] + m[to][1]; alvo = A + pe[l][2][i]; L1, L2 = np.linalg.norm(E.a[jo] - E.a[co]), np.linalg.norm(E.a[to] - E.a[jo]); d = alvo - H; q = np.linalg.norm(d); u = d / q; q = min(q, (L1 + L2) * .997); alvo2 = H + u * q; a = (L1 ** 2 + q ** 2 - L2 ** 2) / (2 * L1 * q); lado = K - H - ((K - H) @ u) * u; fr = m['pelvis'][0] @ np.array([0, 0, 1.]); fr = fr - (fr @ u) * u; lado = un(lado + un(fr) * .12); J = H + u * L1 * a + lado * L1 * np.sqrt(max(0, 1 - a * a))
+            for k, P0, P1, V0, V1 in ((co, H, J, H, K), (jo, J, alvo2, K, A)):
+                x, y = un(V1 - V0), un(P1 - P0); w = np.cross(x, y); s = np.linalg.norm(w); R = (rot(w, np.degrees(np.arctan2(s, x @ y))) if s > 1e-7 else np.eye(3)) @ m[k][0]; m[k] = (R, P0 - R @ E.a[k])
+            t_ = alvo2 - A
+            for k in (to, ba):
+                m[k] = (m[k][0], m[k][1] + t_)
+    return M, c - [0, chao, 0]
+
+
+def pesa(alvo, w=12., z=.55, fps=24, sub=12):
+    """Coisa carregada: vai atrás do ponto que o corpo pede como massa presa por mola, então afunda na pisada e chega depois."""
+    a = np.stack([gaussian_filter1d(alvo[:, j], .6) for j in range(alvo.shape[1])], -1); n = len(a); h = 1 / fps / sub; T = np.arange((n - 1) * sub + 1) / sub; A = np.stack([np.interp(T, np.arange(n), a[:, j]) for j in range(a.shape[1])], -1); V = np.gradient(A, h, axis=0); V = gaussian_filter1d(V, sub * .8, axis=0); x, v = A[0].copy(), V[0].copy(); r = [x.copy()]
+    for i in range(1, len(T)):
+        v = v + (w * w * (A[i] - x) + 2 * z * w * (V[i] - v)) * h; x = x + v * h; i % sub == 0 and r.append(x.copy())
+    return np.array(r)
 
 
 def planta(E, G, p):

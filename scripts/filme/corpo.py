@@ -58,6 +58,26 @@ class Esqueleto:
         X = s.X if X is None else X; W = s.W if W is None else W; R = np.stack([M[k][0] for k in s.nomes]); t = np.stack([M[k][1] for k in s.nomes]); return np.einsum('ikl,il->ik', (W @ R.reshape(-1, 9)).reshape(-1, 3, 3), X) + W @ t
 
 
+# comprimento de cada falange (raiz, meio, ponta) e grossura: a malha de origem tem a ponta 25% comprida e a mão toda, 8%. Medida de gente: mão = 10,8% da altura, dedo do meio = 43% da mão
+DEDO = dict(thumb=((.96, .88, .84), 1.05), index=((.92, .90, .78), 1.06), middle=((.90, .88, .77), 1.06), ring=((.91, .89, .77), 1.06), pinky=((.95, .95, .82), 1.05))
+
+
+def dedos_de_gente(X):
+    """Encurta os dedos osso a osso, a partir do nó, e engrossa de leve; as juntas vão junto. Vale para todo mundo (chamado por `pessoa.forma`)."""
+    E = Esqueleto(X); r = json.load(open(RIG + '/rig.game_engine.json')); J = _juntas(); D = np.zeros_like(X); alvo = {}
+    for l in 'lr':
+        for q, (S, g) in DEDO.items():
+            novo = E.a[f'{q}_01_{l}'].copy()
+            for i, s in enumerate(S):
+                k = f'{q}_0{i + 1}_{l}'; a, b = E.a[k], E.b[k]; e = un(b - a); M = np.eye(3) * g + np.outer(e, e) * (s - g); w = E.W[:, E.nomes.index(k)]; m = w > 0; D[m] += w[m, None] * ((X[m] - a) @ M.T + novo - X[m]); alvo[k, 'head'] = novo - a; novo = novo + M @ (b - a); alvo[k, 'tail'] = novo - b
+    Y = X + D
+    for (k, lado), d in alvo.items():
+        q = r[k][lado]
+        if q['strategy'] == 'CUBE':
+            i = J[q['cube_name']]; Y[i] = X[i] + d
+    return Y
+
+
 def rot(eixo, graus):
     a = np.radians(graus); u = un(np.array(eixo, float)); K = np.array([[0, -u[2], u[1]], [u[2], 0, -u[0]], [-u[1], u[0], 0]]); return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
 
