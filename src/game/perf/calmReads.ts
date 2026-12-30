@@ -38,7 +38,10 @@ export class CalmReads {
       return gl.TIMEOUT_EXPIRED;
     }
     if (this.frameNo < s.frame && now < s.at) return gl.TIMEOUT_EXPIRED;
-    if (gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED) return gl.CONDITION_SATISFIED;
+    const status = gl.getSyncParameter(sync, gl.SYNC_STATUS) as number | null;
+    if (status === gl.SIGNALED) return gl.CONDITION_SATISFIED;
+    // pedido de antes de o contexto cair (30/12): não existe mais e nunca ficaria pronto
+    if (status === null) return gl.WAIT_FAILED;
     s.frame = this.frameNo + 1;
     s.at = now + IDLE_MS;
     return gl.TIMEOUT_EXPIRED;

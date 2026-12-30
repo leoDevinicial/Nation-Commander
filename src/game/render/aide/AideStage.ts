@@ -197,6 +197,22 @@ export class AideStage {
     this.enter('vidal');
   }
 
+  /** Contexto gráfico devolvido (30/12): a luz de cada lugar foi desenhada pela placa uma vez só e se perdeu. */
+  relight(): void {
+    const pm = new THREE.PMREMGenerator(this.gl);
+    for (const e of this.envs.splice(0)) e.dispose();
+    this.with(() => {
+      for (const who of Object.keys(this.cast) as (keyof typeof this.cast)[]) {
+        const env = pm.fromScene(room(PLACES[who]), 0.02);
+        this.envs.push(env);
+        const was = this.cast[who].env;
+        this.cast[who].env = env.texture;
+        if (this.scene.environment === was) this.scene.environment = env.texture;
+      }
+    });
+    pm.dispose();
+  }
+
   /** Prepara tudo atrás da cobertura de carregamento: programas da placa e o primeiro desenho de cada pessoa, num canto de um pixel. */
   async warm(): Promise<void> {
     this.motes.visible = true;

@@ -223,6 +223,13 @@ export class EnvironmentProbe {
   /** Passo da captura em andamento: 0 a 5, as faces do cubo; 6, o filtro; −1, parada. */
   private step = -1;
 
+  /** Contexto gráfico devolvido: o que foi capturado se perdeu, e a próxima folga captura de novo, mesmo com a câmera parada. */
+  reset(): void {
+    this.step = -1;
+    this.last = -Infinity;
+    this.at.set(Infinity, 0, 0);
+  }
+
   /** Há uma captura em andamento? (o próximo passo cabe em qualquer quadro com folga) */
   get busy(): boolean {
     return this.step >= 0;

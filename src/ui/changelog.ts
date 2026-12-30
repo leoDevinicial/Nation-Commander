@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.10.4',
+    date: '30/12/2026',
+    title: 'A imagem volta com você',
+    items: [
+      "Celular: ao sair do jogo e voltar, a imagem do mapa não fica mais caindo e voltando em segundo plano, e a qualidade não baixa mais sozinha por causa disso.",
+      "Quando a imagem precisa ser refeita, o mapa volta com a mesma luz. Antes, ficava mais escuro até o fim da partida.",
+      "Se a placa de vídeo reiniciar e o navegador recusar o 3D, o jogo tenta de novo sozinho e volta à mesma partida.",
+    ],
+  },
+  {
     version: '3.10.3',
     date: '29/12/2026',
     title: 'Boca e voz no mesmo tempo',

@@ -61,27 +61,17 @@ describe('diagnóstico do navegador e modo leve (21/11)', () => {
     expect(sent[0]).toMatchObject({ t: 'client_diag', kind: 'context_lost', device: { memoryGb: 2, cores: 4, quality: 'high', screen: '1280x800@2' } });
   });
 
-  it('gráficos perdidos sem volta: avisa, liga o modo leve e pede para recarregar', () => {
-    vi.useFakeTimers();
-    try {
-      diag.gfxEvents.lost();
-      expect(sent.at(-1)?.kind).toBe('context_lost');
-      vi.advanceTimersByTime(diag.CONTEXT_RESTORE_WAIT_MS + 10);
-      expect(sent.map((m) => m.kind)).toContain('context_failed');
-      expect(diag.useGfxHealth.getState().failed).toBe(true);
-      expect(useSettingsStore.getState().quality).toBe('low');
-      // voltou: some o aviso
-      diag.gfxEvents.restored();
-      expect(diag.useGfxHealth.getState().failed).toBe(false);
-      // perdeu e voltou logo: nada de modo leve
-      useSettingsStore.getState().update({ quality: 'high', shadows: true });
-      diag.gfxEvents.lost();
-      diag.gfxEvents.restored();
-      vi.advanceTimersByTime(diag.CONTEXT_RESTORE_WAIT_MS + 10);
-      expect(useSettingsStore.getState().quality).toBe('high');
-    } finally {
-      vi.useRealTimers();
-    }
+  it('gráficos perdidos sem volta: avisa, liga o modo leve e a tela de jogo tenta de novo', () => {
+    diag.gfxEvents.lost('à vista, 60 FPS');
+    expect(sent.at(-1)).toMatchObject({ kind: 'context_lost', detail: 'à vista, 60 FPS' });
+    expect(useSettingsStore.getState().quality).toBe('high');
+    diag.gfxEvents.failed('sem restaurar em 6 s');
+    expect(sent.map((m) => m.kind)).toContain('context_failed');
+    expect(diag.useGfxHealth.getState().failed).toBe(true);
+    expect(useSettingsStore.getState().quality).toBe('low');
+    // voltou: some o aviso
+    diag.gfxEvents.restored();
+    expect(diag.useGfxHealth.getState().failed).toBe(false);
   });
 
   it('jogo muito lento: o modo leve guarda o motivo, para o texto certo nas Configurações (22/12)', () => {

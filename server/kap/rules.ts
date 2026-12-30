@@ -649,6 +649,25 @@ export const PING_VERDICT: Verdict = {
   severity: 2,
 };
 
+/** Perda da imagem com o jogo escondido (30/12): é o sistema tomando a placa do que não está na tela, não um defeito. */
+export const GFX_HIDDEN: Verdict = {
+  id: 'graficos-escondido',
+  title: 'Imagem solta com o jogo escondido',
+  cause: 'O celular tomou a placa de vídeo do jogo porque ele estava em segundo plano. A imagem é montada de novo quando a pessoa volta.',
+  confidence: 'alta',
+  why: 'o jogo estava escondido no instante da perda',
+  action: 'Nada a fazer, a não ser que a imagem não volte ("Gráficos caíram e não voltaram").',
+  where: ['src/game/perf/contextGuard.ts'],
+  severity: 1,
+};
+
+/** O jogo estava escondido na perda? O navegador diz desde a 3.10.4; antes, pelo último passo de esconder ou voltar. */
+export function lostWhileHidden(detail: string | null | undefined, trail: readonly string[] | undefined): boolean {
+  if (detail) return detail.startsWith('escondido');
+  const last = (trail ?? []).filter((s) => /esconde a aba|volta para a aba/.test(s)).at(-1);
+  return !!last && last.includes('esconde a aba');
+}
+
 export const GFX: Record<'context_lost' | 'context_failed' | 'abrupt_end', Verdict> = {
   context_lost: {
     id: 'graficos-perdidos',

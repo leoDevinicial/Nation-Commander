@@ -135,6 +135,7 @@ import { MemoryWatch } from './perf/memory.ts';
 import { ProgramKeeper } from './perf/programKeeper.ts';
 import { FrameScheduler } from './perf/scheduler.ts';
 import { CalmReads } from './perf/calmReads.ts';
+import { CONTEXT_RESTORE_WAIT_MS, ContextGuard, RELEASE_HIDDEN_MS } from './perf/contextGuard.ts';
 import { FramePacer } from './perf/pacer.ts';
 import { frameDt } from '../lib/frameDt.ts';
 import { buildReport } from './perf/report.ts';
@@ -684,19 +685,31 @@ export class GameRuntime {
     this.renderer.toneMappingExposure = 1.05;
     container.appendChild(this.renderer.domElement);
     this.renderer.domElement.style.display = 'block';
-    this.renderer.domElement.addEventListener(
-      'webglcontextlost',
-      (e) => {
-      // perda provocada pelo próprio encerramento da cena (forceContextLoss): não é um problema
-      if (this.disposed) return;
-      e.preventDefault();
-      this.kaics?.setCondition('contextLost', true);
-      this.kgps?.event(performance.now(), 'ctx-lost', 'Contexto gráfico perdido (o navegador liberou a GPU): medições pausadas');
-      useHudStore.getState().pushEvent({ tick: 0, text: 'Contexto gráfico perdido. Tentando restaurar…', tone: 'bad' });
-      // diagnóstico (21/11): avisa o servidor e, sem volta em alguns segundos, modo leve e convite para recarregar
-      gfxEvents.lost();
+    // perda da imagem (30/12): escondido, o jogo a solta e só a monta de novo na volta (`ContextGuard`)
+    this.guard = new ContextGuard(
+      this.renderer.domElement,
+      this.renderer.getContext(),
+      {
+        lost: (hiddenMs) => {
+          this.kaics?.setCondition('contextLost', true);
+          this.kgps?.event(performance.now(), 'ctx-lost', 'Contexto gráfico perdido (o navegador liberou a GPU): medições pausadas');
+          if (hiddenMs === null) useHudStore.getState().pushEvent({ tick: 0, text: 'Contexto gráfico perdido. Tentando restaurar…', tone: 'bad' });
+          gfxEvents.lost(this.gfxState(hiddenMs));
+        },
+        failed: () => gfxEvents.failed(`sem restaurar em ${CONTEXT_RESTORE_WAIT_MS / 1000} s; ${this.gfxState(null)}`),
+        returning: () => {
+          this.kaics?.setCondition('contextLost', true);
+          gfxEvents.returning(true);
+        },
+        back: ({ parked, ms }) => {
+          this.kaics?.setCondition('contextLost', false);
+          this.kgps?.event(performance.now(), 'ctx-restored', 'Contexto gráfico restaurado: medições recomeçando');
+          this.kgps?.invalidate(performance.now(), 'contexto gráfico restaurado');
+          this.rebuildAfterLoss();
+          gfxEvents.restored(`${parked ? 'solta pelo jogo escondido, ' : ''}voltou em ${ms} ms`);
+        },
       },
-      { signal: this.canvasEvents.signal },
+      this.phone ? RELEASE_HIDDEN_MS : null,
     );
     gfxEvents.attach(this.renderer.getContext());
     this.calmReads = new CalmReads(this.renderer.getContext() as WebGL2RenderingContext);
@@ -706,13 +719,6 @@ export class GameRuntime {
       const dbg = gl.getExtension('WEBGL_debug_renderer_info');
       this.gpuName = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
     }
-    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
-      gfxEvents.restored();
-      this.kaics?.setCondition('contextLost', false);
-      this.shadowDirty = true;
-      this.kgps?.event(performance.now(), 'ctx-restored', 'Contexto gráfico restaurado: medições recomeçando');
-      this.kgps?.invalidate(performance.now(), 'contexto gráfico restaurado');
-    }, { signal: this.canvasEvents.signal });
     // o KGPS mede chamadas de desenho do quadro inteiro (todos os passes), não só do último render
     this.renderer.info.autoReset = false;
     const timer = new GpuTimer(this.renderer.getContext());
@@ -1041,8 +1047,7 @@ export class GameRuntime {
     this.scene.fog = new THREE.Fog(SKY.haze, theme?.fogNear ?? 150, theme?.fogFar ?? 470);
     // do tamanho do mapa que a sonda vai pôr no lugar: tamanho diferente é outra variante de todos os shaders, e a troca
     // recompilaria tudo no meio do jogo (26/12)
-    this.skyEnv = environmentFromSky(this.renderer, this.opts.profile.envProbe ? (this.opts.profile.cinematic ? 128 : 64) : undefined);
-    this.scene.environment = this.skyEnv;
+    this.lightFromSky();
     weatherUniforms.uGrime.value = grimeTexture(this.opts.profile.terrain === 'high' ? 512 : 256);
     weatherUniforms.uPanes.value = windowTexture();
     this.hemi = theme ? new THREE.HemisphereLight(theme.hemiSky, theme.hemiGround, 0.9) : new THREE.HemisphereLight('#c9dcec', '#5b5340', 0.85);
@@ -1160,7 +1165,7 @@ export class GameRuntime {
   /** Profundidade das montanhas (calculada uma vez: rocha e minério não mudam na partida). */
   private relief: Uint8Array | null = null;
   /** Ouvintes do canvas que ficam até o fim (contexto perdido/restaurado); soltos no `dispose` (15/12, vazamento). */
-  private readonly canvasEvents = new AbortController();
+  private readonly guard: ContextGuard;
 
   /**
    * Chão desenhado (16/12, 1.8.38): a altura exata da malha do terreno, com a costa e o leito das estradas
@@ -3241,7 +3246,7 @@ export class GameRuntime {
     climateUniforms.uAlarm.value += (this.alarmWant - climateUniforms.uAlarm.value) * Math.min(1, dt * 0.5);
     if (this.feteUntil) this.fete(performance.now());
     if (!this.open) this.warmModels();
-    if (!this.suspended && !this.holdDraw) {
+    if (!this.suspended && !this.holdDraw && !this.guard.gone) {
       this.aide?.update(now, dt);
       // clima e hora: o relógio anda com a velocidade do jogo entre um snapshot e outro
       if (!this.paused) this.clockSeconds += dt * this.speed;
@@ -3851,6 +3856,57 @@ export class GameRuntime {
       clearTimeout(timeout);
       finish();
     });
+  }
+
+  private lightFromSky(): void {
+    this.skyEnv = environmentFromSky(this.renderer, this.opts.profile.envProbe ? (this.opts.profile.cinematic ? 128 : 64) : undefined);
+    this.scene.environment = this.skyEnv;
+  }
+
+  /**
+   * A imagem voltou (30/12). O three.js reenvia o que está na memória (formas, texturas, programas), mas o que a própria placa
+   * desenhou uma vez só volta vazio: sem a luz do céu, o mapa ficava 28% mais escuro até o fim da partida. Os programas são
+   * compilados atrás da cobertura, como na abertura da cena, e não com o jogo já à vista.
+   */
+  private rebuildAfterLoss(): void {
+    this.gpuTimer?.reset();
+    this.skyEnv?.dispose();
+    this.lightFromSky();
+    this.probe?.reset();
+    this.aide?.relight();
+    this.shadowDirty = true;
+    if (this.suspended || this.holdDraw) return gfxEvents.returning(false);
+    const r = this.renderer;
+    this.holdDraw = true;
+    this.compilingUntil = Infinity;
+    let done = false;
+    const finish = (): void => {
+      if (done || this.disposed) return;
+      done = true;
+      clearTimeout(limit);
+      this.holdDraw = false;
+      this.compilingUntil = performance.now() + 500;
+      // a cobertura só sai depois do primeiro quadro desenhado
+      requestAnimationFrame(() => requestAnimationFrame(() => gfxEvents.returning(false)));
+    };
+    const limit = setTimeout(finish, 6000);
+    if (r.extensions.has('KHR_parallel_shader_compile')) void this.precompile(this.scene).then(finish, finish);
+    else finish();
+  }
+
+  /** O que ajuda a explicar uma perda da imagem: se o jogo estava à vista, a carga da cena e a última explosão. */
+  private gfxState(hiddenMs: number | null): string {
+    const m = this.renderer.info.memory;
+    const boom = this.effects?.lastBurst;
+    const parts = [
+      hiddenMs === null ? 'à vista' : `escondido há ${Math.round(hiddenMs / 1000)} s`,
+      `${this.fps} FPS`,
+      `${m.geometries} formas`,
+      `${m.textures} texturas`,
+      `${this.units.size} tropas`,
+    ];
+    if (boom) parts.push(`explosão ${boom.name} há ${Math.round((performance.now() - boom.at) / 1000)} s`);
+    return parts.join(', ');
   }
 
   /** Tropas e aeronaves do pré-aquecimento à espera do primeiro desenho de cada uma. */
@@ -7798,7 +7854,7 @@ export class GameRuntime {
    */
   private releaseCanvas(): void {
     gfxEvents.detach(this.renderer.getContext());
-    this.canvasEvents.abort();
+    this.guard.dispose();
     this.renderer.domElement.remove();
   }
 }

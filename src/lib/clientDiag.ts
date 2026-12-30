@@ -34,8 +34,6 @@ const SAFE_KEY = 'nc.safemode.v1';
 const BEAT_MS = 10_000;
 /** Depois disso, a marca velha é de outra visita, não de uma página que acabou de morrer. */
 const ABRUPT_WINDOW_MS = 15 * 60_000;
-/** Gráficos perdidos sem volta depois deste tempo: modo leve e convite para recarregar. */
-export const CONTEXT_RESTORE_WAIT_MS = 6000;
 const MAX_ERRORS = 5;
 const MAX_QUEUE = 10;
 
@@ -55,8 +53,8 @@ interface SafeMode {
   slow?: boolean;
 }
 
-/** Estado dos gráficos da partida, para a tela de jogo mostrar o aviso de recarregar. */
-export const useGfxHealth = create<{ failed: boolean }>(() => ({ failed: false }));
+/** Estado dos gráficos da partida: `failed`, a imagem não voltou (aviso e nova tentativa); `returning`, está voltando (cobertura). */
+export const useGfxHealth = create<{ failed: boolean; returning: boolean }>(() => ({ failed: false, returning: false }));
 
 let gl: WebGLRenderingContext | WebGL2RenderingContext | null = null;
 let gpuName: string | undefined;
@@ -383,7 +381,7 @@ export function setInMatch(v: boolean): void {
     cancelAnimationFrame(perfRaf);
   }
   inMatch = v;
-  if (!v) useGfxHealth.setState({ failed: false });
+  if (!v) useGfxHealth.setState({ failed: false, returning: false });
   if (v && !was && typeof requestAnimationFrame === 'function') {
     meter.reset();
     verySlow = new VerySlowWatch();
@@ -421,22 +419,22 @@ export const gfxEvents = {
   detach(ctx: WebGLRenderingContext | WebGL2RenderingContext): void {
     if (gl === ctx) gl = null;
   },
-  timer: 0 as ReturnType<typeof setTimeout> | 0,
-  lost(): void {
-    reportDiag('context_lost');
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      this.timer = 0;
-      reportDiag('context_failed', `sem restaurar em ${CONTEXT_RESTORE_WAIT_MS / 1000} s`);
-      enterSafeMode('gráficos perdidos na partida');
-      useGfxHealth.setState({ failed: true });
-    }, CONTEXT_RESTORE_WAIT_MS);
+  /** O sistema tirou a imagem. A contagem até desistir é do `ContextGuard`, que sabe se o jogo está à vista (30/12). */
+  lost(detail?: string): void {
+    reportDiag('context_lost', detail);
   },
-  restored(): void {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = 0;
+  /** À vista e sem imagem até o fim do prazo. */
+  failed(detail: string): void {
+    reportDiag('context_failed', detail);
+    enterSafeMode('gráficos perdidos na partida');
+    useGfxHealth.setState({ failed: true, returning: false });
+  },
+  returning(on: boolean): void {
+    if (useGfxHealth.getState().returning !== on) useGfxHealth.setState({ returning: on });
+  },
+  restored(detail?: string): void {
     useGfxHealth.setState({ failed: false });
-    reportDiag('context_restored');
+    reportDiag('context_restored', detail);
   },
 };
 

@@ -334,7 +334,7 @@ export function buildInsights(input: InsightsInput, nowMs: number, days = INSIGH
       if (i !== undefined) series[i]!.errors++;
       if (recentErrors.length < 25) recentErrors.push({ at: d.created_at, version: d.game_version, detail: (d.detail ?? '').slice(0, 300) });
     }
-    if ((d.kind === 'abrupt_end' || d.kind === 'context_lost') && i !== undefined) series[i]!.crashes++;
+    if ((d.kind === 'abrupt_end' || (d.kind === 'context_lost' && !d.detail?.startsWith('escondido'))) && i !== undefined) series[i]!.crashes++;
     if (d.kind === 'perf' && d.detail) {
       try {
         const r = JSON.parse(d.detail) as { avgFps?: number; low1Fps?: number; pingP50?: number; hitchesPerMin?: number; quality?: string };

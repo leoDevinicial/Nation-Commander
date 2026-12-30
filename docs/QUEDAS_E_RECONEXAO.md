@@ -246,3 +246,29 @@ deixava rastro (o relato do navegador só chega na volta; `report.connection` s�
 Testes: `server/quedasRegistro.test.ts`. No navegador, com a página fechada no meio da partida e reaberta depois do prazo antigo: antes, menu; agora, a mesma partida.
 
 **Conferir depois de publicar:** no `/painel`, aba Rede, "sem volta à partida" e "Por que caiu".
+
+## 30/12: perda da imagem 3D (3.10.4)
+
+**Achados** (diagnósticos de produção). De 18 perdas, 11 foram num celular com chip Mali-G615, todas com o jogo **escondido** há mais de 3 minutos: o Android tomava a
+placa, o navegador devolvia, o Android tomava de novo, a cada 2 ou 3 s, até na qualidade Baixa. Uma foi num PC (placa reiniciada perto de uma explosão grande; o Chrome
+recusou 3D por ~50 s depois). As seis de um Mali-G72 antigo (dezembro, versões 1.8) seguem sem causa provada.
+
+**O que era erro nosso**
+1. A contagem de 6 s ("não voltou") seguia com o jogo escondido e até depois de a partida fechar: a qualidade caía para o modo leve à toa.
+2. Depois de uma perda, o mapa voltava 28% mais escuro até o fim da partida (medido: 88 → 63 de luz média, na qualidade Baixa): a luz do céu é desenhada pela placa uma vez só.
+3. Com o 3D recusado, só havia uma tela de erro com o botão de recarregar.
+4. Uma cena montada no meio da partida recebia as rodovias como estradas comuns (`snapshotBuffer`).
+
+**O que mudou**
+- `src/game/perf/contextGuard.ts` (`ContextGuard`): escondido, o jogo solta a imagem (celular: após 90 s; ou se ela for devolvida com o jogo escondido) e só a pede de volta
+  quando a pessoa retorna. A contagem só corre à vista e morre com a cena. Vale também para o globo da diplomacia. **Nada é desenhado enquanto `guard.gone`.**
+- `GameRuntime.rebuildAfterLoss`: refaz a luz do céu, a sonda, a luz dos rostos da abertura e o cronômetro da placa, e compila os programas atrás da cobertura.
+  **Textura desenhada pela própria placa uma vez só precisa entrar aqui**, senão volta vazia.
+- `GameScreen`: 3D recusado ou imagem que não voltou, tenta de novo a cada 4 s e remonta a cena sozinha (até 3 vezes), sem recarregar a página.
+- Diagnóstico: `context_lost`/`context_failed` dizem se o jogo estava à vista, FPS, formas, texturas, tropas e a última explosão grande; `context_restored`, em quanto tempo voltou.
+  No painel, perda com o jogo escondido é um aviso leve e não conta como queda.
+
+Testes: `src/test/contextGuard.test.ts`, `clientDiag.test.ts`, `reconnect.test.ts`, `server/kap/analyze.test.ts`. No navegador (placa simulada por software): perda escondida, volta e 3D recusado
+por 9 s, com a cena refeita na mesma partida. **Não testado num celular de verdade.**
+
+**Conferir depois de publicar:** se o Mali-G615 deixa de mandar perdas em série e o que diz a próxima perda à vista num PC.

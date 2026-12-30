@@ -17,7 +17,7 @@ interface TimerQueryExt {
 }
 
 export class GpuTimer {
-  private readonly ext: TimerQueryExt | null;
+  private ext: TimerQueryExt | null;
   private readonly pending: WebGLQuery[] = [];
   private active: WebGLQuery | null = null;
   private lastBegin = -Infinity;
@@ -27,8 +27,20 @@ export class GpuTimer {
     /** Intervalo mínimo entre dois quadros medidos (ms). */
     private readonly gapMs = 150,
   ) {
+    this.ext = this.open();
+  }
+
+  private open(): TimerQueryExt | null {
+    const { gl } = this;
     const isGl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
-    this.ext = isGl2 ? (gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerQueryExt | null) : null;
+    return isGl2 ? (gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerQueryExt | null) : null;
+  }
+
+  /** Contexto gráfico devolvido: as medidas pendentes não existem mais e a extensão precisa ser pedida de novo. */
+  reset(): void {
+    this.pending.length = 0;
+    this.active = null;
+    this.ext = this.open();
   }
 
   get available(): boolean {

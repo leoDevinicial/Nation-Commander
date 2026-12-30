@@ -1,3 +1,5 @@
+import { ContextGuard, RELEASE_HIDDEN_MS } from '../game/perf/contextGuard.ts';
+import { currentDeviceClass } from '../game/perf/device.ts';
 import { SPIN } from './framing.ts';
 import { frameDt } from '../lib/frameDt.ts';
 import * as THREE from 'three';
@@ -118,6 +120,14 @@ export class GlobeView {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(0x000000, 0);
     const canvas = this.renderer.domElement;
+    // escondido, o globo também não disputa a placa com o sistema (30/12)
+    const guard = new ContextGuard(
+      canvas,
+      this.renderer.getContext(),
+      { lost: () => undefined, failed: () => undefined, back: () => this.renderer.render(this.scene, this.camera) },
+      currentDeviceClass() === 'mobile' ? RELEASE_HIDDEN_MS : null,
+    );
+    this.cleanup.push(() => guard.dispose());
     canvas.style.display = 'block';
     canvas.style.width = '100%';
     canvas.style.height = '100%';

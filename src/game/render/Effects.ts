@@ -326,6 +326,8 @@ export class Effects {
    * as explosões dentro dos impactos de míssil e das ignições (o tremor tem teto, não soma além dele).
    */
   onExplosion: ((at: THREE.Vector3, big: boolean) => void) | null = null;
+  /** A última explosão grande, para o diagnóstico de quem perde a imagem logo depois de uma. */
+  lastBurst: { name: ExplosionName; at: number } | null = null;
   /**
    * Areia do mapa Deserto (1.8.43, `sandField.ts`): com ela, toda explosão no chão abre cratera e joga areia (grãos
    * balísticos, cortina e anel baixo), e a poeira das rodas e dos passos fica cor de areia e mais farta.
@@ -547,6 +549,7 @@ export class Effects {
       if (this.viewScale > 1) o = { ...o, scale: (o.scale ?? 1) * this.viewScale };
     }
     const p: ExplosionPreset = EXPLOSIONS[name]!;
+    if (p.big) this.lastBurst = { name, at: performance.now() };
     this.onExplosion?.(at, p.big);
     if (!p.air && this.wet(at)) {
       this.wetExplosion(at, p.big);

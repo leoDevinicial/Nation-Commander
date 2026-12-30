@@ -3,7 +3,7 @@ import { HITCH_CAUSES, type BackDetail, type CutDetail, type DiagContext, type D
 import { classifyGpu, gpuLabel, type GpuKind } from '../../shared/gpu.ts';
 import type { DiagRow, MatchRow, PlayerRow, ProfileRow } from '../insights.ts';
 import { dayKey } from '../stats.ts';
-import { explainDrop, explainError, explainPerf, explainServerDrop, DECAY_VERDICT, GFX, PERF_POLICY, PING_VERDICT, type DropVerdict, type Side, type Verdict } from './rules.ts';
+import { explainDrop, explainError, explainPerf, explainServerDrop, DECAY_VERDICT, GFX, GFX_HIDDEN, lostWhileHidden, PERF_POLICY, PING_VERDICT, type DropVerdict, type Side, type Verdict } from './rules.ts';
 import { fisher, mannWhitney, quantile, round, silence } from './stats.ts';
 
 /**
@@ -411,14 +411,16 @@ function hitsOf(f: Facts, from: number, to: number): Hit[] {
         text: e.detail || '(sem texto)',
         n: 1,
       });
-    else if (e.kind === 'context_lost' || e.kind === 'context_failed' || e.kind === 'abrupt_end')
+    else if (e.kind === 'context_lost' || e.kind === 'context_failed' || e.kind === 'abrupt_end') {
+      const v = e.kind === 'context_lost' && lostWhileHidden(e.detail, e.ctx.trail) ? GFX_HIDDEN : GFX[e.kind];
       hits.push({
         ...e,
-        v: GFX[e.kind],
+        v,
         area: 'graficos',
-        text: e.detail || GFX[e.kind].title,
+        text: e.detail || v.title,
         n: 1,
       });
+    }
   }
   for (const e of inside(f.perf)) {
     const r = e.r;

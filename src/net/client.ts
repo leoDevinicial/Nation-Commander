@@ -28,6 +28,7 @@ export const snapshotBuffer: { last: SnapshotMsg | null } = { last: null };
  */
 let lastTerritory: string | undefined;
 let lastRoads: number[] | undefined;
+let lastHighways: number[] | undefined;
 
 gameClient.on((msg) => {
   // entrou numa sala: lembra o servidor dela (reconexão depois de fechar o navegador)
@@ -37,16 +38,18 @@ gameClient.on((msg) => {
     if (msg.s.territory) {
       lastTerritory = msg.s.territory;
       lastRoads = msg.s.roads;
+      lastHighways = msg.s.highways;
     }
     // o snapshot guardado sempre carrega a grade de território e as estradas mais recentes
     snapshotBuffer.last =
-      msg.s.territory || !lastTerritory ? msg : { ...msg, s: { ...msg.s, territory: lastTerritory, ...(lastRoads ? { roads: lastRoads } : {}) } };
+      msg.s.territory || !lastTerritory ? msg : { ...msg, s: { ...msg.s, territory: lastTerritory, ...(lastRoads ? { roads: lastRoads } : {}), ...(lastHighways ? { highways: lastHighways } : {}) } };
   } else if (msg.t === 'match_start') {
     // reconexão à mesma partida: a cena continua, e o último snapshot segue válido
     if (isSameMatch(currentMatch(), msg.match)) return;
     snapshotBuffer.last = null;
     lastTerritory = undefined;
     lastRoads = undefined;
+    lastHighways = undefined;
   }
 });
 

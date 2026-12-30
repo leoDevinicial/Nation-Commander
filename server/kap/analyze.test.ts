@@ -6,7 +6,7 @@ import type { DiagRow } from '../insights.ts';
 import { allRows } from '../insights.ts';
 import { analyze, browserOf, type KapInput } from './analyze.ts';
 import { BEACON_POLICY, BeaconGate, parseBeacon } from './beacon.ts';
-import { explainDrop, explainError, signature } from './rules.ts';
+import { explainDrop, explainError, GFX, GFX_HIDDEN, lostWhileHidden, signature } from './rules.ts';
 import { fisher, mannWhitney, quantile, silence } from './stats.ts';
 
 const NOW = Date.parse('2026-12-24T15:00:00Z');
@@ -456,5 +456,30 @@ describe('KAP: jornada, contexto e entrada', () => {
     }));
     expect(r.data).toHaveLength(2300);
     expect(browserOf(EDGE)).toBe('Edge');
+  });
+});
+
+describe('imagem perdida: escondido não é defeito (30/12)', () => {
+  it('separa pelo que o navegador diz e, nas versões antigas, pelo último passo', () => {
+    expect(lostWhileHidden('escondido há 200 s, 60 FPS', undefined)).toBe(true);
+    expect(lostWhileHidden('à vista, 60 FPS', ['-3s esconde a aba'])).toBe(false);
+    expect(lostWhileHidden(null, ['-90s ordem build', '-60s esconde a aba'])).toBe(true);
+    expect(lostWhileHidden(null, ['-90s esconde a aba', '-60s volta para a aba'])).toBe(false);
+    expect(lostWhileHidden(null, undefined)).toBe(false);
+  });
+
+  it('a perda à vista continua grave; a escondida vira aviso leve', () => {
+    expect(GFX_HIDDEN.severity).toBeLessThan(GFX.context_lost.severity);
+    const kap = JSON.stringify(
+      analyze(
+        base([
+          row({ kind: 'context_lost', detail: 'escondido há 200 s, 60 FPS' }),
+          row({ kind: 'context_lost', detail: 'à vista, 60 FPS', user_id: 'b' }),
+        ]),
+        NOW,
+      ),
+    );
+    expect(kap).toContain(GFX_HIDDEN.title);
+    expect(kap).toContain(GFX.context_lost.title);
   });
 });

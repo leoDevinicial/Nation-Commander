@@ -74,6 +74,10 @@ function MatchLoading({ stage }: { stage: 'build' | 'warm' | 'open' }) {
   return <MatchCover part={stage === 'open' ? 1 : stage === 'warm' ? 0.9 : 0.33} done={stage === 'open'} />;
 }
 
+/** Cena que não abriu ou não voltou: de quanto em quanto tempo tentar de novo, e quantas vezes remontá-la. */
+const SCENE_RETRY_MS = 4000;
+const SCENE_TRIES = 3;
+
 export function GameScreen() {
   const match = useAppStore((s) => s.match);
   const matchEnd = useAppStore((s) => s.matchEnd);
@@ -84,6 +88,23 @@ export function GameScreen() {
   const [openFor, setOpenFor] = useState<GameRuntime | null>(null);
   useEffect(() => runtime?.whenOpen(() => setOpenFor(runtime)), [runtime]);
   const open = runtime !== null && openFor === runtime;
+  // o navegador recusou o 3D (30/12): tenta de novo sozinho, sem recarregar a página
+  const [blocked, setBlocked] = useState(false);
+  const [sceneTry, setSceneTry] = useState(0);
+  const gfxFailed = useGfxHealth((s) => s.failed);
+  const gfxReturning = useGfxHealth((s) => s.returning);
+  const retry = (blocked || gfxFailed) && !matchEnd && sceneTry < SCENE_TRIES;
+  useEffect(() => {
+    if (!retry) return;
+    const id = window.setInterval(() => {
+      if (document.hidden || !webglAvailable()) return;
+      useGfxHealth.setState({ failed: false, returning: false });
+      setBlocked(false);
+      setError(null);
+      setSceneTry((n) => n + 1);
+    }, SCENE_RETRY_MS);
+    return () => window.clearInterval(id);
+  }, [retry]);
   const [quitConfirm, setQuitConfirm] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -274,10 +295,12 @@ export function GameScreen() {
       // 09/12: qualquer falha ao montar a cena aparecia como "WebGL" (e o único botão rendia a nação). Agora o erro vai
       // ao diagnóstico e só culpa o WebGL quando o navegador de fato não abre um contexto.
       reportDiag('error', `cena da partida: ${err instanceof Error ? `${err.message} ${err.stack?.split('\n')[1]?.trim() ?? ''}` : String(err)}`);
+      const works = webglAvailable();
+      setBlocked(!works);
       setError(
-        webglAvailable()
+        works
           ? 'A cena da partida falhou ao carregar. Recarregue para voltar à mesma partida: sua nação continua no jogo.'
-          : 'Não foi possível iniciar o WebGL neste navegador. Verifique se a aceleração de hardware está ativa e recarregue: sua nação continua no jogo.',
+          : 'O navegador não abriu os gráficos 3D. Isso acontece por um ou dois minutos quando a placa de vídeo reinicia: o jogo tenta de novo sozinho, e sua nação continua na partida. Se não voltar, verifique se a aceleração de hardware está ativa.',
       );
     }
     return () => {
@@ -286,7 +309,7 @@ export function GameScreen() {
     };
     // a virada de era troca os países da mesma partida: a cena continua, só as fardas e os veículos mudam
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [match?.spawns]);
+  }, [match?.spawns, sceneTry]);
   const players = match?.players;
   useEffect(() => {
     if (runtime && players) runtime.setCountries(players);
@@ -342,7 +365,6 @@ export function GameScreen() {
       sleep?.();
     };
   }, []);
-  const gfxFailed = useGfxHealth((s) => s.failed);
 
   if (!match) return null;
 
@@ -356,6 +378,8 @@ export function GameScreen() {
       {battleRt && <div key={battleActive ? 'battle' : 'theater'} className="scene-fade pointer-events-none absolute inset-0 z-[35] bg-ink-950" aria-hidden />}
       {inBattle && battle && <BattleLoading runtime={battleRt} />}
       {!error && <MatchLoading stage={open ? 'open' : runtime ? 'warm' : 'build'} />}
+      {/* de volta à tela sem a imagem (30/12): cobre até ela voltar inteira */}
+      {gfxReturning && !error && !gfxFailed && <MatchCover part={0.9} />}
       {error && (
         <div className="absolute inset-0 flex items-center justify-center bg-ink-950/90 p-8 text-center">
           <div className="panel max-w-md p-6">
@@ -517,7 +541,7 @@ export function GameScreen() {
               Os gráficos pararam
             </div>
             <p className="mt-3 text-sm text-ink-200">
-              O navegador liberou a placa de vídeo e a imagem do mapa não voltou. O jogo passou para o modo leve. Recarregue para voltar à mesma partida.
+              O navegador liberou a placa de vídeo e a imagem do mapa ainda não voltou. O jogo passou para o modo leve e tenta de novo sozinho. Se demorar, recarregue: a partida é a mesma.
             </p>
             <button className="btn btn-primary mt-5 w-full" onClick={() => location.reload()} autoFocus>
               Recarregar no modo leve
