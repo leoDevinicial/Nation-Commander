@@ -448,7 +448,7 @@ def arma():
     from maos import DEDOS, Mao, un
     from roupa import pano
     pr.SAIDA = os.environ['FILME_SAIDA']; monta = pr.render; pr.render = lambda *a, **k: None; pr.arma(W, AM); pr.render = monta; g = bpy.data.objects['stg']; bpy.context.view_layer.update(); M0 = np.array(g.matrix_world); antes = set(bpy.data.objects); mats = set(bpy.data.materials); tira = next(o for o in antes if o.name.startswith('bandoleira')); V0 = np.array([v.co for v in tira.data.vertices])
-    m = Mao('karl', 'r').monta(tom=(.62, .56, .50)); m.manga(pano('sarja-k', (.115, .105, .070)), 1.02, .37, 5.2, 8, .05, .05); m.manga(pano('camisa-k', (.27, .25, .18), 'camisa'), .88, .325, 1.2, 9, .025, .04); _em_centimetros(antes, mats)
+    m = Mao('karl', 'r').monta(tom=(.62, .56, .50)); m.manga(pano('sarja-k', (.115, .105, .070)), 1.02, .37, 10.4, 8, .05, .05); m.manga(pano('camisa-k', (.27, .25, .18), 'camisa'), .88, .325, 1.2, 9, .025, .04); _em_centimetros(antes, mats)
     R0, t0 = M0[:3, :3], M0[:3, 3] / 10; mesa_ = lambda P: P[:, 2] - .045; fuzil = lambda P: telha((P - t0) @ R0); junto = lambda P: np.minimum(fuzil(P), mesa_(P)) + .012
     dd, pp = un(np.array((-.12, .985, -.10))), np.array((.04, -.10, -1.)); pul = m.braco_para(dd, pp, (.16, -.80, .52)); aberta, PO = (8., 14., 8.), (14., -6., 4., 6.); k_ = dict(dedos=dd, palma=pp, abre=2.5, pulso=pul)
     onde = m.encosta(junto, (1.86, -.70, .70), (0, 0, -1), (8., 10., 6.), PO, **k_); d1, p1 = m.molda(junto, (8., 10., 6.), PO, onde=onde, **k_)

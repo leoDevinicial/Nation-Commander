@@ -177,9 +177,9 @@ class Mao:
 
     def manga(s, mat, ini=.42, r0=.40, comp=5.0, semente=3, esp=.055, abre=.11):
         """Manga em volta do antebraço, com as rugas de quem dobra o cotovelo. Vai junto com o antebraço."""
-        r = np.random.default_rng(semente); m, n = 96, 90; V = []; eixo = s.braco; u = un(np.cross(eixo, s.base[:, 2])); v = np.cross(eixo, u); fase = r.random(9) * 6.28
+        r = np.random.default_rng(semente); m, n = 96, int(90 * max(1, comp / 5.2)); V = []; eixo = s.braco; u = un(np.cross(eixo, s.base[:, 2])); v = np.cross(eixo, u); fase = r.random(9) * 6.28
         for i in range(n):
             t = i / (n - 1); c = eixo * (ini + comp * t)
             for j in range(m):
-                q = 2 * np.pi * j / m; ru = sum(np.sin(k * 2.1 * t * comp + fase[k] + 1.6 * np.sin(q + fase[k + 1]) + q * (k % 3 - 1)) / (k + 2) for k in range(1, 7)) * .035 * min(1, t * 5 + .15); R = (r0 * (1 + abre * comp * t) + ru + .025 * np.sin(2 * q + 4 * t)) * (1 if i else .94); V.append(s.pulso + c + (u * np.cos(q) * 1.08 + v * np.sin(q) * .92) * R)
+                q = 2 * np.pi * j / m; ru = sum(np.sin(k * 2.1 * t * comp + fase[k] + 1.6 * np.sin(q + fase[k + 1]) + q * (k % 3 - 1)) / (k + 2) for k in range(1, 7)) * .035 * min(1, t * comp / 1.04 + .15); R = (r0 * (1 + abre * comp * t) + ru + .025 * np.sin(2 * q + 4 * t)) * (1 if i else .94); V.append(s.pulso + c + (u * np.cos(q) * 1.08 + v * np.sin(q) * .92) * R)
         o = fardas.objeto('manga', np.array(V), [(i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j) for i in range(n - 1) for j in range(m)]); o.data.materials.append(mat); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons)); q = o.modifiers.new('e', 'SOLIDIFY'); q.thickness = esp; q.offset = -1; q = o.modifiers.new('s', 'SUBSURF'); q.render_levels = 1; s.V.append((o, np.array(V))); return o
