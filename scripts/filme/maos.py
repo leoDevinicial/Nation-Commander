@@ -26,10 +26,10 @@ class Mao:
         t = un(b['thumb_02_' + l] - a['thumb_01_' + l]); s.eixo['polegar'] = un(np.cross(t, n)); s.eixo['fecha'] = un(np.cross(t, -lat)); i = [E.nomes.index(k) for k in E.nomes if k.endswith('_' + l) and k.split('_')[0] in ('hand', 'thumb', *DEDOS, 'lowerarm')]; w = E.W[:, i].sum(1); longe = (s.X - s.pulso) @ s.braco; s.fs = [f for f in F['body'] if min(w[j] for j, _ in f) > .55 and max(longe[j] for j, _ in f) < 1.35]; s.ids = np.array(sorted({j for f in s.fs for j, _ in f})); s.quem, s.px = quem, px; s._apara(quem != 'amanda')
         s.esc = min(1., .1075 * np.ptp(s.X[:, 1]) / np.linalg.norm(b['middle_03_' + l] - s.pulso))  # a mão humana tem perto de 10,8% da altura: nenhuma passa disso
 
-    def monta(s, mat=None):
+    def monta(s, mat=None, tom=(.90, .84, .80)):
         if mat is None:
             _, b = folhas(s.quem, ELENCO[s.quem], s.px); mat = pele_mat(s.quem + '-mao', s._beira(b), 0.)
-        s.o = malha(s.quem + '-mao', s.X, [tuple(i for i, _ in f) for f in s.fs], [mat], [[VT[t] for _, t in f] for f in s.fs], None, 2); s._detalhe(mat)
+        s.o = malha(s.quem + '-mao', s.X, [tuple(i for i, _ in f) for f in s.fs], [mat], [[VT[t] for _, t in f] for f in s.fs], None, 2); s._detalhe(mat, tom)
         # a pose é uma forma por cima do repouso, para o acerto de dobra saber como o dedo era (sem ele a junta dobrada murcha)
         s.o.shape_key_add(name='repouso'); s.chave = s.o.shape_key_add(name='pose'); s.chave.value = 1.; q = s.o.modifiers.new('dobra', 'CORRECTIVE_SMOOTH'); q.show_render = not __import__('os').environ.get('SEMDOBRA'); q.rest_source, q.smooth_type, q.factor, q.iterations = 'ORCO', 'LENGTH_WEIGHTED', .5, 10; s.o.modifiers.move(len(s.o.modifiers) - 1, 0); return s
 
@@ -175,11 +175,11 @@ class Mao:
                 m = (r.fun, r.x)
         return D, m[1]
 
-    def manga(s, mat, ini=.42, r0=.40, comp=5.0, semente=3, esp=.055):
+    def manga(s, mat, ini=.42, r0=.40, comp=5.0, semente=3, esp=.055, abre=.11):
         """Manga em volta do antebraço, com as rugas de quem dobra o cotovelo. Vai junto com o antebraço."""
         r = np.random.default_rng(semente); m, n = 96, 90; V = []; eixo = s.braco; u = un(np.cross(eixo, s.base[:, 2])); v = np.cross(eixo, u); fase = r.random(9) * 6.28
         for i in range(n):
             t = i / (n - 1); c = eixo * (ini + comp * t)
             for j in range(m):
-                q = 2 * np.pi * j / m; ru = sum(np.sin(k * 2.1 * t * comp + fase[k] + 1.6 * np.sin(q + fase[k + 1]) + q * (k % 3 - 1)) / (k + 2) for k in range(1, 7)) * .035 * min(1, t * 5 + .15); R = (r0 * (1 + .11 * comp * t) + ru + .025 * np.sin(2 * q + 4 * t)) * (1 if i else .94); V.append(s.pulso + c + (u * np.cos(q) * 1.08 + v * np.sin(q) * .92) * R)
+                q = 2 * np.pi * j / m; ru = sum(np.sin(k * 2.1 * t * comp + fase[k] + 1.6 * np.sin(q + fase[k + 1]) + q * (k % 3 - 1)) / (k + 2) for k in range(1, 7)) * .035 * min(1, t * 5 + .15); R = (r0 * (1 + abre * comp * t) + ru + .025 * np.sin(2 * q + 4 * t)) * (1 if i else .94); V.append(s.pulso + c + (u * np.cos(q) * 1.08 + v * np.sin(q) * .92) * R)
         o = fardas.objeto('manga', np.array(V), [(i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j) for i in range(n - 1) for j in range(m)]); o.data.materials.append(mat); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons)); q = o.modifiers.new('e', 'SOLIDIFY'); q.thickness = esp; q.offset = -1; q = o.modifiers.new('s', 'SUBSURF'); q.render_levels = 1; s.V.append((o, np.array(V))); return o
