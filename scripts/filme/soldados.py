@@ -240,6 +240,8 @@ def homem(q, C, nome, clipe, **k):
         if a and a.name.startswith(q + '-pele'):  # a pele do peito não aparece
             import bmesh
             b = bmesh.new(); b.from_mesh(a.data); bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.y < -.62 or abs(v.co.x) > 1.], context='VERTS'); b.to_mesh(a.data); b.free()
+        if a and a.name == q + '-pele':  # por trás, o fio sozinho deixa ver o couro: uma base de cabelo rente, da nuca ao alto
+            P = np.array([v.co[:] for v in a.data.vertices]); fs = [tuple(f.vertices) for f in a.data.polygons]; nn = fardas.normais(P, fs); x, y, z = P.T; tem = ((z < -.62) & (y > -.42 - .10 * np.abs(x))) | ((y > .62) & (z < .15)); fs = [f for f in fs if tem[list(f)].all()]; u = sorted({i for f in fs for i in f}); de = {i: k for k, i in enumerate(u)}; b = fardas.objeto(nome + '-base', P[u] + nn[u] * .035, [tuple(de[i] for i in f) for f in fs]); b.data.materials.append(cz.mat('base-cabelo', (.013, .010, .008) if q == 'karl' else (.020, .013, .009), .7)); b.data.polygons.foreach_set('use_smooth', [True] * len(fs)); b.parent = es['head']; b.matrix_parent_inverse = Matrix.Identity(4); print('nuca', len(fs), P.min(0).round(2), P.max(0).round(2))
         if a and a.name.startswith('tunica'):  # da túnica de perto fica só o ombro, que fecha a gola
             import bmesh
             b = bmesh.new(); b.from_mesh(a.data); bmesh.ops.delete(b, geom=[v for v in b.verts if abs(v.co.x) > 1.12 or v.co.y < -1.75], context='VERTS'); b.to_mesh(a.data); b.free(); o.data.materials[0] = a.data.materials[0]
