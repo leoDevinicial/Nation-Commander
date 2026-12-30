@@ -1,0 +1,10 @@
+# Manifesto do app do itch.io (vai como .itch.toml na raiz de cada pacote). Ver docs/VERSAO_DESKTOP.md.
+[[actions]]
+name = "Jogar"
+path = "NationsCommander.exe"
+platform = "windows"
+
+[[actions]]
+name = "Jogar"
+path = "nationscommander"
+platform = "linux"

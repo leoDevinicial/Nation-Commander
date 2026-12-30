@@ -1,0 +1,94 @@
+{
+  "name": "nations-commander-desktop",
+  "productName": "Nations Commander",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Nations Commander para computador",
+  "author": "Nations Commander",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "build": {
+    "appId": "com.nationscommander.game",
+    "productName": "Nations Commander",
+    "executableName": "NationsCommander",
+    "artifactName": "NationsCommander-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "out",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "lib/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "game",
+        "to": "game"
+      }
+    ],
+    "asar": true,
+    "protocols": [
+      {
+        "name": "Nations Commander",
+        "schemes": [
+          "nationscommander"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Game",
+      "executableName": "nationscommander",
+      "synopsis": "RTS geopolítico",
+      "syncDesktopName": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.strategy-games"
+    },
+    "publish": null,
+    "extraFiles": [
+      {
+        "from": "build/itch.toml",
+        "to": ".itch.toml"
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  },
+  "desktopName": "nationscommander.desktop"
+}
