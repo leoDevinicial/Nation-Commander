@@ -380,7 +380,7 @@ para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi C
   fora do 110 m vai em `SMALL_COUNTRIES`, `worldGeo.ts`). Nos países divididos, só o governo reconhecido pela ONU.
 - Versão de teste em .exe (23/12, `docs/VERSAO_EXE.md`): `bash scripts/desktop/montar.sh` empacota o jogo contra a IA para Windows; não publica nada.
 - Versão para computador (30/12, `docs/VERSAO_DESKTOP.md`): Electron em `desktop/` (pacote próprio), `bash desktop/montar.sh todos`; a janela abre o endereço do site e os arquivos
-  saem do disco (`desktop/lib/serve.cjs`), então servidor e jogo não mudam. Rumo ao itch.io (launcher, atualização pelo Cloudflare e login nas próximas fases).
+  saem do disco (`desktop/lib/serve.cjs`), então servidor e jogo não mudam. Launcher em `desktop/launcher/` e atualização por hash pelo R2 (`lib/updater.cjs`, `publicar.sh`); faltam login e itch.io.
 - Otimização de 24/12 (`docs/OTIMIZACAO_24_12.md`): esquadras em lote (`render/SquadBatch.ts`; as malhas da esquadra ficam fora da cena, use
   `this.body.matrixWorld`, nunca o da malha), tropas fora do quadro sem desenho (`cullUnits`), programas de vídeo presos (`ProgramKeeper`),
   minimapa em imagem e passo do quadro só por `frameDt` (nunca negativo).

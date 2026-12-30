@@ -5,16 +5,32 @@
  * A janela abre o endereço do site, mas os arquivos saem do disco (`lib/serve.cjs`): o jogo, o servidor de jogo e o
  * Supabase veem a mesma origem do site. Sem Node na página (isolamento, sandbox); links de fora abrem no navegador.
  */
+const fs = require('node:fs');
 const path = require('node:path');
-const { app, BrowserWindow, Menu, net, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, net, session, shell } = require('electron');
 const { localResponse } = require('./lib/serve.cjs');
+const updater = require('./lib/updater.cjs');
 const windowState = require('./lib/windowState.cjs');
 
 const SITE_HOST = 'nationcommander.vercel.app';
 const SITE = `https://${SITE_HOST}`;
 const SCHEME = 'nationscommander';
 const PARTITION = 'persist:nations-commander';
-const GAME_ROOT = app.isPackaged ? path.join(process.resourcesPath, 'game') : path.join(__dirname, 'game');
+const LAUNCHER_ROOT = path.join(__dirname, 'launcher');
+const LAUNCHER = `${SITE}/__launcher/`;
+const LINKS = {
+  site: SITE,
+  discord: 'https://discord.gg/pqZqTG8QXB',
+  patreon: 'https://patreon.com/NationsCommander',
+};
+/** Servidores mostrados no launcher (os mesmos de `src/net/servers.ts`). */
+const SERVERS = [
+  { name: 'Principal', health: 'https://nation-commander-server-production.up.railway.app/health' },
+  { name: 'Reserva', health: 'https://nation-commander-server.onrender.com/health' },
+];
+
+/** Pasta do jogo em uso: a versão baixada mais nova, ou a do pacote. Troca só ao voltar ao launcher. */
+let game = updater.activeGame();
 
 /** Permissões que o jogo usa: microfone do chat de voz, tela cheia, travar o cursor e copiar o código da sala. */
 const ALLOWED_PERMISSIONS = new Set(['media', 'fullscreen', 'pointerLock', 'clipboard-sanitized-write']);
@@ -30,6 +46,13 @@ function deepLinkUrl(argv) {
   if (!link) return null;
   const m = /^nationscommander:\/\/(?:sala|room)\/([A-Za-z0-9-]{1,16})\/?$/.exec(link);
   return m ? `${SITE}/sala/${m[1].toUpperCase()}` : null;
+}
+
+/** No launcher, guarda o convite para o Jogar; já no jogo, vai direto para a sala. */
+function openInvite(url) {
+  if (!url) return;
+  if (!win || win.webContents.getURL().startsWith(LAUNCHER)) pendingInvite = url;
+  else void win.loadURL(url);
 }
 
 function isSite(url) {
@@ -51,7 +74,11 @@ function setupSession() {
     if (url.host !== SITE_HOST || url.pathname.startsWith('/api/')) {
       return net.fetch(request, { bypassCustomProtocolHandlers: true });
     }
-    return localResponse(GAME_ROOT, url.pathname, request.headers.get('range'));
+    if (url.pathname.startsWith('/__launcher/')) {
+      if (url.pathname === '/__launcher/icon.png') return localResponse(path.join(__dirname, 'build'), '/icon.png', null);
+      return localResponse(LAUNCHER_ROOT, url.pathname.slice('/__launcher'.length), null);
+    }
+    return localResponse(game.root, url.pathname, request.headers.get('range'));
   });
   ses.setPermissionRequestHandler((_wc, permission, done) => done(ALLOWED_PERMISSIONS.has(permission)));
   ses.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission));
@@ -112,9 +139,103 @@ function createWindow(ses, startUrl) {
     if (details.reason !== 'clean-exit') wc.reload();
   });
 
-  void win.loadURL(startUrl ?? `${SITE}/`);
+  void win.loadURL(startUrl ?? LAUNCHER);
   win.on('closed', () => (win = null));
 }
+
+/** Só o launcher fala com o atualizador; o jogo só pode pedir para voltar a ele. */
+function fromLauncher(e) {
+  try {
+    const u = new URL(e.senderFrame.url);
+    return u.host === SITE_HOST && u.pathname.startsWith('/__launcher/');
+  } catch {
+    return false;
+  }
+}
+
+let busy = false;
+let damaged = [];
+
+function setupIpc() {
+  const guarded = (channel, fn) =>
+    ipcMain.handle(channel, (e, ...args) => {
+      if (!fromLauncher(e)) throw new Error('não permitido');
+      return fn(e, ...args);
+    });
+
+  guarded('nc:info', () => ({
+    version: game.version,
+    source: game.source,
+    shell: app.getVersion(),
+    platform: `${process.platform}-${process.arch}`,
+  }));
+  guarded('nc:news', () => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(game.root, '.launcher-news.json'), 'utf8'));
+    } catch {
+      return [];
+    }
+  });
+  guarded('nc:check', () => updater.checkChannel());
+  guarded('nc:update', async (e) => {
+    if (busy) throw new Error('já em andamento');
+    busy = true;
+    try {
+      const channel = await updater.checkChannel();
+      if (!channel || channel.none) throw new Error('sem conexão com o servidor de atualizações');
+      game = await updater.install(channel, (p) => e.sender.send('nc:progress', p), damaged);
+      damaged = [];
+      return { version: game.version };
+    } finally {
+      busy = false;
+    }
+  });
+  guarded('nc:verify', async (e) => {
+    const r = await updater.verify((p) => e.sender.send('nc:progress', p));
+    damaged = r.bad;
+    if (!r.ok) await updater.forget();
+    game = updater.activeGame();
+    return { ok: r.ok, bad: r.bad };
+  });
+  guarded('nc:ping', () =>
+    Promise.all(
+      SERVERS.map(async (s) => {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 8000);
+        try {
+          // o primeiro pedido abre a conexão; o tempo que vale é o do segundo, como o ping da partida
+          const r = await net.fetch(s.health, { signal: ctl.signal, cache: 'no-store' });
+          const body = r.ok ? await r.json() : null;
+          const t0 = Date.now();
+          await (await net.fetch(s.health, { signal: ctl.signal, cache: 'no-store' })).arrayBuffer();
+          return { name: s.name, ok: !!body?.ok, ms: Date.now() - t0, version: body?.version ?? null };
+        } catch {
+          return { name: s.name, ok: false, ms: null };
+        } finally {
+          clearTimeout(timer);
+        }
+      }),
+    ),
+  );
+  guarded('nc:play', (e, opts) => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    game = updater.activeGame();
+    if (opts?.fullscreen && w && !w.isFullScreen()) w.setFullScreen(true);
+    void e.sender.loadURL(pendingInvite ?? `${SITE}/`);
+    pendingInvite = null;
+  });
+  guarded('nc:open', (_e, what) => {
+    if (LINKS[what]) void shell.openExternal(LINKS[what]);
+  });
+  // o jogo pode pedir para voltar ao launcher (nunca o contrário)
+  ipcMain.handle('nc:launcher', (e) => {
+    if (new URL(e.senderFrame.url).host !== SITE_HOST) return;
+    void e.sender.loadURL(LAUNCHER);
+  });
+}
+
+/** Convite recebido antes de apertar Jogar: o Jogar abre direto na sala. */
+let pendingInvite = null;
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -124,14 +245,12 @@ if (!app.requestSingleInstanceLock()) {
     if (!win) return;
     if (win.isMinimized()) win.restore();
     win.focus();
-    const url = deepLinkUrl(argv);
-    if (url) void win.loadURL(url);
+    openInvite(deepLinkUrl(argv));
   });
   // macOS entrega o link por evento
   app.on('open-url', (e, link) => {
     e.preventDefault();
-    const url = deepLinkUrl([link]);
-    if (url && win) void win.loadURL(url);
+    openInvite(deepLinkUrl([link]));
   });
 
   if (process.defaultApp) {
@@ -140,12 +259,15 @@ if (!app.requestSingleInstanceLock()) {
     app.setAsDefaultProtocolClient(SCHEME);
   }
 
+  setupIpc();
+
   // sem menu (nem Alt): os atalhos são os do jogo
   Menu.setApplicationMenu(null);
 
   void app.whenReady().then(() => {
     const ses = setupSession();
-    createWindow(ses, deepLinkUrl(process.argv));
+    pendingInvite = deepLinkUrl(process.argv);
+    createWindow(ses);
     app.on('activate', () => {
       if (!win) createWindow(ses);
     });

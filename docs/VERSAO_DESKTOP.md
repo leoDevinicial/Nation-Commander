@@ -9,8 +9,8 @@ teste em Go (`docs/VERSAO_EXE.md`), que continua lá só para teste.
 | Fase | O quê | Estado |
 |---|---|---|
 | 1 | Casca Electron: jogo completo numa janela própria, online e contra a IA | **feita (30/12)** |
-| 2 | Launcher: notícias, conta, versão, download e botão Jogar | a fazer |
-| 3 | Atualização: o jogo baixado de uma CDN (Cloudflare R2) por diferença, assinado; a casca pelo itch (`butler`) | a fazer |
+| 2 | Launcher: notícias, conta, versão, download e botão Jogar | **feita (30/12)** |
+| 3 | Atualização: o jogo baixado de uma CDN (Cloudflare R2) por diferença, conferido por hash; a casca pelo itch (`butler`) | **feita (30/12)**; falta a chave do R2 para o primeiro envio |
 | 4 | Login: sessão guardada pelo sistema (`safeStorage`); Google/Discord pelo navegador do sistema e volta por `nationscommander://auth` | a fazer (social no fim) |
 | 5 | itch.io: página, canais `windows`/`linux`, `butler push` no roteiro de publicação | a fazer |
 
@@ -20,6 +20,35 @@ Bucket R2 `nations-commander-updates` (região ENAM, conta Cloudflare do jogo), 
 `https://pub-2ea16d9e24424080bc50ff192e7ce27c.r2.dev/`. Conferido: arquivo enviado pela API e lido por esse endereço (200).
 O endereço `r2.dev` tem limite de ritmo e serve para teste; para os jogadores, ligar um domínio próprio ao bucket quando houver.
 O launcher baixa pelo processo principal do Electron, então o bucket não precisa de CORS.
+
+## Launcher e atualização (fases 2 e 3, 30/12)
+
+O app abre em `https://nationcommander.vercel.app/__launcher/`, servido de `desktop/launcher/` (mesma origem do jogo, então
+lê o idioma `nc.lang.v1` e a conta guardada pelo Supabase). Mostra as notícias (`.launcher-news.json`, gerado do
+`changelog.ts` com as traduções por `desktop/noticias.ts`; o canal publicado traz as mais novas), a conta, o ping dos dois
+servidores (`/health`, segundo pedido, sem contar a abertura da conexão), a versão instalada e a do canal, e o botão Jogar.
+Só a página do launcher recebe `window.ncLauncher` (o `preload.cjs` confere o caminho e o processo principal confere quem
+chama); o jogo recebe só `ncDesktop`, com `launcher()` para voltar.
+
+**Atualização** (`desktop/lib/updater.cjs`). No bucket:
+- `channels/stable.json`: `version`, `protocol`, `required`, `minShell`, `manifest`, `filesSha256` (sha256 da lista de arquivos), `news`;
+- `versions/<v>/manifest.json`: cada arquivo com caminho, tamanho e sha256;
+- `files/<sha256>`: o conteúdo, endereçado pelo hash, então o que não mudou entre versões nunca é baixado nem enviado de novo.
+
+No computador: o jogo do pacote (`resources/game`, com `.manifest.json`) e as versões baixadas em `<userData>/versions/<v>`.
+A versão nova é montada em `<v>.parcial` (arquivos iguais copiados do disco, o resto baixado e conferido pelo hash), só
+depois renomeada e marcada em `versao.json`; uma queda no meio deixa a anterior em uso. Ficam a nova e a anterior.
+"Verificar arquivos" confere tudo pelo hash e baixa de novo só os estragados. Sem internet, joga-se a versão instalada.
+`required` (protocolo mudou) troca o Jogar por Atualizar; `minShell` acima do launcher manda baixar o app novo pelo itch.
+A versão do launcher é a do `desktop/package.json` (`1.0.0`), separada da do jogo; `ncMinShell` diz a mínima exigida.
+
+**Publicar uma versão** (depois do `montar.sh`): `CLOUDFLARE_API_TOKEN=... bash desktop/publicar.sh` (`--obrigatoria`
+força o Atualizar; `--teste` só conta o que subiria). Envia os arquivos que faltam, depois o manifesto e por último o
+canal. A chave precisa de permissão de escrita no R2 (Account → R2 Storage → Edit) e nunca vai para o repositório.
+
+Conferido (30/12) com um bucket simulado: 3.10.3 → 3.10.4 baixou só os 2 arquivos mudados, conferiu os 956, trocou de
+versão e o jogo abriu com o arquivo novo; "Verificar arquivos" ok; sem internet, joga a instalada; troca de idioma;
+pacote Linux montado com o launcher; WebSocket do Railway e do Render abertos de dentro do app.
 
 ## Como funciona (fase 1)
 
