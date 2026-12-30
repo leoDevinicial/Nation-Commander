@@ -34,9 +34,9 @@ def tropa(T, ini, fim):
     """Os gritos do fundo entram nos vãos da conversa; em cima de fala, só muito baixos. Depois do tiro, silêncio."""
     fala = [(t, t + T.F[v]['falas'][i]['fim'] - T.F[v]['falas'][i]['ini']) for t, v, i, *_ in T.falas]; tiro = [t for t, n, *_ in T.sons if n.startswith('stg')]; ordem = [1, 5, 6, 4, 8, 3, 7, 0, 2]; t, k = ini, 0
     while t < fim - 2.:
-        cheio = any(a < t + 1.2 and b > t for a, b in fala); perto = any(-1.6 < t - q < 1.8 for q in tiro)
+        ocupa = lambda x: any(a < x + .9 and b > x for a, b in fala); livre = next((t + .1 * i for i in range(20) if not ocupa(t + .1 * i)), None); cheio = livre is None; t = t if cheio else livre; perto = any(-1.6 < t - q < 1.8 for q in tiro)
         if not perto:
-            T.sons.append((t, f'grito{ordem[k % 9]}', .22 if cheio else .45, (-.6, .5, .2, -.3)[k % 4])); k % 2 and T.sons.append((t + .9, 'baque', .35, (.5, -.5)[k // 2 % 2])); k += 1
+            T.sons.append((t, f'grito{ordem[k % 9]}', .28 if cheio else .62, (-.6, .5, .2, -.3)[k % 4])); k % 2 and T.sons.append((t + .9, 'baque', .35, (.5, -.5)[k // 2 % 2])); k += 1
         t += 2.3 + .7 * (k % 3)
 
 
