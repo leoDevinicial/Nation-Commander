@@ -385,7 +385,7 @@ def pat_larga():
     for o in set(bpy.data.objects) - antes:
         o.parent = e
     e.location = (3, 22.3, 0); K = so.Corpo('karl', capacete=False, mochila=False, fino=True, cabeca=False); A = so.Corpo('alarcon', capacete=False, mochila=False, fino=True, cabeca=False)
-    so.homem('karl', K, 'karl-i', 'CMU_035_01', dura=n + 2, rumo=177, onde=(3.6, -14), total=n + 2); so.homem('alarcon', A, 'alarcon-i', 'CMU_035_29', dura=n + 2, rumo=173, onde=(-3.4, -17), total=n + 2); tropa(n + 2, 3, aberto=True); _chuvisco(s, n, 'pat-larga', ((-6.5, -47, -5.5), (1.4, 0, -7.2), 45, .15, (0, 0, -8)))
+    so.homem('karl', K, 'karl-i', 'CMU_035_01', dura=n + 2, rumo=177, onde=(5.2, -13), total=n + 2); so.homem('alarcon', A, 'alarcon-i', 'CMU_035_29', dura=n + 2, rumo=173, onde=(-4.8, -18), total=n + 2); tropa(n + 2, 3, aberto=True); _chuvisco(s, n, 'pat-larga', ((-6.5, -47, -5.5), (1.4, 0, -7.2), 45, .15, (0, 0, -8)))
 
 
 def _chuvisco(s, n, nome, cam):
