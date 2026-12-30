@@ -44,8 +44,8 @@ def cunhete():
 
 class Corpo:
     """Uniforme, botina, mãos, capacete e correame num corpo só, presos ao esqueleto. Materiais: 0 pano, 1 pele, 2 couro, 3 capacete, 4 lona."""
-    def __init__(s, quem='karl', capacete=True, mochila=True, fino=False, cabeca=True):
-        s.id = (quem,); s.mochila = mochila; X = forma(ELENCO[quem]); E = s.E = Esqueleto(X); iw = E.nomes.index; mao = E.W[:, [i for i, k in enumerate(E.nomes) if k[:-2].split('_')[0] in ('hand', 'thumb', 'index', 'middle', 'ring', 'pinky')]].sum(1); pe = E.W[:, [iw(k) for k in ('foot_l', 'foot_r', 'ball_l', 'ball_r')]].sum(1); usa = sorted({i for f in F['body'] for i, _ in f}); ch = s.ch = X[usa, 1].min(); fs = [tuple(i for i, _ in f) for f in F['body']]; ba = E.W[:, [iw(f'{k}_{l}') for k in ('upperarm', 'lowerarm', 'hand') for l in 'lr']].sum(1)[:, None]; so_ = cg.alisa(np.concatenate([X, ba.repeat(3, 1)], 1), fs, 14); ba = np.clip(cg.alisa(np.repeat(ba, 3, 1), fs, 60), 0, 1); Y = (.55 * folgado(X) + .45 * so_[:, :3]) * (1 - ba) + so_[:, :3] * ba; L = []
+    def __init__(s, quem='karl', capacete=True, mochila=True, fino=False, cabeca=True, larga=0.):
+        s.id = (quem, larga) if larga else (quem,); s.larga = larga; s.mochila = mochila; X = forma(ELENCO[quem]); E = s.E = Esqueleto(X); iw = E.nomes.index; mao = E.W[:, [i for i, k in enumerate(E.nomes) if k[:-2].split('_')[0] in ('hand', 'thumb', 'index', 'middle', 'ring', 'pinky')]].sum(1); pe = E.W[:, [iw(k) for k in ('foot_l', 'foot_r', 'ball_l', 'ball_r')]].sum(1); usa = sorted({i for f in F['body'] for i, _ in f}); ch = s.ch = X[usa, 1].min(); fs = [tuple(i for i, _ in f) for f in F['body']]; ba = E.W[:, [iw(f'{k}_{l}') for k in ('upperarm', 'lowerarm', 'hand') for l in 'lr']].sum(1)[:, None]; so_ = cg.alisa(np.concatenate([X, ba.repeat(3, 1)], 1), fs, 14); ba = np.clip(cg.alisa(np.repeat(ba, 3, 1), fs, 60), 0, 1); Y = (.55 * folgado(X) + .45 * so_[:, :3]) * (1 - ba) + so_[:, :3] * ba; L = []
         def pedaco(X, regra, k, folga, n=0, div=False):
             f = [q for q in fs if regra(list(q))]; u = sorted({i for q in f for i in q}); de = {i: j for j, i in enumerate(u)}; V, W, f = X[u], E.W[u], [tuple(de[i] for i in q) for q in f]
             if div:
@@ -77,12 +77,12 @@ class Corpo:
 
     def corta(s):
         """O molde da farda no corpo parado: calça presa na cintura e enfiada na botina; jaqueta franzida no cinto, solta embaixo; suspensórios por cima."""
-        E, X, Y, ch, cin, mao = s.E, s.X, s.Y, s.ch, s.cin, s.mao; iw = E.nomes.index; brc = E.W[:, [iw(f'{k}_{l}') for k in ('upperarm', 'lowerarm', 'hand') for l in 'lr']].sum(1); bar = float(E.a['thigh_l'][1]) - .75
+        E, X, Y, ch, cin, mao = s.E, s.X, s.Y, s.ch, s.cin, s.mao; iw = E.nomes.index; brc = E.W[:, [iw(f'{k}_{l}') for k in ('upperarm', 'lowerarm', 'hand') for l in 'lr']].sum(1); bar = float(E.a['thigh_l'][1]) - .75 - 2 * s.larga
         def molde(regra, n):
             fs = [q for q in s.fs if regra(list(q))]; V, W, fs = cg._limpa(Y, E.W, fs); V = cg.alisa(V, fs, n); V, W, fs = cg.divide(V, W, fs); return cg.alisa(V, fs, 2), W, fs
         V, W, f = molde(lambda q: X[q, 1].max() < cin + .35 and X[q, 1].min() > ch + 2.5 and mao[q].max() < .05 and np.abs(X[q, 0]).max() < 2.9, 8); y = V[:, 1]; V = V + fardas.normais(V, f) * (.06 + .24 * ss(cin - .3, cin - 1.8, y) * ss(ch + 2.9, ch + 4.2, y))[:, None]; s.calca = (V, W, f, np.maximum(ss(cin - .5, cin - .1, y), ss(ch + 3.7, ch + 3.0, y)))
         V, W, f = molde(lambda q: X[q, 1].max() < -.95 and mao[q].max() < .4 and X[q, 1].min() > (bar if brc[q].max() < .4 else -9), 5); y = V[:, 1]; b = W[:, [iw(f'{k}_{l}') for k in ('upperarm', 'lowerarm', 'hand') for l in 'lr']].sum(1); t = b < .5; pu = W[:, [iw('hand_l'), iw('hand_r')]].sum(1); aperta = np.exp(-((y - cin) / .30) ** 2) * t
-        V = V + fardas.normais(V, f) * (.24 - .12 * aperta + .16 * ss(cin - .2, cin - 1.2, y) * t)[:, None]; s.jaqueta = (V, W, f, np.clip(np.maximum.reduce([ss(-2.0, -1.6, y) * (np.abs(V[:, 0]) < 1.7), aperta ** 2, ss(.02, .25, pu)]), 0, 1)); s.b_jaq = b
+        V = V + fardas.normais(V, f) * (.24 + s.larga * (1 - .8 * aperta) * ss(.6, 0., pu) - .12 * aperta + .16 * ss(cin - .2, cin - 1.2, y) * t)[:, None]; s.jaqueta = (V, W, f, np.clip(np.maximum.reduce([ss(-2.0, -1.6, y) * (np.abs(V[:, 0]) < 1.7), aperta ** 2, ss(.02, .25, pu)]), 0, 1)); s.b_jaq = b
         # suspensórios: fita que acompanha o pano
         Lp, Lf, i = [], [], 0
         for k in (1, -1):
@@ -100,7 +100,7 @@ class Corpo:
     def farda(s, M, nome):
         """O pano sobre o corpo em movimento. Roda sozinho, num Blender vazio (`python soldados.py veste`)."""
         E = s.E; sc = bpy.context.scene; sc.gravity = (0, -85, 0); sc.frame_end = len(M); fs = [q for q in s.fs if s.X[list(q), 1].max() < -.9 and s.mao[list(q)].max() < .6]; Vc, Wc, fc = cg._limpa(s.X, E.W, fs); pc = Pele(E, Vc, Wc); co = fardas.objeto('corpo', Vc, fc); corpo.animada(co, f'{CACHE}/{nome}-c.pc2', [pc(m) for m in M]); co.modifiers.new('c', 'COLLISION'); co.collision.thickness_outer = .05; co.collision.cloth_friction = 12; R = []
-        for q, (V, W, f, pr), dobra, sobra in (('calca', s.calca, 1.6, .05), ('jaqueta', s.jaqueta, 2.2, .05)):
+        for q, (V, W, f, pr), dobra, sobra in (('calca', s.calca, 1.6, .05), ('jaqueta', s.jaqueta, 2.2, .05 + s.larga * .3)):
             pv = Pele(E, V, W); guia = np.array([pv(m) for m in M]); r = costura(f'{nome}-{q}', V, guia, f, pr, .4, dobra, sobra); d = r - guia; g = np.linalg.norm(d, axis=2, keepdims=True); print('  ', q, len(V), 'pontos; afastamento médio e máximo', round(float(g.mean()), 2), round(float(g.max()), 2), flush=True); R.append(guia + d * np.minimum(1, 1.25 / np.maximum(g, 1e-6)))
         J = R[1]
         baixo = np.where((s.jaqueta[0][:, 1] < s.cin - .15) & (s.b_jaq < .5))[0]; e = np.concatenate([np.array(s.jaqueta[2])[:, [a, b]] for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))])
@@ -198,6 +198,8 @@ def acao(C, clipe, leva=None, dura=78, vel=1., ini=0., fim=None, reto=True):
     """Um desempenho pronto (corpo, farda simulada e carga), guardado: serve a várias tomadas. Devolve (malha por quadro, faces, materiais, caminho, matrizes)."""
     ch = hashlib.md5(repr((VERSAO, C.id, clipe, leva, dura, vel, ini, fim)).encode()).hexdigest()[:10]; arq = f'{CACHE}/acao-{ch}.npz'; E = C.E
     def mexe(i, u, g):
+        if leva is None:  # braço solto cai junto do corpo
+            g['upperarm_r'] = rot((0, 0, 1), 7) @ g['upperarm_r']
         if leva in ('caixa', 'latas'):  # o peso na frente joga o tronco para trás; a cabeça devolve o olhar
             k = 8 if leva == 'caixa' else 2; g['spine_01'] = g['spine_01'] @ rot((1, 0, 0), -k); g['neck_01'] = g['neck_01'] @ rot((1, 0, 0), k * .6)
     def pronto(G, p):
@@ -241,6 +243,8 @@ def homem(q, C, nome, clipe, **k):
         if a and a.name.startswith('tunica'):  # da túnica de perto fica só o ombro, que fecha a gola
             import bmesh
             b = bmesh.new(); b.from_mesh(a.data); bmesh.ops.delete(b, geom=[v for v in b.verts if abs(v.co.x) > 1.12 or v.co.y < -1.75], context='VERTS'); b.to_mesh(a.data); b.free(); o.data.materials[0] = a.data.materials[0]
+        if a and 'cabelo' in a.name and 'radius' in getattr(a.data, 'attributes', {}):  # de longe o fio fino some e a cabeça parece raspada
+            v = np.empty(len(a.data.attributes['radius'].data), np.float32); a.data.attributes['radius'].data.foreach_get('value', v); a.data.attributes['radius'].data.foreach_set('value', v * 2.6)
         if a and not a.name.startswith((q + '-dentes', q + '-lingua')):
             bpy.context.scene.collection.objects.link(a); a.parent = es['spine_03' if a.name.startswith(('gola', 'tunica')) else 'head']; a.matrix_parent_inverse = Matrix.Identity(4)
     A = np.eye(4); A[:2, :2] = d['R']; A[:3, 3] = (*d['onde'], CHAO); B = np.array([[1, 0, 0, -d['c0'][0]], [0, 0, -1, d['c0'][2]], [0, 1, 0, 0], [0, 0, 0, 1.]]); ini = k.get('comeca', 0); velho = None
@@ -261,7 +265,7 @@ def materiais():
 
 # os desempenhos da tropa: (corpo, trecho, carga, ritmo). Caixa pesada se leva andando; correndo, só fuzil ou nada
 CORPOS = {'a': dict(quem='karl'), 'b': dict(quem='henderson', mochila=False), 'c': dict(quem='alarcon')}
-DOIS = {'karl': dict(quem='karl', capacete=False, mochila=False, cabeca=False), 'alarcon': dict(quem='alarcon', capacete=False, mochila=False, cabeca=False)}
+DOIS = {'karl': dict(quem='karl', capacete=False, mochila=False, cabeca=False, larga=.17), 'alarcon': dict(quem='alarcon', capacete=False, mochila=False, cabeca=False, larga=.17)}
 ACOES = {
     'caixa1': ('b', 'CMU_008_02', 'caixa', {}), 'caixa2': ('a', 'CMU_016_21', 'caixa', {}), 'latas1': ('c', 'CMU_008_09', 'latas', {}), 'latas2': ('b', 'CMU_007_01', 'latas', {}), 'trilha1': ('a', 'CMU_008_08', 'trilha', {}), 'trilha2': ('c', 'CMU_035_22', 'trilha', {}),
     'porte1': ('b', 'CMU_035_23', 'porte', {}), 'costas1': ('a', 'CMU_035_26', 'costas', {}), 'costas2': ('b', 'CMU_007_09', 'costas', {}), 'pega': ('a', 'CMU_014_20', None, dict(ini=15., fim=21.4, dura=130, reto=False)), 'espera': ('b', 'CMU_040_10', 'costas', dict(ini=6., fim=14.2, dura=196, reto=False)), 'karl': ('karl', 'CMU_035_01', None, {}), 'alarcon': ('alarcon', 'CMU_035_29', None, {})}

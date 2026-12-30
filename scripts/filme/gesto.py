@@ -104,8 +104,8 @@ def veste(E, nome, ini=0., fim=None, vel=1., mexe=None, fps=24, dedos=None, dura
         G, p = pronto(G, p)
     n = len(p); g = locais(E, G, n); perna = np.linalg.norm(E.a['thigh_l'] - E.a['calf_l']) + np.linalg.norm(E.a['calf_l'] - E.a['foot_l']); esc = perna / inf['perna']; F = fecha(E, dedos or {})
     for i, q in enumerate(g):
-        for l in 'lr':  # metade do giro da mão acontece no antebraço, e o pulso não passa do que um pulso dobra
-            h = Ro.from_matrix(q['hand_' + l]).as_rotvec(); e = un(E.a['hand_' + l] - E.a['lowerarm_' + l]); tw = h @ e; q['lowerarm_' + l] = q['lowerarm_' + l] @ rot(e, np.degrees(np.clip(tw, -1.6, 1.6) * .55)); h2 = Ro.from_matrix(rot(e, -np.degrees(np.clip(tw, -1.6, 1.6) * .55)) @ q['hand_' + l]).as_rotvec(); m = np.linalg.norm(h2); q['hand_' + l] = Ro.from_rotvec(h2 * min(1, .75 / max(m, 1e-6))).as_matrix()
+        for l in 'lr':  # quase todo o giro da mão acontece no antebraço, e o pulso não passa do que um pulso dobra
+            h = Ro.from_matrix(q['hand_' + l]).as_rotvec(); e = un(E.a['hand_' + l] - E.a['lowerarm_' + l]); tw = h @ e; q['lowerarm_' + l] = q['lowerarm_' + l] @ rot(e, np.degrees(np.clip(tw, -1.9, 1.9) * .82)); h2 = Ro.from_matrix(rot(e, -np.degrees(np.clip(tw, -1.9, 1.9) * .82)) @ q['hand_' + l]).as_rotvec(); m = np.linalg.norm(h2); q['hand_' + l] = Ro.from_rotvec(h2 * min(1, .75 / max(m, 1e-6))).as_matrix()
         q.update(F)
         if mexe:
             mexe(i, i / max(1, n - 1), q)
@@ -158,6 +158,7 @@ def fecha(E, D):
         for k, q in enumerate(('index', 'middle', 'ring', 'pinky')):
             for s, j in zip(a, ('01', '02', '03')):
                 e = un(E.b[f'{q}_{j}_{l}'] - E.a[f'{q}_{j}_{l}']); r[f'{q}_{j}_{l}'] = rot(np.cross(e, nn), s + (3 * k if s < 40 else 0))
+            e = E.b[f'{q}_01_{l}'] - E.a[f'{q}_01_{l}']; m = E.b['middle_01_' + l] - E.a['middle_01_' + l]; e, m = (un(v - (v @ nn) * nn) for v in (e, m)); r[f'{q}_01_{l}'] = rot(nn, .8 * np.degrees(np.arctan2(np.cross(e, m) @ nn, e @ m))) @ r[f'{q}_01_{l}']  # em repouso os dedos se encostam: a malha parada os tem em leque
     return r
 
 
