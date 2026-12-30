@@ -27,7 +27,17 @@ class Tempo:
         s.lacos.append((ini, fim, nome, ganho, entra, sai))
 
 
-PISA_POCA = [.51, 1.06, 1.57, 2.12]; PISA_CHEGA = [.01, .56, 1.07, 1.62, 2.13, 2.68, 3.19, 3.74, 4.25]  # o calcanhar no chão em `corpo.andar`: ciclo de 1,06 s, a direita (que manca, e abre as duas listas) .52 de ciclo depois
+PISA_POCA = [.71, 1.33, 2.0]; PISA_CHEGA = [.21, .83, 1.50, 2.08, 2.79, 3.38, 4.08]  # o calcanhar no chão em `gesto.manca` (`python chegada.py veste` escreve os quadros); a direita, que manca, abre as duas listas
+
+
+def tropa(T, ini, fim):
+    """Os gritos do fundo entram nos vãos da conversa; em cima de fala, só muito baixos. Depois do tiro, silêncio."""
+    fala = [(t, t + T.F[v]['falas'][i]['fim'] - T.F[v]['falas'][i]['ini']) for t, v, i, *_ in T.falas]; tiro = [t for t, n, *_ in T.sons if n.startswith('stg')]; ordem = [1, 5, 6, 4, 8, 3, 7, 0, 2]; t, k = ini, 0
+    while t < fim - 2.:
+        cheio = any(a < t + 1.2 and b > t for a, b in fala); perto = any(-1.6 < t - q < 1.8 for q in tiro)
+        if not perto:
+            T.sons.append((t, f'grito{ordem[k % 9]}', .22 if cheio else .45, (-.6, .5, .2, -.3)[k % 4])); k % 2 and T.sons.append((t + .9, 'baque', .35, (.5, -.5)[k // 2 % 2])); k += 1
+        t += 2.3 + .7 * (k % 3)
 
 
 def filme(F):
@@ -98,11 +108,12 @@ def filme(F):
     T.som('fecho', .8).corte('med-fechado', frio=1).p(1.3).corte('cam-karl').som('freio', .5, .2).p(1.6); cf = T.t
 
     # ---------------- 4. o pátio
-    y = T.t; T.corte('arma').som('mao', .5, .78).p(2.2).corte('pat-karl', -.0).p(.5).f(K, 5, .9, sorri=.2).corte('pat-alarcon', -.6).g('pat-alarcon', 'o0', 1.1, -.4).p(.9)
+    y = T.t; T.corte('pat-larga'); [T.som(('pedra', 'pedra2')[i % 2], .5 - .03 * i, .2 + .54 * i) for i in range(5)]; T.som('grito0', 1., .15, -.5).som('grito3', .8, 1.55, .6).som('baque', 1., 1.3, -.4).som('grito7', .7, 2.2, .3).p(2.9)
+    T.som('grito2', .55, .3, -.5).som('baque', .8, 1.7, .5); T.corte('arma').som('mao', .5, .78).p(2.2).corte('pat-karl', -.0).p(.5).f(K, 5, .9, sorri=.2).corte('pat-alarcon', -.6).g('pat-alarcon', 'o0', 1.1, -.4).p(.9)
     T.corte('pat-karl', -.05).f(K, 6, .45).corte('pat-alarcon', -.2).g('pat-alarcon', 'o0', 1.6, -.1).f(A, 30, .7, amolece=.2).corte('pat-karl', -.35).f(K, 7, 1.3).corte('maos-arma', -2.05).som('mao', .4, -1.85)
     T.corte('pat-alarcon', -.10).p(.4).som('stg', 1.).g('pat-alarcon', 'b2', .06, .02).p(.62).som('stg2', 1.).g('pat-alarcon', 'b2', .05, .02).p(1.75).som('stg3', 1.).p(1.6)  # dois, pausa, um
     T.f(A, 31, .60, ergue=.18, olhos=.3).corte('pat-karl', -.25).f(K, 8, 1.1, sorri=.4)
-    T.corte('pat-alarcon', -.45).f(H, 25, .55, .55).corte('pat-karl', -.9).p(.3).f(K, 9, 1.3).f(K, 10, .7, sorri=.4).corte('pat-alarcon', -.4).p(1.9); yf = T.t
+    T.corte('pat-alarcon', -.45).f(H, 25, .55, .55).corte('pat-karl', -.9).p(.3).f(K, 9, 1.3).f(K, 10, .7, sorri=.4).corte('pat-alarcon', -.4).p(1.9); yf = T.t; tropa(T, y + 5.1, yf)
 
     # ---------------- 5. o rádio
     r = T.t; T.corte('rad-wufei').som('chave', .5, .3).p(.9).f(W0, 0, .65).corte('rad-alarcon', -.35).f(A, 32, .30).corte('rad-wufei', -.1).f(W0, 1, .35).f(W0, 2, .8)
@@ -128,7 +139,7 @@ def filme(F):
     T.p(1.5); z = T.t; T.corte('borracha', entra=.7).p(1.4).som('pingo', .9).p(.62).som('pingo', .9).corte('torneira', .6).p(2.05).som('pingo', 1.).p(1.35)
     T.corte('preto'); zf = T.t; T.titulo.append((T.t + 1.3, T.t + 7.2, 'NATIONS COMMANDER', 'THE NEXT ORDER')); T.som('tema', .5, .9); T.p(9.2); T.corte('preto')
 
-    L = T.laco; L('quarto', c0, c1 + .3, .5); L('chuva-leve', c0, c1 + .1, .15); L('chuva', x0 - .25, x1 + .15, .42, .5, .25); L('chuva-leve', q0 - .1, q1 + .1, .10); L('escritorio', q0 - .4, q1 + .1, .16); L('quarto', q0 - .4, q1, .6); L('caminhao', c - .5, cf + .4, 1., .7, .5); L('vento', y, yf + .3, .22); L('patio-longe', y, yf, .12); L('chuva-leve', r - .2, rf, .22); L('zumbido', r - .2, rf, .07)
+    L = T.laco; L('quarto', c0, c1 + .3, .5); L('chuva-leve', c0, c1 + .1, .15); L('chuva', x0 - .25, x1 + .15, .42, .5, .25); L('chuva-leve', q0 - .1, q1 + .1, .10); L('escritorio', q0 - .4, q1 + .1, .16); L('quarto', q0 - .4, q1, .6); L('caminhao', c - .5, cf + .4, 1., .7, .5); L('correria', y - .2, y + 5.0, .9, .3, .8); L('correria', y + 4.6, yf + .2, .42, .8, .8); L('vento', y, yf + .3, .22); L('patio-longe', y, yf, .12); L('chuva-leve', r - .2, rf, .22); L('zumbido', r - .2, rf, .07)
     L('chuva', n - .8, nf + .15, .34, 1.4, .05); L('vento', n, nf, .13); L('chuva-leve', a, af, .30, .1, .02); L('zumbido', a, af, .06, .1, .02); L('chuva-leve', z - .6, zf, .10); L('quarto', z - .6, zf, .5)
     for t, g in ((n + 1.2, .5), (n + 9., .35), (n + 17., .42), (a + 5., .22), (a + 16., .2)):
         T.sons.append((t, 'canhoes', g, -.2))

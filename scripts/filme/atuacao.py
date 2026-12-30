@@ -143,8 +143,9 @@ class Atuacao:
                 if pose == nome:
                     v[m] = fo
         q = r.uniform(3., 8.)
+        vivo = 1.5 if tom[:3] == 'pat' else 1.15  # no pátio os dois estão em pé, com gente correndo em volta: o corpo troca mais de apoio
         while q < T.fim:  # de tempos em tempos o peso troca de lado: o tronco vai, o ombro acompanha, a cabeça compensa
-            d = r.uniform(3.5, 9.); m = (t >= q) & (t < q + d); la[m] += r.normal(0, .42) * J['cabeca']; fr[m] += r.normal(0, .26); tv[m & (t > q + .12)] += r.normal(0, .30); om[(t >= q + .05) & (t < q + .5)] += r.uniform(.05, .22); q += d + r.uniform(1., 5.)
+            d = r.uniform(3.5, 9.); m = (t >= q) & (t < q + d); la[m] += r.normal(0, .42) * J['cabeca'] * vivo; fr[m] += r.normal(0, .26) * vivo; tv[m & (t > q + .12)] += r.normal(0, .30) * vivo; om[(t >= q + .05) & (t < q + .5)] += r.uniform(.05, .22); q += d + r.uniform(1., 5.)
         s.c['frente'], s.c['lado'], s.c['corpo'] = mola(fr, 3., 1.) + .16 * ruido(t, 6 + semente(tom) % 9, 1.3) + .22 * gaussian_filter1d(frase, .3 * HZ), mola(la, 2.8, 1.) + .30 * ruido(t, 8 + semente(tom) % 7, 1.), mola(tv, 3., 1.) + .22 * ruido(t, 9 + semente(tom) % 5, .9); s.c['ombro'] = mola(om, 8., .9); s.c['tomba'] -= .55 * np.concatenate([np.zeros(12), s.c['lado'][:-12]]); s.c['nod'] -= .35 * np.concatenate([np.zeros(9), s.c['frente'][:-9]]); s.c['vira'] -= .30 * np.concatenate([np.zeros(10), s.c['corpo'][:-10]]); s.c['nod'] -= .30 * s.c['ar']  # o pescoço segura o rosto quando o tronco anda e quando o peito enche
 
     def em(s, t):

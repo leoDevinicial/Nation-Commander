@@ -16,6 +16,8 @@ def bloco(P, c, eixos, meio, r):
 
 
 class Mao:
+    lado = {}  # quanto cada dedo se afasta para o lado do indicador, em graus
+
     def __init__(s, quem, lado='r', px=2048):
         s.X = forma(ELENCO[quem]); s.E = Esqueleto(s.X); s.l = lado; E, l = s.E, lado; a, b = E.a, E.b; s.pulso = a['hand_' + l]; fr = un(a['middle_01_' + l] - s.pulso); lat = un(a['index_01_' + l] - a['pinky_01_' + l]); n = np.cross(fr, lat); n = un(n * (-1 if l == 'r' else 1)); lat = un(lat - fr * (lat @ fr)); s.base = np.stack([fr, lat, n], 1)  # dedos, lado do indicador, palma
         s.braco = un(a['lowerarm_' + l] - s.pulso); s.eixo = {}; s.junta = {}; s.V = []
@@ -93,7 +95,7 @@ class Mao:
         for q, d in enumerate(DEDOS):
             for k, v in zip(('01', '02', '03'), D[d]):
                 o = f'{d}_{k}_{l}'; g[o] = rot(s.eixo[o], v)
-            o = f'{d}_01_{l}'; g[o] = rot(s.base[:, 2], .8 * s.junta[d] + abre * (1.5 - q) * mao) @ g[o]
+            o = f'{d}_01_{l}'; g[o] = rot(s.base[:, 2], .8 * s.junta[d] + (abre * (1.5 - q) + s.lado.get(d, 0.)) * mao) @ g[o]
         g['thumb_01_' + l] = rot(s.eixo['polegar'], polegar[0]) @ rot(s.eixo['fecha'], polegar[1]); g['thumb_02_' + l] = rot(s.eixo['fecha'], polegar[2]); g['thumb_03_' + l] = rot(s.eixo['fecha'], polegar[3])
         d = un(np.array(dedos, float)); p = np.array(palma, float); p = un(p - d * (p @ d)); R = np.stack([d, np.cross(p, d) * mao, p], 1) @ s.base.T
         # o antebraço gira no pulso; a mão é quem manda
@@ -124,6 +126,25 @@ class Mao:
             p = p + np.array(rumo, float) * passo
         return p
 
+    def regioes(s):
+        """Onde a mão encosta em quem segura: base dos dedos, meio da palma, base do polegar e a dobra entre o polegar e o indicador."""
+        E, l, B = s.E, s.l, s.base; W = E.W[s.ids]; X = (s.X[s.ids] - s.pulso) @ B; c = np.linalg.norm(E.a['middle_01_' + l] - s.pulso); m = W[:, E.nomes.index('hand_' + l)] > .5; po = (E.a['thumb_02_' + l] - s.pulso) @ B; i1 = (E.a['index_01_' + l] - s.pulso) @ B; frente = X[:, 2] > np.median(X[m, 2]); perto = lambda p, r: np.linalg.norm(X - p, axis=1) < r
+        return {'dedos': m & frente & (X[:, 0] > .74 * c), 'palma': m & frente & (X[:, 0] > .35 * c) & (X[:, 0] < .7 * c) & (np.abs(X[:, 1]) < .22), 'polegar': frente & perto(po * .75, .18), 'vao': perto(po * .45 + i1 * .55, .20) & (W[:, [E.nomes.index(f'{d}_{q}_{l}') for d in DEDOS[1:] for q in ('01', '02', '03')]].sum(1) < .3)}
+
+    def assenta(s, fora, onde, dedos, palma, dobra, polegar, quer, gira=.004, em=None, **k):
+        """Leva a mão inteira (lugar e giro) até as regiões de `quer` {nome: peso} encostarem ao mesmo tempo, sem a carne entrar. Devolve (onde, dedos, palma)."""
+        from scipy.optimize import minimize
+        from scipy.spatial.transform import Rotation as Ro
+        R = s.regioes(); nd = s.E.W[s.ids][:, [i for i, o in enumerate(s.E.nomes) if o.split('_')[0] in DEDOS or o.startswith('thumb_02') or o.startswith('thumb_03') or o.startswith('lowerarm')]].sum(1) < .35; o0, d0, n0 = (np.array(v, float) for v in (onde, dedos, palma))
+        def monta(x):
+            r = Ro.from_rotvec(x[3:] * np.pi / 180).as_matrix(); return o0 + x[:3] / 40, r @ d0, r @ n0
+        def f(x):
+            o, d, n = monta(x); P = s.pose(o, d, n, dobra, polegar, **k); c = fora(P); e = em(P) if em else c; return sum(w * abs(np.sort(e[R[q]])[:max(3, R[q].sum() // 5)].mean()) for q, w in quer.items()) + 30 * np.clip(-c[nd] - .015, 0, None).max() + 2 * np.clip(-c[nd] - .015, 0, None).sum() + gira * np.linalg.norm(x[3:] / 6) ** 2
+        m = None
+        for semente in (0, 1, 2):
+            x0 = np.zeros(6) if not semente else np.random.default_rng(semente).normal(0, 3, 6); r = minimize(f, x0, method='Nelder-Mead', options=dict(maxfev=700, xatol=.02, fatol=1e-5, initial_simplex=x0 + np.vstack([np.zeros(6), np.diag([8., 8, 8, 9, 9, 9])]), adaptive=True)); m = r if m is None or r.fun < m.fun else m
+        o, d, n = monta(m.x); c = fora(s.pose(o, d, n, dobra, polegar, **k)); print('assentou', round(m.fun, 3), {q: round(float(c[R[q]].min()), 3) for q in R}, 'mais fundo', round(float(c[nd].min()), 3), 'giro', np.round(m.x[3:]), flush=True); return o, d, n
+
     def agarra(s, fora, aberta, fechada, polegar, livre=(), **k):
         """Fecha junta por junta até a pele encostar. `fora(P)`: folga de cada ponto até o objeto (negativa: entrou). Devolve a dobra por dedo e o polegar."""
         D = {d: list(aberta[d] if isinstance(aberta, dict) else aberta) for d in DEDOS}; T = list(polegar[0]); W = s.E.W[s.ids]; dono = lambda d, a: W[:, [s.E.nomes.index(f'{d}_{q}_{s.l}') for q in ('01', '02', '03')[a:]]].sum(1) > .5
@@ -145,7 +166,7 @@ class Mao:
                     T[a] = v; break
         return {d: np.array(v) for d, v in D.items()}, np.array(T, float)
 
-    def molda(s, fora, inicio, polegar, alvo=None, livre=(), **k):
+    def molda(s, fora, inicio, polegar, alvo=None, livre=(), minimo=(-4, 2, 2), **k):
         """Assenta os dedos no objeto como a mão faz: cada falange procura encostar, sem entrar, com as juntas perto da proporção natural (a ponta dobra ~0,6 da do meio).
         `alvo`: onde a polpa do polegar deve ficar. Devolve (dobra por dedo, polegar)."""
         from scipy.optimize import minimize
@@ -161,7 +182,7 @@ class Mao:
             I = [parte(f'{d}_{q}') for q in ('01', '02', '03')]; m = None
             for x0 in ((25., 40., 24.), (55., 60., 36.), (70., 30., 20.)):
                 def f(x):
-                    D[d] = x; return custo(fora(s.pose(dobra=D, polegar=T, **k)), I) + .02 * lim(x, np.array((-4, 2, 2)), np.array((88, 105, 68))) + 2.5e-5 * (x[2] - .6 * x[1]) ** 2
+                    D[d] = x; return custo(fora(s.pose(dobra=D, polegar=T, **k)), I) + .02 * lim(x, np.array(minimo), np.array((88, 105, 68))) + 2.5e-5 * (x[2] - .6 * x[1]) ** 2
                 r = minimize(f, x0, method='Nelder-Mead', options=dict(maxfev=130, xatol=.5, fatol=1e-4, initial_simplex=np.array(x0) + np.vstack([np.zeros(3), np.eye(3) * 16])))
                 if m is None or r.fun < m[0]:
                     m = (r.fun, r.x)

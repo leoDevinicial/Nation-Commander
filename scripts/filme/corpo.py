@@ -55,7 +55,7 @@ class Esqueleto:
         return M
 
     def pele(s, M, X=None, W=None):
-        X = s.X if X is None else X; W = s.W if W is None else W; R = np.stack([M[k][0] for k in s.nomes]); t = np.stack([M[k][1] for k in s.nomes]); return np.einsum('ij,jkl,il->ik', W, R, X) + W @ t
+        X = s.X if X is None else X; W = s.W if W is None else W; R = np.stack([M[k][0] for k in s.nomes]); t = np.stack([M[k][1] for k in s.nomes]); return np.einsum('ikl,il->ik', (W @ R.reshape(-1, 9)).reshape(-1, 3, 3), X) + W @ t
 
 
 def rot(eixo, graus):

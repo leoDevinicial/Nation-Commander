@@ -1,6 +1,6 @@
 """Desenha o rosto vivo: move cada ponto da imagem pelo caminho da geometria (`campos.npz`, de `vivo.py`) e só então mistura as imagens vizinhas, que já estão no mesmo lugar.
 Uma reamostragem só, da câmera até a pele."""
-import json
+import json, os
 from functools import lru_cache
 import cv2
 import numpy as np
@@ -22,6 +22,10 @@ def pega(im, x, y, borda=cv2.BORDER_REPLICATE, i=cv2.INTER_LINEAR):
 class Tomada:
     def __init__(s, d):
         s.d = d; s.info = json.load(open(d + '/info.json')); s.n = s.info.get('quadros'); ler = lambda n: np.asarray(Image.open(f'{d}/{n}.png').convert('RGB'), np.float32); s.base = ler('base') if not s.n or s.info['canto'] else None; s.fixa = s.base; s.vivo = False; P = s.info['pedacos']
+        if os.path.exists(d + '/fundo/q287.png'):  # a tropa que se mexe atrás: some a diferença para o pátio vazio, fora do recorte da pessoa
+            f_ = lambda n: np.asarray(Image.open(f'{d}/fundo/{n}.png').convert('RGB'), np.float32); wh = (s.info['w'], s.info['h']); s.limpo = f_('limpo'); s.vazio = 1 - cv2.resize(np.asarray(Image.open(d + '/fundo/alfa.png').convert('RGBA'), np.float32)[..., 3] / 255, wh)[..., None]; s.tropa = lambda k: s.fixa + cv2.resize(f_(f'q{k % 288:03d}') - s.limpo, wh, interpolation=cv2.INTER_CUBIC) * s.vazio
+        else:
+            s.tropa = None
         try:
             s.f = {k: v.astype(np.float32) for k, v in np.load(d + '/campos.npz').items()}
         except FileNotFoundError:
@@ -44,8 +48,10 @@ class Tomada:
                 q = s.base[y0:y1, x0:x1].copy(); a, b = P[n][0] - x0, P[n][1] - y0; im = ler(n); hh, ww = im.shape[:2]; hh, ww = min(hh, q.shape[0] - b), min(ww, q.shape[1] - a); m = pena(hh, ww, 10)[..., None]; q[b:b + hh, a:a + ww] = q[b:b + hh, a:a + ww] * (1 - m) + im[:hh, :ww] * m; s.bo[n] = q
             s.bo['m0n'] = s.base[y0:y1, x0:x1]; s.mb = pena(y1 - y0, x1 - x0, 16)
 
-    def passa(s, u):
+    def passa(s, u, t0=0.):
         """Tomada feita quadro a quadro: põe a imagem do instante u."""
+        if s.tropa:
+            s.base = s.tropa(int(u * 24 + .5) + int(t0 * 18.5) % 140)
         if s.n:
             p = s.info.get('passo', 1); wh = (s.info['w'], s.info['h']); ab_ = lambda k: Image.open(f'{s.d}/q{min(s.n - 1, max(0, k)) // p * p:03d}.png').convert('RGB'); ler_ = lambda k: np.asarray((lambda i: i if s.info['canto'] or i.size == wh else i.resize(wh, Image.LANCZOS))(ab_(k)), np.float32); k = int(u * 24 + .5); q = ler_(k)
             if p > 1 and k % p:  # movimento muito lento, desenhado de `passo` em `passo`: o quadro do meio é a mistura dos vizinhos

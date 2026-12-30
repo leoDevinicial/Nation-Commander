@@ -90,7 +90,7 @@ def quadro(n):
             if a <= t < b:
                 q = titulo(x, y) * SOBE(np.clip(min((t - a) / 1.6, (b - t) / 1.4), 0, 1))
     else:
-        tm = tomada(f'{SAIDA}/{tom}'); info = tm.info; tm.passa(t - t0); im = desenha(tm, tom, t, t0, kw)
+        tm = tomada(f'{SAIDA}/{tom}'); info = tm.info; tm.passa(t - t0, t0); im = desenha(tm, tom, t, t0, kw)
         if 'tiros' in kw and 'boca' in info:
             for c in kw['tiros']:
                 d = t - t0 - c
@@ -174,6 +174,10 @@ def efeitos():
     E['pingo'] = [corta('gota', a - .06, .85, .085) for a in (.70, 2.74, 12.08, 4.77, 14.19)]; md, pd = (.49, 1.35, 2.01, 2.74, 3.35, 3.99, 4.66, 5.34, 5.98, 6.67), (.90, 1.58, 2.27, 2.97, 3.69, 4.32, 5.01, 5.67, 6.37, 7.05)
     E['passo'] = [corta('passos-madeira', a - .05, .52, .15, sai=.2) for a in md[::2]]; E['passo2'] = [corta('passos-madeira', a - .05, .52, .10, sai=.2) for a in md[1::2]]; E['pedra'] = [corta('passos-pedra', a - .05, .55, .15, sai=.2) for a in pd[::2]]; E['pedra2'] = [corta('passos-pedra', a - .05, .55, .10, sai=.2) for a in pd[1::2]]
     E['fecho'] = corta('fecho', .33, .5, .12, sai=.2); E['trinco'] = corta('fecho', .33, .5, .10, agudo=1800, sai=.2); E['chave'] = E['fecho'] * .8; E['carimbo'] = corta('carimbo', .62, .95, .22, sai=.4); E['roupa'] = corta('roupa', .5, 2.6, .05, sai=.8); E['mao'] = corta('roupa', 1.95, 1.0, .06, sai=.4)
+    # a tropa: gritos gravados, só cortados e baixos; passos de gente correndo e caixas batendo
+    for i, (arq, a, b) in enumerate(((1, 0., 1.72), (1, 2.10, 2.30), (1, 4.90, 1.98), (2, .18, 1.42), (2, 2.42, 1.28), (2, 4.28, 1.25), (3, 0., 1.78), (3, 2.42, 1.55), (3, 4.66, 1.15))):
+        x = ler(f'{VOZES}fundo-{arq}.mp3')[int(a * SR):int((a + b) * SR)].copy(); k = int(.03 * SR); x[:k] *= np.linspace(0, 1, k); x[-k:] *= np.linspace(1, 0, k); E[f'grito{i}'] = .30 * x / np.abs(x).max()
+    E['baque'] = [corta('carimbo', .62, .8, .16, agudo=1500, sai=.4), corta('passos-madeira', .44, .5, .14, agudo=1800, sai=.25)]
     q = t(1.6); n = r.normal(0, 1, len(q)); E['chiado'] = .05 * filtra(n, 'bandpass', (900, 3400)) * np.exp(-q * 2.2) * np.clip(q / .02, 0, 1); E['freio'] = .035 * filtra(n, 'bandpass', (1900, 2500), 3) * np.sin(np.pi * q / 1.6) ** 2
     # a STG 44 do jogo (public/sfx/guerra2-stg44-*.mp3): o último tiro de cada rajada, com a cauda da própria gravação
     for nome, arq, i in (('stg', 1, .205), ('stg2', 3, .206), ('stg3', 2, .338)):
@@ -193,13 +197,28 @@ def laco(x, n, emenda=1.2):
     return s[e:e + n]
 
 
+def correria(dur=14.):
+    """Botinas de vários homens correndo longe e perto, cada um no seu ritmo, chegando e sumindo."""
+    r = np.random.default_rng(11); G = ler(RAIZ + '/assets/filme/sons/passos-pedra.mp3'); P = [G[int((a - .03) * SR):int((a + .24) * SR)].copy() for a in (.90, 1.58, 2.27, 2.97, 3.69, 4.32, 5.01, 5.67, 6.37, 7.05)]; k = int(.06 * SR); y = np.zeros(int((dur + 1) * SR))
+    for x in P:
+        x[:60] *= np.linspace(0, 1, 60); x[-k:] *= np.linspace(1, 0, k); x /= np.abs(x).max()
+    for _ in range(9):
+        a, d, p, g = r.uniform(-1, dur - 1), r.uniform(2.2, 4.), r.uniform(.30, .36), r.uniform(.4, 1.); u = 0.
+        while u < d:
+            i = int((a + u) * SR); x = filtra(P[r.integers(10)], 'lowpass', 1200 + 2600 * g)
+            if i > 0 and i + len(x) < len(y):
+                y[i:i + len(x)] += x * g * np.sin(np.pi * u / d) * r.uniform(.8, 1.)
+            u += p * r.uniform(.95, 1.05)
+    y = y[:int(dur * SR)]; return .055 * y / np.abs(y).max()
+
+
 def lacos():
     S = RAIZ + '/public/sfx/'; r = np.random.default_rng(2); q = filtra(filtra(r.normal(0, 1, SR * 20), 'lowpass', 260), 'highpass', 40); L = {'quarto': .010 * q / q.std()}
     for n, a, c, g in (('vento', 'vento-1', 900, .10), ('escritorio', 'producao-escritorio-1', 1500, .10), ('zumbido', 'producao-zumbido-1', 600, .10), ('patio-longe', 'producao-fabrica-1', 600, .10)):
         x = ler(S + a + '.mp3'); x = x if c is None else filtra(x, 'lowpass', c); L[n] = g * x / x.std()
     for n, a, c in (('chuva', 'chuva-patio', 7500), ('chuva-leve', 'chuva-janela', 4200)):  # a chuva é gravação de garoa, só mais escura nas pontas
         x = ler(RAIZ + '/assets/filme/sons/' + a + '.mp3'); x = filtra(filtra(x, 'lowpass', c, 1), 'highpass', 60); L[n] = .10 * x / x.std()
-    x = ler(S + 'guerra2-motor-caminhao.mp3'); x = filtra(x, 'lowpass', 1100); L['caminhao'] = .040 * x / x.std(); return L, laco
+    x = ler(S + 'guerra2-motor-caminhao.mp3'); x = filtra(x, 'lowpass', 1100); L['caminhao'] = .040 * x / x.std(); L['correria'] = correria(); return L, laco
 
 
 def mistura(arq):
