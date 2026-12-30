@@ -10,7 +10,7 @@ teste em Go (`docs/VERSAO_EXE.md`), que continua lá só para teste.
 |---|---|---|
 | 1 | Casca Electron: jogo completo numa janela própria, online e contra a IA | **feita (30/12)** |
 | 2 | Launcher: notícias, conta, versão, download e botão Jogar | **feita (30/12)** |
-| 3 | Atualização: o jogo baixado de uma CDN (Cloudflare R2) por diferença, conferido por hash; a casca pelo itch (`butler`) | **feita (30/12)**; falta a chave do R2 para o primeiro envio |
+| 3 | Atualização: o jogo baixado de uma CDN (Cloudflare R2) por diferença, conferido por hash; a casca pelo itch (`butler`) | **feita (30/12)**; 3.10.3 publicada no canal `stable` |
 | 4 | Login: sessão guardada pelo sistema (`safeStorage`); Google/Discord pelo navegador do sistema e volta por `nationscommander://auth` | a fazer (social no fim) |
 | 5 | itch.io: página, canais `windows`/`linux`, `butler push` no roteiro de publicação | **primeiro envio feito (30/12)**; página em rascunho |
 
