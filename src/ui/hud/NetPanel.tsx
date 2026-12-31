@@ -17,7 +17,7 @@ function useNet(): NetSummary {
   return s;
 }
 
-const DOT = { boa: 'bg-signal-green', instável: 'bg-brass-400', ruim: 'bg-red-400', medindo: 'bg-ink-600' } as const;
+const DOT = { boa: 'bg-signal-green', instável: 'bg-signal-amber', ruim: 'bg-red-400', medindo: 'bg-ink-600' } as const;
 const ms = (v: number | null) => (v === null ? '—' : `${Math.round(v)} ms`);
 
 /** Ping na barra superior (KNPS): o ponto colorido resume a qualidade da conexão; o clique abre os detalhes. */
@@ -45,7 +45,7 @@ export function NetPopover({ onClose }: { onClose: () => void }) {
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-sm font-semibold text-ink-100">Conexão · KNPS{s.region ? ` · ${regionLabel(s.region)}` : ''}</div>
-          <div className={s.quality === 'ruim' ? 'text-red-300' : s.quality === 'instável' ? 'text-brass-400' : 'text-ink-400'}>
+          <div className={s.quality === 'ruim' ? 'text-red-300' : s.quality === 'instável' ? 'text-signal-amber' : 'text-ink-400'}>
             {s.quality === 'medindo' ? 'medindo…' : `Conexão ${s.quality}`}
             {s.reasons.length ? ` — ${s.reasons.join(', ')}` : ''}
           </div>
@@ -82,7 +82,7 @@ function Stat({ label, value, warn }: { label: string; value: string; warn?: boo
   return (
     <div>
       <dt className="text-[11px] text-ink-400">{label}</dt>
-      <dd className={`font-mono ${warn ? 'text-brass-400' : 'text-ink-100'}`}>{value}</dd>
+      <dd className={`font-mono ${warn ? 'text-signal-amber' : 'text-ink-100'}`}>{value}</dd>
     </div>
   );
 }

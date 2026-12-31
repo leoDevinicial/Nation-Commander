@@ -41,8 +41,8 @@ export function StopQuestion({ canTutorial, canBattle, onTutorial, onBattle, onS
     <div
       role="group"
       aria-labelledby="stop-title"
-      className="mt-4 max-w-[560px] border border-brass-400/50 bg-ink-950/75 px-3 py-2.5"
-      style={{ clipPath: 'polygon(7px 0, 100% 0, 100% 100%, 0 100%, 0 7px)' }}
+      className="panel mt-3 px-3 py-2.5"
+     
     >
       <div className="flex items-center gap-2">
         <MessageCircleQuestion size={16} className="shrink-0 text-brass-400" aria-hidden />

@@ -31,8 +31,8 @@ vec3 bend(vec3 p) { return wrap(p.xz, p.y); }
 const FRAG = `#version 300 es
 precision highp float;
 uniform float uTime, uGrid;
-const vec3 BRASS = vec3(0.98, 0.72, 0.28);
-const vec3 STEEL = vec3(0.30, 0.47, 0.60);
+const vec3 BRASS = vec3(0.98, 0.80, 0.52);
+const vec3 STEEL = vec3(0.38, 0.46, 0.48);
 out vec4 o;
 `;
 
@@ -75,7 +75,7 @@ void main() {
   vec3 toBeam = normalize(vec3(sin(a), 0.35, -cos(a)) - vec3(vPos.x, 0.0, vPos.z) * 0.6);
   float rim = max(dot(n, toBeam), 0.0);
   float h = clamp(vPos.y / 0.24, 0.0, 1.0);
-  vec3 base = mix(vec3(0.050, 0.072, 0.090), vec3(0.175, 0.205, 0.225), h);
+  vec3 base = mix(vec3(0.066, 0.072, 0.072), vec3(0.200, 0.205, 0.198), h);
   vec3 c = base * (0.18 + 1.9 * key * key);
   float hot = ph.x * ph.x;
   c += BRASS * (hot * (0.03 + 0.62 * rim * rim + 0.10 * h) + ph.x * 0.16 * rim);
@@ -145,7 +145,7 @@ void main() {
   vec2 id = floor(q + 0.5 * fract(q.yx * 0.5));
   float wave = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5);
   wave = 0.5 + 0.5 * sin(uTime * 1.6 + wave * 6.283);
-  vec3 c = vec3(0.012, 0.026, 0.040) * (0.9 + 0.2 * wave) * inside;
+  vec3 c = vec3(0.020, 0.026, 0.028) * (0.9 + 0.2 * wave) * inside;
   c += (STEEL * 0.05 + BRASS * 0.17 * ph.x) * ph.x * (0.8 + 0.25 * wave) * inside;
   /* escala: círculos, radiais e aro graduado */
   float rings = every(r, 0.25, 0.25, fr) * step(0.1, r) * step(r, 0.96);
@@ -762,7 +762,7 @@ export class RadarScene {
       // frente (f), lado (r) e altura (h) no rumo do contato
       const at = (f: number, r: number, h: number) => [x + s * f - k * r, c.alt + h, z + k * f + s * r];
       const tri = (a: number[], b: number[], d: number[], l: number, al = 1) => {
-        for (const p of [a, b, d]) out.push(p[0]!, p[1]!, p[2]!, 1.0 * l, 0.8 * l, 0.45 * l, al);
+        for (const p of [a, b, d]) out.push(p[0]!, p[1]!, p[2]!, 1.0 * l, 0.85 * l, 0.6 * l, al);
       };
       if (c.alt > 0) {
         const [nose, l, r, tail, top] = [at(0.04, 0, 0), at(-0.024, -0.03, 0), at(-0.024, 0.03, 0), at(-0.012, 0, 0), at(-0.014, 0, 0.011)];
@@ -785,7 +785,7 @@ export class RadarScene {
         const n = [d[1]! * v[2]! - d[2]! * v[1]!, d[2]! * v[0]! - d[0]! * v[2]!, d[0]! * v[1]! - d[1]! * v[0]!];
         const l = w / (Math.hypot(...n) || 1);
         const side = (pt: number[], g: number) => [pt[0]! + n[0]! * l * g, pt[1]! + n[1]! * l * g, pt[2]! + n[2]! * l * g];
-        for (const [pt, g, lum] of [[p, 1, lp], [p, -1, lp], [q, 1, lq], [q, 1, lq], [p, -1, lp], [q, -1, lq]] as const) out.push(...side(pt, g), 1.0 * lum, 0.74 * lum, 0.32 * lum, 0);
+        for (const [pt, g, lum] of [[p, 1, lp], [p, -1, lp], [q, 1, lq], [q, 1, lq], [p, -1, lp], [q, -1, lq]] as const) out.push(...side(pt, g), 1.0 * lum, 0.82 * lum, 0.54 * lum, 0);
       };
       if (c.alt > 0) strip([x, 0, z], [x, c.alt, z], 0.0012, lit * 0.12, lit * 0.6);
       const len = c.alt > 0 ? 0.3 : 0.12;

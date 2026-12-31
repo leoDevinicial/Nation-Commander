@@ -1,5 +1,7 @@
 # Maquete da interface — "Sala de Situação" (05/11/2026)
 
+> **Substituída em 31/12 (3.11.0) pela identidade de campanha:** `docs/IDENTIDADE_CAMPANHA.md`. Esta página fica como histórico.
+
 Proposta de identidade visual para o HUD, feita a pedido do responsável ("a UI está simples, dá ar de amadorismo").
 **Ainda não está no jogo:** são imagens para aprovar a direção antes de mexer em `src/ui/`.
 

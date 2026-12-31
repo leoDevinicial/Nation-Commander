@@ -1,6 +1,7 @@
+import '@fontsource/michroma/latin-400.css';
 import { takeInvite } from '../../lib/invite.ts';
 import { LanguagePicker } from '../components/LanguagePicker.tsx';
-import { ArrowRight, BookOpen, Bot, Check, FileDown, Flag, FlaskConical, Globe, GraduationCap, Info, LogOut, Megaphone, MessagesSquare, Play, Settings, Swords, Trophy, Users, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BookOpen, FileDown, Info, LogOut, Megaphone, MessagesSquare, Settings, Trophy, type LucideIcon } from 'lucide-react';
 import { whenNext } from '../../app/nextMatch.ts';
 import { skirmishSeen } from '../../state/useSkirmishStore.ts';
 import { markTutorial, tutorialSeen } from '../../state/useTutorialStore.ts';
@@ -16,13 +17,11 @@ import { useSettingsStore } from '../../state/useSettingsStore.ts';
 import { preferredCountry, signOut } from '../../app/session.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { countryName } from '../../../shared/data/countries.ts';
-import { GAME_TITLE } from '../../../shared/version.ts';
 import { ConnectionBadge } from '../components/ConnectionBadge.tsx';
 import { RegionPicker } from '../components/RegionPicker.tsx';
 import { prepareJoin, prepareNewRoom } from '../../net/regionFlow.ts';
 import { ensureRemote, goLocal, wantsLocal } from '../../net/localMode.ts';
 import { MusicButton } from '../components/MusicButton.tsx';
-import { Frame } from '../components/Frame.tsx';
 import { NationBadge } from '../components/NationBadge.tsx';
 import { CHANGELOG } from '../changelog.ts';
 import { guideUrl } from '../manual.ts';
@@ -43,9 +42,8 @@ const OPENING_OFFLINE_MS = 3500;
 const OPENING_GIVE_UP_MS = 14_000;
 
 /**
- * Menu inicial (16/11, maquete aprovada em `docs/ui_maquete/9–11`): o globo de fundo vira o cenário da tela inteira, com
- * o título grande por cima, uma ação principal (Jogar contra a IA) e Multijogador ao lado; os modos em cartões embaixo;
- * as novidades à vista com o link para o changelog; atalhos, idioma, servidor e perfil numa barra discreta em cima.
+ * Menu inicial (31/12, `docs/IDENTIDADE_CAMPANHA.md`): a sala de operações à noite, com o planeta projetado sobre a mesa de situação. As
+ * partidas são uma lista de ordens, com a principal acesa; embaixo, sobre a mesa, o torneio, o apoio ao jogo e a folha das novidades.
  */
 export function MenuScreen() {
   const setScreen = useAppStore((s) => s.setScreen);
@@ -155,28 +153,27 @@ export function MenuScreen() {
       {!firstTime && !opening && <ChangelogPopup players={keys} onOpenAll={() => setScreen('feedback')} onClosed={() => setChangelogClosed(true)} />}
       {/* convite para o Discord: uma vez no aparelho, depois das novidades (21/11) */}
       <DiscordInvite ready={!firstTime && (changelogClosed || !changelogPending(keys))} />
-      {/* o globo fica à direita (GlobeBackdrop "hero"); o degradê deixa o texto legível por cima */}
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 bg-[linear-gradient(90deg,var(--color-ink-950)_14%,rgb(5_8_12/0.72)_45%,transparent_72%),linear-gradient(0deg,rgb(5_8_12/0.9),transparent_38%)]"
-      />
-      <div className="relative mx-auto flex min-h-full max-w-[1600px] flex-col gap-4 px-4 py-3 sm:px-8 sm:py-5 xl:px-11 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:py-2">
-        {/* barra de cima */}
+      {/* a sala e o planeta são do GlobeBackdrop; aqui só a sombra que deixa o texto legível por cima */}
+      <div aria-hidden className="menu-shade pointer-events-none fixed inset-0" />
+      <div className="relative mx-auto flex min-h-full max-w-[1760px] flex-col gap-4 px-4 py-3 sm:px-8 sm:py-4 xl:px-12 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:py-2">
+        {/* em cima: quem comanda, à esquerda; o resto do jogo, à direita */}
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="grid h-7 w-7 place-items-center bg-gradient-to-b from-[#f0c766] to-brass-400 text-ink-950"
-              style={{
-                clipPath: 'polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px)',
-              }}
-              aria-hidden
-            >
-              <Globe size={16} />
+          <button
+            className="flex items-center gap-2.5 text-left disabled:cursor-default"
+            onClick={() => setScreen('profile')}
+            disabled={!profile}
+            title={profile ? 'Perfil e estatísticas' : 'Perfil disponível para contas registradas'}
+          >
+            <NationBadge slot={0} countryId={country} />
+            <span className="leading-tight">
+              <span className="block text-[15px] font-semibold" translate="no">
+                {name}
+              </span>
+              <span className="block text-xs text-ink-400 [@media(max-height:520px)]:hidden">
+                {guest ? 'Convidado' : 'Perfil'} · {countryName(country)}
+              </span>
             </span>
-            <span className="font-display text-sm font-bold tracking-[0.22em] text-ink-200 uppercase max-sm:hidden" translate="no">
-              Nations Commander
-            </span>
-          </div>
+          </button>
           <nav className="ml-auto flex flex-wrap items-center gap-0.5 max-sm:order-last max-sm:ml-0 max-sm:w-full max-sm:justify-between" aria-label="Atalhos do menu">
             <NavItem
               icon={MessagesSquare}
@@ -185,14 +182,7 @@ export function MenuScreen() {
               title={online ? 'Converse com outros comandantes que gostam do jogo' : offlineHint}
               onClick={() => setScreen('community')}
             />
-            <a
-              className="flex h-8 items-center gap-1.5 rounded-[3px] px-2 text-[13px] sm:px-2.5 font-semibold text-[#8c96ff] hover:bg-[#5865f2]/15 hover:text-ink-100"
-              href={DISCORD_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Entre no servidor do Nations Commander no Discord"
-              aria-label="Discord"
-            >
+            <a className="menu-nav" href={DISCORD_URL} target="_blank" rel="noopener noreferrer" title="Entre no servidor do Nations Commander no Discord" aria-label="Discord">
               <DiscordLogo size={15} />
               <span className="max-xl:hidden" translate="no">
                 Discord
@@ -204,31 +194,10 @@ export function MenuScreen() {
             <GuideDownload />
             <NavItem icon={Settings} label="Configurações" onClick={() => setScreen('settings')} />
             <NavItem icon={Info} label="Créditos" onClick={() => setScreen('credits')} />
-            <span className="px-1">
-              <LanguagePicker compact short />
-            </span>
-            <FullscreenButton />
           </nav>
-          <div className="flex items-center gap-3 border-l border-ink-700 pl-3 max-sm:ml-auto">
-            <span className="max-lg:hidden">
-              <ConnectionBadge />
-            </span>
-            <button
-              className="flex items-center gap-2 text-left disabled:cursor-default"
-              onClick={() => setScreen('profile')}
-              disabled={!profile}
-              title={profile ? 'Perfil e estatísticas' : 'Perfil disponível para contas registradas'}
-            >
-              <NationBadge slot={0} countryId={country} size="sm" />
-              <span className="leading-tight">
-                <span className="block text-sm font-bold" translate="no">
-                  {name}
-                </span>
-                <span className="block text-[11px] text-ink-400 [@media(max-height:520px)]:hidden">
-                  {guest ? 'Convidado' : 'Perfil'} · {countryName(country)}
-                </span>
-              </span>
-            </button>
+          <div className="flex items-center gap-1.5 max-sm:ml-auto">
+            <LanguagePicker compact short />
+            <FullscreenButton />
             <MusicButton />
             <button className="nc-icon-btn" onClick={() => void signOut()} title="Sair da conta" aria-label="Sair da conta">
               <LogOut size={15} aria-hidden />
@@ -236,47 +205,56 @@ export function MenuScreen() {
           </div>
         </header>
 
-        {/* herói, e à direita (sobre o globo) o convite para apoiar o jogo (22/11) */}
-        <div className="flex flex-1 flex-col gap-5 md:flex-row md:items-center md:justify-between md:gap-8">
-        <section className="flex max-w-[640px] flex-col justify-center py-2 md:flex-1">
-          <div className="flex items-center gap-2.5 font-display text-[11px] font-semibold tracking-[0.3em] text-brass-400 uppercase sm:text-xs">
-            <span className="h-0.5 w-7 bg-brass-400" aria-hidden />
-            {GAME_TITLE}
-          </div>
-          <h1 className="mt-3 font-display text-5xl leading-[0.92] font-bold tracking-wide text-ink-100 uppercase drop-shadow-[0_6px_30px_rgb(0_0_0/0.6)] sm:text-7xl xl:text-[5.4rem] [@media(max-height:520px)]:mt-1 [@media(max-height:520px)]:text-4xl">
-            Comande
-            <br />
-            uma <span className="text-brass-400">nação</span>
+        <section className="flex w-full max-w-[640px] flex-1 flex-col justify-center py-2">
+          <h1 className="menu-title" translate="no" aria-label="Nations Commander">
+            <span>Nations</span> <span>Commander</span>
           </h1>
-          <p className="mt-4 max-w-[520px] text-base text-ink-300 sm:text-lg [@media(max-height:520px)]:hidden">
-            Construa a economia, governe as cidades, ganhe aliados e vença a guerra num mapa vivo, da Guerra Fria ao futuro próximo.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-3 [@media(max-height:520px)]:mt-3">
-            {firstTime && (
-              <button className="btn btn-primary btn-hero menu-cta" disabled={!aiReady} title={aiReady ? undefined : offlineHint} onClick={() => void create('skirmish')}>
-                <Swords size={20} aria-hidden /> Batalha Rápida
-              </button>
-            )}
-            <button className={`btn btn-hero menu-cta ${firstTime ? '' : 'btn-primary'}`} disabled={!aiReady} title={aiReady ? undefined : offlineHint} onClick={() => void create('vs_ai')}>
-              <Play size={firstTime ? 18 : 20} aria-hidden /> Jogar contra a IA
-            </button>
-            <button className="btn btn-hero menu-cta" disabled={!online} title={offlineHint} onClick={() => {
+          {/* as ordens: uma lista só, a principal acesa; o que cada uma é aparece ao lado, sem cartão */}
+          <div className="menu-orders">
+            {firstTime && <Order main title="Batalha Rápida" text="Base e tropas prontas: segure o ataque e contra-ataque, em menos de 10 minutos." disabled={!aiReady} onClick={() => void create('skirmish')} />}
+            <Order main={!firstTime} title="Contra a IA" text="Você contra governos da IA, do Fácil ao Brutal." disabled={!aiReady} onClick={() => void create('vs_ai')} />
+            {!firstTime && <Order title="Batalha Rápida" text="Base e tropas prontas: segure o ataque e contra-ataque, em menos de 10 minutos." disabled={!aiReady} onClick={() => void create('skirmish')} />}
+            <Order
+              title="Multijogador"
+              text="Salas públicas ou privadas, com amigos e bots."
+              disabled={!online}
+              onClick={() => {
                 void ensureRemote();
                 setScreen('rooms');
-              }}>
-              <Users size={18} aria-hidden /> Multijogador
+              }}
+            />
+            <Order title="Tutorial" text="Partida guiada e narrada: aprenda em 15 minutos." disabled={!online} onClick={() => void create('tutorial')} />
+            <Order title="Sandbox" text="Recursos ilimitados e tudo liberado para testar." disabled={!online} onClick={() => void create('sandbox')} />
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <form
+              className="flex gap-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void join();
+              }}
+            >
+              <input
+                className="field w-28 py-1 text-center font-mono text-sm tracking-[0.12em] uppercase placeholder:tracking-normal"
+                placeholder="CÓDIGO"
+                aria-label="Código da sala"
+                value={code}
+                maxLength={5}
+                autoCapitalize="characters"
+                onChange={(e) => setCode(e.target.value.replace(/[^a-zA-Z0-9]/g, ''))}
+              />
+              <button className="btn shrink-0 px-3" disabled={!online || code.length !== 5} title={offlineHint}>
+                Entrar
+              </button>
+            </form>
+            <button className="btn px-3" disabled={!online} title="Gera um código para convidar outro comandante" onClick={() => void create('pvp')}>
+              Criar sala privada
             </button>
             <RankPlaque />
           </div>
           <StopQuestion canTutorial={online} canBattle={aiReady} onBattle={() => void create('skirmish')} onTutorial={() => void create('tutorial')} onSettings={() => setScreen('settings')} onOpen={setAsking} />
           {invite && !asking && (
-            <div
-              className="mt-4 flex max-w-[560px] flex-wrap items-center gap-2 border border-brass-400/50 bg-brass-400/[0.07] px-3 py-2"
-              style={{
-                clipPath: 'polygon(7px 0, 100% 0, 100% 100%, 0 100%, 0 7px)',
-              }}
-            >
-              <GraduationCap size={16} className="text-brass-400" aria-hidden />
+            <div className="panel mt-3 flex flex-wrap items-center gap-2 px-3 py-2">
               <span className="min-w-[180px] flex-1 text-sm text-ink-200">{firstTime ? 'Primeira vez no comando? Comece pela Batalha Rápida: base e tropas prontas, menos de 10 minutos.' : fresh ? 'Primeira vez no comando? Entre numa batalha já montada, de menos de 10 minutos.' : 'Primeira vez no comando? Um tutorial narrado de uns 15 minutos.'}</span>
               {fresh && !firstTime && (
                 <button className="btn btn-primary min-h-8 px-3 text-xs" disabled={!aiReady} title={aiReady ? undefined : offlineHint} onClick={() => void create('skirmish')}>
@@ -297,104 +275,57 @@ export function MenuScreen() {
               </button>
             </div>
           )}
-          <div className="mt-3 max-w-[560px]">
-            <PresetAdvice />
-          </div>
-          <div className="mt-3 max-w-[560px]">
-            <TournamentCard />
-          </div>
-          <div className="mt-3 max-w-[560px]">
+          <PresetAdvice />
+          <div className="mt-3 empty:hidden">
             <SavedMatches />
           </div>
         </section>
-        <SupportCard />
-        </div>
 
-        {/* modos e novidades */}
-        <section className="grid gap-3 lg:grid-cols-[1fr_360px] lg:items-end">
-          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-5">
-            <ModeCard className="max-md:col-span-2" icon={Swords} title="Batalha Rápida" text="Base e tropas prontas: segure o ataque e contra-ataque, em menos de 10 minutos." disabled={!aiReady} onClick={() => void create('skirmish')} />
-            <ModeCard main icon={Bot} title="Contra a IA" text="Você contra governos da IA, do Fácil ao Brutal." disabled={!online} onClick={() => void create('vs_ai')} />
-            <Frame className="min-w-0" innerClassName="flex h-full flex-col gap-1.5 p-3 sm:p-3.5">
-              <button className="flex flex-col items-start gap-1.5 text-left disabled:opacity-60" disabled={!online} title={offlineHint} onClick={() => {
-                void ensureRemote();
-                setScreen('rooms');
-              }}>
-                <ModeIcon icon={Globe} />
-                <span className="font-display text-base font-bold tracking-wider uppercase">Multijogador</span>
-                <span className="text-xs text-ink-400 [@media(max-height:520px)]:hidden">Salas públicas ou privadas, com amigos e bots.</span>
-              </button>
-              <form
-                className="mt-auto flex gap-1.5 [@media(max-height:520px)]:hidden"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void join();
-                }}
-              >
-                <input
-                  className="field min-w-0 py-1 font-mono text-xs tracking-[0.3em] uppercase"
-                  placeholder="CÓDIGO"
-                  aria-label="Código da sala"
-                  value={code}
-                  maxLength={5}
-                  autoCapitalize="characters"
-                  onChange={(e) => setCode(e.target.value.replace(/[^a-zA-Z0-9]/g, ''))}
-                />
-                <button className="btn min-h-7 shrink-0 px-2 text-xs" disabled={!online || code.length !== 5} title={offlineHint}>
-                  Entrar
-                </button>
-              </form>
-              <button
-                className="text-left text-[11px] font-semibold text-brass-400 hover:text-ink-100 disabled:opacity-60 [@media(max-height:520px)]:hidden"
-                disabled={!online}
-                title="Gera um código para convidar outro comandante"
-                onClick={() => void create('pvp')}
-              >
-                <Flag size={12} className="mr-1 inline-block align-[-2px]" aria-hidden />
-                Criar sala privada
-              </button>
-            </Frame>
-            <ModeCard icon={GraduationCap} title="Tutorial" text="Partida guiada e narrada: aprenda em 15 minutos." disabled={!online} onClick={() => void create('tutorial')} />
-            <ModeCard icon={FlaskConical} title="Sandbox" text="Recursos ilimitados e tudo liberado para testar." disabled={!online} onClick={() => void create('sandbox')} />
-          </div>
+        {/* sobre a mesa: o torneio, o apoio ao jogo e a folha do que mudou */}
+        <section className="grid items-stretch gap-2.5 sm:grid-cols-2 xl:grid-cols-[minmax(0,310px)_minmax(0,310px)_1fr_minmax(0,360px)]">
+          <TournamentCard />
+          <SupportCard />
           {latest && (
-            <Frame className="max-lg:hidden [@media(max-height:620px)]:hidden" innerClassName="flex flex-col gap-2 p-3.5">
-              <div className="flex items-center gap-2">
-                <span className="nc-kicker flex items-center gap-1.5">
-                  <span className="h-0.5 w-2.5 bg-brass-400" aria-hidden />
-                  Novidades
-                </span>
-                <span className="nc-num rounded-[2px] bg-brass-400 px-1.5 py-px text-[11px] font-bold text-ink-950">v{latest.version}</span>
-                <span className="ml-auto text-[11px] text-ink-400">{latest.date}</span>
+            <article className="menu-sheet col-start-4 max-xl:hidden [@media(max-height:620px)]:hidden">
+              <div className="flex items-baseline gap-2">
+                <span className="text-sm font-semibold">Novidades</span>
+                <span className="nc-num text-xs font-bold">{latest.version}</span>
+                <span className="ml-auto text-xs opacity-70">{latest.date}</span>
               </div>
               {latest.title && (
-                <div className="font-display text-xl font-bold tracking-wide text-brass-400 uppercase notranslate" translate="no">
+                <h2 className="notranslate" translate="no">
                   {latest.title}
-                </div>
+                </h2>
               )}
-              <ul className="flex flex-col gap-1.5">
-                {latest.items.slice(0, 3).map((it) => (
-                  <li key={it} className="flex gap-2 text-xs text-ink-200">
-                    <Check size={14} className="mt-px shrink-0 text-brass-400" aria-hidden />
+              <ul>
+                {latest.items.slice(0, 2).map((it) => (
+                  <li key={it}>
                     <span className="line-clamp-2">{it}</span>
                   </li>
                 ))}
               </ul>
-              <button className="flex items-center gap-1 text-left text-xs font-semibold text-brass-400 hover:text-ink-100" onClick={() => setScreen('feedback')}>
-                {`Ver tudo o que mudou (${sinceLast} novidades)`} <ArrowRight size={13} aria-hidden />
+              <button onClick={() => setScreen('feedback')}>
+                {`Ver tudo o que mudou (${sinceLast} novidades)`} <ArrowRight size={13} className="inline-block align-[-2px]" aria-hidden />
               </button>
-            </Frame>
+            </article>
           )}
         </section>
-        <div className="flex items-center gap-4 text-[11px] text-ink-500 lg:hidden">
+        <div className="flex items-center gap-4 text-xs text-ink-400">
           <ConnectionBadge />
-          <RegionPicker />
-        </div>
-        <div className="hidden lg:block">
           <RegionPicker />
         </div>
       </div>
     </div>
+  );
+}
+
+/** Uma ordem da lista do menu: o nome grande e, na mesma linha, o que ela é. */
+function Order({ title, text, onClick, disabled, main }: { title: string; text: string; onClick: () => void; disabled?: boolean; main?: boolean }) {
+  return (
+    <button className={`menu-order ${main ? 'is-main' : ''}`} disabled={disabled} title={disabled ? 'Aguardando conexão com o servidor de jogo' : undefined} onClick={onClick}>
+      <b>{title}</b>
+      <span>{text}</span>
+    </button>
   );
 }
 
@@ -404,14 +335,14 @@ function GuideDownload() {
   const url = guideUrl(lang);
   return (
     <a
-      className="flex h-8 items-center gap-1.5 rounded-[3px] px-2 text-[13px] sm:px-2.5 font-semibold text-ink-300 hover:bg-white/5 hover:text-ink-100"
+      className="menu-nav"
       href={url}
       download={url.split('/').pop()}
       title="Baixar o Guia do Comandante completo (PDF)"
       aria-label="Guia em PDF"
     >
       <FileDown size={15} aria-hidden />
-      <span className="max-2xl:hidden">Guia em PDF</span>
+      <span className="max-xl:hidden">Guia em PDF</span>
     </a>
   );
 }
@@ -419,7 +350,7 @@ function GuideDownload() {
 function NavItem({ icon: Icon, label, onClick, disabled, title, dot }: { icon: LucideIcon; label: string; onClick: () => void; disabled?: boolean; title?: string; dot?: boolean }) {
   return (
     <button
-      className="flex h-8 items-center gap-1.5 rounded-[3px] px-2 text-[13px] sm:px-2.5 font-semibold text-ink-300 hover:bg-white/5 hover:text-ink-100 disabled:opacity-40"
+      className="menu-nav"
       onClick={onClick}
       disabled={disabled}
       title={title ?? label}
@@ -427,36 +358,8 @@ function NavItem({ icon: Icon, label, onClick, disabled, title, dot }: { icon: L
     >
       <Icon size={15} aria-hidden />
       <span className="max-xl:hidden">{label}</span>
-      {dot && <span className="h-1.5 w-1.5 rounded-full bg-brass-400 shadow-[0_0_8px_rgb(226_181_77/0.6)]" aria-hidden />}
+      {dot && <span className="h-1.5 w-1.5 rounded-full bg-signal-amber" aria-hidden />}
     </button>
-  );
-}
-
-function ModeIcon({ icon: Icon, main }: { icon: LucideIcon; main?: boolean }) {
-  return (
-    <span
-      className={`grid h-8 w-8 place-items-center rounded-[3px] border ${main ? 'border-[#f5d68a] bg-gradient-to-b from-[#f0c766] to-brass-400 text-ink-950' : 'border-ink-600 bg-brass-400/5 text-brass-400'}`}
-      aria-hidden
-    >
-      <Icon size={17} />
-    </span>
-  );
-}
-
-function ModeCard({ icon, title, text, onClick, disabled, main, className = '' }: { className?: string; icon: LucideIcon; title: string; text: string; onClick: () => void; disabled?: boolean; main?: boolean }) {
-  return (
-    <Frame className={`min-w-0 ${className}`} innerClassName={`h-full ${main ? 'bg-[linear-gradient(180deg,rgb(226_181_77/0.16),rgb(10_14_20/0.92))]' : ''}`}>
-      <button
-        className="flex h-full w-full flex-col items-start gap-1.5 p-3 text-left disabled:opacity-60 sm:p-3.5"
-        disabled={disabled}
-        title={disabled ? 'Aguardando conexão com o servidor de jogo' : undefined}
-        onClick={onClick}
-      >
-        <ModeIcon icon={icon} main={main} />
-        <span className="font-display text-base font-bold tracking-wider uppercase">{title}</span>
-        <span className="text-xs text-ink-400 [@media(max-height:520px)]:hidden">{text}</span>
-      </button>
-    </Frame>
   );
 }
 
@@ -475,8 +378,8 @@ function PresetAdvice() {
     setAdvice(null);
   };
   return (
-    <div className="mb-4 rounded border border-brass-400/50 bg-ink-850/90 p-3 text-sm" role="status">
-      <div className="font-semibold text-brass-400">Desempenho na última partida</div>
+    <div className="panel mt-3 p-3 text-sm" role="status">
+      <div className="font-semibold">Desempenho na última partida</div>
       <p className="mt-1 text-xs text-ink-200">{advice.reason}</p>
       <p className="mt-1 text-xs text-ink-200">
         Recomendado para a próxima: <b className="text-ink-100">{PRESET_LABELS[advice.to]}</b> — {advice.basis}. Os presets mudam só o visual, nunca as regras.

@@ -1,6 +1,16 @@
 /** Novidades de cada versão, mostradas na área Comunidade e Feedback do menu (mais recente primeiro). */
 export const CHANGELOG: { version: string; date: string; title?: string; items: string[] }[] = [
   {
+    version: '3.11.0',
+    date: '31/12/2026',
+    title: 'A sala de operações',
+    items: [
+      "O menu agora é um lugar: a sala de operações à noite, com o planeta pairando sobre a mesa de situação. As partidas viraram uma lista de ordens, com a principal acesa.",
+      "Interface da partida refeita: chapa de equipamento cinza-oliva, teclas de aço e letra cor de osso no lugar do azul-marinho com dourado. A barra de cima e o painel de comando encostam na borda e sobra mais mapa.",
+      "Laranja agora quer dizer só aviso e vermelho só perigo; a cor da sua nação aparece limpa. A Grande Guerra segue com a interface própria.",
+    ],
+  },
+  {
     version: '3.10.4',
     date: '30/12/2026',
     title: 'A imagem volta com você',

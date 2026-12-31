@@ -650,7 +650,7 @@ export class GlobeView {
       geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       return new THREE.Points(geom, new THREE.PointsMaterial({ map: sprite, size, sizeAttenuation: false, color, transparent: true, opacity, depthWrite: false, alphaTest: 0.05 }));
     };
-    group.add(mk(normal, 7 * this.renderer.getPixelRatio(), '#e0b44c', 0.8));
+    group.add(mk(normal, 7 * this.renderer.getPixelRatio(), '#e8dfc4', 0.8));
     if (hi.length) group.add(mk(hi, 12 * this.renderer.getPixelRatio(), '#ffd47a', 1));
     this.earth.add(group);
     this.layers.set('markers', group);

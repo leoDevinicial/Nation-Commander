@@ -15,8 +15,8 @@ import { useHudStore } from '../../state/useHudStore.ts';
 export function SandboxChip({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
     <button
-      className={`nc-title flex h-8 shrink-0 items-center gap-1.5 border border-brass-400/60 px-2 text-[13px] tracking-[0.12em] text-brass-400 ${open ? 'bg-brass-400/15' : 'bg-brass-400/[0.06]'}`}
-      style={{ clipPath: 'polygon(5px 0, 100% 0, 100% 100%, 0 100%, 0 5px)' }}
+      className={`nc-title flex h-8 shrink-0 items-center gap-1.5 border border-brass-400/60 px-2 text-[13px] text-ink-100 ${open ? 'bg-brass-400/15' : 'bg-brass-400/[0.06]'}`}
+     
       onClick={onToggle}
       aria-expanded={open}
       title="Modo Sandbox: recursos ilimitados, tudo liberado e ferramentas de teste"
@@ -88,7 +88,7 @@ export function SandboxPanel({ runtime, onClose }: { runtime: GameRuntime; onClo
               {t.label}
               <span className="block text-[11px] text-ink-400">{t.hint}</span>
             </span>
-            <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#e0b44c]" checked={!!opts?.[t.key]} onChange={(e) => runtime.sandboxToggle(t.key, e.target.checked)} />
+            <input type="checkbox" className="h-5 w-5 shrink-0 accent-brass-400" checked={!!opts?.[t.key]} onChange={(e) => runtime.sandboxToggle(t.key, e.target.checked)} />
           </label>
         ))}
       </Section>
@@ -134,7 +134,7 @@ export function SandboxPanel({ runtime, onClose }: { runtime: GameRuntime; onClo
             ))}
           </div>
           <label className="flex cursor-pointer items-center gap-1.5">
-            <input type="checkbox" className="h-4 w-4 accent-[#e0b44c]" checked={maxed} onChange={(e) => setMaxed(e.target.checked)} />
+            <input type="checkbox" className="h-4 w-4 accent-brass-400" checked={maxed} onChange={(e) => setMaxed(e.target.checked)} />
             Totalmente modernizadas
           </label>
         </div>

@@ -215,7 +215,7 @@ export function GlobePanel({ visible, onClose }: { visible: boolean; onClose: ()
 
       {/* cabeçalho compacto: título e data, camadas, legenda recolhível e volta ao teatro */}
       <div className="pointer-events-none absolute top-15 left-2 flex max-w-[calc(100vw-16px)] flex-col items-start gap-1.5 sm:top-16 sm:left-3">
-        <div className="panel panel-frame pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 px-2.5 py-1.5">
+        <div className="panel pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 px-2.5 py-1.5">
           <div className="mr-1 flex items-center gap-2 leading-tight">
             <Globe size={18} className="text-brass-400" aria-hidden />
             <div>
@@ -266,7 +266,7 @@ export function GlobePanel({ visible, onClose }: { visible: boolean; onClose: ()
       {/* país selecionado: painel lateral no desktop, folha inferior no celular */}
       {selection && sheetOpen && diplomacy && me && (
         <div
-          className="panel panel-frame scroll-thin pointer-events-auto absolute right-2 bottom-2 left-2 max-h-[55%] overflow-y-auto p-3 sm:top-16 sm:right-3 sm:bottom-3 sm:left-auto sm:max-h-none sm:w-[400px]"
+          className="panel scroll-thin pointer-events-auto absolute right-2 bottom-2 left-2 max-h-[55%] overflow-y-auto p-3 sm:top-16 sm:right-3 sm:bottom-3 sm:left-auto sm:max-h-none sm:w-[400px]"
           onPointerDown={(e) => e.stopPropagation()}
           onWheel={(e) => e.stopPropagation()}
           role="dialog"
@@ -277,7 +277,7 @@ export function GlobePanel({ visible, onClose }: { visible: boolean; onClose: ()
               <div className="flex min-w-0 items-start gap-2.5">
                 <span
                   className="nc-num mt-0.5 grid h-8 w-12 shrink-0 place-items-center bg-ink-700 text-xs font-bold text-ink-100"
-                  style={{ clipPath: 'polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px)' }}
+                 
                   translate="no"
                   aria-hidden
                 >

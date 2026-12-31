@@ -22,7 +22,7 @@ export function GpuCard() {
   return (
     <div className={`rounded-[3px] border px-2.5 py-2 text-xs ${warn ? 'border-brass-400/50 bg-brass-400/10' : 'border-ink-700 bg-ink-900/40'}`}>
       <div className="flex items-center gap-2 text-ink-200">
-        <Cpu size={14} className={warn ? 'text-brass-400' : 'text-ink-400'} aria-hidden />
+        <Cpu size={14} className={warn ? 'text-signal-amber' : 'text-ink-400'} aria-hidden />
         <span>
           Placa de vídeo em uso:{' '}
           <b className="text-ink-100" translate="no">

@@ -23,7 +23,7 @@ export function serverTag(url: string): string | null {
 export function ConnectionBadge() {
   const status = useAppStore((s) => s.connStatus);
   const detail = useAppStore((s) => s.connDetail);
-  const color = status === 'connected' ? 'bg-signal-green' : status === 'failed' ? 'bg-signal-red' : 'bg-brass-400';
+  const color = status === 'connected' ? 'bg-signal-green' : status === 'failed' ? 'bg-signal-red' : 'bg-signal-amber';
   return (
     <div className="flex items-center gap-2 text-xs text-ink-400" title={detail ?? undefined}>
       <span className={`inline-block h-2 w-2 rounded-full ${color}`} aria-hidden />

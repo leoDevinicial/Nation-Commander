@@ -31,7 +31,7 @@ function drawSpring(ctx: CanvasRenderingContext2D, s: { cx: number; cy: number; 
   ctx.fillStyle = s.owner >= 0 ? factionColor(s.owner) : '#c9c4b5';
   ctx.fill();
   const blink = s.maint && Math.floor(now / 400) % 2 === 0;
-  ctx.strokeStyle = blink ? '#ffb21e' : '#0b0f14';
+  ctx.strokeStyle = blink ? '#ffb21e' : '#0a0b09';
   ctx.lineWidth = blink ? 2 : 1.2;
   ctx.stroke();
   // reflexo branco: lê como água mesmo na cor de qualquer nação
@@ -118,7 +118,7 @@ export function Minimap({ runtime }: { runtime: GameRuntime }) {
         ctx.fillStyle = factionColor(b.owner);
         ctx.fillRect(b.cx * cellPx, b.cy * cellPx, b.size * cellPx, b.size * cellPx);
         // contorno da própria cor (escuro nas claras, claro no preto): o prédio não some no terreno
-        ctx.strokeStyle = factionInfo(b.owner).lowContrast ? factionOutline(b.owner) : '#0b0f14';
+        ctx.strokeStyle = factionInfo(b.owner).lowContrast ? factionOutline(b.owner) : '#0a0b09';
         ctx.strokeRect(b.cx * cellPx, b.cy * cellPx, b.size * cellPx, b.size * cellPx);
       }
       if (d.spring) drawSpring(ctx, d.spring, cellPx, performance.now());
@@ -128,7 +128,7 @@ export function Minimap({ runtime }: { runtime: GameRuntime }) {
         if (u.selected) {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(u.x * scale - 2.5, u.y * scale - 2.5, 5, 5);
-          ctx.fillStyle = '#0b0f14';
+          ctx.fillStyle = '#0a0b09';
           ctx.fillRect(u.x * scale - 1.5, u.y * scale - 1.5, 3, 3);
         } else if (info.lowContrast) {
           ctx.fillStyle = info.outline;

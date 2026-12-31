@@ -103,10 +103,6 @@
   clip-path: none;
   backdrop-filter: none;
 }
-:root[data-epoch] .nc-frame-in::before,
-:root[data-epoch] .nc-brk,
-:root[data-epoch] .panel-frame::before,
-:root[data-epoch] .panel-frame::after { display: none; }
 /* molduras pequenas dentro de outra: só um filete rebaixado, não metal sobre metal */
 :root[data-epoch] .panel .panel,
 :root[data-epoch] .nc-frame .panel {

@@ -142,7 +142,7 @@ export function ProfileScreen() {
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="rounded border border-ink-700 bg-ink-850 p-2">
-      <dt className="text-[10px] uppercase tracking-wider text-ink-400">{label}</dt>
+      <dt className="text-xs text-ink-400">{label}</dt>
       <dd className="font-mono text-lg font-bold">{value}</dd>
     </div>
   );

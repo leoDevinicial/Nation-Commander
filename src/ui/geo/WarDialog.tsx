@@ -21,7 +21,7 @@ export function WarDialog({ target, mySlot, nameOf, onConfirm, onClose }: { targ
 
   return (
     <div className="absolute inset-0 z-50 flex items-center justify-center bg-ink-950/75 p-3" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="panel panel-frame w-full max-w-md p-4" role="alertdialog" aria-labelledby="war-title" aria-describedby="war-desc">
+      <div className="panel w-full max-w-md p-4" role="alertdialog" aria-labelledby="war-title" aria-describedby="war-desc">
         <h2 id="war-title" className="font-display text-lg font-bold tracking-wide text-red-300 uppercase">
           Declarar Guerra a {nameOf(target)}
         </h2>

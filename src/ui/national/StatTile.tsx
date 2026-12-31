@@ -20,8 +20,8 @@ interface Props {
 const W = 200;
 const H = 44;
 const PAD = 5;
-const LINE = 'var(--stat-line, #4ca3e0)';
-const SURFACE = 'var(--stat-surface, #0d131b)';
+const LINE = 'var(--stat-line, #d9d0b4)';
+const SURFACE = 'var(--stat-surface, #10110d)';
 
 /**
  * Indicador com valor atual, variação e minigráfico. Série única: sem legenda (o rótulo do
@@ -42,7 +42,7 @@ export function StatTile({ label, value, delta, series, format, baseline }: Prop
   const hp = hover !== null ? series[hover] : null;
 
   return (
-    <div className="relative border border-white/10 bg-white/[0.03] p-2.5" style={{ clipPath: 'polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%)' }}>
+    <div className="relative border border-white/10 bg-white/[0.03] p-2.5">
       <div className="nc-kicker">{label}</div>
       <div className="mt-1">
         <div className="nc-num text-lg leading-tight font-bold whitespace-nowrap text-ink-100">{value}</div>
@@ -72,10 +72,10 @@ export function StatTile({ label, value, delta, series, format, baseline }: Prop
           }}
           onPointerLeave={() => setHover(null)}
         >
-          {baseline !== undefined && <line x1={PAD} x2={W - PAD} y1={y(baseline)} y2={y(baseline)} stroke="#243243" strokeWidth={1} />}
+          {baseline !== undefined && <line x1={PAD} x2={W - PAD} y1={y(baseline)} y2={y(baseline)} stroke="#3a3b31" strokeWidth={1} />}
           {area && <path d={area} style={{ fill: LINE }} opacity={0.1} />}
           <path d={path} fill="none" style={{ stroke: LINE }} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-          {hp && hover !== null && <line x1={x(hover)} x2={x(hover)} y1={PAD - 2} y2={H - PAD + 2} stroke="#7d8ea3" strokeWidth={1} />}
+          {hp && hover !== null && <line x1={x(hover)} x2={x(hover)} y1={PAD - 2} y2={H - PAD + 2} stroke="#9d9d8e" strokeWidth={1} />}
           {series.length > 0 && (
             <circle
               cx={x(hover ?? last)}
@@ -88,7 +88,7 @@ export function StatTile({ label, value, delta, series, format, baseline }: Prop
         </svg>
       )}
       {hp && (
-        <div className="nc-num pointer-events-none absolute top-1 right-2 border border-white/10 bg-[rgb(10_14_20/0.95)] px-1.5 py-0.5 text-[11px] text-ink-100 shadow">
+        <div className="nc-num pointer-events-none absolute top-1 right-2 border border-white/10 bg-[rgb(14_15_11/0.95)] px-1.5 py-0.5 text-[11px] text-ink-100 shadow">
           {formatDate(hp.date)} · {format(hp.value)}
         </div>
       )}

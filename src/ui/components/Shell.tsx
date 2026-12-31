@@ -26,23 +26,11 @@ export function Shell({
         align === 'start' ? 'hero:justify-start hero:pl-[5vw] xl:pl-[7vw]' : ''
       }`}
     >
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 opacity-30"
-        style={{
-          backgroundImage:
-            'linear-gradient(rgba(125,142,163,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(125,142,163,0.06) 1px, transparent 1px)',
-          backgroundSize: '40px 40px',
-        }}
-      />
-      <div className={`panel panel-frame relative my-auto w-full ${wide === 'xl' ? 'max-w-6xl' : wide ? 'max-w-4xl' : 'max-w-lg'} p-4 sm:p-6 ${enter ? 'shell-enter' : ''}`}>
+      <div className={`panel relative my-auto w-full ${wide === 'xl' ? 'max-w-6xl' : wide ? 'max-w-4xl' : 'max-w-lg'} p-4 sm:p-6 ${enter ? 'shell-enter' : ''}`}>
         {(title || back) && (
-          <div className="mb-5 flex items-end justify-between gap-4 border-b border-brass-400/25 pb-3">
+          <div className="mb-5 flex items-end justify-between gap-4 border-b border-black pb-3 shadow-[0_1px_0_rgb(255_250_230/0.08)]">
             {title && (
-              <div className="min-w-0">
-                <div className="nc-kicker">Sala de Situação</div>
-                <h1 className="nc-title truncate text-xl text-ink-100">{title}</h1>
-              </div>
+              <h1 className="nc-title min-w-0 truncate text-2xl leading-none text-ink-100">{title}</h1>
             )}
             {back && (
               <button className="btn shrink-0" onClick={back}>

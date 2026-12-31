@@ -9,10 +9,10 @@ const BIG_MS = 5500;
 const ICONS: Record<WorldAlertIcon, LucideIcon> = { war: Swords, era: ChevronsUp, nuclear: Radiation, project: Landmark, satellite: Satellite, contact: Radar, research: FlaskConical, global: CloudLightning, spring: Droplets };
 
 const TONE: Record<WorldAlert['tone'], { color: string; border: string }> = {
-  info: { color: '#5aa9e6', border: 'border-l-signal-blue' },
-  good: { color: '#5cc47a', border: 'border-l-signal-green' },
-  warn: { color: '#e2b54d', border: 'border-l-brass-400' },
-  bad: { color: '#e85c4e', border: 'border-l-signal-red' },
+  info: { color: '#74a9c9', border: 'border-l-signal-blue' },
+  good: { color: '#86b86c', border: 'border-l-signal-green' },
+  warn: { color: '#e2923f', border: 'border-l-signal-amber' },
+  bad: { color: '#dc5644', border: 'border-l-signal-red' },
 };
 
 const lifetime = (a: WorldAlert) => (a.big ? BIG_MS : ALERT_MS);
@@ -68,7 +68,7 @@ export function WorldAlerts() {
 /** Faixa cinematográfica dos grandes momentos (maquete 3): ícone em hexágono, rótulo, título grande e a explicação. */
 function CinematicBand({ alert, onClose }: { alert: WorldAlert; onClose: () => void }) {
   const Icon = ICONS[alert.icon];
-  const color = alert.tone === 'bad' ? '#e85c4e' : '#e2b54d';
+  const color = alert.tone === 'bad' ? '#dc5644' : '#e2923f';
   return (
     <div className="nc-cine pointer-events-none absolute inset-x-0 top-[30%] z-40 flex justify-center [@media(max-height:520px)]:top-[24%]" role="status" aria-live="assertive">
       <button className="nc-cine-band pointer-events-auto flex w-full flex-col items-center px-4 py-5 text-center sm:py-6 [@media(max-height:520px)]:py-3" style={{ ['--cine' as string]: color }} onClick={onClose} title="Fechar">

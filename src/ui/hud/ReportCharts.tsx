@@ -47,7 +47,7 @@ export function ReportCharts({ report, names }: { report: MatchReport; names: Ma
   return (
     <div className="mt-5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <h3 className="mr-2 text-xs font-semibold tracking-wider text-ink-400 uppercase">Evolução da partida</h3>
+        <h3 className="mr-2 text-sm font-semibold text-ink-300">Evolução da partida</h3>
         {available.map((m) => (
           <button
             key={m.id}

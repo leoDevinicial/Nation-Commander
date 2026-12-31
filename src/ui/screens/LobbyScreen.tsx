@@ -101,7 +101,7 @@ const VICTORY_MODE = {
 function Ping({ ms }: { ms: number }) {
   const Icon = ms > 250 ? SignalLow : ms > 150 ? SignalMedium : SignalHigh;
   return (
-    <span className={`inline-flex items-center gap-0.5 font-mono text-[11px] ${ms > 250 ? 'text-red-300' : ms > 150 ? 'text-brass-400' : 'text-signal-green'}`} title="Ping de rede até o servidor desta sala, medido pelo servidor (KNPS)">
+    <span className={`inline-flex items-center gap-0.5 font-mono text-[11px] ${ms > 250 ? 'text-red-300' : ms > 150 ? 'text-signal-amber' : 'text-signal-green'}`} title="Ping de rede até o servidor desta sala, medido pelo servidor (KNPS)">
       <Icon size={13} aria-hidden />
       {ms} ms
     </span>
@@ -136,13 +136,10 @@ function Pick({ name, on, disabled, icon: Icon, label, title, onPick, tile }: { 
   );
 }
 
-/** Rótulo de seção com o traço de latão. */
+/** Título de seção. */
 function Kicker({ children }: { children: ReactNode }) {
   return (
-    <span className="nc-kicker flex items-center gap-1.5">
-      <span className="h-0.5 w-2.5 bg-brass-400" aria-hidden />
-      {children}
-    </span>
+    <span className="text-sm font-semibold text-ink-200">{children}</span>
   );
 }
 
@@ -182,7 +179,6 @@ export function LobbyScreen() {
   const unread = tab !== 'chat' && lastChat > seenChat ? Math.min(9, lastChat - seenChat) : 0;
   const teams = room.players.map((p) => p.team ?? 0);
   const teamCounts = [1, 2, 3].map((t) => teams.filter((x) => x === t).length).filter((n) => n > 0);
-  const kicker = sandbox ? 'Sala de Situação · Sandbox' : room.mode === 'vs_ai' ? 'Sala de Situação · Contra a IA' : tournament ? 'Sala de Situação · Torneio diário' : 'Sala de Situação · Multijogador';
   const title = sandbox ? 'Modo Sandbox' : room.mode === 'vs_ai' ? 'Operação contra a IA' : (room.name ?? 'Sala multijogador');
 
   const copy = async () => {
@@ -204,17 +200,11 @@ export function LobbyScreen() {
 
   return (
     <div className="lobby relative z-10 h-full w-full">
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 opacity-30"
-        style={{ backgroundImage: 'linear-gradient(rgba(125,142,163,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(125,142,163,0.06) 1px, transparent 1px)', backgroundSize: '40px 40px' }}
-      />
       <div className="relative mx-auto flex h-full max-w-[1600px] flex-col gap-2 p-2 sm:gap-3 sm:p-4 xl:p-5">
         {/* cabeçalho: nome, abas (abaixo de 1280 px), código e fatos da sala */}
         <Frame innerClassName="lb-head flex flex-wrap items-center gap-x-5 gap-y-2 px-3 py-2 sm:px-5 sm:py-3">
           <div className="lb-name min-w-0 flex-1 sm:flex-none">
-            <div className="lb-kicker nc-kicker hidden sm:block">{kicker}</div>
-            {pvp ? <RoomName name={room.name ?? ''} isHost={isHost} /> : <h1 className="lb-title nc-title truncate text-lg text-ink-100 sm:mt-1.5 sm:text-2xl">{title}</h1>}
+            {pvp ? <RoomName name={room.name ?? ''} isHost={isHost} /> : <h1 className="lb-title nc-title truncate max-[480px]:hidden text-lg text-ink-100 sm:text-2xl">{title}</h1>}
           </div>
           <div className="flex gap-0.5 xl:hidden" role="tablist" aria-label="Seções do lobby">
             {(
@@ -232,13 +222,13 @@ export function LobbyScreen() {
             ))}
           </div>
           {pvp && !tournament && (
-            <div className="ml-auto flex items-center gap-3 border border-brass-400/35 bg-brass-400/[0.05] py-1 pr-1.5 pl-3" style={{ clipPath: 'polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px)' }}>
+            <div className="ml-auto flex items-center gap-3 border border-brass-400/35 bg-brass-400/[0.05] py-1 pr-1.5 pl-3">
               <span className="lb-codelabel nc-kicker hidden leading-tight sm:block">
                 Código
                 <br />
                 da sala
               </span>
-              <span className="lb-code nc-num text-xl font-bold tracking-[0.32em] text-brass-400 sm:text-3xl" translate="no" style={{ textShadow: '0 0 14px rgb(226 181 77 / 0.35)' }}>
+              <span className="lb-code nc-num text-xl font-bold tracking-[0.18em] text-brass-400 sm:text-3xl" translate="no">
                 {room.code}
               </span>
               <button className="btn" onClick={() => void copy()}>
@@ -250,7 +240,7 @@ export function LobbyScreen() {
           {tournament && <TournamentClock startsAt={tournament.startsAt} />}
           {pvp && !tournament && (
             <label className={`flex items-center gap-2 text-xs font-semibold ${isHost ? 'cursor-pointer' : 'opacity-70'}`} title='Sala pública: aparece em "Salas públicas" no menu; sem marcar, só entra quem tiver o código'>
-              <input type="checkbox" className="accent-[#e0b44c]" checked={!!room.isPublic} disabled={!isHost} onChange={(e) => gameClient.send({ t: 'set_room', isPublic: e.target.checked })} />
+              <input type="checkbox" className="accent-brass-400" checked={!!room.isPublic} disabled={!isHost} onChange={(e) => gameClient.send({ t: 'set_room', isPublic: e.target.checked })} />
               Pública
             </label>
           )}
@@ -301,7 +291,7 @@ export function LobbyScreen() {
                   ready={ready(p)}
                 />
               ) : (
-                <div key={slot} className="flex items-center gap-3 border border-dashed border-ink-600 px-3 py-2.5" style={{ clipPath: 'polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px)' }}>
+                <div key={slot} className="flex items-center gap-3 border border-dashed border-ink-600 px-3 py-2.5">
                   <span className="grid h-8 w-12 shrink-0 place-items-center rounded-[3px] border border-dashed border-ink-600 text-ink-500" aria-hidden>
                     <Bot size={15} />
                   </span>
@@ -513,14 +503,14 @@ function TournamentClock({ startsAt }: { startsAt: number }) {
   const mm = Math.floor(left / 60);
   const ss = String(left % 60).padStart(2, '0');
   return (
-    <div className="ml-auto flex items-center gap-3 border border-brass-400/35 bg-brass-400/[0.05] py-1 pr-3 pl-3" style={{ clipPath: 'polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px)' }}>
+    <div className="ml-auto flex items-center gap-3 border border-brass-400/35 bg-brass-400/[0.05] py-1 pr-3 pl-3">
       <Swords size={18} className="text-brass-400" aria-hidden />
       <span className="lb-codelabel nc-kicker hidden leading-tight sm:block">
         Início
         <br />
         {new Date(startsAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
       </span>
-      <span className="nc-num text-xl font-bold tracking-[0.12em] text-brass-400 sm:text-3xl" style={{ textShadow: '0 0 14px rgb(226 181 77 / 0.35)' }}>
+      <span className="nc-num text-xl font-bold tracking-[0.12em] text-brass-400 sm:text-3xl">
         {mm}:{ss}
       </span>
     </div>
@@ -556,9 +546,8 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
   return (
     <div
       className={`relative border px-2.5 py-2 pl-4 sm:px-3 ${isMe ? 'border-brass-400/30 bg-gradient-to-r from-brass-400/[0.06] to-ink-950/45' : 'border-ink-700 bg-ink-950/45'}`}
-      style={{ clipPath: 'polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px)' }}
     >
-      <span className="absolute top-[7px] bottom-0 left-0 w-[3px]" style={{ background: color, boxShadow: `0 0 10px ${color}` }} aria-hidden />
+      <span className="absolute inset-y-0 left-0 w-1" style={{ background: color }} aria-hidden />
       <div className="flex items-center gap-3">
         <button type="button" className="shrink-0 rounded-[3px] focus-visible:ring-2 focus-visible:ring-brass-400/60" onClick={onToggle} aria-expanded={open} title="Ficha do país">
           <NationBadge slot={p.slot} countryId={p.countryId} {...(p.color ? { colorId: p.color } : {})} />
@@ -569,7 +558,7 @@ function Seat({ p, room, isMe, isHost, canTeam, open, onToggle, ready }: { p: Pl
               {p.name}
             </span>
             {p.rank !== undefined && showRank && <RankIcon index={p.rank} size={20} />}
-            {p.isAI && <span className="text-[10px] font-semibold tracking-wider text-ink-400">BOT</span>}
+            {p.isAI && <span className="text-[10px] font-semibold text-ink-400">BOT</span>}
             {p.ping !== undefined && <Ping ms={p.ping} />}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -697,7 +686,7 @@ function RoomName({ name, isHost }: { name: string; isHost: boolean }) {
     if (draft !== null && draft.trim() !== name) gameClient.send({ t: 'set_room', name: draft.trim() });
     setDraft(null);
   };
-  if (!isHost) return <h1 className="lb-title nc-title truncate text-lg text-ink-100 sm:mt-1.5 sm:text-2xl">{name || 'Sala multijogador'}</h1>;
+  if (!isHost) return <h1 className="lb-title nc-title truncate max-[480px]:hidden text-lg text-ink-100 sm:text-2xl">{name || 'Sala multijogador'}</h1>;
   return (
     <label className="flex items-center gap-2 sm:mt-1.5" title="Nome da sala (só o anfitrião muda)">
       <input

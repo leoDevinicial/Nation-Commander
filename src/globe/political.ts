@@ -12,7 +12,7 @@ import type { GlobeArc, GlobeLabel, PoliticalFill } from './GlobeView.ts';
 export type PoliticalState = 'self' | 'war' | 'sanctions' | 'ally' | 'trade' | 'hostile' | 'neutral' | 'unknown';
 
 export const POLITICAL_COLORS: Record<PoliticalState, string> = {
-  self: '#e0b44c',
+  self: '#d9d0b4',
   war: '#e05a4c',
   sanctions: '#b07ad8',
   ally: '#4ca3e0',

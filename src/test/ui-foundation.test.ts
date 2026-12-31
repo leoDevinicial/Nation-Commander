@@ -101,10 +101,9 @@ describe('globo', () => {
   });
 
   it('enquadramento: globo à direita em telas largas, horizonte em retrato estreito', () => {
-    expect(globeFraming('hero', 1440, 900).offsetX).toBeGreaterThan(0);
-    expect(globeFraming('hero', 390, 844)).toMatchObject({ offsetX: 0 });
-    expect(globeFraming('hero', 390, 844).offsetY).toBeGreaterThan(0);
-    expect(globeFraming('center', 1440, 900)).toMatchObject({ offsetX: 0, offsetY: 0 });
+    expect(globeFraming(1440, 900).offsetX).toBeGreaterThan(0);
+    expect(globeFraming(390, 844)).toMatchObject({ offsetX: 0 });
+    expect(globeFraming(390, 844).offsetY).toBeGreaterThan(0);
   });
 });
 

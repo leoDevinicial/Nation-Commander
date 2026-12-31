@@ -96,7 +96,7 @@ export function ResultsOverlay() {
         {!skirmish && end.report && <ReportCharts report={end.report} names={new Map(end.players.map((p) => [p.slot, p.name]))} />}
         {!skirmish && end.players.some((p) => p.national) && (
           <>
-            <h3 className="mt-5 text-xs font-semibold tracking-wider text-ink-400 uppercase">Desempenho nacional (linha histórica alternativa)</h3>
+            <h3 className="mt-5 text-sm font-semibold text-ink-300">Desempenho nacional (linha histórica alternativa)</h3>
             <table className="mt-1 w-full text-left text-sm">
               <thead className="text-xs text-ink-400">
                 <tr>

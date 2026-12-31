@@ -916,7 +916,7 @@ function AccountsPanel({ details }: { details: Details[] }) {
           {accounts ? `${num(total)} contas · ${num(idleCount)} sem uso · ${num(unconfirmed)} sem e-mail confirmado` : 'Sem dados (o servidor precisa da service role do Supabase)'}
         </span>
         <label className="ml-auto flex items-center gap-1 text-xs text-ink-300">
-          <input type="checkbox" checked={onlyIdle} onChange={(e) => setOnlyIdle(e.target.checked)} className="accent-[#e0b44c]" />
+          <input type="checkbox" checked={onlyIdle} onChange={(e) => setOnlyIdle(e.target.checked)} className="accent-brass-400" />
           Só sem uso
         </label>
         <input className="field h-7 w-48 text-xs" placeholder="Filtrar e-mail ou nome" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filtrar contas" />

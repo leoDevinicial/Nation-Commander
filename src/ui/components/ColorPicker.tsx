@@ -81,7 +81,7 @@ export function ColorPicker({
             <div className="flex items-start gap-3">
               <ColorPreview id={player.color} />
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-semibold tracking-wider text-ink-400 uppercase">
+                <div className="text-xs font-semibold text-ink-300">
                   Cor da nação
                 </div>
                 <p className="mt-0.5 text-[11px] leading-snug text-ink-400">

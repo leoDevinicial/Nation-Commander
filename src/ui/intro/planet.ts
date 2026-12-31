@@ -109,7 +109,7 @@ void main() {
   float hot = ph * ph;
 
   /* terra: o mesmo grafite facetado da mesa */
-  vec3 soil = mix(vec3(0.070, 0.082, 0.092), vec3(0.215, 0.220, 0.215), sqrt(vH)) * (0.30 + 1.75 * key);
+  vec3 soil = mix(vec3(0.080, 0.083, 0.078), vec3(0.225, 0.222, 0.200), sqrt(vH)) * (0.30 + 1.75 * key);
   /* no mapa plano a Antártida se espalha pela borda inteira: fica só insinuada */
   soil *= mix(1.0 - 0.75 * smoothstep(0.80, 0.92, r), 1.0, uGlobe);
   soil += BRASS * (hot * (0.05 + 0.30 * rim * rim + 0.12 * vH) + ph * 0.07 * rim);
@@ -122,8 +122,8 @@ void main() {
   soil += mix(STEEL * 0.42 + BRASS * 0.10, BRASS, ph * 0.9) * level * (0.24 + 0.55 * ph) * step(0.03, vH) * mix(smoothstep(0.92, 0.80, r), 1.0, uGlobe);
   soil += mix(STEEL * 0.5, BRASS * 0.75, ph) * smoothstep(0.30, 0.13, frontier) * (0.26 + 0.40 * ph) * smoothstep(0.0, 0.2, d);
 
-  /* mar: azul-aço quase preto, com as linhas de costa das cartas antigas */
-  vec3 sea = vec3(0.012, 0.026, 0.040) * (0.75 + 1.1 * key);
+  /* mar: quase preto, com as linhas de costa das cartas antigas */
+  vec3 sea = vec3(0.020, 0.026, 0.028) * (0.75 + 1.1 * key);
   sea += (STEEL * 0.05 + BRASS * 0.10 * ph) * ph;
   vec3 off = abs(vec3(d) + vec3(0.55, 1.15, 1.75)) / fd;
   float o1 = dot(1.0 - smoothstep(0.0, 1.2, off), vec3(0.55, 0.32, 0.18));

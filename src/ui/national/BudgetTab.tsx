@@ -140,7 +140,7 @@ export function BudgetTab({ nation, onApply }: { nation: NationView; onApply: (a
                 value={v}
                 onChange={(e) => setEdited({ ...draft, [k]: Number(e.target.value) })}
                 onKeyDown={(e) => e.stopPropagation()}
-                className="w-full accent-[#e2b54d]"
+                className="w-full accent-brass-400"
               />
               <div className="flex justify-between gap-2 text-[10px]">
                 <span className={changed ? 'text-brass-400' : 'text-ink-400'}>{effectText(k, v, nation)}</span>

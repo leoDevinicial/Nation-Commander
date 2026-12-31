@@ -4,7 +4,7 @@ import { PaceGuard, menuSharpness } from '../../lib/sharpness.ts';
 import { preferredCountry } from '../../app/session.ts';
 import { useAppStore } from '../../state/useAppStore.ts';
 import { useSettingsStore } from '../../state/useSettingsStore.ts';
-import { globeFraming, type GlobeLayout } from '../../globe/framing.ts';
+import { globeFraming } from '../../globe/framing.ts';
 import { RadarScene } from '../intro/radarScene.ts';
 import { stage } from '../intro/stage.ts';
 
@@ -15,19 +15,14 @@ const FORMED = -60;
  * Fundo das telas fora da partida: a mesa de radar da abertura, que se fecha no planeta cartográfico do menu e continua girando
  * (`docs/PLANETA_CARTOGRAFICO.md`). Uma cena só, sem troca. Sem WebGL 2 fica um fundo escuro em CSS; os menus nunca esperam por ela.
  */
-export function GlobeBackdrop({ layout, dim }: { layout: GlobeLayout; dim: boolean }) {
+export function GlobeBackdrop({ dim }: { dim: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const want = useRef(layout);
   const [ready, setReady] = useState(false);
   /** sobe quando a placa devolve o contexto gráfico: a cena é refeita */
   const [life, setLife] = useState(0);
   const quality = useSettingsStore((s) => s.quality);
   const reducedSetting = useSettingsStore((s) => s.reducedMotion);
   const intro = useAppStore((s) => s.intro);
-
-  useEffect(() => {
-    want.current = layout;
-  }, [layout]);
 
   useEffect(() => {
     const el = ref.current;
@@ -55,12 +50,12 @@ export function GlobeBackdrop({ layout, dim }: { layout: GlobeLayout; dim: boole
       return;
     }
     if (useAppStore.getState().intro === 'play' && stage.start === null) {
-      stage.ready = scene.prepare(globeFraming(want.current, window.innerWidth, window.innerHeight)).catch((err: unknown) => {
+      stage.ready = scene.prepare(globeFraming(window.innerWidth, window.innerHeight)).catch((err: unknown) => {
         if (scene) stop(err);
       });
     }
     const born = performance.now();
-    // o planeta desliza de um lugar para o outro quando a tela muda de formato (menu ↔ demais telas)
+    // o planeta desliza de um lugar para o outro quando a tela muda de formato
     let at: ReturnType<typeof globeFraming> | null = null;
     let last = born;
     const minStep = 1000 / profile.globe.maxFps;
@@ -75,7 +70,7 @@ export function GlobeBackdrop({ layout, dim }: { layout: GlobeLayout; dim: boole
       const dt = Math.max(0, now - last) / 1000;
       last = now;
       if (guard?.slow(dt * 1000)) scene.maxRatio = profile.pixelRatioCap;
-      const goal = globeFraming(want.current, window.innerWidth, window.innerHeight);
+      const goal = globeFraming(window.innerWidth, window.innerHeight);
       const from = stage.start;
       const out = stage.out;
       const free = from !== null && out === null;
@@ -122,13 +117,15 @@ export function GlobeBackdrop({ layout, dim }: { layout: GlobeLayout; dim: boole
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-black">
       <div className="backdrop-atmosphere absolute inset-0 transition-opacity duration-[2400ms]" style={{ opacity: opening ? 0 : 1 }} />
+      <img className="backdrop-room absolute inset-0" src="/menu/sala.webp" alt="" draggable={false} style={{ opacity: opening ? 0 : 1 }} />
       <div className={`absolute inset-0 transition-opacity duration-[2400ms] ${opening ? '' : 'backdrop-planet'}`}>
         <div
           ref={ref}
           className={`absolute inset-0 ${intro === 'play' ? '' : 'transition-opacity duration-700'}`}
-          style={{ opacity: ready || opening ? (dim && !opening ? 0.45 : 1) : 0 }}
+          style={{ opacity: ready || opening ? 1 : 0 }}
         />
       </div>
+      <div className="absolute inset-0 bg-black transition-opacity duration-700" style={{ opacity: dim && !opening ? 0.52 : 0 }} />
       <div className="backdrop-vignette absolute inset-0 transition-opacity duration-[2400ms]" style={{ opacity: opening ? 0 : 1 }} />
     </div>
   );

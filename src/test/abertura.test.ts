@@ -43,7 +43,7 @@ describe('abertura: partitura do radar', () => {
   });
 
   it('a mesa pousa no enquadramento do globo do menu em qualquer tela', () => {
-    for (const [w, h] of [[1920, 1080], [844, 390], [390, 844], [820, 1180]] as const) expect(globeFraming('hero', w, h).radiusPx).toBeGreaterThan(50);
+    for (const [w, h] of [[1920, 1080], [844, 390], [390, 844], [820, 1180]] as const) expect(globeFraming(w, h).radiusPx).toBeGreaterThan(50);
   });
 });
 

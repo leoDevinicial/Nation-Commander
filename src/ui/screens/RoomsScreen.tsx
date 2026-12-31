@@ -115,13 +115,13 @@ export function RoomsScreen() {
         </button>
         <input className="field min-w-0 flex-1" placeholder="Filtrar por nome, anfitrião, país ou código" aria-label="Filtrar salas" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-300">
-          <input type="checkbox" className="accent-[#e0b44c]" checked={onlyEmpty} onChange={(e) => setOnlyEmpty(e.target.checked)} />
+          <input type="checkbox" className="accent-brass-400" checked={onlyEmpty} onChange={(e) => setOnlyEmpty(e.target.checked)} />
           Com 2 ou mais vagas
         </label>
       </div>
 
       <div className="mt-3 overflow-hidden rounded-[3px] border border-ink-700">
-        <div className="hidden grid-cols-[1.4fr_1fr_2fr_auto_auto] gap-3 border-b border-brass-400/20 bg-ink-850 px-3 py-2 text-[10px] font-semibold tracking-[0.14em] text-ink-400 uppercase sm:grid">
+        <div className="hidden grid-cols-[1.4fr_1fr_2fr_auto_auto] gap-3 border-b border-brass-400/20 bg-ink-850 px-3 py-2 text-xs font-semibold text-ink-300 sm:grid">
           <span>Sala</span>
           <span>Mapa</span>
           <span>Nações</span>
@@ -198,7 +198,7 @@ export function RoomsScreen() {
         }}
       >
         <input
-          className="field font-mono tracking-[0.3em] uppercase"
+          className="field font-mono tracking-[0.12em] uppercase placeholder:tracking-normal"
           placeholder="CÓDIGO"
           aria-label="Código de sala privada"
           value={code}

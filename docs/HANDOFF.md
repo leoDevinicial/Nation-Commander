@@ -27,6 +27,8 @@ causas em `server/kap/`, abas novas e decodificador de pilha. **Publicado em 24/
 **25/12 (2.8.2, prédios em lote):** segunda parte do mesmo doc (prédios, andaimes, fumaça e rua vazia). **Publicado em 25/12** (`f49db31`), por uma branch
 limpa.
 
+**31/12 (3.11.0, a publicar):** menu e interface da partida refeitos: sala de operações com o planeta sobre a mesa, lista de ordens e HUD de chapa cinza-oliva encaixada nas bordas, no lugar do azul-marinho com latão (`docs/IDENTIDADE_CAMPANHA.md`).
+
 **30/12 (filme, quarto corte da parte 1):** a pedido, o caminhão do filme passou a ser o do jogo (malha exportada), os dedos foram encurtados para a proporção de gente em todos os personagens, a tropa de fundo
 foi refeita (farda em pano simulado, carga com peso, andar sem tranco) e os personagens ganharam carisma sem mudar falas (`docs/FILME.md`). **O responsável pediu muito menos imagens no chat: mandar só o vídeo.**
 

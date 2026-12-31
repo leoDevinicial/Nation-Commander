@@ -147,11 +147,10 @@ export function TournamentCard() {
   };
 
   return (
-    <Frame innerClassName={`flex flex-col gap-2 p-3 sm:p-4 ${open || late ? 'bg-[linear-gradient(180deg,rgb(226_181_77/0.14),transparent_70%)]' : ''}`} tour="tournament">
+    <Frame innerClassName="flex flex-col gap-2 p-3 sm:p-4" tour="tournament">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <Swords size={15} className="text-brass-400" aria-hidden />
-        <span className="nc-kicker">Torneio diário</span>
-        <span className="ml-auto flex items-center gap-1 text-[11px] text-ink-400">
+        <span className="text-sm font-semibold text-ink-200">Torneio diário</span>
+        <span className="ml-auto flex items-center gap-1 text-xs text-ink-400">
           <Clock size={12} aria-hidden />
           20h em Washington
         </span>
@@ -161,7 +160,7 @@ export function TournamentCard() {
           <div className="font-display text-xl leading-none font-bold tracking-wide text-ink-100 uppercase">
             {whenLabel(scheduledAt, now)} · <span className="nc-num">{clock(scheduledAt)}</span>
           </div>
-          <div className={`mt-1 text-xs ${open || late ? 'font-semibold text-brass-400' : 'text-ink-300'}`}>
+          <div className={`mt-1 text-xs ${open || late ? 'font-semibold text-signal-amber' : 'text-ink-300'}`}>
             {late
               ? `Em andamento · entrada até ${clock(lateUntil)}`
               : open
@@ -181,15 +180,15 @@ export function TournamentCard() {
               {n}
             </li>
           ))}
-          {info.count > info.names.length && <li className="px-1 text-[11px] text-ink-400">+{info.count - info.names.length}</li>}
+          {info.count > info.names.length && <li className="px-1 text-xs text-ink-400">+{info.count - info.names.length}</li>}
         </ul>
       )}
-      <p className="text-[11px] text-ink-400">
+      <p className="text-xs text-ink-400">
         {late
           ? 'A partida já começou, mas ainda dá tempo: você entra no lugar de um bot e assume o país dele.'
           : open
             ? 'Entre, escolha o seu país e converse no canal. A partida começa sozinha 5 minutos depois do horário; bots completam as vagas, e quem chegar até 7 minutos depois do início assume um bot.'
-            : 'Todo dia, uma partida marcada para juntar os comandantes. Inscreva-se; a sala abre 15 minutos antes do horário e a partida começa 5 minutos depois dele, com bots completando as vagas.'}
+            : 'A sala abre 15 minutos antes do horário, e bots completam as vagas.'}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {open || late ? (
@@ -206,7 +205,7 @@ export function TournamentCard() {
             </button>
           </>
         ) : (
-          <button className="btn btn-primary min-h-8 px-3 text-sm" disabled={busy || status !== 'connected'} onClick={() => void signUp(true)}>
+          <button className="btn min-h-8 px-3 text-sm" disabled={busy || status !== 'connected'} onClick={() => void signUp(true)}>
             <Swords size={15} aria-hidden /> Inscrever-me
           </button>
         )}
@@ -214,7 +213,7 @@ export function TournamentCard() {
           <CalendarPlus size={14} aria-hidden /> Agenda
         </button>
         {info.last && (
-          <span className="ml-auto flex min-w-0 items-center gap-1 text-[11px] text-ink-400">
+          <span className="ml-auto flex min-w-0 items-center gap-1 text-xs text-ink-400">
             <Trophy size={12} className="shrink-0 text-brass-400" aria-hidden />
             <span className="truncate">
               {`Torneio de ${dayLabel(info.last.day)}:`}{' '}

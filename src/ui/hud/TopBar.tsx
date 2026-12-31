@@ -64,7 +64,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
   const lang = useLangStore((s) => s.lang);
   const day = useNationalStore((s) => s.day);
   const epDate = epoch ? epochDate(epoch, day) : null;
-  const solid = epoch ? '' : 'max-lg:![background:rgb(12_17_24)]';
+  const solid = epoch ? '' : '';
   const nextSpeed = GAME_SPEEDS[(GAME_SPEEDS.indexOf(speed) + 1) % GAME_SPEEDS.length]!;
   const [pop, setPop] = useState<TopBarPopover>(null);
   // celular (< 1024 px, 05/11): só a barra de recursos fica no topo; nação, relógio e menus abrem por um botão
@@ -90,8 +90,8 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
         ) : (
           <>
         <span
-          className="absolute top-2 bottom-0 left-0 w-[3px]"
-          style={{ background: factionColor(mySlot), boxShadow: `0 0 10px ${factionColor(mySlot)}` }}
+          className="absolute inset-y-0 left-0 w-1"
+          style={{ background: factionColor(mySlot) }}
           aria-hidden
         />
         <span
@@ -116,9 +116,9 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
         {approval !== undefined && (
           <div className="flex flex-col items-end justify-center gap-0.5 pl-1" title="Aprovação do governo (abaixo de 35% é crise; ver o painel da Nação)">
             <span className="nc-kicker hidden text-[9px] min-[1800px]:block">Aprovação</span>
-            <span className={`nc-num text-sm leading-none font-bold ${approval < 35 ? 'text-red-300' : approval < 50 ? 'text-brass-400' : 'text-signal-green'}`}>{formatPct(approval, 0)}</span>
+            <span className={`nc-num text-sm leading-none font-bold ${approval < 35 ? 'text-red-300' : approval < 50 ? 'text-signal-amber' : 'text-signal-green'}`}>{formatPct(approval, 0)}</span>
             <span className="relative hidden h-1 w-12 bg-white/10 lg:block" aria-hidden>
-              <span className={`absolute inset-y-0 left-0 ${approval < 35 ? 'bg-red-400' : approval < 50 ? 'bg-brass-400' : 'bg-signal-green'}`} style={{ width: `${Math.max(0, Math.min(100, approval))}%` }} />
+              <span className={`absolute inset-y-0 left-0 ${approval < 35 ? 'bg-red-400' : approval < 50 ? 'bg-signal-amber' : 'bg-signal-green'}`} style={{ width: `${Math.max(0, Math.min(100, approval))}%` }} />
             </span>
           </div>
         )}
@@ -168,7 +168,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
             </>
           )}
         </div>
-        {paused && <span className="hidden text-[11px] font-semibold tracking-wider text-brass-400 uppercase md:inline">Pausado{pausedBy ? ` · ${pausedBy}` : ''}</span>}
+        {paused && <span className="hidden text-[11px] font-semibold text-signal-amber md:inline">Pausado{pausedBy ? ` · ${pausedBy}` : ''}</span>}
         <div className="nc-seg">
           <button className="nc-icon-btn" onClick={() => runtime.togglePause()} title="Pausar/retomar (Espaço)" aria-label={paused ? 'Retomar' : 'Pausar'}>
             {paused ? <EpochOr name="play" size={15}><Play size={14} aria-hidden /></EpochOr> : <EpochOr name="pause" size={15}><Pause size={14} aria-hidden /></EpochOr>}
@@ -199,7 +199,7 @@ export function TopBar({ runtime, onMenu, canControlSpeed }: { runtime: GameRunt
       {/* menus: conexão (só o ponto), visão de perto, globo, nação, música, tela cheia e menu */}
       <Frame className="pointer-events-auto shrink-0 lg:order-4" innerClassName={`flex items-center gap-1 px-1.5 ${solid} sm:gap-1.5 sm:px-2`}>
         {connStatus !== 'connected' && (
-          <span className="flex items-center gap-1 text-xs text-brass-400" title={connDetail ?? 'Reconectando ao servidor'}>
+          <span className="flex items-center gap-1 text-xs text-signal-amber" title={connDetail ?? 'Reconectando ao servidor'}>
             <TriangleAlert size={15} aria-hidden />
             <span className="hidden sm:inline">{connStatus === 'failed' ? 'Sem conexão' : connDetail === RESTART_DETAIL ? 'Servidor atualizando… a partida será retomada' : 'Reconectando…'}</span>
           </span>
@@ -279,12 +279,12 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 function EraChip({ era, advance }: { era: Era; advance?: { to: number; progress: number } }) {
   return (
     <span
-      className="mt-1 inline-flex h-[18px] items-center gap-1 border border-brass-500/70 bg-brass-400/10 pr-1.5 pl-1 text-[10px] font-bold tracking-[0.1em] whitespace-nowrap text-brass-400"
-      style={{ clipPath: 'polygon(4px 0, 100% 0, 100% 100%, 0 100%, 0 4px)' }}
+      className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap text-ink-200"
+     
       title={`Era atual: ${ERAS[era].label} — ${ERAS[era].look}.${advance ? ` Avançando para ${ERAS[advance.to as Era].label}: ${Math.round(advance.progress * 100)}%.` : ' Avance de era no Centro de Comando.'}`}
     >
       <ChevronsUp size={11} aria-hidden />
-      ERA {ROMAN[era]}
+      Era {ROMAN[era]}
       <span className="hidden font-medium tracking-normal text-ink-300 min-[1800px]:inline">· {ERAS[era].label}</span>
       {advance && <span className="nc-num font-medium tracking-normal">→ {Math.round(advance.progress * 100)}%</span>}
     </span>
@@ -338,7 +338,7 @@ function ResourceStrip({ pop, toggle }: { pop: TopBarPopover; toggle: (p: Exclud
         label="População"
         icon={<EpochOr name="people"><Users size={15} className="text-ink-300" aria-hidden /></EpochOr>}
         title={`População ${me.population.total}/${me.population.cap} (teto nacional ${POP_ABSOLUTE_CAP}). Cidadãos: ${me.population.citizens} (${me.population.employed} empregados${me.population.builders ? `, ${me.population.builders} em obras` : ''}, ${me.population.idle} ociosos) · Recrutas na reserva: ${me.population.recruits} (+${me.population.queuedRecruits} em alistamento no quartel) · Militares: ${me.population.military} em campo, ${me.population.queuedMilitary} em formação · Cidadãos em formação: ${me.population.queuedCitizens}`}
-        valueClass={me.population.total >= me.population.cap ? 'text-brass-400' : ''}
+        valueClass={me.population.total >= me.population.cap ? 'text-signal-amber' : ''}
       >
         {me.population.total}
         <span className="text-ink-400">/{me.population.cap}</span>
@@ -470,7 +470,7 @@ function BarItem({
     >
       {icon}
       <div className="flex flex-col justify-center">
-        <span className="nc-kicker mb-0.5 hidden text-[8.5px] min-[1800px]:block">{label}</span>
+        <span className="nc-kicker mb-0.5 hidden text-[10px] min-[1800px]:block">{label}</span>
         <span className={`nc-num flex items-baseline gap-1 text-[13px] leading-none font-bold sm:text-sm ${valueClass}`}>
           <span>{children}</span>
           {extra}

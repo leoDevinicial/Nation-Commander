@@ -52,7 +52,7 @@ export function GiftDialog({
 
   return (
     <div className="absolute inset-0 z-50 flex items-center justify-center bg-ink-950/75 p-3" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="panel panel-frame max-h-full w-full max-w-lg overflow-y-auto p-4" role="dialog" aria-labelledby="gift-title">
+      <div className="panel max-h-full w-full max-w-lg overflow-y-auto p-4" role="dialog" aria-labelledby="gift-title">
         <div className="mb-3 flex items-start justify-between gap-2 border-b border-brass-400/25 pb-2">
           <div>
             <div className="nc-kicker">Aliança</div>

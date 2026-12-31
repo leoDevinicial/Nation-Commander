@@ -117,8 +117,8 @@ function AreaTree({ nation, onSelect }: { nation: NationView; onSelect: (id: Tec
               key={cat}
               role="tab"
               aria-selected={area === cat}
-              className={`border px-2 py-1.5 text-left ${area === cat ? 'border-brass-400/70 bg-brass-400/10 shadow-[inset_0_0_0_1px_rgb(226_181_77/0.2)]' : 'border-white/10 bg-white/[0.03] hover:border-white/25'}`}
-              style={{ clipPath: 'polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%)' }}
+              className={`border px-2 py-1.5 text-left ${area === cat ? 'border-brass-400/70 bg-brass-400/10 shadow-[inset_0_0_0_1px_rgb(217_208_180/0.25)]' : 'border-white/10 bg-white/[0.03] hover:border-white/25'}`}
+             
               onClick={() => setArea(cat)}
             >
               <div className="flex items-center gap-1.5 font-semibold text-ink-100">
@@ -152,7 +152,7 @@ function AreaTree({ nation, onSelect }: { nation: NationView; onSelect: (id: Tec
                   key={`${e.from}-${e.to}`}
                   d={`M${x1},${y1} C${x1 + GAP_X / 2},${y1} ${x2 - GAP_X / 2},${y2} ${x2},${y2}`}
                   fill="none"
-                  stroke={ok ? '#4fbf7a' : '#41566b'}
+                  stroke={ok ? '#86b86c' : '#55564b'}
                   strokeWidth={2}
                   strokeDasharray={ok ? undefined : '4 3'}
                 />
@@ -165,7 +165,7 @@ function AreaTree({ nation, onSelect }: { nation: NationView; onSelect: (id: Tec
             const state = nodeState(id, nation, era, epoch);
             const progress = r.progress[id] ?? 0;
             const look = {
-              done: 'border-signal-green/60 bg-[#13261c]',
+              done: 'border-signal-green/60 bg-signal-green/10',
               active: 'border-signal-blue bg-ink-850',
               locked: 'border-ink-700 bg-ink-900 opacity-70',
               paused: 'border-brass-400/60 bg-ink-900',
@@ -193,7 +193,7 @@ function AreaTree({ nation, onSelect }: { nation: NationView; onSelect: (id: Tec
                   <div className="truncate text-[9px] text-brass-400">requer {n.external.map((p) => techLabel(p as TechId, epoch)).join(', ')}</div>
                 )}
                 {progress > 0 && state !== 'done' && (
-                  <div className="absolute right-0 bottom-0 left-0 h-1 bg-[#1b2a3a]">
+                  <div className="absolute right-0 bottom-0 left-0 h-1 bg-black/40">
                     <div className={`h-full ${state === 'active' ? 'bg-signal-blue' : 'bg-brass-400/70'}`} style={{ width: `${progress * 100}%` }} />
                   </div>
                 )}
@@ -281,7 +281,7 @@ function TechCard({ id, nation, onSelect }: { id: TechId; nation: NationView; on
       {!done && (
         <>
           <div className="mt-1.5 flex items-center gap-2">
-            <div className="h-1.5 flex-1 overflow-hidden rounded bg-[#1b2a3a]" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-1.5 flex-1 overflow-hidden rounded bg-black/40" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
               <div className={`h-full rounded ${active ? 'bg-signal-blue' : 'bg-brass-400/70'}`} style={{ width: `${progress * 100}%` }} />
             </div>
             <span className="w-28 text-right font-mono text-[10px] text-ink-400">

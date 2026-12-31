@@ -4949,7 +4949,7 @@ export class GameRuntime {
     const ids = this.myEngineerIds();
     if (!p || !ids.length) return;
     this.send({ type: 'lay_mine', unitIds: ids, x: p.x, y: p.y });
-    this.effects.flash(new THREE.Vector3(p.x, 0.1, p.y), 0.4, '#e0b44c', 0.35);
+    this.effects.flash(new THREE.Vector3(p.x, 0.1, p.y), 0.4, '#e8dfc4', 0.35);
   }
 
   /**
@@ -5807,7 +5807,7 @@ export class GameRuntime {
     while (this.tutorialMarks.length < marks.length) {
       const g = new THREE.RingGeometry(1.7, 2.3, 48);
       g.rotateX(-Math.PI / 2);
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#e0b44c', transparent: true, opacity: 0.9, depthWrite: false }));
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#e8dfc4', transparent: true, opacity: 0.9, depthWrite: false }));
       m.renderOrder = 10;
       this.scene.add(m);
       this.tutorialMarks.push(m);
@@ -7121,7 +7121,7 @@ export class GameRuntime {
     const b = this.selectedOwnBuilding();
     if (b && b.snap.progress >= 1 && (b.snap.type === 'barracks' || b.snap.type === 'factory')) {
       this.send({ type: 'set_rally', buildingId: b.snap.id, x: p.x, y: p.y });
-      this.effects.flash(new THREE.Vector3(p.x, 0.1, p.y), 0.35, '#e0b44c', 0.35);
+      this.effects.flash(new THREE.Vector3(p.x, 0.1, p.y), 0.35, '#e8dfc4', 0.35);
       return true;
     }
     return false;
@@ -7151,7 +7151,7 @@ export class GameRuntime {
       this.send({ type: 'repair', buildingId: b.snap.id, count: sent });
       if (left) warn(`Até ${REPAIR.max} cidadãos reparam um edifício: ${left} ficaram de fora`);
       const c = this.positionOf(b.snap.id);
-      if (c) this.effects.flash(new THREE.Vector3(c.x, 0.2, c.y), 0.9, '#e0b44c', 0.45);
+      if (c) this.effects.flash(new THREE.Vector3(c.x, 0.2, c.y), 0.9, '#e8dfc4', 0.45);
       return true;
     }
     if (b && b.snap.owner === this.mySlot) {

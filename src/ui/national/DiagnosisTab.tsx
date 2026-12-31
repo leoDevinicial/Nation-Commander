@@ -17,7 +17,7 @@ function FactorList({ title, factors, unit, note }: { title: string; factors: Fa
         {sorted.map((f) => (
           <li key={f.key} className="grid grid-cols-[1fr_100px_76px] items-center gap-2">
             <span className="text-ink-200">{f.label}</span>
-            <span className="relative h-2 rounded bg-[#1b2430]" aria-hidden>
+            <span className="relative h-2 rounded bg-black/40" aria-hidden>
               <span className="absolute top-0 h-full w-px bg-ink-600" style={{ left: '50%' }} />
               <span
                 className="absolute top-0 h-full rounded"

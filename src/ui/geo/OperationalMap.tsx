@@ -182,9 +182,9 @@ export function OperationalMap({ runtime, target }: { runtime: GameRuntime; targ
           <div className="flex h-full items-center justify-center p-6 text-center text-sm text-ink-400">Sem guerra com este país: declare guerra pelo globo para planejar operações.</div>
         ) : (
           <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Regiões operacionais">
-            <rect width={W} height={H} fill="#0d1a24" />
+            <rect width={W} height={H} fill="#12130f" />
             {paths.map((p, i) => (
-              <path key={i} d={p.d} fill={p.target ? '#3a2422' : '#1d262c'} stroke={p.target ? '#b5524a' : '#3b4952'} strokeWidth={p.target ? 1.2 : 0.6} />
+              <path key={i} d={p.d} fill={p.target ? '#3a2422' : '#26271f'} stroke={p.target ? '#b5524a' : '#4a4b40'} strokeWidth={p.target ? 1.2 : 0.6} />
             ))}
             {route && (
               <g>
@@ -215,14 +215,14 @@ export function OperationalMap({ runtime, target }: { runtime: GameRuntime; targ
                       r={r}
                       fill={occupied ? mine : '#c0443a'}
                       fillOpacity={0.35}
-                      stroke={selected === s.id ? '#f2c94c' : occupied ? mine : '#e06a5c'}
+                      stroke={selected === s.id ? '#edeadd' : occupied ? mine : '#e06a5c'}
                       strokeWidth={selected === s.id ? 3 : 1.5}
                     />
-                    {active && <circle cx={x} cy={y} r={r + 5} fill="none" stroke="#f2c94c" strokeDasharray="3 3" />}
+                    {active && <circle cx={x} cy={y} r={r + 5} fill="none" stroke="#edeadd" strokeDasharray="3 3" />}
                     <text x={x} y={y + 4} textAnchor="middle" fontSize={11} fill="#f1efe8" fontWeight={700}>
                       {occupied ? '⚑' : `⚔${s.garrison}`}
                     </text>
-                    <text x={x} y={y + r + 13} textAnchor="middle" fontSize={10} fill="#d9d8d0" style={{ paintOrder: 'stroke' }} stroke="#0d1a24" strokeWidth={3}>
+                    <text x={x} y={y + r + 13} textAnchor="middle" fontSize={10} fill="#d9d8d0" style={{ paintOrder: 'stroke' }} stroke="#12130f" strokeWidth={3}>
                       {s.name.split(' (')[0]}
                     </text>
                   </g>

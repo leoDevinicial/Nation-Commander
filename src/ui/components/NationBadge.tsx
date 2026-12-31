@@ -3,22 +3,20 @@ import { nationColor, type NationColorId } from '../../../shared/colors.ts';
 import { factionInfo } from '../../game/factions.ts';
 import type { CSSProperties } from 'react';
 
-const CHAMFER = 'polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px)';
-
 /** Estilo da insígnia na cor da vaga: sigla escura nas cores claras e contorno nas de pouco contraste (2.4.0). */
 export function nationBadgeStyle(slot: number): CSSProperties {
   const info = factionInfo(slot);
   return {
     background: info.hex,
     color: info.ink,
-    clipPath: CHAMFER,
+    borderRadius: 1,
     textShadow: info.ink === '#ffffff' ? '0 1px 2px rgb(0 0 0 / 0.5)' : 'none',
     ...(info.lowContrast ? { boxShadow: `inset 0 0 0 1.5px ${info.outline}` } : {}),
   };
 }
 
 /**
- * Insígnia da nação (Sala de Situação): sigla do país num distintivo chanfrado na cor da nação (`colorId`, a do lobby;
+ * Insígnia da nação (Sala de Situação): sigla do país numa plaqueta na cor da nação (`colorId`, a do lobby;
  * sem ela, a da vaga na partida). A sigla escurece nas cores claras, e as de pouco contraste ganham contorno.
  */
 export function NationBadge({ slot, countryId, size = 'md', colorId }: { slot: number; countryId: string; size?: 'sm' | 'md'; colorId?: NationColorId }) {
@@ -31,8 +29,8 @@ export function NationBadge({ slot, countryId, size = 'md', colorId }: { slot: n
       style={{
         background: color,
         color: info.ink,
-        boxShadow: info.lowContrast ? `inset 0 0 0 1.5px ${info.outline}` : `0 0 10px ${color}55`,
-        clipPath: 'polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px)',
+        boxShadow: info.lowContrast ? `inset 0 0 0 1.5px ${info.outline}` : 'inset 0 1px 0 rgb(255 255 255 / 0.25), inset 0 -1px 0 rgb(0 0 0 / 0.3)',
+        borderRadius: 1,
         textShadow: light ? 'none' : '0 1px 2px rgb(0 0 0 / 0.5)',
       }}
       title={countryName(countryId)}

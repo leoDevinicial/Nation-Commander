@@ -36,7 +36,7 @@ export function PauseMenu({ runtime, onClose }: { runtime: GameRuntime; onClose:
       <div className="absolute inset-0 z-40 flex items-center justify-center bg-ink-950/70 p-2" onPointerDown={(e) => e.stopPropagation()}>
         <Frame className="max-h-[94%] w-[min(36rem,100%)]" innerClassName="scroll-thin overflow-y-auto p-4">
           <div role="dialog" aria-label="Opções">
-            <div className="sticky -top-4 z-10 -mx-4 -mt-4 mb-3 flex items-center justify-between gap-2 border-b border-white/10 bg-[rgb(14_19_27)] px-4 py-2.5">
+            <div className="sticky -top-4 z-10 -mx-4 -mt-4 mb-3 flex items-center justify-between gap-2 border-b border-white/10 bg-[#181914] px-4 py-2.5">
               <h2 className="nc-title text-lg">Opções</h2>
               <button className="btn min-h-8 px-3" onClick={() => setOptions(false)}>
                 <ArrowLeft size={15} aria-hidden /> Voltar
@@ -52,8 +52,7 @@ export function PauseMenu({ runtime, onClose }: { runtime: GameRuntime; onClose:
       <Frame className="max-h-[92%] w-80" innerClassName="scroll-thin space-y-2 overflow-y-auto p-5">
         <div role="dialog" aria-label="Menu da partida" className="space-y-2">
           <div className="mb-4 text-center">
-            <div className="nc-kicker">Sala de Situação</div>
-            <h2 className="nc-title mt-1.5 text-2xl leading-none">Menu da operação</h2>
+            <h2 className="nc-title text-2xl leading-none">Menu da operação</h2>
           </div>
           <button className="btn btn-primary w-full" onClick={onClose}>
             <ArrowLeft size={16} aria-hidden /> Voltar ao Jogo

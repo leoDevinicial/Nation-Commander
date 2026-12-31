@@ -57,7 +57,7 @@ export function ManualScreen() {
         className="touch-pan-y"
       >
         <div className="manual-stagger flex items-center justify-between gap-3" style={{ animationDelay: '250ms' }}>
-          <div className="font-display text-[11px] font-semibold tracking-[0.28em] text-brass-400 uppercase">Manual de campo</div>
+          <div className="nc-title text-lg leading-none">Manual de campo</div>
           <div className="flex items-center gap-2">
             <a className="btn min-h-9 px-3 py-1 text-xs" href={guideUrl(lang)} target="_blank" rel="noopener">
               <FileDown size={13} className="mr-1 inline-block align-[-2px]" aria-hidden />

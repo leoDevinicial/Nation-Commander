@@ -24,7 +24,7 @@ export function PerfChip({ open, onToggle }: { open: boolean; onToggle: () => vo
         : perf.state === 'emergency'
           ? 'animate-pulse bg-red-300'
           : adapted
-            ? 'bg-brass-400'
+            ? 'bg-signal-amber'
             : 'bg-signal-green';
   return (
     <button
@@ -60,7 +60,7 @@ const EVIDENCE_TEXT: Record<Evidence, string> = { medido: 'medido', estimado: 'e
 const TARGET_ORIGIN_TEXT: Record<PerfHud['target']['origin'], string> = { classe: 'padrão do aparelho', jogador: 'escolha do jogador', tela: 'limite da tela' };
 const BOTTLENECK_TEXT = { gpu: 'GPU (placa de vídeo)', cpu: 'CPU (processador)', unknown: 'indefinido' } as const;
 const KIND_TONE: Partial<Record<DecisionKind, string>> = {
-  degrade: 'text-brass-400',
+  degrade: 'text-signal-amber',
   upgrade: 'text-signal-blue',
   keep: 'text-signal-green',
   revert: 'text-red-300',
@@ -108,7 +108,7 @@ export function PerfPopover({ onClose }: { onClose: () => void }) {
           Qualidade adaptativa
           <span className="block text-[11px] text-ink-400">Alivia efeitos e resolução quando o jogo pesa e devolve quando sobra folga.</span>
         </span>
-        <input type="checkbox" className="h-5 w-5 accent-[#e0b44c]" checked={adaptive} onChange={(e) => update({ adaptiveQuality: e.target.checked })} />
+        <input type="checkbox" className="h-5 w-5 accent-brass-400" checked={adaptive} onChange={(e) => update({ adaptiveQuality: e.target.checked })} />
       </label>
       {perf?.reasons.length ? <p className="mt-1 text-[11px] text-ink-400">{perf.reasons.join(' · ')}</p> : null}
       {perf?.device.value === 'software' && (
@@ -164,7 +164,7 @@ export function PerfPopover({ onClose }: { onClose: () => void }) {
               return (
                 <li key={k.id} className="flex items-center justify-between gap-2">
                   <span>{k.label}</span>
-                  <span className={`text-right ${k.status !== 'ok' || emergency ? 'text-red-300' : reduced ? 'text-brass-400' : 'text-ink-400'}`}>
+                  <span className={`text-right ${k.status !== 'ok' || emergency ? 'text-red-300' : reduced ? 'text-signal-amber' : 'text-ink-400'}`}>
                     {k.status === 'quarantined'
                       ? 'fora do controle (quarentena)'
                       : k.status === 'faulted'
@@ -275,7 +275,7 @@ function FieldTestBox({ perf }: { perf: PerfHud }) {
         <>
           <p className="text-ink-400">2 min parado na capital e 2 min com 20 tropas em combate. Deixe o aparelho na mão, sem mexer na câmera; no fim, copie o relatório.</p>
           <label className="mt-1 flex min-h-8 cursor-pointer items-center gap-2 text-ink-200">
-            <input type="checkbox" className="h-4 w-4 accent-[#e0b44c]" checked={battery} onChange={(e) => setBattery(e.target.checked)} />
+            <input type="checkbox" className="h-4 w-4 accent-brass-400" checked={battery} onChange={(e) => setBattery(e.target.checked)} />
             Economia de bateria está ligada
           </label>
           <button
@@ -392,7 +392,7 @@ function Stat({ label, value, warn }: { label: string; value: string; warn?: boo
   return (
     <div>
       <dt className="text-[10px] text-ink-400 uppercase">{label}</dt>
-      <dd className={`font-mono ${warn ? 'text-brass-400' : 'text-ink-100'}`}>{value}</dd>
+      <dd className={`font-mono ${warn ? 'text-signal-amber' : 'text-ink-100'}`}>{value}</dd>
     </div>
   );
 }

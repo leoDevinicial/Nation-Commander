@@ -1100,7 +1100,7 @@ function QueueColumn({ b, runtime }: { b: SelectedBuilding; runtime: GameRuntime
           </div>
           <div className="mt-0.5 truncate text-[10px] font-semibold text-ink-100">{producibleLabel(first.unitType)}</div>
           <div className="mt-0.5 h-1 overflow-hidden bg-white/10">
-            <div className="h-full bg-brass-400 shadow-[0_0_6px_rgb(226_181_77/0.5)] transition-[width] duration-300" style={{ width: `${first.progress * 100}%` }} />
+            <div className="h-full bg-brass-400 shadow-[0_0_6px_rgb(217_208_180/0.25)] transition-[width] duration-300" style={{ width: `${first.progress * 100}%` }} />
           </div>
         </div>
       ) : (
@@ -1170,7 +1170,7 @@ function HpLine({ hp, max, vehicle = false }: { hp: number; max: number; vehicle
   const f = Math.max(0, Math.min(1, hp / max));
   const level = f > 0.6 ? 'high' : f > 0.3 ? 'mid' : 'low';
   if (vehicle && isGreatWarMatch()) return <HpDial hp={hp} max={max} f={f} level={level} />;
-  const color = f > 0.6 ? 'var(--color-signal-green)' : f > 0.3 ? '#e0b44c' : '#e05a4c';
+  const color = f > 0.6 ? 'var(--color-signal-green)' : f > 0.3 ? 'var(--color-signal-amber)' : 'var(--color-signal-red)';
   // vida em 10 segmentos (Sala de Situação): lê de longe quanto falta; na Grande Guerra vira o instrumento da placa (`epoch.css`)
   return (
     <div className="mt-1.5 flex items-center gap-2 text-xs">
@@ -1198,8 +1198,8 @@ function LevelPips({ level, max, spec, specLabel }: { level: number; max: number
       {Array.from({ length: max }, (_, i) => (
         <span
           key={i}
-          className={`h-1.5 w-3 ${i < level ? 'bg-brass-400 shadow-[0_0_6px_rgb(226_181_77/0.4)]' : 'bg-white/10'}`}
-          style={{ clipPath: 'polygon(2px 0, 100% 0, calc(100% - 2px) 100%, 0 100%)' }}
+          className={`h-1.5 w-3 ${i < level ? 'bg-brass-400 shadow-[0_0_6px_rgb(217_208_180/0.25)]' : 'bg-white/10'}`}
+         
         />
       ))}
       <span className="nc-kicker ml-1.5 whitespace-nowrap text-brass-400/90">
@@ -1260,7 +1260,7 @@ function ModernizeButtons({ runtime }: { runtime: GameRuntime }) {
             title={`Modernizar: ${def.label} (${def.area}) — ${def.description}\nPesquisa: ${techLabel(def.tech, epoch)}\n${o.readyIds.length} de ${o.applicable} unidade(s) podem começar agora · ${timeText(o.check.seconds)} parada(s) na instalação · ${usdShort(o.check.usd)} por unidade${o.blocker ? `\nBloqueado: ${o.blocker}` : ''}`}
           >
             <CostLabel cost={o.check.cost} have={me?.resources ?? emptyStockpile()} compact />
-            {o.check.usd > 0 && <span className="text-[9px] text-signal-green">{usdShort(o.check.usd)}</span>}
+            {o.check.usd > 0 && <span className="nc-num text-[9px] text-signal-green">{usdShort(o.check.usd)}</span>}
           </CardButton>
         );
       })}
@@ -1419,7 +1419,7 @@ const UnitsInfo = memo(function UnitsInfo({ units }: { units: ReturnType<typeof 
                 className="h-1 rounded"
                 style={{
                   width: `${f * 100}%`,
-                  background: f > 0.6 ? 'var(--color-signal-green)' : f > 0.3 ? '#e0b44c' : '#e05a4c',
+                  background: f > 0.6 ? 'var(--color-signal-green)' : f > 0.3 ? 'var(--color-signal-amber)' : 'var(--color-signal-red)',
                 }}
               />
             </div>

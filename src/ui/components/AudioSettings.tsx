@@ -20,11 +20,11 @@ export function AudioSettings({ compact = false }: { compact?: boolean }) {
     <fieldset className="space-y-1.5">
       <legend className="label">Áudio</legend>
       <label className="flex items-center gap-2 text-xs">
-        <input type="checkbox" checked={muted} onChange={(e) => update({ muted: e.target.checked })} className="accent-[#e0b44c]" />
+        <input type="checkbox" checked={muted} onChange={(e) => update({ muted: e.target.checked })} className="accent-brass-400" />
         Silenciar todo o som
       </label>
       <label className="flex items-center gap-2 text-xs">
-        <input type="checkbox" checked={musicMuted} onChange={(e) => update({ musicMuted: e.target.checked })} className="accent-[#e0b44c]" />
+        <input type="checkbox" checked={musicMuted} onChange={(e) => update({ musicMuted: e.target.checked })} className="accent-brass-400" />
         Silenciar só a música (M)
       </label>
       <div className={`grid gap-x-4 gap-y-1 ${compact ? 'grid-cols-1' : 'sm:grid-cols-2'}`}>
@@ -43,7 +43,7 @@ export function AudioSettings({ compact = false }: { compact?: boolean }) {
               value={volumes[k]}
               disabled={muted}
               onChange={(e) => update({ volumes: { ...volumes, [k]: Number(e.target.value) } })}
-              className="w-full accent-[#e0b44c]"
+              className="w-full accent-brass-400"
             />
           </div>
         ))}

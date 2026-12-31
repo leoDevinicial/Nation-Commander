@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { sharedGeometry, sharedMaterial } from './palette.ts';
 
 const HP_HIGH = new THREE.Color('#5cc47a');
-const HP_MID = new THREE.Color('#e0b44c');
+const HP_MID = new THREE.Color('#e2923f');
 const HP_LOW = new THREE.Color('#e05a4c');
 const CHIP = new THREE.Color('#f3e6c8');
 const WHITE = new THREE.Color('#ffffff');

@@ -258,7 +258,7 @@ export function CommunityScreen() {
           Enviar
         </button>
       </form>
-      {notice && <p className={`mt-1 text-xs ${notice.bad ? 'text-brass-400' : 'text-signal-green'}`}>{notice.text}</p>}
+      {notice && <p className={`mt-1 text-xs ${notice.bad ? 'text-signal-amber' : 'text-signal-green'}`}>{notice.text}</p>}
       <p className="mt-2 text-[11px] text-ink-400">
         Seja respeitoso. Ofensas são ocultadas: as duas primeiras vezes só avisam, depois vem um silenciamento curto que cresce com a reincidência. Use ⋯ para
         denunciar ou silenciar alguém só para você. Toda punição diz o motivo e o tempo; se achar injusta, conte em Feedback. O chat mostra as últimas 80

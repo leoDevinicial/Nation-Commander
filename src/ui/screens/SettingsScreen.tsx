@@ -157,7 +157,7 @@ export function SettingsForm({ inGame = false }: { inGame?: boolean }) {
           <label className="label" htmlFor="pan">
             Velocidade da câmera: {s.panSpeed.toFixed(2)}×
           </label>
-          <input id="pan" type="range" min={0.25} max={3} step={0.25} value={s.panSpeed} onChange={(e) => s.update({ panSpeed: Number(e.target.value) })} className="w-full accent-[#e0b44c]" />
+          <input id="pan" type="range" min={0.25} max={3} step={0.25} value={s.panSpeed} onChange={(e) => s.update({ panSpeed: Number(e.target.value) })} className="w-full accent-brass-400" />
         </div>
         <AudioSettings />
         <p className="text-xs text-ink-400">
@@ -290,7 +290,7 @@ function ImageFxSettings({ inGame }: { inGame: boolean }) {
               </span>
               <input
                 type="checkbox"
-                className="h-5 w-5 shrink-0 accent-[#e0b44c]"
+                className="h-5 w-5 shrink-0 accent-brass-400"
                 checked={fx[id]}
                 onChange={(e) => update({ imageFx: { ...imageFx, [id]: e.target.checked } })}
               />
@@ -318,7 +318,7 @@ function Toggle({ label, checked, onChange, disabled }: { label: string; checked
   return (
     <label className={`flex min-h-9 items-center justify-between gap-4 ${disabled ? 'opacity-60' : 'cursor-pointer'}`}>
       <span>{label}</span>
-      <input type="checkbox" className="h-5 w-5 accent-[#e0b44c]" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="h-5 w-5 accent-brass-400" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </label>
   );
 }

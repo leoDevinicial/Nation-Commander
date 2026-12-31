@@ -35,7 +35,7 @@ export function App() {
   return (
     <>
       {/* um único globo para todas as telas fora da partida: não é recriado ao navegar */}
-      {screen !== 'game' && <GlobeBackdrop layout={screen === 'menu' || screen === 'auth' ? 'hero' : 'center'} dim={screen !== 'menu' && screen !== 'auth'} />}
+      {screen !== 'game' && <GlobeBackdrop dim={screen !== 'menu' && screen !== 'auth'} />}
       {/* na saída da abertura a tela entra quando a mesa de radar já se fechou no planeta */}
       <div className={`h-full ${intro === 'out' ? 'menu-enter' : ''}`}>
         {screen === 'auth' && show && <AuthScreen />}

@@ -42,11 +42,12 @@ O Nation Commander é **low poly estilizado**, por decisão do responsável pelo
 - Pedidos para "melhorar o gráfico" viram polimento dentro da estética: luz, efeitos, animação, legibilidade, variantes
   de era, biomas e interface.
 
-## Identidade da interface ("Sala de Situação", aprovada em 05/11)
-Painéis de console sobre o mapa: moldura `<Frame>` (canto chanfrado + colchetes de latão), grafite translúcido, latão só
-para comando, cor da nação como faixa, fontes Barlow Condensed / Barlow Semi Condensed / JetBrains Mono embutidas e
-ícones Lucide (sem emojis). Cada recurso tem cor fixa (`RESOURCE_STYLE`). Maquete, regras e andamento em
-`docs/ui_maquete/README.md`; cartão de construção mostra o saldo líquido por dia (verde rende, vermelho custa).
+## Identidade da interface ("campanha", 31/12, 3.11.0; `docs/IDENTIDADE_CAMPANHA.md`)
+Pedido do responsável: séria e imersiva, sem azul-marinho com amarelo. O menu é um lugar (a sala de operações à noite, com o planeta sobre a mesa e as partidas em lista) e a HUD é
+equipamento: `<Frame>` e `.panel` são chapa cinza-oliva fosca e opaca (`--plate`), sem canto chanfrado, colchete nem brilho; painel dentro de painel é rebaixo (`--well`). Letra cor de osso,
+Barlow para texto, B612 para números, Michroma só no nome do jogo, ícones Lucide (sem emojis), sem rótulo em maiúsculas espaçadas. `brass-400` (lona clara) só para comando; aviso é
+`signal-amber`, perigo é `signal-red`; cor da nação só para a nação. Cada recurso tem cor fixa (`RESOURCE_STYLE`); cartão de construção mostra o saldo líquido por dia (verde rende,
+vermelho custa). A Grande Guerra tem pele própria. As maquetes antigas estão em `docs/ui_maquete/README.md`.
 
 ## Onde está cada coisa
 - `shared/sim/` — simulação tática determinística (config, IA, combate, comércio, melhorias). `shared/strategic/` —

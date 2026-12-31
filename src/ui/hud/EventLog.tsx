@@ -7,10 +7,10 @@ import { useHudStore } from '../../state/useHudStore.ts';
  * perigo, informação), fundo grafite com desfoque e o canto inferior direito chanfrado. Some sozinho em 12 s.
  */
 const TONE: Record<'info' | 'good' | 'warn' | 'bad', { color: string; text: string; icon: LucideIcon }> = {
-  info: { color: '#5aa9e6', text: 'text-ink-100', icon: Info },
-  good: { color: '#5cc47a', text: 'text-ink-100', icon: CircleCheck },
-  warn: { color: '#e6a53c', text: 'text-ink-100', icon: TriangleAlert },
-  bad: { color: '#e85c4e', text: 'text-ink-100', icon: OctagonAlert },
+  info: { color: '#74a9c9', text: 'text-ink-100', icon: Info },
+  good: { color: '#86b86c', text: 'text-ink-100', icon: CircleCheck },
+  warn: { color: '#e2923f', text: 'text-ink-100', icon: TriangleAlert },
+  bad: { color: '#dc5644', text: 'text-ink-100', icon: OctagonAlert },
 };
 
 /** Emoji no começo do texto (alguns avisos antigos trazem): o ícone da linha já diz o tipo. */
