@@ -548,6 +548,8 @@ export class WaterFx {
   }
 
   private stepPool(pool: Pool, dt: number): void {
+    // nada no ar: nem conta nem envio
+    if (!pool.top) return;
     const G = WATER_FX.gravity;
     const { px, py, pz, vx, vy, vz, age, life, kind } = pool;
     let top = 0;
@@ -628,7 +630,7 @@ export class WaterFx {
     }
     pool.top = top;
     pool.mesh.count = top;
-    pool.mesh.instanceMatrix.needsUpdate = true;
+    if (top) pool.mesh.instanceMatrix.needsUpdate = true;
     if (colors && pool.mesh.instanceColor) pool.mesh.instanceColor.needsUpdate = true;
   }
 

@@ -368,7 +368,10 @@ export class FireLayer {
   private readonly transients: Transient[] = [];
   private transientId = -1;
   private readonly flames: THREE.InstancedMesh;
-  private readonly flameAttr: { base: THREE.InstancedBufferAttribute; shape: THREE.InstancedBufferAttribute; style: THREE.InstancedBufferAttribute };
+  /** Dez números por chama: lugar e semente; largura, altura e força; ritmo, inclinação e tinta. */
+  private readonly flameData: THREE.InstancedInterleavedBuffer;
+  /** Havia brasa no ar no último envio? */
+  private embersLive = false;
   private readonly flameMat: THREE.ShaderMaterial;
   /** Fagulhas em pixels: acompanham a resolução extra do celular. */
   private readonly pixelScale = { value: 1 };
@@ -409,14 +412,10 @@ export class FireLayer {
     geo.index = quad.index;
     geo.setAttribute('position', quad.getAttribute('position'));
     geo.setAttribute('uv', quad.getAttribute('uv'));
-    const base = new THREE.InstancedBufferAttribute(new Float32Array(this.maxFlames * 4), 4);
-    const shape = new THREE.InstancedBufferAttribute(new Float32Array(this.maxFlames * 3), 3);
-    const style = new THREE.InstancedBufferAttribute(new Float32Array(this.maxFlames * 3), 3);
-    for (const a of [base, shape, style]) a.setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute('aFlame', base);
-    geo.setAttribute('aShape', shape);
-    geo.setAttribute('aStyle', style);
-    this.flameAttr = { base, shape, style };
+    const data = (this.flameData = new THREE.InstancedInterleavedBuffer(new Float32Array(this.maxFlames * 10), 10).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedInterleavedBuffer);
+    geo.setAttribute('aFlame', new THREE.InterleavedBufferAttribute(data, 4, 0));
+    geo.setAttribute('aShape', new THREE.InterleavedBufferAttribute(data, 3, 4));
+    geo.setAttribute('aStyle', new THREE.InterleavedBufferAttribute(data, 3, 7));
     this.flameMat = new THREE.ShaderMaterial({
       uniforms: { uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: new THREE.Vector2() } },
       vertexShader: flameVertex,
@@ -628,9 +627,7 @@ export class FireLayer {
     let water = 0;
     let light = 0;
     let heat = 0;
-    const base = this.flameAttr.base.array as Float32Array;
-    const shape = this.flameAttr.shape.array as Float32Array;
-    const style = this.flameAttr.style.array as Float32Array;
+    const flame = this.flameData.array as Float32Array;
     const nightK = 0.38 + 0.62 * night;
     for (let k = 0; k < order.length; k++) {
       const b = order[k]!;
@@ -667,17 +664,18 @@ export class FireLayer {
         topY = Math.max(topY, sp.y + h);
         const power = Math.min(1, 0.55 + lv * 0.6) * Math.min(1, own * 1.3) * preset.power;
         const put = (dx: number, dz: number, ww: number, hh: number, pw: number, seed: number) => {
-          base[flames * 4] = site.x + sp.x + dx;
+          const o = flames * 10;
+          flame[o] = site.x + sp.x + dx;
           // a raiz macia começa rente à superfície (antes 8% para dentro: o telhado cortava a chama numa reta)
-          base[flames * 4 + 1] = sp.y - hh * 0.02;
-          base[flames * 4 + 2] = site.z + sp.z + dz;
-          base[flames * 4 + 3] = seed;
-          shape[flames * 3] = ww;
-          shape[flames * 3 + 1] = hh;
-          shape[flames * 3 + 2] = pw;
-          style[flames * 3] = sp0 * (0.85 + seed * 0.3);
-          style[flames * 3 + 1] = preset.lean;
-          style[flames * 3 + 2] = preset.tint;
+          flame[o + 1] = sp.y - hh * 0.02;
+          flame[o + 2] = site.z + sp.z + dz;
+          flame[o + 3] = seed;
+          flame[o + 4] = ww;
+          flame[o + 5] = hh;
+          flame[o + 6] = pw;
+          flame[o + 7] = sp0 * (0.85 + seed * 0.3);
+          flame[o + 8] = preset.lean;
+          flame[o + 9] = preset.tint;
           flames++;
         };
         put(0, 0, w, h, power, sp.seed);
@@ -731,9 +729,7 @@ export class FireLayer {
     for (let i = light; i < this.lights.length; i++) this.lights[i]!.intensity = 0;
     fireUniforms.uFireCount.value = water;
     this.flames.count = flames;
-    this.flameAttr.base.needsUpdate = true;
-    this.flameAttr.shape.needsUpdate = true;
-    this.flameAttr.style.needsUpdate = true;
+    if (flames) this.flameData.needsUpdate = true;
     this.updateEmbers(step);
     if (this.ownSmoke) this.smokeField.update(step, t);
   }
@@ -791,9 +787,11 @@ export class FireLayer {
     const wv = wind.speed * wind.gust;
     const wx = wind.x * wv;
     const wz = wind.z * wv;
+    let live = false;
     for (let i = 0; i < n; i++) {
       const life = this.emberLife[i]!;
       if (life <= 0 || life >= 1) continue;
+      live = true;
       const nl = life + dt * this.emberRate[i]!;
       this.emberLife[i] = nl >= 1 ? 0 : nl;
       const j = i * 3;
@@ -805,6 +803,9 @@ export class FireLayer {
       this.emberPos[j + 1] = this.emberPos[j + 1]! + this.emberVel[j + 1]! * dt;
       this.emberPos[j + 2] = this.emberPos[j + 2]! + this.emberVel[j + 2]! * dt;
     }
+    // sem brasa no ar nada mudou desde o último envio
+    if (!live && !this.embersLive) return;
+    this.embersLive = live;
     const g = this.embers.geometry;
     g.attributes.position!.needsUpdate = true;
     g.attributes.aLife!.needsUpdate = true;

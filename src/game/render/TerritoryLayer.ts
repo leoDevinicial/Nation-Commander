@@ -17,6 +17,8 @@ export class TerritoryLayer {
   private readonly texture: THREE.CanvasTexture;
   private readonly fill: THREE.Mesh;
   private borders: THREE.Mesh | null = null;
+  /** O que está desenhado em cada célula: dono à vista e lados com fronteira. */
+  private readonly drawn: Uint16Array;
   private readonly borderMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
 
   constructor(
@@ -31,6 +33,9 @@ export class TerritoryLayer {
     this.texture.magFilter = THREE.LinearFilter;
     this.texture.minFilter = THREE.LinearFilter;
     this.texture.colorSpace = THREE.SRGBColorSpace;
+    // o filtro não lê os níveis menores: não há por que a placa os refazer a cada fronteira nova
+    this.texture.generateMipmaps = false;
+    this.drawn = new Uint16Array(width * height);
     const W = width * cellSize;
     const H = height * cellSize;
     const geo = new THREE.PlaneGeometry(W, H);
@@ -49,6 +54,19 @@ export class TerritoryLayer {
   update(territory: Int8Array, explored?: ArrayLike<number>): void {
     const known = (i: number) => !explored || explored[i]! > 0;
     const { width: w, height: h, cellSize: cs } = this;
+    const owner = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? -2 : territory[y * w + x]!);
+    // o servidor manda a grade a cada mudança, mesmo em terra que o jogador ainda não viu: sem nada novo à vista, fica como está
+    let changed = this.borders === null;
+    for (let y = 0, i = 0; y < h; y++)
+      for (let x = 0; x < w; x++, i++) {
+        const o = territory[i]!;
+        let k = 0;
+        if (o >= 0 && known(i)) k = ((o + 1) << 4) | (owner(x - 1, y) !== o ? 1 : 0) | (owner(x + 1, y) !== o ? 2 : 0) | (owner(x, y - 1) !== o ? 4 : 0) | (owner(x, y + 1) !== o ? 8 : 0);
+        if (this.drawn[i] === k) continue;
+        this.drawn[i] = k;
+        changed = true;
+      }
+    if (!changed) return;
     const ctx = this.canvas.getContext('2d')!;
     const img = ctx.createImageData(w, h);
     const color = new THREE.Color();
@@ -95,7 +113,6 @@ export class TerritoryLayer {
       quad(x0, z0, x1, z1, nx, nz, outline, 0, rim);
       quad(x0, z0, x1, z1, nx, nz, c, rim, band + rim);
     };
-    const owner = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? -2 : territory[y * w + x]!);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const o = territory[y * w + x]!;

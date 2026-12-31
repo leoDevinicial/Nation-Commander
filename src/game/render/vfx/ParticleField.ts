@@ -244,9 +244,8 @@ export type FieldKind = 'fire' | 'smoke' | 'mist';
 export class ParticleField {
   readonly mesh: THREE.Mesh;
   private readonly state: Float32Array;
-  private readonly aP: THREE.InstancedBufferAttribute;
-  private readonly aC: THREE.InstancedBufferAttribute;
-  private readonly aM: THREE.InstancedBufferAttribute;
+  /** `aP`, `aC` e `aM` lado a lado: um envio à placa por quadro em vez de três. */
+  private readonly data: THREE.InstancedInterleavedBuffer;
   private readonly geo: THREE.InstancedBufferGeometry;
   readonly material: THREE.ShaderMaterial;
   private n = 0;
@@ -262,13 +261,8 @@ export class ParticleField {
     geo.index = quad.index;
     geo.setAttribute('position', quad.getAttribute('position'));
     geo.setAttribute('uv', quad.getAttribute('uv'));
-    const attr = () => new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(THREE.DynamicDrawUsage);
-    this.aP = attr();
-    this.aC = attr();
-    this.aM = attr();
-    geo.setAttribute('aP', this.aP);
-    geo.setAttribute('aC', this.aC);
-    geo.setAttribute('aM', this.aM);
+    this.data = new THREE.InstancedInterleavedBuffer(new Float32Array(capacity * 12), 12).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedInterleavedBuffer;
+    ['aP', 'aC', 'aM'].forEach((name, i) => geo.setAttribute(name, new THREE.InterleavedBufferAttribute(this.data, 4, i * 4)));
     geo.instanceCount = 0;
     this.geo = geo;
     const fire = kind === 'fire';
@@ -374,9 +368,8 @@ export class ParticleField {
     const s = this.state;
     const wx = wind.x * wind.speed * wind.gust;
     const wz = wind.z * wind.speed * wind.gust;
-    const P = this.aP.array as Float32Array;
-    const C = this.aC.array as Float32Array;
-    const M = this.aM.array as Float32Array;
+    // posição e tamanho; cor e opacidade; giro, semente, calor e alongamento
+    const P = this.data.array as Float32Array;
     let i = 0;
     while (i < this.n) {
       const o = i * STRIDE;
@@ -392,9 +385,9 @@ export class ParticleField {
         if (i !== this.n) s.copyWithin(o, this.n * STRIDE, this.n * STRIDE + STRIDE);
         continue;
       }
-      const q = i * 4;
+      const q = i * 12;
       if (age < 0) {
-        C[q + 3] = 0;
+        P[q + 7] = 0;
         P[q + 3] = 0;
         i++;
         continue;
@@ -427,26 +420,20 @@ export class ParticleField {
       P[q + 1] = s[o + Y]!;
       P[q + 2] = s[o + Z]!;
       P[q + 3] = size;
-      C[q] = s[o + R0]! + (s[o + R1]! - s[o + R0]!) * k;
-      C[q + 1] = s[o + G0]! + (s[o + G1]! - s[o + G0]!) * k;
-      C[q + 2] = s[o + B0]! + (s[o + B1]! - s[o + B0]!) * k;
-      C[q + 3] = alpha;
-      M[q] = s[o + ROT]!;
-      M[q + 1] = s[o + SEED]!;
-      M[q + 2] = s[o + H0]! + (s[o + H1]! - s[o + H0]!) * k;
-      M[q + 3] = s[o + EXT]!;
+      P[q + 4] = s[o + R0]! + (s[o + R1]! - s[o + R0]!) * k;
+      P[q + 5] = s[o + G0]! + (s[o + G1]! - s[o + G0]!) * k;
+      P[q + 6] = s[o + B0]! + (s[o + B1]! - s[o + B0]!) * k;
+      P[q + 7] = alpha;
+      P[q + 8] = s[o + ROT]!;
+      P[q + 9] = s[o + SEED]!;
+      P[q + 10] = s[o + H0]! + (s[o + H1]! - s[o + H0]!) * k;
+      P[q + 11] = s[o + EXT]!;
       i++;
     }
     this.geo.instanceCount = this.n;
     this.mesh.visible = this.n > 0;
-    if (this.n > 0) {
-      this.aP.needsUpdate = true;
-      this.aC.needsUpdate = true;
-      this.aM.needsUpdate = true;
-      this.aP.addUpdateRange(0, this.n * 4);
-      this.aC.addUpdateRange(0, this.n * 4);
-      this.aM.addUpdateRange(0, this.n * 4);
-    }
+    // inteiro: a placa troca de memória em vez de esperar o quadro anterior (`replaceWhole`)
+    if (this.n > 0) this.data.needsUpdate = true;
   }
 
   clear(): void {

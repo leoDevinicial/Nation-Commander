@@ -227,6 +227,15 @@ function van(): CarModel {
 /** Os quatro modelos (hatch, sedã, picape e van), para a prévia de modelos. */
 export const carModels = (): CarModel[] => [hatch(), sedan(), pickup(), van()];
 
+/** Cor da instância; só volta à placa quando muda (carro que entrou ou saiu da fila). */
+function tint(m: THREE.InstancedMesh, i: number, c: THREE.Color): void {
+  const a = m.instanceColor!;
+  const o = i * 3;
+  if (a.array[o] === Math.fround(c.r) && a.array[o + 1] === Math.fround(c.g) && a.array[o + 2] === Math.fround(c.b)) return;
+  m.setColorAt(i, c);
+  a.needsUpdate = true;
+}
+
 export class CityTraffic {
   readonly group = new THREE.Group();
   private readonly models: CarModel[];
@@ -389,7 +398,7 @@ export class CityTraffic {
     const n = this.horsesN++;
     this.part.makeRotationZ(0.012 * Math.sin(c.gait * Math.PI * 4)).setPosition(rig.horse, bob, 0);
     st.body.setMatrixAt(n, this.part.premultiply(this.root));
-    st.body.setColorAt(n, c.coat);
+    tint(st.body, n, c.coat);
     HORSE.legs.forEach((l, i) => {
       hoofAt(c.gait + l.at, stride, this.hoof);
       const hip = HORSE.hip + bob;
@@ -397,10 +406,10 @@ export class CityTraffic {
       const x = rig.horse! + l.x;
       this.part.makeRotationZ(this.leg.upper).setPosition(x, hip, l.z).premultiply(this.root);
       st.upper.setMatrixAt(n * 4 + i, this.part);
-      st.upper.setColorAt(n * 4 + i, c.coat);
+      tint(st.upper, n * 4 + i, c.coat);
       this.part.makeRotationZ(this.leg.lower).setPosition(x + Math.sin(this.leg.upper) * HORSE.upper, hip - Math.cos(this.leg.upper) * HORSE.upper, l.z).premultiply(this.root);
       st.lower.setMatrixAt(n * 4 + i, this.part);
-      st.lower.setColorAt(n * 4 + i, c.coat);
+      tint(st.lower, n * 4 + i, c.coat);
     });
   }
 
@@ -457,7 +466,7 @@ export class CityTraffic {
       mesh.paint.setMatrixAt(n, this.m);
       mesh.trim.setMatrixAt(n, this.m);
       mesh.glass.setMatrixAt(n, this.m);
-      mesh.paint.setColorAt(n, c.color);
+      tint(mesh.paint, n, c.color);
       const rig = this.models[k]!.rig;
       if (rig && this.street) this.drawRig(c, rig, dt * v, v);
     }
@@ -466,8 +475,7 @@ export class CityTraffic {
       const flush = (im: THREE.InstancedMesh, count: number) => {
         im.count = count;
         im.visible = count > 0;
-        im.instanceMatrix.needsUpdate = true;
-        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        if (count) im.instanceMatrix.needsUpdate = true;
       };
       st.wheels.forEach((im, i) => flush(im, this.wheelsN[i]!));
       flush(st.body, this.horsesN);
@@ -480,9 +488,8 @@ export class CityTraffic {
         im.count = counts[k]!;
         // rua vazia não gasta desenho
         im.visible = im.count > 0;
-        im.instanceMatrix.needsUpdate = true;
+        if (im.count) im.instanceMatrix.needsUpdate = true;
       }
-      if (mesh.paint.instanceColor) mesh.paint.instanceColor.needsUpdate = true;
     });
   }
 

@@ -111,6 +111,11 @@ export class FoamField {
   private next = 0;
   private dirtyFrom = Infinity;
   private dirtyTo = -1;
+  /** Relógio em que o último carimbo termina de sumir. */
+  private until = -Infinity;
+  /** Relógio do mapa desenhado; null: precisa redesenhar. */
+  private drawn: number | null = null;
+  private readonly clearWas = new THREE.Color();
   /** Fração do orçamento em uso (o KGPS reduz: menos carimbos novos, os vivos seguem). */
   budget = 1;
 
@@ -167,13 +172,22 @@ export class FoamField {
     this.aA.setXYZW(i, s.x, s.z, s.vx ?? 0, s.vz ?? 0);
     this.aB.setXYZW(i, time + (s.delay ?? 0), Math.max(0.05, s.life), s.r0, s.r1);
     this.aC.setXYZW(i, s.foam, s.rough, s.kind ?? StampKind.Blob, s.stretch ?? 1);
+    // folga: a idade é conferida no shader, com metade das casas
+    this.until = Math.max(this.until, time + (s.delay ?? 0) + Math.max(0.05, s.life) + 0.25);
     this.dirtyFrom = Math.min(this.dirtyFrom, i);
     this.dirtyTo = Math.max(this.dirtyTo, i);
     return true;
   }
 
-  /** Redesenha o mapa (um quadro): os carimbos envelhecem pelo relógio da água. */
+  /** A placa perdeu a imagem: o mapa volta a ser desenhado mesmo sem espuma. */
+  lost(): void {
+    this.drawn = null;
+  }
+
+  /** Redesenha o mapa (um quadro): os carimbos envelhecem pelo relógio da água. Mar limpo e já desenhado limpo não gasta o passe. */
   render(renderer: THREE.WebGLRenderer, time: number): void {
+    if (this.drawn !== null && this.dirtyTo < 0 && (time === this.drawn || (this.drawn > this.until && time > this.until))) return;
+    this.drawn = time;
     if (this.dirtyTo >= 0) {
       for (const a of [this.aA, this.aB, this.aC]) {
         a.clearUpdateRanges();
@@ -185,11 +199,12 @@ export class FoamField {
     }
     this.material.uniforms.uTime!.value = time;
     const prev = renderer.getRenderTarget();
-    const prevClear = renderer.getClearColor(new THREE.Color());
+    const prevClear = renderer.getClearColor(this.clearWas);
     const prevAlpha = renderer.getClearAlpha();
     renderer.setRenderTarget(this.target);
     renderer.setClearColor(0x000000, 1);
-    renderer.clear(true, false, false);
+    // o `render` já limpa; limpar antes era um segundo passe
+    if (!renderer.autoClear) renderer.clear(true, false, false);
     renderer.render(this.scene, this.camera);
     renderer.setRenderTarget(prev);
     renderer.setClearColor(prevClear, prevAlpha);

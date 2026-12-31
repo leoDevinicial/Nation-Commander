@@ -89,6 +89,7 @@ import { CoastGuns } from './render/CoastGuns.ts';
 import { FACES_ROAD, roadFacing } from './render/roadFacing.ts';
 import { RocketPads } from './render/RocketPads.ts';
 import { SquadBatch } from './render/SquadBatch.ts';
+import { InstanceArena, moveIn, replaceWhole } from './render/instanceArena.ts';
 import { SolidBatch } from './render/SolidBatch.ts';
 import { DrawPool, poolSupported } from './render/drawPool.ts';
 import { LightBlock } from './render/lightBlock.ts';
@@ -754,9 +755,10 @@ export class GameRuntime {
     const computer = poolFlag !== 'off' && isComputer();
     this.pool = computer && (poolFlag === 'on' || poolSupported(this.renderer)) ? new DrawPool(this.renderer) : null;
     this.direct = new DirectDraw(this.renderer, computer ? LightBlock.create(this.renderer) : null);
-    this.squads = new SquadBatch(this.pool);
-    this.solids = new SolidBatch(this.pool);
-    this.frameScene = new FrameScene(this.renderer, this.scene);
+    replaceWhole(this.renderer.getContext() as WebGL2RenderingContext);
+    this.squads = new SquadBatch(this.pool, this.arena);
+    this.solids = new SolidBatch(this.pool, this.arena);
+    this.frameScene = new FrameScene(this.renderer, this.scene, this.arena);
     if (this.pool) this.frameScene.shapes = this.pool.shapes;
     this.postFx = this.makePostFx(this.imageFx);
     if (opts.profile.adaptiveExposure) this.exposure = new AdaptiveExposure(this.renderer, this.renderer.toneMappingExposure, this.phone !== null);
@@ -843,6 +845,8 @@ export class GameRuntime {
     this.airLayer.setGround((x, z) => this.groundHeight(x, z));
     this.ambient = new AmbientLife(this.map, (x, z) => this.groundHeight(x, z), () => this.unitPositions(), opts.profile.terrain === 'low');
     this.scene.add(this.ambient.group);
+    // pássaros e carros têm cor por instância e se desenham sozinhos: só as matrizes vão para o terreno comum
+    for (const g of [this.ambient.group, this.traffic.group]) for (const o of g.children) if ((o as THREE.InstancedMesh).instanceColor) moveIn(o as THREE.InstancedMesh, this.arena);
     this.scene.add(this.airLayer.group);
     this.rocketLayer = new RocketLayer(this.effects, (at, k) => this.shakeNear(at, k), (x, z) => audio.playAt('explosion', x, z), 72, opts.profile.maxEffects > 60 ? 220 : 110);
     this.scene.add(this.rocketLayer.group);
@@ -2918,7 +2922,8 @@ export class GameRuntime {
     let texChanged = false;
     for (let i = 0; i < w * h; i++) {
       // célula descoberta agora: as fronteiras dela passam a aparecer
-      if (this.fogState[i] === 0 && (visible[i] || this.territory[i] === this.mySlot)) this.bordersDirty = true;
+      // (em terra de ninguém não há fronteira para aparecer)
+      if (this.fogState[i] === 0 && this.territory[i]! >= 0 && (visible[i] || this.territory[i] === this.mySlot)) this.bordersDirty = true;
       // o próprio território está sempre à vista, como no servidor (28/12, `recomputeVisibility`)
       if (visible[i] || this.territory[i] === this.mySlot) this.fogState[i] = 2;
       else if (this.fogState[i] === 2) this.fogState[i] = 1;
@@ -3874,6 +3879,7 @@ export class GameRuntime {
     this.lightFromSky();
     this.probe?.reset();
     this.aide?.relight();
+    this.foam?.lost();
     this.shadowDirty = true;
     if (this.suspended || this.holdDraw) return gfxEvents.returning(false);
     const r = this.renderer;
@@ -4384,6 +4390,8 @@ export class GameRuntime {
   private readonly pool: DrawPool | null;
   /** Esquadras de toda a cena, em lote. */
   private readonly squads: SquadBatch;
+  /** Onde moram as matrizes dos lotes: poucas páginas, um envio cada (31/12, `instanceArena.ts`). */
+  private readonly arena = new InstanceArena();
   /** Veículos, navios e prédios de toda a cena, em lote (25/12). */
   private readonly solids: SolidBatch;
   private readonly sunVec = new THREE.Vector3();
@@ -4435,8 +4443,8 @@ export class GameRuntime {
       // as placas, transparentes, passam pelo primeiro desenho junto
       for (const p of this.plates) p.mesh.visible = true;
     }
-    // cidadãos, recrutas, guarnições e trânsito: já vêm em lotes próprios; no poço, saem junto com o resto
-    if (this.pool) for (const g of [this.citizens.group, this.towedCrew.group, this.traffic.group]) solids.add(g);
+    // cidadãos, recrutas, guarnições, trânsito e bichos: já vêm em lotes próprios, mas saem junto com o resto (envios à placa)
+    for (const g of [this.citizens.group, this.towedCrew.group, this.traffic.group, this.ambient.group]) solids.add(g);
     // prédios: só os que o quadro alcança; os de fora seguem com o desenho próprio, porque a sombra ou o reflexo deles
     // ainda pode aparecer e cada passe recorta os seus
     for (const { visual: v } of this.buildings.values()) {

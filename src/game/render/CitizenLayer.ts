@@ -753,7 +753,7 @@ export class CitizenLayer {
     this.civil.end();
     this.drill.end();
     this.rings.count = s;
-    this.rings.instanceMatrix.needsUpdate = true;
+    if (s) this.rings.instanceMatrix.needsUpdate = true;
   }
 
   get count(): number {

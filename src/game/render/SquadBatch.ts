@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { DrapeData } from './drape.ts';
 import { DrawPool, type PoolLane } from './drawPool.ts';
+import { InstanceArena, letGo, pointAt, type Slot } from './instanceArena.ts';
 import { LaneBounds } from './laneBounds.ts';
 import { drapeDepthMaterial, unitPartMaterial } from './materials.ts';
 
@@ -20,76 +21,70 @@ export interface SquadSource {
   readonly body: THREE.Object3D;
 }
 
-const START = 128;
+const START = 8;
 /** Alcance de uma peça da esquadra a partir do corpo da tropa, com folga (a esquadra cabe em ~2 unidades; jogada por uma explosão, ~4). */
 const REACH = 8;
 
+/** Linhas da matriz da peça no modelo e movimento do pano (`drape.ts`), quatro números cada. */
+const ROWS = ['aPartX', 'aPartY', 'aPartZ'];
+const CLOTH = ['aSway', 'aLag'];
+
 class Lane {
-  mesh: THREE.InstancedMesh;
+  readonly mesh: THREE.InstancedMesh;
   used = 0;
-  private cap = START;
   private readonly geo = new THREE.BufferGeometry();
-  /** `aPartX/Y/Z` (e o pano) num buffer só por grupo: um envio à placa por quadro em vez de três. */
-  private rows: THREE.InstancedInterleavedBuffer | null = null;
-  /** Movimento do pano (`drape.ts`), só nas peças com `aCloth`. */
-  private cloth: THREE.InstancedInterleavedBuffer | null = null;
+  /** Onde os números moram (`instanceArena.ts`): matrizes, linhas da peça (só a farda) e pano (só nas peças com `aCloth`). */
+  private mats: Slot;
+  private rows: Slot | null = null;
+  private cloth: Slot | null = null;
   readonly bounds = new LaneBounds();
   private readonly drape: boolean;
 
   constructor(
     base: THREE.BufferGeometry,
-    private readonly material: THREE.Material,
+    material: THREE.Material,
     /** Material da farda: precisa da matriz da peça no modelo. */
-    private readonly part: boolean,
-    private readonly parent: THREE.Object3D,
+    part: boolean,
+    parent: THREE.Object3D,
+    private readonly arena: InstanceArena,
   ) {
     for (const [name, a] of Object.entries(base.attributes)) this.geo.setAttribute(name, a);
     this.geo.setIndex(base.index);
     this.drape = !!base.getAttribute('aCloth');
-    this.mesh = this.make();
-  }
-
-  private make(): THREE.InstancedMesh {
-    const mesh = new THREE.InstancedMesh(this.geo, this.material, this.cap);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mats = arena.take(16, START);
+    if (part) this.rows = arena.take(12, START);
+    if (this.drape) this.cloth = arena.take(8, START);
+    const mesh = (this.mesh = new THREE.InstancedMesh(this.geo, material, 1));
+    if (this.drape) mesh.customDepthMaterial = drapeDepthMaterial();
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.boundingSphere = this.bounds.sphere;
     mesh.matrixAutoUpdate = false;
     mesh.count = 0;
     mesh.visible = false;
-    const rows = (names: string[]): THREE.InstancedInterleavedBuffer => {
-      const b = new THREE.InstancedInterleavedBuffer(new Float32Array(this.cap * 4 * names.length), 4 * names.length).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedInterleavedBuffer;
-      names.forEach((n, i) => this.geo.setAttribute(n, new THREE.InterleavedBufferAttribute(b, 4, i * 4)));
-      return b;
-    };
-    if (this.part) this.rows = rows(['aPartX', 'aPartY', 'aPartZ']);
-    if (this.drape) {
-      this.cloth = rows(['aSway', 'aLag']);
-      mesh.customDepthMaterial = drapeDepthMaterial();
-    }
-    this.parent.add(mesh);
-    return mesh;
+    this.point();
+    parent.add(mesh);
+  }
+
+  /** Liga a malha às vagas. A troca é percebida pela matriz (`Piece.fits`, no desenho direto), por isso as três mudam juntas. */
+  private point(): void {
+    pointAt(this.mesh, this.mats);
+    if (this.rows) for (let i = 0; i < 3; i++) this.geo.setAttribute(ROWS[i]!, this.rows.attribute(4, i * 4));
+    if (this.cloth) for (let i = 0; i < 2; i++) this.geo.setAttribute(CLOTH[i]!, this.cloth.attribute(4, i * 4));
   }
 
   private grow(need: number): void {
-    const old = this.mesh;
-    const oldRows = this.rows;
-    const oldCloth = this.cloth;
-    while (this.cap < need) this.cap *= 2;
-    this.mesh = this.make();
-    this.mesh.instanceMatrix.array.set(old.instanceMatrix.array);
-    if (oldRows) this.rows!.array.set(oldRows.array);
-    if (oldCloth) this.cloth!.array.set(oldCloth.array);
-    old.removeFromParent();
-    old.dispose();
+    this.mats = this.arena.grow(this.mats, need, this.used);
+    if (this.rows) this.rows = this.arena.grow(this.rows, need, this.used);
+    if (this.cloth) this.cloth = this.arena.grow(this.cloth, need, this.used);
+    this.point();
   }
 
   /** Junta as `n` peças de uma tropa: `w` é a matriz de mundo do corpo e `src`, as matrizes locais. */
   add(w: ArrayLike<number>, src: ArrayLike<number>, n: number, drape?: DrapeData): void {
-    if (this.used + n > this.cap) this.grow(this.used + n);
-    const out = this.mesh.instanceMatrix.array as Float32Array;
-    const rows = this.rows?.array as Float32Array | undefined;
+    if (this.used + n > this.mats.cap) this.grow(this.used + n);
+    const out = this.mats.view;
+    const rows = this.rows?.view;
     this.bounds.add(w[12]!, w[13]!, w[14]!, REACH);
     for (let i = 0; i < n; i++) {
       const s = i * 16;
@@ -112,7 +107,7 @@ class Lane {
       }
     }
     if (this.drape && drape) {
-      const cloth = this.cloth!.array as Float32Array;
+      const cloth = this.cloth!.view;
       for (let i = 0; i < drape.sway.length; i += 4)
         for (let c = 0; c < 4; c++) {
           cloth[(this.used * 4 + i) * 2 + c] = drape.sway[i + c]!;
@@ -127,16 +122,10 @@ class Lane {
     m.count = this.used;
     m.visible = this.used > 0;
     if (!this.used) return;
-    m.instanceMatrix.clearUpdateRanges();
-    m.instanceMatrix.addUpdateRange(0, this.used * 16);
-    m.instanceMatrix.needsUpdate = true;
     this.bounds.end();
-    for (const r of [this.rows, this.cloth]) {
-      if (!r) continue;
-      r.clearUpdateRanges();
-      r.addUpdateRange(0, this.used * r.stride);
-      r.needsUpdate = true;
-    }
+    this.mats.touch();
+    this.rows?.touch();
+    this.cloth?.touch();
   }
 }
 
@@ -148,7 +137,10 @@ export class SquadBatch {
   private readonly all: (Lane | PoolLane)[] = [];
 
   /** Com `pool` (computador, `drawPool.ts`), as peças de um material saem numa chamada só; o pano dos trajes segue à parte. */
-  constructor(private readonly pool: DrawPool | null = null) {
+  constructor(
+    private readonly pool: DrawPool | null = null,
+    private readonly arena = new InstanceArena(),
+  ) {
     this.group.name = 'squads';
   }
 
@@ -161,7 +153,7 @@ export class SquadBatch {
       const part = !!mesh.userData.unitPart;
       const drape = !!mesh.geometry.getAttribute('aCloth');
       const own = part ? unitPartMaterial(era, true, drape) : ((mesh.userData.drapeMaterial as THREE.Material | undefined) ?? mat);
-      l = this.pool && !drape && DrawPool.fits(mesh.geometry, own) ? this.pool.lane(mesh.geometry, own, true, true, { part }) : new Lane(mesh.geometry, own, part, this.group);
+      l = this.pool && !drape && DrawPool.fits(mesh.geometry, own) ? this.pool.lane(mesh.geometry, own, true, true, { part }) : new Lane(mesh.geometry, own, part, this.group, this.arena);
       by.set(mat, l);
       this.all.push(l);
     }
@@ -206,7 +198,11 @@ export class SquadBatch {
 
   /** As geometrias das peças são dos modelos (compartilhadas); aqui só saem os lotes. */
   dispose(): void {
-    for (const l of this.all) if (l instanceof Lane) l.mesh.dispose();
+    for (const l of this.all) {
+      if (!(l instanceof Lane)) continue;
+      letGo(l.mesh);
+      l.mesh.dispose();
+    }
     this.all.length = 0;
     this.lanes.clear();
     this.group.clear();

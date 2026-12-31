@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DrawPool, type PoolLane } from './drawPool.ts';
+import { InstanceArena, letGo, pointAt, type Slot } from './instanceArena.ts';
 import { LaneBounds } from './laneBounds.ts';
 
 /**
@@ -11,18 +12,17 @@ import { LaneBounds } from './laneBounds.ts';
  * desenhada (`layers` vazia). A cada quadro, depois das poses, o lote copia a matriz de mundo de cada peça visível. O
  * material é o mesmo objeto, então a imagem também é.
  */
-const START = 16;
+const START = 2;
 /** Quadros sem uso até o lote ser liberado (o tipo de tropa saiu de cena). */
 const IDLE_FRAMES = 900;
 
 class Lane {
-  mesh: THREE.InstancedMesh;
+  readonly mesh: THREE.InstancedMesh;
   used = 0;
   idle = 0;
-  private cap = START;
-  /** Trecho (em números) que mudou desde o último envio à placa. */
-  private from = Infinity;
-  private to = 0;
+  /** Onde as matrizes moram (`instanceArena.ts`). */
+  private slot: Slot;
+  private changed = false;
   readonly bounds = new LaneBounds();
   /** Esfera da peça, no modelo. */
   readonly shape: THREE.Sphere;
@@ -32,49 +32,39 @@ class Lane {
     readonly material: THREE.Material,
     readonly cast: boolean,
     readonly receive: boolean,
-    private readonly parent: THREE.Object3D,
+    parent: THREE.Object3D,
     private readonly trash: THREE.InstancedMesh[],
+    private readonly arena: InstanceArena,
     readonly aside: boolean,
   ) {
     if (!geo.boundingSphere) geo.computeBoundingSphere();
     this.shape = geo.boundingSphere!;
-    this.mesh = this.make();
-  }
-
-  private make(): THREE.InstancedMesh {
-    const m = new THREE.InstancedMesh(this.geo, this.material, this.cap);
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    m.castShadow = this.cast;
-    m.receiveShadow = this.receive;
+    this.slot = arena.take(16, START);
+    const m = (this.mesh = new THREE.InstancedMesh(geo, material, 1));
+    pointAt(m, this.slot);
+    m.castShadow = cast;
+    m.receiveShadow = receive;
     m.boundingSphere = this.bounds.sphere;
     m.matrixAutoUpdate = false;
     m.count = 0;
     m.visible = false;
-    this.parent.add(m);
-    return m;
+    parent.add(m);
   }
 
   reserve(n: number): void {
-    if (this.used + n > this.cap) {
-      const old = this.mesh;
-      old.visible = false;
-      while (this.cap < this.used + n) this.cap *= 2;
-      this.mesh = this.make();
-      (this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array);
-      old.removeFromParent();
-      this.trash.push(old);
-    }
+    if (this.used + n <= this.slot.cap) return;
+    this.slot = this.arena.grow(this.slot, this.used + n, this.used);
+    pointAt(this.mesh, this.slot);
   }
 
-  /** Escreve uma matriz e guarda o trecho que mudou (prédio parado e tanque parado não são reenviados). */
+  /** Escreve uma matriz e lembra se ela mudou (prédio parado e tanque parado não são reenviados). */
   write(o: number, m: ArrayLike<number>): void {
-    const out = this.mesh.instanceMatrix.array as Float32Array;
+    const out = this.slot.view;
     for (let k = 0; k < 16; k++) {
       const x = Math.fround(m[k]!);
       if (out[o + k] === x) continue;
       out[o + k] = x;
-      if (o + k < this.from) this.from = o + k;
-      if (o + k >= this.to) this.to = o + k + 1;
+      this.changed = true;
     }
     this.bounds.addSphere(this.shape, m);
   }
@@ -89,17 +79,16 @@ class Lane {
     }
     this.idle = 0;
     this.bounds.end();
-    if (this.to <= this.from) return;
-    // o three.js limpa os trechos ao enviar; se um quadro não foi desenhado, o trecho dele continua na lista
-    m.instanceMatrix.addUpdateRange(this.from, this.to - this.from);
-    m.instanceMatrix.needsUpdate = true;
-    this.from = Infinity;
-    this.to = 0;
+    if (!this.changed) return;
+    this.slot.touch();
+    this.changed = false;
   }
 
   /** Sai de cena; a memória da placa é devolvida aos poucos (`SolidBatch.end`). */
   retire(): void {
     this.mesh.removeFromParent();
+    letGo(this.mesh);
+    this.arena.give(this.slot);
     this.trash.push(this.mesh);
   }
 }
@@ -116,6 +105,7 @@ export function batchable(o: THREE.Object3D): o is THREE.Mesh {
   const mat = m.material;
   if (mat.transparent || !mat.depthWrite || !mat.depthTest || !mat.visible) return false;
   if ((m as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh || m.geometry.morphAttributes.position) return false;
+  // (a que tem cor por instância pode morar no terreno comum: ver `moveIn`)
   if ((m as THREE.InstancedMesh).instanceColor || m.geometry.drawRange.count !== Infinity || m.geometry.drawRange.start !== 0) return false;
   // peça espelhada (escala negativa): o lote inverteria as faces dela
   return m.matrixWorld.determinant() > 0;
@@ -130,7 +120,10 @@ export class SolidBatch {
   private readonly trash: THREE.InstancedMesh[] = [];
 
   /** Com `pool` (computador, `drawPool.ts`), os lotes de um material saem numa chamada só. */
-  constructor(private readonly pool: DrawPool | null = null) {
+  constructor(
+    private readonly pool: DrawPool | null = null,
+    private readonly arena = new InstanceArena(),
+  ) {
     this.group.name = 'solids';
   }
 
@@ -142,7 +135,7 @@ export class SolidBatch {
     const l =
       this.pool && DrawPool.fits(m.geometry, mat)
         ? this.pool.lane(m.geometry, mat, m.castShadow, m.receiveShadow, { aside })
-        : new Lane(m.geometry, mat, m.castShadow, m.receiveShadow, this.group, this.trash, aside);
+        : new Lane(m.geometry, mat, m.castShadow, m.receiveShadow, this.group, this.trash, this.arena, aside);
     by.push(l);
     this.all.push(l);
     return l;

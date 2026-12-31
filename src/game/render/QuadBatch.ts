@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { InstanceArena, type Slot } from './instanceArena.ts';
 
 /**
  * Baforadas, clarões e manchas em lote (26/12). Cada baforada de fumaça de projétil ou de chaminé, cada clarão e cada mancha
@@ -117,16 +118,23 @@ const fragmentShader = /* glsl */ `
     gl_FragColor = vec4(col * gl_FragColor.a, (vKind.y & ${ADDITIVE}) != 0 ? 0.0 : gl_FragColor.a);
   }`;
 
+const QUAD = ['aC', 'aX', 'aY', 'aTint'];
+
 class Run {
   readonly mesh: THREE.Mesh;
-  private data = new Float32Array(32 * STRIDE);
-  private buf!: THREE.InstancedInterleavedBuffer;
+  /** Os números do lote, no mesmo terreno das tropas: vão à placa no mesmo envio. */
+  private slot: Slot;
   private readonly geo = new THREE.InstancedBufferGeometry();
   private readonly mat: THREE.ShaderMaterial;
   private readonly maps: THREE.Texture[] = [];
   private n = 0;
 
-  constructor(quad: THREE.BufferGeometry, blank: THREE.Texture) {
+  constructor(
+    quad: THREE.BufferGeometry,
+    blank: THREE.Texture,
+    private readonly arena: InstanceArena,
+  ) {
+    this.slot = arena.take(STRIDE, 8);
     this.geo.setAttribute('position', quad.attributes.position!);
     this.geo.setAttribute('uv', quad.attributes.uv!);
     this.geo.setIndex(quad.index);
@@ -157,10 +165,7 @@ class Run {
   }
 
   private bind(): void {
-    // buffer trocado: a geometria perde o anterior (o three.js libera o que ficou na placa)
-    this.geo.dispose();
-    this.buf = new THREE.InstancedInterleavedBuffer(this.data, STRIDE).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedInterleavedBuffer;
-    ['aC', 'aX', 'aY', 'aTint'].forEach((name, i) => this.geo.setAttribute(name, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)));
+    QUAD.forEach((name, i) => this.geo.setAttribute(name, this.slot.attribute(4, i * 4)));
   }
 
   begin(): void {
@@ -177,13 +182,11 @@ class Run {
       k = this.maps.push(m.map!) - 1;
     }
     const at = this.n * STRIDE;
-    if (at + STRIDE > this.data.length) {
-      const old = this.data;
-      this.data = new Float32Array(old.length * 2);
-      this.data.set(old);
+    if (this.n >= this.slot.cap) {
+      this.slot = this.arena.grow(this.slot, this.n + 1, this.n);
       this.bind();
     }
-    const d = this.data;
+    const d = this.slot.view;
     const e = o.matrixWorld.elements;
     let kind = m.blending === THREE.AdditiveBlending ? ADDITIVE : 0;
     if ((o as THREE.Sprite).isSprite) {
@@ -227,13 +230,14 @@ class Run {
 
   end(blank: THREE.Texture): void {
     this.geo.instanceCount = this.n;
-    this.buf.clearUpdateRanges();
-    this.buf.addUpdateRange(0, this.n * STRIDE);
-    this.buf.needsUpdate = true;
+    if (this.n) this.slot.touch();
     for (let i = 0; i < MAX_MAPS; i++) this.mat.uniforms[`uMap${i}`]!.value = this.maps[i] ?? blank;
   }
 
   dispose(): void {
+    // a página é de todos: sai da geometria antes de o three.js apagar os buffers dela
+    for (const name of QUAD) this.geo.deleteAttribute(name);
+    this.arena.give(this.slot);
     this.geo.dispose();
     this.mat.dispose();
   }
@@ -245,7 +249,7 @@ export class QuadBatch {
   private readonly runs: Run[] = [];
   private used = 0;
 
-  constructor() {
+  constructor(private readonly arena = new InstanceArena()) {
     this.blank.needsUpdate = true;
   }
 
@@ -258,7 +262,7 @@ export class QuadBatch {
   }
 
   private run(i: number): Run {
-    return (this.runs[i] ??= new Run(this.quad, this.blank));
+    return (this.runs[i] ??= new Run(this.quad, this.blank, this.arena));
   }
 
   begin(): void {

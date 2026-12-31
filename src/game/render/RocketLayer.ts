@@ -412,7 +412,7 @@ export class RocketLayer {
         this.emit(tail, { life: 0.9 + Math.random() * 0.4, size0: 0.12, size1: 0.6, peak: 0.5, tone: 1 });
       }
     }
-    if (dirty || (this.rockets.length === 0 && this.interceptors.length === 0)) this.mesh.instanceMatrix.needsUpdate = true;
+    if (dirty) this.mesh.instanceMatrix.needsUpdate = true;
     for (const p of this.puffs) {
       if (!p.sprite.visible) continue;
       p.age += dt;

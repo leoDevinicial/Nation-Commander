@@ -227,7 +227,7 @@ export class DomeLayer {
         dirty = true;
       }
     }
-    if (dirty || this.shots.length === 0) this.mesh.instanceMatrix.needsUpdate = true;
+    if (dirty) this.mesh.instanceMatrix.needsUpdate = true;
     for (const p of this.puffs) {
       if (!p.sprite.visible) continue;
       p.age += dt;

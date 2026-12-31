@@ -29,8 +29,8 @@ function smokeMaterial(): THREE.SpriteMaterial {
 
 export class ChimneySmoke {
   readonly mesh: THREE.Mesh;
-  private readonly puff: THREE.InstancedBufferAttribute;
-  private readonly alpha: THREE.InstancedBufferAttribute;
+  /** Lugar, tamanho e opacidade de cada baforada, num buffer só. */
+  private readonly puffs: THREE.InstancedInterleavedBuffer;
   private readonly tops: [number, number, number][];
   private t = 0;
 
@@ -41,10 +41,9 @@ export class ChimneySmoke {
     geo.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
     geo.instanceCount = n;
-    this.puff = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
-    this.alpha = new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
-    geo.setAttribute('aPuff', this.puff);
-    geo.setAttribute('aAlpha', this.alpha);
+    this.puffs = new THREE.InstancedInterleavedBuffer(new Float32Array(n * 5), 5).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedInterleavedBuffer;
+    geo.setAttribute('aPuff', new THREE.InterleavedBufferAttribute(this.puffs, 4, 0));
+    geo.setAttribute('aAlpha', new THREE.InterleavedBufferAttribute(this.puffs, 1, 4));
     this.mesh = new THREE.Mesh(geo, smokeMaterial());
     this.mesh.name = 'chimney-smoke';
     // no meio da pluma: é por este ponto que o three.js ordena a fumaça com o resto do que é transparente
@@ -62,21 +61,19 @@ export class ChimneySmoke {
 
   update(dt: number): void {
     this.t = (this.t + dt * 0.16) % 1;
-    const p = this.puff.array as Float32Array;
-    const a = this.alpha.array as Float32Array;
+    const p = this.puffs.array as Float32Array;
     let k = 0;
     for (const [x, y, z] of this.tops)
       for (let i = 0; i < PUFFS_PER_CHIMNEY; i++, k++) {
         const t = (this.t + i / PUFFS_PER_CHIMNEY) % 1;
         // sobe e é levada pelo vento, abrindo-se
-        p[k * 4] = x + t * 2.2;
-        p[k * 4 + 1] = y + t * 3.2;
-        p[k * 4 + 2] = z + t * 0.8;
-        p[k * 4 + 3] = 0.5 + t * 2.4;
-        a[k] = Math.sin(t * Math.PI) * 0.55;
+        p[k * 5] = x + t * 2.2;
+        p[k * 5 + 1] = y + t * 3.2;
+        p[k * 5 + 2] = z + t * 0.8;
+        p[k * 5 + 3] = 0.5 + t * 2.4;
+        p[k * 5 + 4] = Math.sin(t * Math.PI) * 0.55;
       }
-    this.puff.needsUpdate = true;
-    this.alpha.needsUpdate = true;
+    this.puffs.needsUpdate = true;
   }
 
   dispose(): void {

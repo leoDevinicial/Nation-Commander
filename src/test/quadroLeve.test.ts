@@ -65,7 +65,7 @@ describe('matrizes de mundo só do que aparece', () => {
 });
 
 describe('lote de sólidos', () => {
-  const setup = (): { batch: SolidBatch; mesh: THREE.Mesh; mat: () => THREE.InstancedBufferAttribute } => {
+  const setup = (): { batch: SolidBatch; mesh: THREE.Mesh; page: () => THREE.InterleavedBuffer; lane: () => THREE.InstancedMesh } => {
     const batch = new SolidBatch();
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
     const frame = (): void => {
@@ -76,26 +76,25 @@ describe('lote de sólidos', () => {
     };
     frame();
     (mesh as unknown as { frame: () => void }).frame = frame;
-    return { batch, mesh, mat: () => (batch.group.children[0] as THREE.InstancedMesh).instanceMatrix };
+    const lane = (): THREE.InstancedMesh => batch.group.children[0] as THREE.InstancedMesh;
+    return { batch, mesh, lane, page: () => (lane().instanceMatrix as unknown as THREE.InterleavedBufferAttribute).data };
   };
 
-  it('não reenvia à placa o prédio parado, e reenvia só o trecho de quem andou', () => {
-    const { mesh, mat } = setup();
+  it('não reenvia à placa o prédio parado, e reenvia quando ele anda', () => {
+    const { mesh, page, lane } = setup();
     const frame = (mesh as unknown as { frame: () => void }).frame;
-    const v = mat().version;
-    mat().clearUpdateRanges();
+    const v = page().version;
     frame();
     frame();
-    expect(mat().version).toBe(v);
+    expect(page().version).toBe(v);
     mesh.position.x = 3;
     frame();
-    expect(mat().version).toBe(v + 1);
-    expect(mat().updateRanges).toEqual([{ start: 12, count: 1 }]);
-    expect(mat().array[12]).toBe(3);
-    // quadro que não chegou à placa: o trecho dele continua esperando
-    mesh.position.z = 5;
-    frame();
-    expect(mat().updateRanges.length).toBe(2);
+    expect(page().version).toBeGreaterThan(v);
+    // a página vai inteira (memória nova, sem esperar a placa): nenhum trecho pela metade
+    expect(page().updateRanges).toEqual([]);
+    const m = new THREE.Matrix4();
+    lane().getMatrixAt(0, m);
+    expect(m.elements[12]).toBe(3);
   });
 
   it('devolve um lote aposentado por quadro', () => {

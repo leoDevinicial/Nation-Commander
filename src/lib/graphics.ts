@@ -187,8 +187,13 @@ export function currentDeviceHints(): DeviceHints {
   };
 }
 
+/** A consulta fica guardada (é lida em todo quadro); o resultado dela segue vivo. */
+let calm: { by: typeof matchMedia; q: MediaQueryList } | null = null;
+
 export function prefersReducedMotion(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typeof matchMedia !== 'function') return false;
+  if (calm?.by !== matchMedia) calm = { by: matchMedia, q: matchMedia('(prefers-reduced-motion: reduce)') };
+  return calm!.q.matches;
 }
 
 /** Computador (também o de tela sensível ao toque): tudo o que não é celular nem tablet. */

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FrameNumber } from './directDraw.ts';
+import type { InstanceArena } from './instanceArena.ts';
 import { batchable, MIN_RUN, QuadBatch } from './QuadBatch.ts';
 
 /**
@@ -74,7 +75,7 @@ function empty(o: Drawable): boolean {
 }
 
 export class FrameScene {
-  readonly quads = new QuadBatch();
+  readonly quads: QuadBatch;
   private readonly lists: Record<Pass, THREE.Object3D[]> = { all: [], solid: [], casters: [], flat: [] };
   /** O que a câmera do jogo desenha: `all` sem os sólidos fora do quadro. */
   private view: THREE.Object3D[] = [];
@@ -114,7 +115,9 @@ export class FrameScene {
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
     private readonly scene: THREE.Scene,
+    arena?: InstanceArena,
   ) {
+    this.quads = new QuadBatch(arena);
     this.frameNumber = new FrameNumber(renderer);
     const sm = renderer.shadowMap as THREE.WebGLShadowMap & { render: (lights: THREE.Light[], scene: THREE.Object3D, camera: THREE.Camera) => void };
     const draw = sm.render.bind(sm);

@@ -84,11 +84,11 @@ describe("fogo apoiado na superfície (16/12)", () => {
     const site = { id: 1, x: 10, z: 10, size: 4, height: 6, level: 1, anchors };
     const baseY = () => {
       const f = fires as unknown as {
-        flameAttr: { base: { array: Float32Array } };
+        flameData: { array: Float32Array };
         flames: { count: number };
       };
       expect(f.flames.count).toBeGreaterThan(0);
-      return f.flameAttr.base.array[1]!;
+      return f.flameData.array[1]!;
     };
     for (let i = 0; i < 60; i++) fires.update(1 / 30, [site], cam, 0);
     expect(Math.abs(baseY() - 2)).toBeLessThan(0.3);
@@ -107,12 +107,12 @@ describe("fogo apoiado na superfície (16/12)", () => {
     fires.ignite(0, 0, "vehicle", 30, 1, 0.55);
     const minBase = () => {
       const f = fires as unknown as {
-        flameAttr: { base: { array: Float32Array } };
+        flameData: { array: Float32Array };
         flames: { count: number };
       };
       let m = Infinity;
       for (let i = 0; i < f.flames.count; i++)
-        m = Math.min(m, f.flameAttr.base.array[i * 4 + 1]!);
+        m = Math.min(m, f.flameData.array[i * 10 + 1]!);
       return m;
     };
     for (let i = 0; i < 60; i++) fires.update(1 / 30, [], cam, 0);

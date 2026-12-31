@@ -123,11 +123,17 @@ export class TrackMarks {
     const n = this.born.length;
     const step = Math.max(1, Math.ceil(n / 30));
     const start = Math.floor((this.time * 30) % 30) * step;
+    const fade = this.fade.array;
+    let changed = false;
     for (let i = start; i < Math.min(n, start + step); i++) {
       const age = this.time - this.born[i]!;
-      this.fade.setX(i, age >= LIFE ? 0 : 1 - Math.pow(age / LIFE, 2));
+      const v = Math.fround(age >= LIFE ? 0 : 1 - Math.pow(age / LIFE, 2));
+      if (fade[i] === v) continue;
+      fade[i] = v;
+      changed = true;
     }
-    this.fade.needsUpdate = true;
+    // sem marca no chão nada muda, e nada vai à placa
+    if (changed) this.fade.needsUpdate = true;
   }
 
   dispose(): void {
